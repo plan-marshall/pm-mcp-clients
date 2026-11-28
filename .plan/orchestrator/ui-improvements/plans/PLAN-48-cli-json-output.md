@@ -53,11 +53,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/ux/plan.adoc#CLI-UX-S-06`, `doc/claude_review/cli/ux/proposals.adoc#CLI-UX-P-07` — read at `doc/claude_review/cli/ux/plan.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:56-57; proposals.adoc:125-126 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:56 #CLI-UX-S-06; proposals.adoc:125 #CLI-UX-P-07 (33aed802)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): --json already exists on StatusCommand, PlansCommand and SystemCommand; NeedsCommand and the json/ test dir are still absent (created by this plan, correct). PLAN-26 put 'system' on one SystemView model with exit 1 on refused read: the system --json schema should be built from it.
   - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: NeedsCommand exists with --json (NeedsCommand.java:45, pass-through :69-73); --json also in PmConsole.java:545; json/ test dir absent; plans --json delegates to status (PlansCommand.java:93,130-133) (3dea04b2)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
@@ -149,6 +149,19 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - **D1** (the `plans --json` bug) can ship alone.
 - **Operator decision**: `--json` = pass-through of the runtime's body (decided de facto). Amend `03-dialogues.adoc:276` ("no machine-readable output"), which contradicts `15-overview.adoc:20`. D2 shrinks to `plans`, `questions`, `reports`, `projects --list`, `epic <id>`, `plan <id>`, `find` and errors as JSON on stderr; field lists by reference to the resources.
 - **D3 schemas** must not freeze removed vocabulary: five off-track signals (no `over_size`/`outside_footprint`), 15 report kinds (no `epic.overlap_found`), wait reason `unreadable`, seven phases with `sanity-check` (#570): link the shared design's enumerations, never copy them; schema tests tolerate unknown values (`fromWireOrOther`). Held on PLAN-42.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:**
+  - It waits on PLAN-42.
+  - **Needs the operator's word:** does `--json` pass the runtime's body through (today's de facto behaviour, `NeedsCommand.java:69-73`) or use a client envelope? Also undecided: whether `find --json` is included, and what `--watch` with `--json` does.
+- **Claim 1 contradicted:**
+  - `--json` already exists on `needs` (`NeedsCommand.java:45`), `status` (`:76`), `system` (`:70`) and `plans` (`:44`), and in the console (`PmConsole.java:545`).
+  - `plans` delegates (`PlansCommand.java:93,130-133`). There is no `json/` package.
+- `15-overview.adoc:20` makes `status --json` and `plans --json` the same picture. `status --json` prints the body of `/api/v1/status` (`StatusCommand.java:119-147`). D1 likely covers `status --json` too: settle that at outline.
+- The D3 schemas must not freeze the vocabulary PLAN-199 removed: predictions, `over_size`, `added_dependencies`. Link the enumerations; never copy them.
 
 ## Hand-Off Command
 

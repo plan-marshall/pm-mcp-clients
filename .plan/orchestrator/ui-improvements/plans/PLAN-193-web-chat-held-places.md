@@ -62,9 +62,13 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 ## Claim Labels
 
 - OBSERVED: `ProjectOnboardingView` uses no page template and draws its own chat drawer (~`:937-1000`), sending through `applyStep('chat')` (`:578-586`) — read at `3dea04b2` (cleanup 2026-11-25)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView: no template; drawer :946-970; applyStep('chat') :584 (33aed802)
 - OBSERVED: `ChatRoutes.java:27-28` leaves the review and decomposition chats out "until the runtime specification names their addresses"; runtime-model `01-processes-and-transport.adoc:179,289-300` lists plan, epic, entry, decision and ended routes only — read at `3dea04b2` / documentation `origin/main`
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28; runtime-model :179,296 (doc aa4c3a8) (33aed802)
 - OBSERVED: `EpicView.svelte:655-658` reads the review chat through `getChat('epic:'+id)` without the item, and `:693-696` ends it locally only — read at `3dea04b2`
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView:658 getChat without item; :693-696 local end (33aed802)
 - Verify-first clause: before each deliverable, re-read its block; a deliverable whose block still stands is not started and is reported.
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
@@ -94,6 +98,22 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 
 - Depends on: PLAN-135, PLAN-136, PLAN-137 (the start and decision places), PLAN-194 (fixtures); deliverable 4 also on PLAN-192.
 - Blocks named per deliverable above.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Parked; every deliverable is still blocked:**
+  - D1: there is no template on the setup step;
+  - D2: there is no runtime address;
+  - D3: the contract Open Item; `StartRegistry.openFollowUp` returns a boolean only (`StartRegistry.java:689`);
+  - D4: it comes after D1-D3 and after PLAN-137/192.
+- **D4 targets now:**
+  - `ChatPanel` is imported by `WorkControlPanel:9`, `StartView:27`, `DecisionView:20` and `EpicView:12`;
+  - the old client methods are at `client.ts:3400,3427,4514,4527,4539,4551`, and the types at `:802,1710,1717`.
+- The keys needed exist (`decision.chat.no_role` `decisions:94`, `control.chat.changed_in_chat` `control:311`), so there is no "Texts to add" row.
+- **Shared with PLAN-140:** both delete `start.chat.*` keys in `start.{en,de}.properties`. This plan deletes the keys the web no longer uses; both keep `start.chat.subject/waits/proposed/stored`. Whichever lands second rebases.
+- Re-read the block of each deliverable before starting it.
 
 ## Hand-Off Command
 

@@ -45,11 +45,11 @@ Run the design-system checks against the merged code and record the result. Ever
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/visual-design/verification.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/verification.adoc VD-V-01..10 :14-63; cross-cutting CC-V-06 :42, CC-V-07 :49 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/verification.adoc VD-V-01..10 :14-63; CC-V-06 :42, CC-V-07 :49; unchanged (33aed802)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; PLAN-12/19/25/27/31/35/37/76 and D1-D3/views landed; PLAN-62 running (33aed802)
 - HYPOTHESIS: the vocabulary lint runs in the build and can be read as a count per view — confirm/refute at `pm-web-app/eslint.config.js` § `vocabulary` (verify-at-outline)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: pm-web-app/scripts/vocabulary-lint.mjs (npm run lint, package.json:25) prints a per-file table; baseline scripts/vocabulary-baseline.json non-empty (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: vocabulary-lint.mjs warns by default (:24), --error :405; package.json:25; baseline 14 files/67 findings (72 at 3dea04b2) (33aed802)
 
 ## Expected Surface
 
@@ -86,6 +86,18 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 
 - No claim contradicted; the vocabulary lint is `scripts/vocabulary-lint.mjs` (warning mode, baseline non-empty), not eslint.
 - VD-V-05b is defined in the amendment but missing from the Done-when: add it (it fails while the baseline is non-empty). VD-V-09's raw-hex/old-token lint does not exist (no stylelint): record "not verified" until PLAN-72 lands. Add `doc/claude_review/cross-cutting/analysis.adoc` (CC-V-06, CC-V-07) to the surface.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:** it waits on PLAN-62 (running), and on PLAN-136 for `VD-V-05`.
+- `VD-V-05`: `vocabulary.test.ts` holds its own literal copy of the vocabulary (`:18`) and reads no document (ADR 002). Compare the table in `components.adoc` with that literal by reading.
+  - `PENDING_LIST` (`vocabulary.test.ts:76`) still holds ProposalCard, ChatStatusCard and VoiceInput.
+  - PLAN-136 builds the first two. VoiceInput has no landed owner: record it `not verified`.
+- `VD-V-05b`: expect `fail`. The vocabulary-lint baseline holds 67 findings in 14 files.
+- **Drop `VD-V-09` from this spec:** PLAN-75 owns it.
+- axe-core is present (`pm-web-e2e/package.json:25`) for `CC-V-07`.
 
 ## Hand-Off Command
 
