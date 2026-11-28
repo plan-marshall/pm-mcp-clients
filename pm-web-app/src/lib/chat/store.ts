@@ -7,6 +7,7 @@ import {
   isMissingChatError,
   openChat,
   readChat,
+  readPlanSnapshot,
   readPlanVersion,
   rejectChatProposal,
   sendChatTurn,
@@ -845,6 +846,7 @@ export function createChatStore(
     }
     if (
       proposal.turn_id !== turnId ||
+      proposal.state !== 'open' ||
       proposal.finding?.key !== 'chat.finding.already_queued'
     ) {
       return;
@@ -876,11 +878,17 @@ export function createChatStore(
    * @param data the event's payload
    */
   function applyRevisionQueued(data: unknown): void {
-    if (target.kind !== 'plan' || !data || typeof data !== 'object') {
+    const planId =
+      target.kind === 'plan'
+        ? target.id
+        : target.kind === 'decision' && target.scope?.kind === 'plan'
+          ? target.scope.id
+          : null;
+    if (planId === null || !data || typeof data !== 'object') {
       return;
     }
     const payload = data as { plan_id?: unknown; queued_revision?: unknown };
-    if (payload.plan_id !== target.id || payload.queued_revision) {
+    if (payload.plan_id !== planId || payload.queued_revision) {
       return;
     }
     const proposal = state.chat?.proposal;
@@ -894,6 +902,20 @@ export function createChatStore(
       return;
     }
     void resolveQueuedClearance(proposal.turn_id);
+  }
+
+  /**
+   * Reconciles a just-installed already-queued finding with a queue that may have cleared while the
+   * version was being read, so a clearance event that arrived too early is not lost.
+   *
+   * @param turnId the turn of the proposal that waits
+   */
+  async function reconcileQueuedState(turnId: string): Promise<void> {
+    const snapshot = await readPlanSnapshot(findingPlanId());
+    if (!snapshot || snapshot.queued) {
+      return;
+    }
+    await resolveQueuedClearance(turnId);
   }
 
   return {
@@ -1114,22 +1136,30 @@ export function createChatStore(
         applySnapshot(updated, baseline);
       } catch (error) {
         const finding = refusedFinding(error);
-        const proposal = state.chat?.proposal;
-        if (finding && proposal) {
-          if (finding.key === 'chat.finding.changed_since') {
-            const version = await readPlanVersion(findingPlanId());
-            if (version !== null) {
-              finding.args = { ...finding.args, version };
-            }
-          } else if (finding.key === 'chat.finding.already_queued') {
-            acceptedBaseVersion = await readPlanVersion(findingPlanId());
+        if (!finding) {
+          patch({ error });
+          return;
+        }
+        const planId = findingPlanId();
+        if (finding.key === 'chat.finding.changed_since') {
+          const version = await readPlanVersion(planId);
+          if (version !== null) {
+            finding.args = { ...finding.args, version };
           }
+        } else if (finding.key === 'chat.finding.already_queued') {
+          acceptedBaseVersion = await readPlanVersion(planId);
+        }
+        // The version read awaited; the proposal may have lapsed or been replaced meanwhile, so the
+        // finding is installed only on the same, still-open proposal.
+        const current = state.chat?.proposal;
+        if (current && current.turn_id === turnId && current.state === 'open') {
           patch({
-            chat: { ...state.chat!, proposal: { ...proposal, finding } },
+            chat: { ...state.chat!, proposal: { ...current, finding } },
             error: null,
           });
-        } else {
-          patch({ error });
+          if (finding.key === 'chat.finding.already_queued') {
+            void reconcileQueuedState(turnId);
+          }
         }
       } finally {
         patch({ proposalBusy: false });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
-  import { readPlanVersion } from '../chat/client';
+  import { readPlanSnapshot } from '../chat/client';
   import { createChatStore, type ChatStore, type ChatStoreState } from '../chat/store';
   import type { ChatScopeKind, ChatSubject, ChatTarget, MessageText, TurnRef } from '../chat/types';
   import { formatTime } from '../display/format';
@@ -172,9 +172,11 @@
       return;
     }
     const planId = subject.id;
-    void readPlanVersion(planId).then((version) => {
-      if (version !== null) {
-        appliedVersion = version;
+    const turnId = proposal.turn_id;
+    void readPlanSnapshot(planId).then((snapshot) => {
+      // Only the version this proposal made: the plan's origin names its turn.
+      if (snapshot && snapshot.version !== null && snapshot.originTurnId === turnId) {
+        appliedVersion = snapshot.version;
       }
     });
   });
@@ -305,8 +307,13 @@
    */
   function showPinnedProposal(): void {
     if (!openProposal) return;
-    scrollTarget = null;
-    scrollTarget = openProposal.turn_id;
+    const proposalTurnId = openProposal.turn_id;
+    // A proposal older than the loaded page first needs its turn read, or the transcript has no card
+    // to scroll to.
+    void activeStore.loadToTurn(proposalTurnId).then(() => {
+      scrollTarget = null;
+      scrollTarget = proposalTurnId;
+    });
   }
 
   /**
@@ -530,7 +537,7 @@
         hasOlder={chatState.hasOlder}
         loadingOlder={chatState.loadingOlder}
         {announcement}
-        focusTurnId={turnId ?? scrollTarget}
+        focusTurnId={scrollTarget ?? turnId}
         proposal={chatState.chat?.proposal ?? null}
         proposalBusy={chatState.proposalBusy}
         proposalVersion={appliedVersion}

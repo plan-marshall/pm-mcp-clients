@@ -96,7 +96,7 @@ export function oneColumnWindow(): boolean {
  * @param href the address that would keep the chat
  * @returns the address without the chat
  */
-function withoutChat(href: string): string {
+export function hrefWithoutChat(href: string): string {
   return href
     .replace(/([?&])chat=open&?/, '$1')
     .replace(/[?&]$/, '')
@@ -166,7 +166,7 @@ export function hrefForTurnRef(
     ref.subject && fallbackSubject ? !sameSubject(ref.subject, fallbackSubject) : false;
   // A target of another subject is pushed at its own address, the chat staying with its subject; and
   // a one-column window pushes every target without the chat (`chat.adoc#status-cards`).
-  return oneColumn || anotherSubject ? withoutChat(href) : href;
+  return oneColumn || anotherSubject ? hrefWithoutChat(href) : href;
 }
 
 /**

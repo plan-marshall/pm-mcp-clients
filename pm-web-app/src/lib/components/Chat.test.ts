@@ -661,7 +661,10 @@ describe('Chat', () => {
     vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'request').mockImplementation(async (_method, path) => {
       if (path === '/api/v1/plans/fix-relay/process') {
-        return { instance_version: 8 };
+        return {
+          instance_version: 8,
+          origin: { kind: 'chat', chat_id: 'chat-101', turn_id: 't-prop' },
+        };
       }
       return makeChat({
         turns: [

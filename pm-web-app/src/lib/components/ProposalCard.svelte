@@ -1,5 +1,6 @@
 <script lang="ts">
   import { translateChatMessage, translateProposalApplies } from '../chat/messages';
+  import { hrefWithoutChat, oneColumnWindow } from '../chat/markdown';
   import type { ChatProposal, ChatSubject } from '../chat/types';
   import { diffLines } from '../utils/lineDiff';
   import { diffWords, type WordSegment } from '../utils/wordDiff';
@@ -150,7 +151,14 @@
       task_id: taskIdOf ?? '',
     });
   });
-  let queuedHref = $derived(planId ? `/plans/${encodeURIComponent(planId)}?chat=open` : '/overview');
+  let queuedHref = $derived.by(() => {
+    if (!planId) return '/overview';
+    const base = `/plans/${encodeURIComponent(planId)}?chat=open`;
+    const own = subject?.kind === 'plan' && subject.id === planId;
+    // The chat stays beside the plan of its own subject; another subject, or a one-column window,
+    // pushes the plan without the chat (`chat.adoc#status-cards`).
+    return own && !oneColumnWindow() ? base : hrefWithoutChat(base);
+  });
 
   /**
    * Reports the proposal's turn as accepted.

@@ -220,7 +220,7 @@ describe('ProposalCard', () => {
     const queued = screen.getByTestId('proposal-queued-card');
     expect(within(queued).getByRole('link', { name: 'Open it' })).toHaveAttribute(
       'href',
-      '/plans/fix-relay?chat=open',
+      '/plans/fix-relay',
     );
     expect(queued).toHaveTextContent('applies after TASK-4');
   });

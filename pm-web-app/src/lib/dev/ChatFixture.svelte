@@ -257,7 +257,7 @@
     <ChatStatusCard
       kind="decision"
       id="Q-007"
-      state="open · blocks the plan"
+      state={$t('web.dev.chat_fixture.card_state')}
       href="/plans/fix-relay?open=decision:Q-007&chat=open"
     />
   </div>

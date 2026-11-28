@@ -394,6 +394,9 @@ describe('chat store and follow lifecycle', () => {
       finding: null,
     };
     vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+      if (path === '/api/v1/plans/fix-relay/process') {
+        return { instance_version: 1, queued_revision: { chat_id: 'c', turn_id: 't' } };
+      }
       if (path.endsWith('/proposal/accept')) {
         const error = new Error('conflict') as Error & { status?: number; detail?: string };
         error.status = 409;
@@ -512,7 +515,12 @@ describe('chat store and follow lifecycle', () => {
       vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
         if (path === '/api/v1/plans/fix-relay/process') {
           versionReads += 1;
-          return { instance_version: versionReads === 1 ? 1 : clearedVersion };
+          // The accept's base read and the post-install reconcile still see the other revision
+          // queued; the reads after the clearance event see the cleared plan.
+          if (versionReads <= 2) {
+            return { instance_version: 1, queued_revision: { chat_id: 'c', turn_id: 't' } };
+          }
+          return { instance_version: clearedVersion };
         }
         if (path.endsWith('/proposal/accept')) {
           const error = new Error('conflict') as Error & { status?: number; detail?: string };

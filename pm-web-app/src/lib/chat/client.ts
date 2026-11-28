@@ -4,6 +4,35 @@ import { chatRoutesFor } from './routes';
 import type { ChatResource, ChatTarget, ChatTurnAccepted } from './types';
 
 /**
+ * The plan facts a chat's proposal needs: its current version, whether a revision waits, and the
+ * turn the current version came from, where a chat's revision made it.
+ */
+export interface PlanChatSnapshot {
+  version: number | null;
+  queued: boolean;
+  originTurnId: string | null;
+}
+
+/**
+ * Reads a plan's current instance version, its queued revision and the origin of its version.
+ *
+ * @param planId the plan the proposal belongs to
+ * @returns the snapshot, or `null` when the plan cannot be read
+ */
+export async function readPlanSnapshot(planId: string): Promise<PlanChatSnapshot | null> {
+  try {
+    const tree = await apiClient.getPlanProcess(planId);
+    return {
+      version: typeof tree.instance_version === 'number' ? tree.instance_version : null,
+      queued: Boolean(tree.queued_revision),
+      originTurnId: tree.origin?.turn_id ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Reads a plan's current instance version, for a `changed_since` finding the runtime refuses an
  * accept with but does not repeat on the wire.
  *
@@ -11,12 +40,8 @@ import type { ChatResource, ChatTarget, ChatTurnAccepted } from './types';
  * @returns its instance version, or `null` when it cannot be read
  */
 export async function readPlanVersion(planId: string): Promise<number | null> {
-  try {
-    const tree = await apiClient.getPlanProcess(planId);
-    return typeof tree.instance_version === 'number' ? tree.instance_version : null;
-  } catch {
-    return null;
-  }
+  const snapshot = await readPlanSnapshot(planId);
+  return snapshot?.version ?? null;
 }
 
 /**
