@@ -1950,4 +1950,187 @@ class WorkChatDialogueTest {
             assertTrue(Arrays.stream(expected).allMatch(screenText(term)::contains), screenText(term));
         }
     }
+
+    @Nested
+    @DisplayName("status lines and o (D2)")
+    class StatusLinesAndOpen {
+
+        private static final String ENVELOPE = "{\"id\":\"Q-007\",\"revision\":1,\"title\":\"Keep the API?\","
+                            + "\"subject\":\"plan fix-relay\",\"scope\":\"PLAN\",\"askingPhase\":\"execute\","
+                            + "\"askingRole\":\"replan\",\"blocks\":\"plan\",\"reversibility\":\"reversible\","
+                            + "\"parts\":[]}";
+
+        @Test
+        @DisplayName("a decision named by a reply gets its status line, no act, and o opens it")
+        void decisionStatusLineAndOpen() throws Exception {
+            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
+                                "/api/v1/decisions/Q-007", "o\n");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains(
+                                                    "\u25c6 Q-007 \u00b7 open \u00b7 blocks the plan"), outcome.text()),
+                                () -> assertTrue(outcome.text().contains("o) open it"), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "Q-007", null),
+                                                    outcome.target()),
+                                () -> assertTrue(outcome.text().contains("Left the chat; it stays with fix-relay."),
+                                                    outcome.text()));
+        }
+
+        @Test
+        @DisplayName("a hold named by a reply gets its status line and o opens its dialogue")
+        void holdStatusLineAndOpen() throws Exception {
+            var outcome = runWithReply("{\"kind\":\"hold\",\"id\":\"H-1\"}", "",
+                                "/api/v1/plans/fix-relay/holds",
+                                "o\n");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains("\u2016 H-1"), outcome.text()),
+                                () -> assertTrue(outcome.text().contains("o) open it"), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("hold", "fix-relay", "H-1"),
+                                                    outcome.target()));
+        }
+
+        @Test
+        @DisplayName("an act the role names prints its command and never runs it")
+        void actStatusLinePrintsCommandOnly() throws Exception {
+            var outcome = runWithReply(
+                                "{\"kind\":\"act\",\"act\":\"pause\",\"subject\":{\"kind\":\"plan\",\"id\":\"fix-relay\"}}",
+                                "", "/api/v1/plans/fix-relay/holds", "o\n");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains(
+                                                    "\u2016 Pause fix-relay \u2014 in the acts of fix-relay"), outcome.text()),
+                                () -> assertTrue(outcome.text().contains("plan pause fix-relay"), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("plan", "fix-relay", null),
+                                                    outcome.target()));
+        }
+
+        @Test
+        @DisplayName("o with no status line printed says so and does not leave")
+        void openWithoutStatusLine() throws Exception {
+            var subject = "fix-relay";
+            var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]}";
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/chat")) {
+                    response.json(200, chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            WorkChatDialogue.Outcome outcome;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("o\nq\n");
+                term.endOfInput();
+                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
+            }
+            assertAll(
+                                () -> assertEquals(0, outcome.exitCode(), out.toString()),
+                                () -> assertEquals(null, outcome.openTarget()),
+                                () -> assertTrue(out.toString().contains("No status line to open."), out.toString()));
+        }
+
+        @Test
+        @DisplayName("an accepted plan revision shows the queued revision and o opens the plan view")
+        void queuedRevisionStatusLineAndOpen() throws Exception {
+            var subject = "fix-relay";
+            var accepted = new AtomicBoolean();
+            var proposal = "\"proposal\":{\"turn_id\":\"T-3\",\"reply_turn_id\":\"T-2\",\"kind\":\"revision\","
+                                + "\"summary\":\"Add a test.\",\"applies\":{\"key\":\"chat.applies.after_task\","
+                                + "\"args\":{\"task_id\":\"TASK-4\"}},\"before\":\"4 tasks\",\"after\":\"5 tasks\","
+                                + "\"state\":\"" + "open" + "\"}";
+            var answered = proposal.replace("\"state\":\"open\"", "\"state\":\"accepted\"");
+            var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.read-back\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]," + proposal + "}";
+            var answeredChat = chat.replace(proposal, answered);
+            fixture.start((request, response) -> {
+                var target = request.target();
+                if (target.endsWith("/proposal/accept")) {
+                    accepted.set(true);
+                    response.json(200, answeredChat);
+                } else if (target.endsWith("/chat")) {
+                    response.json(200, accepted.get() ? answeredChat : chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            WorkChatDialogue.Outcome outcome;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("\no\n");
+                term.endOfInput();
+                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
+            }
+            var text = out.toString();
+            assertAll(
+                                () -> assertTrue(text.contains(
+                                                    "\u21bb Revision from the chat queued \u00b7 applies after TASK-4"), text),
+                                () -> assertTrue(text.contains("o) open it"), text),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("plan", "fix-relay", null),
+                                                    outcome.openTarget()));
+        }
+
+        private record Run(String text, WorkChatDialogue.@org.jspecify.annotations.Nullable OpenTarget target) {
+        }
+
+        private Run runWithReply(String ref, String decisionBody, String sidePath, String after) throws Exception {
+            var subject = "fix-relay";
+            var path = new AtomicInteger();
+            var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]}";
+            var replied = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[{\"turn_id\":\"T-1\",\"kind\":\"message\",\"author\":\"operator\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,"
+                                + "\"text\":\"ask\",\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:00Z\"},"
+                                + "{\"turn_id\":\"T-2\",\"kind\":\"message\",\"author\":\"replan\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,"
+                                + "\"text\":\"answer\",\"steps\":[],\"refs\":[" + ref + "],"
+                                + "\"at\":\"2026-10-16T10:00:01Z\"}]}";
+            fixture.start((request, response) -> {
+                var target = request.target();
+                if (target.endsWith("/chat/turns")) {
+                    path.incrementAndGet();
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (target.endsWith("/chat")) {
+                    response.json(200, path.get() == 0 ? chat : replied);
+                } else if (target.equals(sidePath)) {
+                    if (target.contains("/holds")) {
+                        response.json(200, "[{\"hold_id\":\"H-1\",\"subject_id\":\"" + subject + "\","
+                                            + "\"subject_kind\":\"plan\",\"kind\":\"integrity\","
+                                            + "\"cause\":\"the file changed\",\"attempts\":1,\"acts\":[\"retry\"]}]");
+                    } else {
+                        response.json(200, decisionBody);
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            WorkChatDialogue.Outcome outcome;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("ask\n\n" + after);
+                term.endOfInput();
+                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
+            }
+            return new Run(out.toString(), outcome.openTarget());
+        }
+
+        private OperatorContext fixedContext(VirtualScreenTerminal term) {
+            var env = new HashMap<>(fixture.environment());
+            env.put("LANG", "en_US.UTF-8");
+            return new OperatorContext(env, fixture.base().getParent(), true,
+                                ClientEnvironment.capture(env), term::terminal, null,
+                                java.time.Clock.fixed(java.time.Instant.parse("2026-10-16T10:00:30Z"),
+                                                    java.time.ZoneOffset.UTC));
+        }
+    }
 }

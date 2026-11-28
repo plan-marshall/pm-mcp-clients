@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.PausePoint;
@@ -25,6 +26,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 
+import picocli.CommandLine;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
@@ -383,7 +385,43 @@ final class ActionSupport {
                         boolean noInput) throws IOException {
         context.gate().verify();
         var out = spec.commandLine().getOut();
-        return WorkChatDialogue.run(context, out, kind, id, false, noInput);
+        var outcome = WorkChatDialogue.runDetailed(context, out, kind, id, false, noInput);
+        var target = outcome.openTarget();
+        if (target != null) {
+            openTarget(context, out, target);
+        }
+        return outcome.exitCode();
+    }
+
+    /**
+     * Opens the target an {@code o} named in the chat, where its view is
+     * ({@code 28-chat.adoc#status-lines}): a decision its answer dialogue, a hold its dialogue, the
+     * plan view for a queued revision, and an act the view of the subject that owns it.
+     *
+     * @param context the operator context
+     * @param out     the chat's output, which the target's dialogue writes on
+     * @param target  the target, as the chat named it
+     * @throws IOException on transport failure
+     */
+    private static void openTarget(OperatorContext context, PrintWriter out, WorkChatDialogue.OpenTarget target)
+                        throws IOException {
+        switch (target.kind()) {
+            case "hold" -> OperatorActions.runHold(context, out, target.id(), target.subId());
+            case "decision" -> runInProcess(context, out, new AnswerCommand(context), target.id());
+            case "plan" -> runInProcess(context, out, new PlanCommand(context), target.id());
+            case "epic" -> runInProcess(context, out, new EpicCommand(context), target.id());
+            default -> {
+                // A kind the chat does not open leaves nothing to do.
+            }
+        }
+    }
+
+    private static void runInProcess(OperatorContext context, PrintWriter out,
+                        Callable<Integer> command, String argument) {
+        var commandLine = new CommandLine(command);
+        commandLine.setOut(new PrintWriter(out, true));
+        commandLine.setErr(new PrintWriter(out, true));
+        commandLine.execute(argument);
     }
 
     /**

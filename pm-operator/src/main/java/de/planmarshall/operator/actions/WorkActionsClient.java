@@ -33,6 +33,7 @@ import de.planmarshall.api.control.PlanSettingsRecord;
 import de.planmarshall.api.control.PlanSettingsUpdateResult;
 import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.control.WorkActions;
+import de.planmarshall.api.decision.DecisionEnvelope;
 import de.planmarshall.api.http.HttpExchange;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
@@ -506,6 +507,23 @@ public final class WorkActionsClient {
             throw new OperatorRefusedException(kind + CHAT + " proposal", response);
         }
         return ChatResource.fromJson(response.bodyText());
+    }
+
+    /**
+     * @param id the decision
+     * @return the decision as the runtime serves it, or {@code null} when it cannot be read (it may be
+     *         answered already); the status line then names only its id and state
+     */
+    public @Nullable DecisionEnvelope decision(String id) {
+        try {
+            var response = context.runtime(true).send(HttpRequest.get(DECISIONS + "/" + path(id)));
+            if (response.status() == 200) {
+                return DecisionEnvelope.fromJson(response.bodyText());
+            }
+        } catch (IOException _) {
+            // A status line is a best-effort read: the chat still names the target it cannot describe.
+        }
+        return null;
     }
 
     /**

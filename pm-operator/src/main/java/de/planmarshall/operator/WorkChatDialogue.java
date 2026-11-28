@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -27,11 +28,14 @@ import de.planmarshall.api.chat.ChatMessageKeys;
 import de.planmarshall.api.chat.ChatProposal;
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatScopeKind;
+import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.chat.ChatTurn;
 import de.planmarshall.api.chat.MessageText;
 import de.planmarshall.api.chat.ProposalState;
 import de.planmarshall.api.chat.TurnKind;
+import de.planmarshall.api.chat.TurnRef;
 import de.planmarshall.api.chat.TurnStatus;
+import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
@@ -98,7 +102,8 @@ final class WorkChatDialogue {
         private boolean startersActive;
         private @Nullable String knowsSignature;
         private final List<String> changeLines = new ArrayList<>();
-        private @Nullable String lastStatusId;
+        private final Map<String, OpenTarget> statusTargets = new LinkedHashMap<>();
+        private @Nullable OpenTarget lastStatusTarget;
 
         private ChatLoopState(boolean endedChat) {
             this.endedChat = endedChat;
@@ -133,7 +138,7 @@ final class WorkChatDialogue {
     private final boolean ended;
     private final java.time.Clock clock;
     private boolean chatReset;
-    private @Nullable String openRequest;
+    private @Nullable OpenTarget openRequest;
     private @Nullable String subjectRole;
     private @Nullable String lastKnowsLine;
 
@@ -148,12 +153,22 @@ final class WorkChatDialogue {
     }
 
     /**
+     * The target an {@code o} asked to open.
+     *
+     * @param kind  the target's kind: {@code decision}, {@code hold}, {@code plan} or {@code epic}
+     * @param id    the target's id, or the plan an epic act belongs to
+     * @param subId the hold's id, or {@code null}
+     */
+    record OpenTarget(String kind, String id, @Nullable String subId) {
+    }
+
+    /**
      * The outcome of one chat: its exit code and the target an {@code o} asked to open, if any.
      *
      * @param exitCode   the dialogue's exit code
-     * @param openTarget the id of the target {@code o} opens, or {@code null}
+     * @param openTarget the target {@code o} opens, or {@code null}
      */
-    record Outcome(int exitCode, @Nullable String openTarget) {
+    record Outcome(int exitCode, @Nullable OpenTarget openTarget) {
     }
 
     /**
@@ -731,11 +746,34 @@ final class WorkChatDialogue {
             if (onStart != null) {
                 prompt.raw("  " + OutputSafety.stripControlSequences(onStart));
             }
+            showQueuedRevisionStatus(updated, loop);
             return;
         }
         var boundary = applies != null && applies.key().endsWith("after_task");
         prompt.line("operator.actions.chat.accepted",
                             Map.of("when", boundary ? "boundary" : "other"));
+        if (boundary) {
+            showQueuedRevisionStatus(updated, loop);
+        }
+    }
+
+    /**
+     * Shows the plan's queued revision as the target it is: the line its view carries, and the way to
+     * that view through {@code o}.
+     */
+    private void showQueuedRevisionStatus(ChatProposal proposal, ChatLoopState loop) {
+        var applies = proposal.applies();
+        if (applies == null) {
+            return;
+        }
+        var args = new LinkedHashMap<String, Object>(applies.args());
+        args.putIfAbsent(KEY_PLAN, OutputSafety.stripControlSequences(subjectId));
+        args.put("applies", applies.key().endsWith("on_start") ? "on_start" : "after_task");
+        var line = MessageCatalogue.format(prompt.locale(), "control.chat.revision_queued", args);
+        printStatusLine("\u21bb", line, openHint());
+        var target = new OpenTarget("plan", subjectId, null);
+        loop.statusTargets.put(subjectId, target);
+        loop.lastStatusTarget = target;
     }
 
     private @Nullable ChatResource handleRejectOnlyProposal(ChatResource chat, ChatProposal proposal,
@@ -940,7 +978,7 @@ final class WorkChatDialogue {
     }
 
     private void openTarget(@Nullable String id, ChatLoopState loop) {
-        var target = id != null ? id : loop.lastStatusId;
+        var target = id != null ? loop.statusTargets.get(id) : loop.lastStatusTarget;
         if (target == null) {
             prompt.line("operator.actions.chat.nothing_to_open", Map.of());
             return;
@@ -948,6 +986,119 @@ final class WorkChatDialogue {
         prompt.raw(MessageCatalogue.format(prompt.locale(), KEY_CHAT_LEFT,
                             Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(subjectId))));
         openRequest = target;
+    }
+
+    /**
+     * Prints the status line of every target a turn names, and remembers it for {@code o}: the chat
+     * shows the target with its state and offers only the way to it, never its own acts.
+     */
+    private void showStatusLines(ChatTurn turn, ChatLoopState loop) {
+        for (var ref : turn.refs()) {
+            switch (ref.kind()) {
+                case DECISION -> showDecisionStatus(ref.id(), loop);
+                case HOLD -> showHoldStatus(ref.id(), loop);
+                case ACT -> showActStatus(ref, loop);
+                default -> {
+                    // tasks, files and plans carry no status line of their own
+                }
+            }
+        }
+    }
+
+    private void showDecisionStatus(String id, ChatLoopState loop) {
+        var parts = new ArrayList<String>();
+        parts.add(OutputSafety.stripControlSequences(id));
+        parts.add(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.status.open", Map.of()));
+        var envelope = client.decision(id);
+        if (envelope != null) {
+            parts.add(DecisionBlockWords.text(prompt.locale(), envelope.blocks()));
+        }
+        printStatusLine("\u25c6", String.join(" \u00b7 ", parts), openHint());
+        var target = new OpenTarget("decision", id, null);
+        loop.statusTargets.put(id, target);
+        loop.lastStatusTarget = target;
+    }
+
+    private void showHoldStatus(String id, ChatLoopState loop) {
+        var parts = new ArrayList<String>();
+        parts.add(OutputSafety.stripControlSequences(id));
+        for (var hold : holdsQuietly()) {
+            if (hold.holdId().equals(id)) {
+                parts.add(MessageCatalogue.format(prompt.locale(), "control.hold.kind." + hold.kind(),
+                                    Map.of()));
+                if (!hold.cause().isBlank()) {
+                    parts.add(OutputSafety.stripControlSequences(hold.cause()));
+                }
+                break;
+            }
+        }
+        printStatusLine("\u2016", String.join(" \u00b7 ", parts), openHint());
+        var target = new OpenTarget("hold", subjectId, id);
+        loop.statusTargets.put(id, target);
+        loop.lastStatusTarget = target;
+    }
+
+    private List<HoldRecord> holdsQuietly() {
+        try {
+            return client.holds(subjectId);
+        } catch (IOException _) {
+            return List.of();
+        }
+    }
+
+    private void showActStatus(TurnRef ref, ChatLoopState loop) {
+        var act = Objects.requireNonNull(ref.act());
+        var subject = Objects.requireNonNull(ref.subject());
+        var title = actTitle(act);
+        var subjectIdText = OutputSafety.stripControlSequences(subject.id());
+        var acts = MessageCatalogue.format(prompt.locale(), "control.chat.card.act",
+                            Map.of("act", title + " " + subjectIdText, KEY_SUBJECT, subjectIdText));
+        var command = actCommand(act, subject);
+        printStatusLine("\u2016", acts, command == null ? "" : command);
+        var target = new OpenTarget(subject.kind().wireValue(), subject.id(), null);
+        loop.statusTargets.put(subject.id(), target);
+        loop.lastStatusTarget = target;
+    }
+
+    private String actTitle(String act) {
+        var key = "operator.actions.chat.act." + act;
+        var text = MessageCatalogue.format(prompt.locale(), key, Map.of());
+        return text.startsWith("operator.actions.") ? act : text;
+    }
+
+    /**
+     * @param act     the act the role named
+     * @param subject the subject the act is offered on
+     * @return the command that carries out the act, with no argument the reference does not name, or
+     *         {@code null} where the reference names no command for it
+     */
+    private @Nullable String actCommand(String act, ChatSubject subject) {
+        var id = OutputSafety.stripControlSequences(subject.id());
+        return switch (act) {
+            case "pause" -> "plan pause " + id;
+            case "start" -> "plan start " + id;
+            case "cancel" -> "plan cancel " + id;
+            case "abandon" -> "plan abandon " + id;
+            case "settings" -> "config <aspect> --plan " + id;
+            case "next_plan" -> "epic next " + id;
+            case "auto" -> "epic auto " + id;
+            case "decompose" -> "epic decompose " + id;
+            case "archive" -> "epic archive " + id;
+            case "cancel_epic" -> "epic cancel " + id;
+            default -> null;
+        };
+    }
+
+    private void printStatusLine(String mark, String text, String tail) {
+        var line = "  " + mark + " " + text;
+        if (!tail.isBlank()) {
+            line = line + "   " + tail;
+        }
+        prompt.raw(line);
+    }
+
+    private String openHint() {
+        return MessageCatalogue.format(prompt.locale(), "operator.actions.chat.open_hint", Map.of());
     }
 
     private void showUnprintedTurns(ChatResource chat, ChatLoopState loop) {
@@ -959,6 +1110,7 @@ final class WorkChatDialogue {
             } else if (loop.printedTurnIds.add(turn.turnId())) {
                 loop.partialTurnIds.remove(turn.turnId());
                 showTurn(turn);
+                showStatusLines(turn, loop);
             }
         }
     }
