@@ -106,3 +106,36 @@ epic: ui-improvements
 - The start chat `ChatDialogue` still ends on an empty line.
 
 **PLAN-42, 44 and 48:** they share `PlanCommand`, `EpicCommand`, `ActionSupport`, `WorkActionDialogue` and the `operator` packs. They rebase at their unpark.
+
+## The duplicate run (stopped 2026-11-28)
+
+A second build of this plan was a `/plan-marshall` run, `plan-138-cli-chat-dialogue`.
+- Its branch was `feature/plan-138-cli-chat-dialogue`, based on `6932a4dd`.
+- It held 8 commits and 8 more changed files, and it had no pull request.
+- It was still in the execute phase at 20:55Z, after #612 had merged.
+
+The operator stopped it on 2026-11-28.
+
+**Verified by a read-only sub-agent:**
+- `main` at `33aed802` holds everything the spec requires.
+- No deliverable and no document change exists only in the stopped run.
+- Its extra keys `control.chat.changed_since_no_version` and `control.chat.follow_up.opened_no_project` were against the spec ("Add no `control.chat.*` key").
+
+**Cleanup:**
+- The worktree and the local branch are removed. The branch was never pushed.
+- The work is kept locally in `.plan/temp/plan-138-dup/`: `branch.bundle`, `full-vs-base.patch`, `uncommitted.patch`, `solution_outline.md` and `status.json`.
+
+**Reusable ideas from it** (reported to the operator; folded into no spec):
+- L3-6: the "no change yet" notice is checked against the phase, outside execute and finalize (its `WorkChatDialogue.java:693-718`). These are PLAN-139's files.
+- L3-9: every line typed while the role writes is kept (its `:337-357`).
+- Captures:
+  - `ScreenCaptureIT` gains `timing=realistic` and "keys after the broadcast" columns, documented in its `27-tui-testing.adoc:204-237`;
+  - with these, the `s` prompt capture really shows a reply being written. It still never presses `s`;
+  - this fits PLAN-139's D5.
+- Mock chat steps get identifiers instead of English words, so the German captures carry no English (`ChatScripts.java:54-62`). Optional.
+
+**Not reusable:**
+- Its escape test checks the follower's lines, not the terminal output.
+- It also ends silently on `chat.ended`.
+- It matches the server's message text.
+- It avoids L3-2 and L3-3 only by dropping "Retry?".
