@@ -157,6 +157,7 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 - OBSERVED: `doc/design/terminal-client/28-chat.adoc` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java` — present at HEAD 33aed802 (cleanup 2026-11-28, declared surface understated)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java` — present at HEAD 33aed802 (cleanup 2026-11-28, declared surface understated)
+- OBSERVED: `doc/design/terminal-client/26-cleanup.adoc` — present at HEAD 33aed802 (amendment 2026-11-28)
 
 ## Dependencies and Sequencing
 
@@ -236,6 +237,14 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
   - Add no restated key rows to `14-transcripts-decisions.adoc` or `22-texts-actions.adoc`; link the packs.
   - A key not yet built goes to "Texts to add". `operator.decision.chat_wait` (`:451`) is still missing from the packs.
 - **Shared with PLAN-193:** both delete `start.chat.*` keys in `start.{en,de}.properties`. This plan deletes the terminal-only ones; both keep `start.chat.subject/waits/proposed/stored`. Whichever lands second rebases.
+
+## Amendment 2026-11-28 (PLAN-03 residue)
+
+On the operator's word of 2026-11-28 ("5 and 6: … add to existing (preferred)"). **This section binds over the body where they differ.**
+- D5 gains one document correction: `doc/design/terminal-client/26-cleanup.adoc:50` says `frees 1.8 GB`, while the fixture frees `1997956704` bytes (`reports-and-system.json:678,697`).
+  - Write the size as the terminal formats it for that fixture value.
+  - Leave the review captures under `doc/claude_review/` alone. They record what was seen.
+- Done when (D5): the line matches the size the console prints for that fixture value (evidence order: `none`).
 
 ## Hand-Off Command
 
