@@ -2133,4 +2133,384 @@ class WorkChatDialogueTest {
                                                     java.time.ZoneOffset.UTC));
         }
     }
+
+    @Nested
+    @DisplayName("what happened meanwhile (D3)")
+    class NoticesAndEndedCauses {
+
+        private static final String SUBJECT = "fix-relay";
+
+        @ParameterizedTest(name = "{0} lines")
+        @ValueSource(ints = {3, 4})
+        @DisplayName("a notice folds above three lines only")
+        void noticeFoldsAboveThreeLines(int lineCount) throws Exception {
+            de.planmarshall.api.chat.ChatTurnCompletedEvent.fromJson(JsonTree.write(noticePayload(lineCount)));
+            var combined = runIdleNotice(lineCount, false).combined();
+            var expectedLines = lineCount == 3;
+            assertAll(
+                                () -> assertEquals(expectedLines, combined.contains("TASK-4 done"), combined),
+                                () -> assertEquals(!expectedLines,
+                                                    combined.contains(lineCount + " changes to " + SUBJECT
+                                                                        + " \u00b7 changes shows them"), combined));
+        }
+
+        @Test
+        @DisplayName("changes prints the lines a folded notice kept")
+        void changesPrintsTheFoldedLines() throws Exception {
+            var combined = runIdleNotice(4, true).combined();
+            assertTrue(combined.indexOf("4 changes to " + SUBJECT) < combined.lastIndexOf("TASK-4 done"), combined);
+        }
+
+        @Test
+        @DisplayName("without cursor control the notice prints between the lines at the next prompt")
+        void noticeWithoutCursorControl() throws Exception {
+            var result = runIdleNotice(2, false);
+            assertTrue(result.combined().contains("TASK-4 done"), result.combined());
+        }
+
+        /**
+         * A notice the stream carries before the chat opens is printed between the transcript and the
+         * first prompt; the events are sent before the chat is opened, so the drain is deterministic.
+         */
+        private Result runIdleNotice(int lines, boolean changes) throws Exception {
+            var eventsSent = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticePayload(lines)));
+                        eventsSent.countDown();
+                        pump();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    try {
+                        eventsSent.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                    response.json(200, emptyChat());
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            String screen;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!seenNotice(term, out) && System.nanoTime() < deadline) {
+                    pump();
+                }
+                if (changes) {
+                    term.type("changes\n");
+                    pump();
+                }
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                screen = String.join("\n", term.screen().lines());
+            }
+            return new Result(out.toString(), screen);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"operator", "proposal_carried", "answered_elsewhere", "subject_ended", "entry_closed"})
+        @DisplayName("a chat ended elsewhere prints the notice of its cause")
+        void endedCauseIsPrinted(String endedBy) throws Exception {
+            var text = runEnded(endedBy);
+            var expected = switch (endedBy) {
+                case "operator" -> "The earlier chat is kept with " + SUBJECT + ".";
+                case "proposal_carried" -> "The proposal was carried out; the chat has ended and is kept with "
+                                    + SUBJECT + ".";
+                case "answered_elsewhere" -> SUBJECT + " is answered; the chat has ended with it.";
+                case "subject_ended" -> SUBJECT + " has ended; the chat has ended with it.";
+                default -> "The request was abandoned; the chat has ended with it.";
+            };
+            assertTrue(text.contains(expected), text);
+        }
+
+        private String runEnded(String endedBy) throws Exception {
+            var turnPosted = new CountDownLatch(1);
+            var chat = emptyChat();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                        var ended = new LinkedHashMap<String, Object>();
+                        ended.put("chat_id", "C-1");
+                        ended.put("ended_by", endedBy);
+                        stream.send("chat.ended", eventData("chat.ended", SUBJECT, ended));
+                        pump();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    turnPosted.countDown();
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                term.type("hi\n\n");
+                runner.join(5000);
+            }
+            return out.toString();
+        }
+
+        @Test
+        @DisplayName("three lines typed while the role writes are offered in order afterwards")
+        void heldLinesAreKeptInOrder() throws Exception {
+            var posted = new CopyOnWriteArrayList<String>();
+            var turnPosted = new CountDownLatch(1);
+            var linesTyped = new CountDownLatch(1);
+            var chat = emptyChat();
+            var replied = chatJson("plan", "plan", "outline",
+                                turnJson("T-1", "operator", "hi", "") + ","
+                                                    + turnJson("T-2", "replan", "Answer", ""));
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.started", startedData());
+                        stream.send("chat.turn.delta", eventData("chat.turn.delta", SUBJECT,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "text", "Answer\n")));
+                        assertTrue(linesTyped.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
+                                                                "status", "complete", "untrusted", false,
+                                                                "text", "Answer", "refs", List.of(), "lines", List.of())));
+                        pump();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    var parsed = JsonTree.parse(request.bodyText());
+                    if (parsed instanceof Map<?, ?> map && map.get("text") instanceof String text) {
+                        posted.add(text);
+                    }
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    turnPosted.countDown();
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, turnPosted.getCount() == 0 ? replied : chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var exitRef = new AtomicInteger(-1);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        exitRef.set(WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false));
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                term.type("hi\n\n");
+                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                term.type("a\nb\nc\n");
+                linesTyped.countDown();
+                pump();
+                term.type("\n\n\n");
+                pump();
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+            }
+            assertEquals(2, posted.size(), posted.toString());
+            assertTrue(posted.get(1).startsWith("a"), "the first held line is offered first: " + posted);
+        }
+
+        @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")
+        @CsvSource({"outline,plan,plan,true", "execute,plan,plan,false", "finalize,plan,plan,false",
+            "outline,archive,plan,false", "outline,plan,epic,false"})
+        @DisplayName("the no-proposal notice is said once and only before the revision window")
+        void noProposalNoticeIsPhaseAware(String phase, String scope, String kind, boolean expected) throws Exception {
+            var path = new AtomicInteger();
+            var empty = chatJson(kind, scope, phase, "");
+            var replied = chatJson(kind, scope, phase, turnJson("T-1", "operator", "hi", "")
+                                + "," + turnJson("T-2", "replan", "answer", ""));
+            fixture.start((request, response) -> {
+                var target = request.target();
+                if (target.endsWith("/chat/turns")) {
+                    path.incrementAndGet();
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (target.endsWith("/chat")) {
+                    response.json(200, path.get() == 0 ? empty : replied);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("hi\n\nq\n");
+                term.endOfInput();
+                WorkChatDialogue.run(fixed, new PrintWriter(out), kind, SUBJECT, false, false);
+            }
+            assertEquals(expected, out.toString().contains("proposes no change yet"), out.toString());
+        }
+
+        private Result runWithReplyStreamingReply(int lines, boolean changes) throws Exception {
+            return runWithReplyStreamingReply(lines, changes, "xterm-256color");
+        }
+
+        private Result runWithReplyStreamingReply(int lines, boolean changes, String termKind)
+                            throws Exception {
+            var turnPosted = new CountDownLatch(1);
+            var chat = emptyChat();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.started", startedData());
+                        stream.send("chat.turn.delta", eventData("chat.turn.delta", SUBJECT,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "text", "Answer line\n")));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticePayload(lines)));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
+                                                                "status", "complete", "untrusted", false,
+                                                                "text", "Answer line", "refs", List.of(), "lines", List.of())));
+                        pump();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    turnPosted.countDown();
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            String screen;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var env = new HashMap<>(fixture.environment());
+                env.put("LANG", "en_US.UTF-8");
+                env.put("TERM", termKind);
+                var fixed = new OperatorContext(env, fixture.base().getParent(), true,
+                                    ClientEnvironment.capture(env), term::terminal, null,
+                                    java.time.Clock.fixed(java.time.Instant.parse("2026-10-16T10:00:30Z"),
+                                                        java.time.ZoneOffset.UTC));
+                term.type("hi\n\n");
+                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!seenNotice(term, out) && System.nanoTime() < deadline) {
+                    pump();
+                }
+                if (changes) {
+                    term.type("changes\n");
+                    pump();
+                }
+                term.type("q\n");
+                term.endOfInput();
+                WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", SUBJECT, false, false);
+                screen = String.join("\n", term.screen().lines());
+            }
+            return new Result(out.toString(), screen);
+        }
+
+        private record Result(String text, String screen) {
+            private String combined() {
+                return screen + "\n" + text;
+            }
+        }
+
+        private static void pump() {
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(150));
+        }
+
+        private static boolean seenNotice(VirtualScreenTerminal term, StringWriter out) {
+            return String.join("\n", term.screen().lines()).contains("\u2013")
+                                || out.toString().contains("\u2013");
+        }
+
+        private Map<String, Object> noticePayload(int lines) {
+            var narrative = new ArrayList<Map<String, Object>>();
+            var keys = List.of("task_ended", "phase_changed", "decision_opened", "pr_merged", "version_changed");
+            for (int index = 0; index < lines; index++) {
+                var key = keys.get(index);
+                var args = switch (key) {
+                    case "task_ended" -> Map.of("task_id", "TASK-4", "outcome", "done");
+                    case "phase_changed" -> Map.of("phase", "execute");
+                    case "decision_opened" -> Map.of("id", "Q-009", "blocks", "plan");
+                    case "pr_merged" -> Map.of("number", 214);
+                    default -> Map.of("version", 8, "cause", "chat");
+                };
+                narrative.add(Map.of("key", "chat.line." + key, "args", args, "refs", List.of(),
+                                    "at", "2026-10-16T10:00:20Z"));
+            }
+            return Map.of("chat_id", "C-1", "turn_id", "T-9", "kind", "notice", "status", "complete",
+                                "untrusted", false, "text", "", "refs", List.of(), "lines", narrative);
+        }
+
+        private String emptyChat() {
+            return chatJson("plan", "plan", "outline", "");
+        }
+
+        private String chatJson(String kind, String scope, String phase, String turns) {
+            return "{\"id\":\"C-1\",\"subject\":{\"kind\":\"" + kind + "\",\"id\":\"" + SUBJECT
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"" + scope
+                                + "\",\"state\":\"chat.turn\",\"context\":{\"knows\":[{\"key\":\"chat.knows.phase\","
+                                + "\"args\":{\"phase\":\"" + phase + "\"}}],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[" + turns + "]}";
+        }
+
+        private static String turnJson(String id, String author, String text, String refs) {
+            return "{\"turn_id\":\"" + id + "\",\"kind\":\"message\",\"author\":\"" + author
+                                + "\",\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,\"text\":\""
+                                + text + "\",\"steps\":[],\"refs\":[" + refs + "],\"at\":\"2026-10-16T10:00:01Z\"}";
+        }
+
+        private static String startedData() {
+            return eventData("chat.turn.started", SUBJECT, Map.of(
+                                "chat_id", "C-1", "turn_id", "T-2", "kind", "message", "author", "replan",
+                                "format", "plain", "untrusted", false, "model", "sonnet",
+                                "context", Map.of("knows", List.of(), "as_of", "2026-10-16T10:00:00Z")));
+        }
+
+        private static String eventData(String eventName, String subjectId, Map<String, Object> payload) {
+            var map = new LinkedHashMap<String, Object>();
+            map.put("event", eventName);
+            map.put("at", "2026-10-16T10:00:20Z");
+            map.put("scope", Map.of("kind", "plan", "id", subjectId));
+            map.putAll(payload);
+            return JsonTree.write(map);
+        }
+
+        private OperatorContext fixedContext(VirtualScreenTerminal term) {
+            var env = new HashMap<>(fixture.environment());
+            env.put("LANG", "en_US.UTF-8");
+            return new OperatorContext(env, fixture.base().getParent(), true,
+                                ClientEnvironment.capture(env), term::terminal, null,
+                                java.time.Clock.fixed(java.time.Instant.parse("2026-10-16T10:00:30Z"),
+                                                    java.time.ZoneOffset.UTC));
+        }
+    }
 }

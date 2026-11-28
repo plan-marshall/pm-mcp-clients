@@ -11,7 +11,9 @@ package de.planmarshall.operator;
 
 import java.io.IOError;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -38,6 +40,7 @@ import de.planmarshall.api.chat.ChatTurnDeltaEvent;
 import de.planmarshall.api.chat.ChatTurnProgressEvent;
 import de.planmarshall.api.chat.ChatTurnStartedEvent;
 import de.planmarshall.api.chat.MessageText;
+import de.planmarshall.api.chat.NarrativeLine;
 import de.planmarshall.api.chat.TurnKind;
 import de.planmarshall.api.chat.TurnStatus;
 import de.planmarshall.api.event.EventEnvelope;
@@ -82,10 +85,20 @@ final class ChatStreamFollower implements AutoCloseable {
 
     record Outcome(
     boolean completedViaStream,
-    @Nullable String heldFirstLine,
+    List<String> heldLines,
     boolean leftDialogue,
     @Nullable ChatEndedEvent endedEvent
     ) {
+    }
+
+    /**
+     * What the stream carried that the dialogue prints between its prompts: the notices written
+     * while no reply was followed, and a chat that ended meanwhile.
+     *
+     * @param notices the notice turns, in arrival order
+     * @param ended   the chat's end, or {@code null}
+     */
+    record PendingNotices(List<ChatTurnCompletedEvent> notices, @Nullable ChatEndedEvent ended) {
     }
 
     private final WorkActionsClient client;
@@ -93,19 +106,24 @@ final class ChatStreamFollower implements AutoCloseable {
     private final String subjectId;
     private final String locale;
     private final Consumer<ChatContext> replyContext;
+    private final Consumer<List<NarrativeLine>> noticePrinter;
     private final @Nullable HttpExchange exchange;
     private final BlockingQueue<StreamItem> queue = new LinkedBlockingQueue<>();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean streamEnded = new AtomicBoolean();
+    private final List<ChatTurnCompletedEvent> pendingNotices = new ArrayList<>();
+    private volatile boolean following;
     private final @Nullable Thread sseThread;
 
     private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId, String locale,
-                        Consumer<ChatContext> replyContext, @Nullable HttpExchange exchange) {
+                        Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter,
+                        @Nullable HttpExchange exchange) {
         this.client = client;
         this.kind = kind;
         this.subjectId = subjectId;
         this.locale = locale;
         this.replyContext = replyContext;
+        this.noticePrinter = noticePrinter;
         this.exchange = exchange;
         if (exchange != null) {
             this.sseThread = Thread.ofPlatform().daemon(true)
@@ -122,27 +140,30 @@ final class ChatStreamFollower implements AutoCloseable {
      */
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale) {
         return open(client, kind, subjectId, locale, context -> {
+        }, lines -> {
         });
     }
 
     /**
      * Opens the subject's SSE stream before the chat is read, and reports the context every reply
-     * of the role carries, so the dialogue can reprint what the role knows when it changed.
+     * of the role carries and every notice written while no reply is followed.
      *
-     * @param client       the actions client
-     * @param kind         the subject kind
-     * @param subjectId    the subject id
-     * @param locale       the interface locale
-     * @param replyContext what a reply started with
+     * @param client        the actions client
+     * @param kind          the subject kind
+     * @param subjectId     the subject id
+     * @param locale        the interface locale
+     * @param replyContext  what a reply started with
+     * @param noticePrinter where a notice goes that arrives while no reply is followed
      * @return the follower
      */
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale,
-                        Consumer<ChatContext> replyContext) {
+                        Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter) {
         HttpExchange opened = null;
         try {
             opened = client.openEvents(kind, subjectId);
             if (opened.status() == 200) {
-                return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, opened);
+                return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, noticePrinter,
+                                    opened);
             }
             opened.close();
         } catch (IOException _) {
@@ -150,7 +171,7 @@ final class ChatStreamFollower implements AutoCloseable {
                 closeQuietly(opened);
             }
         }
-        return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, null);
+        return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, noticePrinter, null);
     }
 
     boolean isActive() {
@@ -167,8 +188,70 @@ final class ChatStreamFollower implements AutoCloseable {
         }
     }
 
+    /**
+     * Takes what the stream carried while no reply was followed: the notices to print between two
+     * prompts, and a chat that ended meanwhile. Events of a reply that is not followed belong to
+     * nobody and are dropped.
+     *
+     * @return the notices and the end, if any
+     */
+    synchronized PendingNotices drainNotices() {
+        var notices = new ArrayList<>(pendingNotices);
+        pendingNotices.clear();
+        ChatEndedEvent ended = null;
+        while (true) {
+            var item = queue.peek();
+            if (item == null || item.signal() != StreamSignal.EVENT) {
+                break;
+            }
+            queue.poll();
+            if (EVENT_COMPLETED.equals(item.eventName())) {
+                var completed = completedNotice(item.payload());
+                if (completed != null) {
+                    notices.add(completed);
+                }
+            } else if (EVENT_ENDED.equals(item.eventName()) && ended == null) {
+                ended = endedEvent(item.payload());
+            }
+        }
+        return new PendingNotices(List.copyOf(notices), ended);
+    }
+
+    private static @Nullable ChatTurnCompletedEvent completedNotice(@Nullable Map<String, Object> payload) {
+        if (payload == null) {
+            return null;
+        }
+        try {
+            var completed = ChatTurnCompletedEvent.fromMap(stripEnvelope(payload));
+            return completed.kind() == TurnKind.NOTICE ? completed : null;
+        } catch (IOException _) {
+            return null;
+        }
+    }
+
+    private static @Nullable ChatEndedEvent endedEvent(@Nullable Map<String, Object> payload) {
+        if (payload == null) {
+            return null;
+        }
+        try {
+            return ChatEndedEvent.fromMap(stripEnvelope(payload));
+        } catch (IOException _) {
+            return null;
+        }
+    }
+
     Outcome followReply(LineReader reader, String chatId, String operatorTurnId, String fallbackRole,
                         Set<String> printedTurnIds) {
+        following = true;
+        try {
+            return followReplyReply(reader, chatId, operatorTurnId, fallbackRole, printedTurnIds);
+        } finally {
+            following = false;
+        }
+    }
+
+    private Outcome followReplyReply(LineReader reader, String chatId, String operatorTurnId,
+                        String fallbackRole, Set<String> printedTurnIds) {
         var stopKey = MessageCatalogue.format(locale, "operator.actions.key.stop", Map.of());
         var leaveKey = leaveKey(locale);
         var writingPrompt = MessageCatalogue.format(locale, "operator.actions.chat.writing",
@@ -191,7 +274,7 @@ final class ChatStreamFollower implements AutoCloseable {
         if (session.interruptedByUser.get()) {
             throw new StartPrompt.InterruptException();
         }
-        return new Outcome(session.state.completed, session.heldFirstLine.get(),
+        return new Outcome(session.state.completed, session.heldLinesSnapshot(),
                             session.leftDuringReply.get(), session.state.endedEvent);
     }
 
@@ -279,7 +362,7 @@ final class ChatStreamFollower implements AutoCloseable {
             enqueue(StreamItem.WAKEUP);
             return false;
         } else if (!line.isBlank()) {
-            session.heldFirstLine.compareAndSet(null, line);
+            session.hold(line);
         }
         return true;
     }
@@ -366,8 +449,17 @@ final class ChatStreamFollower implements AutoCloseable {
         } catch (IOException _) {
             return;
         }
-        if (!session.chatId.equals(completed.chatId()) || completed.kind() != TurnKind.MESSAGE
-                            || session.operatorTurnId.equals(completed.turnId())) {
+        if (!session.chatId.equals(completed.chatId())) {
+            return;
+        }
+        if (completed.kind() == TurnKind.NOTICE) {
+            // A notice of the subject: printed between the prompts, never inside the reply.
+            synchronized (this) {
+                pendingNotices.add(completed);
+            }
+            return;
+        }
+        if (completed.kind() != TurnKind.MESSAGE || session.operatorTurnId.equals(completed.turnId())) {
             return;
         }
         var expected = session.currentReplyTurnId();
@@ -498,7 +590,7 @@ final class ChatStreamFollower implements AutoCloseable {
         private final AtomicBoolean finished = new AtomicBoolean(false);
         private final AtomicBoolean leftDuringReply = new AtomicBoolean(false);
         private final AtomicBoolean interruptedByUser = new AtomicBoolean(false);
-        private final AtomicReference<@Nullable String> heldFirstLine = new AtomicReference<>();
+        private final List<String> heldLines = new ArrayList<>();
         private boolean stopRequested;
         private @Nullable String activeReplyTurnId;
 
@@ -530,6 +622,14 @@ final class ChatStreamFollower implements AutoCloseable {
 
         private synchronized @Nullable String currentReplyTurnId() {
             return activeReplyTurnId;
+        }
+
+        private synchronized void hold(String line) {
+            heldLines.add(line);
+        }
+
+        private synchronized List<String> heldLinesSnapshot() {
+            return List.copyOf(heldLines);
         }
     }
 
