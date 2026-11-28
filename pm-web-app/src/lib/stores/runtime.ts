@@ -2203,15 +2203,13 @@ export function selectObjectTab(tab: ObjectTab): void {
   // would be written back into the address of Intent or Changes, which name no node
   // (`plan-view-interaction.adoc#addresses`); `rememberedNode` keeps it for the return to Process.
   const rememberedNode = tab === 'process' && current ? rememberedNodeOf(current) : null;
-  runtimeStore.update((s) => ({
-    ...s,
-    objectTab: tab,
-    ...(tab !== 'process'
-      ? { phaseNode: null }
-      : rememberedNode
-        ? { phaseNode: rememberedNode }
-        : {}),
-  }));
+  let nodePatch: { phaseNode?: string | null } = {};
+  if (tab !== 'process') {
+    nodePatch = { phaseNode: null };
+  } else if (rememberedNode) {
+    nodePatch = { phaseNode: rememberedNode };
+  }
+  runtimeStore.update((s) => ({ ...s, objectTab: tab, ...nodePatch }));
   if (!current) {
     return;
   }
