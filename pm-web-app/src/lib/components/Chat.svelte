@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
-  import { translateChatMessage } from '../chat/messages';
   import { createChatStore, type ChatStore, type ChatStoreState } from '../chat/store';
   import type { ChatScopeKind, ChatSubject, ChatTarget, MessageText, TurnRef } from '../chat/types';
   import { formatTime } from '../display/format';
@@ -71,7 +70,7 @@
   let composeRef: { focus: () => void } | undefined = $state();
   let confirmNewOpen = $state(false);
   let dismissedRefToken = $state<string | null>(null);
-  let previousCompletedId = '';
+  // The live region stays empty: the log reads a finished reply once. Only a new proposal is announced here.
   let announcement = $state('');
 
   const MAX_LENGTH = 8000;
@@ -260,23 +259,6 @@
   $effect(() => {
     if (hashToken === null) {
       dismissedRefToken = null;
-    }
-  });
-
-  $effect(() => {
-    const completed = [...chatState.turns]
-      .reverse()
-      .find((turn) => turn.author !== 'operator' && turn.status !== 'streaming');
-    if (completed && completed.turn_id !== previousCompletedId) {
-      previousCompletedId = completed.turn_id;
-      if (completed.status === 'stopped' && !completed.text) {
-        announcement = $t('control.chat.stopped');
-      } else if (completed.kind === 'notice' && !completed.text && completed.lines?.length) {
-        const first = completed.lines[0];
-        announcement = translateChatMessage($t, { key: first.key, args: first.args });
-      } else {
-        announcement = completed.text;
-      }
     }
   });
 
