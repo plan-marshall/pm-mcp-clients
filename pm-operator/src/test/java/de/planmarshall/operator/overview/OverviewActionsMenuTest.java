@@ -173,6 +173,7 @@ class OverviewActionsMenuTest {
         @Test
         @DisplayName("an ended plan's chat reads the plan's chat and returns to the ended work")
         void endedPlan() throws Exception {
+            bodyOf.put("/api/v1/plans/" + plan + "/chat", archiveChat("plan", plan));
             openEnded(plan, "plan");
 
             var menu = openMenu();
@@ -183,7 +184,7 @@ class OverviewActionsMenuTest {
 
             run(entryFor(menu, "chat"));
 
-            assertFalse(callsContaining("GET /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
+            assertFalse(callsContaining("POST /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
             assertNull(app.buildScreen().menu(), "the entry closes the menu");
             assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind());
         }
@@ -192,11 +193,12 @@ class OverviewActionsMenuTest {
         @DisplayName("an ended epic's chat reads the epic's chat, never a plan's")
         void endedEpic() throws Exception {
             var epic = "epic-" + Generators.letterStrings(4, 8).next().toLowerCase();
+            bodyOf.put("/api/v1/epics/" + epic + "/chat", archiveChat("epic", epic));
             openEnded(epic, "epic");
 
             run(entryFor(openMenu(), "chat"));
 
-            assertFalse(callsContaining("GET /api/v1/epics/" + epic + "/chat").isEmpty(), calls.toString());
+            assertFalse(callsContaining("POST /api/v1/epics/" + epic + "/chat").isEmpty(), calls.toString());
             assertEquals(List.of(), callsContaining("/api/v1/plans/"));
         }
 
@@ -204,6 +206,7 @@ class OverviewActionsMenuTest {
         @DisplayName("the plan view of an ended plan offers the same chat")
         void endedPlanView() throws Exception {
             bodyOf.put("/api/v1/plans/" + plan + "/process", process(plan, "merged"));
+            bodyOf.put("/api/v1/plans/" + plan + "/chat", archiveChat("plan", plan));
             openEnded(plan, "plan");
             keys.handle(TuiKeyAction.OPEN);
             assertEquals(TuiLevel.Kind.PLAN, app.stack().level().kind());
@@ -213,8 +216,15 @@ class OverviewActionsMenuTest {
             assertEquals(1, menu.entries().size(), menu.entries().toString());
             assertEquals(List.of(), callsContaining("/actions"), "an ended plan has no actions to read");
             run(entryFor(menu, "chat"));
-            assertFalse(callsContaining("GET /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
+            assertFalse(callsContaining("POST /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
         }
+    }
+
+    private static String archiveChat(String kind, String subjectId) {
+        return "{\"id\":\"C-1\",\"subject\":{\"kind\":\"" + kind + "\",\"id\":\"" + subjectId
+                            + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"archive\","
+                            + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                            + "\"turns\":[]}";
     }
 
     private String process(String planId, String phaseState) {
@@ -230,6 +240,7 @@ class OverviewActionsMenuTest {
     @Test
     @DisplayName("a on a completion report offers the chat about its ended plan")
     void completionReport() throws Exception {
+        bodyOf.put("/api/v1/plans/" + plan + "/chat", archiveChat("plan", plan));
         bodyOf.put("/api/v1/reports", "{\"items\":[{\"id\":\"rep-1\",\"from\":{\"project_id\":\"" + project
                             + "\",\"plan_id\":\"" + plan + "\"},\"kind\":\"plan.ended\",\"subject\":\"ended\","
                             + "\"created_at\":\"2026-10-20T11:00:00Z\",\"sent_at\":\"2026-10-20T11:00:00Z\"}],"
@@ -250,7 +261,7 @@ class OverviewActionsMenuTest {
         assertEquals(1, menu.entries().size(), menu.entries().toString());
         assertTrue(menu.entries().getFirst().label().contains(plan), menu.entries().toString());
         run(entryFor(menu, "chat"));
-        assertFalse(callsContaining("GET /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
+        assertFalse(callsContaining("POST /api/v1/plans/" + plan + "/chat").isEmpty(), calls.toString());
         assertEquals(TuiLevel.Kind.PLAN_COMPLETION, app.stack().level().kind());
     }
 
