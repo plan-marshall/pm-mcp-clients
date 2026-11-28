@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -19,6 +20,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 
+import de.planmarshall.api.chat.ChatSubject;
+import de.planmarshall.api.chat.ChatSubjectKind;
+import de.planmarshall.api.chat.MessageText;
+import de.planmarshall.api.chat.QueuedRevision;
 import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.AlongsideLanding;
@@ -35,8 +40,33 @@ class ProjectWorkLevelTest {
     private final Clock clock = Clock.fixed(baseInstant, ZoneOffset.UTC);
 
     @Test
-    @DisplayName("empty project work returns non-selectable empty row")
-    void emptyWork() {
+    @DisplayName("a plan's row carries a queued revision in en and de and none without")
+    void queuedRevisionDetail() {
+        var revision = new QueuedRevision("chat-1", "turn-3",
+                            new ChatSubject(ChatSubjectKind.PLAN, "pln-1"), true,
+                            new MessageText("chat.applies.after_task", java.util.Map.of("task_id", "TASK-4")));
+        var withRevision = new ActivePlanSummary("pln-1", "Plan One", "execute", "running",
+                            null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
+                            2, 5, null, null, null, null, null, null, null, null, revision);
+        var without = new ActivePlanSummary("pln-1", "Plan One", "execute", "running",
+                            null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
+                            2, 5, null, null, null, null, null, null, null, null, null);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(withRevision), List.of(), List.of());
+        var plain = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(without), List.of(), List.of());
+        var en = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
+        var de = new ProjectWorkLevel(detail, false).rows("de", clock, false).getFirst().details();
+        var none = new ProjectWorkLevel(plain, false).rows("en", clock, false).getFirst().details();
+        assertAll(
+                            () -> assertTrue(en.contains(
+                                                "Revision from the chat queued \u00b7 applies after TASK-4"), en),
+                            () -> assertTrue(en.contains("h) chat"), en),
+                            () -> assertTrue(de.contains(
+                                                "Revision aus dem Chat vorgemerkt \u00b7 gilt nach TASK-4"), de),
+                            () -> assertTrue(none == null || !none.contains("Revision from the chat"), String.valueOf(none)));
+    }
+
+    @Test
+    @DisplayName("empty project work returns non-selectable empty row")    void emptyWork() {
         var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of());
         var level = new ProjectWorkLevel(detail, false);
         var rows = level.rows("en", clock, false);

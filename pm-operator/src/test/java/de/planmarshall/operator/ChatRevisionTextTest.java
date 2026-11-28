@@ -1,0 +1,84 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Map;
+
+import de.planmarshall.api.chat.ChatSubject;
+import de.planmarshall.api.chat.ChatSubjectKind;
+import de.planmarshall.api.chat.MessageText;
+import de.planmarshall.api.chat.QueuedRevision;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+@DisplayName("ChatRevisionText")
+class ChatRevisionTextTest {
+
+    private static final String AFTER_TASK = "chat.applies.after_task";
+    private static final String ON_START = "chat.applies.on_start";
+
+    private static QueuedRevision revision(ChatSubjectKind kind, String id, boolean open, String applies) {
+        var subject = new ChatSubject(kind, id);
+        var point = new MessageText(applies, "after_task".equals(applies.substring(applies.lastIndexOf('.') + 1))
+                            ? Map.of("task_id", "TASK-4") : Map.of());
+        return new QueuedRevision("chat-1", "turn-3", subject, open, point);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+        "en, Revision from the chat queued \u00b7 applies after TASK-4, h) chat",
+        "de, Revision aus dem Chat vorgemerkt \u00b7 gilt nach TASK-4, t) Chat"})
+    @DisplayName("an open chat gives the way to it")
+    void openChatGivesTheWay(String locale, String line, String way) {
+        var text = ChatRevisionText.line(locale, revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK),
+                            "fix-relay");
+        assertAll(
+                            () -> assertTrue(text.contains(line), text),
+                            () -> assertTrue(text.contains(way), text));
+    }
+
+    @Test
+    @DisplayName("a paused plan says it applies when it starts again")
+    void pausedPlan() {
+        var text = ChatRevisionText.line("en",
+                            revision(ChatSubjectKind.PLAN, "fix-relay", true, ON_START), "fix-relay");
+        assertTrue(text.contains("applies when fix-relay starts again"), text);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"en, from the chat of Q-007", "de, aus dem Chat von Q-007"})
+    @DisplayName("a decision's chat that ended names where the revision came from")
+    void decisionOrigin(String locale, String origin) {
+        var text = ChatRevisionText.line(locale,
+                            revision(ChatSubjectKind.DECISION, "plans/fix-relay/decisions/Q-007", false, AFTER_TASK),
+                            "fix-relay");
+        assertAll(
+                            () -> assertTrue(text.contains(origin), text),
+                            () -> assertFalse(text.contains("h) chat"), text));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"en, from an earlier chat", "de, aus einem fr\u00fcheren Chat"})
+    @DisplayName("the plan's own chat that ended says it is from an earlier chat")
+    void earlierChatOrigin(String locale, String origin) {
+        var text = ChatRevisionText.line(locale, revision(ChatSubjectKind.PLAN, "fix-relay", false, AFTER_TASK),
+                            "fix-relay");
+        assertAll(
+                            () -> assertTrue(text.contains(origin), text),
+                            () -> assertFalse(text.contains("h) chat"), text));
+    }
+}
