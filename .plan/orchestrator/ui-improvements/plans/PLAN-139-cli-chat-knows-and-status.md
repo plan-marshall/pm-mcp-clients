@@ -151,6 +151,10 @@ Specification: `doc/design/terminal-client/28-chat.adoc` (the whole part); `doc/
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/ChatDialogueIT.java` — present at 36764765 (re-grounding 2026-11-28; only if its scenarios are reused)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/VirtualScreenTerminal.java` — present at 36764765 (re-grounding 2026-11-28; read only, use `rawOutput()`)
 - OBSERVED: `doc/design/terminal-client/28-chat.adoc` — present at 36764765 (re-grounding 2026-11-28, declared surface understated)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java` — present at 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-operator/src/test/resources/screen-captures/PLAN-138.txt` — present at 33aed802 (amendment 2026-11-28)
+- OBSERVED: `doc/design/terminal-client/27-tui-testing.adoc` — present at 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/ChatScripts.java` — present at 33aed802 (amendment 2026-11-28)
 
 ## Dependencies and Sequencing
 
@@ -271,6 +275,44 @@ Re-read by a read-only sub-agent after #612 (PLAN-138) and #611 (PLAN-198, ADR 0
   - L3-5: folded into D3 above.
   - L3-4 is optional: reprint nothing twice after a dropped stream (`WorkChatDialogue.java:268-270,684-694`).
 - **Split:** the reason for the proposed D4 split, running while PLAN-138 was unlanded, is gone. The spec has 5 deliverables, within the limit, so it is emitted unsplit.
+
+## Amendment 2026-11-28 (the stopped PLAN-138 run's ideas)
+
+Folded on the operator's word of 2026-11-28 ("1: yes"). The source is the stopped duplicate `/plan-marshall` run of PLAN-138 (`landings/PLAN-138.md` § The duplicate run).
+- It may be read for reference, never merged. It is the git bundle `/Users/oliver/git/pm-mcp-clients/.plan/temp/plan-138-dup/branch.bundle`, branch `feature/plan-138-cli-chat-dialogue`, based on `6932a4dd`.
+- Implement against `main`'s classes. B's code predates #612 and does not fit them.
+- **This section binds over the body and every earlier section where they differ.**
+- The plan keeps 5 deliverables.
+
+**D3 gains two items. Both are layer-3 findings of the PLAN-138 landing.**
+- **The no-proposal notice is phase-aware (PLAN-138 L3-6).**
+  - Today `reportNoProposalOnce` (`WorkChatDialogue.java:396-403`) prints `operator.actions.chat.no_proposal` whenever the chat holds no proposal, whatever the phase. In `execute` and `finalize`, and in ended or epic chats, that text is wrong.
+  - Say it once, and only on a plan chat whose phase (`chat.knows.phase`, the knows line of D1) comes before the revision window, that is outside `execute` and `finalize`. Elsewhere print nothing.
+  - B did this at its `WorkChatDialogue.java:693-718`. If `28-chat.adoc` names the phase rule differently, the design wins. Say so in the PR.
+- **Every line typed while the role writes is kept (PLAN-138 L3-9).**
+  - Today only the first non-blank line is held: `session.heldFirstLine.compareAndSet(null, line)` (`ChatStreamFollower.java:260-261`). Later lines are dropped without notice.
+  - Keep each line in typed order, and offer them after the reply as the held line is offered today (`WorkChatDialogue.java:230-231,240`).
+  - B did this at its `:337-357`.
+- **Done-when added to D3:**
+  - A `WorkChatDialogueTest` case per phase asserts the notice in a phase before the window, and its absence in `execute`, `finalize`, an ended chat and an epic chat.
+  - A case types three lines during a reply and asserts all three are offered, in order.
+  - Each fails on a revert (evidence order: `test-first`).
+
+**D5 gains realistic-timing captures.**
+- `ScreenCaptureIT` gains a `timing=realistic` column and a "keys after the broadcast" column, so a capture can show a reply while it is being written. Document both in `doc/design/terminal-client/27-tui-testing.adoc`, beside the existing columns. B's version is at its `ScreenCaptureIT` (+67 lines) and its `27-tui-testing.adoc:204-237`.
+- With these, PLAN-138's `s` prompt capture in `PLAN-138.txt` shows a reply being written and really presses `s`. PLAN-139's own captures use the columns where a notice or status line arrives during a reply.
+- **Done-when added to D5:** the `s` capture shows a reply being written and the stop after `s`, in `en` and `de` (evidence order: `none`; the captures are the evidence).
+
+**Not folded:**
+- B's escape test: D5 already moves PLAN-138's test to `rawOutput()`.
+- B's silent `chat.ended`: D3 already fixes it.
+- B's mock step identifiers in `ChatScripts.java`: optional. Take them only if a German capture would otherwise carry English, and name them in the PR.
+
+**Surface added:**
+- `pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`
+- `pm-operator/src/test/resources/screen-captures/PLAN-138.txt`
+- `doc/design/terminal-client/27-tui-testing.adoc`
+- Only if taken: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/ChatScripts.java`
 
 ## Hand-Off Command
 

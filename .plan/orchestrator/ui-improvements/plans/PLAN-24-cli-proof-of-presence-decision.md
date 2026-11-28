@@ -46,11 +46,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/cross-cutting/plan.adoc#CLI-CC-S-06`, `doc/claude_review/cli/cross-cutting/proposals.adoc#CLI-CC-P-05` — read at `doc/claude_review/cli/cross-cutting/plan.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/plan.adoc:58-61; proposals.adoc:97-98 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/plan.adoc:58-59 #CLI-CC-S-06; proposals.adoc:97-98 #CLI-CC-P-05 (33aed802)
 - HOLD (design audit 2026-11-02, inbox design-audit-001): the plan turns L-1 into PM-SEC-3 text, a package and an ADR while its milestone is unplanned. Do not emit; either rescope it to an operator decision recorded on L-1, or keep it held until the milestone is planned.
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: later-improvements.adoc:17-24 L-1 deferred; roadmap.adoc:206 no milestone; clients 02-operator-channel.adoc:140 item 3 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: docs later-improvements.adoc:17-25 L-1 deferred; roadmap no L-1; 02-operator-channel.adoc:140 item 3 Accepted Risk (33aed802)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
@@ -85,6 +85,13 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 
 - No claim contradicted; stays held (L-1 deferred, no milestone).
 - If ever emitted: the ADR goes to `pm-mcp-clients` `doc/adr/` (ADR 001; plan-marshall-documentation has no ADR directory), and D2 also changes `doc/specification/cli-and-security/02-operator-channel.adoc:140` item 3 (the client specifications moved here on 2026-11-18).
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Held, unchanged.** L-1 is still deferred, with no milestone (documentation `later-improvements.adoc:17-25`; the roadmap names no L-1).
+- If it is ever emitted, its ADR is number **003**: `doc/adr/002-tests-read-no-documentation.adoc` exists (#611).
 
 ## Hand-Off Command
 

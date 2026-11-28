@@ -54,8 +54,11 @@ the `ChatPanel` inside `WorkControlPanel`.
 ## Claim Labels
 
 - OBSERVED: `PlanView.svelte` uses no page template (`:839` plan header, `:963` `WorkControlPanel`); `EpicView.svelte:724` sits on `ObjectPage`, which has no side column (`ObjectPage.svelte:11`) — read at `3dea04b2` (cleanup 2026-11-25)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: PlanView now on ObjectPage :1344 (#576); EpicView :724; ObjectPage.svelte:11 no side column, so the block stands; unpark condition is now engine adoption (33aed802)
 - OBSERVED: `WorkControlPanel.svelte` renders `ChatPanel` for the plan's and epic's chat (`:1136`, `:1154`) — read at `3dea04b2`
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: WorkControlPanel.svelte:9 import, ChatPanel :1166,:1184 (33aed802)
 - Verify-first clause: at unpark, re-read which template carries the plan and epic pages and its side API; a page without a side column stops this plan.
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
@@ -65,11 +68,26 @@ the `ChatPanel` inside `WorkControlPanel`.
 - OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte` — present at HEAD 3dea04b2
 - OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.svelte` — present at HEAD 3dea04b2
 - OBSERVED: `pm-web-e2e/tests/chat.spec.js` — absent at HEAD 3dea04b2; created by this plan
+- OBSERVED: `pm-web-app/src/lib/views/AppRouter.svelte` — present at HEAD 33aed802 (cleanup 2026-11-28; the engine route of the plan and epic pages)
 
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-135 (the `Chat` component), PLAN-55 (the plan page), and a design decision that gives the plan and epic pages a side column.
 - Overlaps with: PLAN-137 and PLAN-193 (`WorkControlPanel.svelte`, the ended chat block).
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate, needs the operator's word:** the plan and epic pages still have no side column.
+  - PlanView (`:1344`) and EpicView (`:724`) sit on `ObjectPage`, which has none (`ObjectPage.svelte:11`).
+  - The design (`navigation.adoc:280`) puts the object column inside the engine, but `AppRouter.svelte:63-66` mounts them bare.
+  - **Unparking means a decision:** put the plan and epic pages into the engine (`TriagePage`), not a side prop on `ObjectPage`.
+  - It comes after PLAN-136 and PLAN-200.
+- `Chat` exists (#598), but no view hosts it. `markdown.ts:116,119` already writes `/plans/{id}?chat=open` and `/epics/{id}?chat=open` links that no page opens.
+- `CountBadge.svelte` exists. The PLAN-194 fixtures landed (#589): use them. `chat.spec.js` is still absent.
+- `WorkControlPanel.svelte:9` imports `ChatPanel` (`:1166,1184`).
+- **Surface:** `AppRouter.svelte` is added for the engine route.
 
 ## Hand-Off Command
 

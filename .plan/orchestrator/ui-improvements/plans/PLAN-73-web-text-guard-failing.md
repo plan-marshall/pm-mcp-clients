@@ -61,11 +61,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cross-cutting/plan.adoc#CC-S-07`, `doc/claude_review/cross-cutting/proposals.adoc#CC-P-09` — read at `doc/claude_review/cross-cutting/plan.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/plan.adoc:52-55; proposals.adoc:102-111 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/plan.adoc:52-55 (CC-S-07 names theme-readability.spec.js); proposals.adoc:102-103 CC-P-09 (33aed802)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): Baseline text-guard-baseline.json and textGuard.js still exist (CC-S-07 says delete the baseline); baseline is non-empty (e.g. EpicView de foreign-word paused, DecisionView de raw-enum ci_check) and was last touched by 9890d74b/5f9e60da; many views listed as touched changed since the anchor, so the amount of residue should be re-counted at outline.
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: text-guard-baseline.json: EpicView (:16-19) and DecisionView (:28-31) are empty; only ProcessDesigner (de 9, en 8) and ProjectExplorerView (4) remain (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: baseline unchanged since 3dea04b2: only ProcessDesigner de 9/en 8 and ProjectExplorerView 2+2 remain; all other views empty (33aed802)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
@@ -120,6 +120,23 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 
 - Claim 1 contradicted: the baseline holds only `ProcessDesigner` (de 9, en 8) and `ProjectExplorerView` (4: `de.cuioss`, `github.com`); `EpicView` and `DecisionView` are empty.
 - **D1** = empty the two remaining views; decide narrow-or-allow per element for the host-shaped ids and the designer's unit ids (their texts come from `designer.*.properties`); mark the plan view's tool-name/tool-target spans as model text (`PlanView.svelte:1317-1321`). The PLAN-70 dependency is a file overlap (`theme-readability.spec.js`), not a content one.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:**
+  - **Needs the operator's word:** narrow the `state-id` rule, or allow the host-shaped ids (`github.com`, `de.cuioss` in `ProjectExplorerView`) and the designer's unit ids.
+  - It also waits on PLAN-136, with which it shares 5 code files: `common.{en,de}`, `control.{en,de}` and `theme-readability.spec.js`.
+- **Claim 1 contradicted:** the baseline is unchanged since `3dea04b2`. Only `ProcessDesigner` (de 9, en 8) and `ProjectExplorerView` (2 + 2) remain; every other view is empty.
+- Unit names are the `unit.*` keys in `common.{en,de}` (`common.en.properties:392-401`), not `designer.*`.
+  - `stage-and-commit`, `landing.open` and `axis.landing` have no key.
+  - A new key goes into the pack (ADR 002). Delete its "Texts to add" row if one exists.
+- The tool-name and tool-target spans moved to `PlanView.svelte:1869-1871` and are still unmarked. `CompletionReportView` has no `data-model-text`.
+- **Chat:** `ChatTurn` and `ChatMarkdown` carry no `data-model-text`.
+  - Today the chat is mounted only in `dev/ChatFixture.svelte`.
+  - It becomes a guard failure once PLAN-137 or PLAN-192 mounts it. Mark the model-written text then.
+- D2 needs the e2e suite green, and it is red on `main` (`designer.spec.js:264/272`, `chrome.spec.js:31`).
 
 ## Hand-Off Command
 

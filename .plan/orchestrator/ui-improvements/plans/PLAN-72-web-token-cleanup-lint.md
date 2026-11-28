@@ -46,11 +46,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/visual-design/plan.adoc#VD-S-08`, `doc/claude_review/visual-design/proposals.adoc#VD-P-02` — read at `doc/claude_review/visual-design/plan.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:63-67; proposals.adoc:28; README.adoc:52 stylelint decision (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:63-67 VD-S-08; proposals.adoc:28 VD-P-02; web-app/README.adoc:52 stylelint decision (33aed802)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): Many listed components/views now exist or were changed by PLAN-25/35/43 and PLAN-90 (ErrorState, Skeleton, DataTable, Dialog, Tabs, Toast, Chip, etc.); tokens.css still carries the old aliases (line 100), no stylelint dependency yet (package.json), a styles/tokens.test.ts exists. Scope unchanged but the alias sweep now covers more files.
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.css:131-157 26 aliases; tokens.test.ts:164-191,474-478; no stylelint in package.json (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.css:131-157 26 aliases; ALIASES tokens.test.ts:164-191; alias test :411-415 (not :474-478); no stylelint in package.json (33aed802)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
@@ -116,6 +116,18 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - **D2**: the operator's decision is recorded (stylelint in the Maven build, `README.adoc:52`); raw-hex and unknown-token scans exist as vitest scans (`tokens.test.ts`, `theme-readability.adoc:185,199`) and the vocabulary lint runs in warning mode with a baseline. D2 = stylelint with the raw-colour and old-token rules wired into `pm-web-app/pom.xml`; decide whether the `tokens.test.ts` scan is deleted or kept. Switching the vocabulary lint to `--error` and its missing rules is a separate follow-up.
 - **D1**: removing the aliases also removes `tokens.test.ts:163-191,474-478` and `theme-readability.adoc:117-119,196`: name them in the Done-when. `--color-success-subtle` already has its own value (#427): drop that line.
 - The "any view" scope covers `src/lib/shell/`, `src/lib/templates/`, `src/routes/`, `src/styles/base.css`, `src/styles/choice-screen.css` and `src/lib/views/onboarding/screens.css` too.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:** it waits on PLAN-136 (running). They share `tokens.css` and `tokens.test.ts`, and PLAN-136's directory claims cover more. Its own 2026-11-06 gate also waits on the D4 web chat package.
+- Cites moved after #601:
+  - the alias text of `theme-readability.adoc` is at `:123` and `:200`;
+  - the raw-hex scan is at `tokens.test.ts:798-820`;
+  - D1 removes `tokens.test.ts:164-191,411-415`, not `:474-478`.
+- `tokens.css:131-157` still holds 26 aliases. `package.json` has no stylelint.
+- ADR 002 does not apply: no document is read and no key is added.
 
 ## Hand-Off Command
 

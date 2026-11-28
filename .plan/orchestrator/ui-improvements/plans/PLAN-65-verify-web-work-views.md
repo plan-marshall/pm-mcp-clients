@@ -56,9 +56,9 @@ Run the checks of the inbox, running work, start, epic, projects, reports, desig
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/ux/verification.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/verification.adoc UX-V-01..13 :58-131; use-cases/verification.adoc UC-V-04/06/07/08/10; CC-V-08 :55 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/verification.adoc UX-V-01..13 :58-131; use-cases shifted by #606: UC-V-04 :50, 06 :62, 07 :68, 08 :74, 10 :86; CC-V-08 :55 (33aed802)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; PLAN-49/53/58/59/60 shipped (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; all landed except PLAN-62 (running) and PLAN-85 (staged); PLAN-83 superseded by D2 (142/166 shipped) (33aed802)
 
 ## Expected Surface
 
@@ -93,6 +93,19 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - No claim contradicted; PLAN-49/53/58/59/60 shipped.
 - UX-V-11 and UC-V-08 name shapes the reworked views no longer have (project cards with an overflow; "epic waits since"): re-word against `shared/project-explorer.adoc:43,96-106` and `shared/epic-view.adoc:34,76`; the `stale`/`unreadable` wait text is pending (PLAN-191).
 - UC-V-06: a plan tree has seven phases in the design (`shared/plan-view.adoc:44`); the mock and `PhaseLabel` draw six: emit after the seven-phase package or record the missing phase as a finding.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:**
+  - It waits on PLAN-62 (running) for `UC-V-06`, and on PLAN-85 (staged) for the browser tab of `UX-V-12`.
+  - For the read-only chat of `UC-V-08` it waits on the chat-placement plans PLAN-137 and PLAN-192 (parked).
+- **Already on `main`:** the wait text the 2026-11-25 section called pending exists, `epic.views.wait.unreadable` (`epic_view.en.properties:58`, PLAN-191 #582). Drop that note.
+- `UC-V-06`: `plan-view.adoc:44` names seven phases, but `PhaseLabel.svelte:8-13` draws six.
+  - No pack carries `phase.name.sanity-check`, though `texts-and-languages.adoc:156` names it.
+  - Record a `fail` finding. Its owner is the owed seven-phases staging (doc-review-2026-11-24-001 § 2).
+- The use-case ids moved after #606: `UC-V-04 :50`, `06 :62`, `07 :68`, `08 :74`, `10 :86`.
 
 ## Hand-Off Command
 

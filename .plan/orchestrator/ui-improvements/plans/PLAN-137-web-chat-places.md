@@ -118,53 +118,46 @@ Specification: `doc/design/web-app/chat.adoc` § `#everywhere`, `#placement`, `#
 ## Claim Labels
 
 - OBSERVED: `DecisionView.svelte` keeps `chatOpen`, `chatBusyId`, `chatBusyToken`, `chatGeneration` and reacts to `decision.created`, `decision.opened`, and the chat close lines — read at `pm-web-app/src/lib/views/DecisionView.svelte:52-69,320-394,504,629`
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: DecisionView chat state exists (chatDecisionId :92, chatOpen :94, chatBusy :102) but decision.created exists nowhere; events opened :553, changed :569, answered :581, closed :620 (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: chatDecisionId :107, chatOpen :109, chatBusy :117; events opened :585, changed :604, answered :617, closed :656; decision.created absent in pm-web-app (33aed802)
 - OBSERVED: `ProjectOnboardingView.svelte` draws the setup question chat's turns itself (`chat-turn`, `chat_available`, `chatOffered`) — read at `pm-web-app/src/lib/views/ProjectOnboardingView.svelte:77,689`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView chatOffered :106, drawer :946, turn article :968; sends via applyStep('chat') :578-586 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView chatOffered :106, drawer :946, turn :968, applyStep('chat') :584 (33aed802)
 - OBSERVED: `EpicView.svelte` renders `ChatPanel` for the review chat — read at `pm-web-app/src/lib/views/EpicView.svelte:973`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte import :12, render :1109, on ObjectPage :724, no side column (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView import :12, ChatPanel :1109, ObjectPage :724 (33aed802)
 - OBSERVED: `StartView.svelte` renders `ChatPanel` with `entry?.chat_available` — read at `pm-web-app/src/lib/views/StartView.svelte:912,1116,1125`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:902-920 sidePane, available :911; WizardPage side :925-928 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView ChatPanel :27, sidePane :907-918, WizardPage side :932-935 (33aed802)
 - OBSERVED: `WizardPage.svelte` has the slots `steps`, default, `back`, `secondary`, `primary` and no side slot — read at `pm-web-app/src/lib/templates/WizardPage.svelte`
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: WizardPage.svelte:18-22 side/sideOpen/onHideSide and :145-150 SideColumn exist (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: WizardPage.svelte:3 SideColumn, :18-20 side/sideOpen (33aed802)
 - OBSERVED: D6 fixed the side column on `TriagePage` and `WizardPage` (`side`, `sideOpen`, `onHideSide`, built by `PLAN-142`), none on `ObjectPage` and none in the chat plans; `open=` forms wait for `PLAN-143`; a decision's own chat is at `/decisions/{id}?chat=open` — read at `doc/design/web-app/components.adoc:361,374,381`, `doc/design/web-app/navigation.adoc:275-284,383-418`, `doc/design/web-app/chat.adoc:40,342` (`4a84f727`, D6 merged `8568b56e`)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: components.adoc:363,372,376; navigation.adoc:279-285; chat.adoc:40,73 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: components.adoc:363,372,376; navigation.adoc:279-280 (33aed802)
 - HYPOTHESIS: each place's view sits on `WizardPage` (the start, the decomposition, the project's setup step) or on `TriagePage` (a decision, the epic's review, ended work) at the then-current HEAD, so its `Chat` has a `side` to go into — confirm/refute at each view's template use (verify-at-outline; a place whose view is on neither stops and loops back for that place: no interim slot)
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: only StartView (WizardPage :925) and DecisionView (TriagePage :1869) sit on a template; ProjectOnboardingView none, EpicView ObjectPage :724, PlanView none (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: StartView WizardPage :932, DecisionView TriagePage :1941; EpicView ObjectPage :724, PlanView now ObjectPage :1344; onboarding none (33aed802)
 - OBSERVED: the docs define no route for the decomposition draft's chat or for a review chat — read at `../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc:166-168,280`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28 leaves review/decomposition out; runtime-model/01-processes-and-transport.adoc:179,289-300 lists plan/epic/entry/decision/ended only (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28; runtime-model 01-processes-and-transport.adoc:179,296 (doc aa4c3a8) (33aed802)
 - HYPOTHESIS: the decision answers are disabled while a chat is open at `DecisionView.svelte` ~1011, 1058, 1161 (lines from `plan-125-001.md`, 2026-11-09) — confirm/refute at `pm-web-app/src/lib/views/DecisionView.svelte` § `isChatting` (verify-at-outline)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: DecisionView.svelte:781 isChatting; disabled at :1160,1288,1688,1755,1807-1823 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: isChatting DecisionView:822-823; disabled :1201,1334,1744,1811,1863,1871,1879 (33aed802)
 - HYPOTHESIS: the review chat ignores the item at `EpicView.svelte` ~472 and never ends on the server at ~506 (same source) — confirm/refute at `pm-web-app/src/lib/views/EpicView.svelte` § review chat (verify-at-outline)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte:655-658 getChat without item; :693-696 endReviewChat clears local state only (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView:658 getChat('epic:'+id); :693-696 local end (33aed802)
 - HYPOTHESIS: `EpicDecompositionView.svelte` and `DecompositionReviewView.svelte` have no chat today — confirm/refute at those files § chat (verify-at-outline)
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: DecompositionReviewView.svelte:28,312 has an onChat button, wired StartView.svelte:1164 to chatOpen=true, which opens no chat; EpicDecompositionView has none (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: DecompositionReviewView:28,312 onChat; StartView:1170 sets chatOpen only (33aed802)
 - HYPOTHESIS: the web decision answer sends no `channel` — confirm/refute at `pm-web-app/src/lib/api/client.ts` § `answerDecision` (verify-at-outline)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: DecisionView channel is read-side only (:494-606); DecisionAnswerPayload.channel optional (client.ts:1200) (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: DecisionAnswerPayload client.ts:1210, channel? :1217 (33aed802)
 - Verify-first clause: re-read every view line above at the then-current HEAD (PLAN-45 is running and edits `views/`; PLAN-51, 53, 55, 58 and 59 may have landed since); a view already restructured by a landed plan is edited at its new lines.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; view lines re-read at 3dea04b2 (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
 - OBSERVED: `pm-web-app/src/lib/templates/WizardPage.svelte` — present at `1cc0e10e` (read only: its `side`, `sideOpen`, `onHideSide` are `PLAN-142`'s)
 - OBSERVED: `pm-web-app/src/lib/views/StartView.svelte` — present at `1cc0e10e`
 - OBSERVED: `pm-web-app/src/lib/views/StartView.scenarios.test.ts` — present at `1cc0e10e`
-- OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte` — present at `1cc0e10e`
 - OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte` — present at `1cc0e10e`
 - OBSERVED: `pm-web-app/src/lib/views/DecisionView.test.ts` — present at `1cc0e10e`
-- OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.svelte` — present at `1cc0e10e`
 - OBSERVED: `pm-web-app/src/lib/api/client.ts` — present at `1cc0e10e`
 - OBSERVED: `pm-web-app/src/lib/views/startFixtures.ts` — present at `1cc0e10e`
 - OBSERVED: `pm-web-e2e/tests/decisions.spec.js` — present at `1cc0e10e`
 - OBSERVED: `pm-web-e2e/tests/start.spec.js` — present at `1cc0e10e`
-- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
-- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
-- OBSERVED: `pm-web-app/src/lib/views/EpicView.test.ts` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
 - OBSERVED: `pm-web-app/src/lib/views/StartView.test.ts` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
-- OBSERVED: `pm-web-app/src/lib/api/client.test.ts` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
 - OBSERVED: `pm-web-app/src/lib/stores/runtime.ts` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
 - OBSERVED: `pm-web-app/src/lib/routes.ts` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
-- OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.test.ts` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 
 ## Dependencies and Sequencing
 
@@ -248,6 +241,30 @@ On the operator's word of 2026-11-26 ("move them to PLAN-137"), at `da3cafdf`. *
 - **Stale after the split:**
   - `:16-17` "the plan's and the epic's own chat acts were done by PLAN-135": they are PLAN-192's.
   - PLAN-135 builds `lib/chat/` beside the old bridge. Deleting `ChatPanel` and the bridge stays this plan's, together with PLAN-192.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:** it waits on PLAN-136 (running), with which it shares 5 code files once the surface below is corrected. It depends on PLAN-136. It also uses `Chat.svelte` and `chat/store.ts`, which PLAN-200 (running) changes. It stays parked.
+- **Already on `main`:** #598 landed `Chat.svelte` and `lib/chat/`.
+  - No view mounts `Chat` yet; only `dev/ChatFixture.svelte` does.
+  - The PLAN-134 residue (a seeded decision chat, and the epic and entry knows lines) is met by #589 (`ChatFixtureScenarioTest.java:47-49`).
+- **`chat=open` is parsed and stored already:** `routes.ts:159-160,609-612,724`; `runtime.ts:657,1906`; `setChatOpen` (`:2208`).
+  - No view reads it: StartView (`:933-934`) and DecisionView (`:1947-1949`) keep a local `chatOpen`.
+  - Wire the views to the store; add no new parser.
+- **Claims contradicted:**
+  - 0: the lines moved (`chatDecisionId :107`, `chatOpen :109`, `chatBusy :117`; events at `:585,604,617,656`), and `decision.created` is absent from pm-web-app.
+  - 4: `WizardPage.svelte:3` has a `SideColumn` (`:18-20 side/sideOpen`).
+  - 6: the templates are StartView on `WizardPage :932`, DecisionView on `TriagePage :1941`, EpicView on `ObjectPage :724`, PlanView on `ObjectPage :1344`; onboarding has none.
+  - 10: `DecompositionReviewView:28,312` has `onChat`, and `StartView:1170` sets `chatOpen` only.
+- Lines moved: DecisionView `chatSide` (`:1900-1921`); StartView `chatGeneration` (`:123`), `refreshChat` (`:371`), `onChat` (`:1170`).
+- PLAN-136's branch adds `decision.chat.closed_elsewhere_no_device`; D3 rebases onto it.
+- Every key D3 needs exists (`common:493`, `decisions:92-94`), so there is no "Texts to add" row.
+- **Surface corrected:** the 2026-11-25 split moved these to PLAN-192/193:
+  - `OverviewView.svelte`, `PlanView.svelte`, `EpicView.svelte`, `EpicView.test.ts`, `WorkControlPanel.svelte`, `WorkControlPanel.test.ts`, `client.test.ts`;
+  - all are removed from this surface.
+- **D5 belongs to PLAN-193.** The deletion of `ChatPanel` and the old client was moved there by the split of 2026-11-25 (`:233`). The later bullet "Deleting `ChatPanel` and the bridge stays this plan's, together with PLAN-192" is superseded.
 
 ## Hand-Off Command
 

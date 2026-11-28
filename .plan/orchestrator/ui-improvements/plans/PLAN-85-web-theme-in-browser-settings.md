@@ -65,25 +65,25 @@ Both controls leave the rail foot (desktop) and the More sheet (phone), where `P
 ## Claim Labels
 
 - OBSERVED: the theme is stored in `localStorage` under `pm_theme` with `light`, `dark`, `system`, and `app.html` reads it in an inline script before the first paint — read at `pm-web-app/src/lib/theme.ts` and `pm-web-app/src/app.html` at HEAD 07104678
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: theme.ts:20 key, :57 read, :76 write; app.html:16-36 reads pm_theme before first paint (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: theme.ts:20,57,76; app.html:16-36 reads pm_theme (33aed802)
 - OBSERVED: the choice stands in the rail foot (`NavRail.svelte`, fieldset `theme-choice`) and, on a phone, in the More sheet (`BottomBar.svelte`); `+layout.svelte` holds `themeChoice` and calls `writeThemeChoice` — read at HEAD 07104678; `doc/design/web-app/README.adoc` § Light and Dark Themes (line 374) and the rail description (line 171) say so
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: NavRail.svelte:184-211; BottomBar.svelte:196-231; +layout.svelte:210,286-290; README.adoc:150,156,426 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: NavRail.svelte:188,195-202; BottomBar.svelte:196-226; +layout.svelte:210,287-288; README:150,426 (33aed802)
 - OBSERVED: `PairingView.svelte`, `RevokedView.svelte`, `SettingsView.svelte` (devices, `/settings`) and `MachineSettingsView.svelte` (`/settings/machine`) exist; `nav.ts` has a Settings destination — read at HEAD 07104678
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: MachineSettingsView.svelte is gone; /settings/machine replaced by ?tab=setup (routes.ts:761-765); PairingView, RevokedView, SettingsView exist (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: MachineSettingsView absent; routes.ts:754-765 maps /settings/machine to ?tab=setup, :762 browser arrives with PLAN-85; SETTINGS_TABS routes.ts:99 has 5 tabs (33aed802)
 - OBSERVED: the language choice is stored in local storage under `pm_locale` and is offered in the rail foot and the More sheet beside the theme — stays stored as it is; its control moves with the theme control
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: i18n/index.ts:8 pm_locale; NavRail.svelte:184-193; BottomBar.svelte:199-207,242-250 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: i18n/index.ts:8 pm_locale; NavRail:188; BottomBar:202,245 (33aed802)
 - HYPOTHESIS: `PairingView` and `RevokedView` render without the frame, so the control has to be mounted by the views themselves (`PLAN-39` kept the frame controls on such pages) — confirm/refute at the two views and `AppShell.svelte` (verify-at-outline)
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: +layout.svelte:336-390 renders RevokedView/PairingView inside AppShell; AppShell.svelte:35,45 always mounts NavRail and BottomBar; BottomBar.svelte:234-273 frame fallback carries both controls (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: +layout.svelte:336,384-388 entry views inside AppShell; AppShell.svelte:35,45 (33aed802)
 - HYPOTHESIS: `helpers/contrast.js` `setTheme` sets the theme through the page's control or storage, and other e2e specs click the rail's theme control — search `pm-web-e2e/tests` for the control's test ids and `pm_theme` (verify-at-outline)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: contrast.js:14-19 setTheme sets only data-theme; chrome.spec.js and workspace.spec.js assert through the rail control (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: fixed by #588 51e3bcc9: contrast.js:36-47 setTheme writes pm_theme; :21-24 assertTheme; the item drops (33aed802)
 - OBSERVED (reported by the run of PLAN-80, not verified here): the contrast matrix of `theme-readability.spec.js` calls `setTheme` (`helpers/contrast.js`) before `page.goto`, and `app.html` re-derives `data-theme` from `localStorage.pm_theme`, which nothing writes — so the "dark" audit may run under the light theme. This plan changes where the choice is made and the helpers that set it: it makes `setTheme` set `pm_theme` in the page's origin before the app loads (or choose through the control on the pairing page) and asserts `document.documentElement.dataset.theme` equals the requested theme in every audited test, so no audit passes under the wrong theme.
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: theme-readability.spec.js:664 setTheme then :667 page.goto; no dataset.theme assertion (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: fixed by #588: setTheme persists before goto (theme-readability.spec.js:664-667) and asserts dataset.theme (contrast.js:69); the item drops (33aed802)
 - Verify-first clause: before each deliverable, re-read the named files at the current HEAD and confirm or refute every claim above; `PLAN-60` (the one settings view), `PLAN-70` (light theme pass), `PLAN-16` (locale switch) and `PLAN-37` (accessibility baseline) edit the same files. A refuted claim re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; PLAN-60 landed (#457) (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 - OBSERVED: `RevokedView` resolves its reason from `device`, `terminal`, `others`, `self`, `idle`, `device_revoked` and `device_expired`, and the wire sends only the last two — read at `pm-web-app/src/lib/views/RevokedView.svelte:25-75` (3ae8a305) and `runtime.ts:55-60,745-755`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: RevokedView.svelte:20-76 invented reason keys; runtime.ts:66-71 RevokedInfo drops the channel; 06-event-catalogue.adoc:26 stream.closed carries channel+device+time (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: RevokedView.svelte:37-72 invented keys, as-unknown casts :37,42, days:30 :64; RevokedInfo runtime.ts:66 (33aed802)
 - OBSERVED: the `shellGone` guard stands at `+layout.svelte:257` and `layout.test.ts:105` is the only test that names it — read by `git grep -n shellGone -- pm-web-app/src`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: +layout.svelte:247,249,257 shellGone; only routes/layout.test.ts names it (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: +layout.svelte:247,249,257; layout.test.ts:105 only (mutation not run) (33aed802)
 
 ## Expected Surface
 
@@ -165,6 +165,33 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - **Operator decision before emit**: which duplicate toggle in `BottomBar` goes. Proposal: keep the More sheet toggle, make the frame-bar controls (`BottomBar.svelte:234-273`) the documented pre-pairing place, and fix `README.adoc:426`'s "no rail" sentence.
 - **D3 RevokedView**: the wire carries channel, device and time for `device_revoked`/`device_expired` (`06-event-catalogue.adoc:26`); `RevokedInfo` drops the channel (`runtime.ts:66-71`) and the view resolves invented reason keys. Carry the channel and derive "in the terminal" / "from device X"; amend the rows of `entry.adoc:84-100` the wire cannot tell apart ("all other devices", "idle"); no test fed with invented keys.
 - Removed from the Expected Surface (void or replaced, see above): pm-web-app/src/lib/views/BrowserSettingsView.svelte, pm-web-app/src/lib/views/BrowserSettingsView.test.ts.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:**
+  - **Needs the operator's word:**
+    1. Which duplicate `BottomBar` language toggle goes: the More-sheet one (`sheet-language-toggle`, `BottomBar.svelte:202`) or the frame-bar one (`frame-language-toggle`, `:245`). Both are asserted in `mobile.spec.js:159,240`.
+       - Proposal of 2026-11-25: keep the More sheet, make the frame bar the documented pre-pairing place, and fix `web-app/README.adoc:426` "A browser before pairing has no rail".
+    2. Who owns this browser's dictation choice, `web.voice.browser_choice`. It is named in `README.adoc:426,487`, `machine-settings.adoc:78` and `chat.adoc:318`, but in no catalogue and no web code. If the voice package does not own it, the tab ships theme and language only.
+  - Its other gates are met: PLAN-60, 144 and 150 shipped, and `RadioGroup.svelte` exists.
+- **Claims 5 and 6, fixed by #588 (`51e3bcc9`):**
+  - `setTheme` writes `pm_theme` and asserts the theme (`contrast.js:21-24,36-47,69`);
+  - it persists before `goto` (`theme-readability.spec.js:664-667`);
+  - nothing of the theme helper stays in scope.
+- **D2:**
+  - `MachineSettingsView` does not exist. `routes.ts:754-765` maps `/settings/machine` to `?tab=setup` (`:762` "browser arrives with PLAN-85").
+  - `SETTINGS_TABS` (`routes.ts:99`) has 5 tabs, and `TAB_KEYS` is at `SettingsView.svelte:51`.
+- The entry views sit inside `AppShell` (`+layout.svelte:336,384-388`; `AppShell.svelte:35,45`).
+- **D3 lines moved:**
+  - `RevokedView.svelte:37-72` still uses invented keys and `as unknown` casts (`:37,42`), and `days: 30` (`:64`);
+  - the reconnect `start()` (`runtime.ts:363-365`) is still not idempotent;
+  - `holdFigure` is at `+layout.svelte:316`.
+- **ADR 002:**
+  - New `web.settings.browser.*` keys go into `settings.{en,de}.properties`, and the design text links the catalogue. Tests state literals and read no `.adoc`.
+  - If dictation stays unbuilt, `web.voice.browser_choice` goes to that document's "Texts to add" table.
+- `chrome.spec.js:31` is red on `main` (PLAN-199 landing, no owner). It is in this surface but not this plan's work without the operator's word.
 
 ## Hand-Off Command
 
