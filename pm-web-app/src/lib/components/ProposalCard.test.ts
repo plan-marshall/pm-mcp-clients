@@ -138,6 +138,25 @@ describe('ProposalCard', () => {
     expect(screen.getByRole('button', { name: 'Reject' })).not.toHaveAttribute('aria-disabled');
   });
 
+  it('keeps a refused proposal open and rejectable, with Accept disabled for its reason', () => {
+    render(ProposalCard, {
+      props: {
+        proposal: makeProposal({
+          state: 'refused',
+          finding: { key: 'chat.finding.check_failed', args: { reason: 'stale boundary' } },
+        }),
+      },
+    });
+
+    expect(screen.getByTestId('proposal-card')).toBeInTheDocument();
+    expect(screen.getByTestId('proposal-finding')).toHaveTextContent('not applied: stale boundary');
+    expect(screen.getByRole('button', { name: 'Accept' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Reject' })).not.toHaveAttribute('aria-disabled');
+  });
+
   it('folds a lapsed proposal into its line, which wins over a finding', () => {
     render(ProposalCard, {
       props: {

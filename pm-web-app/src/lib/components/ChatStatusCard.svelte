@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n';
   import Icon from './Icon.svelte';
-  import KindMark from './KindMark.svelte';
+  import KindMark, { type Kind } from './KindMark.svelte';
   import Link from './Link.svelte';
 
   /** The things a chat names that have acts of their own, and the way to their view. */
@@ -21,14 +21,13 @@
 
   let { kind, id = '', state, href, ended = false }: ChatStatusCardProps = $props();
 
-  let markKind = $derived(kind === 'decision' ? 'decision' : 'plan');
+  let markKind: Kind = $derived(kind === 'decision' ? 'decision' : 'plan');
 </script>
 
-<section
+<div
   class="chat-card"
   class:chat-card--ended={ended}
   data-testid="chat-status-card"
-  aria-label={$t('control.chat.card.open')}
 >
   <span class="chat-card__mark" aria-hidden="true">
     {#if kind === 'act'}
@@ -46,7 +45,7 @@
   <span class="chat-card__act">
     <Link look="button" {href} label={$t('control.chat.card.open')} />
   </span>
-</section>
+</div>
 
 <style>
   .chat-card {

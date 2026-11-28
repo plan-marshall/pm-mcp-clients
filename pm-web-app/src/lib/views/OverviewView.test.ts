@@ -242,7 +242,33 @@ describe('OverviewView component', () => {
     expect(row).toHaveTextContent('Revision from the chat queued · applies after TASK-4');
   });
 
-  it('draws the error pattern in the sidebar when the projects cannot be read', async () => {    const projects = vi
+  it('carries a revision that waits for the plan to start again', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      ...mockDetailClients,
+      plans: [
+        {
+          ...mockDetailClients.plans[0],
+          queued_revision: {
+            chat_id: 'chat-1',
+            turn_id: 'turn-1',
+            subject: { kind: 'plan', id: 'pln-console-history' },
+            chat_open: false,
+            applies: { key: 'chat.applies.on_start' },
+          },
+        },
+      ],
+    });
+
+    render(OverviewView);
+
+    const row = await screen.findByTestId('plan-row-revision');
+    expect(row).toHaveTextContent(
+      'Revision from the chat queued · applies when pln-console-history starts again',
+    );
+  });
+
+  it('draws the error pattern in the sidebar when the projects cannot be read', async () => {
+    const projects = vi
       .spyOn(apiClient, 'getProjects')
       .mockRejectedValue(new ClientError('network_offline'));
 

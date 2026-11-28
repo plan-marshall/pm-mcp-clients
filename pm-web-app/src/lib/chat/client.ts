@@ -4,6 +4,22 @@ import { chatRoutesFor } from './routes';
 import type { ChatResource, ChatTarget, ChatTurnAccepted } from './types';
 
 /**
+ * Reads a plan's current instance version, for a `changed_since` finding the runtime refuses an
+ * accept with but does not repeat on the wire.
+ *
+ * @param planId the plan the proposal belongs to
+ * @returns its instance version, or `null` when it cannot be read
+ */
+export async function readPlanVersion(planId: string): Promise<number | null> {
+  try {
+    const tree = await apiClient.getPlanProcess(planId);
+    return typeof tree.instance_version === 'number' ? tree.instance_version : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Opens a chat for `target` (`POST …/chat`).
  *
  * @param target the chat's subject

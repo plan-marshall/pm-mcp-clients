@@ -50,7 +50,18 @@
       proposal.finding?.key === 'chat.finding.already_queued',
   );
 
-  let isOpen = $derived(proposal.state === 'open');
+  let isOpen = $derived(proposal.state === 'open' || proposal.state === 'refused');
+  let isRefused = $derived(proposal.state === 'refused');
+  let acceptDisabled = $derived(
+    blockedFinding || isRefused,
+  );
+  let acceptReason = $derived(
+    blockedFinding
+      ? findingText
+      : isRefused
+        ? findingText || $t('control.chat.check_failed', { reason: '' })
+        : undefined,
+  );
 
   let acceptLabel = $derived.by(() => {
     if (proposal.kind === 'answer') return $t('decision.chat.use_words');
@@ -110,8 +121,6 @@
         return $t('control.chat.replaced');
       case 'rejected':
         return $t('control.chat.rejected');
-      case 'refused':
-        return findingText || $t('control.chat.check_failed', { reason: '' });
       case 'accepted':
         return proposal.applies
           ? translateProposalApplies($t, proposal.applies, planId)
@@ -173,7 +182,7 @@
     {/if}
   </div>
 {:else if isOpen}
-  <section class="proposal-card" data-testid="proposal-card" aria-label={kindTitle}>
+  <section class="proposal-card" data-testid="proposal-card">
     <header class="proposal-card__head">
       <h3 class="proposal-card__title">{kindTitle}</h3>
     </header>
@@ -186,7 +195,7 @@
       <ol class="proposal-diff" data-testid="proposal-diff">
         {#each visibleLines as line, index (index)}
           <li class="proposal-diff__line proposal-diff__line--{line.kind}">
-            <span class="proposal-diff__sign" aria-hidden="true">{line.sign}</span>
+            <span class="proposal-diff__sign">{line.sign}</span>
             <span class="proposal-diff__text">
               {#each line.segments as segment, segmentIndex (segmentIndex)}
                 {#if segment.changed}
@@ -230,8 +239,8 @@
         size="sm"
         icon="state.check"
         loading={busy}
-        disabled={blockedFinding}
-        disabledReason={blockedFinding ? findingText : undefined}
+        disabled={acceptDisabled}
+        disabledReason={acceptReason}
         onclick={accept}
       >
         {acceptLabel}

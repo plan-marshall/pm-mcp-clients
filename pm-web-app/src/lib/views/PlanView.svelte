@@ -365,6 +365,12 @@
         return revision.subjectId
           ? `/entries/${encodeURIComponent(revision.subjectId)}?chat=open${turn}`
           : null;
+      case 'plan':
+        return revision.subjectId
+          ? `/plans/${encodeURIComponent(revision.subjectId)}?chat=open${turn}`
+          : plan
+            ? `/plans/${encodeURIComponent(plan.plan_id)}?chat=open${turn}`
+            : null;
       default:
         return plan ? `/plans/${encodeURIComponent(plan.plan_id)}?chat=open${turn}` : null;
     }

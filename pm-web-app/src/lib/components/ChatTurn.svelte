@@ -77,6 +77,7 @@
   }
 </script>
 
+{#if !isNotice || hasNoticeContent}
 <article
   class="chat-turn"
   class:chat-turn--operator={isOperator}
@@ -86,7 +87,6 @@
   class:chat-turn--untrusted={turn.untrusted}
   data-testid="chat-turn"
   data-turn-id={turn.turn_id}
-  hidden={isNotice && !hasNoticeContent}
 >
   {#if isNotice && hasNoticeContent}
     <div class="chat-turn__notice-body">
@@ -292,6 +292,7 @@
     {/if}
   {/if}
 </article>
+{/if}
 
 <style>
   .chat-turn {

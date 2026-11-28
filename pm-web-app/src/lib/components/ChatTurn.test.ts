@@ -233,10 +233,9 @@ describe('ChatTurn', () => {
   it('draws nothing for a notice that carries neither text nor lines', () => {
     const turn = makeTurn({ kind: 'notice', format: 'plain', text: '', lines: [] });
 
-    const { container } = render(ChatTurn, { props: { turn } });
+    render(ChatTurn, { props: { turn } });
 
-    expect(container.querySelector('[data-turn-id]')?.hasAttribute('hidden')).toBe(true);
-    expect(container.textContent).not.toContain('Stopped');
+    expect(screen.queryByTestId('chat-turn')).toBeNull();
   });
 
   it('draws a lost reply as a centred line with Try again when the operator message is known', async () => {
@@ -280,6 +279,7 @@ describe('ChatTurn', () => {
             { kind: 'hold', id: 'fix-relay', subject: { kind: 'plan', id: 'fix-relay' } },
             { kind: 'act', act: 'Pause', subject: { kind: 'plan', id: 'fix-relay' } },
             { kind: 'task', id: 'TASK-4', subject: { kind: 'plan', id: 'fix-relay' } },
+            { kind: 'file', id: 'src/a.ts:1', subject: { kind: 'plan', id: 'fix-relay' } },
             { kind: 'plan', id: 'relay-hardening' },
           ],
           at: '2026-11-27T10:10:00Z',
@@ -296,6 +296,7 @@ describe('ChatTurn', () => {
       'href',
       '/plans/fix-relay/tasks/TASK-4?chat=open',
     );
+    expect(screen.getByRole('link', { name: 'src/a.ts:1' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'relay-hardening' })).toHaveAttribute(
       'href',
       '/plans/relay-hardening',

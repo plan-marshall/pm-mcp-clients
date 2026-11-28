@@ -2156,6 +2156,34 @@ describe('PlanView head on the object page (PLAN-55 D1)', () => {
     expect(screen.queryByRole('link', { name: 'Open it' })).toBeNull();
   });
 
+  it('names an earlier chat as the origin where the queued revision’s chat has ended', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(headPlan());
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    await waitFor(() => expect(onEvent).toBeDefined());
+
+    onEvent?.('plan.revision_queued', {
+      plan_id: 'fix-relay',
+      queued_revision: {
+        chat_id: 'chat-1',
+        turn_id: 'turn-1',
+        subject: { kind: 'plan', id: 'fix-relay' },
+        chat_open: false,
+        applies: { key: 'chat.applies.after_task', args: { task_id: 'TASK-003' } },
+      },
+    });
+
+    const line = await screen.findByTestId('plan-revision-queued');
+    expect(line).toHaveTextContent('from an earlier chat');
+    expect(screen.queryByRole('link', { name: 'Open it' })).toBeNull();
+  });
+
   it('removes the queued revision line once the revision left the queue', async () => {
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(
       headPlan({
@@ -2196,7 +2224,8 @@ describe('PlanView head on the object page (PLAN-55 D1)', () => {
     );
   });
 
-  it('opens the waiting decision in place on the plan address', async () => {    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(
+  it('opens the waiting decision in place on the plan address', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(
       headPlan({ phase_state: 'waiting_for_you', needs_operator: true }),
     );
     vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([decision]);

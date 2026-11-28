@@ -414,20 +414,7 @@ describe('Chat', () => {
       onEvent = callback;
       return () => {};
     });
-    const seeded = makeChat({
-      proposal: {
-        turn_id: 't-seeded',
-        reply_turn_id: 't-0',
-        kind: 'revision',
-        summary: 'Seeded',
-        applies: null,
-        before: null,
-        after: null,
-        state: 'open',
-        finding: null,
-      },
-      turns: [oneTurn()],
-    });
+    const seeded = makeChat({ turns: [oneTurn()] });
     const fresh = makeChat({
       proposal: {
         turn_id: 't-prop',
@@ -520,7 +507,10 @@ describe('Chat', () => {
     await vi.waitFor(() => expect(screen.getByText(/planner knows:/)).toHaveTextContent('version 8'));
   });
 
-  it('says why the chat ended, one line per cause', async () => {
+  it.each([
+    ['proposal_carried' as const, 'The proposal was carried out'],
+    ['subject_ended' as const, 'has ended; the chat has ended with it'],
+  ])('says why the chat ended for %s', async (endedBy, expected) => {
     let onEvent: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
       onEvent = callback;
@@ -535,14 +525,11 @@ describe('Chat', () => {
 
     onEvent?.('chat.ended', {
       chat_id: 'chat-101',
-      ended_by: 'proposal_carried',
+      ended_by: endedBy,
     });
     await vi.waitFor(() =>
-      expect(screen.getByTestId('chat-ended-notice')).toHaveTextContent(
-        'The proposal was carried out',
-      ),
+      expect(screen.getByTestId('chat-ended-notice')).toHaveTextContent(expected),
     );
-    expect(screen.getByTestId('chat-ended-notice')).not.toHaveTextContent('has ended; the chat');
   });
 
   it('keeps the chat open with the follow-up line once ended work starts a plan', async () => {

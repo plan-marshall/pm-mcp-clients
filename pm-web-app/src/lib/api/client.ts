@@ -441,7 +441,7 @@ export interface ProcessTree {
   change?: ChangeSizeRecord | null;
   /** The chat revision the plan queued, as the process resource reports it; absent when none waits. */
   queued_revision?: QueuedRevisionRecord | null;
-  /** Where the current version came from, where a chat's revision made it (`ChatOrigin`). */
+  /** Where the current version came from, where a chat's revision made it: the wire's `origin` (`{kind, chat_id, turn_id}`). */
   origin?: { chat_id: string; turn_id: string } | null;
 }
 
@@ -4214,7 +4214,13 @@ export class ApiClient {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw httpError(err.error || `HTTP ${res.status}`, res.status);
+      const failure = httpError(err.error || `HTTP ${res.status}`, res.status) as Error & {
+        detail?: unknown;
+      };
+      // The runtime's refusal carries its finding key in the body's `message`; the chat keeps it so a
+      // refused accept can put the finding under the proposal (`chat.adoc#notices`).
+      failure.detail = err.message;
+      throw failure;
     }
 
     this.onOnlineCallback?.();

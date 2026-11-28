@@ -7,6 +7,7 @@ import {
   isMissingChatError,
   openChat,
   readChat,
+  readPlanVersion,
   rejectChatProposal,
   sendChatTurn,
   stopChatTurn,
@@ -28,6 +29,7 @@ import {
   type ChatTurnProgressPayload,
   type ChatTurnStartedPayload,
   type LocalChatTurn,
+  type MessageText,
   type ProposalState,
 } from './types';
 
@@ -794,6 +796,20 @@ export function createChatStore(
     }
   }
 
+  /**
+   * Reads a refused accept's finding key from the runtime's error body.
+   *
+   * @param error the failure the accept caught
+   * @returns the finding as the card shows it, or `null` when the failure names none
+   */
+  function refusedFinding(error: unknown): MessageText | null {
+    const detail = (error as { detail?: unknown } | null)?.detail;
+    if (typeof detail !== 'string' || !detail.startsWith('chat.finding.')) {
+      return null;
+    }
+    return { key: detail, args: { plan: target.id } };
+  }
+
   return {
     subscribe: inner.subscribe,
 
@@ -1010,7 +1026,22 @@ export function createChatStore(
         const updated = await acceptChatProposal(target, turnId);
         applySnapshot(updated, baseline);
       } catch (error) {
-        patch({ error });
+        const finding = refusedFinding(error);
+        const proposal = state.chat?.proposal;
+        if (finding && proposal) {
+          if (finding.key === 'chat.finding.changed_since' && target.kind === 'plan') {
+            const version = await readPlanVersion(target.id);
+            if (version !== null) {
+              finding.args = { ...finding.args, version };
+            }
+          }
+          patch({
+            chat: { ...state.chat!, proposal: { ...proposal, finding } },
+            error: null,
+          });
+        } else {
+          patch({ error });
+        }
       } finally {
         patch({ proposalBusy: false });
       }

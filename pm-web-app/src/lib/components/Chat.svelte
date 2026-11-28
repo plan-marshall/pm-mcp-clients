@@ -186,11 +186,16 @@
         return $t('control.chat.carried', { subject: label });
       case 'answered_elsewhere':
         if (subject.kind === 'decision' && ended.channel) {
-          return $t('decision.chat.closed_elsewhere', {
-            id: label,
-            channel: channelWord(ended.channel),
-            device: ended.device ?? '',
-          });
+          return ended.device
+            ? $t('decision.chat.closed_elsewhere', {
+                id: label,
+                channel: channelWord(ended.channel),
+                device: ended.device,
+              })
+            : $t('decision.chat.closed_elsewhere_no_device', {
+                id: label,
+                channel: channelWord(ended.channel),
+              });
         }
         return subject.kind === 'decision'
           ? $t('decision.chat.answered', { id: label })
@@ -360,15 +365,18 @@
 
   $effect(() => {
     // The polite region carries one thing: the announcement of a new proposal, once per turn id.
-    // The first snapshot seeds it, so a proposal already open when the chat opens is not read again.
-    const proposal = chatState.chat?.proposal;
-    if (!proposal) return;
+    // The first snapshot of a chat seeds it — whether or not it already carries a proposal — so a
+    // proposal already open when the chat opens is not read again, and the first one to arrive
+    // afterwards is announced.
+    const chat = chatState.chat;
+    if (!chat) return;
     if (!proposalSeeded) {
       proposalSeeded = true;
-      announcedProposalId = proposal.turn_id;
+      announcedProposalId = chat.proposal?.turn_id ?? null;
       return;
     }
-    if (proposal.state === 'open' && proposal.turn_id !== announcedProposalId) {
+    const proposal = chat.proposal;
+    if (proposal && proposal.state === 'open' && proposal.turn_id !== announcedProposalId) {
       announcedProposalId = proposal.turn_id;
       announcement = $t('control.chat.proposal.announce', {
         kind: $t('control.chat.proposal.kind', { kind: proposal.kind }),

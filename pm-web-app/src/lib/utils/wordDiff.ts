@@ -22,7 +22,7 @@ const WORD_DIFF_BOUND = 40_000;
  * @returns the tokens in order
  */
 function tokensOf(line: string): string[] {
-  return line.split(/(\s+)/).filter((token) => token.length > 0);
+  return line.split(/(\s+|[.,;:!?()[\]{}"“”„'’—–-]+)/).filter((token) => token.length > 0);
 }
 
 /**

@@ -162,7 +162,20 @@ export function hrefForTurnRef(
   const id = ref.id ?? '';
   const href = hrefForRefKind(ref.kind, id, target, fallbackSubject);
   const oneColumn = options.oneColumn ?? oneColumnWindow();
-  return oneColumn ? withoutChat(href) : href;
+  const anotherSubject =
+    ref.subject && fallbackSubject ? !sameSubject(ref.subject, fallbackSubject) : false;
+  // A target of another subject is pushed at its own address, the chat staying with its subject; and
+  // a one-column window pushes every target without the chat (`chat.adoc#status-cards`).
+  return oneColumn || anotherSubject ? withoutChat(href) : href;
+}
+
+/**
+ * @param left a subject
+ * @param right another subject
+ * @returns whether both name the same subject
+ */
+function sameSubject(left: ChatSubject, right: ChatSubject): boolean {
+  return left.kind === right.kind && left.id === right.id;
 }
 
 /**
