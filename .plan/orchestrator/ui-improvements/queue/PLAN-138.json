@@ -2,10 +2,10 @@
   "id": "PLAN-138",
   "slug": "cli-chat-dialogue",
   "workstream": "WS-07",
-  "status": "launched",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "pr": "612",
+  "landing": "landings/PLAN-138.md",
   "seq": 138
 }

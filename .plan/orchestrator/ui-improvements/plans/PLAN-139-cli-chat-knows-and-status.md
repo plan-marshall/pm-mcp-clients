@@ -147,6 +147,10 @@ Specification: `doc/design/terminal-client/28-chat.adoc` (the whole part); `doc/
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java` — present at HEAD aa0ca871 (re-grounding 2026-11-27, declared surface understated)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/planview/PlanViewLevelTest.java` — present at HEAD aa0ca871 (re-grounding 2026-11-27, declared surface understated)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/overview/ProjectWorkLevelTest.java` — present at HEAD aa0ca871 (re-grounding 2026-11-27, declared surface understated)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java` — present at 36764765 (re-grounding 2026-11-28, created by PLAN-138)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/ChatDialogueIT.java` — present at 36764765 (re-grounding 2026-11-28; only if its scenarios are reused)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/VirtualScreenTerminal.java` — present at 36764765 (re-grounding 2026-11-28; read only, use `rawOutput()`)
+- OBSERVED: `doc/design/terminal-client/28-chat.adoc` — present at 36764765 (re-grounding 2026-11-28, declared surface understated)
 
 ## Dependencies and Sequencing
 
@@ -229,6 +233,44 @@ Re-grounded read-only by a sub-agent at `aa0ca871`, after #589 (PLAN-194), #591 
   - Added: `actions/WorkActionsClient.java`, `WorkChatDialogueTest.java`, `planview/PlanViewLevelTest.java`, `overview/ProjectWorkLevelTest.java`.
   - Only if used: `PmConsole.java` and the two scenarios.
   - Likely untouched: `plan_view.*.properties`, `22-texts-actions.adoc`.
+
+## Re-Grounding 2026-11-28 (at `36764765`)
+
+Re-read by a read-only sub-agent after #612 (PLAN-138) and #611 (PLAN-198, ADR 002). Emitted on the operator's word of 2026-11-28 ("analyze, land and emit"). **This section binds over the body and every earlier section where they differ.**
+
+- **Gate open:**
+  - PLAN-138 landed (#612, `36764765`). PLAN-134 (#428) and PLAN-194 (#589) are met.
+  - The `aa0ca871` gate bullet is stale. `ActionSupport.chat` (`:382-387`) only runs `WorkChatDialogue.run`. An empty first line, `q`/`v` and `Ctrl+D` leave (`WorkChatDialogue.java:303-310`, `chat.left` `:151-155`).
+  - No code file is shared with PLAN-62, 200 or 136 (all running).
+- **Claim 1 contradicted:** the dialogue follows the subject's stream.
+  - `ChatStreamFollower` is opened before `openChat` (`WorkChatDialogue.java:200-201`).
+  - It routes only `chat.turn.{started,progress,delta,completed}` and `chat.ended` (`ChatStreamFollower.java:57-63`), and only while a reply is followed (`followReply` `:149-175`).
+  - Events at the idle `you ›` prompt are queued and dropped by `drainQueuedEvents` (`:139-147`, called at `WorkChatDialogue.java:259-260`).
+  - D3 extends this class; do not add a second reader.
+- **D1:**
+  - Prefill is settled. `StartPrompt.askInline(…, prefill)` (`:221-228`) calls `readLine("", null, (Character) null, prefill)` (`:272`). PLAN-138's held line uses it (`WorkChatDialogue.java:230-231,240`); the starter reuses it.
+  - Reserved words: `read` still trims (`StartPrompt.java:274`), and `isNewCommand` trims and uses `equalsIgnoreCase` (`WorkChatDialogue.java:307-311,331-334`). "Compared as typed" and "a leading space sends it" need an untrimmed first line. Change `q` and `new` along with `older`, `changes` and `o`.
+  - Knows line: `showHead` (`:666-682`) prints none, and `context` is read only for the version (`:591-597`). Reprint it from `ChatTurnStartedEvent.context` (`:52`) in `ChatStreamFollower.onStarted` (`:283-304`).
+  - `older`: `ChatRoutes.page` (`:152`) plus a new `WorkActionsClient` call.
+  - Phases: still six `phase.name.*` (`common.en.properties:421-426`).
+- **D2:** `o` leaves through `StartPrompt.StartLeftException`, which prints `chat.left` (`WorkChatDialogue.java:151-155`). Add `o` and `o <id>` to the reserved first lines beside `q` and `new`.
+- **D3:**
+  - Notices at the idle prompt need `printAbove` while `askInline` reads. Its prompt is printed to `out`, not passed to `readLine` (`StartPrompt.java:221-228`). Pass it, or the redraw loses `you ›`.
+  - Hold notices while `followReply` prints (`ReplyRenderState` `:511-624`).
+  - **Ended (folds PLAN-138 L3-5):** today a `chat.ended` during a reply ends the dialogue silently with exit 0 (`ChatStreamFollower.java:359-370` → `WorkChatDialogue.java:247-249`). Replace this with the cause notice (the keys of the `aa0ca871` D3) and a return to the prompt, with a test that fails on a revert.
+- **D4 corrected:**
+  - No `pm-operator` code reads the queued revision: `git grep -i queuedrevision pm-operator/src` is empty, and `PlanViewLevel.java:91` is the `tree` field.
+  - The wire is `ProcessTree.java:65` and `ActivePlanSummary.java:66`. The keys are `control.chat.revision_queued` and `_unscheduled` (`control.en.properties:309-310`).
+  - `planview/` and `overview/` are unchanged since `aa0ca871`. "version 8 · from the chat" stays dropped.
+- **D5:**
+  - The seven keys are still absent from `operator.*.properties`. Their design rows are at `22-texts-actions.adoc:276-296` and `:462` (`key.open`).
+  - **ADR 002** (`doc/adr/002-tests-read-no-documentation.adoc`): no test reads `28-chat.adoc` or `22-texts-actions.adoc`, and expected texts stay literal in the tests.
+  - The escape test asserts on `virtual.rawOutput()`, never on `screen()`, because `AnsiScreen` consumes every CSI.
+- **Folded from PLAN-138 (same files):**
+  - L3-1: PLAN-138's own escape test (`WorkChatDialogueTest:484,533`) moves to `rawOutput()` and gains an OSC case.
+  - L3-5: folded into D3 above.
+  - L3-4 is optional: reprint nothing twice after a dropped stream (`WorkChatDialogue.java:268-270,684-694`).
+- **Split:** the reason for the proposed D4 split, running while PLAN-138 was unlanded, is gone. The spec has 5 deliverables, within the limit, so it is emitted unsplit.
 
 ## Hand-Off Command
 

@@ -318,6 +318,14 @@ plan spec names the plan, proposal and finding documents it comes from.
   - **PLAN-198** is RUNNING: a trace, PR #611 open since 11:43Z, based before #609. It must merge `main` and take PLAN-199's new `plan.signal.*` design table into its link form.
   - Unblocked by PLAN-199: PLAN-179 (re-ground first: its over-size bullets are moot) and PLAN-190 D2 (the fixture is `storage-v2` TASK-002 `agent_started`).
 
+- 2026-11-28 (the operator: "200 and 136 are running. analyze, land and emit"):
+  - PLAN-200 and PLAN-136 are running.
+  - **PLAN-198** shipped (#611 `aefa4b87`), `landings/PLAN-198.md`. "Tests never read documentation" holds at `36764765`. Design text sections are link-only now: a new key goes to a "Texts to add" table, never a key row. Every spec staged from now on follows this.
+  - **PLAN-138** shipped (#612 `36764765`), `landings/PLAN-138.md`.
+  - **PLAN-139** was re-grounded at `36764765` by a sub-agent (`## Re-Grounding 2026-11-28` binds) and emitted as a runbook lane (`launched`, ports 21390/21391). It has 5 deliverables, unsplit: the D4 split proposal is withdrawn because its reason is gone. It folds PLAN-138 L3-1 and L3-5. It shares no code file with PLAN-62, 200 or 136.
+  - PLAN-140 (after PLAN-139) takes the orphan pm-api `ChatTurnResource`/`ChatProposalResource` at its re-ground.
+  - PLAN-42 shares `PmOperatorTest`/`OperatorVerbs` with #611 and chat regions with #612; it re-grounds at its unpark.
+
 ## Decisions
 
 - 2026-11-22 (`cleanup`, then `handle-open` at threshold 80 on the operator's word "full cleanup, checking against the ground truth; then decide where over 80% and present the others"): **CLEANUP.** All 144 claims of the 25 staged and parked specs (PLAN-24, 29, 41, 42, 44, 48, 50, 55, 62, 63, 65, 70 to 75, 85, 135 to 140, 144) were re-grounded by three read-only leaves against `origin/main` `7b60cec0` and persisted per claim (`corpus set-verdict`, `ui-improvements/cleanup`); every contradicted claim was stamped `rescoped: yes` with the correction written in the same act into a `## Re-Grounding 2026-11-22` section of the spec (PLAN-42, 44, 48, 55, 62, 70, 73, 74, 85, 135, 136, 137, 138, 144), and 63 understated surface paths were added to the specs' `## Expected Surface`. Blocking claims 11 to 1 (the one left is a shipped plan's). `lint-done-whens` 0 findings (170 of 175 specs), `spec-skills` declared and emittable for all 13 staged, `corpus surfaces` 0 indeterminate, `cross-check` 0 duplicates to supersede (the one origin match PLAN-135/147 is the planned split). Compaction invariants OK (175 rows, 175 specs, 22 pointers); NO settled-narrative relocation applied (the judgement half needs the operator's confirmation: proposed in the run's report); archive drain refused as always; restart verdict `not_ready` only because four plans run. **Material findings of the re-grounding:** PLAN-44 D4 and PLAN-74 D1/D3/D4 are already done; PLAN-136 D1's token part is done; PLAN-138's wire half (D1) is done; PLAN-144 D1 is mostly and D3 partly done; PLAN-48's `needs` is hardening, not new; PLAN-135 D5, PLAN-136 and PLAN-137 cannot start before PLAN-144 puts the plan and epic routes on the engine; PLAN-135 D2's `{@html}` eslint clause cannot hold.
@@ -759,6 +767,8 @@ plan spec names the plan, proposal and finding documents it comes from.
   - PLAN-136's browser check moves to `/dev/components`, since no production page hosts `Chat` until PLAN-137/192.
   - Try again after a lost reply is settled at PLAN-136's outline.
   - PLAN-198 counts as running on the trace of PR #611.
+
+- 2026-11-28 (orchestrator, routine): PLAN-139's D4 split proposal (2026-11-27) is withdrawn. It existed so the work could run while PLAN-138 was unlanded, and PLAN-138 has landed. PLAN-138 L3-1 (the vacuous escape test) and L3-5 (a silent end) fold into PLAN-139, because they lie in the same files.
 
 ## Open Defects
 
@@ -1224,6 +1234,27 @@ plan spec names the plan, proposal and finding documents it comes from.
     - finding -002: fix `proposals.adoc:71-72` and the stale `UC-V-03` text at `verification.adoc:43`;
     - the three `not verified` clauses need mock states.
   - Vehicle: PLAN-74 (parked) or a trivial doc change with `skip-bot-review`. The operator decides.
+
+- **PLAN-198 landed (2026-11-28, #611 `aefa4b87`): one systemic build-gate defect and doc minors; owner: the operator (no fix plan staged).** `landings/PLAN-198.md`: 4 of 4 deliverables, 11 of 13 Done-whens (the two validator clauses partly, under the operator's ruling).
+  - **L3-1 (major, systemic):** the build server's `quality-gate` canonical runs plain `./mvnw verify`, not `-Ppre-commit`. The run used it and claimed pre-commit; the claim is false (job `18383e9c…`, verified by the orchestrator; `.plan/marshal.json:62` `default:verify:quality-gate: {}`). Any lane relying on the canonical skips licence, OpenRewrite and import-order. PLAN-138 ran `-Ppre-commit` explicitly. The owner is the plan-marshall framework or the project's build configuration; the operator decides.
+  - L3-2: the ICU exemption covers the whole key `report.subject.epic_launchable`, not just `count`.
+  - L3-3: the stale squash message on `main`.
+  - L3-4: ADR 002 § Source contradicts itself (core ADR 015).
+  - L3-5: the `overview` area is said to cover the epic view's texts.
+  - L3-6: a dangling "two values above" (`15-overview.adoc:606`).
+  - L3-7: a stale `PmOperator` Javadoc.
+  - L3-9: no guard holds the rule; a future `.adoc` reader reopens the latent red.
+- **PLAN-138 landed (2026-11-28, #612 `36764765`): terminal chat minors; owner: PLAN-139 for L3-1 and L3-5, the operator for the rest (no fix plan staged).** `landings/PLAN-138.md`: 5 of 5 deliverables. D3's escape Done-when is vacuous (L3-1); two D4 bullets are partly met.
+  - L3-2: a retry after a lost answer can hang (`drainQueuedEvents` before the re-post).
+  - L3-3: declining Retry and retyping sends twice (the terminal counterpart of PLAN-135 L3-3).
+  - L3-4: the reply is printed twice after a dropped stream.
+  - L3-6: the no-proposal notice is phase-blind.
+  - L3-7: the INT/readLine race when the input thread survives.
+  - L3-8: unbalanced untrusted quotes.
+  - L3-9: later held lines are dropped silently.
+  - L3-10: the overtaken check matches the mock's message text.
+  - L3-11: dead or unsafe API (`chatTurn` draws a fresh UUID; orphan pm-api types → PLAN-140).
+  - Also: PM-WF-24 in `Traceability.adoc` does not trace the terminal chat, and 13 restated key rows were added to `22-texts-actions.adoc` against the spirit of ADR 002.
 
 ## Watches
 
