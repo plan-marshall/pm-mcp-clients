@@ -150,6 +150,16 @@ public final class StartPrompt {
     }
 
     /**
+     * Prints a line above the prompt being written, through the reader the dialogue asks with, so a
+     * line that arrives while the operator types does not overwrite it.
+     *
+     * @param text the line
+     */
+    void above(String text) {
+        reader().printAbove(text);
+    }
+
+    /**
      * Prints an empty line.
      */
     void blank() {
@@ -228,6 +238,27 @@ public final class StartPrompt {
     }
 
     /**
+     * Asks with a prompt that already carries its own terminator, such as the chat's {@code you ›},
+     * and returns the line as the operator typed it: the chat compares its first line untrimmed, so
+     * that a reserved word typed with a leading space stays a message.
+     *
+     * @param rendered the rendered prompt
+     * @param state    the state id
+     * @param need     what the state needs
+     * @param entryId  the entry
+     * @param prefill  optional initial line buffer, or {@code null}
+     * @return the line, untrimmed
+     */
+    String askInlineRaw(String rendered, String state, String need, @Nullable String entryId,
+                        @Nullable String prefill) {
+        requireAsk(state, need, entryId);
+        var lineReader = reader();
+        out.print(rendered);
+        out.flush();
+        return readRaw(lineReader, prefill);
+    }
+
+    /**
      * Asks for a reason, which an acceptance records.
      *
      * @param state   the state id
@@ -272,6 +303,19 @@ public final class StartPrompt {
                                 ? reader.readLine("", null, (Character) null, prefill)
                                 : reader.readLine();
             return Objects.requireNonNullElse(line, EMPTY).trim();
+        } catch (UserInterruptException _) {
+            throw new InterruptException();
+        } catch (EndOfFileException _) {
+            throw new StartLeftException();
+        }
+    }
+
+    private static String readRaw(LineReader reader, @Nullable String prefill) {
+        try {
+            var line = prefill != null && !prefill.isEmpty()
+                                ? reader.readLine("", null, (Character) null, prefill)
+                                : reader.readLine();
+            return Objects.requireNonNullElse(line, EMPTY);
         } catch (UserInterruptException _) {
             throw new InterruptException();
         } catch (EndOfFileException _) {

@@ -22,12 +22,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 import org.jline.reader.EndOfFileException;
 import org.jline.reader.LineReader;
 import org.jline.reader.UserInterruptException;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.chat.ChatContext;
 import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.chat.ChatMessageKeys;
 import de.planmarshall.api.chat.ChatTurn;
@@ -90,6 +92,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final String kind;
     private final String subjectId;
     private final String locale;
+    private final Consumer<ChatContext> replyContext;
     private final @Nullable HttpExchange exchange;
     private final BlockingQueue<StreamItem> queue = new LinkedBlockingQueue<>();
     private final AtomicBoolean closed = new AtomicBoolean();
@@ -97,11 +100,12 @@ final class ChatStreamFollower implements AutoCloseable {
     private final @Nullable Thread sseThread;
 
     private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId, String locale,
-                        @Nullable HttpExchange exchange) {
+                        Consumer<ChatContext> replyContext, @Nullable HttpExchange exchange) {
         this.client = client;
         this.kind = kind;
         this.subjectId = subjectId;
         this.locale = locale;
+        this.replyContext = replyContext;
         this.exchange = exchange;
         if (exchange != null) {
             this.sseThread = Thread.ofPlatform().daemon(true)
@@ -117,11 +121,28 @@ final class ChatStreamFollower implements AutoCloseable {
      * runtime serves no event stream so unit servers without {@code /events} can fall back cleanly.
      */
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale) {
+        return open(client, kind, subjectId, locale, context -> {
+        });
+    }
+
+    /**
+     * Opens the subject's SSE stream before the chat is read, and reports the context every reply
+     * of the role carries, so the dialogue can reprint what the role knows when it changed.
+     *
+     * @param client       the actions client
+     * @param kind         the subject kind
+     * @param subjectId    the subject id
+     * @param locale       the interface locale
+     * @param replyContext what a reply started with
+     * @return the follower
+     */
+    static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale,
+                        Consumer<ChatContext> replyContext) {
         HttpExchange opened = null;
         try {
             opened = client.openEvents(kind, subjectId);
             if (opened.status() == 200) {
-                return new ChatStreamFollower(client, kind, subjectId, locale, opened);
+                return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, opened);
             }
             opened.close();
         } catch (IOException _) {
@@ -129,7 +150,7 @@ final class ChatStreamFollower implements AutoCloseable {
                 closeQuietly(opened);
             }
         }
-        return new ChatStreamFollower(client, kind, subjectId, locale, null);
+        return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, null);
     }
 
     boolean isActive() {
@@ -290,6 +311,10 @@ final class ChatStreamFollower implements AutoCloseable {
         if (!session.chatId.equals(started.chatId()) || started.kind() != TurnKind.MESSAGE
                             || ChatTurn.AUTHOR_OPERATOR.equals(started.author())) {
             return;
+        }
+        var context = started.context();
+        if (context != null) {
+            replyContext.accept(context);
         }
         var result = session.beginReplyTurn(started.turnId());
         if (result.hadPrevious()) {

@@ -509,6 +509,22 @@ public final class WorkActionsClient {
     }
 
     /**
+     * @param kind         the subject kind
+     * @param id           the subject id
+     * @param beforeTurnId the oldest turn of the page already shown
+     * @return the page of turns before that turn
+     * @throws IOException when the runtime refuses or cannot be reached
+     */
+    public ChatResource chatPage(String kind, String id, String beforeTurnId) throws IOException {
+        var path = chatRoutes(kind, id).page(beforeTurnId);
+        var response = context.runtime(true).send(HttpRequest.get(path));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException(kind + CHAT, response);
+        }
+        return ChatResource.fromJson(response.bodyText());
+    }
+
+    /**
      * @param routes the chat's routes
      * @param action what the read is for, in a refusal
      * @return the chat as the runtime serves it
