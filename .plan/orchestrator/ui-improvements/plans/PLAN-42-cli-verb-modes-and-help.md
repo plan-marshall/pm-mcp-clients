@@ -91,7 +91,7 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/ux/plan.adoc#CLI-UX-S-05`, `doc/claude_review/cli/ux/proposals.adoc#CLI-UX-P-04` — read at `doc/claude_review/cli/ux/plan.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/claude_review/cli/ux/plan.adoc:47-48; proposals.adoc:81-82,115-116 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:47 #CLI-UX-S-05; proposals.adoc:81 #CLI-UX-P-04 (33aed802)
 - Re-grounded note at HEAD 5348e89e (2026-10-30): `cli-gate-scope` (PLAN-14, shipped, PR #277) added a minimal
   `--print` to `plan` on the operator's decision (its terminal check needed `plan fix-relay --print`) and documented
   it in `01-commands`, `16-plan-view` and the `pm-operator` README. Treat `plan <id> --print` as present; the other
@@ -99,23 +99,23 @@ Source of this plan (read before scoping):
   pair that this spec declares: re-read them at HEAD before the first deliverable.
   - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: plan --print exists (PlanCommand.java:160) but find has it too (FindCommand.java:120); the other view verbs have none (3dea04b2)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): HelpCommand/HelpCommandTest still absent (created by this plan, correct). --print exists only on PlanCommand; PlanCommand, EpicCommand, SystemCommand, PmConsole, PmOperator changed again via PLAN-26 (SystemView model in operator/system/) and PLAN-91 (interrupt exit 130), so re-read before D1.
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: HelpCommand absent (true), but --print is also on FindCommand.java:120; console help PmConsole.java:636-645, help <verb> prints the stub operator.console.help.for (PmConsoleTest.java:186) (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: no HelpCommand; console help PmConsole.java:636-643, help <verb> stub operator.console.help.for :639; mixinStandardHelpOptions only PmOperator.java:43 (33aed802)
 - HOLD (design audit 2026-11-02): the help 'lists every verb' would fix the extra top-level verbs (start, onboard, enrol, unenrol) into tests and docs that decision D26 folds in or removes. Hold until the D26 clients package, or rescope to the design command tree (terminal-client/01-commands).
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: premise gone: PmOperator.java:44-70 registers 24 verbs, none of start/onboard/enrol/unenrol; PmOperatorTest.java:285-294 asserts them as usage errors (3dea04b2)
+  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: premise gone: PmOperator.java:45-70 registers 24 verbs; PmOperatorTest.java:217 asserts start/onboard/enrol/unenrol as usage errors; CONTRACT_VERBS :198 (33aed802)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 - Design audit 002 (2026-11-02, `design-audit-002`, archived): the D26 package now exists as `doc/plans/operator-command-tree.adoc` (merged with PR #310, `28634b2a`; open). The hold stands until PLAN-97 deliverable 3 (the package `operator-command-tree`) ships; PLAN-97 was staged on 2026-11-04 on the operator's word. The command tree dropped the `abort` row, spells `runtime stop|restart [--when-done|--now]` and `runtime stop --withdraw`, and has no `--drain`.
   - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: the --drain stays as alias of --when-done (RuntimeCommand.java:151,264,329; 01-commands.adoc:92,94,160); doc/plans/operator-command-tree.adoc absent (3dea04b2)
 
 - OBSERVED: `plan <id> --changes` prints the abbreviated path while `--file` needs the exact one — read at `pm-operator/src/main/java/de/planmarshall/operator/planview/ChangesLevel.java:370-377` and `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java:339-343,362-368`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChangesLevel.java:337-341,370-377; PlanCommand.java:359-361,382-388,411-415 (unfixed on main; the branch fixes it) (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChangesLevel.java:340,370 abbreviatedPath; PlanCommand.java:344-359,409 (unfixed on main, fixed on branch) (33aed802)
 - OBSERVED: the key-driven file open applies `showFile` with no capture-identity check while `readOpenFile` guards it — read at `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFullScreenApp.java:2817-2847,1896-1913`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: OverviewFullScreenApp.java:2931-2965 changesOpenSelected has no capture-identity check; readOpenFile :1827-1844 guards at :1837 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: OverviewFullScreenApp.java:2931-2954 no identity check; readOpenFile :1827-1838 guards (33aed802)
 - OBSERVED: `reports read` prints "0 reports marked read." when every id is refused, and `config set` / `accept-edit` print conflict and decline lines on stdout — read at `pm-operator/src/main/java/de/planmarshall/operator/ReportsCommand.java:267-293`, `ConfigCommand.java:739-749` and `AcceptEditCommand.java:329-332`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReportsCommand.java:267-291 success line with marked==0; ConfigCommand.java:740-750 and AcceptEditCommand.java:329-332 conflict on stdout (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReportsCommand.java:290 success line printed unconditionally; ConfigCommand.java:735-750 conflict on change.out(); AcceptEditCommand.java:330 (33aed802)
 - OBSERVED: the `plan <id>` tree prints English literals in German (`kindPrefix`, "tasks: %d of %d done", "waits: ", "off-track: ") — read at `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java:584,587,617,620,650,672`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanCommand.java:603-609,630,667,680,683,699,715 English literals (now inside nodeInfo/printLeafTasks/printLeafJob) (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanCommand.java:601-603 kindPrefix, :628,665,678,681,697,713 English literals (33aed802)
 
 ## Expected Surface
 
@@ -262,6 +262,33 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - **D2 text**: use `operator.help.designer` as it is (`operator.en.properties:2`); drop the quoted sentence.
 - **D3 table**: the JSON column names `status`, `plans`, `system` and `needs` as today; PLAN-48 amends it.
 - Re-anchor D0/D4/D6 lines at the then-current HEAD (verify-first).
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate, needs the operator's word.** `01-commands.adoc:135,140` still lists `help [<verb>]` as console-only, and `:160` says `epic <id>` prints. D1/D2 ask for the opposite. It stays parked.
+- **Claims contradicted:**
+  - 1: `--print` exists only on `PlanCommand.java:158` and `FindCommand.java:120`.
+  - 2: there is no `HelpCommand`. Console help is at `PmConsole.java:636-643`, and `help <verb>` is the stub `operator.console.help.for` (`:639`).
+  - 3: `PmOperator.java:45-70` registers 24 verbs, and `PmOperatorTest.java:217` asserts `start`/`onboard`/`enrol`/`unenrol` as usage errors.
+  - 5: the `--drain` alias stays (`RuntimeCommand.java:151,264,329`), and `doc/plans/operator-command-tree.adoc` is absent.
+- **Size:** 7 deliverables (D0-D6), above the limit of 5.
+  - Proposed split, staged only on the operator's word:
+    - **42a** is the parked branch `feature/42-cli-verb-modes-and-help` (`90757a51`): D0, D4, D5, D6, plus the open D0 (f), the key-path test and the `ExitCodesTest` rows;
+    - **42b** is D1-D3, after the help/epic decision.
+- **Rebase:** onto `main`, two files conflict (`git merge-tree`):
+  - `PlanCommand.java`, with #587, #612 and #556;
+  - `shared/plan-view.adoc`, with #611.
+- **ADR 002:**
+  - It contradicts D0 (d)'s "a row in the table of `shared/plan-view.adoc`". `#texts` is link-only now (`:270-285`): take `main`'s text.
+  - `plan.changes.none` is already in the branch's packs (`plan_view.en.properties:57`), so it needs no "Texts to add" row.
+- **From PLAN-198:**
+  - A registered `help` verb changes `CONTRACT_VERBS` (`PmOperatorTest.java:198`) and `helpListsEveryRegisteredVerb` (`:229`).
+  - The D3 table never becomes test input.
+  - `OperatorVerbs.java:34` is still `{exit, quit, help, tui}`.
+- The PLAN-184 note no longer applies, because #587 landed. Drop the "do not edit `PlanCommand.java:1655-1666`" fence of D6.
+- **Overlap with PLAN-139:** 6 files, counting the `operator` and `plan_view` packs (`PlanCommand.java`, `OverviewFullScreenApp.java`). Unpark after PLAN-139 lands.
 
 ## Hand-Off Command
 
