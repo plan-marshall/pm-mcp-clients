@@ -311,6 +311,13 @@ plan spec names the plan, proposal and finding documents it comes from.
     - the mock scenarios `plan-overdue` and `plan-timeline`.
   Most of it waits for the engine (`pm-mcp-core-m2-m4-v2`). The cut and order are the epic's; nothing is staged yet. Proposed: one contract+mock package first (enums, event fields, the two scenarios), then the web package and the terminal package. The 7 #600 keys are already in the packs (#599).
 
+- 2026-11-28 (the operator: "Do both", then "Analyze landed"):
+  - **PLAN-200** `web-chat-announce-once-send-once` STAGED and emitted as a runbook lane (`launched`, WS-07, ports 22000/22001). It fixes PLAN-135 L3-1 (the reply is read once, by the log alone), L3-3 (Send of an unchanged restored draft reuses the Not-sent turn's `client_turn_id`; an edited text supersedes the turn) and L3-4 (Try again across a chat change keeps the turn). 2 deliverables, 4 code files.
+  - **PLAN-136** re-grounded at `d25d1d76` by a sub-agent (`## Re-Grounding 2026-11-28` binds) and emitted as a runbook lane (`launched`). It has 4 deliverables, unsplit. The fixes PLAN-200 owns are out; D1 owns only the proposal announcement; the browser check runs on `/dev/components`. It shares 4 code files with PLAN-200, and 4 with PLAN-62 (below the block).
+  - **PLAN-199** shipped (#609 `d25d1d76`), `landings/PLAN-199.md`.
+  - **PLAN-198** is RUNNING: a trace, PR #611 open since 11:43Z, based before #609. It must merge `main` and take PLAN-199's new `plan.signal.*` design table into its link form.
+  - Unblocked by PLAN-199: PLAN-179 (re-ground first: its over-size bullets are moot) and PLAN-190 D2 (the fixture is `storage-v2` TASK-002 `agent_started`).
+
 ## Decisions
 
 - 2026-11-22 (`cleanup`, then `handle-open` at threshold 80 on the operator's word "full cleanup, checking against the ground truth; then decide where over 80% and present the others"): **CLEANUP.** All 144 claims of the 25 staged and parked specs (PLAN-24, 29, 41, 42, 44, 48, 50, 55, 62, 63, 65, 70 to 75, 85, 135 to 140, 144) were re-grounded by three read-only leaves against `origin/main` `7b60cec0` and persisted per claim (`corpus set-verdict`, `ui-improvements/cleanup`); every contradicted claim was stamped `rescoped: yes` with the correction written in the same act into a `## Re-Grounding 2026-11-22` section of the spec (PLAN-42, 44, 48, 55, 62, 70, 73, 74, 85, 135, 136, 137, 138, 144), and 63 understated surface paths were added to the specs' `## Expected Surface`. Blocking claims 11 to 1 (the one left is a shipped plan's). `lint-done-whens` 0 findings (170 of 175 specs), `spec-skills` declared and emittable for all 13 staged, `corpus surfaces` 0 indeterminate, `cross-check` 0 duplicates to supersede (the one origin match PLAN-135/147 is the planned split). Compaction invariants OK (175 rows, 175 specs, 22 pointers); NO settled-narrative relocation applied (the judgement half needs the operator's confirmation: proposed in the run's report); archive drain refused as always; restart verdict `not_ready` only because four plans run. **Material findings of the re-grounding:** PLAN-44 D4 and PLAN-74 D1/D3/D4 are already done; PLAN-136 D1's token part is done; PLAN-138's wire half (D1) is done; PLAN-144 D1 is mostly and D3 partly done; PLAN-48's `needs` is hardening, not new; PLAN-135 D5, PLAN-136 and PLAN-137 cannot start before PLAN-144 puts the plan and epic routes on the engine; PLAN-135 D2's `{@html}` eslint clause cannot hold.
@@ -717,6 +724,14 @@ plan spec names the plan, proposal and finding documents it comes from.
 - **EMIT PLAN-138 `cli-chat-dialogue` (2026-11-27, same word).**
 - **PLAN-71 findings fixed and PLAN-199 emitted (2026-11-27, the operator: "Fix both and land. after that: emit another plan-marshall plan").**
 - **PLAN-70 landed; emit form reverted to runbook only; PLAN-198 emitted (2026-11-27 late, the operator: "Analyze. I reverted my decision: From now on again runbook-lane only. plan-marshall only if I tell you so. Land the changes and emit").**
+- **PLAN-135 landed (2026-11-28, the operator: "analyze").** Message `rb-135-web-chat-core-001` analysed by a sub-agent in three layers (`landings/PLAN-135.md`; L3-1 re-read by the orchestrator), archived. Row `shipped`, `pr=598`.
+  - #598 `bdaf6f26`: 4 of 4 in scope (D5 went to PLAN-192).
+  - XSS clean: the renderer uses `marked.lexer` only, with text sinks; unsafe links and raw HTML render as text. One dependency, `marked@18.3.0`, as approved.
+  - One major, L3-1: the completed reply is announced twice (an extra `aria-live` region beside `role=log`), also on open, as raw markdown.
+  - Minors: the "other device" label has no contract field; a Send after a lost answer is not idempotent; Try again on an ended chat drops the turn; events dropped before the first read; an `openNew` race; doc rows overclaim the side column.
+  - Positive: the 10 s abort of every SSE stream (since #274) is fixed. No heartbeat exists yet.
+  - Reported, no fix plan. Sonar `main` after `AaIh6Om0wnWyEqGvGte4`: gate OK, 3 open.
+  - PLAN-136's gate is open, but it needs a re-grounding first: parts of D1 and D3 are done, and its notice and browser-check claims are stale.
   - **PLAN-70:** message `rb-70-web-light-theme-pass-001` analysed by a sub-agent in three layers (`landings/PLAN-70.md`; the copied-baseline claim re-checked by md5), archived. Row `shipped`, `pr=601`.
     - #601 `693d0597`: 2 of 2 deliverables. D1(b), the light review, is only partly evidenced: the shots predate `e42c360d`, the DE baseline is a copy of the EN one, and the matrix covers overview only.
     - `--control-border` was retuned in both themes on measured evidence (light 1.57→3.57, dark 1.74→3.53). Side effect: every user of `--color-border-strong` gets a heavier border.
@@ -737,6 +752,13 @@ plan spec names the plan, proposal and finding documents it comes from.
   - 5 deliverables, emitted unsplit (under the guard). The 138a (D1, D2, D4) / 138b (D3 streaming and O9) split stays an outline option.
   - 0 code files shared with PLAN-62, 135, 70 or 198. Ports 21380/21381.
   - Row `launched`, lane `plan-marshall`.
+
+- 2026-11-28 (orchestrator, routine, after the operator's "Do both"):
+  - PLAN-135 L3-1/L3-3/L3-4 go to the new PLAN-200. L3-4 was taken in because it lies in the same functions and test file.
+  - PLAN-136's D1 keeps only `control.chat.proposal.announce` in the emptied region.
+  - PLAN-136's browser check moves to `/dev/components`, since no production page hosts `Chat` until PLAN-137/192.
+  - Try again after a lost reply is settled at PLAN-136's outline.
+  - PLAN-198 counts as running on the trace of PR #611.
 
 ## Open Defects
 
@@ -1164,6 +1186,26 @@ plan spec names the plan, proposal and finding documents it comes from.
 - **PLAN-196 landed (2026-11-27, #594 `aa0ca871`): plan-page residue minors; owner: the operator (no fix plan staged).** `landings/PLAN-196.md`, 7 of 10 Done-whens by reading. D4(b) not met: the 40 state shots predate `63c1e804`/`b68d5956` and the 4 targets predate 8 rendering commits (en-light only) — the second plan with stale screenshots (PLAN-55): the screenshot Done-when needs a mechanical check of shot time against the last visual commit. No `-Pe2e` run at the merge head (last green at `9a1cfa7b`). L3-1 the in-place decision closes itself when the envelope has no `plan` (`DecisionView.svelte:423-424`); L3-2 Close uses `history.back()` and breaks once an in-plan push exists (PLAN-190); L3-4 the Intent loading test cannot see the first paint (`PlanView.test.ts:2753`); L3-5 an unknown aspect renders the unknown word and loses its id, prefixed aspects show raw suffixes (`display/index.ts:204,208`); L3-6 the stale shots. D3(c) literal `git grep` clause unsatisfiable while the ledger on `main` quotes the key (a Done-when authoring defect). Runtime values with no display name (unreported by the run): `main`, `standard`, `native`, `GitHub`, `Claude Code - sonnet-5.5`, `Codex - gpt-5.3`.
 - **PLAN-71 landed (2026-11-27, #599 `3f0af941`): verification record minors and two check-text defects; owner: the operator (no fix plan staged).** `landings/PLAN-71.md`.
 - **PLAN-70 landed (2026-11-27, #601 `693d0597`): light-pass evidence gaps and scanner minors; owner: the operator (no fix plan staged).** `landings/PLAN-70.md`.
+- **PLAN-135 landed (2026-11-28, #598 `bdaf6f26`): web chat core minors and one a11y major; owner: the operator (no fix plan staged).** `landings/PLAN-135.md`.
+  - **L3-1 (major):** a second polite live region announces the finished reply as raw markdown, on top of the `role=log`; it also fires on open (`Chat.svelte:266-281`, `ChatTranscript.svelte:195-197`).
+  - **L3-2:** no device per turn in the contract.
+  - **L3-3:** a Send after a failed send draws a new `client_turn_id`.
+  - **L3-4:** Try again on an ended chat loses the turn.
+  - **L3-5:** more than 500 early events are dropped.
+  - **L3-6:** the `openNew` race.
+  - **L3-7:** `Chat` does not follow a subject change.
+  - **L3-8:** doc overclaims (`chat.adoc:136,342`, `navigation.adoc:415`).
+  - **L3-9:** O(n²) re-lexing.
+  - **L3-10:** `aria-busy` scope and the `planner` literal.
+  - **Transport gap:** no stream heartbeat or idle watchdog. Route it to the transport specification.
+  → 2026-11-28: L3-1, L3-3 and L3-4 are owned by **PLAN-200** (launched). L3-2, L3-5..L3-10 and the transport gap stay with the operator.
+- **PLAN-199 landed (2026-11-28, #609 `d25d1d76`): removal minors and an unproven build gate at the final head; owner: the operator (no fix plan staged).** `landings/PLAN-199.md`, 3 of 3 deliverables, 8 of 9 Done-whens (D1.3 partly: grep hits in the negative controls). No blocker, no major.
+  - L3-1: `PlanViewCatalogueTest` now reads more design rows through `SpecificationTables`; PLAN-198 (PR #611) must take the new `plan.signal.*` table.
+  - L3-2: the `state.signal.*` words have no design rows, only a sentence.
+  - L3-3 (engine): pm-mcp-core `SignalName`/`RoleArtifact` still send `over_size`/`outside_footprint`, which now render as raw wire words. Route it to pm-mcp-core.
+  - L3-4: pre-commit was not re-proven at the final head (1012 s bound); the e2e last ran at `e839142a` with 2 failures.
+  - L3-5: the PR does not state the chosen en/de words.
+  - **New e2e red:** `chrome.spec.js:31` beside `designer.spec.js:264/272`. CI runs no Playwright. It needs an owner.
   - L3-1: the Svelte scanner's false negatives (`class={}`, `src/routes`, logical border sides).
   - L3-2: a fourth CSS reader, although the Re-Grounding said to reuse one.
   - L3-3: a duplicated brand pair.
