@@ -125,10 +125,13 @@ class WorkChatDialogueTest {
                             () -> assertTrue(text.contains("Nothing more is explained here"), text),
                             () -> assertFalse(text.contains("is kept with"), text),
                             () -> assertEquals(0, server.requests().stream()
-                                                                    .filter(recorded -> !"GET".equals(recorded.method())
-                                                                                        && !"POST".equals(recorded.method()))
+                                                                    .filter(recorded -> !("/api/v1/plans/p/chat".equals(recorded.target())
+                                                                                        && "POST".equals(recorded.method()))
+                                                                                        && !("/api/v1/plans/p/events".equals(recorded.target())
+                                                                                        && "GET".equals(recorded.method())))
                                                                     .count(),
-                                                "nothing else is sent: " + server.requests()));
+                                                "nothing other than chat open and event subscribe is sent: "
+                                                                    + server.requests()));
     }
 
     @Test
@@ -898,6 +901,10 @@ class WorkChatDialogueTest {
         void failingReadChatAfterTurnKeepsLastSnapshot() throws Exception {
             var subject = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
             var gets = new AtomicInteger();
+            var initial = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]}";
             var snapshot = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
                                 + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
                                 + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
@@ -911,7 +918,9 @@ class WorkChatDialogueTest {
                 if (path.endsWith("/chat/turns")) {
                     response.json(202, "{\"turn_id\":\"T-1\"}");
                 } else if (path.endsWith("/chat")) {
-                    if ("POST".equals(request.method()) || gets.incrementAndGet() == 1) {
+                    if ("POST".equals(request.method())) {
+                        response.json(200, initial);
+                    } else if (gets.incrementAndGet() == 1) {
                         response.json(200, snapshot);
                     } else {
                         response.json(503, "{\"error\":\"unavailable\"}");
@@ -928,6 +937,8 @@ class WorkChatDialogueTest {
 
             assertAll(
                                 () -> assertEquals(0, exitCode, out.toString()),
+                                () -> assertTrue(gets.get() >= 2, "expected failing follow-up read: " + gets.get()),
+                                () -> assertTrue(out.toString().contains("still writing"), out.toString()),
                                 () -> assertTrue(out.toString().contains("Left the chat; it stays with " + subject + "."),
                                                     out.toString()));
         }
@@ -990,7 +1001,7 @@ class WorkChatDialogueTest {
                         stream.send("chat.turn.started", startedData(subject, "T-2", false));
                         assertTrue(stopCalled.await(5, TimeUnit.SECONDS));
                         stream.send("chat.ended", eventData("chat.ended", subject,
-                                            Map.of("chat_id", "C-1", "reason", "operator")));
+                                            Map.of("chat_id", "C-1", "ended_by", "operator")));
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -1022,12 +1033,82 @@ class WorkChatDialogueTest {
             LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(120));
             allowStarted.countDown();
             assertTrue(stopCalled.await(5, TimeUnit.SECONDS));
+            runner.join(5000);
+            boolean exitedBeforeEof = !runner.isAlive();
             virtual.endOfInput();
             runner.join(5000);
 
             assertAll(
+                                () -> assertTrue(exitedBeforeEof, "chat.ended must end followReply before EOF"),
                                 () -> assertEquals(0, exitRef.get(), out.toString()),
                                 () -> assertEquals(0L, stopCalled.getCount(), "stop should fire once started arrives"));
+        }
+
+        @Test
+        @DisplayName("stream end marks follower inactive so turn 1 polls to completion and turn 2 uses polling")
+        void streamEndFallsBackToPollingWithoutBlocking() throws Exception {
+            var subject = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+            var turns = new AtomicInteger();
+            var emptyChat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]}";
+            var turn1Replied = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:01Z\"},"
+                                + "\"turns\":[{\"turn_id\":\"T-1\",\"kind\":\"message\",\"author\":\"operator\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,\"text\":\"one\","
+                                + "\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:00Z\"},"
+                                + "{\"turn_id\":\"T-2\",\"kind\":\"message\",\"author\":\"replan\","
+                                + "\"status\":\"complete\",\"format\":\"markdown\",\"untrusted\":false,"
+                                + "\"text\":\"polled one\",\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:01Z\"}]}";
+            var turn2Replied = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:02Z\"},"
+                                + "\"turns\":[{\"turn_id\":\"T-1\",\"kind\":\"message\",\"author\":\"operator\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,\"text\":\"one\","
+                                + "\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:00Z\"},"
+                                + "{\"turn_id\":\"T-2\",\"kind\":\"message\",\"author\":\"replan\","
+                                + "\"status\":\"complete\",\"format\":\"markdown\",\"untrusted\":false,"
+                                + "\"text\":\"polled one\",\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:01Z\"},"
+                                + "{\"turn_id\":\"T-3\",\"kind\":\"message\",\"author\":\"operator\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,\"text\":\"two\","
+                                + "\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:02Z\"},"
+                                + "{\"turn_id\":\"T-4\",\"kind\":\"message\",\"author\":\"replan\","
+                                + "\"status\":\"complete\",\"format\":\"markdown\",\"untrusted\":false,"
+                                + "\"text\":\"polled two\",\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:03Z\"}]}";
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.equals("/api/v1/plans/" + subject + "/events")) {
+                    try (var stream = response.events(200)) {
+                        stream.send("chat.turn.progress", eventData("chat.turn.progress", subject,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-0",
+                                                                "step", Map.of("key", "chat.step.reading_plan"))));
+                    }
+                } else if (path.equals("/api/v1/plans/" + subject + "/chat/turns")) {
+                    int n = turns.incrementAndGet();
+                    response.json(202, "{\"turn_id\":\"T-" + (n == 1 ? 1 : 3) + "\"}");
+                } else if (path.equals("/api/v1/plans/" + subject + "/chat")) {
+                    int n = turns.get();
+                    response.json(200, switch (n) {
+                        case 0 -> emptyChat;
+                        case 1 -> turn1Replied;
+                        default -> turn2Replied;
+                    });
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.type("one\n\ntwo\n\nq\n");
+            virtual.endOfInput();
+            var out = new StringWriter();
+            int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
+
+            assertAll(
+                                () -> assertEquals(0, exitCode, out.toString()),
+                                () -> assertEquals(2, turns.get(), out.toString()),
+                                () -> assertTrue(out.toString().contains("polled one"), out.toString()),
+                                () -> assertTrue(out.toString().contains("polled two"), out.toString()));
         }
 
         private static String startedData(String subjectId, String turnId, boolean untrusted) {
@@ -1068,6 +1149,9 @@ class WorkChatDialogueTest {
                     throw new InterruptedException();
                 }
             }
+            assertTrue(Arrays.stream(expected).allMatch(screenText(term)::contains),
+                                () -> "Timed out waiting for " + Arrays.toString(expected) + "\nScreen:\n"
+                                                    + screenText(term));
         }
     }
 
@@ -1544,6 +1628,47 @@ class WorkChatDialogueTest {
                                 () -> assertEquals(0, exitCode, out.toString()),
                                 () -> assertTrue(rejected.get(), out.toString()),
                                 () -> assertTrue(out.toString().contains("Start a new chat?"), out.toString()));
+        }
+
+        @Test
+        @DisplayName("overtaken changed_since stays reject-only after declined new, and omits version 1 placeholder")
+        void overtakenStaysRejectOnlyAfterDeclinedNew() throws Exception {
+            var subject = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+            var acceptCalls = new AtomicInteger();
+            var rejectCalled = new AtomicBoolean();
+            var openChat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.read-back\",\"context\":{\"knows\":[{\"key\":\"chat.knows.version\","
+                                + "\"args\":{\"version\":7}}],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[],\"proposal\":{\"turn_id\":\"T-3\",\"reply_turn_id\":\"T-2\","
+                                + "\"kind\":\"revision\",\"summary\":\"Edit\",\"state\":\"open\"}}";
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/proposal/accept")) {
+                    acceptCalls.incrementAndGet();
+                    response.json(409, "{\"error\":\"conflict\",\"message\":\"chat.finding.changed_since\"}");
+                } else if (path.endsWith("/proposal/reject")) {
+                    rejectCalled.set(true);
+                    response.json(200, openChat.replace(",\"proposal\":{\"turn_id\":\"T-3\",\"reply_turn_id\":\"T-2\","
+                                        + "\"kind\":\"revision\",\"summary\":\"Edit\",\"state\":\"open\"}", ""));
+                } else if (path.endsWith("/process")) {
+                    response.json(200, "{\"plan_id\":\"" + subject + "\",\"project_id\":\"proj-real\"}");
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, openChat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            virtual.type("\nnew\nn\nr\nq\n");
+            virtual.endOfInput();
+            int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
+
+            assertAll(
+                                () -> assertEquals(0, exitCode, out.toString()),
+                                () -> assertEquals(1, acceptCalls.get(), "declining new must stay reject-only"),
+                                () -> assertTrue(rejectCalled.get(), out.toString()),
+                                () -> assertTrue(out.toString().contains("version 7"), out.toString()));
         }
 
         private static String archiveProposalChat(String epic, String state, boolean withFinding) {

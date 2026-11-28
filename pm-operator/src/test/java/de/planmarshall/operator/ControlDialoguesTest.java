@@ -445,10 +445,10 @@ class ControlDialoguesTest {
         });
         virtual.type("\n");
         assertEquals(0, WorkChatDialogue.run(context, new PrintWriter(out), "plan", "docs-typo", true, false));
-        // The accept reaches the runtime, which opens the start; the terminal says so once.
+        // The accept reaches the runtime, which opens the start without inventing a project name when lookup fails.
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
         assertTrue(out.toString().contains("read only"), out.toString());
-        assertTrue(out.toString().contains("A new plan is being started in docs-typo with this description; go on with its sources."),
+        assertTrue(out.toString().contains("A new plan is being started with this description; go on with its sources."),
                             out.toString());
     }
 

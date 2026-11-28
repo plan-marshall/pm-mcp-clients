@@ -46,8 +46,8 @@ The texts of the actions, the dialogues, the settings, the review, and the holds
 |{plan} wartet auf eine Entscheidung, die die Laufzeit nicht geliefert hat: seine übrigen Aktionen gelten
 
 |`operator.actions.chat_leave`
-|an empty line leaves it
-|eine leere Zeile verlässt ihn
+|an empty first line leaves it
+|eine leere erste Zeile verlässt ihn
 
 |`operator.actions.chat.you`
 |you
@@ -72,6 +72,10 @@ The texts of the actions, the dialogues, the settings, the review, and the holds
 |`operator.actions.chat.follow_up`
 |Start a plan with it?
 |Damit einen Plan starten?
+
+|`operator.actions.chat.follow_up_opened_no_project`
+|A new plan is being started with this description; go on with its sources.
+|Ein neuer Plan wird mit dieser Beschreibung gestartet; mach mit seinen Quellen weiter.
 
 |`operator.actions.chat.no_input`
 |The chat needs you at every turn; --no-input refuses it.

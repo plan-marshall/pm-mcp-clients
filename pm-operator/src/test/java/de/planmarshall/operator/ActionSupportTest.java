@@ -101,6 +101,7 @@ class ActionSupportTest {
     @DisplayName("a follow-up in the console is accepted on the runtime and the start is announced")
     void chatFollowUpAcceptsOnTheRuntime() throws Exception {
         var accepted = new AtomicBoolean();
+        var project = "proj-" + Generators.letterStrings(4, 6).next().toLowerCase();
         runtime((request, response) -> {
             var path = request.target();
             if ("/api/v1/plans/p-1/chat".equals(path)
@@ -123,6 +124,13 @@ class ActionSupportTest {
                                      "proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"follow_up",
                                        "summary":"Follow-up plan","after":"Follow up","state":"accepted"}}
                                     """);
+            } else if ("/api/v1/projects".equals(path)) {
+                response.json(200, "{\"projects\":[{\"project_id\":\"" + project
+                                    + "\",\"state\":\"ready\",\"favourite\":false}],\"favourites\":[]}");
+            } else if (path.equals("/api/v1/projects/" + project + "/ended?page=1")) {
+                response.json(200, "{\"project_id\":\"" + project + "\",\"items\":[{\"id\":\"p-1\","
+                                    + "\"kind\":\"plan\",\"title\":\"p-1\",\"outcome\":\"cancelled\","
+                                    + "\"ended_at\":\"2026-10-16T09:00:00Z\"}],\"has_older\":false}");
             } else {
                 response.send(404, null, "");
             }
@@ -139,7 +147,7 @@ class ActionSupportTest {
         var code = ActionSupport.chat(activeContext, spec, "plan", "p-1", false);
         assertEquals(0, code, "the chat leaves back with 0");
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
-        assertTrue(out.toString().contains("A new plan is being started in p-1 with this description; go on with its sources."),
+        assertTrue(out.toString().contains("A new plan is being started in " + project + " with this description; go on with its sources."),
                             out.toString());
     }
 
@@ -159,6 +167,7 @@ class ActionSupportTest {
     @DisplayName("chatAboutEnded accepts the follow-up on the runtime and announces the start")
     void chatAboutEndedAcceptsTheFollowUp() throws Exception {
         var accepted = new AtomicBoolean();
+        var project = "proj-" + Generators.letterStrings(4, 6).next().toLowerCase();
         runtime((request, response) -> {
             var path = request.target();
             if ("/api/v1/plans/p-1/chat".equals(path)
@@ -181,6 +190,13 @@ class ActionSupportTest {
                                      "proposal":{"turn_id":"T-3","reply_turn_id":"T-2","kind":"follow_up",
                                        "summary":"Follow-up plan","after":"Follow up","state":"accepted"}}
                                     """);
+            } else if ("/api/v1/projects".equals(path)) {
+                response.json(200, "{\"projects\":[{\"project_id\":\"" + project
+                                    + "\",\"state\":\"ready\",\"favourite\":false}],\"favourites\":[]}");
+            } else if (path.equals("/api/v1/projects/" + project + "/ended?page=1")) {
+                response.json(200, "{\"project_id\":\"" + project + "\",\"items\":[{\"id\":\"p-1\","
+                                    + "\"kind\":\"plan\",\"title\":\"p-1\",\"outcome\":\"cancelled\","
+                                    + "\"ended_at\":\"2026-10-16T09:00:00Z\"}],\"has_older\":false}");
             } else {
                 response.send(404, null, "");
             }
@@ -196,7 +212,7 @@ class ActionSupportTest {
         var code = OperatorActions.chatAboutEnded(activeContext, new PrintWriter(out, true), "plan", "p-1");
         assertEquals(0, code, "the ended work chat leaves back with 0");
         assertTrue(accepted.get(), "the follow-up proposal was not accepted on the runtime");
-        assertTrue(out.toString().contains("A new plan is being started in p-1 with this description; go on with its sources."),
+        assertTrue(out.toString().contains("A new plan is being started in " + project + " with this description; go on with its sources."),
                             out.toString());
     }
 

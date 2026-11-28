@@ -28,6 +28,7 @@ import de.planmarshall.api.chat.ChatTurn;
 import de.planmarshall.api.chat.MessageText;
 import de.planmarshall.api.chat.ProposalState;
 import de.planmarshall.api.chat.TurnKind;
+import de.planmarshall.api.chat.TurnStatus;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
@@ -71,10 +72,12 @@ final class WorkChatDialogue {
 
         private final boolean endedChat;
         private final Set<String> printedTurnIds = new HashSet<>();
+        private final Set<String> partialTurnIds = new HashSet<>();
         private final Set<String> readBackTurnIds = new HashSet<>();
         private final Set<String> acceptedProposalTurnIds = new HashSet<>();
         private final Set<String> reportedAppliedTurnIds = new HashSet<>();
         private final Set<String> reportedLapsedTurnIds = new HashSet<>();
+        private final Set<String> overtakenTurnIds = new HashSet<>();
         private boolean saidNoProposal;
         private @Nullable String heldFirstLine;
 
@@ -84,10 +87,12 @@ final class WorkChatDialogue {
 
         private void reset(ChatResource chat) {
             printedTurnIds.clear();
+            partialTurnIds.clear();
             readBackTurnIds.clear();
             acceptedProposalTurnIds.clear();
             reportedAppliedTurnIds.clear();
             reportedLapsedTurnIds.clear();
+            overtakenTurnIds.clear();
             seedPrintedTurns(chat, printedTurnIds);
             seedAcceptedProposal(chat, acceptedProposalTurnIds);
             saidNoProposal = false;
@@ -95,7 +100,9 @@ final class WorkChatDialogue {
 
         private static void seedPrintedTurns(ChatResource chat, Set<String> printedTurnIds) {
             for (var turn : chat.turns()) {
-                printedTurnIds.add(turn.turnId());
+                if (turn.status() != TurnStatus.STREAMING) {
+                    printedTurnIds.add(turn.turnId());
+                }
             }
         }
     }
@@ -161,7 +168,7 @@ final class WorkChatDialogue {
         var dialogue = new WorkChatDialogue(context, out, chat.subject().kind().wireValue(), chat.subject().id(),
                             false, true);
         boolean endedChat = chat.scope() == ChatScopeKind.ARCHIVE;
-        dialogue.showTranscript(chat, endedChat, new HashSet<>());
+        dialogue.showTranscript(chat, new ChatLoopState(endedChat));
         var proposal = chat.proposal();
         if (proposal != null && chat.hasProposal()) {
             out.println(MessageCatalogue.format(dialogue.prompt.locale(), endedChat
@@ -193,7 +200,7 @@ final class WorkChatDialogue {
         try (var follower = ChatStreamFollower.open(client, kind, subjectId, prompt.locale())) {
             var chat = client.openChat(kind, subjectId);
             var loop = new ChatLoopState(ended || chat.scope() == ChatScopeKind.ARCHIVE);
-            showTranscript(chat, loop.endedChat, loop.printedTurnIds);
+            showTranscript(chat, loop);
             seedAcceptedProposal(chat, loop.acceptedProposalTurnIds);
             while (true) {
                 if (chatReset) {
@@ -235,7 +242,7 @@ final class WorkChatDialogue {
         var submissionChat = submission.updatedChat();
         if (submissionChat != null) {
             updated = submissionChat;
-            showUnprintedTurns(submissionChat, loop.printedTurnIds);
+            showUnprintedTurns(submissionChat, loop);
         }
         if (submission.endedExternally()) {
             return null;
@@ -258,7 +265,9 @@ final class WorkChatDialogue {
                     if (outcome.leftDialogue()) {
                         throw new StartPrompt.StartLeftException();
                     }
-                    var refreshed = client.readChatQuietly(kind, subjectId, currentChat);
+                    var refreshed = outcome.completedViaStream() || outcome.endedEvent() != null
+                                        ? client.readChatQuietly(kind, subjectId, currentChat)
+                                        : client.awaitReply(kind, subjectId, accepted.turnId(), currentChat);
                     return new TurnSubmission(refreshed, outcome.heldFirstLine(), outcome.endedEvent() != null);
                 }
                 var updated = client.chatTurn(kind, subjectId, message, clientTurnId, currentChat);
@@ -273,10 +282,14 @@ final class WorkChatDialogue {
         }
     }
 
-    private void showTranscript(ChatResource chat, boolean endedChat, Set<String> printedTurnIds) {
-        showHead(chat, endedChat);
+    private void showTranscript(ChatResource chat, ChatLoopState loop) {
+        showHead(chat, loop.endedChat);
         for (var turn : chat.turns()) {
-            printedTurnIds.add(turn.turnId());
+            if (turn.status() == TurnStatus.STREAMING) {
+                loop.partialTurnIds.add(turn.turnId());
+            } else {
+                loop.printedTurnIds.add(turn.turnId());
+            }
             showTurn(turn);
         }
     }
@@ -331,7 +344,7 @@ final class WorkChatDialogue {
         var title = MessageCatalogue.format(prompt.locale(), "control.chat.new_confirm.title", Map.of());
         var question = newConfirmPrompt(title);
         while (true) {
-            var answer = prompt.askRaw(question + StartPrompt.SUFFIX, STATE_ID, title, subjectId);
+            var answer = prompt.askRaw(question, STATE_ID, title, subjectId);
             if (Answers.isYes(answer)) {
                 client.endChat(kind, subjectId);
                 var reopened = client.openChat(kind, subjectId);
@@ -401,9 +414,11 @@ final class WorkChatDialogue {
     private @Nullable ChatResource handleProposal(ChatResource chat, ChatProposal proposal,
                         ChatLoopState loop) throws IOException {
         printProposalReadBack(proposal, loop.endedChat, loop.readBackTurnIds);
-        if (proposal.state() == ProposalState.REFUSED) {
-            printFinding(chat, proposal.finding());
-            return handleRejectOnlyProposal(chat, proposal, loop.endedChat, loop.printedTurnIds);
+        if (proposal.state() == ProposalState.REFUSED || loop.overtakenTurnIds.contains(proposal.turnId())) {
+            if (proposal.state() == ProposalState.REFUSED) {
+                printFinding(chat, proposal.finding());
+            }
+            return handleRejectOnlyProposal(chat, proposal, loop);
         }
         var decision = askProposal(loop.endedChat);
         if (decision == ProposalDecision.NEW) {
@@ -414,7 +429,7 @@ final class WorkChatDialogue {
             return acceptProposal(chat, proposal, loop);
         }
         var rejectedChat = client.chatProposal(kind, subjectId, proposal.turnId(), false);
-        showUnprintedTurns(rejectedChat, loop.printedTurnIds);
+        showUnprintedTurns(rejectedChat, loop);
         return rejectedChat;
     }
 
@@ -424,9 +439,12 @@ final class WorkChatDialogue {
         if (loop.endedChat) {
             client.chatProposal(kind, subjectId, proposal.turnId(), true);
             var resolvedProject = client.endedProject(kind, subjectId);
-            var project = OutputSafety.stripControlSequences(
-                                resolvedProject != null ? resolvedProject : subjectId);
-            prompt.line("control.chat.follow_up.opened", Map.of(KEY_PROJECT, project));
+            if (resolvedProject != null && !resolvedProject.isBlank()) {
+                prompt.line("control.chat.follow_up.opened",
+                                    Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(resolvedProject)));
+            } else {
+                prompt.line("operator.actions.chat.follow_up_opened_no_project", Map.of());
+            }
             prompt.line(KEY_CHAT_LEFT, Map.of(KEY_SUBJECT, cleanSubject));
             return null;
         }
@@ -434,13 +452,13 @@ final class WorkChatDialogue {
         try {
             answered = client.chatProposal(kind, subjectId, proposal.turnId(), true);
         } catch (OperatorRefusedException refusal) {
-            var refused = handleAcceptConflict(chat, proposal, refusal, loop.printedTurnIds, cleanSubject);
+            var refused = handleAcceptConflict(chat, proposal, refusal, loop, cleanSubject);
             if (refused != null) {
                 return refused;
             }
             throw refusal;
         }
-        showUnprintedTurns(answered, loop.printedTurnIds);
+        showUnprintedTurns(answered, loop);
         var updated = answered.proposal();
         if (updated != null) {
             reportAcceptedOutcome(answered, updated, loop, cleanSubject);
@@ -449,16 +467,17 @@ final class WorkChatDialogue {
     }
 
     private @Nullable ChatResource handleAcceptConflict(ChatResource chat, ChatProposal proposal,
-                        OperatorRefusedException refusal, Set<String> printedTurnIds, String cleanSubject)
+                        OperatorRefusedException refusal, ChatLoopState loop, String cleanSubject)
                         throws IOException {
         if (refusal.code() != ApiErrorCode.CONFLICT) {
             return null;
         }
         var serverMessage = refusal.serverMessage();
         if (FINDING_CHANGED_SINCE.equals(serverMessage)) {
+            loop.overtakenTurnIds.add(proposal.turnId());
             prompt.line("control.chat.changed_since",
                                 Map.of(KEY_PLAN, cleanSubject, KEY_VERSION, resolveVersion(chat)));
-            return handleRejectOnlyProposal(chat, proposal, false, printedTurnIds);
+            return handleRejectOnlyProposal(chat, proposal, loop);
         }
         if (FINDING_ALREADY_QUEUED.equals(serverMessage)) {
             prompt.line("control.chat.already_queued", Map.of(KEY_PLAN, cleanSubject));
@@ -514,14 +533,14 @@ final class WorkChatDialogue {
     }
 
     private @Nullable ChatResource handleRejectOnlyProposal(ChatResource chat, ChatProposal proposal,
-                        boolean endedChat, Set<String> printedTurnIds) throws IOException {
-        var decision = askRejectOnly(endedChat);
+                        ChatLoopState loop) throws IOException {
+        var decision = askRejectOnly(loop.endedChat);
         if (decision == ProposalDecision.NEW) {
             var reset = confirmAndStartNew(proposal);
             return reset != null ? reset : chat;
         }
         var rejectedChat = client.chatProposal(kind, subjectId, proposal.turnId(), false);
-        showUnprintedTurns(rejectedChat, printedTurnIds);
+        showUnprintedTurns(rejectedChat, loop);
         return rejectedChat;
     }
 
@@ -558,7 +577,8 @@ final class WorkChatDialogue {
         if ("control.chat.check_failed".equals(rendered.key()) && !args.containsKey("reason")) {
             args.put("reason", ErrorTexts.title(prompt.locale(), ApiErrorCode.CONFLICT));
         }
-        prompt.line(rendered.key(), args);
+        prompt.raw(OutputSafety.stripControlSequences(
+                            MessageCatalogue.format(prompt.locale(), rendered.key(), args)));
     }
 
     private String resolveVersion(ChatResource chat) {
@@ -661,9 +681,14 @@ final class WorkChatDialogue {
         }
     }
 
-    private void showUnprintedTurns(ChatResource chat, Set<String> printedTurnIds) {
+    private void showUnprintedTurns(ChatResource chat, ChatLoopState loop) {
         for (var turn : chat.turns()) {
-            if (printedTurnIds.add(turn.turnId())) {
+            if (turn.status() == TurnStatus.STREAMING) {
+                if (loop.partialTurnIds.add(turn.turnId())) {
+                    showTurn(turn);
+                }
+            } else if (loop.printedTurnIds.add(turn.turnId())) {
+                loop.partialTurnIds.remove(turn.turnId());
                 showTurn(turn);
             }
         }

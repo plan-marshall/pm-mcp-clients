@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
 
@@ -91,13 +92,16 @@ class PlanChatIT {
                              "role":{"name":"replan","model":"sonnet"},"scope":"plan","state":"chat.turn",
                              "context":{"knows":[],"as_of":"2026-10-16T10:00:00Z"},"turns":[]}
                             """;
+        var opened = new AtomicBoolean();
         fixture.start((request, response) -> {
             if ("POST".equals(request.method()) && request.target().endsWith("/chat/turns")) {
                 turnBodies.add(request.bodyText());
                 response.json(202, "{\"turn_id\":\"T-1\"}");
             } else if (request.target().endsWith("/chat")) {
-                response.json(200, "POST".equals(request.method()) && turnBodies.isEmpty()
-                                    ? emptyChat : chatJson(message));
+                if ("POST".equals(request.method())) {
+                    opened.set(true);
+                }
+                response.json(200, turnBodies.isEmpty() ? emptyChat : chatJson(message));
             } else {
                 response.send(404, null, "");
             }
@@ -124,6 +128,7 @@ class PlanChatIT {
         var body = JsonTree.asObject(JsonTree.parse(turnBodies.getFirst()));
         var clientTurnId = body != null ? JsonTree.string(body, "client_turn_id") : null;
         assertAll(
+                            () -> assertTrue(opened.get(), "chat should open via POST"),
                             () -> assertNotNull(body,
                                                 "the turn's body must be a JSON object, got " + turnBodies.getFirst()),
                             () -> assertEquals(message, JsonTree.string(body, "text"),

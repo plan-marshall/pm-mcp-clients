@@ -59,8 +59,13 @@ final class ChatStreamFollower implements AutoCloseable {
     private static final String EVENT_DELTA = "chat.turn.delta";
     private static final String EVENT_COMPLETED = "chat.turn.completed";
     private static final String EVENT_ENDED = "chat.ended";
+    private static final Set<String> ROUTED_EVENTS = Set.of(
+                        EVENT_STARTED, EVENT_PROGRESS, EVENT_DELTA, EVENT_COMPLETED, EVENT_ENDED);
     private static final long INTERRUPT_JOIN_TIMEOUT_NANOS = TimeUnit.MILLISECONDS.toNanos(500);
     private static final long INTERRUPT_POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(10);
+
+    private record StartResult(boolean hadPrevious, boolean stopRequested) {
+    }
 
     private enum StreamSignal {
         EVENT,
@@ -88,6 +93,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final @Nullable HttpExchange exchange;
     private final BlockingQueue<StreamItem> queue = new LinkedBlockingQueue<>();
     private final AtomicBoolean closed = new AtomicBoolean();
+    private final AtomicBoolean streamEnded = new AtomicBoolean();
     private final @Nullable Thread sseThread;
 
     private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId, String locale,
@@ -127,7 +133,7 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     boolean isActive() {
-        return exchange != null && !closed.get();
+        return exchange != null && !closed.get() && !streamEnded.get();
     }
 
     void drainQueuedEvents() {
@@ -185,11 +191,7 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     private boolean processNextItem(StreamItem item, FollowSession session) {
-        if (item.signal() == StreamSignal.WAKEUP) {
-            return false;
-        }
-        if (item.signal() == StreamSignal.STREAM_CLOSED) {
-            session.state.flushPendingPartial();
+        if (item.signal() == StreamSignal.WAKEUP || item.signal() == StreamSignal.STREAM_CLOSED) {
             return false;
         }
         handleEvent(item.eventName(), item.payload(), session);
@@ -246,11 +248,9 @@ final class ChatStreamFollower implements AutoCloseable {
     private boolean handleWritingLine(String line, FollowSession session) {
         var trimmed = line.trim();
         if (trimmed.equalsIgnoreCase(session.stopKey)) {
-            var replyTurnId = session.activeReplyTurnId.get();
+            var replyTurnId = session.requestStop();
             if (replyTurnId != null) {
-                stopQuietly(replyTurnId);
-            } else {
-                session.stopRequested.set(true);
+                stopQuietly(session, replyTurnId);
             }
         } else if (ChoicePrompt.isLeave(locale, trimmed)) {
             session.leftDuringReply.set(true);
@@ -269,13 +269,10 @@ final class ChatStreamFollower implements AutoCloseable {
             return;
         }
         switch (eventName) {
-            case EVENT_STARTED -> onStarted(payload, session.chatId, session.activeReplyTurnId,
-                                session.stopRequested, session.state);
-            case EVENT_PROGRESS -> onProgress(payload, session.chatId, session.activeReplyTurnId.get(), session.state);
-            case EVENT_DELTA -> onDelta(payload, session.chatId, session.activeReplyTurnId.get(), session.state);
-            case EVENT_COMPLETED -> onCompleted(payload, session.chatId, session.operatorTurnId,
-                                session.activeReplyTurnId, session.state, session.finished,
-                                session.state.printedTurnIds);
+            case EVENT_STARTED -> onStarted(payload, session);
+            case EVENT_PROGRESS -> onProgress(payload, session.chatId, session.currentReplyTurnId(), session.state);
+            case EVENT_DELTA -> onDelta(payload, session.chatId, session.currentReplyTurnId(), session.state);
+            case EVENT_COMPLETED -> onCompleted(payload, session);
             case EVENT_ENDED -> onEnded(payload, session.chatId, session.finished, session.state);
             default -> {
                 // Other subject events belong to the background tree, not this chat turn.
@@ -283,27 +280,26 @@ final class ChatStreamFollower implements AutoCloseable {
         }
     }
 
-    private void onStarted(Map<String, Object> payload, String chatId,
-                        AtomicReference<@Nullable String> activeReplyTurnId,
-                        AtomicBoolean stopRequested, ReplyRenderState state) {
+    private void onStarted(Map<String, Object> payload, FollowSession session) {
         ChatTurnStartedEvent started;
         try {
             started = ChatTurnStartedEvent.fromMap(stripEnvelope(payload));
         } catch (IOException _) {
             return;
         }
-        if (!chatId.equals(started.chatId()) || started.kind() != TurnKind.MESSAGE
+        if (!session.chatId.equals(started.chatId()) || started.kind() != TurnKind.MESSAGE
                             || ChatTurn.AUTHOR_OPERATOR.equals(started.author())) {
             return;
         }
-        var previous = activeReplyTurnId.getAndSet(started.turnId());
-        if (previous != null) {
-            state.resetForReplacement();
-            state.printAbove("  " + MessageCatalogue.format(locale, "operator.actions.chat.restarted", Map.of()));
+        var result = session.beginReplyTurn(started.turnId());
+        if (result.hadPrevious()) {
+            session.state.resetForReplacement();
+            session.state.printAbove(
+                                "  " + MessageCatalogue.format(locale, "operator.actions.chat.restarted", Map.of()));
         }
-        state.beginReply(started.author(), started.untrusted());
-        if (stopRequested.getAndSet(false)) {
-            stopQuietly(started.turnId());
+        session.state.beginReply(started.author(), started.untrusted());
+        if (result.stopRequested()) {
+            stopQuietly(session, started.turnId());
         }
     }
 
@@ -338,28 +334,26 @@ final class ChatStreamFollower implements AutoCloseable {
         state.appendDelta(delta.text());
     }
 
-    private void onCompleted(Map<String, Object> payload, String chatId, String operatorTurnId,
-                        AtomicReference<@Nullable String> activeReplyTurnId, ReplyRenderState state,
-                        AtomicBoolean finished, Set<String> printedTurnIds) {
+    private void onCompleted(Map<String, Object> payload, FollowSession session) {
         ChatTurnCompletedEvent completed;
         try {
             completed = ChatTurnCompletedEvent.fromMap(stripEnvelope(payload));
         } catch (IOException _) {
             return;
         }
-        if (!chatId.equals(completed.chatId()) || completed.kind() != TurnKind.MESSAGE
-                            || operatorTurnId.equals(completed.turnId())) {
+        if (!session.chatId.equals(completed.chatId()) || completed.kind() != TurnKind.MESSAGE
+                            || session.operatorTurnId.equals(completed.turnId())) {
             return;
         }
-        var expected = activeReplyTurnId.get();
-        if (expected == null && printedTurnIds.contains(completed.turnId())) {
+        var expected = session.currentReplyTurnId();
+        if (expected == null && session.state.printedTurnIds.contains(completed.turnId())) {
             return;
         }
         if (expected != null && !expected.equals(completed.turnId())) {
             return;
         }
-        state.completeReply(completed, locale);
-        finished.set(true);
+        session.state.completeReply(completed, locale);
+        session.finished.set(true);
     }
 
     private static void onEnded(Map<String, Object> payload, String chatId, AtomicBoolean finished,
@@ -375,11 +369,13 @@ final class ChatStreamFollower implements AutoCloseable {
         }
     }
 
-    private void stopQuietly(String turnId) {
+    private void stopQuietly(FollowSession session, String turnId) {
         try {
             client.stopReply(kind, subjectId, turnId);
-        } catch (IOException _) {
-            // Best effort: the stream or subsequent snapshot shows the server state.
+        } catch (IOException failure) {
+            // Keep the writing stream open so the operator can retry stop or leave cleanly.
+            session.state.printAbove("  " + OutputSafety.stripControlSequences(
+                                OperatorRefusedException.screenText(failure, locale)));
         }
     }
 
@@ -399,11 +395,14 @@ final class ChatStreamFollower implements AutoCloseable {
                 var name = event.event() != null && !event.event().isBlank()
                                     ? event.event()
                                     : stringMember(parsed, EventEnvelope.FIELD_EVENT);
-                enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
+                if (name != null && ROUTED_EVENTS.contains(name)) {
+                    enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
+                }
             }
         } catch (IOException _) {
             // Stream closed or broken; signal completion loop below.
         } finally {
+            streamEnded.set(true);
             enqueue(StreamItem.CLOSED);
         }
     }
@@ -474,9 +473,9 @@ final class ChatStreamFollower implements AutoCloseable {
         private final AtomicBoolean finished = new AtomicBoolean(false);
         private final AtomicBoolean leftDuringReply = new AtomicBoolean(false);
         private final AtomicBoolean interruptedByUser = new AtomicBoolean(false);
-        private final AtomicBoolean stopRequested = new AtomicBoolean(false);
         private final AtomicReference<@Nullable String> heldFirstLine = new AtomicReference<>();
-        private final AtomicReference<@Nullable String> activeReplyTurnId = new AtomicReference<>();
+        private boolean stopRequested;
+        private @Nullable String activeReplyTurnId;
 
         private FollowSession(LineReader reader, String writingPrompt, String stopKey, String chatId,
                             String operatorTurnId, ReplyRenderState state) {
@@ -486,6 +485,26 @@ final class ChatStreamFollower implements AutoCloseable {
             this.chatId = chatId;
             this.operatorTurnId = operatorTurnId;
             this.state = state;
+        }
+
+        private synchronized @Nullable String requestStop() {
+            if (activeReplyTurnId != null) {
+                return activeReplyTurnId;
+            }
+            stopRequested = true;
+            return null;
+        }
+
+        private synchronized StartResult beginReplyTurn(String turnId) {
+            boolean hadPrevious = activeReplyTurnId != null;
+            activeReplyTurnId = turnId;
+            boolean pendingStop = stopRequested;
+            stopRequested = false;
+            return new StartResult(hadPrevious, pendingStop);
+        }
+
+        private synchronized @Nullable String currentReplyTurnId() {
+            return activeReplyTurnId;
         }
     }
 
@@ -542,14 +561,6 @@ final class ChatStreamFollower implements AutoCloseable {
                 var rawLine = pendingLine.substring(0, nl);
                 pendingLine.delete(0, nl + 1);
                 printReplyLine(rawLine, false);
-            }
-        }
-
-        private void flushPendingPartial() {
-            if (!pendingLine.isEmpty()) {
-                var tail = pendingLine.toString();
-                pendingLine.setLength(0);
-                printReplyLine(tail, untrusted);
             }
         }
 

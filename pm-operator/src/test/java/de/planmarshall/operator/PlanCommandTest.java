@@ -779,7 +779,8 @@ class PlanCommandTest {
                                 "at":"2026-10-16T10:01:00Z"}]}
                             """;
         fixture.start((request, response) -> {
-            if ("/api/v1/plans/p-001/chat/turns".equals(request.target())) {
+            if ("/api/v1/plans/p-001/chat/turns".equals(request.target()) && "POST".equals(request.method())
+                                && request.bodyText().contains("hello plan")) {
                 answered.set(true);
                 response.json(202, "{\"turn_id\":\"T-1\"}");
             } else if ("/api/v1/plans/p-001/chat".equals(request.target())) {
@@ -1483,7 +1484,9 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(StartDialogue.EXIT_MISSING_INPUT, code, out + "\n" + err),
-                                () -> assertTrue(out.toString().contains("--no-input"), out.toString()));
+                                () -> assertTrue(out.toString().contains(
+                                                                        "The chat needs you at every turn; --no-input refuses it."),
+                                                    out.toString()));
         }
 
         @Test
@@ -1567,6 +1570,7 @@ class PlanCommandTest {
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
                                 () -> assertTrue(opened.get(), "chat should be opened via POST"),
+                                () -> assertEquals(2, attempts.get(), "expected two POST calls: " + attempts.get()),
                                 () -> assertEquals(2, turnIds.size(), "expected two POST attempts: " + turnIds),
                                 () -> assertEquals(turnIds.get(0), turnIds.get(1),
                                                     "retry must keep the same client_turn_id: " + turnIds));

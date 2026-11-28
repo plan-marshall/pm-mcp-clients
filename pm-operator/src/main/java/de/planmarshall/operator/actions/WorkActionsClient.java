@@ -523,6 +523,22 @@ public final class WorkActionsClient {
     }
 
     /**
+     * Polls for the completion of a turn already accepted on the runtime when the live SSE stream
+     * dropped before delivery.
+     *
+     * @param kind           the subject kind: {@code plan} or {@code epic}
+     * @param subjectId      the subject id
+     * @param operatorTurnId the already accepted operator turn id
+     * @param fallback       last chat snapshot to retain if reads keep failing
+     * @return the chat as read at settlement or fallback
+     * @throws IOException when no snapshot exists and reading fails
+     */
+    public ChatResource awaitReply(String kind, String subjectId, String operatorTurnId,
+                        ChatResource fallback) throws IOException {
+        return awaitReply(chatRoutes(kind, subjectId), operatorTurnId, kind, fallback);
+    }
+
+    /**
      * Follows the reply to the operator's turn until the role's turn is no longer being written.
      *
      * @param routes        the chat's routes
@@ -607,6 +623,10 @@ public final class WorkActionsClient {
         try {
             var response = context.runtime(true).send(HttpRequest.get(PLANS + path(planId) + "/process"));
             if (response.status() == 200) {
+                var map = JsonTree.asObject(JsonTree.parse(response.bodyText()));
+                if (map == null || map.get("instance_version") == null) {
+                    return null;
+                }
                 return ProcessTree.fromJson(response.bodyText()).instanceVersion();
             }
         } catch (IOException _) {
@@ -638,9 +658,11 @@ public final class WorkActionsClient {
             }
             var planResp = context.runtime(true).send(HttpRequest.get(PLANS + path(subjectId) + "/process"));
             if (planResp.status() == 200) {
-                var project = ProcessTree.fromJson(planResp.bodyText()).project();
-                if (project != null) {
-                    return project.projectId();
+                var map = JsonTree.asObject(JsonTree.parse(planResp.bodyText()));
+                if (map != null && map.get("project") instanceof Map<?, ?> projectMap
+                                    && projectMap.get("project_id") instanceof String projectId
+                                    && !projectId.isBlank()) {
+                    return ProcessTree.fromJson(planResp.bodyText()).project().projectId();
                 }
             }
         } catch (IOException _) {
