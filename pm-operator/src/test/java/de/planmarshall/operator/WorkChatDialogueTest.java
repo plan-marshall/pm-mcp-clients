@@ -1818,13 +1818,13 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
                 var fixed = fixedContext(term);
-                term.type("1\n");
+                term.type("1\n\n");
                 term.endOfInput();
                 int exitCode = WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", subject, false, false);
                 assertEquals(0, exitCode, out.toString());
             }
             assertAll(
-                                () -> assertTrue(sent.isEmpty(), sent.toString()),
+                                () -> assertEquals(List.of("What is the riskiest open task?"), sent, out.toString()),
                                 () -> assertTrue(out.toString().contains("Ask replan about the whole plan."),
                                                     out.toString()),
                                 () -> assertTrue(out.toString().contains("1) What is the riskiest open task?"),

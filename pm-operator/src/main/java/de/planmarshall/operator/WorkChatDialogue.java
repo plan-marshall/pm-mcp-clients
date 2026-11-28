@@ -395,7 +395,9 @@ final class WorkChatDialogue {
         var first = prompt.askInlineRaw(youPrompt, STATE_ID, leaveHint, subjectId, loop.heldLines.pollFirst());
         var starter = starterPrefill(first, loop);
         if (starter != null) {
-            first = prompt.askInlineRaw(youPrompt, STATE_ID, leaveHint, subjectId, starter);
+            var edited = prompt.askInlineRaw(youPrompt, STATE_ID, leaveHint, subjectId, starter);
+            // The line editor shows the starter; Enter takes it as it stands, any other text edits it.
+            first = edited.isBlank() ? starter : edited;
         }
         if (first.isBlank()) {
             throw new StartPrompt.StartLeftException();

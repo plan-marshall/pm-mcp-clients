@@ -313,7 +313,7 @@ public final class StartPrompt {
     private static String readRaw(LineReader reader, @Nullable String prefill) {
         try {
             var line = prefill != null && !prefill.isEmpty()
-                                ? reader.readLine("", null, (Character) null, prefill)
+                                ? reader.readLine("", (Character) null, prefill)
                                 : reader.readLine();
             return Objects.requireNonNullElse(line, EMPTY);
         } catch (UserInterruptException _) {

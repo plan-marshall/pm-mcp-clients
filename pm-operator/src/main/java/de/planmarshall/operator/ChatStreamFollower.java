@@ -178,6 +178,10 @@ final class ChatStreamFollower implements AutoCloseable {
         return exchange != null && !closed.get() && !streamEnded.get();
     }
 
+    /**
+     * Takes the events of a reply that was not followed out of the queue, keeping the subject's
+     * notices: they belong to no reply and are printed between the prompts.
+     */
     void drainQueuedEvents() {
         while (true) {
             var next = queue.peek();
@@ -185,6 +189,14 @@ final class ChatStreamFollower implements AutoCloseable {
                 return;
             }
             queue.poll();
+            if (EVENT_COMPLETED.equals(next.eventName())) {
+                var completed = completedNotice(next.payload());
+                if (completed != null) {
+                    synchronized (this) {
+                        pendingNotices.add(completed);
+                    }
+                }
+            }
         }
     }
 
