@@ -151,6 +151,29 @@ describe('getNodeDisplayName', () => {
     }
   });
 
+  it('does not read the unknown word as the kind prefix of a kind the catalogue does not name', () => {
+    // The localized word of an unnamed kind is the unknown word, which names no kind.
+    expect(
+      getNodeDisplayName(
+        nodeIn('done', { kind: 'mystery', title: 'unknown failure' }),
+        useCatalogue('en'),
+      ),
+    ).toBe('unknown failure');
+    expect(
+      getNodeDisplayName(
+        nodeIn('done', { kind: 'mystery', title: 'unbekannt failure' }),
+        useCatalogue('de'),
+      ),
+    ).toBe('unbekannt failure');
+    // The raw kind of that node still counts as its prefix.
+    expect(
+      getNodeDisplayName(
+        nodeIn('done', { kind: 'mystery', title: 'mystery failure' }),
+        useCatalogue('en'),
+      ),
+    ).toBe('failure');
+  });
+
   it('keeps a title that carries no kind word unchanged', () => {
     expect(getNodeDisplayName(nodeIn('done', { title: 'execute' }), useCatalogue('en'))).toBe(
       'execute',

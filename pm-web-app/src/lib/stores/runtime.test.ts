@@ -2074,6 +2074,19 @@ describe('the node of the plan’s process in the address', () => {
     expect(nodeInAddress()).toBeNull();
   });
 
+  it.each(['intent', 'changes'] as const)(
+    'clears the node from the store on the %s tab, so the layout cannot write it back',
+    (tab) => {
+      selectPlanNode('execute');
+
+      selectObjectTab(tab);
+
+      expect(get(runtimeStore).phaseNode).toBeNull();
+      expect(addressOfState(get(runtimeStore)).node).toBeUndefined();
+      expect(get(runtimeStore).rememberedNode).toEqual({ planId: 'fix-relay', nodeId: 'execute' });
+    },
+  );
+
   it('writes the remembered node back on the return to Process', () => {
     selectPlanNode('refine');
     selectObjectTab('intent');

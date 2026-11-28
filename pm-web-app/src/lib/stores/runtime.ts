@@ -2198,12 +2198,19 @@ export function selectObjectTab(tab: ObjectTab): void {
   const current = currentAddress();
   // The return to Process restores the remembered node in the store as well as in the address:
   // the layout re-writes the address from the store on every update, so a node only in the
-  // address would be erased again when a push had cleared `phaseNode`.
+  // address would be erased again when a push had cleared `phaseNode`. Another tab clears the
+  // node from the store for the same reason in the other direction: a node left in the store
+  // would be written back into the address of Intent or Changes, which name no node
+  // (`plan-view-interaction.adoc#addresses`); `rememberedNode` keeps it for the return to Process.
   const rememberedNode = tab === 'process' && current ? rememberedNodeOf(current) : null;
   runtimeStore.update((s) => ({
     ...s,
     objectTab: tab,
-    ...(rememberedNode ? { phaseNode: rememberedNode } : {}),
+    ...(tab !== 'process'
+      ? { phaseNode: null }
+      : rememberedNode
+        ? { phaseNode: rememberedNode }
+        : {}),
   }));
   if (!current) {
     return;

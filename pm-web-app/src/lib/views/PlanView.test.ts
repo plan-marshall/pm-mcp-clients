@@ -1081,6 +1081,86 @@ describe('PlanView component', () => {
     expect(screen.getByTestId('task-TASK-003')).toHaveAttribute('aria-current', 'true');
   });
 
+  describe('the node the address names when the selection falls back', () => {
+    /** @returns the `node=` the address bar names, or `null` */
+    function nodeInAddress(): string | null {
+      return new URLSearchParams(window.location.search).get('node');
+    }
+
+    it('drops the node of the store and the address when the fallback selects a task', async () => {
+      let onEvent: ((event: string, data?: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback;
+        return () => {};
+      });
+      openPlanView('fix-relay');
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await fireEvent.click(screen.getByTestId('select-node-init'));
+      expect(get(runtimeStore).phaseNode).toBe('init');
+      expect(nodeInAddress()).toBe('init');
+
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...mockPlan,
+        nodes: mockPlan.nodes.filter((node) => node.node_id !== 'init'),
+      });
+      onEvent?.('phase.changed');
+
+      await waitFor(() =>
+        expect(screen.getByTestId('task-inspector')).toHaveAttribute('data-selected-kind', 'task'),
+      );
+      expect(get(runtimeStore).phaseNode).toBeNull();
+      expect(get(runtimeStore).rememberedNode).toBeNull();
+      expect(nodeInAddress()).toBeNull();
+    });
+
+    it('names the node the fallback selects in the store and the address', async () => {
+      let onEvent: ((event: string, data?: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+        onEvent = callback;
+        return () => {};
+      });
+      const idle: ProcessTree = {
+        ...mockPlan,
+        nodes: [
+          mockPlan.nodes[0],
+          { ...mockPlan.nodes[1], state: 'planned', leaf_tasks: [] },
+          mockPlan.nodes[2],
+        ],
+      };
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(idle);
+      openPlanView('fix-relay');
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await fireEvent.click(screen.getByTestId('select-node-finalize'));
+      expect(nodeInAddress()).toBe('finalize');
+
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...idle,
+        nodes: idle.nodes.filter((node) => node.node_id !== 'finalize'),
+      });
+      onEvent?.('phase.changed');
+
+      await waitFor(() => expect(get(runtimeStore).phaseNode).toBe('init'));
+      expect(get(runtimeStore).rememberedNode).toEqual({ planId: 'fix-relay', nodeId: 'init' });
+      expect(nodeInAddress()).toBe('init');
+    });
+
+    it('drops an addressed node the tree does not show', async () => {
+      openPlanView('fix-relay');
+      window.history.replaceState({}, '', '/plans/fix-relay?node=gone');
+      runtimeStore.update((s) => ({ ...s, phaseNode: 'gone' }));
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await waitFor(() => expect(get(runtimeStore).phaseNode).toBeNull());
+      expect(nodeInAddress()).toBeNull();
+    });
+  });
+
   it('selects the first visible node when no task is running', async () => {
     runtimeStore.update((state) => ({ ...state, selectedTaskId: null }));
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
@@ -1385,6 +1465,46 @@ describe('PlanView component', () => {
 
       expect(scrolled).toHaveBeenCalledTimes(1);
       expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute'));
+    });
+
+    it('jumps to the child that waits for the operator, not to its running parent', async () => {
+      const waitingChild = {
+        node_id: 'execute.envelope',
+        title: 'execute.envelope',
+        kind: 'tasks',
+        state: 'waiting_for_operator',
+        run_count: 1,
+        current_run: 1,
+        duration_seconds: 60,
+        sub_nodes: [],
+        leaf_tasks: [],
+      };
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...mockPlan,
+        current_position_path: ['execute', 'execute.envelope'],
+        nodes: [
+          mockPlan.nodes[0],
+          { ...mockPlan.nodes[1], leaf_tasks: [], sub_nodes: [waitingChild] },
+          mockPlan.nodes[2],
+        ],
+      });
+      runtimeStore.update((s) => ({ ...s, selectedTaskId: null }));
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      // The default selection is the first running node: the parent.
+      expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
+
+      await fireEvent.click(screen.getByTestId('jump-btn'));
+
+      expect(screen.getByTestId('select-node-execute.envelope')).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.envelope');
+      expect(get(runtimeStore).phaseNode).toBe('execute.envelope');
+      // The row that was selected is the row that scrolls into view.
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute.envelope'));
     });
 
     it('selects a running node without a running task the way a click does', async () => {

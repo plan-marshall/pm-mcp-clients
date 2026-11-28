@@ -818,6 +818,7 @@
         // Keep the inspected subject while it still exists; otherwise fall back deliberately, so a
         // refresh never leaves the inspector on an item the tree no longer shows.
         selection = defaultSelection(res.nodes);
+        syncStaleNode(res.nodes, selection);
       }
     } catch (err: unknown) {
       if (gen !== processLoadGeneration) return;
@@ -937,6 +938,31 @@
     return null;
   }
 
+  /** The states a node waits for the operator in, under every name the runtime sends them. */
+  const WAITING_NODE_STATES: readonly string[] = [
+    'waiting',
+    'waiting_for_you',
+    'waiting_for_operator',
+  ];
+
+  /**
+   * The node the process is at, read from the position's path: the deepest node of the path the
+   * tree shows, when it runs or waits for the operator.
+   *
+   * @param current the process tree
+   * @returns that node, or `null` when the path names no such node
+   */
+  function findCurrentPositionNode(current: ProcessTree): ProcessNode | null {
+    const path = current.current_position_path ?? [];
+    for (let index = path.length - 1; index >= 0; index -= 1) {
+      const node = findNode(current.nodes, path[index]);
+      if (node !== null) {
+        return node.state === 'running' || WAITING_NODE_STATES.includes(node.state) ? node : null;
+      }
+    }
+    return null;
+  }
+
   /**
    * @param nodes the process tree
    * @returns the first node the tree shows, or `null`
@@ -975,6 +1001,26 @@
   function addressedNode(nodes: ProcessNode[]): string | null {
     const named = $runtimeStore.phaseNode ?? null;
     return findNode(nodes, named) !== null ? named : null;
+  }
+
+  /**
+   * Brings the node the store and the address name in line with the selection a fallback chose.
+   *
+   * A node that disappeared, became `not_in_plan` or never was shown (an initial `node=`) would
+   * otherwise stay in the address, and the return to Process would write it again. Nothing changes
+   * while the store names no stale node, so a plain default selection writes no `node=`. The active
+   * tab is kept: a tab other than Process records the node in the store without leaving the tab.
+   *
+   * @param nodes the process tree
+   * @param next the selection the fallback chose
+   */
+  function syncStaleNode(nodes: ProcessNode[], next: TreeSelection | null): void {
+    const named = [$runtimeStore.phaseNode ?? null, $runtimeStore.rememberedNode?.nodeId ?? null];
+    const stale = named.some((nodeId) => nodeId !== null && findNode(nodes, nodeId) === null);
+    if (!stale) return;
+    selectPlanNode(next?.kind === 'node' ? next.nodeId : null, {
+      keepTab: activeTab !== 'process',
+    });
   }
 
   /**
@@ -1092,21 +1138,31 @@
     }
     expandedNodes = nextExp;
 
+    let target: ProcessNode | null = null;
     const running = findRunningTask(current.nodes);
     if (running) {
       // Through the same path as a click on the task row, so no earlier node stays in the address.
       selectTask(running.task_id);
     } else {
-      const runningNode = findRunningNode(current.nodes);
-      if (runningNode) {
+      // The position names the node the process is at, a waiting child of a running parent
+      // included; the first running node of the tree is the parent and would miss it.
+      target = findCurrentPositionNode(current) ?? findRunningNode(current.nodes);
+      if (target) {
         // Through the same path as a click, so the address and the store name the node too.
-        selectNode(runningNode.node_id);
+        selectNode(target.node_id);
       }
     }
-    // The app renders in the browser only (`ssr = false` in the root layout).
-    const el = document.querySelector(
-      '.node-item--running, .node-item--waiting_for_operator, .node-item--waiting_for_you, .node-item--waiting',
-    );
+    // The app renders in the browser only (`ssr = false` in the root layout). The node that was
+    // selected is the one scrolled to, never the first running one the page happens to draw.
+    const targetTestId = target ? `node-${target.node_id}` : null;
+    const el =
+      targetTestId === null
+        ? document.querySelector(
+            '.node-item--running, .node-item--waiting_for_operator, .node-item--waiting_for_you, .node-item--waiting',
+          )
+        : (Array.from(document.querySelectorAll('.node-item')).find(
+            (item) => item.getAttribute('data-testid') === targetTestId,
+          ) ?? null);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }

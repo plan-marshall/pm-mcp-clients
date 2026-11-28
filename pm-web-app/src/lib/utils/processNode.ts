@@ -2,6 +2,7 @@ import type { ProcessNode } from '../api/client';
 import type { UiIconId } from '../icons/uiIcons';
 import { phaseIconId, unitIconId, type WorkflowIconId } from '../icons/workflowIcons';
 import { displayState } from '../display';
+import { hasMessage } from '../i18n';
 import { stripControlSequences } from './outputSafety';
 
 /** A catalogue look-up, as the `t` store hands one to a component or a helper. */
@@ -42,7 +43,13 @@ export function getNodeKindIcon(node: ProcessNode): WorkflowIconId {
  */
 export function getNodeDisplayName(node: ProcessNode, t: Translate): string {
   const title = stripControlSequences(node.title);
-  const kindWords = [node.kind ?? '', displayState('node_kind', node.kind, t)]
+  // The localized word counts only for a kind the catalogue names: for any other kind
+  // `displayState` answers the unknown word, which is no part of the title's own kind prefix.
+  const kindName = (node.kind ?? '').trim().toLowerCase();
+  const localizedKindWord = hasMessage(`state.node_kind.${kindName}`)
+    ? displayState('node_kind', node.kind, t)
+    : '';
+  const kindWords = [node.kind ?? '', localizedKindWord]
     .map((candidate) => candidate.trim().toLowerCase())
     .filter((candidate) => candidate.length > 0);
   for (const kindWord of kindWords) {
