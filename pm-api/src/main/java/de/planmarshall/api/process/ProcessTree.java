@@ -69,7 +69,7 @@ public record ProcessTree(
         @Nullable ChatOrigin origin
 ) {
     private static final String QUEUED_REVISION = "queued_revision";
-    private static final String ORIGIN = "origin";
+    private static final String ORIGIN_KEY = "origin";
     private static final String PROJECT_KEY = "project";
     private static final String DEFAULT_PROJECT_ID = "project";
 
@@ -169,7 +169,7 @@ public record ProcessTree(
             map.put(QUEUED_REVISION, queuedRevision.toMap());
         }
         if (origin != null) {
-            map.put(ORIGIN, origin.toMap());
+            map.put(ORIGIN_KEY, origin.toMap());
         }
         return map;
     }
@@ -231,7 +231,7 @@ public record ProcessTree(
         var change = ChangeSize.fromMap(JsonTree.asObject(map.get("change")));
         var queuedRevisionMap = JsonTree.optionalObject(map, QUEUED_REVISION, "ProcessTree");
         var queuedRevision = queuedRevisionMap.isPresent() ? QueuedRevision.fromMap(queuedRevisionMap.get()) : null;
-        var originMap = JsonTree.optionalObject(map, ORIGIN, "ProcessTree");
+        var originMap = JsonTree.optionalObject(map, ORIGIN_KEY, "ProcessTree");
         var origin = originMap.isPresent() ? ChatOrigin.fromMap(originMap.get()) : null;
 
         return new ProcessTree(

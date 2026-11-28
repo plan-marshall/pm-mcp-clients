@@ -840,8 +840,10 @@ export function createChatStore(
   async function resolveQueuedClearance(turnId: string): Promise<void> {
     const version = await readPlanVersion(findingPlanId());
     const proposal = state.chat?.proposal;
+    if (!proposal) {
+      return;
+    }
     if (
-      !proposal ||
       proposal.turn_id !== turnId ||
       proposal.finding?.key !== 'chat.finding.already_queued'
     ) {
@@ -882,8 +884,10 @@ export function createChatStore(
       return;
     }
     const proposal = state.chat?.proposal;
+    if (!proposal) {
+      return;
+    }
     if (
-      !proposal ||
       proposal.state !== 'open' ||
       proposal.finding?.key !== 'chat.finding.already_queued'
     ) {

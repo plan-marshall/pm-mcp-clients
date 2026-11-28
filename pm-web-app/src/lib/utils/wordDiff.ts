@@ -115,8 +115,8 @@ export function diffWords(
 function mergeRuns(tokens: string[], changed: boolean[]): WordSegment[] {
   const segments: WordSegment[] = [];
   for (let index = 0; index < tokens.length; index++) {
-    const last = segments[segments.length - 1];
-    if (last && last.changed === changed[index]) {
+    const last = segments.at(-1);
+    if (last?.changed === changed[index]) {
       last.text += tokens[index];
     } else {
       segments.push({ text: tokens[index], changed: changed[index] });
