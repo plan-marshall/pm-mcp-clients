@@ -631,6 +631,80 @@ describe('Chat', () => {
     expect(screen.queryByTestId('chat-ended-notice')).toBeNull();
   });
 
+  it('keeps a refused proposal pinned and still asks before New chat', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        turns: [oneTurn()],
+        proposal: {
+          turn_id: 't-prop',
+          reply_turn_id: 't-1',
+          kind: 'revision',
+          summary: 'Refused',
+          applies: null,
+          before: null,
+          after: null,
+          state: 'refused',
+          finding: { key: 'chat.finding.check_failed', args: { reason: 'stale' } },
+        },
+      }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+
+    expect(await screen.findByTestId('chat-pinned-proposal')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(await screen.findByText('Start a new chat?')).toBeInTheDocument();
+  });
+
+  it('names the version an applied revision made', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation(async (_method, path) => {
+      if (path === '/api/v1/plans/fix-relay/process') {
+        return { instance_version: 8 };
+      }
+      return makeChat({
+        turns: [
+          oneTurn(),
+          {
+            turn_id: 't-prop',
+            kind: 'message',
+            author: 'planner',
+            status: 'complete',
+            format: 'plain',
+            untrusted: false,
+            model: null,
+            text: 'I proposed a change.',
+            steps: [],
+            refs: [],
+            at: '2026-11-27T10:44:00Z',
+            reason: null,
+            lines: [],
+          },
+        ],
+        proposal: {
+          turn_id: 't-prop',
+          reply_turn_id: 't-1',
+          kind: 'revision',
+          summary: 'Applied',
+          applies: null,
+          before: null,
+          after: null,
+          state: 'applied',
+          finding: null,
+        },
+      });
+    });
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('proposal-folded')).toHaveTextContent(
+        "the plan's version becomes 8",
+      ),
+    );
+  });
+
   it('closes New chat confirmation on cancel and restores failed draft via Edit', async () => {
     vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {

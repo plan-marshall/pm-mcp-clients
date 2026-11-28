@@ -179,6 +179,17 @@
     });
   });
 
+  /** The plan the chat's revisions belong to: the plan, or the plan of the decision it belongs to. */
+  let revisionPlan = $derived.by(() => {
+    if (subject.kind === 'decision' && subject.scope) {
+      const scope = subject.scope;
+      if (scope.kind === 'plan' || scope.kind === 'epic' || scope.kind === 'entry') {
+        return scope.id;
+      }
+    }
+    return subject.id;
+  });
+
   /**
    * @param channel a channel the end of the chat names
    * @returns the channel's word, or another client's
@@ -523,6 +534,7 @@
         proposal={chatState.chat?.proposal ?? null}
         proposalBusy={chatState.proposalBusy}
         proposalVersion={appliedVersion}
+        plan={revisionPlan}
         {endedNotice}
         onloadolder={() => activeStore.loadOlder()}
         onretry={(clientTurnId) => activeStore.retryTurn(clientTurnId)}

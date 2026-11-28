@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import ProposalCard from './ProposalCard.svelte';
@@ -206,6 +206,23 @@ describe('ProposalCard', () => {
     });
 
     expect(screen.getByText('applies when fix-relay starts again')).toBeInTheDocument();
+  });
+
+  it('aims a decision chat’s queued revision at its plan, never at the decision', () => {
+    render(ProposalCard, {
+      props: {
+        proposal: makeProposal({ state: 'accepted' }),
+        subjectLabel: 'Q-007',
+        plan: 'fix-relay',
+      },
+    });
+
+    const queued = screen.getByTestId('proposal-queued-card');
+    expect(within(queued).getByRole('link', { name: 'Open it' })).toHaveAttribute(
+      'href',
+      '/plans/fix-relay?chat=open',
+    );
+    expect(queued).toHaveTextContent('applies after TASK-4');
   });
 
   it('puts Answer in these words in Accept place for a decision and Start a plan with it for ended work', async () => {

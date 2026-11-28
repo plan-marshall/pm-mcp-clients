@@ -536,6 +536,39 @@ describe('chat store and follow lifecycle', () => {
     },
   );
 
+  it('lapses an open proposal when the runtime announces it lapsed', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const proposal = {
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'revision' as const,
+      summary: 'A revision',
+      applies: null,
+      before: null,
+      after: null,
+      state: 'open' as const,
+      finding: null,
+    };
+    vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat({ proposal }));
+
+    const store = createChatStore(planTarget);
+    await store.connect();
+
+    onEvent?.('chat.proposal', {
+      chat_id: 'chat-1',
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'revision',
+      state: 'lapsed',
+    });
+
+    await vi.waitFor(() => expect(get(store).chat?.proposal?.state).toBe('lapsed'));
+  });
+
   it('pages back through ?before= cursors on loadToTurn and stops cleanly when absent', async () => {
     vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'request').mockImplementation(async (_method, path) => {

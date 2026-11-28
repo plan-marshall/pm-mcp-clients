@@ -20,6 +20,7 @@
     proposal?: ChatProposal | null;
     proposalBusy?: boolean;
     proposalVersion?: number | null;
+    plan?: string;
     endedNotice?: string;
     onloadolder?: () => Promise<void> | void;
     onretry?: (clientTurnId: string) => void;
@@ -42,6 +43,7 @@
     proposal = null,
     proposalBusy = false,
     proposalVersion = null,
+    plan = '',
     endedNotice = '',
     onloadolder,
     onretry,
@@ -256,6 +258,7 @@
             {proposal}
             {subject}
             {subjectLabel}
+            {plan}
             appliedVersion={proposalVersion}
             busy={proposalBusy}
             onaccept={onacceptproposal}
