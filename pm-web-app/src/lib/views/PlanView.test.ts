@@ -1463,7 +1463,7 @@ describe('PlanView component', () => {
 
       await fireEvent.click(screen.getByTestId('jump-btn'));
 
-      expect(scrolled).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
       expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute'));
     });
 
@@ -1503,7 +1503,41 @@ describe('PlanView component', () => {
       expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.envelope');
       expect(get(runtimeStore).phaseNode).toBe('execute.envelope');
       // The row that was selected is the row that scrolls into view.
-      expect(scrolled).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+      expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute.envelope'));
+    });
+
+    it('scrolls to a waiting child below a node the operator had collapsed', async () => {
+      const waitingChild = {
+        node_id: 'execute.envelope',
+        title: 'execute.envelope',
+        kind: 'tasks',
+        state: 'waiting_for_operator',
+        run_count: 1,
+        current_run: 1,
+        duration_seconds: 60,
+        sub_nodes: [],
+        leaf_tasks: [],
+      };
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...mockPlan,
+        current_position_path: ['execute', 'execute.envelope'],
+        nodes: [
+          mockPlan.nodes[0],
+          { ...mockPlan.nodes[1], leaf_tasks: [], sub_nodes: [waitingChild] },
+          mockPlan.nodes[2],
+        ],
+      });
+      runtimeStore.update((s) => ({ ...s, selectedTaskId: null }));
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await fireEvent.click(screen.getByTestId('toggle-node-execute'));
+      // Collapsed: the child's row is not drawn before the jump opens the path again.
+      expect(screen.queryByTestId('node-execute.envelope')).not.toBeInTheDocument();
+
+      await fireEvent.click(screen.getByTestId('jump-btn'));
+
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
       expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute.envelope'));
     });
 
@@ -1539,7 +1573,9 @@ describe('PlanView component', () => {
       await fireEvent.click(screen.getByTestId('jump-btn'));
 
       expect(await screen.findByTestId('task-TASK-003')).toHaveAttribute('aria-current', 'true');
-      expect(scrolled).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+      await waitFor(() =>
+        expect(scrolled).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' }),
+      );
     });
 
     it('selects the running node where no task runs', async () => {
@@ -1573,6 +1609,10 @@ describe('PlanView component', () => {
       await fireEvent.click(screen.getByTestId('select-node-finalize'));
 
       await fireEvent.click(screen.getByTestId('jump-btn'));
+      // The jump looks its row up once the opened path is drawn: let that render pass run first,
+      // so the absence of a scroll is observed after the jump finished rather than before it.
+      await tick();
+      await tick();
 
       expect(screen.getByTestId('select-node-finalize')).toHaveAttribute('aria-current', 'true');
       expect(scrolled).not.toHaveBeenCalled();

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
   import IconButton from '../components/IconButton.svelte';
@@ -1130,7 +1130,7 @@
   }
 
   /** Opens the path to the current position and selects what runs there; offered with a plan. */
-  function jumpToCurrentPosition(current: ProcessTree) {
+  async function jumpToCurrentPosition(current: ProcessTree) {
     const path = current.current_position_path;
     const nextExp = { ...expandedNodes };
     for (const p of path) {
@@ -1152,17 +1152,24 @@
         selectNode(target.node_id);
       }
     }
-    // The app renders in the browser only (`ssr = false` in the root layout). The node that was
-    // selected is the one scrolled to, never the first running one the page happens to draw.
+    // The rows of the path just opened exist only once Svelte has drawn the expansion: a target
+    // below a node the operator had collapsed is looked up after that, never before.
+    await tick();
+    // The app renders in the browser only (`ssr = false` in the root layout). A selected node is
+    // the row scrolled to; without one — a running task, or a row not drawn — the first running
+    // or waiting row the page draws is.
     const targetTestId = target ? `node-${target.node_id}` : null;
-    const el =
+    const targetRow =
       targetTestId === null
-        ? document.querySelector(
-            '.node-item--running, .node-item--waiting_for_operator, .node-item--waiting_for_you, .node-item--waiting',
-          )
+        ? null
         : (Array.from(document.querySelectorAll('.node-item')).find(
             (item) => item.getAttribute('data-testid') === targetTestId,
           ) ?? null);
+    const el =
+      targetRow ??
+      document.querySelector(
+        '.node-item--running, .node-item--waiting_for_operator, .node-item--waiting_for_you, .node-item--waiting',
+      );
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -1765,7 +1772,7 @@
             size="sm"
             label={$t('plan.path.jump')}
             advisory={$t('plan.path.jump.title')}
-            onclick={() => jumpToCurrentPosition(plan!)}
+            onclick={() => void jumpToCurrentPosition(plan!)}
             data-testid="jump-btn"
           />
         </div>
