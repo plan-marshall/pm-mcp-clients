@@ -143,6 +143,10 @@ The documents are the specification; read them first: `doc/design/web-app/epic-v
 - OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte` — present at HEAD 33aed802 (re-grounding 2026-11-28)
 - OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts` — present at HEAD 33aed802 (re-grounding 2026-11-28)
 - OBSERVED: `pm-web-app/src/lib/components/FindingsReviewModal.test.ts` — present at HEAD 33aed802 (re-grounding 2026-11-28)
+- OBSERVED: `pm-web-e2e/tests/designer.spec.js` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-e2e/tests/chrome.spec.js` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-api/src/main/resources/messages/designer.en.properties` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-api/src/main/resources/messages/designer.de.properties` — present at HEAD 33aed802 (amendment 2026-11-28)
 
 ## Dependencies and Sequencing
 
@@ -244,6 +248,19 @@ The orchestrator re-checked the overlap. **This section binds over the body and 
   - `doc/design/README.adoc`, `starting-work.adoc` and `epic-view.adoc`.
 - Added: `PlanView.svelte`, `PlanView.test.ts` and `FindingsReviewModal.test.ts`.
 - Added only if the compact fix needs a slot: `ObjectPage.svelte`.
+
+## Amendment 2026-11-28 (the e2e reds on `main`)
+
+On the operator's word of 2026-11-28 ("5 and 6: stage a plan or add to existing (preferred)"). D4 already asks for "the full `-Pe2e` run at the head is green and cited", so the two reds on `main` that CI cannot see (CI runs no Playwright) are this plan's. **This section binds over the body and the earlier sections where they differ.** The plan keeps its deliverables.
+- **`designer.spec.js:264` and `:272`** (red since PLAN-178 #557, `e22b302d`):
+  - the test expects "Then in force: the compiled default.";
+  - `designer.remove.none` (`designer.en.properties:99`) says "No copy is in force afterwards." (`landings/PLAN-70.md:65`).
+  - Settle the text against the process designer's design (`process-designer-texts.adoc` links the pack).
+  - The pack and the design win: fix the expectation, or the pack and its German twin where the design says otherwise. The expectation stays a literal (ADR 002).
+- **`chrome.spec.js:31`** (first seen at PLAN-199's head `e839142a`; `landings/PLAN-199.md:69,113`): not yet analysed.
+  - Reproduce it on `main` with the plan's ports, find the cause, fix it in the test or the app, and name the cause in the pull request.
+  - PLAN-85 (staged) also has `chrome.spec.js` in its surface. Whichever lands second rebases.
+- **Done when, added to D4:** the full `-Pe2e` run at the head passes `designer.spec.js` and `chrome.spec.js` with no retry, cited by its log (evidence order: `test-first`, the red run on `main` cited first).
 
 ## Hand-Off Command
 

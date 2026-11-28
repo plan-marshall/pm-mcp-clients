@@ -193,6 +193,15 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
   - If dictation stays unbuilt, `web.voice.browser_choice` goes to that document's "Texts to add" table.
 - `chrome.spec.js:31` is red on `main` (PLAN-199 landing, no owner). It is in this surface but not this plan's work without the operator's word.
 
+## Amendment 2026-11-28 (PLAN-03 residue)
+
+On the operator's word of 2026-11-28 ("5 and 6: … add to existing (preferred)"). **This section binds over the body where they differ.**
+- `SettingsView.test.ts:18` and `SettingsView.scenarios.test.ts:21,125` still pass `36 roles` as the roles step's summary (Watch "PLAN-03 residue outside its boundary").
+  - Re-read the scenario's role count in the mock fixture the tests stand for. Make the input match it, as `Generators` input or as the fixture's own value.
+  - The expected text stays a literal.
+- Done when: the two tests pass on the fixture's value and fail on the old one (evidence order: `test-first`).
+- The plan still waits on the operator's two decisions of its 2026-11-28 section: which `BottomBar` toggle goes, and who owns `web.voice.browser_choice`.
+
 ## Hand-Off Command
 
 Lane: `runbook` (run with opencode).
