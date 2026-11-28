@@ -1,10 +1,11 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { ChatScopeKind, ChatSubject, LocalChatTurn } from '../chat/types';
+  import type { ChatProposal, ChatScopeKind, ChatSubject, LocalChatTurn } from '../chat/types';
   import { dayOf, formatDay } from '../display/format';
   import { currentLocale, t } from '../i18n';
   import Button from './Button.svelte';
   import ChatTurn from './ChatTurn.svelte';
+  import ProposalCard from './ProposalCard.svelte';
 
   export interface ChatTranscriptProps {
     turns: LocalChatTurn[];
@@ -16,9 +17,15 @@
     loadingOlder?: boolean;
     announcement?: string;
     focusTurnId?: string | null;
+    proposal?: ChatProposal | null;
+    proposalBusy?: boolean;
+    endedNotice?: string;
     onloadolder?: () => Promise<void> | void;
     onretry?: (clientTurnId: string) => void;
     onedit?: (clientTurnId: string) => void;
+    onlostretry?: (turnId: string) => void;
+    onacceptproposal?: (turnId: string) => void;
+    onrejectproposal?: (turnId: string) => void;
   }
 
   let {
@@ -31,9 +38,15 @@
     loadingOlder = false,
     announcement = '',
     focusTurnId = null,
+    proposal = null,
+    proposalBusy = false,
+    endedNotice = '',
     onloadolder,
     onretry,
     onedit,
+    onlostretry,
+    onacceptproposal,
+    onrejectproposal,
   }: ChatTranscriptProps = $props();
 
   let logEl: HTMLElement | undefined = $state();
@@ -233,8 +246,24 @@
         deviceName={turn.author === 'operator' && localDevice ? localDevice : null}
         {onretry}
         {onedit}
+        onlostretry={onlostretry ? () => onlostretry(turn.turn_id) : undefined}
       />
+      {#if proposal && proposal.turn_id === turn.turn_id}
+        <div class="chat-transcript__proposal">
+          <ProposalCard
+            {proposal}
+            {subject}
+            {subjectLabel}
+            busy={proposalBusy}
+            onaccept={onacceptproposal}
+            onreject={onrejectproposal}
+          />
+        </div>
+      {/if}
     {/each}
+    {#if endedNotice}
+      <p class="chat-transcript__ended" data-testid="chat-ended-notice">{endedNotice}</p>
+    {/if}
   </div>
 
   {#if hasUnreadReply}
@@ -284,6 +313,19 @@
     bottom: var(--space-2);
     align-self: center;
     z-index: var(--layer-sticky);
+  }
+
+  .chat-transcript__proposal {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chat-transcript__ended {
+    margin: 0;
+    padding: var(--space-1) 0;
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
   }
 
   .sr-only {

@@ -303,6 +303,7 @@ export interface ActivePlanSummary {
   off_track_signal?: string | null;
   needs_operator_kind?: string | null;
   needs_operator_count?: number | null;
+  queued_revision?: QueuedRevisionRecord | null;
 }
 
 export interface ActiveEpicSummary {
@@ -440,6 +441,8 @@ export interface ProcessTree {
   change?: ChangeSizeRecord | null;
   /** The chat revision the plan queued, as the process resource reports it; absent when none waits. */
   queued_revision?: QueuedRevisionRecord | null;
+  /** Where the current version came from, where a chat's revision made it (`ChatOrigin`). */
+  origin?: { chat_id: string; turn_id: string } | null;
 }
 
 /**

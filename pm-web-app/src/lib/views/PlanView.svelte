@@ -283,22 +283,38 @@
   });
 
   /** The queued revision the runtime reported for this plan, absent once it left the queue. */
-  let queuedRevision = $state<{ applies: string; taskId: string | null } | null>(null);
+  let queuedRevision = $state<QueuedRevisionView | null>(null);
   /** Counts the queued-revision events, so a process response that predates one yields to it. */
   let queuedRevisionEvent = 0;
 
+  /** A queued revision as the plan head and its row show it. */
+  interface QueuedRevisionView {
+    /** The point it waits for. */
+    applies: 'on_start' | 'after_task' | 'unknown';
+    /** The task whose boundary it waits for, where the point is one. */
+    taskId: string | null;
+    /** Whether the chat that proposed it is still open. */
+    chatOpen: boolean;
+    /** The subject of that chat. */
+    subjectKind: string | null;
+    subjectId: string | null;
+    /** The turn that proposed it, for the address of the chat at that turn. */
+    turnId: string | null;
+  }
+
   /**
    * Reads a queued revision as the wire carries it: the point it waits for and, where the point is
-   * a task boundary, that task.
+   * a task boundary, that task, and the chat that proposed it.
    *
    * @param value the revision (`queued_revision` of the resource or of its event)
-   * @returns the point and the task, or `null` when nothing waits
+   * @returns the revision, or `null` when nothing waits
    */
-  function queuedRevisionOf(value: unknown): { applies: string; taskId: string | null } | null {
+  function queuedRevisionOf(value: unknown): QueuedRevisionView | null {
     if (!value || typeof value !== 'object') {
       return null;
     }
-    const applies = (value as Record<string, unknown>).applies;
+    const record = value as Record<string, unknown>;
+    const applies = record.applies;
     if (!applies || typeof applies !== 'object') {
       return null;
     }
@@ -306,15 +322,62 @@
     const args = (applies as Record<string, unknown>).args;
     const taskId =
       args && typeof args === 'object' ? textOf((args as Record<string, unknown>).task_id) : null;
+    const subject = record.subject;
+    const subjectRecord =
+      subject && typeof subject === 'object' ? (subject as Record<string, unknown>) : null;
     // Only a point the wire names is a point: an unknown key names no task, never a task boundary
     // with an empty id that the line would render as "applies after ".
-    if (key === 'chat.applies.on_start') {
-      return { applies: 'on_start', taskId: null };
+    const point =
+      key === 'chat.applies.on_start'
+        ? ('on_start' as const)
+        : key === 'chat.applies.after_task'
+          ? ('after_task' as const)
+          : ('unknown' as const);
+    return {
+      applies: point,
+      taskId,
+      chatOpen: record.chat_open === true,
+      subjectKind: subjectRecord ? textOf(subjectRecord.kind) : null,
+      subjectId: subjectRecord ? textOf(subjectRecord.id) : null,
+      turnId: textOf(record.turn_id),
+    };
+  }
+
+  /**
+   * @param revision a queued revision
+   * @returns the address of the chat that proposed it at its turn, or `null` when it has ended
+   */
+  function revisionChatHref(revision: QueuedRevisionView): string | null {
+    if (!revision.chatOpen) {
+      return null;
     }
-    if (key === 'chat.applies.after_task') {
-      return { applies: 'after_task', taskId };
+    const turn = revision.turnId ? `&turn=${encodeURIComponent(revision.turnId)}` : '';
+    switch (revision.subjectKind) {
+      case 'decision':
+        return revision.subjectId
+          ? `/decisions/${encodeURIComponent(revision.subjectId)}?chat=open${turn}`
+          : null;
+      case 'epic':
+        return revision.subjectId
+          ? `/epics/${encodeURIComponent(revision.subjectId)}?chat=open${turn}`
+          : null;
+      case 'entry':
+        return revision.subjectId
+          ? `/entries/${encodeURIComponent(revision.subjectId)}?chat=open${turn}`
+          : null;
+      default:
+        return plan ? `/plans/${encodeURIComponent(plan.plan_id)}?chat=open${turn}` : null;
     }
-    return { applies: 'unknown', taskId: null };
+  }
+
+  /**
+   * @param revision a queued revision whose chat has ended
+   * @returns where it came from, as the line names it
+   */
+  function revisionOriginOf(revision: QueuedRevisionView): string {
+    return revision.subjectKind === 'decision' && revision.subjectId
+      ? $t('control.chat.revision_origin', { origin: 'decision', id: revision.subjectId })
+      : $t('control.chat.revision_origin', { origin: 'earlier' });
   }
 
   /**
@@ -1425,19 +1488,32 @@
         {/if}
 
         {#if queuedRevision}
-          {#if queuedRevision.applies === 'unknown'}
-            <p class="plan-revision mono" data-testid="plan-revision-queued">
-              {$t('control.chat.revision_queued_unscheduled')}
-            </p>
-          {:else}
-            <p class="plan-revision mono" data-testid="plan-revision-queued">
-              {$t('control.chat.revision_queued', {
-                applies: queuedRevision.applies,
-                plan: plan.plan_id,
-                task_id: queuedRevision.taskId ?? '',
-              })}
-            </p>
-          {/if}
+          {@const revisionChat = revisionChatHref(queuedRevision)}
+          <div class="plan-revision" data-testid="plan-revision-queued">
+            {#if queuedRevision.applies === 'unknown'}
+              <span>{$t('control.chat.revision_queued_unscheduled')}</span>
+            {:else}
+              <span>
+                {$t('control.chat.revision_queued', {
+                  applies: queuedRevision.applies,
+                  plan: plan.plan_id,
+                  task_id: queuedRevision.taskId ?? '',
+                })}
+              </span>
+            {/if}
+            {#if revisionChat}
+              <Link look="text" href={revisionChat} label={$t('control.chat.card.open')} />
+            {:else}
+              <span class="plan-revision__origin">{revisionOriginOf(queuedRevision)}</span>
+            {/if}
+          </div>
+        {/if}
+
+        {#if plan.origin}
+          <p class="plan-version" data-testid="plan-version-from-chat">
+            {$t('plan.view.version', { version: plan.instance_version })} ·
+            {$t('control.chat.from_chat')}
+          </p>
         {/if}
 
         {#if ended}
@@ -2508,9 +2584,24 @@
   }
 
   .plan-revision {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
     margin: 0;
+    font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
+  }
+
+  .plan-revision__origin {
+    color: var(--color-text-muted);
+  }
+
+  .plan-version {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
   }
 
   .plan-panel-host {

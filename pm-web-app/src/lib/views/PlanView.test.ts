@@ -2096,8 +2096,107 @@ describe('PlanView head on the object page (PLAN-55 D1)', () => {
     );
   });
 
-  it('opens the waiting decision in place on the plan address', async () => {
+  it('links the plan head to the proposed chat at its turn while that chat is open', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(headPlan());
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    await waitFor(() => expect(onEvent).toBeDefined());
+
+    onEvent?.('plan.revision_queued', {
+      plan_id: 'fix-relay',
+      queued_revision: {
+        chat_id: 'chat-1',
+        turn_id: 'turn-1',
+        subject: { kind: 'plan', id: 'fix-relay' },
+        chat_open: true,
+        applies: { key: 'chat.applies.after_task', args: { task_id: 'TASK-003' } },
+      },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute(
+        'href',
+        '/plans/fix-relay?chat=open&turn=turn-1',
+      ),
+    );
+  });
+
+  it('names where a queued revision came from and offers no way once its chat ended', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(headPlan());
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    await waitFor(() => expect(onEvent).toBeDefined());
+
+    onEvent?.('plan.revision_queued', {
+      plan_id: 'fix-relay',
+      queued_revision: {
+        chat_id: 'chat-1',
+        turn_id: 'turn-1',
+        subject: { kind: 'decision', id: 'Q-007' },
+        chat_open: false,
+        applies: { key: 'chat.applies.on_start' },
+      },
+    });
+
+    const line = await screen.findByTestId('plan-revision-queued');
+    expect(line).toHaveTextContent('Revision from the chat queued');
+    expect(line).toHaveTextContent('from the chat of Q-007');
+    expect(screen.queryByRole('link', { name: 'Open it' })).toBeNull();
+  });
+
+  it('removes the queued revision line once the revision left the queue', async () => {
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(
+      headPlan({
+        queued_revision: {
+          chat_id: 'chat-1',
+          turn_id: 'turn-1',
+          subject: { kind: 'plan', id: 'fix-relay' },
+          chat_open: true,
+          applies: { key: 'chat.applies.on_start' },
+        },
+      }),
+    );
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+
+    render(PlanView);
+    await screen.findByTestId('plan-revision-queued');
+    await waitFor(() => expect(onEvent).toBeDefined());
+
+    onEvent?.('plan.revision_queued', { plan_id: 'fix-relay', queued_revision: null });
+
+    await waitFor(() => expect(screen.queryByTestId('plan-revision-queued')).toBeNull());
+  });
+
+  it('reads the version line as from the chat where the plan reports the origin', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(
+      headPlan({ instance_version: 8, origin: { chat_id: 'chat-1', turn_id: 'turn-1' } }),
+    );
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    expect(screen.getByTestId('plan-version-from-chat')).toHaveTextContent(
+      'version 8 · from the chat',
+    );
+  });
+
+  it('opens the waiting decision in place on the plan address', async () => {    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(
       headPlan({ phase_state: 'waiting_for_you', needs_operator: true }),
     );
     vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([decision]);

@@ -75,7 +75,32 @@ export function formatExternalLabel(label: string, url: URL): string {
 
 function openQueryParam(kind: string, id: string): string {
   const combined = `${kind}:${id}`;
-  return encodeURIComponent(combined);
+  // The address scheme keeps the `:` and `/` of its own examples and encodes the rest
+  // (`routes.ts`, `formatAddress`), so a chip writes the same spelling as the view that made it.
+  return encodeURIComponent(combined).replaceAll('%2F', '/').replaceAll('%3A', ':');
+}
+
+/**
+ * @returns whether the window shows one column, where every target is pushed without `chat`
+ */
+export function oneColumnWindow(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(max-width: 767px)').matches === true;
+}
+
+/**
+ * Drops `chat=open` from an address, for the one-column window where the chat cannot stay beside it.
+ *
+ * @param href the address that would keep the chat
+ * @returns the address without the chat
+ */
+function withoutChat(href: string): string {
+  return href
+    .replace(/([?&])chat=open&?/, '$1')
+    .replace(/[?&]$/, '')
+    .replace(/\?&/, '?');
 }
 
 function planRefHref(id: string, fallbackSubject?: ChatSubject | null): string {
@@ -128,14 +153,36 @@ function subjectChatHref(target?: ChatSubject | null): string {
  * @param fallbackSubject optional enclosing chat subject
  * @returns app-internal href
  */
-export function hrefForTurnRef(ref: TurnRef, fallbackSubject?: ChatSubject | null): string {
+export function hrefForTurnRef(
+  ref: TurnRef,
+  fallbackSubject?: ChatSubject | null,
+  options: { oneColumn?: boolean } = {},
+): string {
   const target = ref.subject ?? fallbackSubject;
   const id = ref.id ?? '';
-  switch (ref.kind) {
+  const href = hrefForRefKind(ref.kind, id, target, fallbackSubject);
+  const oneColumn = options.oneColumn ?? oneColumnWindow();
+  return oneColumn ? withoutChat(href) : href;
+}
+
+/**
+ * @param kind the reference's kind
+ * @param id the target's id, where it has one
+ * @param target the subject the reference names, else the chat's own
+ * @param fallbackSubject the chat's subject
+ * @returns the app-internal href for that kind
+ */
+function hrefForRefKind(
+  kind: TurnRef['kind'],
+  id: string,
+  target: ChatSubject | null | undefined,
+  fallbackSubject: ChatSubject | null | undefined,
+): string {
+  switch (kind) {
     case 'plan':
-      return planRefHref(id, fallbackSubject);
+      return planRefHref(id, target);
     case 'decision':
-      return decisionRefHref(id, fallbackSubject);
+      return decisionRefHref(id, target);
     case 'task':
       return taskRefHref(id, target);
     case 'file':

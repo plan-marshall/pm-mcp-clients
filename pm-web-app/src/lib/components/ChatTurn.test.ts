@@ -217,6 +217,119 @@ describe('ChatTurn', () => {
     expect(screen.getByRole('button', { name: /copy/i })).toBeInTheDocument();
   });
 
+  it('draws a notice as a centred muted line, without a border, a head or Copy', () => {
+    const turn = makeTurn({ kind: 'notice', format: 'plain', text: 'The earlier proposal was replaced.' });
+
+    const { container } = render(ChatTurn, { props: { turn } });
+
+    expect(screen.getByTestId('chat-turn')).toHaveClass('chat-turn--notice');
+    expect(container.querySelector('.chat-turn__author')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    expect(ruleOf(TURN_STYLE, '.chat-turn--notice')).toMatch(/text-align:\s*center/);
+    expect(ruleOf(TURN_STYLE, '.chat-turn--notice')).toMatch(/var\(--color-text-muted\)/);
+    expect(ruleOf(TURN_STYLE, '.chat-turn--notice')).not.toMatch(/border-left/);
+  });
+
+  it('draws nothing for a notice that carries neither text nor lines', () => {
+    const turn = makeTurn({ kind: 'notice', format: 'plain', text: '', lines: [] });
+
+    const { container } = render(ChatTurn, { props: { turn } });
+
+    expect(container.querySelector('[data-turn-id]')?.hasAttribute('hidden')).toBe(true);
+    expect(container.textContent).not.toContain('Stopped');
+  });
+
+  it('draws a lost reply as a centred line with Try again when the operator message is known', async () => {
+    const onLostRetry = vi.fn();
+    const turn = makeTurn({
+      status: 'failed',
+      text: 'Partial reply',
+      reason: { key: 'chat.reason.lost', args: { reason: 'timeout' } },
+    });
+
+    render(ChatTurn, { props: { turn, onlostretry: onLostRetry } });
+
+    const notice = screen.getByTestId('chat-client-notice');
+    expect(notice).toHaveTextContent('The reply was lost: timeout');
+    expect(notice.className).toContain('chat-turn__client-notice');
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onLostRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws a stopped reply as a centred line', () => {
+    render(ChatTurn, {
+      props: { turn: makeTurn({ status: 'stopped', text: '' }) },
+    });
+
+    expect(screen.getByTestId('chat-client-notice')).toHaveTextContent(
+      'Stopped; the reply so far is kept.',
+    );
+  });
+
+  it('gives a status card to a decision, a hold and an act, and leaves a task, a file and a plan chips', () => {
+    const turn = makeTurn({
+      kind: 'notice',
+      format: 'plain',
+      text: '',
+      lines: [
+        {
+          key: 'chat.line.decision_opened',
+          args: { id: 'Q-9', blocks: 'plan' },
+          refs: [
+            { kind: 'decision', id: 'Q-9', subject: { kind: 'plan', id: 'fix-relay' } },
+            { kind: 'hold', id: 'fix-relay', subject: { kind: 'plan', id: 'fix-relay' } },
+            { kind: 'act', act: 'Pause', subject: { kind: 'plan', id: 'fix-relay' } },
+            { kind: 'task', id: 'TASK-4', subject: { kind: 'plan', id: 'fix-relay' } },
+            { kind: 'plan', id: 'relay-hardening' },
+          ],
+          at: '2026-11-27T10:10:00Z',
+        },
+      ],
+    });
+
+    render(ChatTurn, {
+      props: { turn, subject: { kind: 'plan', id: 'fix-relay' }, subjectLabel: 'fix-relay' },
+    });
+
+    expect(screen.getAllByTestId('chat-status-card')).toHaveLength(3);
+    expect(screen.getByRole('link', { name: 'TASK-4' })).toHaveAttribute(
+      'href',
+      '/plans/fix-relay/tasks/TASK-4?chat=open',
+    );
+    expect(screen.getByRole('link', { name: 'relay-hardening' })).toHaveAttribute(
+      'href',
+      '/plans/relay-hardening',
+    );
+  });
+
+  it('shows all three narrative lines without folding and folds only the fourth', async () => {
+    const line = (n: number) => ({
+      key: 'chat.line.task_ended',
+      args: { task_id: `T-${n}`, outcome: 'done' },
+      refs: [],
+      at: `2026-11-27T10:0${n}:00Z`,
+    });
+    const { rerender } = render(ChatTurn, {
+      props: {
+        turn: makeTurn({ kind: 'notice', format: 'plain', text: '', lines: [line(1), line(2), line(3)] }),
+      },
+    });
+
+    expect(screen.queryByRole('button', { name: /Show them/ })).toBeNull();
+    expect(screen.getByText('T-1 done')).toBeInTheDocument();
+    expect(screen.getByText('T-3 done')).toBeInTheDocument();
+
+    await rerender({
+      turn: makeTurn({
+        kind: 'notice',
+        format: 'plain',
+        text: '',
+        lines: [line(1), line(2), line(3), line(4)],
+      }),
+    });
+    expect(screen.getByRole('button', { name: /Show them/ })).toBeInTheDocument();
+  });
+
   it('renders notice refs chips, failed reason, and copies turn text cleanly', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
@@ -242,9 +355,10 @@ describe('ChatTurn', () => {
     const { container, rerender } = render(ChatTurn, {
       props: { turn: noticeTurn, subject: { kind: 'plan', id: 'fix-relay' } },
     });
-    expect(screen.getByRole('link', { name: 'Q-7' })).toHaveAttribute(
+    expect(screen.getByTestId('chat-status-card')).toHaveTextContent('Q-7');
+    expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute(
       'href',
-      '/plans/fix-relay?open=decision%3AQ-7&chat=open',
+      '/plans/fix-relay?open=decision:Q-7&chat=open',
     );
     expect(container.querySelector('.chat-turn__line-time')).toBeTruthy();
 
