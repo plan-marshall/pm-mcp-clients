@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Chat from './Chat.svelte';
 import { apiClient } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
-import type { ChatResource, ChatTarget } from '../chat/types';
+import type { ChatResource, ChatTarget, ChatTurn } from '../chat/types';
 
 function makeChat(overrides: Partial<ChatResource> = {}): ChatResource {
   return {
@@ -350,41 +351,129 @@ describe('Chat', () => {
     expect(onnew).toHaveBeenCalledTimes(1);
   });
 
-  it('announces completed notice lines cleanly without falsely reporting Stopped', async () => {
-    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
-    vi.spyOn(apiClient, 'request').mockResolvedValue(
-      makeChat({
-        turns: [
+  const openingTurns: Array<{ name: string; turn: ChatTurn }> = [
+    {
+      name: 'a completed reply',
+      turn: {
+        turn_id: 't-reply',
+        kind: 'message',
+        author: 'planner',
+        status: 'complete',
+        format: 'markdown',
+        untrusted: false,
+        model: 'sonnet',
+        text: 'The finished historic reply.',
+        steps: [],
+        refs: [],
+        at: '2026-11-27T10:43:00Z',
+        reason: null,
+        lines: [],
+      },
+    },
+    {
+      name: 'a notice',
+      turn: {
+        turn_id: 't-notice',
+        kind: 'notice',
+        author: 'planner',
+        status: 'complete',
+        format: 'plain',
+        untrusted: false,
+        model: null,
+        text: '',
+        steps: [],
+        refs: [],
+        at: '2026-11-27T10:43:00Z',
+        reason: null,
+        lines: [
           {
-            turn_id: 't-notice',
-            kind: 'notice',
-            author: 'planner',
-            status: 'complete',
-            format: 'plain',
-            untrusted: false,
-            model: null,
-            text: '',
-            steps: [],
+            key: 'chat.line.task_ended',
+            args: { task_id: 'TASK-3', outcome: 'done' },
             refs: [],
             at: '2026-11-27T10:43:00Z',
-            reason: null,
-            lines: [
-              {
-                key: 'chat.line.task_ended',
-                args: { task_id: 'TASK-3', outcome: 'done' },
-                refs: [],
-                at: '2026-11-27T10:43:00Z',
-              },
-            ],
           },
         ],
-      }),
-    );
+      },
+    },
+    {
+      name: 'a stopped turn',
+      turn: {
+        turn_id: 't-stopped',
+        kind: 'message',
+        author: 'planner',
+        status: 'stopped',
+        format: 'markdown',
+        untrusted: false,
+        model: 'sonnet',
+        text: '',
+        steps: [],
+        refs: [],
+        at: '2026-11-27T10:43:00Z',
+        reason: null,
+        lines: [],
+      },
+    },
+  ];
+
+  it.each(openingTurns)(
+    'writes nothing into the live region when a chat opens on a snapshot whose newest turn is $name',
+    async ({ turn }) => {
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat({ turns: [turn] }));
+
+      render(Chat, { props: { subject, scope: 'plan' } });
+      const live = await screen.findByTestId('chat-announcement');
+      await screen.findByRole('log');
+      await tick();
+
+      expect(live.textContent?.trim()).toBe('');
+    },
+  );
+
+  it('reads a streamed reply once: its text is in the log once and the live region stays empty', async () => {
+    let emitEvent: (event: string, data: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+      emitEvent = onEvent;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat({ turns: [] }));
 
     render(Chat, { props: { subject, scope: 'plan' } });
-    const live = await screen.findByTestId('chat-announcement');
-    await vi.waitFor(() => expect(live.textContent).toContain('TASK-3 done'));
-    expect(live.textContent).not.toContain('Stopped');
+    await screen.findByText('Ask planner about the whole plan.');
+
+    emitEvent('chat.turn.started', {
+      chat_id: 'chat-101',
+      turn_id: 't-live',
+      kind: 'message',
+      author: 'planner',
+      format: 'markdown',
+      untrusted: false,
+      model: 'sonnet',
+      context: { knows: [], as_of: '2026-11-27T10:42:00Z' },
+      text: null,
+    });
+    await screen.findByRole('button', { name: 'Stop the reply' });
+    emitEvent('chat.turn.delta', { chat_id: 'chat-101', turn_id: 't-live', text: 'Hello ' });
+    emitEvent('chat.turn.delta', { chat_id: 'chat-101', turn_id: 't-live', text: 'world' });
+    emitEvent('chat.turn.completed', {
+      chat_id: 'chat-101',
+      turn_id: 't-live',
+      kind: 'message',
+      status: 'complete',
+      untrusted: false,
+      text: 'Hello world',
+      refs: [],
+      reason: null,
+      lines: [],
+    });
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Stop the reply' })).toBeNull(),
+    );
+    await tick();
+
+    expect(within(screen.getByRole('log')).getAllByText('Hello world')).toHaveLength(1);
+    expect(screen.getAllByText('Hello world')).toHaveLength(1);
+    expect(screen.getByTestId('chat-announcement').textContent?.trim()).toBe('');
   });
 
   it('closes New chat confirmation on cancel and restores failed draft via Edit', async () => {
