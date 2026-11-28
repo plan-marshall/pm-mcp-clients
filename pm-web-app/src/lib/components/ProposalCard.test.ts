@@ -225,6 +225,21 @@ describe('ProposalCard', () => {
     expect(accept).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('folds a revision that was applied into the new version it made', () => {
+    render(ProposalCard, {
+      props: {
+        proposal: makeProposal({ state: 'applied' }),
+        subjectLabel: 'fix-relay',
+        appliedVersion: 8,
+      },
+    });
+
+    expect(screen.queryByTestId('proposal-card')).toBeNull();
+    expect(screen.getByTestId('proposal-folded')).toHaveTextContent(
+      "fix-relay changed; the plan's version becomes 8",
+    );
+  });
+
   it('renders the follow-up opened line once a follow-up is applied and does not fold as a carried proposal', () => {
     render(ProposalCard, {
       props: {

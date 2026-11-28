@@ -267,6 +267,38 @@ describe('OverviewView component', () => {
     );
   });
 
+  it('removes the row line when the queued revision leaves the queue', async () => {
+    const detail = vi.spyOn(apiClient, 'getProjectDetail');
+    detail.mockResolvedValueOnce({
+      ...mockDetailClients,
+      plans: [
+        {
+          ...mockDetailClients.plans[0],
+          queued_revision: {
+            chat_id: 'chat-1',
+            turn_id: 'turn-1',
+            subject: { kind: 'plan', id: 'pln-console-history' },
+            chat_open: false,
+            applies: { key: 'chat.applies.after_task', args: { task_id: 'TASK-4' } },
+          },
+        },
+      ],
+    });
+    detail.mockResolvedValue(mockDetailClients);
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+
+    render(OverviewView);
+    await screen.findByTestId('plan-row-revision');
+
+    onEvent?.('needs_operator.changed', {});
+
+    await waitFor(() => expect(screen.queryByTestId('plan-row-revision')).toBeNull());
+  });
+
   it('draws the error pattern in the sidebar when the projects cannot be read', async () => {
     const projects = vi
       .spyOn(apiClient, 'getProjects')

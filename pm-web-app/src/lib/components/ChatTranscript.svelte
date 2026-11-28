@@ -19,6 +19,7 @@
     focusTurnId?: string | null;
     proposal?: ChatProposal | null;
     proposalBusy?: boolean;
+    proposalVersion?: number | null;
     endedNotice?: string;
     onloadolder?: () => Promise<void> | void;
     onretry?: (clientTurnId: string) => void;
@@ -40,6 +41,7 @@
     focusTurnId = null,
     proposal = null,
     proposalBusy = false,
+    proposalVersion = null,
     endedNotice = '',
     onloadolder,
     onretry,
@@ -254,6 +256,7 @@
             {proposal}
             {subject}
             {subjectLabel}
+            appliedVersion={proposalVersion}
             busy={proposalBusy}
             onaccept={onacceptproposal}
             onreject={onrejectproposal}

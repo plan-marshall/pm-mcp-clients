@@ -449,6 +449,93 @@ describe('chat store and follow lifecycle', () => {
     expect(get(store).chat?.proposal?.finding?.args).toEqual({ plan: 'fix-relay', version: 8 });
   });
 
+  it('names the plan, not the decision, in a decision chat’s changed-since refusal', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const proposal = {
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'revision' as const,
+      summary: 'A revision',
+      applies: null,
+      before: null,
+      after: null,
+      state: 'open' as const,
+      finding: null,
+    };
+    vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+      if (path === '/api/v1/plans/p-1/process') {
+        return { instance_version: 8 };
+      }
+      if (path.endsWith('/proposal/accept')) {
+        const error = new Error('conflict') as Error & { status?: number; detail?: string };
+        error.status = 409;
+        error.detail = 'chat.finding.changed_since';
+        throw error;
+      }
+      return makeChat({ subject: { kind: 'decision', id: 'Q-007' }, proposal });
+    });
+
+    const store = createChatStore({
+      kind: 'decision',
+      id: 'Q-007',
+      scope: { kind: 'plan', id: 'p-1' },
+    });
+    await store.connect();
+    await store.acceptProposal('t-prop');
+
+    expect(get(store).chat?.proposal?.finding?.args).toEqual({ plan: 'p-1', version: 8 });
+  });
+
+  it.each([
+    [1, null],
+    [2, 'chat.finding.changed_since'],
+  ])(
+    'resolves an already-queued proposal when its revision clears (plan version %i)',
+    async (clearedVersion, expectedKey) => {
+      let onEvent: ((event: string, data: unknown) => void) | undefined;
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+        onEvent = callback;
+        return () => {};
+      });
+      let versionReads = 0;
+      const proposal = {
+        turn_id: 't-prop',
+        reply_turn_id: 't-1',
+        kind: 'revision' as const,
+        summary: 'A revision',
+        applies: null,
+        before: null,
+        after: null,
+        state: 'open' as const,
+        finding: null,
+      };
+      vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+        if (path === '/api/v1/plans/fix-relay/process') {
+          versionReads += 1;
+          return { instance_version: versionReads === 1 ? 1 : clearedVersion };
+        }
+        if (path.endsWith('/proposal/accept')) {
+          const error = new Error('conflict') as Error & { status?: number; detail?: string };
+          error.status = 409;
+          error.detail = 'chat.finding.already_queued';
+          throw error;
+        }
+        return makeChat({ proposal });
+      });
+
+      const store = createChatStore(planTarget);
+      await store.connect();
+      await store.acceptProposal('t-prop');
+      expect(get(store).chat?.proposal?.finding?.key).toBe('chat.finding.already_queued');
+
+      onEvent?.('plan.revision_queued', { plan_id: 'fix-relay', queued_revision: null });
+
+      await vi.waitFor(() =>
+        expect(get(store).chat?.proposal?.finding?.key ?? null).toBe(expectedKey),
+      );
+    },
+  );
+
   it('pages back through ?before= cursors on loadToTurn and stops cleanly when absent', async () => {
     vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'request').mockImplementation(async (_method, path) => {

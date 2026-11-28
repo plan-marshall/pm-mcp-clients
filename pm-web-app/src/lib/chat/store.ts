@@ -281,6 +281,22 @@ export function createChatStore(
   const turnContentTouchedSeq = new Map<string, number>();
   const turnProgressTouchedSeq = new Map<string, number>();
   const acceptedAtSeq = new Map<string, number>();
+  /** The plan's version when an already-queued finding was set, so its clearance reads as applied. */
+  let acceptedBaseVersion: number | null = null;
+
+  /**
+   * @returns the plan a finding about a revision names: the chat's own plan, or the plan of the
+   *   decision a decision chat belongs to
+   */
+  function findingPlanId(): string {
+    if (target.kind === 'decision' && target.scope) {
+      const scope = target.scope;
+      if (scope.kind === 'plan' || scope.kind === 'epic' || scope.kind === 'entry') {
+        return scope.id;
+      }
+    }
+    return target.id;
+  }
 
   function resolveSnapshotDraft(
     resourceId: string,
@@ -572,6 +588,10 @@ export function createChatStore(
       void refreshFromReset();
       return;
     }
+    if (event === 'plan.revision_queued') {
+      applyRevisionQueued(data);
+      return;
+    }
     if (!Object.hasOwn(eventHandlers, event) || !data || typeof data !== 'object') {
       return;
     }
@@ -807,7 +827,69 @@ export function createChatStore(
     if (typeof detail !== 'string' || !detail.startsWith('chat.finding.')) {
       return null;
     }
-    return { key: detail, args: { plan: target.id } };
+    return { key: detail, args: { plan: findingPlanId() } };
+  }
+
+  /**
+   * Resolves the clearance of the revision that made an already-queued finding: an unchanged plan
+   * version says the other revision was refused (the line goes, Accept enabled), a raised one says it
+   * was applied (the card reads the older-version line).
+   *
+   * @param turnId the turn of the proposal that waits
+   */
+  async function resolveQueuedClearance(turnId: string): Promise<void> {
+    const version = await readPlanVersion(findingPlanId());
+    const proposal = state.chat?.proposal;
+    if (
+      !proposal ||
+      proposal.turn_id !== turnId ||
+      proposal.finding?.key !== 'chat.finding.already_queued'
+    ) {
+      return;
+    }
+    const base = acceptedBaseVersion;
+    acceptedBaseVersion = null;
+    if (version !== null && base !== null && version > base) {
+      patch({
+        chat: {
+          ...state.chat!,
+          proposal: {
+            ...proposal,
+            finding: {
+              key: 'chat.finding.changed_since',
+              args: { plan: findingPlanId(), version },
+            },
+          },
+        },
+      });
+    } else {
+      patch({ chat: { ...state.chat!, proposal: { ...proposal, finding: null } } });
+    }
+  }
+
+  /**
+   * Applies a plan's `plan.revision_queued` to an already-queued proposal: a cleared queue is resolved
+   * once its outcome (applied or refused) is known.
+   *
+   * @param data the event's payload
+   */
+  function applyRevisionQueued(data: unknown): void {
+    if (target.kind !== 'plan' || !data || typeof data !== 'object') {
+      return;
+    }
+    const payload = data as { plan_id?: unknown; queued_revision?: unknown };
+    if (payload.plan_id !== target.id || payload.queued_revision) {
+      return;
+    }
+    const proposal = state.chat?.proposal;
+    if (
+      !proposal ||
+      proposal.state !== 'open' ||
+      proposal.finding?.key !== 'chat.finding.already_queued'
+    ) {
+      return;
+    }
+    void resolveQueuedClearance(proposal.turn_id);
   }
 
   return {
@@ -819,6 +901,7 @@ export function createChatStore(
       initialTurnTarget = options?.turnId ?? null;
       settled = false;
       bufferedEvents = [];
+      acceptedBaseVersion = null;
       olderReqSeq += 1;
       const seq = ++readSeq;
       const baseline = streamSeq;
@@ -1029,11 +1112,13 @@ export function createChatStore(
         const finding = refusedFinding(error);
         const proposal = state.chat?.proposal;
         if (finding && proposal) {
-          if (finding.key === 'chat.finding.changed_since' && target.kind === 'plan') {
-            const version = await readPlanVersion(target.id);
+          if (finding.key === 'chat.finding.changed_since') {
+            const version = await readPlanVersion(findingPlanId());
             if (version !== null) {
               finding.args = { ...finding.args, version };
             }
+          } else if (finding.key === 'chat.finding.already_queued') {
+            acceptedBaseVersion = await readPlanVersion(findingPlanId());
           }
           patch({
             chat: { ...state.chat!, proposal: { ...proposal, finding } },

@@ -408,7 +408,32 @@ describe('Chat', () => {
     expect(live.textContent).toBe('');
   });
 
-  it('announces a new proposal once and stays silent on the one the first snapshot carries', async () => {
+  it('stays silent on the proposal the first snapshot already carries', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        turns: [oneTurn()],
+        proposal: {
+          turn_id: 't-seeded',
+          reply_turn_id: 't-0',
+          kind: 'revision',
+          summary: 'Seeded',
+          applies: null,
+          before: null,
+          after: null,
+          state: 'open',
+          finding: null,
+        },
+      }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+    const live = await screen.findByTestId('chat-announcement');
+    await vi.waitFor(() => expect(screen.getByTestId('chat-pinned-proposal')).toBeInTheDocument());
+    expect(live.textContent).toBe('');
+  });
+
+  it('announces the first proposal that arrives after an empty snapshot', async () => {
     let onEvent: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
       onEvent = callback;
@@ -445,7 +470,6 @@ describe('Chat', () => {
     });
 
     await vi.waitFor(() => expect(live.textContent).toBe('Proposal: Change to the plan'));
-    expect(live.textContent).not.toContain('Seeded');
   });
 
   it('pins the open proposal above the composer and shows it on request', async () => {
@@ -530,6 +554,37 @@ describe('Chat', () => {
     await vi.waitFor(() =>
       expect(screen.getByTestId('chat-ended-notice')).toHaveTextContent(expected),
     );
+  });
+
+  it('names an answered decision without an absent device, never an empty parenthesis', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        id: 'chat-101',
+        subject: { kind: 'decision', id: 'Q-007' },
+        turns: [oneTurn()],
+      }),
+    );
+
+    render(Chat, { props: { subject: { kind: 'decision', id: 'Q-007' }, scope: 'decision' } });
+    await screen.findByText('Q-007');
+
+    onEvent?.('chat.ended', {
+      chat_id: 'chat-101',
+      ended_by: 'answered_elsewhere',
+      channel: 'web',
+    });
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('chat-ended-notice')).toHaveTextContent(
+        'Q-007 was answered in the web app; the chat has ended.',
+      ),
+    );
+    expect(screen.getByTestId('chat-ended-notice')).not.toHaveTextContent('(—)');
   });
 
   it('keeps the chat open with the follow-up line once ended work starts a plan', async () => {

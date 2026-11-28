@@ -160,7 +160,7 @@ export function hrefForTurnRef(
 ): string {
   const target = ref.subject ?? fallbackSubject;
   const id = ref.id ?? '';
-  const href = hrefForRefKind(ref.kind, id, target, fallbackSubject);
+  const href = hrefForRefKind(ref.kind, id, target);
   const oneColumn = options.oneColumn ?? oneColumnWindow();
   const anotherSubject =
     ref.subject && fallbackSubject ? !sameSubject(ref.subject, fallbackSubject) : false;
@@ -182,14 +182,12 @@ function sameSubject(left: ChatSubject, right: ChatSubject): boolean {
  * @param kind the reference's kind
  * @param id the target's id, where it has one
  * @param target the subject the reference names, else the chat's own
- * @param fallbackSubject the chat's subject
  * @returns the app-internal href for that kind
  */
 function hrefForRefKind(
   kind: TurnRef['kind'],
   id: string,
   target: ChatSubject | null | undefined,
-  fallbackSubject: ChatSubject | null | undefined,
 ): string {
   switch (kind) {
     case 'plan':

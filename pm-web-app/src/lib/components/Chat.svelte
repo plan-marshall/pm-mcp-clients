@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
+  import { readPlanVersion } from '../chat/client';
   import { createChatStore, type ChatStore, type ChatStoreState } from '../chat/store';
   import type { ChatScopeKind, ChatSubject, ChatTarget, MessageText, TurnRef } from '../chat/types';
   import { formatTime } from '../display/format';
@@ -144,7 +145,10 @@
   );
 
   let openProposal = $derived(
-    chatState.chat?.proposal?.state === 'open' ? chatState.chat.proposal : null,
+    chatState.chat?.proposal &&
+      (chatState.chat.proposal.state === 'open' || chatState.chat.proposal.state === 'refused')
+      ? chatState.chat.proposal
+      : null,
   );
 
   let pinnedLabel = $derived(
@@ -154,6 +158,26 @@
         })
       : '',
   );
+
+  /** The plan's version after the applied proposal, read once, so its line can name it. */
+  let appliedVersion = $state<number | null>(null);
+
+  $effect(() => {
+    const proposal = chatState.chat?.proposal;
+    if (!proposal || proposal.state !== 'applied' || proposal.kind === 'follow_up') {
+      appliedVersion = null;
+      return;
+    }
+    if (appliedVersion !== null || subject.kind !== 'plan') {
+      return;
+    }
+    const planId = subject.id;
+    void readPlanVersion(planId).then((version) => {
+      if (version !== null) {
+        appliedVersion = version;
+      }
+    });
+  });
 
   /**
    * @param channel a channel the end of the chat names
@@ -343,7 +367,10 @@
   }
 
   function requestNewChat(): void {
-    if (chatState.chat?.proposal?.state === 'open') {
+    if (
+      chatState.chat?.proposal?.state === 'open' ||
+      chatState.chat?.proposal?.state === 'refused'
+    ) {
       confirmNewOpen = true;
       return;
     }
@@ -495,6 +522,7 @@
         focusTurnId={turnId ?? scrollTarget}
         proposal={chatState.chat?.proposal ?? null}
         proposalBusy={chatState.proposalBusy}
+        proposalVersion={appliedVersion}
         {endedNotice}
         onloadolder={() => activeStore.loadOlder()}
         onretry={(clientTurnId) => activeStore.retryTurn(clientTurnId)}

@@ -14,6 +14,8 @@
     subjectLabel?: string;
     /** The plan the revision belongs to; the chat's own subject where it names none. */
     plan?: string;
+    /** The plan's version after an applied revision, where the chat read it. */
+    appliedVersion?: number | null;
     busy?: boolean;
     onaccept?: (turnId: string) => void;
     onreject?: (turnId: string) => void;
@@ -24,6 +26,7 @@
     subject = null,
     subjectLabel = '',
     plan,
+    appliedVersion = null,
     busy = false,
     onaccept,
     onreject,
@@ -128,8 +131,9 @@
       case 'applied':
         if (proposal.kind === 'follow_up') return followUpOpened;
         return $t('control.chat.applied', {
-          version: 'none',
+          version: appliedVersion ?? 'none',
           subject: subjectLabel || planId,
+          plan: planId,
         });
       default:
         return null;
