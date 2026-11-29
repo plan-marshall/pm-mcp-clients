@@ -49,8 +49,8 @@ The relay sends the following HTTP headers on every request it forwards. The run
 |`PM-MCP-Job-Token`
 |The worker's job token (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#job-token[Local Trust: Job Token]).
 
-|`Mcp-Method`, `Mcp-Name`
-|The JSON-RPC method of the message and, for a call by name (`tools/call`), the tool name, derived by the relay from each message, because the runtime's transport refuses a `2026-07-28` request without them and a sessionless harness does not send them. The runtime's response filter for `initialize` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#runtime-protocol-forms[Runtime & Interaction Model Specification, Harness Protocol Forms at the Runtime]) takes the method from `Mcp-Method` and, for a request that arrives without the header, from the JSON-RPC body, so no `initialize` passes it unseen.
+|`Mcp-Method`, `Mcp-Name`, `MCP-Protocol-Version`
+|The JSON-RPC method of the message, for a call by name (`tools/call`) the tool name, and, on every message but `initialize`, the harness's protocol version, derived by the relay from each message, because the runtime's transport refuses a `2026-07-28` request without them and a sessionless harness does not send them. The runtime's response filter for `initialize` (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#runtime-protocol-forms[Runtime & Interaction Model Specification, Harness Protocol Forms at the Runtime]) takes the method from `Mcp-Method` and, for a request that arrives without the header, from the JSON-RPC body, so no `initialize` passes it unseen.
 
 |`PM-MCP-Relay-Version`
 |The relay binary's version (for mismatch detection, link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/runtime-lifecycle/01-startup-recovery-drain.adoc#runtime-lifecycle-operations[The Runtime's Lifecycle], Versions apart).

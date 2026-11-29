@@ -161,6 +161,10 @@ final class Relay {
         if ("tools/call".equals(method)) {
             putSafe(headers, "Mcp-Name", JsonTree.string(params, "name"));
         }
+        // The transport refuses a sessionless request without it; initialize negotiates the version instead
+        if (!"initialize".equals(method)) {
+            putSafe(headers, "MCP-Protocol-Version", snapshot.protocolVersion());
+        }
         headers.put("PM-MCP-Relay-Version", PmVersion.current());
         putSafe(headers, "PM-MCP-Protocol-Version", snapshot.protocolVersion());
         putSafe(headers, "PM-MCP-Client-Info", snapshot.clientInfo());
