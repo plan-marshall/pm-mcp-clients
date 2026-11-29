@@ -329,6 +329,10 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Decisions
 
+- 2026-11-29 (operator: "adapt all following plans that handle ui (svelt) to allways load that skills as well"): **STANDING RULE: EVERY PLAN THAT CHANGES SVELTE LOADS `svelte-core-bestpractices`.**
+  - Written as a Standing Constraint of the spec, not on the `Skills:` lines. The lane probes a `Skills:` entry as `bundle:skill` in its own install (`spec_skills.skill_probe_paths`); the skill is a global one without a bundle (`~/.agents/skills/`, linked from `~/.claude/skills/`), so a `Skills:` entry would stop the run with `named_skill_not_found`.
+  - Added to the open Svelte specs PLAN-72, 73, 85, 137 (parked or staged), 190, 192, 193. Not to PLAN-29 and PLAN-41 (verification, no `.svelte` in their surface). Not to the running PLAN-179 and PLAN-200 (no spec edit of a running plan). Every new web spec carries the same line. `spec-skills` PLAN-190: `emit_allowed: true`.
+  - Held for the operator: `frontend-design:frontend-design` (a Claude Code plugin only, absent from the opencode skill root the runbook lane runs on) and Modern Web Guidance (`pm-web-app/doc/developer/modern-web-guidance.adoc`, analysis `plan-marshall-documentation/doc/articles/modern-web-guidance.adoc`: not installed on this machine; the skill runs `npx -y modern-web-guidance@latest` on every call with telemetry on by default; the document calls it a local tool of the operator, no skill of PM-MCP, and `legacy-scan` never in passing).
 - 2026-11-29 (operator: "verify and drain"): **PLAN-136 SHIPPED (#618 `88c8595b`), TWO LAYER-3 MAJORS; PLAN-179 RE-GROUNDED AND LAUNCHED INTO THE FREE SLOT; PLAN-190 RE-GROUNDED.**
   - **PLAN-136:** `landings/PLAN-136.md`.
     - Three layers by a read-only sub-agent: every deliverable is met with a residual, and D3's task-href fix is not done.
