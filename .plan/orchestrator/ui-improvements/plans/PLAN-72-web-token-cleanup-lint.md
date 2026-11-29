@@ -146,6 +146,15 @@ From the UI audit `ui-audit-2026-11-29-001` (epic.md, Decisions 2026-11-29 "UI A
   - UA-090 (font weight 700 off the scale, 44 places) joins the rule set only if the run finds it cheap. Otherwise it is named in the landing report as left.
 - **Order:** unchanged (parked behind its own gates). The UI audit plans PLAN-205 (focus ring) and PLAN-206 (onboarding) also touch style blocks. Whichever merges second merges `main`.
 
+## Amendment 2026-11-29 (handle-open, on the operator's decisions D-57 and question 25)
+
+Written while the plan is parked; re-read at its unpark (verify-first).
+
+- **D2 + the vocabulary lint's leftovers (PLAN-151 L3-4; D-57).** The lint of PLAN-170 (`pm-web-app/scripts/vocabulary-lint.mjs`) does not detect `<svelte:element>`, `outline: 0px` or an inline `style`. Add the three, accepting that the baseline count changes once (the ratchet records the new count in the same pull request). Done when: one fixture per gap is a finding, and fails on a revert (evidence order: `test-first`).
+- **Last: the lint fails the build (`--error`).** Only once `scripts/vocabulary-baseline.json` holds zero findings. If it does not reach zero in this plan, name the count left in the landing report and do not flip.
+- **The PLAN-70 scanner minors (question 25; `landings/PLAN-70.md` L3-1..L3-3):** the Svelte class scanner's false negatives (`class={expr}`, a quote inside a class, `data-class=` matching, `src/routes` and `base.css` not scanned, logical border sides); a fourth CSS rule reader in `tokens.test.ts:993-1017` that duplicates `templateStyle.ts`; `theme.test.ts:227-231` re-reading `tokens.css` per theme and duplicating the `TEXT_PAIRS` brand pair. Reuse one reader. Done when: each false negative has a fixture that fails on a revert (evidence order: `test-first`).
+- `--color-border-strong`'s look (PLAN-70 L3-7) is NOT here: it goes to the separate design session.
+
 ## Hand-Off Command
 
 Lane: `runbook` (run with opencode).

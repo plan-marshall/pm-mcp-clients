@@ -121,6 +121,7 @@ This plan fixes these and nothing else. The chat reply poll of UA-047 stays with
   - `PM_MOCK_WEB_PORT=22030 PM_WEB_PORT=22031 ./mvnw -pl pm-web-e2e verify -Pe2e -am`;
   - the full `./mvnw verify`;
   - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
+  - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
   - If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
 - **Ports of this plan:** mock web port `22030`, app port `22031` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
@@ -191,6 +192,18 @@ This plan fixes these and nothing else. The chat reply poll of UA-047 stays with
   - Both are below the five-file block of the overlap rule. Whichever merges second merges `main`.
 - Overlaps with staged plans: `PLAN-204` shares `runtime.ts` and `runtime.test.ts` (2). No overlap with `PLAN-202` (chat store) or `PLAN-192`.
 - The chat part of UA-047 is N10 (after PLAN-202), not this plan.
+
+## Amendment 2026-11-29 (handle-open, on the operator's decisions)
+
+Written before the emit, against `origin/main` `5b56c508`. Re-read each line it cites at the plan's start (verify-first): an item already fixed on `main` is dropped and named in the landing report, never re-done.
+
+- **D0 (new, before deliverable 1).**
+  - (a) **The event names of `handleRuntimeEvent` are one checked set** (watch W-12): the names `stores/runtime.ts` matches (`handleRuntimeEvent`, `:1557`, and its helpers) move into one exported set, and `runtime.test.ts` checks every member against `pm-api`'s `EventName.java` the way `stores/refreshEvents.test.ts` and `components/intentEvents.test.ts:22-40` do. Done when: a name outside `EventName` fails that test (evidence order: `test-first`).
+  - (b) **The PLAN-49 residue in the attention store** (`landings/PLAN-49.md`, by the fold rule of 2026-11-18): an item this client answered leaves with "resolved in another client" because `identityOf` keys on `since` too (`attention.ts:416-453`); `resetAttention` is never called on a revoke; later pages are appended without de-duplication (`attention.ts:374`). Its L3-3 (no catch-up read after a reconnect) is already deliverable 1. Done when: one test per fixed item fails on a revert (evidence order: `test-first`).
+  - (c) **A reload keeps a project's onboarding run** (PLAN-182 L3-7): `openProjectOnboarding(null, projectId)` writes `/projects/onboarding/{projectId}`, but `routeParamsOf` reads only `selectedOnboardingId` (`runtime.ts:1708-1710`), so the layout rewrites the address and a reload loses the run. Done when: `runtime.test.ts` shows the address survives the layout's `syncPath` for that call (evidence order: `test-first`).
+  - Persona: plan-marshall:persona-implementer
+  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+  - Surface: `pm-web-app/src/lib/stores/attention.ts`, `attention.test.ts`, `runtime.ts` and `runtime.test.ts` are already in the Expected Surface or added now.
 
 ## Hand-Off Command
 
