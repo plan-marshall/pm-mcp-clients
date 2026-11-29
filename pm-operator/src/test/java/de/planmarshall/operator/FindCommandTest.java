@@ -555,7 +555,7 @@ class FindCommandTest {
 
         private static final String KIND_PREFIX = "common.kind.";
 
-        private static final String KIND_AREA = "common";
+        private static final String SHARED_AREA = "overview";
 
         private static final String GERMAN_DECISION = "Entscheidung";
 
@@ -636,6 +636,7 @@ class FindCommandTest {
             arguments.put("text", "relay");
             arguments.put("count", 2);
             arguments.put("command", "plan fix-relay");
+            arguments.put("outcome", "merged");
             return arguments;
         }
 
@@ -646,10 +647,15 @@ class FindCommandTest {
                     keys.add(key);
                 }
             }
-            for (var key : MessageCatalogue.getMessages(locale, KIND_AREA).keySet()) {
-                if (key.startsWith(KIND_PREFIX)) {
+            // The rows the command reuses from the shared area, and one word per kind it prints: the
+            // expected kind keys are derived from the declaration they mirror, never copied.
+            for (var key : MessageCatalogue.getMessages(locale, SHARED_AREA).keySet()) {
+                if (key.startsWith("overview.find.") || "overview.ended.outcome".equals(key)) {
                     keys.add(key);
                 }
+            }
+            for (var kind : FindKind.values()) {
+                keys.add(KIND_PREFIX + kind.value());
             }
             return keys;
         }
@@ -801,7 +807,12 @@ class FindCommandTest {
             try (var runtime = runningWork()) {
                 var output = console(Map.of(MachinePaths.ENV_BASE, runtime.base().toString()), "/\n\u001b");
 
-                assertFalse(output.contains(FIELD_PROMPT + "\n\n"), output);
+                assertAll(
+                                    // The positive control: the field was drawn, so the claim below is
+                                    // about a prompt that exists and not about a text the run never wrote.
+                                    () -> assertTrue(output.contains(FIELD_PROMPT), output),
+                                    () -> assertFalse(output.contains(FIELD_PROMPT + "\n\n"), output)
+                );
             }
         }
 

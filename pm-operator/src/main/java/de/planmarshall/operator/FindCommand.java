@@ -54,8 +54,8 @@ import picocli.CommandLine.Spec;
  *
  * <p>The verb is a read: it opens no act, so it runs without the operator checks. In a terminal the
  * matches are a choice, and selecting one opens it where it belongs — the plan view, the epic view,
- * the decision, or the report; a project match lists its project in the explorer, filtered to it,
- * because no verb opens one project. {@code --print} prints and exits.
+ * the decision, or the report; a project match lists its project, filtered, because no verb opens
+ * one project, and the explorer is that project's one view. {@code --print} prints and exits.
  */
 @Command(name = "find", description = "Goes to work by name: part of an id or a title, or a pull request number.")
 @OperatorVerb
