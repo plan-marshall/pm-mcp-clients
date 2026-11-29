@@ -2310,6 +2310,9 @@ class WorkChatDialogueTest {
         private OperatorContext fixedContext(VirtualScreenTerminal term) {
             var env = new HashMap<>(fixture.environment());
             env.put("LANG", "en_US.UTF-8");
+            // The idle notice is printed above the prompt through the reader, which needs terminal
+            // cursor control; the CI environment is cleared and carries no TERM.
+            env.put("TERM", "xterm-256color");
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
                                 Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
@@ -2706,6 +2709,9 @@ class WorkChatDialogueTest {
         private OperatorContext fixedContext(VirtualScreenTerminal term) {
             var env = new HashMap<>(fixture.environment());
             env.put("LANG", "en_US.UTF-8");
+            // The idle notice is printed above the prompt through the reader, which needs terminal
+            // cursor control; the CI environment is cleared and carries no TERM.
+            env.put("TERM", "xterm-256color");
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
                                 Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
