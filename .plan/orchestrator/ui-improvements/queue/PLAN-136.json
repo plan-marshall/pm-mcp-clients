@@ -2,10 +2,10 @@
   "id": "PLAN-136",
   "slug": "web-chat-proposals-and-status",
   "workstream": "WS-07",
-  "status": "launched",
+  "status": "shipped",
   "lane": "runbook",
-  "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "plan_marshall_plan_id": "rb-136-web-chat-proposals-and-status",
+  "pr": "618",
+  "landing": "landings/PLAN-136.md",
   "seq": 136
 }

@@ -43,11 +43,11 @@ Run the cross-cutting checks of the web texts plans against the merged code and 
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cross-cutting/verification.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/claude_review/cross-cutting/verification.adoc CC-V-01 :12 to CC-V-05 :35 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/verification.adoc CC-V-01 :12 to CC-V-05 :35; no commit since 3dea04b2 (33aed802)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; PLAN-76 shipped (ports 20290/20291 hold) (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; every dependency landed except PLAN-85 (staged) and PLAN-62 (running) (33aed802)
 - HYPOTHESIS: the text guard declares a view list that can be extended without changing the guard's rules — confirm/refute at `pm-web-e2e/tests/text-guard.spec.js` § `declared views` (verify-at-outline)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: the view list is DECLARED_VIEWS at pm-web-e2e/tests/theme-readability.spec.js:31, guarded at :1241-1254 (moved from text-guard.spec.js) (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: DECLARED_VIEWS theme-readability.spec.js:31 (23 views); inventory guard :1241-1254, journey/baseline guard :1066-1078; file unchanged (33aed802)
 
 ## Expected Surface
 
@@ -84,6 +84,20 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - CC-V-01: the check's "How" uses `-Pintegration-tests`, which does not start Playwright: run `./mvnw verify -Pe2e -pl pm-web-e2e -am` and record the How as stale.
 - CC-V-04 (and PLAN-41 VD-V-03): delete the placement caveat; `README.adoc:426,487` name the rail foot and "This browser": check both places.
 - CC-V-02/V-03: enum coverage moves when `OffTrackSignal`, `EpicWaitReason` and the phase set change (`doc-review-2026-11-24-001` § 1, § 2): emit after those packages, or record the enum findings as transient.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:** it waits on PLAN-85 (staged) and PLAN-62 (running). Every other dependency has landed.
+- `CC-V-01`: the How still says `-Pintegration-tests` (`cross-cutting/verification.adoc:16`). Run with `-Pe2e`.
+  - The e2e suite is red on `main` at `designer.spec.js:264/272` and `chrome.spec.js:31`, with no owner. Record those as findings.
+- `CC-V-02`/`CC-V-03`: the expected words are the catalogue packs' (ADR 002).
+  - Where `needs-and-find.adoc:107+` still restates rows, the pack wins.
+  - `overview.needs.integrity_hold` is in "Texts to add" (`plan-overview.adoc:183`). Record it as not built, not as `fail`.
+- `CC-V-04` names the rail foot, the More sheet and "This browser" (`web-app/README.adoc:426`), and `?tab=browser` (`:487`). That part is `not verified` until PLAN-85 lands.
+- **D2:** `verify-web-onboarding.adoc` is the template. Replacing `doc-review` by the AsciiDoc validators needs the operator's word again (the PLAN-71 precedent).
+- **Duplication:** `CC-V-04` checks the same reload as PLAN-41 `VD-V-03`. It is one check, recorded once and cited by the other.
 
 ## Hand-Off Command
 

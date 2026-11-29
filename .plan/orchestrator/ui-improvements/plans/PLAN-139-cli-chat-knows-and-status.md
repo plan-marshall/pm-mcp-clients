@@ -147,6 +147,17 @@ Specification: `doc/design/terminal-client/28-chat.adoc` (the whole part); `doc/
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java` — present at HEAD aa0ca871 (re-grounding 2026-11-27, declared surface understated)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/planview/PlanViewLevelTest.java` — present at HEAD aa0ca871 (re-grounding 2026-11-27, declared surface understated)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/overview/ProjectWorkLevelTest.java` — present at HEAD aa0ca871 (re-grounding 2026-11-27, declared surface understated)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java` — present at 36764765 (re-grounding 2026-11-28, created by PLAN-138)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/ChatDialogueIT.java` — present at 36764765 (re-grounding 2026-11-28; only if its scenarios are reused)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/VirtualScreenTerminal.java` — present at 36764765 (re-grounding 2026-11-28; read only, use `rawOutput()`)
+- OBSERVED: `doc/design/terminal-client/28-chat.adoc` — present at 36764765 (re-grounding 2026-11-28, declared surface understated)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java` — present at 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-operator/src/test/resources/screen-captures/PLAN-138.txt` — present at 33aed802 (amendment 2026-11-28)
+- OBSERVED: `doc/design/terminal-client/27-tui-testing.adoc` — present at 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/ChatScripts.java` — present at 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WorkActionDialogue.java` — present at 601072bd (continuation 2026-11-29: `o` from a view-opened chat)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/OperatorActions.java` — present at 601072bd (continuation 2026-11-29)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java` — present at 601072bd (continuation 2026-11-29)
 
 ## Dependencies and Sequencing
 
@@ -229,6 +240,176 @@ Re-grounded read-only by a sub-agent at `aa0ca871`, after #589 (PLAN-194), #591 
   - Added: `actions/WorkActionsClient.java`, `WorkChatDialogueTest.java`, `planview/PlanViewLevelTest.java`, `overview/ProjectWorkLevelTest.java`.
   - Only if used: `PmConsole.java` and the two scenarios.
   - Likely untouched: `plan_view.*.properties`, `22-texts-actions.adoc`.
+
+## Re-Grounding 2026-11-28 (at `36764765`)
+
+Re-read by a read-only sub-agent after #612 (PLAN-138) and #611 (PLAN-198, ADR 002). Emitted on the operator's word of 2026-11-28 ("analyze, land and emit"). **This section binds over the body and every earlier section where they differ.**
+
+- **Gate open:**
+  - PLAN-138 landed (#612, `36764765`). PLAN-134 (#428) and PLAN-194 (#589) are met.
+  - The `aa0ca871` gate bullet is stale. `ActionSupport.chat` (`:382-387`) only runs `WorkChatDialogue.run`. An empty first line, `q`/`v` and `Ctrl+D` leave (`WorkChatDialogue.java:303-310`, `chat.left` `:151-155`).
+  - No code file is shared with PLAN-62, 200 or 136 (all running).
+- **Claim 1 contradicted:** the dialogue follows the subject's stream.
+  - `ChatStreamFollower` is opened before `openChat` (`WorkChatDialogue.java:200-201`).
+  - It routes only `chat.turn.{started,progress,delta,completed}` and `chat.ended` (`ChatStreamFollower.java:57-63`), and only while a reply is followed (`followReply` `:149-175`).
+  - Events at the idle `you ›` prompt are queued and dropped by `drainQueuedEvents` (`:139-147`, called at `WorkChatDialogue.java:259-260`).
+  - D3 extends this class; do not add a second reader.
+- **D1:**
+  - Prefill is settled. `StartPrompt.askInline(…, prefill)` (`:221-228`) calls `readLine("", null, (Character) null, prefill)` (`:272`). PLAN-138's held line uses it (`WorkChatDialogue.java:230-231,240`); the starter reuses it.
+  - Reserved words: `read` still trims (`StartPrompt.java:274`), and `isNewCommand` trims and uses `equalsIgnoreCase` (`WorkChatDialogue.java:307-311,331-334`). "Compared as typed" and "a leading space sends it" need an untrimmed first line. Change `q` and `new` along with `older`, `changes` and `o`.
+  - Knows line: `showHead` (`:666-682`) prints none, and `context` is read only for the version (`:591-597`). Reprint it from `ChatTurnStartedEvent.context` (`:52`) in `ChatStreamFollower.onStarted` (`:283-304`).
+  - `older`: `ChatRoutes.page` (`:152`) plus a new `WorkActionsClient` call.
+  - Phases: still six `phase.name.*` (`common.en.properties:421-426`).
+- **D2:** `o` leaves through `StartPrompt.StartLeftException`, which prints `chat.left` (`WorkChatDialogue.java:151-155`). Add `o` and `o <id>` to the reserved first lines beside `q` and `new`.
+- **D3:**
+  - Notices at the idle prompt need `printAbove` while `askInline` reads. Its prompt is printed to `out`, not passed to `readLine` (`StartPrompt.java:221-228`). Pass it, or the redraw loses `you ›`.
+  - Hold notices while `followReply` prints (`ReplyRenderState` `:511-624`).
+  - **Ended (folds PLAN-138 L3-5):** today a `chat.ended` during a reply ends the dialogue silently with exit 0 (`ChatStreamFollower.java:359-370` → `WorkChatDialogue.java:247-249`). Replace this with the cause notice (the keys of the `aa0ca871` D3) and a return to the prompt, with a test that fails on a revert.
+- **D4 corrected:**
+  - No `pm-operator` code reads the queued revision: `git grep -i queuedrevision pm-operator/src` is empty, and `PlanViewLevel.java:91` is the `tree` field.
+  - The wire is `ProcessTree.java:65` and `ActivePlanSummary.java:66`. The keys are `control.chat.revision_queued` and `_unscheduled` (`control.en.properties:309-310`).
+  - `planview/` and `overview/` are unchanged since `aa0ca871`. "version 8 · from the chat" stays dropped.
+- **D5:**
+  - The seven keys are still absent from `operator.*.properties`. Their design rows are at `22-texts-actions.adoc:276-296` and `:462` (`key.open`).
+  - **ADR 002** (`doc/adr/002-tests-read-no-documentation.adoc`): no test reads `28-chat.adoc` or `22-texts-actions.adoc`, and expected texts stay literal in the tests.
+  - The escape test asserts on `virtual.rawOutput()`, never on `screen()`, because `AnsiScreen` consumes every CSI.
+- **Folded from PLAN-138 (same files):**
+  - L3-1: PLAN-138's own escape test (`WorkChatDialogueTest:484,533`) moves to `rawOutput()` and gains an OSC case.
+  - L3-5: folded into D3 above.
+  - L3-4 is optional: reprint nothing twice after a dropped stream (`WorkChatDialogue.java:268-270,684-694`).
+- **Split:** the reason for the proposed D4 split, running while PLAN-138 was unlanded, is gone. The spec has 5 deliverables, within the limit, so it is emitted unsplit.
+
+## Amendment 2026-11-28 (the stopped PLAN-138 run's ideas)
+
+Folded on the operator's word of 2026-11-28 ("1: yes"). The source is the stopped duplicate `/plan-marshall` run of PLAN-138 (`landings/PLAN-138.md` § The duplicate run).
+- It may be read for reference, never merged. It is the git bundle `/Users/oliver/git/pm-mcp-clients/.plan/temp/plan-138-dup/branch.bundle`, branch `feature/plan-138-cli-chat-dialogue`, based on `6932a4dd`.
+- Implement against `main`'s classes. B's code predates #612 and does not fit them.
+- **This section binds over the body and every earlier section where they differ.**
+- The plan keeps 5 deliverables.
+
+**D3 gains two items. Both are layer-3 findings of the PLAN-138 landing.**
+- **The no-proposal notice is phase-aware (PLAN-138 L3-6).**
+  - Today `reportNoProposalOnce` (`WorkChatDialogue.java:396-403`) prints `operator.actions.chat.no_proposal` whenever the chat holds no proposal, whatever the phase. In `execute` and `finalize`, and in ended or epic chats, that text is wrong.
+  - Say it once, and only on a plan chat whose phase (`chat.knows.phase`, the knows line of D1) comes before the revision window, that is outside `execute` and `finalize`. Elsewhere print nothing.
+  - B did this at its `WorkChatDialogue.java:693-718`. If `28-chat.adoc` names the phase rule differently, the design wins. Say so in the PR.
+- **Every line typed while the role writes is kept (PLAN-138 L3-9).**
+  - Today only the first non-blank line is held: `session.heldFirstLine.compareAndSet(null, line)` (`ChatStreamFollower.java:260-261`). Later lines are dropped without notice.
+  - Keep each line in typed order, and offer them after the reply as the held line is offered today (`WorkChatDialogue.java:230-231,240`).
+  - B did this at its `:337-357`.
+- **Done-when added to D3:**
+  - A `WorkChatDialogueTest` case per phase asserts the notice in a phase before the window, and its absence in `execute`, `finalize`, an ended chat and an epic chat.
+  - A case types three lines during a reply and asserts all three are offered, in order.
+  - Each fails on a revert (evidence order: `test-first`).
+
+**D5 gains realistic-timing captures.**
+- `ScreenCaptureIT` gains a `timing=realistic` column and a "keys after the broadcast" column, so a capture can show a reply while it is being written. Document both in `doc/design/terminal-client/27-tui-testing.adoc`, beside the existing columns. B's version is at its `ScreenCaptureIT` (+67 lines) and its `27-tui-testing.adoc:204-237`.
+- With these, PLAN-138's `s` prompt capture in `PLAN-138.txt` shows a reply being written and really presses `s`. PLAN-139's own captures use the columns where a notice or status line arrives during a reply.
+- **Done-when added to D5:** the `s` capture shows a reply being written and the stop after `s`, in `en` and `de` (evidence order: `none`; the captures are the evidence).
+
+**Not folded:**
+- B's escape test: D5 already moves PLAN-138's test to `rawOutput()`.
+- B's silent `chat.ended`: D3 already fixes it.
+- B's mock step identifiers in `ChatScripts.java`: optional. Take them only if a German capture would otherwise carry English, and name them in the PR.
+
+**Surface added:**
+- `pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`
+- `pm-operator/src/test/resources/screen-captures/PLAN-138.txt`
+- `doc/design/terminal-client/27-tui-testing.adoc`
+- Only if taken: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/ChatScripts.java`
+
+## Continuation 2026-11-29 (the first run stopped before the pull request)
+
+The first run (2026-11-29, harness `opencode`, model `deepseek-v4.1-flash/high`; inbox
+`rb-139-cli-chat-knows-and-status-001.md`) stopped with the self-review blockers open. It opened no pull request.
+- The branch is `feature/139-cli-chat-knows-and-status` at `88c1801e`, base `8cb7aa72`. It has 7 commits, 18 files,
+  +1989/−43.
+- A read-only sub-agent of the orchestrator verified the branch on 2026-11-29. Nothing was built.
+- **It merges cleanly with `main` at `601072bd`** (`git merge-tree` exit 0).
+- It touches no `PmConsole.java` (PLAN-201) and no `pm-web-app` file (PLAN-136, 200).
+
+**Where to start.**
+- Check out the existing branch and keep its commits.
+- Merge `origin/main` (no force-push).
+- Close every item below before the pull request. Each of them binds as a Done-when of the deliverable it names.
+- Commit `46422fb4` is labelled "style", but it removed a test and an assertion. Name it in the PR body as a defect of
+  the first run, and restore what it removed.
+
+**Done on the branch (keep):**
+- D1:
+  - the knows line at open and its reprint (`WorkChatDialogue.java:1097-1138`);
+  - the starters printed (`:494-518`);
+  - `older`/`älter` with `WorkActionsClient.chatPage` (`:530-540`);
+  - the untrimmed first line (`StartPrompt.java:240-324`).
+- D2: the status lines for decision, hold, act and queued revision with `o) open it` (`:1155-1262`), and
+  `ActionSupport.openTarget` (`:397-425`).
+- D3:
+  - notices kept out of a reply (`ChatStreamFollower.java:463-471`);
+  - the fold above 3 lines and `changes`;
+  - the ended cause (`:655-669`);
+  - the phase-aware no-proposal rule (`:768-784`);
+  - the held lines (`:638-644`).
+- D4: `ChatRevisionText` (en/de, open, paused, origin), the plan-view row and the overview detail.
+- D5: the design keys in en and de, and `ChatKnowsIT` for the knows line, the starters and `older`.
+
+**Open: the defects on the branch.**
+1. **MAJOR.** `ActionSupport.runInProcess` builds `new CommandLine(new PlanCommand(context))` without the `PmOperator`
+   factory (`ActionSupport.java:421`). The subcommands have no no-arg constructor, so `o` on a queued revision, a plan
+   act or an epic act very likely throws `InitializationException`.
+   - Fix it.
+   - Add a test that drives `o` through the real hand-off for every kind (D2).
+2. **MAJOR.** `o` with no status line prints `nothing_to_open` and then still leaves the chat (`:443-446`).
+   `openWithoutStatusLine` must assert that the chat stays open.
+3. **MAJOR.** `OPEN_ID` matches any line that starts with `"o "` (`:468`), so a message like "o well, …" is swallowed
+   and the chat is left. Accept only a single id token, from the status targets.
+4. `o` is lost for a chat opened from a view: `WorkActionDialogue.java:343`, `ReviewDialogue.java:108` and
+   `OperatorActions.java:102` call `run()`, which drops `openRequest`.
+5. `startersActive` is never cleared (`:106`, `:497`). After the first turn a typed number is a message.
+6. **The starter pre-fill works in JLine 4.5.0.** `readLine(prompt, mask, buffer)` writes the buffer before the first
+   redraw, and accept-line returns it; main's `heldLineOfferedAsNextFirstLine` proves the path. The failing assertion
+   lacked the empty line that sends:
+   - use input `"1\n\n\n"`;
+   - restore the send assertion;
+   - drop `edited.isBlank() ? starter : edited` (`:400`);
+   - pass the rendered `you ›` as the `readLine` prompt instead of `out.print` (`StartPrompt.java:255-256`), so a
+     redraw keeps the prompt.
+7. The output is unsanitised:
+   - knows item arguments (`:1116`);
+   - revision `applies` arguments such as `task_id` (`ChatRevisionText.java:37`, `WorkChatDialogue.java:929`);
+   - `channel` and `device` (`:661-662`);
+   - the role name in the head (`:1079`).
+   Sanitise each one, and test each one with an ESC/CSI/OSC sequence on `rawOutput()`. This also closes the
+   folded PLAN-138 L3-1.
+8. `noticePrinter` is never called, so `onNotice`/`earlyNotices` are dead and an idle notice waits for the next line.
+   Wire it so a notice prints above the prompt while the operator sits at it (`printAbove`). `following` is written
+   but never read.
+9. `ChatDialogueIT:75-83`: restore the four ordered anchors after "replan answers". They are now presence-only.
+10. Test gaps:
+    - D1: `changes` not being a message.
+    - D2: no act of the target offered, `o <id>`, an epic act, no command argument beyond the reference.
+    - D3: the mock in `ordered` timing instead of `FakeRuntimeServer`, a real `TERM=dumb` form, `ended_elsewhere`
+      (device and channel), the decision causes, the held-lines test (restored).
+    - D4: the origin and paused cases on the view and the row, and the removal on refusal and on lapse.
+11. D4: `control.chat.revision_queued_unscheduled` is unused. Every `applies` key other than `on_start` is formatted
+    as `after_task`, and its `task_id` is missing.
+12. D5:
+    - the 14 terminal keys (`status.*`, `act.*`, `label`) belong in `22-texts-actions.adoc`;
+    - `ChatKnowsIT` must also cover the status line with `o`, the fold and `changes`;
+    - `screen-captures/PLAN-139.txt`;
+    - the `ScreenCaptureIT` `timing=realistic` and "keys after the broadcast" columns, with `27-tui-testing.adoc`.
+13. Minors:
+    - `chat.left` prints twice after a successful `o` (`:1146`, `runDetailed:223`);
+    - a decision's status is always "open" (`status.answered` unused);
+    - an act's status line uses the hold mark and offers no `o`;
+    - `ANSWERED_ELSEWHERE` must use `decision.chat.closed_elsewhere`;
+    - `ENTRY_CLOSED`'s outcome is hard-coded `"other"`;
+    - the knows reprint compares `as_of`;
+    - `changes` with no notices prints nothing;
+    - a folded notice skips its status lines;
+    - `knowsSignature` is dead;
+    - `starterPrefill` trims;
+    - verify that the plan view binds the key `ChatRevisionText` advertises.
+
+`MessageCatalogueTest` and `PmOperatorTest` hold pre-commit rewrites only. They may stay; name them in the PR.
 
 ## Hand-Off Command
 

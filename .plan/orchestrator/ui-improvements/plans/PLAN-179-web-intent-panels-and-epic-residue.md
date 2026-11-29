@@ -123,10 +123,7 @@ The documents are the specification; read them first: `doc/design/web-app/epic-v
 - OBSERVED: `pm-web-app/src/lib/components/intentEvents.ts` — present at HEAD 3ae8a305
 - OBSERVED: `pm-web-app/src/lib/components/intentEvents.test.ts` — present at HEAD 3ae8a305
 - OBSERVED: `pm-web-app/src/lib/components/Tabs.svelte` — present at HEAD 3ae8a305
-- OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.svelte` — present at HEAD 3ae8a305
 - OBSERVED: `pm-web-app/src/lib/components/FindingsReviewModal.svelte` — present at HEAD 3ae8a305
-- OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte` — present at HEAD 3ae8a305
-- OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.test.ts` — present at HEAD 3ae8a305
 - OBSERVED: `pm-web-app/src/lib/api/client.ts` — present at HEAD 3ae8a305
 - OBSERVED: `pm-web-app/src/routes/dev/components/+page.svelte` — present at HEAD 3ae8a305
 - OBSERVED: `pm-web-app/src/routes/dev/components/+page.test.ts` — present at HEAD 3ae8a305
@@ -142,10 +139,15 @@ The documents are the specification; read them first: `doc/design/web-app/epic-v
 - OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/running-work.json` — present at HEAD 3ae8a305
 - OBSERVED: `doc/design/shared/intent-and-outline.adoc` — present at HEAD 3ae8a305
 - OBSERVED: `doc/design/shared/intent-and-outline-texts.adoc` — present at HEAD 3ae8a305
-- OBSERVED: `doc/design/shared/epic-view.adoc` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
-- OBSERVED: `doc/design/README.adoc` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
-- OBSERVED: `doc/design/shared/starting-work.adoc` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-web-app/src/lib/api/client.test.ts` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte` — present at HEAD 33aed802 (re-grounding 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts` — present at HEAD 33aed802 (re-grounding 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/components/FindingsReviewModal.test.ts` — present at HEAD 33aed802 (re-grounding 2026-11-28)
+- OBSERVED: `pm-web-e2e/tests/designer.spec.js` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-e2e/tests/chrome.spec.js` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-api/src/main/resources/messages/designer.en.properties` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-api/src/main/resources/messages/designer.de.properties` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/components/Tabs.test.ts` — present at fc56e494 (re-grounding 2026-11-29)
 
 ## Dependencies and Sequencing
 
@@ -166,6 +168,139 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - **D5 survives whole**; also the design line "At least one is required" (`intent-and-outline.adoc:104`), `doc/design/README.adoc:64`, `shared/starting-work.adoc`, `shared/epic-view.adoc`; decide absent vs `[]` (`IntentJson.java:317-320`).
 - **Order**: after PLAN-191, the `over_size`/`added_dependencies` removal package and PLAN-55; re-ground then.
 - Removed from the Expected Surface (void or replaced, see above): pm-web-app/src/lib/components/OverSizeChart.svelte, pm-web-app/src/lib/components/OverSizeChart.test.ts, pm-api/src/test/java/de/planmarshall/api/intent/OverSizeDistributionResourceTest.java, pm-api/src/main/java/de/planmarshall/api/intent/OverSizeDistributionResource.java.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by a read-only sub-agent after:
+- PLAN-191 (#582);
+- PLAN-55 (#576, #594);
+- PLAN-199 (#609, which removed `over_size` and `added_dependencies`);
+- ADR 002 (#611).
+
+The orchestrator re-checked the overlap. **This section binds over the body and the earlier sections where they differ.**
+
+**Gate**
+- PLAN-191, PLAN-55 and the `over_size`/`added_dependencies` removal have landed.
+- No `over_size` remains outside negative-control tests.
+- **Blocked by PLAN-136** (running): the two plans share 8 code files.
+  - `client.ts`
+  - `client.test.ts`
+  - `intentEvents.ts`
+  - `WorkControlPanel.svelte`
+  - `PlanView.svelte`
+  - `PlanView.test.ts`
+  - `routes/dev/components/+page.svelte`
+  - `+page.test.ts`
+- It shares 3 code files with PLAN-62 (running): `running-work.json`, `PlanView.svelte` and `PlanView.test.ts`.
+- It shares none with PLAN-200 or PLAN-139.
+- Emit after PLAN-136 lands, then re-check the overlap with PLAN-62.
+
+**D1**
+- Already on `main`, so dropped:
+  - the reload on an epic change, with a generation guard (`EpicView.svelte:45-61,299-336`);
+  - the invalid `datetime`: `<time>` is drawn only when `waitSince()` answers (`:1048-1055`).
+- Still open:
+  - The stale banner's retry is a plain `<button>` (`:824-834`). `loadEpic` clears `resourceErrorCode` and `errorCode` at once, with no busy state (`:307-308`).
+  - An event refresh on a failed first read blanks the `ErrorState` (`:713-722`).
+  - The compact form draws neither the banner nor the `ErrorState` (`ObjectPage.svelte:29-44`; `EpicView.svelte:822,969-979`).
+  - "Next plan" comes from a stale resource (`:433-444,758,773-776`; `WorkControlPanel.svelte:174-186`). Fix it in `EpicView`: `scopeKnown` is false while `resourceErrorCode` is set.
+  - The tabs carry no `id`, and the panels no `aria-labelledby` (`Tabs.svelte:126-135`; `EpicView.svelte:837,841,859,905,951`).
+  - Plain buttons remain at `:796,826,917,937,1011,1033`.
+  - The `FindingsReviewModal` effect replaces `selectedId` without the resets that `select()` makes (`:78-93` vs `:108-114`).
+
+**D2**
+- The panels still match on the event name only (`intentEvents.ts:38-48`; `PlanIntentPanel.svelte:82-86`, `OutlinePanel.svelte:50-54`, `EpicIntentPanel.svelte:53-57`). `subscribeEvents` already passes `data`.
+- `PlanView` reloads its Intent tab on the name only (`PlanView.svelte:706-708`). A failed read replaces the tab (`:1612-1618`). Filter on `plan_id`.
+- The epic panel:
+  - `epic.row_changed` carries `epic_id` on the runtime stream (`06-event-catalogue.adoc:69`);
+  - the two epic events travel on the epic stream only (`:96-97`).
+- The error-first branch holds (`EpicIntentPanel.svelte:112`, `PlanIntentPanel.svelte:199`, `OutlinePanel.svelte:123`).
+- No changed line has a live region, and no pack has an `invalid_response` text.
+- `BuilderCheckList.svelte:4` keeps its unused `apiClient` import.
+- PLAN-199 touched none of D2's or D5's items.
+
+**D4**
+- PLAN-55 mounts the three plan panels in the plan view's Intent tab (`PlanView.svelte:1626-1632`). So the browser check covers the plan page as well as the dev fixture.
+- `BuilderCheckList` is fed by props (`:24-29`). The unsubscribe item and the non-404 item (`client.ts:4318`) concern the other three panels.
+- The out-of-order tests:
+  - they are now `OutlinePanel.test.ts:254-275` and `PlanIntentPanel.test.ts:376-398`;
+  - the final `waitFor` of the second passes before the older read settles, so treat it as suspect.
+- `/vote/i` is at `PlanIntentPanel.test.ts:274-278`.
+- The expanded-reason test and the unsubscribe test do not exist: add them.
+- The fixture renders once per theme (`+page.svelte:328,836-850`). `intent.spec.js:73-211` works around this with `.first()`/`.nth()`.
+
+**D5**
+- Both refusals hold:
+  - `PlanIntentResource.java:454-457`, read through `IntentJson.readObjects` at `:607`, where an absent member reads as `[]`;
+  - `client.ts:2788` (`recordRequiredObjects` `:2684-2690`).
+- The tests to rewrite are `IntentContractTest.java:731-742,792` and `client.test.ts:2929`. The epic's refusal stays (`EpicIntentResource.java:150`).
+- Settled: the engine always writes `non_goals` (`IntentCodec.java:178-186`) and requires it on read (`:361-363`). So both readers **accept `[]` and refuse an absent member**.
+- The mock serves one plan intent per scenario (`running-work.json:1178`, `fully-onboarded.json:849`). Add a light-lane record: a new intent state beside `intent.ready`.
+- In the design, only `intent-and-outline.adoc:104` ("At least one is required") changes. `README.adoc:64`, `starting-work.adoc:55,57` and `epic-view.adoc:53,63` state no plan minimum.
+- The new key `intent.non_goals.none` goes into `intent.{en,de}.properties`.
+  - Per ADR 002 (`doc/adr/002-tests-read-no-documentation.adoc`), the texts design gets no key row.
+  - No test reads a `.adoc` file. `PlanIntentPanel.test.ts` states the expected text as a literal.
+- The rebuilt `intent-and-outline.adoc:104` line is the only design change.
+
+**Surface**
+- Removed:
+  - `ProjectExplorerView.svelte` and `.test.ts`;
+  - `WorkControlPanel.svelte` (the fix goes in `EpicView`);
+  - `doc/design/README.adoc`, `starting-work.adoc` and `epic-view.adoc`.
+- Added: `PlanView.svelte`, `PlanView.test.ts` and `FindingsReviewModal.test.ts`.
+- Added only if the compact fix needs a slot: `ObjectPage.svelte`.
+
+## Amendment 2026-11-28 (the e2e reds on `main`)
+
+On the operator's word of 2026-11-28 ("5 and 6: stage a plan or add to existing (preferred)"). D4 already asks for "the full `-Pe2e` run at the head is green and cited", so the two reds on `main` that CI cannot see (CI runs no Playwright) are this plan's. **This section binds over the body and the earlier sections where they differ.** The plan keeps its deliverables.
+- **`designer.spec.js:264` and `:272`** (red since PLAN-178 #557, `e22b302d`):
+  - the test expects "Then in force: the compiled default.";
+  - `designer.remove.none` (`designer.en.properties:99`) says "No copy is in force afterwards." (`landings/PLAN-70.md:65`).
+  - Settle the text against the process designer's design (`process-designer-texts.adoc` links the pack).
+  - The pack and the design win: fix the expectation, or the pack and its German twin where the design says otherwise. The expectation stays a literal (ADR 002).
+- **`chrome.spec.js:31`** (first seen at PLAN-199's head `e839142a`; `landings/PLAN-199.md:69,113`): not yet analysed.
+  - Reproduce it on `main` with the plan's ports, find the cause, fix it in the test or the app, and name the cause in the pull request.
+  - PLAN-85 (staged) also has `chrome.spec.js` in its surface. Whichever lands second rebases.
+- **Done when, added to D4:** the full `-Pe2e` run at the head passes `designer.spec.js` and `chrome.spec.js` with no retry, cited by its log (evidence order: `test-first`, the red run on `main` cited first).
+
+## Re-Grounding 2026-11-29 (at `fc56e494`)
+
+A read-only sub-agent of the orchestrator re-grounded this spec at `origin/main` `fc56e494`. Nothing was built.
+- Since `33aed802`, two code commits have landed: #610 (`14d728b3`, PLAN-62) and #618 (`88c8595b`, PLAN-136).
+- Only four files of this surface changed: `PlanView.svelte`, `PlanView.test.ts`, `client.ts` (+11) and `running-work.json`.
+- Every other surface file is byte-identical, so the verdicts of 2026-11-28 still hold. This section binds over them where it moves a line.
+
+**Gate cleared.** PLAN-136 and PLAN-62 have both landed, so the 8 shared files are no longer a block.
+
+**Deliverables.**
+- D1 holds. `EpicView.svelte` and `FindingsReviewModal` are untouched.
+- D2 holds and is still needed:
+  - `PlanView` still reloads the Intent tab on the event name alone (`PlanView.svelte:791`).
+  - A failed read still replaces the tab with `ErrorState` (`:1823-1828`).
+  - #618's `plan_id` filter covers only the queued-revision banner (`applyQueuedRevision`, `:410-416`), not the intent reload.
+- D3 stays void.
+- D4 holds. The panels are mounted at `PlanView.svelte:1837-1843`, and the non-404 rethrow of `readRecord` is at `client.ts:4327-4337`.
+- D5 holds:
+  - `PlanIntentResource.java:456`;
+  - `client.ts:2791`, with `recordRequiredObjects` at `:2687`;
+  - `intent-and-outline.adoc:104`;
+  - `EpicIntentResource.java:150`;
+  - `intent.non_goals.none` is not on main yet;
+  - `running-work.json` `non_goals` at `:1222` and `:1429`, and `intent.ready` at `:7348`.
+- The amendment (the e2e reds) holds:
+  - `designer.spec.js:264`, with the assertion at `:272`;
+  - `designer.en.properties:99` and `designer.de.properties:98`;
+  - `chrome.spec.js:31`, whose cause is still unread. The PR names the app file that fixes it.
+
+**Moved lines.**
+- `PlanView.svelte`: `706-708` → `791`, `1612-1618` → `1823-1828`, `1626-1632` → `1837-1843`.
+- `client.ts`: `2788` → `2791`, `2684-2690` → `2687`, `4318` → `4327-4337`.
+
+**Surface.** Nothing is missing on main. Add `pm-web-app/src/lib/components/Tabs.test.ts` (present at `fc56e494`) for the tab `id`/`aria-labelledby` change.
+
+**Overlap with the running plans:**
+- PLAN-200, 201 and 139: 0 shared code files.
+- The staged PLAN-190 shares `PlanView.svelte` and `PlanView.test.ts`. Whichever merges second merges `main`.
 
 ## Hand-Off Command
 

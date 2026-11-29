@@ -26,6 +26,7 @@
     type ActiveEpicSummary,
     type AlongsideLanding,
     type EndedWorkPage,
+    type QueuedRevisionRecord,
   } from '../api/client';
   import {
     runtimeStore,
@@ -660,6 +661,34 @@
     return p.pull_request_number ?? null;
   }
 
+  /**
+   * @param p a plan row
+   * @returns the chat revision it queued, or `null` when none waits
+   */
+  function getPlanQueuedRevision(p: ActivePlanSummary): QueuedRevisionRecord | null {
+    return p.queued_revision ?? null;
+  }
+
+  /**
+   * @param revision the revision a plan waits for
+   * @param planId the plan it belongs to
+   * @returns the words the plan head uses for it
+   */
+  function queuedRevisionWords(revision: QueuedRevisionRecord, planId: string): string {
+    const key = revision.applies?.key ?? '';
+    if (key === 'chat.applies.on_start') {
+      return $t('control.chat.revision_queued', { applies: 'on_start', plan: planId });
+    }
+    if (key === 'chat.applies.after_task') {
+      const task = revision.applies.args?.task_id;
+      return $t('control.chat.revision_queued', {
+        applies: 'after_task',
+        task_id: typeof task === 'string' ? task : '',
+      });
+    }
+    return $t('control.chat.revision_queued_unscheduled');
+  }
+
   function getPlanPrUrl(p: ActivePlanSummary): string {
     return p.pull_request_url || '#';
   }
@@ -1068,7 +1097,7 @@
                       </button>
                     </h3>
                   </div>
-                  {#if (!inEpic && getPlanEpicTitle(plan)) || getPlanPrNumber(plan)}
+                  {#if (!inEpic && getPlanEpicTitle(plan)) || getPlanPrNumber(plan) || getPlanQueuedRevision(plan)}
                     <div class="plan-row__sub">
                       {#if !inEpic && getPlanEpicTitle(plan)}
                         <span class="plan-row__meta">
@@ -1087,6 +1116,11 @@
                         >
                           #{getPlanPrNumber(plan)}
                         </a>
+                      {/if}
+                      {#if getPlanQueuedRevision(plan)}
+                        <span class="plan-row__revision" data-testid="plan-row-revision">
+                          {queuedRevisionWords(getPlanQueuedRevision(plan)!, planIdOf(plan))}
+                        </span>
                       {/if}
                     </div>
                   {/if}
@@ -1521,6 +1555,11 @@
     gap: var(--space-2);
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
+  }
+
+  .plan-row__revision {
+    font-family: var(--font-mono);
+    color: var(--color-text-muted);
   }
 
   .plan-row__meta {

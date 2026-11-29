@@ -5,7 +5,7 @@ import Chat from './Chat.svelte';
 import { apiClient } from '../api/client';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
-import type { ChatResource, ChatTarget, ChatTurn } from '../chat/types';
+import type { ChatResource, ChatTarget, LocalChatTurn } from '../chat/types';
 
 function makeChat(overrides: Partial<ChatResource> = {}): ChatResource {
   return {
@@ -34,6 +34,27 @@ describe('Chat', () => {
     id: 'fix-relay',
     title: 'Fix Relay Transport',
   };
+
+  /**
+   * @returns one complete role turn, so the transcript renders
+   */
+  function oneTurn(): LocalChatTurn {
+    return {
+      turn_id: 't-0',
+      kind: 'message',
+      author: 'planner',
+      status: 'complete',
+      format: 'plain',
+      untrusted: false,
+      model: null,
+      text: 'A reply.',
+      steps: [],
+      refs: [],
+      at: '2026-11-27T10:00:00Z',
+      reason: null,
+      lines: [],
+    };
+  }
 
   beforeEach(() => {
     localStorage.clear();
@@ -351,7 +372,44 @@ describe('Chat', () => {
     expect(onnew).toHaveBeenCalledTimes(1);
   });
 
-  const openingTurns: Array<{ name: string; turn: ChatTurn }> = [
+  it('renders a completed notice line without announcing it again', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        turns: [
+          {
+            turn_id: 't-notice',
+            kind: 'notice',
+            author: 'planner',
+            status: 'complete',
+            format: 'plain',
+            untrusted: false,
+            model: null,
+            text: '',
+            steps: [],
+            refs: [],
+            at: '2026-11-27T10:43:00Z',
+            reason: null,
+            lines: [
+              {
+                key: 'chat.line.task_ended',
+                args: { task_id: 'TASK-3', outcome: 'done' },
+                refs: [],
+                at: '2026-11-27T10:43:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+    expect(await screen.findByText(/TASK-3 done/)).toBeInTheDocument();
+    const live = await screen.findByTestId('chat-announcement');
+    expect(live.textContent).toBe('');
+  });
+
+  const openingTurns: Array<{ name: string; turn: LocalChatTurn }> = [
     {
       name: 'a completed reply',
       turn: {
@@ -474,6 +532,306 @@ describe('Chat', () => {
     expect(within(screen.getByRole('log')).getAllByText('Hello world')).toHaveLength(1);
     expect(screen.getAllByText('Hello world')).toHaveLength(1);
     expect(screen.getByTestId('chat-announcement').textContent?.trim()).toBe('');
+  });
+
+  it('stays silent on the proposal the first snapshot already carries', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        turns: [oneTurn()],
+        proposal: {
+          turn_id: 't-seeded',
+          reply_turn_id: 't-0',
+          kind: 'revision',
+          summary: 'Seeded',
+          applies: null,
+          before: null,
+          after: null,
+          state: 'open',
+          finding: null,
+        },
+      }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+    const live = await screen.findByTestId('chat-announcement');
+    await vi.waitFor(() => expect(screen.getByTestId('chat-pinned-proposal')).toBeInTheDocument());
+    expect(live.textContent).toBe('');
+  });
+
+  it('announces the first proposal that arrives after an empty snapshot', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const seeded = makeChat({ turns: [oneTurn()] });
+    const fresh = makeChat({
+      proposal: {
+        turn_id: 't-prop',
+        reply_turn_id: 't-1',
+        kind: 'revision',
+        summary: 'Fresh',
+        applies: null,
+        before: null,
+        after: null,
+        state: 'open',
+        finding: null,
+      },
+      turns: [oneTurn()],
+    });
+    vi.spyOn(apiClient, 'request').mockResolvedValue(seeded);
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+    const live = await screen.findByTestId('chat-announcement');
+    await vi.waitFor(() => expect(live.textContent).toBe(''));
+
+    vi.spyOn(apiClient, 'request').mockResolvedValue(fresh);
+    onEvent?.('chat.proposal', {
+      chat_id: 'chat-101',
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'revision',
+      state: 'open',
+    });
+
+    await vi.waitFor(() => expect(live.textContent).toBe('Proposal: Change to the plan'));
+  });
+
+  it('pins the open proposal above the composer and shows it on request', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        proposal: {
+          turn_id: 't-prop',
+          reply_turn_id: 't-1',
+          kind: 'revision',
+          summary: 'Update tasks',
+          applies: null,
+          before: 'a',
+          after: 'b',
+          state: 'open',
+          finding: null,
+        },
+      }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+    const pinned = await screen.findByTestId('chat-pinned-proposal');
+    expect(pinned).toHaveTextContent('1 open proposal: Change to the plan');
+    expect(screen.getByRole('button', { name: 'Show it' })).toBeInTheDocument();
+  });
+
+  it('updates the knows line with the context of the latest turn', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        id: 'chat-101',
+        context: {
+          knows: [{ key: 'chat.knows.version', args: { version: 7 } }],
+          as_of: '2026-11-27T10:42:00Z',
+        },
+      }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+    expect(await screen.findByText(/planner knows:.*version 7/)).toBeInTheDocument();
+
+    onEvent?.('chat.turn.started', {
+      chat_id: 'chat-101',
+      turn_id: 't-new',
+      kind: 'message',
+      author: 'planner',
+      format: 'markdown',
+      untrusted: false,
+      context: {
+        knows: [{ key: 'chat.knows.version', args: { version: 8 } }],
+        as_of: '2026-11-27T11:00:00Z',
+      },
+    });
+
+    await vi.waitFor(() => expect(screen.getByText(/planner knows:/)).toHaveTextContent('version 8'));
+  });
+
+  it.each([
+    ['proposal_carried' as const, 'The proposal was carried out'],
+    ['subject_ended' as const, 'has ended; the chat has ended with it'],
+  ])('says why the chat ended for %s', async (endedBy, expected) => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({ id: 'chat-101', turns: [oneTurn()] }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+    await screen.findByText('Fix Relay Transport');
+
+    onEvent?.('chat.ended', {
+      chat_id: 'chat-101',
+      ended_by: endedBy,
+    });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('chat-ended-notice')).toHaveTextContent(expected),
+    );
+  });
+
+  it('names an answered decision without an absent device, never an empty parenthesis', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        id: 'chat-101',
+        subject: { kind: 'decision', id: 'Q-007' },
+        turns: [oneTurn()],
+      }),
+    );
+
+    render(Chat, { props: { subject: { kind: 'decision', id: 'Q-007' }, scope: 'decision' } });
+    await screen.findByText('Q-007');
+
+    onEvent?.('chat.ended', {
+      chat_id: 'chat-101',
+      ended_by: 'answered_elsewhere',
+      channel: 'web',
+    });
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('chat-ended-notice')).toHaveTextContent(
+        'Q-007 was answered in the web app; the chat has ended.',
+      ),
+    );
+    expect(screen.getByTestId('chat-ended-notice')).not.toHaveTextContent('(—)');
+  });
+
+  it('keeps the chat open with the follow-up line once ended work starts a plan', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        proposal: {
+          turn_id: 't-prop',
+          reply_turn_id: 't-1',
+          kind: 'follow_up',
+          summary: 'Start the follow-up plan',
+          applies: null,
+          before: null,
+          after: null,
+          state: 'applied',
+          finding: null,
+        },
+        turns: [
+          {
+            turn_id: 't-prop',
+            kind: 'message',
+            author: 'planner',
+            status: 'complete',
+            format: 'plain',
+            untrusted: false,
+            model: null,
+            text: 'Here is the follow-up.',
+            steps: [],
+            refs: [],
+            at: '2026-11-27T10:43:00Z',
+            reason: null,
+            lines: [],
+          },
+        ],
+      }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+
+    expect(await screen.findByTestId('proposal-folded')).toHaveTextContent(
+      'go on with its sources',
+    );
+    expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/start');
+    expect(screen.queryByTestId('chat-ended-notice')).toBeNull();
+  });
+
+  it('keeps a refused proposal pinned and still asks before New chat', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockResolvedValue(
+      makeChat({
+        turns: [oneTurn()],
+        proposal: {
+          turn_id: 't-prop',
+          reply_turn_id: 't-1',
+          kind: 'revision',
+          summary: 'Refused',
+          applies: null,
+          before: null,
+          after: null,
+          state: 'refused',
+          finding: { key: 'chat.finding.check_failed', args: { reason: 'stale' } },
+        },
+      }),
+    );
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+
+    expect(await screen.findByTestId('chat-pinned-proposal')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(await screen.findByText('Start a new chat?')).toBeInTheDocument();
+  });
+
+  it('names the version an applied revision made', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation(async (_method, path) => {
+      if (path === '/api/v1/plans/fix-relay/process') {
+        return {
+          instance_version: 8,
+          origin: { kind: 'chat', chat_id: 'chat-101', turn_id: 't-prop' },
+        };
+      }
+      return makeChat({
+        turns: [
+          oneTurn(),
+          {
+            turn_id: 't-prop',
+            kind: 'message',
+            author: 'planner',
+            status: 'complete',
+            format: 'plain',
+            untrusted: false,
+            model: null,
+            text: 'I proposed a change.',
+            steps: [],
+            refs: [],
+            at: '2026-11-27T10:44:00Z',
+            reason: null,
+            lines: [],
+          },
+        ],
+        proposal: {
+          turn_id: 't-prop',
+          reply_turn_id: 't-1',
+          kind: 'revision',
+          summary: 'Applied',
+          applies: null,
+          before: null,
+          after: null,
+          state: 'applied',
+          finding: null,
+        },
+      });
+    });
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('proposal-folded')).toHaveTextContent(
+        "the plan's version becomes 8",
+      ),
+    );
   });
 
   it('closes New chat confirmation on cancel and restores failed draft via Edit', async () => {

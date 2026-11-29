@@ -7,6 +7,8 @@ import {
   isMissingChatError,
   openChat,
   readChat,
+  readPlanSnapshot,
+  readPlanVersion,
   rejectChatProposal,
   sendChatTurn,
   stopChatTurn,
@@ -28,6 +30,7 @@ import {
   type ChatTurnProgressPayload,
   type ChatTurnStartedPayload,
   type LocalChatTurn,
+  type MessageText,
   type ProposalState,
 } from './types';
 
@@ -279,6 +282,24 @@ export function createChatStore(
   const turnContentTouchedSeq = new Map<string, number>();
   const turnProgressTouchedSeq = new Map<string, number>();
   const acceptedAtSeq = new Map<string, number>();
+  /** The plan's version when an already-queued finding was set, so its clearance reads as applied. */
+  let acceptedBaseVersion: number | null = null;
+  /** Counts clearance starts, so a read from an earlier refusal cannot clear a later one. */
+  let clearanceRequest = 0;
+
+  /**
+   * @returns the plan a finding about a revision names: the chat's own plan, or the plan of the
+   *   decision a decision chat belongs to
+   */
+  function findingPlanId(): string {
+    if (target.kind === 'decision' && target.scope) {
+      const scope = target.scope;
+      if (scope.kind === 'plan' || scope.kind === 'epic' || scope.kind === 'entry') {
+        return scope.id;
+      }
+    }
+    return target.id;
+  }
 
   function resolveSnapshotDraft(
     resourceId: string,
@@ -570,6 +591,10 @@ export function createChatStore(
       void refreshFromReset();
       return;
     }
+    if (event === 'plan.revision_queued') {
+      applyRevisionQueued(data);
+      return;
+    }
     if (!Object.hasOwn(eventHandlers, event) || !data || typeof data !== 'object') {
       return;
     }
@@ -820,6 +845,175 @@ export function createChatStore(
     await postWithTurnId(targetTurn.text, clientTurnId, ownedDraftVersion, sendingTurn);
   }
 
+  /**
+   * Reads a refused accept's finding key from the runtime's error body.
+   *
+   * @param error the failure the accept caught
+   * @returns the finding as the card shows it, or `null` when the failure names none
+   */
+  function refusedFinding(error: unknown): MessageText | null {
+    const detail = (error as { detail?: unknown } | null)?.detail;
+    if (typeof detail !== 'string' || !detail.startsWith('chat.finding.')) {
+      return null;
+    }
+    return { key: detail, args: { plan: findingPlanId() } };
+  }
+
+  /**
+   * Resolves the clearance of the revision that made an already-queued finding: an unchanged plan
+   * version says the other revision was refused (the line goes, Accept enabled), a raised one says it
+   * was applied (the card reads the older-version line).
+   *
+   * @param turnId the turn of the proposal that waits
+   * @param request the clearance start this read serves; a later refusal makes it stale
+   */
+  async function resolveQueuedClearance(turnId: string, request: number): Promise<void> {
+    const snapshot = await readPlanSnapshot(findingPlanId());
+    if (request !== clearanceRequest) {
+      return;
+    }
+    const proposal = state.chat?.proposal;
+    if (!proposal) {
+      return;
+    }
+    if (
+      proposal.turn_id !== turnId ||
+      proposal.state !== 'open' ||
+      proposal.finding?.key !== 'chat.finding.already_queued'
+    ) {
+      return;
+    }
+    // An unreadable plan, or a queue a replacement revision occupies, leaves the finding in place: the
+    // refusal and the applied/cleared outcome cannot be told apart, so Accept stays blocked.
+    if (!snapshot || snapshot.queued || snapshot.version === null) {
+      return;
+    }
+    const base = acceptedBaseVersion;
+    if (base === null) {
+      return;
+    }
+    acceptedBaseVersion = null;
+    streamSeq += 1;
+    chatMetaTouchedSeq = streamSeq;
+    if (snapshot.version > base) {
+      patch({
+        chat: {
+          ...state.chat!,
+          proposal: {
+            ...proposal,
+            finding: {
+              key: 'chat.finding.changed_since',
+              args: { plan: findingPlanId(), version: snapshot.version },
+            },
+          },
+        },
+      });
+    } else {
+      patch({ chat: { ...state.chat!, proposal: { ...proposal, finding: null } } });
+    }
+  }
+
+  /**
+   * @returns the plan a `plan.revision_queued` on this chat is about: the chat's own plan, or the plan
+   *   of the decision it belongs to
+   */
+  function queuedEventPlanId(): string | null {
+    if (target.kind === 'plan') {
+      return target.id;
+    }
+    if (target.kind === 'decision' && target.scope?.kind === 'plan') {
+      return target.scope.id;
+    }
+    return null;
+  }
+
+  /**
+   * Applies a plan's `plan.revision_queued` to an already-queued proposal: a cleared queue is resolved
+   * once its outcome (applied or refused) is known.
+   *
+   * @param data the event's payload
+   */
+  function applyRevisionQueued(data: unknown): void {
+    const planId = queuedEventPlanId();
+    if (planId === null || !data || typeof data !== 'object') {
+      return;
+    }
+    const payload = data as { plan_id?: unknown; queued_revision?: unknown };
+    if (payload.plan_id !== planId || payload.queued_revision) {
+      return;
+    }
+    const proposal = state.chat?.proposal;
+    if (!proposal) {
+      return;
+    }
+    if (
+      proposal.state !== 'open' ||
+      proposal.finding?.key !== 'chat.finding.already_queued'
+    ) {
+      return;
+    }
+    void resolveQueuedClearance(proposal.turn_id, ++clearanceRequest);
+  }
+
+  /**
+   * Reconciles a just-installed already-queued finding with a queue that may have cleared while the
+   * version was being read, so a clearance event that arrived too early is not lost.
+   *
+   * @param turnId the turn of the proposal that waits
+   * @param request the clearance start this reconcile serves
+   */
+  async function reconcileQueuedState(turnId: string, request: number): Promise<void> {
+    const snapshot = await readPlanSnapshot(findingPlanId());
+    if (!snapshot || snapshot.queued || request !== clearanceRequest) {
+      return;
+    }
+    await resolveQueuedClearance(turnId, request);
+  }
+
+  /**
+   * Installs an accept refusal on the proposal it belongs to.
+   *
+   * @param error the failure the accept caught
+   * @param turnId the turn the operator accepted
+   * @param attemptBase the plan's version read just before the attempt, for an unchanged-version check
+   */
+  async function installAcceptRefusal(
+    error: unknown,
+    turnId: string,
+    attemptBase: number | null,
+  ): Promise<void> {
+    const finding = refusedFinding(error);
+    if (!finding) {
+      patch({ error });
+      return;
+    }
+    const planId = findingPlanId();
+    if (finding.key === 'chat.finding.changed_since') {
+      const version = await readPlanVersion(planId);
+      if (version !== null) {
+        finding.args = { ...finding.args, version };
+      }
+    } else if (finding.key === 'chat.finding.already_queued') {
+      acceptedBaseVersion = attemptBase;
+    }
+    // The version read awaited; the proposal may have lapsed or been replaced meanwhile, so the
+    // finding is installed only on the same, still-open proposal. The finding is chat metadata, so a
+    // snapshot that started before it cannot overwrite it.
+    const current = state.chat?.proposal;
+    if (current?.turn_id === turnId && current.state === 'open') {
+      streamSeq += 1;
+      chatMetaTouchedSeq = streamSeq;
+      patch({
+        chat: { ...state.chat!, proposal: { ...current, finding } },
+        error: null,
+      });
+      if (finding.key === 'chat.finding.already_queued') {
+        const request = ++clearanceRequest;
+        void reconcileQueuedState(turnId, request);
+      }
+    }
+  }
+
   return {
     subscribe: inner.subscribe,
 
@@ -829,6 +1023,7 @@ export function createChatStore(
       initialTurnTarget = options?.turnId ?? null;
       settled = false;
       bufferedEvents = [];
+      acceptedBaseVersion = null;
       olderReqSeq += 1;
       const seq = ++readSeq;
       const baseline = streamSeq;
@@ -1030,21 +1225,25 @@ export function createChatStore(
     },
 
     async acceptProposal(turnId: string): Promise<void> {
-      if (archive) return;
+      if (archive || state.proposalBusy) return;
       const baseline = streamSeq;
       patch({ proposalBusy: true, error: null });
+      let attemptBase: number | null = null;
       try {
+        // The baseline is read before the attempt: a revision that applies while the request waits
+        // must not be mistaken for the refusal's own version.
+        attemptBase = await readPlanVersion(findingPlanId());
         const updated = await acceptChatProposal(target, turnId);
         applySnapshot(updated, baseline);
       } catch (error) {
-        patch({ error });
+        await installAcceptRefusal(error, turnId, attemptBase);
       } finally {
         patch({ proposalBusy: false });
       }
     },
 
     async rejectProposal(turnId: string): Promise<void> {
-      if (archive) return;
+      if (archive || state.proposalBusy) return;
       const baseline = streamSeq;
       patch({ proposalBusy: true, error: null });
       try {
