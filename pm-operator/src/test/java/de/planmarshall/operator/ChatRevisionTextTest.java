@@ -52,6 +52,20 @@ class ChatRevisionTextTest {
     }
 
     @Test
+    @DisplayName("a revision that names no point keeps the unscheduled wording")
+    void unscheduled() {
+        var applies = new MessageText("chat.applies.unknown", Map.of());
+        var text = ChatRevisionText.line("en",
+                            new QueuedRevision("chat-1", "turn-3",
+                                                new ChatSubject(ChatSubjectKind.PLAN, "fix-relay"), true, applies),
+                            "fix-relay");
+        assertAll(
+                            () -> assertTrue(text.contains("Revision from the chat queued"), text),
+                            () -> assertFalse(text.contains("applies after"), text),
+                            () -> assertFalse(text.contains("task_id"), text));
+    }
+
+    @Test
     @DisplayName("a paused plan says it applies when it starts again")
     void pausedPlan() {
         var text = ChatRevisionText.line("en",

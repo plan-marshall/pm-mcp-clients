@@ -244,7 +244,7 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /** Creates the commands with the process context. */
-    private record Factory(OperatorContext context) implements CommandLine.IFactory {
+    record Factory(OperatorContext context) implements CommandLine.IFactory {
         @Override
         public <K> K create(Class<K> type) throws Exception {
             try {

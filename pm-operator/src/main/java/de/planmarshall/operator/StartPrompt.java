@@ -253,9 +253,7 @@ public final class StartPrompt {
                         @Nullable String prefill) {
         requireAsk(state, need, entryId);
         var lineReader = reader();
-        out.print(rendered);
-        out.flush();
-        return readRaw(lineReader, prefill);
+        return readRaw(lineReader, rendered, prefill);
     }
 
     /**
@@ -310,11 +308,20 @@ public final class StartPrompt {
         }
     }
 
-    private static String readRaw(LineReader reader, @Nullable String prefill) {
+    /**
+     * Reads one line with the prompt drawn by the reader itself, so a redraw keeps it, and with an
+     * optional buffer the editor shows before the first key.
+     *
+     * @param reader   the open line reader
+     * @param prompt   the prompt the reader draws
+     * @param prefill  optional initial line buffer, or {@code null}
+     * @return the line, untrimmed
+     */
+    private static String readRaw(LineReader reader, String prompt, @Nullable String prefill) {
         try {
             var line = prefill != null && !prefill.isEmpty()
-                                ? reader.readLine("", (Character) null, prefill)
-                                : reader.readLine();
+                                ? reader.readLine(prompt, null, (Character) null, prefill)
+                                : reader.readLine(prompt);
             return Objects.requireNonNullElse(line, EMPTY);
         } catch (UserInterruptException _) {
             throw new InterruptException();

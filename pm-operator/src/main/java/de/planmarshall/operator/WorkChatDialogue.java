@@ -408,9 +408,8 @@ final class WorkChatDialogue {
         var first = prompt.askInlineRaw(youPrompt, STATE_ID, leaveHint, subjectId, loop.heldLines.pollFirst());
         var starter = starterPrefill(first, loop);
         if (starter != null) {
-            var edited = prompt.askInlineRaw(youPrompt, STATE_ID, leaveHint, subjectId, starter);
             // The line editor shows the starter; Enter takes it as it stands, any other text edits it.
-            first = edited.isBlank() ? starter : edited;
+            first = prompt.askInlineRaw(youPrompt, STATE_ID, leaveHint, subjectId, starter);
         }
         if (first.isBlank()) {
             throw new StartPrompt.StartLeftException();
@@ -479,7 +478,13 @@ final class WorkChatDialogue {
         if (line.equals(openKey())) {
             return ReservedLine.OPEN;
         }
-        return line.startsWith(openKey() + " ") ? ReservedLine.OPEN_ID : null;
+        if (line.startsWith(openKey() + " ")) {
+            var id = line.substring(openKey().length() + 1);
+            if (!id.isBlank() && id.indexOf(' ') < 0 && !id.contains("\t")) {
+                return ReservedLine.OPEN_ID;
+            }
+        }
+        return null;
     }
 
     private String escapedMessage(String first) {
@@ -592,6 +597,7 @@ final class WorkChatDialogue {
         if (rendered.size() > 3) {
             loop.changeLines.addAll(rendered);
             prompt.raw("  \u2013 " + foldedNotice(rendered.size()));
+            showNoticeStatusLines(lines, loop);
             return;
         }
         for (var line : rendered) {
@@ -1103,7 +1109,7 @@ final class WorkChatDialogue {
         };
         prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.head",
                             Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(chat.subject().id()),
-                                                "role", chat.role().name(),
+                                                "role", OutputSafety.stripControlSequences(chat.role().name()),
                                                 "scope", MessageCatalogue.format(prompt.locale(), scope, Map.of())))
                             + "   " + MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave",
                             Map.of()));

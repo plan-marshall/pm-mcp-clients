@@ -72,15 +72,15 @@ class ChatDialogueIT {
 
             DialogueHarness.type(session, question + "\nsecond line\n\n");
             assertTrue(session.awaitText("replan answers", DialogueHarness.TIMEOUT), session.rawOutput());
-            assertTrue(session.awaitText("you  \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
+            awaitAfter(session, "replan answers", "you  ›");
             var chatBeforeNew = harness.send(HttpRequest.get("/api/v1/plans/" + PLAN_UNSEEDED + "/chat"));
 
             DialogueHarness.type(session, "new\n");
             assertTrue(session.awaitText("Start a new chat?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "n\n");
-            assertTrue(session.awaitText("you  \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
+            awaitAfter(session, "Start a new chat?", "you  ›");
             DialogueHarness.type(session, "new\n");
-            assertTrue(session.awaitText("Start a new chat?", DialogueHarness.TIMEOUT), session.rawOutput());
+            awaitLatestAfter(session, "you  ›", "Start a new chat?");
             DialogueHarness.type(session, "y\n");
             assertTrue(session.awaitText("The earlier chat is kept with " + PLAN_UNSEEDED + ".",
                                 DialogueHarness.TIMEOUT), session.rawOutput());

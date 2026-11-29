@@ -1824,13 +1824,13 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
                 var fixed = fixedContext(term);
-                term.type("1\n");
+                term.type("1\n\n\n");
                 term.endOfInput();
                 int exitCode = WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", subject, false, false);
                 assertEquals(0, exitCode, out.toString());
             }
             assertAll(
-                                () -> assertTrue(sent.isEmpty(), sent.toString()),
+                                () -> assertEquals(List.of("What is the riskiest open task?"), sent, out.toString()),
                                 () -> assertTrue(out.toString().contains("Ask replan about the whole plan."),
                                                     out.toString()),
                                 () -> assertTrue(out.toString().contains("1) What is the riskiest open task?"),
@@ -2009,7 +2009,7 @@ class WorkChatDialogueTest {
         }
 
         @Test
-        @DisplayName("o with no status line printed says so and does not leave")
+        @DisplayName("o with no status line printed says so and the chat stays open")
         void openWithoutStatusLine() throws Exception {
             var subject = "fix-relay";
             var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
@@ -2031,10 +2031,58 @@ class WorkChatDialogueTest {
                 term.endOfInput();
                 outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
             }
+            var text = out.toString();
             assertAll(
-                                () -> assertEquals(0, outcome.exitCode(), out.toString()),
+                                () -> assertEquals(0, outcome.exitCode(), text),
                                 () -> assertNull(outcome.openTarget()),
-                                () -> assertTrue(out.toString().contains("No status line to open."), out.toString()));
+                                () -> assertTrue(text.contains("No status line to open."), text),
+                                () -> assertEquals(1, occurrences(text, "Left the chat"), text));
+        }
+
+        @Test
+        @DisplayName("a message that only begins with o is a message, never o <id>")
+        void openIdDoesNotSwallowAMessage() throws Exception {
+            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
+                                "/api/v1/decisions/Q-007", "o well, what about it\n\nq\n");
+            assertAll(
+                                () -> assertNull(outcome.target(), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("No status line to open."),
+                                                    outcome.text()));
+        }
+
+        @Test
+        @DisplayName("o hands the plan view to the operator's command factory, not a bare dialogue")
+        void planViewHandsOffThroughTheCommandFactory() throws Exception {
+            var process = """
+                                {"plan_id": "fix-relay", "title": "Fix Relay Transport",
+                                 "project": {"project_id": "pm-mcp-clients", "display_name": "pm-mcp-clients"},
+                                 "current_phase": "execute", "phase_state": "running", "duration_seconds": 60,
+                                 "needs_operator": false,
+                                 "tokens_so_far": {"total": 0, "input": 0, "output": 0, "floor": true,
+                                   "tasks_total": 0, "tasks_measured": 0, "none_yet": true, "not_measured": false},
+                                 "nodes": [], "current_position_path": []}
+                                """;
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/process")) {
+                    response.json(200, process);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            ActionSupport.open(context, new PrintWriter(out),
+                                new WorkChatDialogue.OpenTarget("plan", "fix-relay", null));
+            assertTrue(out.toString().contains("fix-relay"), out.toString());
+        }
+
+        private static int occurrences(String text, String needle) {
+            var count = 0;
+            var index = text.indexOf(needle);
+            while (index >= 0) {
+                count++;
+                index = text.indexOf(needle, index + needle.length());
+            }
+            return count;
         }
 
         @Test

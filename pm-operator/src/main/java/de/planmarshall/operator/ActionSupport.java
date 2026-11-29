@@ -401,17 +401,20 @@ final class ActionSupport {
                         throws IOException {
         switch (target.kind()) {
             case "hold" -> OperatorActions.runHold(context, out, target.id(), target.subId());
-            case "decision" -> runInProcess(new AnswerCommand(context), out, target.id());
-            case "plan" -> runInProcess(new PlanCommand(context), out, target.id());
-            case "epic" -> runInProcess(new EpicCommand(context), out, target.id());
+            case "decision" -> runInProcess(context, out, new AnswerCommand(context), target.id());
+            case "plan" -> runInProcess(context, out, new PlanCommand(context), target.id());
+            case "epic" -> runInProcess(context, out, new EpicCommand(context), target.id());
             default -> {
                 // A kind the chat does not open leaves nothing to do.
             }
         }
     }
 
-    private static void runInProcess(Callable<Integer> command, PrintWriter out, String argument) {
-        var commandLine = new CommandLine(command);
+    private static void runInProcess(OperatorContext context, PrintWriter out, Callable<Integer> command,
+                        String argument) {
+        // PlanCommand and EpicCommand build their subcommands eagerly: they take the context through
+        // the same factory the operator's own command line uses, never picocli's default factory.
+        var commandLine = new CommandLine(command, new PmOperator.Factory(context));
         commandLine.setOut(new PrintWriter(out, true));
         commandLine.setErr(new PrintWriter(out, true));
         commandLine.execute(argument);
