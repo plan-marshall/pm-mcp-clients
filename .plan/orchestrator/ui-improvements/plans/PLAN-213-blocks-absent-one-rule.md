@@ -1,0 +1,168 @@
+# PLAN-213: An Absent blocks Reads as Unknown in Both Clients
+
+epic: ui-improvements
+workstream: WS-01
+
+> Staged plan spec, one shippable unit of work, for the `runbook` lane. Staged 2026-11-29 on the operator's decision of the handle-open run ("1"), recorded in epic.md at the Open Defect "PLAN-197 landed (2026-11-27, #591 `86f31c88`)" (`→ DECIDED 2026-11-29`: "a small runbook plan `blocks-absent-one-rule`"). Its sources are `landings/PLAN-197.md` L3-1 to L3-4, and the routing of PLAN-195 L3-2 to this plan (entry "PLAN-195 landed", `→ ROUTED 2026-11-29`). The engine question it leaves open is `briefs/engine-contract-questions.md` question 1. Grounded at `origin/main` `0dad9a66`.
+> This spec is SELF-SUFFICIENT. **It adds no dependency.** Line numbers are at `0dad9a66`.
+
+## Objective
+
+A decision or a needs item without `blocks` is handled three different ways today:
+- **The web crashes:** `blockWordText` calls `.trim()` on its argument unguarded (`display/decisionBlocks.ts:31-32`). It has four callers: `DecisionView.svelte:302,335,1573` and `InboxView.svelte:127`. A decision without `blocks` therefore throws and breaks the list (L3-2).
+- **The terminal defaults to "plan":** it reads an absent value as `"plan"` (`DecisionEnvelope.java:180`), so `answer` prints "blocks the plan" while `questions` prints the unknown word (L3-1).
+- **The terminal refuses the page:** it refuses a whole needs page for one item without `blocks` (`NeedsOperatorItem.java:137-141`, L3-3). The web shows that row with the unknown word (`stores/attention.ts:143`).
+
+The rule (the operator, 2026-11-29): an absent `blocks` shows the unknown word (`common.unknown`) everywhere. No crash, no default, no refused page. One design line states it, and absent-value tests fill L3-4.
+
+Whether pm-mcp-core ever omits `blocks` is `briefs/engine-contract-questions.md` question 1. The rule holds either way; an engine guarantee would reduce it to a guard.
+
+This reverses one Done-when of PLAN-197: D1(a), "a missing `blocks` fails". The pin is `NeedsAndFindContractTest.java:151-158`. The operator's decision of 2026-11-29 supersedes it.
+
+## Deliverables
+
+1. **`pm-api` reads an absent `blocks` as unknown (L3-1, L3-3)**
+ - What:
+ - `NeedsOperatorItem.blocksOf` (`:137-144`) reads an absent or blank `blocks` as `BLOCKS_OTHER` (`:63`), the arm a value outside the vocabulary already takes, instead of throwing.
+ - `DecisionEnvelope.fromMap` (`:180`) drops the `"plan"` default and reads an absent or blank value the same way.
+ - One spelling for both records: `NeedsOperatorItem.BLOCKS_OTHER`. The records stay non-null (`DecisionEnvelope.java:82`, `NeedsOperatorItem.java:69`).
+ - If D1's read shows that a wire writer re-serializes such a record (HYPOTHESIS below), use a nullable `blocks` omitted on write instead, for both records, and say why in the PR.
+ - The Javadocs (`NeedsOperatorItem.java:37-39,129-135`; `DecisionEnvelope.java:36`) state the rule.
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-java:java-core, pm-dev-java:javadoc, pm-dev-java:java-null-safety, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+ - Done when:
+ - `NeedsAndFindContractTest`: `blocksIsRequired` (`:151-158`) is replaced by a test that an item without `blocks`, and one with a blank `blocks`, reads as `other`. Item fields come from `Generators` and the class gains `@EnableGeneratorController`. It fails on a revert (evidence order: `test-first`).
+ - `DecisionRecordsTest`: a decision without `blocks` reads as `other`, never `plan`. It fails with the `"plan"` default restored (evidence order: `test-first`).
+2. **The terminal shows the unknown word for an absent `blocks` (L3-1, L3-3, the terminal half of L3-4)**
+ - What:
+ - With D1, `DecisionBlockWords` (`:38-56`, it already maps `null` and unknown to `common.unknown`) reaches every terminal reader with the unknown word: `AnswerCommand.java:234`, `QuestionsCommand.java:138`, `ConsoleNotice.java:584`, `WorkChatDialogue.java:1271`, `OverviewFormatting.java:402`.
+ - Add no second mapping.
+ - A needs page that holds one item without `blocks` is shown, that row with the unknown word.
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+ - Done when:
+ - `AnswerDirectFormTest` (beside `:318-331`): `answer` on a decision without `blocks` prints `unknown` (en) and `unbekannt` (de), and never "blocks the plan". It fails with D1's `DecisionEnvelope` change reverted (evidence order: `test-first`).
+ - `QuestionsCommandTest`: an absent-`blocks` case that fails at the base. The existing unknown assertion passed at the base (L3-4) (evidence order: `test-first`).
+ - `ConsoleNoticeTest` gains a `nothing` case and an absent case (evidence order: `mutation-after`, the failing mutation named).
+ - A terminal test of the needs list (where the overview reads it; HYPOTHESIS below): a page with one item without `blocks` is shown, not refused. It fails with D1's `NeedsOperatorItem` change reverted (evidence order: `test-first`).
+3. **The web shows the unknown word for an absent `blocks` (L3-2, the web half of L3-4)**
+ - What:
+ - `blockWordText` (`display/decisionBlocks.ts:31-34`) accepts `string | null | undefined` and returns `common.unknown` for an absent or blank value.
+ - The four callers stay as they are.
+ - The `blocks` member of `DecisionEnvelope` and `NeedsOperatorItem` in `api/client.ts` (`:1199`, `:117`) says the wire may omit it (`blocks?: string | null`), so the type no longer promises what `getDecisions` (`:3926`) does not check.
+ - `stores/attention.ts:143`'s `?? ''` may then go; it may also stay.
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+ - Done when:
+ - `display/decisionBlocks.test.ts` (new):
+   - each vocabulary value has its word, and `nothing` reads `decision.blocks.none`;
+   - an unknown value, `''`, `undefined` and `null` give `common.unknown`;
+   - nothing throws.
+   - It fails with the guard reverted (evidence order: `test-first`).
+ - `DecisionView.test.ts`: a decision without `blocks` renders in the list and in the detail with the unknown word, and the list still renders its other rows. It fails on a revert (evidence order: `test-first`).
+ - `InboxView.test.ts`: an item without `blocks` shows the unknown word (evidence order: `mutation-after`; `attention.ts:143` already guards it).
+4. **One design line, and the engine question named**
+ - What:
+ - `doc/design/shared/needs-and-find.adoc` § What It Blocks (`:55-61`) gains one bullet: `blocks` absent: the unknown word (`common.unknown`) in both clients, for a decision and for an item; never a default, never a refused list.
+ - The PR body and the landing message name `briefs/engine-contract-questions.md` question 1 ("Is `blocks` ever omitted?") as still open, and say the rule stands either way.
+ - Persona: plan-marshall:persona-documenter
+ - Skills: pm-documents:ref-asciidoc, pm-documents:ref-documentation
+ - Done when:
+ - The line passes `pm-documents:ref-asciidoc` `validate` and `verify-links`. Under the runbook lane, `pm-documents:ref-documentation` `docs review` runs clean in place of `trace.py` (evidence order: `none`).
+
+## Standing Constraints
+
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module (`*.svelte.ts`, a store, a rune-based module), load the skill `svelte-core-bestpractices` and apply it as a standard beside `pm-dev-frontend`. It is a global skill without a bundle (`~/.agents/skills/svelte-core-bestpractices`, linked from `~/.claude/skills/`), so it is deliberately NOT on the `Skills:` lines: the lane probes those as `bundle:skill` in its own install and would stop with `named_skill_not_found`. A harness that cannot load it is a blocker reported to the operator, never a silent skip. Where it and this repository disagree, the repository wins (`CLAUDE.md` Web Standards, the design of `doc/design/`, no new dependency). The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`~/.agents/skills/modern-web-guidance`, installed with `npx skills add GoogleChrome/modern-web-guidance -g` at the vetted commit `2b4aa13`; `pm-web-app/doc/developer/modern-web-guidance.adoc`). For the same reason, it is not on the `Skills:` lines.
+- Use only its `search` and `retrieve`, and run every call with the telemetry off: `DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<query>" …`.
+- Never run `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, and never commit a `.mwgrc`.
+- A guide is a pattern for plain HTML: adapt it to Svelte, never paste it. It never adds a dependency or overrules `CLAUDE.md`, the design of `doc/design/` or the web app's objective checks.
+- Name the guides applied in the landing report, with the id and one line each.
+- A harness that cannot load the skill or run its search is a blocker reported to the operator, never a silent skip.
+- **Build and test through Maven only** (`CLAUDE.md`). At the head:
+- `./mvnw -pl pm-api,pm-operator,pm-web-app verify -am`;
+- `PM_MOCK_WEB_PORT=22130 PM_WEB_PORT=22131 ./mvnw -pl pm-web-e2e verify -Pe2e -am`;
+- `./mvnw -pl pm-api,pm-operator verify -Pcoverage -am` (minimum 80 %);
+- the full `./mvnw verify`;
+- `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
+- Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
+- If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
+- **Ports of this plan:** mock web port `22130`, app port `22131` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
+- **No browser check.** No scenario may serve a decision or an item without `blocks` (`ScenarioBlocksVocabularyTest`, the PLAN-197 rule), so the absent case cannot be shown on the mock; the unit tests above are the evidence. Do not add such a fixture.
+- **No new dependency or plugin.** Code standards of `CLAUDE.md` (Java 25, no generic `Exception`, JUnit 5 only, no Mockito, input from `Generators` with `@EnableGeneratorController`, the expected catalogue text literal). Web standards of `CLAUDE.md`: no timer wait in a test; text only through text-treating sinks; no `{@html}`. Pre-1.0: no compatibility shim. No new catalogue key: `common.unknown` exists (`common.{en,de}.properties:409`).
+- **Tests never read documentation** (ADR 002): no test reads a `.adoc` file.
+- **Keep the change minimal:**
+- The readers of `blocks` only.
+- The other PLAN-197 minors stay open: L3-5 (hand-written input in its tests, beyond the classes this plan touches) and L3-6 (the e2e gate).
+- The mock's own fallback `ChatRegistry.blocksOf` → `nothing` (`ChatRegistry.java:1378-1385`) is the server side and is not changed here (see Notes of the drafting).
+- **ZERO Sonar findings** on the new code of the pull request (SonarCloud `plan-marshall_pm-mcp-clients`), read at the head after the push:
+- State `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`).
+- No `NOSONAR`.
+- **The merge rule** (`CLAUDE.md`, Git Workflow): the plan merges its own pull request once the gates hold:
+- every review thread replied to and resolved;
+- one CodeRabbit review on some head;
+- build and Sonar green.
+- Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- If CodeRabbit refuses on quota, wait out the window and trigger it once more. Ask the operator only if it still refuses.
+- **Commit each red test before its fix**, review fixes included, so the test-first order shows in the history and not only in a local log.
+- **Other plans:** whichever merges second merges `main` and keeps both changes. Never touch another plan's branch.
+- **The landing message** states every claim with line numbers re-read at the merged tree.
+
+## Claim Labels
+
+- OBSERVED: `blockWordText` trims its argument unguarded — read at `pm-web-app/src/lib/display/decisionBlocks.ts:31-32`; its callers at `pm-web-app/src/lib/views/DecisionView.svelte:302,335,1573` and `pm-web-app/src/lib/views/InboxView.svelte:127`
+- OBSERVED: the web types declare `blocks: string` required — read at `pm-web-app/src/lib/api/client.ts:117` (`NeedsOperatorItem`) and `:1199` (`DecisionEnvelope`); the needs store guards with `?? ''` — read at `pm-web-app/src/lib/stores/attention.ts:143`
+- OBSERVED: `DecisionEnvelope.fromMap` defaults an absent `blocks` to `"plan"`, and the constructor requires a non-null value — read at `pm-api/src/main/java/de/planmarshall/api/decision/DecisionEnvelope.java:180`, `:82`
+- OBSERVED: `NeedsOperatorItem.blocksOf` throws on an absent or blank `blocks` and maps an unknown value to `other` — read at `pm-api/src/main/java/de/planmarshall/api/overview/NeedsOperatorItem.java:137-144`, `BLOCKS_OTHER` `:63`
+- OBSERVED: `DecisionBlockWords` already maps `null` and unknown values to `common.unknown`, and the five terminal readers call it — read at `pm-operator/src/main/java/de/planmarshall/operator/DecisionBlockWords.java:38-56`; `AnswerCommand.java:234`, `QuestionsCommand.java:138`, `ConsoleNotice.java:584`, `WorkChatDialogue.java:1271`, `overview/OverviewFormatting.java:402`
+- OBSERVED: a test pins the refusal — read at `pm-api/src/test/java/de/planmarshall/api/overview/NeedsAndFindContractTest.java:151-158`
+- OBSERVED: `common.unknown` exists in en and de — read at `pm-api/src/main/resources/messages/common.en.properties:409`, `common.de.properties:409`
+- OBSERVED: the design names `nothing` and every other value, but not an absent one — read at `doc/design/shared/needs-and-find.adoc:55-61`
+- OBSERVED: the engine question is open — read at `.plan/orchestrator/ui-improvements/briefs/engine-contract-questions.md`, question 1
+- HYPOTHESIS: no wire writer re-serializes a `DecisionEnvelope` or `NeedsOperatorItem` read from an absent value (every scenario carries `blocks`, `ScenarioBlocksVocabularyTest`) — confirm by reading the mock's decision and needs routes at D1; if refuted, take the nullable-and-omitted variant
+- HYPOTHESIS: the terminal reads the needs list through `NeedsOperatorItem.fromMap`, so D1 alone lifts the refused page — confirm with D2's needs-list test, and name the test's home in the PR
+
+## Expected Surface
+
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/overview/NeedsOperatorItem.java` — present at `0dad9a66`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/decision/DecisionEnvelope.java` — present at `0dad9a66`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/overview/NeedsAndFindContractTest.java` — present at `0dad9a66`
+- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/decision/DecisionRecordsTest.java` — present at `0dad9a66`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AnswerDirectFormTest.java` — present at `0dad9a66`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/QuestionsCommandTest.java` — present at `0dad9a66`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleNoticeTest.java` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/display/decisionBlocks.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/api/client.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.test.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/views/InboxView.test.ts` — present at `0dad9a66`
+- OBSERVED: `doc/design/shared/needs-and-find.adoc` — present at `0dad9a66`
+- HYPOTHESIS: `pm-web-app/src/lib/display/decisionBlocks.test.ts` — new
+- HYPOTHESIS: `pm-operator/src/test/java/de/planmarshall/operator/overview/OverviewFormattingTest.java` (or the needs reader's test) — the home of D2's needs-page test
+- HYPOTHESIS: `pm-web-app/src/lib/stores/attention.ts` — only if the `?? ''` goes
+
+## Dropped at Grounding
+
+- **PLAN-195 L3-2** (the `decision.blocks` branch of `ChatRegistry.blocksOf` untested): already covered on `origin/main`. `ChatRegistryBlocksTest.readsTheNestedDecision` (`pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/ChatRegistryBlocksTest.java:41-44`) asserts `blocksOf(Map.of("decision", Map.of("blocks", "epic")))` is `epic`. `git log -S` shows it came with #591 (`86f31c88`, PLAN-197), after the PLAN-195 analysis.
+
+## Dependencies and Sequencing
+
+- **Depends on:** nothing that must land first.
+- **Reverses** PLAN-197 D1(a)'s refusal of a missing `blocks` on the operator's decision of 2026-11-29. The PR body says so.
+- **Overlaps** (code files shared; none reaches 5, so none blocks):
+- PLAN-179 (running, #644): 1, `client.ts`.
+- PLAN-203 and PLAN-204 (staged): 1 each, `client.ts`.
+- PLAN-140 (staged): 0. It edits `AnswerCommand.java`, which this plan does not change; only `AnswerDirectFormTest` is touched.
+- The routed `web-decisions-residue` (not staged): `DecisionView.svelte`. This plan does not edit it.
+- **Adjacent to:** `briefs/engine-contract-questions.md` question 1. An answer from pm-mcp-core changes no code here.
+
+## Hand-Off Command
+
+Lane: `runbook` (run with opencode).
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements/plans/PLAN-213-blocks-absent-one-rule.md
+```
+
+## Write-Boundary
+
+The session touches only its own repository source and tests. It creates NO file under `.plan/orchestrator/` other than its own `inbox/{sender}-{seq}` message; the orchestrator owns every other ledger write.
