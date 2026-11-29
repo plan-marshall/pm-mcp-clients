@@ -352,6 +352,7 @@ plan spec names the plan, proposal and finding documents it comes from.
     - PLAN-201 is launched (the operator's next).
     - PLAN-139's continuation is launched.
     - PLAN-201 and PLAN-139 share no code file (the branch does not touch `PmConsole.java`).
+  - → 2026-11-29 (the operator: "201 and 139 are running"): PLAN-201 and PLAN-139 are `running`. All four slots are full: PLAN-136, 200, 201 and 139.
   - **Next after them:** PLAN-190, re-grounded at `14d728b3` first (#610 changed `PlanView.svelte` by +282). Then PLAN-140 after PLAN-139, PLAN-179 after PLAN-136, and PLAN-192 after PLAN-136 and PLAN-200.
 
 - 2026-11-28 (operator: "Stage a runbook lane to rebase #405. It must be the next plan"): **PLAN-201 STAGED, NEXT TO EMIT.**
