@@ -196,10 +196,10 @@ class PmOperatorTest {
          * design document (ADR 002), as the specification of the command line asks.
          */
         private static final Set<String> CONTRACT_VERBS = Set.of(
-                "status", "plans", "web", "runtime", "drain", "config", "credentials",
-                "project", "projects", "client", "plan", "epic", "recipe", "lesson",
-                "questions", "answer", "reports", "system", "cleanup", "enrol-harness",
-                "roles", "accept-edit", "needs", "find");
+                            "status", "plans", "web", "runtime", "drain", "config", "credentials",
+                            "project", "projects", "client", "plan", "epic", "recipe", "lesson",
+                            "questions", "answer", "reports", "system", "cleanup", "enrol-harness",
+                            "roles", "accept-edit", "needs", "find");
 
         private List<String> registeredVerbs() {
             return Arrays.stream(PmOperator.class.getAnnotation(Command.class).subcommands())

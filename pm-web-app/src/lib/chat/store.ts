@@ -781,11 +781,19 @@ export function createChatStore(
     pendingTurn?: LocalChatTurn,
   ): Promise<void> {
     patch({ sending: true, error: null });
+    const chatIdBeforeSend = state.chat?.id ?? null;
+    let draftOwner = ownedDraftVersion;
     try {
       await ensureChatOpen(pendingTurn);
+      // A replacement chat clears the composer and bumps the draft version. The turn still owns
+      // the text it was given, so carry the ownership across — unless the operator typed since,
+      // which the emptied draft would not show.
+      if (draftOwner !== null && (state.chat?.id ?? null) !== chatIdBeforeSend && state.draft === '') {
+        draftOwner = draftVersion;
+      }
       const accepted = await sendChatTurn(target, text, clientTurnId);
       const nextTurns = reconcileAcceptedTurn(clientTurnId, accepted.turn_id);
-      const shouldClearDraft = ownedDraftVersion !== null && ownedDraftVersion === draftVersion;
+      const shouldClearDraft = draftOwner !== null && draftOwner === draftVersion;
       if (shouldClearDraft) {
         clearStoredDraft(draftKey);
         draftVersion += 1;
@@ -797,7 +805,7 @@ export function createChatStore(
         turns: nextTurns,
       });
     } catch (error) {
-      const shouldRestoreDraft = ownedDraftVersion !== null && ownedDraftVersion === draftVersion;
+      const shouldRestoreDraft = draftOwner !== null && draftOwner === draftVersion;
       if (shouldRestoreDraft) {
         writeStoredDraft(draftKey, state.chat?.id ?? null, text);
       }
@@ -817,6 +825,24 @@ export function createChatStore(
         turns: nextTurns,
       });
     }
+  }
+
+  async function retryByClientTurnId(clientTurnId: string): Promise<void> {
+    if (archive) return;
+    const targetTurn = state.turns.find((turn) => turn.client_turn_id === clientTurnId);
+    if (!targetTurn) return;
+    const sendingTurn: LocalChatTurn = {
+      ...targetTurn,
+      status: 'streaming',
+      delivery: 'sending',
+    };
+    patch({
+      turns: state.turns.map((turn) => (turn === targetTurn ? sendingTurn : turn)),
+    });
+    // Only clear/restore composer draft if it still holds the failed turn's text; preserve any newer draft.
+    const ownedDraftVersion = state.draft === targetTurn.text ? draftVersion : null;
+    // The turn travels as pendingTurn: an ended chat is replaced, and the replacement drops it.
+    await postWithTurnId(targetTurn.text, clientTurnId, ownedDraftVersion, sendingTurn);
   }
 
   /**
@@ -1121,6 +1147,14 @@ export function createChatStore(
       if (archive) return;
       const text = overrideText ?? state.draft;
       if (!text.trim()) return;
+      const notSentTurn = [...state.turns]
+        .reverse()
+        .find((turn) => turn.author === 'operator' && turn.delivery === 'not_sent');
+      if (notSentTurn?.client_turn_id && notSentTurn.text === text) {
+        // The same text again is Try again: it keeps the id, so a lost answer never sends twice.
+        await retryByClientTurnId(notSentTurn.client_turn_id);
+        return;
+      }
       let clientTurnId: string;
       try {
         clientTurnId = createClientTurnId();
@@ -1147,23 +1181,19 @@ export function createChatStore(
         reason: null,
         lines: [],
       };
-      patch({ turns: [...state.turns, optimistic] });
+      // An edited composer text supersedes the Not-sent turn, as Edit does: it is removed and a new id
+      // is drawn. A text the composer never held — a historical turn sent again — leaves it alone.
+      const supersedesFailedTurn =
+        notSentTurn !== undefined && (overrideText === undefined || overrideText === state.draft);
+      const keptTurns = supersedesFailedTurn
+        ? state.turns.filter((turn) => turn !== notSentTurn)
+        : state.turns;
+      patch({ turns: [...keptTurns, optimistic] });
       await postWithTurnId(text, clientTurnId, ownedDraftVersion, optimistic);
     },
 
     async retryTurn(clientTurnId: string): Promise<void> {
-      if (archive) return;
-      const targetTurn = state.turns.find((turn) => turn.client_turn_id === clientTurnId);
-      if (!targetTurn) return;
-      const nextTurns = state.turns.map((turn) =>
-        turn.client_turn_id === clientTurnId
-          ? { ...turn, status: 'streaming' as const, delivery: 'sending' as const }
-          : turn,
-      );
-      patch({ turns: nextTurns });
-      // Only clear/restore composer draft if it still holds the failed turn's text; preserve any newer draft.
-      const ownedDraftVersion = state.draft === targetTurn.text ? draftVersion : null;
-      await postWithTurnId(targetTurn.text, clientTurnId, ownedDraftVersion);
+      await retryByClientTurnId(clientTurnId);
     },
 
     editFailedTurn(clientTurnId: string): void {

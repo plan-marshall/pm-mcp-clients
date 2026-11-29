@@ -71,6 +71,7 @@
   let composeRef: { focus: () => void } | undefined = $state();
   let confirmNewOpen = $state(false);
   let dismissedRefToken = $state<string | null>(null);
+  // The live region stays empty: the log reads a finished reply once. Only a new proposal is announced here.
   let scrollTarget = $state<string | null>(null);
   let scrollRequest = $state(0);
   let announcement = $state('');
