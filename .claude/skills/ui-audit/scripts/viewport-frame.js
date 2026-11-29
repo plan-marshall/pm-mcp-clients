@@ -3,6 +3,7 @@
 // Paste into the page's JavaScript tool once per tab, then call:
 //   uiAuditFrame(390, 844, '/plans/PLAN-ID')   // opens the path at 390 x 844; returns the frame's window size
 //   uiAuditFrame.close()                        // removes the frame
+// The frame starts at the scroll origin, so a frame wider than the window stays reachable by scrolling.
 // Theme and language are this browser's stored choice, so they apply inside the frame as well.
 window.uiAuditFrame = function uiAuditFrame(width, height, path) {
   uiAuditFrame.close();
@@ -10,7 +11,7 @@ window.uiAuditFrame = function uiAuditFrame(width, height, path) {
   host.id = 'ui-audit-frame-host';
   host.style.cssText =
     'position:fixed;inset:0;z-index:2147483647;background:#808080;overflow:auto;display:flex;' +
-    'align-items:flex-start;justify-content:center;padding:8px';
+    'align-items:flex-start;justify-content:flex-start;padding:8px';
   const frame = document.createElement('iframe');
   frame.id = 'ui-audit-frame';
   frame.src = new URL(path || location.pathname, location.origin).href;

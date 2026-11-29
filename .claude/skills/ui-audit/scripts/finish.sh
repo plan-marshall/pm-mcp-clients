@@ -1,36 +1,57 @@
 #!/usr/bin/env bash
 # Stops the app and the mock started from the audit worktree, checks the audit's port block is free, and (unless
-# --stop-only) removes the worktree without forcing. Acts only on the PIDs under $WT/*/target/.
+# --stop-only) removes the worktree without forcing. Acts only on a recorded PID whose process runs from $WT.
+# Usage: finish.sh [--stop-only] [session.env]   (default: $OUT/session.env of the sourced session)
 set -euo pipefail
+# shellcheck source=session-file.sh
+source "$(dirname "$0")/session-file.sh"
 
 STOP_ONLY=false
-ENV_FILE=""
+ARG_FILE=""
 for arg in "$@"; do
     case "$arg" in
         --stop-only) STOP_ONLY=true ;;
-        *) ENV_FILE="$arg" ;;
+        *) ARG_FILE="$arg" ;;
     esac
 done
-if [ -z "$ENV_FILE" ]; then
-    MAIN="$(cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")" && pwd)"
-    ENV_FILE="$(ls -1d "$MAIN"/.plan/temp/ui-audit/*/session.env 2>/dev/null | sort | tail -1)"
-fi
+ENV_FILE="$(resolve_session_file "$ARG_FILE")"
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 
+# True when the PID in the file is alive and its command line or working directory lies inside $WT.
+owned_by_audit() {
+    local pid_file="$1" pid
+    [ -f "$pid_file" ] || return 1
+    pid="$(tr -dc '0-9' < "$pid_file")"
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
+    case "$(ps -o command= -p "$pid" 2>/dev/null)" in *"$WT"*) return 0 ;; esac
+    case "$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" in "$WT"*) return 0 ;; esac
+    return 1
+}
+
+stop_module() {
+    local module="$1" pid_file="$2"
+    if owned_by_audit "$WT/$module/target/$pid_file"; then
+        (cd "$WT" && "./$module/stop.sh" >/dev/null 2>&1 || true)
+    elif [ -f "$WT/$module/target/$pid_file" ]; then
+        echo "note: $module's PID file names no process of this audit; not stopped." >&2
+    fi
+}
+
 if [ -d "$WT" ]; then
-    (cd "$WT" && ./pm-web-app/stop.sh >/dev/null 2>&1 || true)
-    (cd "$WT" && ./pm-mock-runtime/stop.sh >/dev/null 2>&1 || true)
+    stop_module pm-web-app pm-web-app.pid
+    stop_module pm-mock-runtime pm-mock-runtime.pid
 fi
 
-busy=""
-for port in "$PM_MOCK_WEB_PORT" "$PM_WEB_PORT"; do
-    if [ -n "$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null || true)" ]; then
-        busy="$busy $port"
+if [ "${UI_AUDIT_BROWSER:-true}" = true ]; then
+    require_lsof
+    busy=""
+    for port in "$PM_MOCK_WEB_PORT" "$PM_WEB_PORT"; do
+        port_free "$port" || busy="$busy $port"
+    done
+    if [ -n "$busy" ]; then
+        echo "WARNING: still listening:$busy. Check with lsof whose process it is; never stop another's." >&2
     fi
-done
-if [ -n "$busy" ]; then
-    echo "WARNING: still listening:$busy. Check with lsof whether it is this audit's process; never stop another's." >&2
 fi
 
 if [ "$STOP_ONLY" = true ]; then

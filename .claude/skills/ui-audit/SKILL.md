@@ -23,17 +23,20 @@ it is not settled already (step 0).
 Run from the main checkout:
 
 ```bash
-.claude/skills/ui-audit/scripts/prepare.sh
+.claude/skills/ui-audit/scripts/prepare.sh            # with browser=off: prepare.sh --no-browser
+source .plan/temp/ui-audit/<date>/session.env
 ```
 
 It fetches `origin`, creates the detached worktree `.plan/local/worktrees/ui-audit-<date>` at `origin/main`, picks the
 first port block of the audit range (`29900`, `29910`, … `29990`: mock `+0`, app `+1`) whose two ports are both free,
 and writes `.plan/temp/ui-audit/<date>/session.env` (`MAIN`, `WT`, `OUT`, `COMMIT`, `PM_MOCK_WEB_PORT`,
-`PM_WEB_PORT`). It stops if the worktree exists or no block is free; never reuse a worktree you did not create, never
+`PM_WEB_PORT`). It stops if the worktree exists, if `lsof` is missing, or if no block is free (`--no-browser` takes no
+ports, for a static audit); a failure after the worktree was made removes it again; never reuse a worktree you did not create, never
 stop a process you did not start, never take a port it did not hand out. Other projects on this machine use the same
 range: the 2026-11-29 run's `29900/29901` were taken by another project minutes after it ended.
 
-`source` the env file in every shell. Every read, build, start and stop runs from `$WT`; the start/stop scripts keep
+`source` the session file in every shell; the later scripts act on the session in `$OUT` (or the file given as their
+argument) and never guess another one. Every read, build, start and stop runs from `$WT`; the start/stop scripts keep
 their PID and port files under `$WT/*/target/`, so they act on this audit's processes only. Never run `./mvnw install`
 or `deploy` (they overwrite the shared `~/.m2` SNAPSHOTs the running plans build against). Never use `7420`/`5173`.
 
@@ -107,12 +110,12 @@ And for every candidate MAJOR, before it is written:
 ## 3. `legacy-scan` outside every git checkout
 
 ```bash
-.claude/skills/ui-audit/scripts/legacy-scan.sh
+.claude/skills/ui-audit/scripts/legacy-scan.sh "$OUT/session.env"
 ```
 
 It copies `$WT/pm-web-app/src` to a fresh `mktemp -d` directory, checks that it is not inside a git checkout, runs
 `DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest legacy-scan` there and writes `$OUT/legacy-scan.json`, then
-removes the copy. Check every match against its `keepWhen`/`dropWhen` rubric; report matches, kept, dropped, and how
+removes the copy. It fails when the scanner gives no readable result. Check every match against its `keepWhen`/`dropWhen` rubric; report matches, kept, dropped, and how
 many files the scanner read.
 
 ## 4. Browser pass
@@ -152,7 +155,7 @@ condition say so.
 
 One screenshot per rendered finding under `$OUT/shots/`, named `{UA-id}-{view}-{locale}-{theme}-{width}.png`.
 
-Stop with `.claude/skills/ui-audit/scripts/finish.sh --stop-only` once the walk is over.
+Stop with `.claude/skills/ui-audit/scripts/finish.sh --stop-only "$OUT/session.env"` once the walk is over.
 
 ## 5. The report
 
@@ -205,10 +208,10 @@ baseline's highest.
 cd "$MAIN" && python3 .plan/execute-script.py plan-marshall:plan-orchestrator:orchestrator inbox write \
   --slug ui-improvements --sender-type orchestrator --sender-id ui-audit-<date> --kind finding \
   --payload-file ".plan/temp/ui-audit/<date>/report.md"
-.claude/skills/ui-audit/scripts/finish.sh
+.claude/skills/ui-audit/scripts/finish.sh "$OUT/session.env"
 ```
 
-`finish.sh` stops the app and the mock started from `$WT`, checks the block's two ports are free, and removes the
+`finish.sh` stops the app and the mock started from `$WT` (only a recorded PID whose process runs from `$WT`), checks the block's two ports are free, and removes the
 worktree without forcing (a worktree with changes is reported, not removed: the audit wrote into it by mistake). Then
 say in one line: the message filed, the counts per severity, the design questions, the coverage cells left empty, and
 that nothing else was written. Do not land the ledger; the orchestrator drains the message.
