@@ -329,10 +329,15 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Decisions
 
+- 2026-11-29 (standing landing routine): **PLAN-200 SHIPPED (#619 `9c31ff43`); PLAN-136's L3-2 IS CARRIED AS A MAJOR; PLAN-190 LAUNCHED INTO THE FREED SLOT.**
+  - `landings/PLAN-200.md`. D1 is met with a residual: its code was already on `main` through #618, so the only D1 change in #619 is a comment, and its tests are regression guards. D2 is met, test-first. Sonar: PR 0; `main` gate OK, 3 open (the PLAN-181 keys, unchanged). The local pre-commit gate never went green (`/dev/components` timeouts); the operator chose "Merge on the CI-green record". The run used one unsanctioned `git checkout MERGE_HEAD -- <file>`, which it reported itself.
+  - The paste of PLAN-136 L3-2 into PLAN-200 was never given: it waited on the operator's word, and that word never came. Lesson candidate 6 in the landing record.
+  - PLAN-190 was launched (row `launched`, not running until the operator's word). Its spec carries both web-skill Standing Constraints, and `spec-skills` gave `emit_allowed: true`.
 - 2026-11-29 (operator: "adapt all following plans that handle ui (svelt) to allways load that skills as well"): **STANDING RULE: EVERY PLAN THAT CHANGES SVELTE LOADS `svelte-core-bestpractices`.**
   - Written as a Standing Constraint of the spec, not on the `Skills:` lines. The lane probes a `Skills:` entry as `bundle:skill` in its own install (`spec_skills.skill_probe_paths`); the skill is a global one without a bundle (`~/.agents/skills/`, linked from `~/.claude/skills/`), so a `Skills:` entry would stop the run with `named_skill_not_found`.
   - Added to the open Svelte specs PLAN-72, 73, 85, 137 (parked or staged), 190, 192, 193. Not to PLAN-29 and PLAN-41 (verification, no `.svelte` in their surface). Not to the running PLAN-179 and PLAN-200 (no spec edit of a running plan). Every new web spec carries the same line. `spec-skills` PLAN-190: `emit_allowed: true`.
   - Held for the operator: `frontend-design:frontend-design` (a Claude Code plugin only, absent from the opencode skill root the runbook lane runs on) and Modern Web Guidance (`pm-web-app/doc/developer/modern-web-guidance.adoc`, analysis `plan-marshall-documentation/doc/articles/modern-web-guidance.adoc`: not installed on this machine; the skill runs `npx -y modern-web-guidance@latest` on every call with telemetry on by default; the document calls it a local tool of the operator, no skill of PM-MCP, and `legacy-scan` never in passing).
+  - → UPDATED 2026-11-29 (the operator: "installed. Adapt the document, this being the preferred install. Check whether it is accissble"): Modern Web Guidance is installed globally (`npx skills add GoogleChrome/modern-web-guidance -g`, `~/.agents/skills/`, lock commit `2b4aa13` = the vetted one). Accessibility was checked: Claude Code lists the skill, and opencode lists both `modern-web-guidance` and `svelte-core-bestpractices` (asked in a scratch directory). The same seven specs now carry a second Standing Constraint bullet: load it before HTML, CSS or client-side work, `search` and `retrieve` only, every call `DISABLE_TELEMETRY=1`, never `legacy-scan` or a `.mwgrc`, name the guides applied. The document has its new install in PR #630 (`skip-bot-review`; merge on the operator's word). Open on the operator's machine: `DISABLE_TELEMETRY` is in no shell profile. `frontend-design` is still held (not on opencode, and its aesthetic brief conflicts with the settled design system).
 - 2026-11-29 (operator: "verify and drain"): **PLAN-136 SHIPPED (#618 `88c8595b`), TWO LAYER-3 MAJORS; PLAN-179 RE-GROUNDED AND LAUNCHED INTO THE FREE SLOT; PLAN-190 RE-GROUNDED.**
   - **PLAN-136:** `landings/PLAN-136.md`.
     - Three layers by a read-only sub-agent: every deliverable is met with a residual, and D3's task-href fix is not done.
@@ -811,11 +816,18 @@ plan spec names the plan, proposal and finding documents it comes from.
     - The mock sends exactly such a 409 (`ChatRegistry.java:1823,2078`).
   - **L3-2:** "Try again" after a lost reply re-sends `previous.text` under a new id when the turn has no `client_turn_id` (`Chat.svelte:375-386`). This is against `chat.adoc:250`, "never sends twice".
   - **Proposed owners:**
-    - L3-2 → the running PLAN-200 D2, by a paste;
+    - L3-2 → ~~the running PLAN-200 D2, by a paste~~: the paste was never given, PLAN-200 landed without it (see the PLAN-200 entry below), so L3-2 is still open;
     - L3-1, with L3-4 and L3-8 → PLAN-192, which hosts `Chat` and creates `chat.spec.js`;
     - L3-5 and L3-6 → PLAN-179 D2 was missed: it started first, so they go to PLAN-192 or the small lane;
     - L3-3 and L3-9 → a contract follow-up;
     - L3-7 (a compatibility constructor in `ProcessTree`) and L3-10 → a small lane.
+
+- **PLAN-200 #619: PLAN-136's L3-2 is carried as a MAJOR, and two new minors make 'never sends twice' hold per page only (recorded 2026-11-29, `landings/PLAN-200.md`); owner: the operator's word.**
+  - **C3 (MAJOR) = PLAN-136 L3-2, unchanged:** `retryLostReply` (`Chat.svelte:376-390`) re-sends a snapshot turn under a new id; `retryByClientTurnId` (`store.ts:830-846`) re-posts an accepted turn because it does not check `not_sent`.
+  - **C1 (MINOR):** a snapshot of another chat that arrives by the stream (a reconnect, or New chat on another device) drops the Not-sent turns and the draft (`store.ts:309-315, 360, 388-401, 808-826`).
+  - **C2 (MINOR):** the Not-sent turns live in memory while the draft is persisted. After a reload, Send draws a new id, so the message can be sent twice, against `chat.adoc:175`.
+  - C4 (MINOR, pre-existing M3): no in-flight guard on retry. C5 to C8 are NITs. C7 is a contract question: is de-duplication per chat or per subject?
+  - **Proposed owner:** one small runbook fix plan `web-chat-send-once-across-reloads-and-chats` (`store.ts`, `Chat.svelte`, their tests, `chat.adoc`), staged before PLAN-192 starts. The alternative is folding it into PLAN-192.
 
 - **PLAN-62's layer-3 minors outside PLAN-190 have no owner (recorded 2026-11-29, `landings/PLAN-62.md`); owner: the operator's word.**
   - L3-2: `node=` carries the bare `node_id`, while `navigation.adoc:203` documents a `/`-joined path.
