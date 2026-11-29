@@ -3616,10 +3616,14 @@ describe('PlanView on a task’s level', () => {
   });
 
   it('returns to the part the process is at when the plan’s head closes the task', async () => {
-    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    // The plan was loaded on a part (`node=`), so its address remembers one and the view's fallback
+    // is empty: only the return from the task can name the part the plan shows.
+    window.history.replaceState({}, '', '/plans/fix-relay?node=execute');
+    runtimeStore.update((state) => ({ ...state, phaseNode: 'execute' }));
 
     render(PlanView);
+    await screen.findByTestId('plan-title');
+    await fireEvent.click(await screen.findByTestId('task-TASK-003'));
     await screen.findByTestId('activity-feed');
 
     await fireEvent.click(await screen.findByTestId('plan-head'));

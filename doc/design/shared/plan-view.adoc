@@ -152,7 +152,7 @@ Selecting a task of a leaf shows what its worker does, as it does it (link:../..
 
 ----
   Tasks · TASK-003
-  implement · running 6 min · claude sonnet · attempt 1 · 48 k tokens
+  implement · ● running · claude sonnet · attempt 1 · 6 min · 48 k tokens
   ⚠ off track  repeating (5 of 5): shown
   14:02:11  wrote      Reading the relay's transport before changing it.
   14:02:14  tool       read pm-relay/src/main/java/…/Transport.java
@@ -161,7 +161,7 @@ Selecting a task of a leaf shows what its worker does, as it does it (link:../..
   14:03:40  link       submit:TASK-003
 ----
 
-* *The head*: the task's role, its harness and model, its attempt, how long it runs (or ran), and the tokens it used so far (<<tokens>>).
+* *The head*: the task's role, its harness and model, its attempt, its state word, how long it runs (or ran), and the tokens it used so far (<<tokens>>).
 * *The activity*, newest last, each entry with its time and its kind: what the model wrote (cut to the runtime's bound), each tool it called with its target (a file, a command, a link of the task such as `submit:TASK-003`), whether the call failed and the size of its result, never its content, the files it changed, the links of its task it followed, the questions it asked, and its acknowledgement of an answer. A task of a harness whose output gives no event stream shows only the server's entries, and the head says so (`plan.activity.server_only`).
 * *Live while shown*: the client reads the activity from a cursor and opens its live stream only while it shows the task, and closes it when the task is left (`GET /api/v1/plans/{plan_id}/tasks/{queue_task_id}/activity` and `…/activity/events`, link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#local-api[Local API]). Entries that gave way to the journal's bound show as a gap (`plan.activity.gap`). A task that ended shows its activity as it was.
 * *Untrusted*: every text and target may come from the project, a review comment, or a tool result: shown as plain text after removing every control sequence, never as markup and never as a link the client follows; secrets in it are already masked by the runtime (link:decisions.adoc#safety[Decisions, Untrusted Text]).

@@ -2531,7 +2531,6 @@
 
   .plan-tree-panel {
     flex: 1;
-    min-width: 320px;
     min-inline-size: 0;
     border-inline-end: 1px solid var(--color-border);
     overflow-y: auto;
@@ -2997,8 +2996,8 @@
 
   .plan-panel-host[data-layout='stacked'] .plan-tree-panel,
   .plan-panel-host[data-layout='stacked'] .plan-detail-panel {
-    min-width: 0;
-    border-right: none;
+    min-inline-size: 0;
+    border-inline-end: none;
   }
 
   .plan-panel-host[data-layout='stacked'] .plan-tree-panel {
