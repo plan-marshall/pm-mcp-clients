@@ -135,6 +135,7 @@ The fix is the existing `Dialog`/`ConfirmDialog` API. `Dialog` itself does NOT s
   - `PM_MOCK_WEB_PORT=22070 PM_WEB_PORT=22071 ./mvnw -pl pm-web-e2e verify -Pe2e -am`;
   - the full `./mvnw verify`;
   - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
+  - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
   - If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
 - **Ports of this plan:** mock web port `22070`, app port `22071` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
@@ -222,6 +223,18 @@ The fix is the existing `Dialog`/`ConfirmDialog` API. `Dialog` itself does NOT s
   - PLAN-205 (staged): 1, `tokens.test.ts`.
   - PLAN-85 (staged): 1, `routes/+layout.svelte`, only if part (b) runs.
   - PLAN-179 and PLAN-190 (running), PLAN-206: 0. `Tabs.svelte` is consumed, not edited.
+
+## Amendment 2026-11-29 (handle-open, on the operator's decisions)
+
+Written before the emit, against `origin/main` `5b56c508`. Re-read each line it cites at the plan's start (verify-first): an item already fixed on `main` is dropped and named in the landing report, never re-done.
+
+- **Deliverable 1 (b), the deletion of `LessonSourceModal`, is CONFIRMED** (handle-open Q-2, the orchestrator at confidence 85 under the operator's threshold): the modal is mounted at `routes/+layout.svelte:431`, `openLessonSource` has no caller, and Start offers the lesson source itself (`StartView.svelte:507-508`, `openLessons` `:646`). Also remove the layout mount, the `LessonSourceModal` row of `styles/tokens.test.ts:47`, and `stores/lessonSource.ts` with its test.
+- **D0 (new, before deliverable 1).**
+  - (a) **PLAN-178's focus minors:** `Dialog`'s focus recovery runs only without a footer (`Dialog.svelte:179`), so Compare/Retry in the designer's place dialog drop the focus to the body; the remove `ConfirmDialog` returns focus to the units heading instead of its opener (`ProcessDesigner.svelte:1489`); Retry shows no loading and keeps the stale failure. Done when: one test per item fails on a revert (evidence order: `test-first`). This plan's move to the native `<dialog>` may make (a) moot; say which.
+  - (b) **PLAN-176 L3-8:** two tests that cannot fail (`Dialog.test.ts` overflow restore for a single owner and focus outside the menu; `FindingsReviewModal.test.ts` Tab-wrap) are made to fail on a revert, or replaced.
+  - Persona: plan-marshall:persona-implementer
+  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+  - Surface added: `pm-web-app/src/lib/components/ProcessDesigner.svelte` (where not already listed), `routes/+layout.svelte`, `styles/tokens.test.ts`.
 
 ## Hand-Off Command
 

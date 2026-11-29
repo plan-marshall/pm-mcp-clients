@@ -82,6 +82,7 @@ This plan fixes these two and nothing else. The `pm-api` contract stays as it is
   - `PM_MOCK_WEB_PORT=22040 PM_WEB_PORT=22041 ./mvnw -pl pm-web-e2e verify -Pe2e -am`;
   - the full `./mvnw verify`;
   - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
+  - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
   - If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
 - **Ports of this plan:** mock web port `22040`, app port `22041` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
@@ -152,6 +153,18 @@ This plan fixes these two and nothing else. The `pm-api` contract stays as it is
 - Overlap with `PLAN-179` (running): 2 code files, `EpicView.svelte` and `EpicView.test.ts`. That is below the five-file block, but this plan runs after PLAN-190 anyway, and whichever of it and PLAN-179 merges second merges `main`.
 - Overlap with `PLAN-203` (staged): 2 code files, `runtime.ts` and `runtime.test.ts`, in different hunks.
 - `PLAN-137` (parked) also names `EpicDecompositionView.svelte`.
+
+## Amendment 2026-11-29 (handle-open, on the operator's decisions)
+
+Written before the emit, against `origin/main` `5b56c508`. Re-read each line it cites at the plan's start (verify-first): an item already fixed on `main` is dropped and named in the landing report, never re-done.
+
+- **D0 (new, before deliverable 1): the PLAN-191 web minors** (`landings/PLAN-191.md`):
+  - L3-1: the web's `waitLabel` does not echo an unknown wait reason (`pm-web-app/src/lib/views/EpicView.svelte:416-417`), though the operator chose "echo the reason" for the table both clients share.
+  - L3-2: German `held` is `aufgehalten` in the shared catalogue (`pm-api/src/main/resources/messages/common.de.properties:316` `state.plan.held`), while the terminal's words and the design say `zurückgehalten`; align on the design's word in the catalogue and the design's Texts row.
+  - Done when: `EpicView.test.ts` shows an unknown reason echoed, failing on a revert (evidence order: `test-first`); the German word matches the design (evidence order: `none`).
+  - Persona: plan-marshall:persona-implementer
+  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+  - Not here: PLAN-191 L3-3/L3-4 (`WorkActionDialogue`, `pm-operator`) go to PLAN-42a, L3-5 (`ReportRecordsTest`) to the next `pm-api` test plan.
 
 ## Hand-Off Command
 
