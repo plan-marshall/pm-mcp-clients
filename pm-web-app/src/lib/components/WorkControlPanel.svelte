@@ -1156,7 +1156,7 @@
 
 <HoldResolutionModal
   hold={holds[0] ?? null}
-  open={holdOpen}
+  open={holdOpen && !compact}
   {busy}
   project={projectId}
   outcome={holdOutcome}

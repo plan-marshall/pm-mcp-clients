@@ -1919,6 +1919,8 @@ describe('PlanView’s Changes tab', () => {
       await fireEvent.click(screen.getByTestId('task-TASK-003'));
       expect(window.location.pathname).toBe('/plans/fix-relay/tasks/TASK-003');
       expect(nodeInAddress()).toBeNull();
+      // A task is a level: it pushes, so the history's back returns to the plan.
+      expect(push).toHaveBeenCalledTimes(1);
       push.mockRestore();
     });
 
@@ -3675,5 +3677,18 @@ describe('PlanView on a task’s level', () => {
 
     expect(screen.queryByTestId('activity-feed')).toBeNull();
     expect(await screen.findByTestId('node-narrative')).toBeInTheDocument();
+  });
+
+  it('opens no activity stream while the task’s column cannot render', async () => {
+    vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(new Error('scope_not_found'));
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+
+    expect(await screen.findByTestId('plan-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('task-column')).toBeNull();
+    expect(apiClient.subscribeTaskActivity).not.toHaveBeenCalled();
+    expect(apiClient.getTaskActivity).not.toHaveBeenCalled();
   });
 });

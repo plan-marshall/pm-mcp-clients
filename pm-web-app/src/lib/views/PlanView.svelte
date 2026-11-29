@@ -809,6 +809,9 @@
   });
 
   onDestroy(() => {
+    // A read still in flight must not open a subscription for a view that is gone: the generation
+    // makes its answer stale, so it neither writes nor subscribes.
+    activityLoadGeneration += 1;
     runtimeStore.update((s) => ({ ...s, currentProcessTree: null }));
     if (clockTimer !== null) {
       clearInterval(clockTimer);
@@ -827,8 +830,9 @@
   $effect(() => {
     // The task's own level holds the live stream: leaving it ends the read and closes its
     // subscription, so a hidden stream never keeps appending to a column nobody sees
-    // (`plan-view-interaction.adoc#addresses`).
-    if (taskLevelTaskId && planId) {
+    // (`plan-view-interaction.adoc#addresses`). The stream waits for the process the column renders:
+    // a failed first read shows its error and no column, and the retry starts the feed.
+    if (taskLevelTaskId && planId && plan !== null) {
       void loadTaskActivity(planId, taskLevelTaskId);
     } else {
       activityLoadGeneration += 1;
@@ -841,10 +845,14 @@
   });
 
   $effect(() => {
-    // Returning from a task leaves the plan's address without a node (the task's level names none):
-    // the Process tab shows the part the process is at, as a plain load does
+    // The task's level names no node, and the part the plan remembered belongs to the plan, not to
+    // the task: opening the task drops it, so the return picks the part the process is at then
     // (`plan-view-interaction.adoc#defaults`).
-    if (taskLevelTaskId === null && plan !== null && selectedNodeId === null) {
+    if (taskLevelTaskId !== null) {
+      fallbackNodeId = null;
+      return;
+    }
+    if (plan !== null && selectedNodeId === null) {
       fallbackNodeId = defaultNodeSelection(plan.nodes);
     }
   });
@@ -884,9 +892,11 @@
       }
       runtimeStore.update((s) => ({ ...s, currentProcessTree: res }));
       if (previousPlanId !== null && previousPlanId !== res.plan_id) {
-        // Another plan is open: the size the last capture announced belonged to the old one.
+        // Another plan is open: the size the last capture announced belonged to the old one, and
+        // the part the view had chosen is no part of this plan.
         changeFromEvent = null;
         changesReloadToken += 1;
+        fallbackNodeId = null;
       }
 
       // Expand all nodes by default or ensure active path is expanded
@@ -1277,7 +1287,10 @@
       targetRow ??
       document.querySelector(
         '.node-item--running, .node-item--waiting_for_operator, .node-item--waiting_for_you, .node-item--waiting',
-      );
+      ) ??
+      // A one-column window draws no tree, so the opened task has no row to scroll: its column's
+      // head is the place the jump brings into view.
+      (taskLevelTaskId !== null ? document.querySelector('[data-testid="task-column"]') : null);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -1900,6 +1913,13 @@
       <Skeleton shape="card" rows={3} label={$t('plan.view.loading')} />
     </div>
   {:else if errorCode !== null && !plan}
+    {#if $narrowLayout && taskLevelTaskId && upParent?.kind && upParent.address}
+      <!-- The task's column carries the Up; a failed first read shows no column, so the error
+           keeps the way back to the plan. -->
+      <div class="plan-view__up" data-testid="plan-view-up">
+        <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
+      </div>
+    {/if}
     <div class="plan-view__error" data-testid="plan-error">
       <ErrorState
         code={errorCode}
