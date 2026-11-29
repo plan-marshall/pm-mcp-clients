@@ -563,7 +563,7 @@ class FindCommandTest {
 
         @Test
         @DisplayName("names the kind of every match from the catalogue, never from the wire value")
-        void namesEveryKindInBothLanguages() throws IOException {
+        void namesEveryKindInBothLanguages() throws Exception {
             for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
                 var rendered = renderedPageOfEveryKind(locale);
                 for (var kind : FindKind.values()) {
