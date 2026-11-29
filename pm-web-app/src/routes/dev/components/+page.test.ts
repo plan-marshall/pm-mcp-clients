@@ -65,10 +65,16 @@ describe('/dev/components page fixture', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Helles Theme' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Dunkles Theme' })).toBeInTheDocument();
 
-    // The fixture labels carry the page's own theme words, not the raw keys and not the English.
-    const labels = screen
-      .getAllByRole('button', { name: /Zeilenmenü/i })
-      .map((button) => button.getAttribute('aria-label') ?? '');
+    // The fixture labels carry the page's own theme words, not the raw keys and not the English; the
+    // query stays inside each theme's row-menu section, where computing every role of the page costs
+    // more than the whole test may take.
+    const labels = ['light', 'dark'].flatMap((theme) => {
+      const section = document.querySelector(`[data-testid="row-menu-fixture-${theme}"]`);
+      expect(section).not.toBeNull();
+      return within(section as HTMLElement)
+        .getAllByRole('button', { name: /Zeilenmenü/i })
+        .map((button) => button.getAttribute('aria-label') ?? '');
+    });
     expect(labels.filter((label) => label.endsWith(', Helles Theme)'))).toHaveLength(2);
     expect(labels.filter((label) => label.endsWith(', Dunkles Theme)'))).toHaveLength(2);
   }, 60_000);
