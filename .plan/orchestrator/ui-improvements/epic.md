@@ -329,6 +329,31 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Decisions
 
+- 2026-11-29 (operator: "analyze, land and emit"): **PLAN-62 SHIPPED; PLAN-139 STOPPED BEFORE ITS PR, RE-EMITTED; PLAN-201 AND PLAN-139 TAKE THE TWO FREE SLOTS.**
+  - **PLAN-62** shipped #610 (`14d728b3`). `landings/PLAN-62.md` records it.
+    - Three layers by a read-only sub-agent: no layer-3 MAJOR, and L3-1..L3-11 are minors and nits.
+    - Sonar on `main` (analysis at `14d728b3`): gate OK, 0 new, 3 open (the PLAN-181 keys). CI is green at `14d728b3` and `601072bd`.
+    - L3-1, L3-4, L3-6, L3-11 and the two untested jump paths sit in PLAN-190's surface. They fold there at its re-grounding, only on the operator's word.
+    - L3-2, L3-3, L3-5, L3-7, L3-8, L3-10 and two e2e gaps have no owner (Open Defect).
+    - Candidate lessons:
+      - 001, 003, 004 and 006 are promoted to the plan-marshall store as `2026-11-29-07-001..004`;
+      - 002 duplicates `2026-11-13-10-002`;
+      - 005 is a new Open Defect;
+      - 003's local fact, 007 and 008 are a new Watch.
+  - **PLAN-139**'s first run (opencode, `deepseek-v4.1-flash/high`) stopped before the PR with its self-review blockers open. No deliverable was met.
+    - The branch `feature/139-cli-chat-knows-and-status` is at `88c1801e`. A read-only sub-agent verified it: it merges cleanly with `601072bd`, and touches neither `PmConsole.java` nor a web file.
+    - The sub-agent found three new MAJORs on the branch, which is not merged:
+      - `ActionSupport.runInProcess` runs without the `PmOperator` factory;
+      - `o` with no status line leaves the chat;
+      - `OPEN_ID` swallows a message that starts with "o ".
+    - JLine 4.5.0's pre-fill works. The test lacked the empty line that sends.
+    - The spec gained `## Continuation 2026-11-29` (the plan was not running) and 3 surface paths. `spec-skills`: `emit_allowed: true`. The row went `running` → `launched`, and the same command is handed out again.
+  - **Slots:** PLAN-136 and PLAN-200 are running, so 2 are free.
+    - PLAN-201 is launched (the operator's next).
+    - PLAN-139's continuation is launched.
+    - PLAN-201 and PLAN-139 share no code file (the branch does not touch `PmConsole.java`).
+  - **Next after them:** PLAN-190, re-grounded at `14d728b3` first (#610 changed `PlanView.svelte` by +282). Then PLAN-140 after PLAN-139, PLAN-179 after PLAN-136, and PLAN-192 after PLAN-136 and PLAN-200.
+
 - 2026-11-28 (operator: "Stage a runbook lane to rebase #405. It must be the next plan"): **PLAN-201 STAGED, NEXT TO EMIT.**
   - `plans/PLAN-201-find-kind-words-rebase.md`, WS-05, runbook lane, 2 deliverables:
     - D1: the three fixes of #405 on today's `main`, with the kind word from `common.kind.*` (#468 retired `overview.find.kind.*`);
@@ -743,6 +768,19 @@ plan spec names the plan, proposal and finding documents it comes from.
 - 2026-11-28 (orchestrator, routine): PLAN-139's D4 split proposal (2026-11-27) is withdrawn. It existed so the work could run while PLAN-138 was unlanded, and PLAN-138 has landed. PLAN-138 L3-1 (the vacuous escape test) and L3-5 (a silent end) fold into PLAN-139, because they lie in the same files.
 
 ## Open Defects
+
+- **PLAN-62's layer-3 minors outside PLAN-190 have no owner (recorded 2026-11-29, `landings/PLAN-62.md`); owner: the operator's word.**
+  - L3-2: `node=` carries the bare `node_id`, while `navigation.adoc:203` documents a `/`-joined path.
+  - L3-3: `tab=intent&node=` is dropped (`routes.ts:597`), so the `keepTab` branch is dead from an address.
+  - L3-5: the icon button's only accessible name is `plan.path.jump` = "to where it is".
+  - L3-7: `getNodeDisplayName` strips a leading kind word from a real title.
+  - L3-8 and L3-10 (NIT): row clipping, and the kind word in the narrative's outline.
+  - The e2e gaps: `plan-view.spec.js:94` is vacuous, and there is no "no kind word in the row" assertion.
+  - Proposal: one small web plan after PLAN-190, staged only on the operator's word.
+- **`pm-web-app/src/routes/dev/components/+page.test.ts` times out under local parallel load (PLAN-62 candidate lesson 005, 2026-11-29); owner: none yet (the operator's word).**
+  - It came from PLAN-135. Its timeout is 60 s, and it timed out 4 times locally, while passing alone and on CI.
+  - Until it is fixed, a local verify failure in this one test reads as load-induced.
+  - Fix proposal: split it or cut its render cost; do not raise the timeout.
 
 - **The e2e suite is red on `main` at `designer.spec.js:264/272` and `chrome.spec.js:31` (recorded 2026-11-28; CI runs no Playwright, so `main`'s CI stays green); owner: PLAN-179 D4.**
   - `designer.spec.js` is red since PLAN-178 #557 (`e22b302d`). It expects "Then in force: the compiled default.", against `designer.remove.none` (`landings/PLAN-70.md:65`).
@@ -1182,6 +1220,13 @@ plan spec names the plan, proposal and finding documents it comes from.
   - Also: PM-WF-24 in `Traceability.adoc` does not trace the terminal chat, and 13 restated key rows were added to `22-texts-actions.adoc` against the spirit of ADR 002.
 
 ## Watches
+
+- **PLAN-62's owed items (recorded 2026-11-29); owner: the operator's word.**
+  - Two owed `architecture enrich insight` hints, re-targeted to `pm-web-e2e` (inbox 007, 008). The orchestrator writes no architecture store.
+    - One failing Playwright spec shows as several Maven "Build error [other]" findings.
+    - `tests/reports.spec.js` and `tests/start.spec.js` carry `no-unused-vars` warnings that `npm run quality` reports.
+  - The root `.gitignore` has no `.svelte-kit/`, and only `pm-web-app/.gitignore:5` has it. A tool run at the root leaves untracked files that block a rebase (inbox 003). This is a trivial direct fix on the operator's word.
+  - `marshal.json` is stale against the installed plan-marshall: `/marshall-steward` is owed.
 
 > ↪ Relocated to `settled.md` § "Closed Watches relocated on 2026-11-28 (cleanup)" — closed watches: fixed or moot, owners shipped (cleanup 2026-11-28)
 
