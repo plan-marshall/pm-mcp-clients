@@ -1146,7 +1146,7 @@ describe('DecisionView component', () => {
       ],
       [
         { id: 'dec-101', answer: 'rebase', channel: 'web' },
-        'dec-101 was answered in the web app (—); the chat has ended.',
+        'dec-101 was answered in the web app; the chat has ended.',
       ],
       [{ id: 'dec-101', answer: 'rebase' }, 'dec-101 is answered; the chat has ended with it.'],
     ])('names where an answer elsewhere came from %o', async (payload, line) => {
@@ -1578,7 +1578,7 @@ describe('DecisionView component', () => {
 
       await waitFor(() => expect(screen.queryByText('Select merge strategy')).toBeNull());
       expect(screen.getByTestId('decision-outcome')).toHaveTextContent(
-        'answered in the console, —: waive',
+        'answered in the console: waive',
       );
       await waitFor(() => expect(rowOf('WR-001')).toBeNull());
     });

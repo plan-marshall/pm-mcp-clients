@@ -71,9 +71,10 @@ const DEV_DIR = path.resolve(__dirname, 'dev');
 
 /**
  * Components built by other packages, pending their landing.
- * Chat, ChatTurn, ChatMarkdown, MascotFigure, and TriagePage have landed and are active components.
+ * Chat, ChatTurn, ChatMarkdown, ProposalCard, ChatStatusCard, MascotFigure, and TriagePage have landed
+ * and are active components.
  */
-export const PENDING_LIST = new Set(['ProposalCard', 'ChatStatusCard', 'VoiceInput']);
+export const PENDING_LIST = new Set(['VoiceInput']);
 
 /**
  * Validates that PENDING_LIST names only components that do NOT exist yet.
@@ -193,7 +194,7 @@ describe('vocabulary completeness', () => {
     expect(Object.keys(VOCABULARY)).toHaveLength(8);
     expect(vocabulary).toHaveLength(60);
 
-    // 3 components pending landing (ProposalCard, ChatStatusCard, VoiceInput)
+    // 1 component pending landing (VoiceInput)
     const activeComponents = vocabulary.filter((c) => !PENDING_LIST.has(c.name));
     expect(activeComponents).toHaveLength(60 - PENDING_LIST.size);
 

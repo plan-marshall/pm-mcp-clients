@@ -1,10 +1,12 @@
 <script lang="ts">
   import { get, writable } from 'svelte/store';
   import type { ChatStore, ChatStoreState } from '../chat/store';
-  import type { ChatResource, ChatTarget, LocalChatTurn } from '../chat/types';
+  import type { ChatProposal, ChatResource, ChatTarget, LocalChatTurn } from '../chat/types';
   import Chat from '../components/Chat.svelte';
   import ChatMarkdown from '../components/ChatMarkdown.svelte';
+  import ChatStatusCard from '../components/ChatStatusCard.svelte';
   import ChatTurn from '../components/ChatTurn.svelte';
+  import ProposalCard from '../components/ProposalCard.svelte';
   import { t } from '../i18n';
 
   function buildFixture(tr: (key: string) => string) {
@@ -12,6 +14,17 @@
       kind: 'plan',
       id: 'fix-relay',
       title: tr('web.dev.chat_fixture.title'),
+    };
+    const proposal: ChatProposal = {
+      turn_id: 'dev-t4',
+      reply_turn_id: 'dev-t4',
+      kind: 'revision',
+      summary: tr('web.dev.chat_fixture.proposal_summary'),
+      applies: { key: 'chat.applies.after_task', args: { task_id: 'TASK-4' } },
+      before: tr('web.dev.chat_fixture.proposal_before'),
+      after: tr('web.dev.chat_fixture.proposal_after'),
+      state: 'open',
+      finding: null,
     };
     const turns: LocalChatTurn[] = [
       {
@@ -70,7 +83,46 @@
             refs: [],
             at: '2026-11-27T09:12:00Z',
           },
+          {
+            key: 'chat.line.decision_opened',
+            args: { id: 'Q-009', blocks: 'plan' },
+            refs: [{ kind: 'decision', id: 'Q-009', subject: { kind: 'plan', id: 'fix-relay' } }],
+            at: '2026-11-27T09:13:00Z',
+          },
+          {
+            key: 'chat.line.hold_opened',
+            args: { reason: 'awaiting the operator' },
+            refs: [{ kind: 'hold', id: 'fix-relay', subject: { kind: 'plan', id: 'fix-relay' } }],
+            at: '2026-11-27T09:14:00Z',
+          },
+          {
+            key: 'chat.line.version_changed',
+            args: { version: 8, cause: 'chat' },
+            refs: [{ kind: 'act', act: 'Pause', subject: { kind: 'plan', id: 'fix-relay' } }],
+            at: '2026-11-27T09:15:00Z',
+          },
+          {
+            key: 'chat.line.pr_opened',
+            args: { number: 198 },
+            refs: [],
+            at: '2026-11-27T09:16:00Z',
+          },
         ],
+      },
+      {
+        turn_id: 'dev-t4',
+        kind: 'message',
+        author: 'planner',
+        status: 'complete',
+        format: 'markdown',
+        untrusted: false,
+        model: 'sonnet',
+        text: tr('web.dev.chat_fixture.role_turn'),
+        steps: [],
+        refs: [],
+        at: '2026-11-27T09:17:00Z',
+        reason: null,
+        lines: [],
       },
     ];
     const chat: ChatResource = {
@@ -86,16 +138,17 @@
         ],
         as_of: '2026-11-27T09:12:00Z',
       },
-      proposal: null,
+      proposal,
       turns,
       before: null,
     };
-    return { subj, turns, chat };
+    return { subj, turns, chat, proposal };
   }
 
   const initialFixture = buildFixture(get(t));
   let subject = $state(initialFixture.subj);
   let fixtureChat = $state(initialFixture.chat);
+  let fixtureProposal = $state(initialFixture.proposal);
 
   const inner = writable<ChatStoreState>({
     target: initialFixture.subj,
@@ -118,6 +171,7 @@
     const next = buildFixture($t);
     subject = next.subj;
     fixtureChat = next.chat;
+    fixtureProposal = next.proposal;
     inner.update((s) => ({
       ...s,
       target: next.subj,
@@ -159,6 +213,25 @@
     reason: null,
     lines: [],
   };
+
+  let changedSince: ChatProposal = $derived({
+    ...fixtureProposal,
+    turn_id: 'dev-cs',
+    state: 'open',
+    finding: { key: 'chat.finding.changed_since', args: { plan: 'fix-relay', version: 8 } },
+  });
+  let alreadyQueued: ChatProposal = $derived({
+    ...fixtureProposal,
+    turn_id: 'dev-aq',
+    state: 'open',
+    finding: { key: 'chat.finding.already_queued', args: { plan: 'fix-relay' } },
+  });
+  let lapsed: ChatProposal = $derived({ ...fixtureProposal, turn_id: 'dev-lp', state: 'lapsed' });
+  let accepted: ChatProposal = $derived({
+    ...fixtureProposal,
+    turn_id: 'dev-ac',
+    state: 'accepted',
+  });
 </script>
 
 <div class="chat-fixture">
@@ -167,6 +240,26 @@
   </div>
   <div class="chat-fixture__turn">
     <ChatTurn turn={standaloneTurn} scope="plan" subject={fixtureChat.subject} />
+  </div>
+  <div class="chat-fixture__proposal">
+    <ProposalCard proposal={changedSince} subjectLabel="fix-relay" />
+  </div>
+  <div class="chat-fixture__proposal">
+    <ProposalCard proposal={alreadyQueued} subjectLabel="fix-relay" />
+  </div>
+  <div class="chat-fixture__proposal">
+    <ProposalCard proposal={lapsed} subjectLabel="fix-relay" />
+  </div>
+  <div class="chat-fixture__proposal">
+    <ProposalCard proposal={accepted} subjectLabel="fix-relay" />
+  </div>
+  <div class="chat-fixture__proposal">
+    <ChatStatusCard
+      kind="decision"
+      id="Q-007"
+      state={$t('web.dev.chat_fixture.card_state')}
+      href="/plans/fix-relay?open=decision:Q-007&chat=open"
+    />
   </div>
   <div class="chat-fixture__markdown">
     <ChatMarkdown text={$t('web.dev.chat_fixture.markdown_sample')} />
@@ -187,6 +280,7 @@
   }
 
   .chat-fixture__turn,
+  .chat-fixture__proposal,
   .chat-fixture__markdown {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);

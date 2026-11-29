@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import de.planmarshall.api.chat.ChatOrigin;
 import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.chat.ChatSubjectKind;
 import de.planmarshall.api.chat.MessageText;
@@ -250,10 +251,29 @@ class ProcessTreeTest {
         assertThrows(JsonFormatException.class, () -> ProcessTree.fromMap(malformed));
     }
 
+    @Test
+    @DisplayName("should carry the version origin through a round-trip and refuse one that is not a chat origin")
+    void shouldRoundTripOrigin() throws Exception {
+        var planId = Generators.nonBlankStrings().next();
+        var project = new ProcessProjectRef(planId, planId, null);
+        var origin = new ChatOrigin(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next());
+        var tree = new ProcessTree(planId, planId, project, null, "execute", "running", null,
+                false, 2, new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false),
+                List.of(), List.of(), null, null, 0L, null, null, origin);
+
+        var json = tree.toJson();
+        var parsed = ProcessTree.fromJson(json);
+        var malformed = new LinkedHashMap<>(tree.toMap());
+        malformed.put("origin", Map.of("kind", "not-a-chat", "chat_id", planId, "turn_id", planId));
+
+        assertTrue(json.contains("\"origin\""));
+        assertEquals(origin, parsed.origin());
+        assertThrows(JsonFormatException.class, () -> ProcessTree.fromMap(malformed));
+    }
+
     @Nested
     @DisplayName("Reading a sparse tree")
     class SparseTree {
-
         private static final ProcessTokens NONE_YET = new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false);
 
         @Test

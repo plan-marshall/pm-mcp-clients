@@ -529,10 +529,16 @@
    */
   function answeredElsewhereNotice(id: string, channel?: string, device?: string): string {
     if (channel !== 'cli' && channel !== 'web') return $t('decision.chat.answered', { id });
+    if (!device) {
+      return $t('decision.chat.closed_elsewhere_no_device', {
+        id,
+        channel: $t(`decision.channel.${channel}`),
+      });
+    }
     return $t('decision.chat.closed_elsewhere', {
       id,
       channel: $t(`decision.channel.${channel}`),
-      device: device || '—',
+      device,
     });
   }
 
@@ -634,14 +640,22 @@
         } else {
           outcome = {
             tone: 'neutral',
-            text: $t('decision.outcome.answered_elsewhere', {
-              channel:
-                answer.channel === 'cli' || answer.channel === 'web'
-                  ? $t(`decision.channel.${answer.channel}`)
-                  : $t('decision.channel.other'),
-              device: answer.device || '—',
-              answer: label,
-            }),
+            text: answer.device
+              ? $t('decision.outcome.answered_elsewhere', {
+                  channel:
+                    answer.channel === 'cli' || answer.channel === 'web'
+                      ? $t(`decision.channel.${answer.channel}`)
+                      : $t('decision.channel.other'),
+                  device: answer.device,
+                  answer: label,
+                })
+              : $t('decision.outcome.answered_elsewhere_no_device', {
+                  channel:
+                    answer.channel === 'cli' || answer.channel === 'web'
+                      ? $t(`decision.channel.${answer.channel}`)
+                      : $t('decision.channel.other'),
+                  answer: label,
+                }),
           };
         }
         ownRequests.delete(id);

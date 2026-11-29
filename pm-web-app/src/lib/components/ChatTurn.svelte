@@ -7,6 +7,7 @@
   import { currentLocale, t } from '../i18n';
   import Button from './Button.svelte';
   import ChatMarkdown from './ChatMarkdown.svelte';
+  import ChatStatusCard from './ChatStatusCard.svelte';
   import Icon from './Icon.svelte';
   import Link from './Link.svelte';
   import WaitingMark from './WaitingMark.svelte';
@@ -20,6 +21,7 @@
     deviceName?: string | null;
     onretry?: (clientTurnId: string) => void;
     onedit?: (clientTurnId: string) => void;
+    onlostretry?: () => void;
   }
 
   let {
@@ -31,6 +33,7 @@
     deviceName = null,
     onretry,
     onedit,
+    onlostretry,
   }: ChatTurnProps = $props();
 
   let stepsExpanded = $state(false);
@@ -41,6 +44,11 @@
   let isStreaming = $derived(turn.status === 'streaming' && !turn.delivery);
   let hasStepsToFold = $derived(turn.text.length > 0 && turn.steps.length > 0);
   let foldLines = $derived(isNotice && (turn.lines?.length ?? 0) > 3);
+  // A notice with neither text nor lines draws nothing: the empty article it used to leave was the
+  // PLAN-161 residue.
+  let hasNoticeContent = $derived(
+    turn.text.length > 0 || (turn.lines?.length ?? 0) > 0,
+  );
 
   let authorLabel = $derived.by(() => {
     if (!isOperator) return turn.author;
@@ -69,6 +77,7 @@
   }
 </script>
 
+{#if !isNotice || hasNoticeContent}
 <article
   class="chat-turn"
   class:chat-turn--operator={isOperator}
@@ -79,7 +88,7 @@
   data-testid="chat-turn"
   data-turn-id={turn.turn_id}
 >
-  {#if isNotice}
+  {#if isNotice && hasNoticeContent}
     <div class="chat-turn__notice-body">
       {#if turn.text}
         <p class="chat-turn__plain">{turn.text}</p>
@@ -122,11 +131,36 @@
                 {#if line.refs && line.refs.length > 0}
                   <span class="chat-turn__line-refs">
                     {#each line.refs as ref, refIdx (refIdx)}
-                      <Link
-                        look="chip"
-                        href={hrefForTurnRef(ref, subject)}
-                        label={ref.id ?? ref.act ?? ref.kind}
-                      />
+                      {#if ref.kind === 'decision'}
+                        <ChatStatusCard
+                          kind="decision"
+                          id={ref.id ?? ''}
+                          state={translateChatMessage($t, { key: line.key, args: line.args })}
+                          href={hrefForTurnRef(ref, subject)}
+                        />
+                      {:else if ref.kind === 'hold'}
+                        <ChatStatusCard
+                          kind="hold"
+                          id={ref.id ?? ''}
+                          state={translateChatMessage($t, { key: line.key, args: line.args })}
+                          href={hrefForTurnRef(ref, subject)}
+                        />
+                      {:else if ref.kind === 'act'}
+                        <ChatStatusCard
+                          kind="act"
+                          state={$t('control.chat.card.act', {
+                            act: ref.act ?? '',
+                            subject: subjectLabel || subject?.id || '',
+                          })}
+                          href={hrefForTurnRef(ref, subject)}
+                        />
+                      {:else}
+                        <Link
+                          look="chip"
+                          href={hrefForTurnRef(ref, subject)}
+                          label={ref.id ?? ref.act ?? ref.kind}
+                        />
+                      {/if}
                     {/each}
                   </span>
                 {/if}
@@ -222,10 +256,17 @@
         {/if}
       </div>
     {:else if turn.status === 'stopped'}
-      <p class="chat-turn__status">{$t('control.chat.stopped')}</p>
+      <p class="chat-turn__client-notice" data-testid="chat-client-notice">
+        {$t('control.chat.stopped')}
+      </p>
     {:else if turn.status === 'failed' && turn.reason}
-      <p class="chat-turn__status chat-turn__status--error">
-        {translateChatMessage($t, turn.reason)}
+      <p class="chat-turn__client-notice" data-testid="chat-client-notice">
+        <span>{translateChatMessage($t, turn.reason)}</span>
+        {#if turn.reason.key === 'chat.reason.lost' && onlostretry}
+          <Button variant="ghost" size="sm" onclick={() => onlostretry?.()}>
+            {$t('common.action.retry')}
+          </Button>
+        {/if}
       </p>
     {/if}
 
@@ -251,6 +292,7 @@
     {/if}
   {/if}
 </article>
+{/if}
 
 <style>
   .chat-turn {
@@ -277,9 +319,9 @@
 
   .chat-turn--notice {
     align-self: stretch;
-    padding: var(--space-1) var(--space-2);
-    border-left: 2px solid var(--color-border);
-    color: var(--color-text-secondary);
+    padding: var(--space-1) 0;
+    text-align: center;
+    color: var(--color-text-muted);
     font-size: var(--text-sm);
   }
 
@@ -374,6 +416,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: var(--space-1);
   }
 
@@ -428,6 +471,18 @@
 
   .chat-turn__status--error {
     color: var(--color-danger-text);
+  }
+
+  .chat-turn__client-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    margin: 0;
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
   }
 
   .chat-turn__failed {

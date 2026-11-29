@@ -16,6 +16,32 @@ const KNOWS_PREFIX = 'chat.knows.';
 const APPLIES_PREFIX = 'chat.applies.';
 const STEP_PREFIX = 'chat.step.';
 
+/**
+ * Resolves a proposal's `applies` line to the word its card uses.
+ *
+ * `chat.applies.after_task` reads as `control.chat.at_boundary`, `chat.applies.on_start` as
+ * `control.chat.at_start` with the plan it names (or the chat's own plan where the wire sends none);
+ * the queued-revision line `control.chat.revision_queued` is the plan head's, not the card's.
+ *
+ * @param translate catalogue lookup callback
+ * @param message the proposal's `applies` message
+ * @param plan the plan the proposal belongs to
+ * @returns translated applies sentence
+ */
+export function translateProposalApplies(
+  translate: ChatTranslator,
+  message: MessageText,
+  plan: string,
+): string {
+  if (message.key === 'chat.applies.on_start') {
+    const named = message.args?.plan;
+    return translate('control.chat.at_start', {
+      plan: typeof named === 'string' && named ? named : plan,
+    });
+  }
+  return translate('control.chat.at_boundary');
+}
+
 const REASON_KEYS: Record<string, string> = {
   'chat.reason.lost': 'control.chat.lost',
   'chat.reason.too_long': 'control.chat.too_long_reply',
