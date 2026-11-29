@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
-  import { translateChatMessage } from '../chat/messages';
+  import { readPlanSnapshot } from '../chat/client';
   import { createChatStore, type ChatStore, type ChatStoreState } from '../chat/store';
   import type { ChatScopeKind, ChatSubject, ChatTarget, MessageText, TurnRef } from '../chat/types';
   import { formatTime } from '../display/format';
@@ -71,8 +71,40 @@
   let composeRef: { focus: () => void } | undefined = $state();
   let confirmNewOpen = $state(false);
   let dismissedRefToken = $state<string | null>(null);
-  let previousCompletedId = '';
+  let scrollTarget = $state<string | null>(null);
+  let scrollRequest = $state(0);
   let announcement = $state('');
+  /** The frame that restores a repeated announcement, so it lands in a later frame. */
+  let announcementFrame: number | null = null;
+  /** The last proposal turn announced, seeded from the first snapshot so an open one is silent. */
+  let announcedProposalId: string | null = null;
+  let proposalSeeded = false;
+
+  /**
+   * Writes an announcement into the polite region. A live region announces only a change, so the same
+   * words again are cleared first and restored in a later frame.
+   *
+   * @param text the words to announce
+   */
+  function announce(text: string): void {
+    if (announcementFrame !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(announcementFrame);
+      announcementFrame = null;
+    }
+    if (text !== announcement) {
+      announcement = text;
+      return;
+    }
+    announcement = '';
+    if (typeof requestAnimationFrame !== 'function') {
+      announcement = text;
+      return;
+    }
+    announcementFrame = requestAnimationFrame(() => {
+      announcementFrame = null;
+      announcement = text;
+    });
+  }
 
   const MAX_LENGTH = 8000;
   const COUNTER_THRESHOLD = 7000;
@@ -141,6 +173,126 @@
       .find((turn) => turn.author !== 'operator' && turn.status === 'streaming') ?? null,
   );
 
+  let openProposal = $derived(
+    chatState.chat?.proposal &&
+      (chatState.chat.proposal.state === 'open' || chatState.chat.proposal.state === 'refused')
+      ? chatState.chat.proposal
+      : null,
+  );
+
+  let pinnedLabel = $derived(
+    openProposal
+      ? $t('control.chat.pinned', {
+          kind: $t('control.chat.proposal.kind', { kind: openProposal.kind }),
+        })
+      : '',
+  );
+
+  /** The plan's version after the applied proposal, read once, so its line can name it. */
+  let appliedVersion = $state<number | null>(null);
+  /** The chat and proposal turn that version belongs to, so a later chat never reuses it. */
+  let appliedFor = $state<string | null>(null);
+
+  $effect(() => {
+    const chat = chatState.chat;
+    const proposal = chat?.proposal;
+    if (!chat || !proposal || proposal.state !== 'applied' || proposal.kind === 'follow_up') {
+      appliedVersion = null;
+      appliedFor = null;
+      return;
+    }
+    if (subject.kind !== 'plan') {
+      return;
+    }
+    const identity = `${chat.id}:${proposal.turn_id}`;
+    if (appliedFor === identity) {
+      return;
+    }
+    // A different chat or proposal: the previous version no longer describes this line.
+    appliedVersion = null;
+    appliedFor = null;
+    const planId = subject.id;
+    const turnId = proposal.turn_id;
+    void readPlanSnapshot(planId).then((snapshot) => {
+      // Only the version this proposal made, on the same chat and turn: the plan's origin names its turn.
+      if (
+        snapshot &&
+        snapshot.version !== null &&
+        snapshot.originTurnId === turnId &&
+        chatState.chat?.id === chat.id &&
+        chatState.chat?.proposal?.turn_id === turnId
+      ) {
+        appliedVersion = snapshot.version;
+        appliedFor = identity;
+      }
+    });
+  });
+
+  /** The plan the chat's revisions belong to: the plan, or the plan of the decision it belongs to. */
+  let revisionPlan = $derived.by(() => {
+    if (subject.kind === 'decision' && subject.scope) {
+      const scope = subject.scope;
+      if (scope.kind === 'plan' || scope.kind === 'epic' || scope.kind === 'entry') {
+        return scope.id;
+      }
+    }
+    return subject.id;
+  });
+
+  /**
+   * @param channel a channel the end of the chat names
+   * @returns the channel's word, or another client's
+   */
+  function channelWord(channel?: string | null): string {
+    return channel === 'web' || channel === 'cli'
+      ? $t(`decision.channel.${channel}`)
+      : $t('decision.channel.other');
+  }
+
+  /**
+   * The line that says why the chat ended, one for each cause of `chat.ended`.
+   */
+  let endedNotice = $derived.by(() => {
+    const ended = chatState.endedBy;
+    if (!ended) return '';
+    const label = subjectTitle;
+    switch (ended.ended_by) {
+      case 'operator':
+        if (ended.channel && ended.device && ended.device !== localDevice) {
+          return $t('control.chat.ended_elsewhere', {
+            channel: channelWord(ended.channel),
+            device: ended.device,
+            subject: label,
+          });
+        }
+        return $t('control.chat.ended', { subject: label });
+      case 'proposal_carried':
+        return $t('control.chat.carried', { subject: label });
+      case 'answered_elsewhere':
+        if (subject.kind === 'decision' && ended.channel) {
+          return ended.device
+            ? $t('decision.chat.closed_elsewhere', {
+                id: label,
+                channel: channelWord(ended.channel),
+                device: ended.device,
+              })
+            : $t('decision.chat.closed_elsewhere_no_device', {
+                id: label,
+                channel: channelWord(ended.channel),
+              });
+        }
+        return subject.kind === 'decision'
+          ? $t('decision.chat.answered', { id: label })
+          : $t('control.chat.subject_ended', { subject: label });
+      case 'subject_ended':
+        return subject.kind === 'decision'
+          ? $t('decision.chat.answered', { id: label })
+          : $t('control.chat.subject_ended', { subject: label });
+      case 'entry_closed':
+        return $t('control.chat.entry_closed', { outcome: 'other' });
+    }
+  });
+
   let knowsSummary = $derived.by(() => {
     const context = chatState.chat?.context;
     if (!context || context.knows.length === 0 || !roleName) return '';
@@ -197,6 +349,46 @@
     composeRef?.focus();
   }
 
+  /**
+   * Scrolls the transcript to the open proposal's card, as the pinned line's act does.
+   */
+  function showPinnedProposal(): void {
+    if (!openProposal) return;
+    const proposalTurnId = openProposal.turn_id;
+    // A proposal older than the loaded page first needs its turn read, or the transcript has no card
+    // to scroll to.
+    void activeStore.loadToTurn(proposalTurnId).then((loaded) => {
+      if (!loaded) {
+        return;
+      }
+      scrollTarget = proposalTurnId;
+      scrollRequest += 1;
+    });
+  }
+
+  /**
+   * Re-sends the operator message that produced a lost reply, the same turn where the client still
+   * holds its id (the runtime de-duplicates it) and a fresh one otherwise.
+   *
+   * @param turnId the lost role turn
+   */
+  function retryLostReply(turnId: string): void {
+    const index = chatState.turns.findIndex((turn) => turn.turn_id === turnId);
+    if (index < 0) return;
+    for (let cursor = index - 1; cursor >= 0; cursor--) {
+      const previous = chatState.turns[cursor];
+      if (previous.author !== 'operator') continue;
+      if (previous.client_turn_id) {
+        void activeStore.retryTurn(previous.client_turn_id);
+        return;
+      }
+      if (previous.text.trim()) {
+        void activeStore.send(previous.text);
+        return;
+      }
+    }
+  }
+
   function hideChat(): void {
     onhide?.();
     opener?.focus();
@@ -243,7 +435,10 @@
   }
 
   function requestNewChat(): void {
-    if (chatState.chat?.proposal?.state === 'open') {
+    if (
+      chatState.chat?.proposal?.state === 'open' ||
+      chatState.chat?.proposal?.state === 'refused'
+    ) {
       confirmNewOpen = true;
       return;
     }
@@ -264,19 +459,25 @@
   });
 
   $effect(() => {
-    const completed = [...chatState.turns]
-      .reverse()
-      .find((turn) => turn.author !== 'operator' && turn.status !== 'streaming');
-    if (completed && completed.turn_id !== previousCompletedId) {
-      previousCompletedId = completed.turn_id;
-      if (completed.status === 'stopped' && !completed.text) {
-        announcement = $t('control.chat.stopped');
-      } else if (completed.kind === 'notice' && !completed.text && completed.lines?.length) {
-        const first = completed.lines[0];
-        announcement = translateChatMessage($t, { key: first.key, args: first.args });
-      } else {
-        announcement = completed.text;
-      }
+    // The polite region carries one thing: the announcement of a new proposal, once per turn id.
+    // The first snapshot of a chat seeds it — whether or not it already carries a proposal — so a
+    // proposal already open when the chat opens is not read again, and the first one to arrive
+    // afterwards is announced.
+    const chat = chatState.chat;
+    if (!chat) return;
+    if (!proposalSeeded) {
+      proposalSeeded = true;
+      announcedProposalId = chat.proposal?.turn_id ?? null;
+      return;
+    }
+    const proposal = chat.proposal;
+    if (proposal && proposal.state === 'open' && proposal.turn_id !== announcedProposalId) {
+      announcedProposalId = proposal.turn_id;
+      announce(
+        $t('control.chat.proposal.announce', {
+          kind: $t('control.chat.proposal.kind', { kind: proposal.kind }),
+        }),
+      );
     }
   });
 
@@ -290,6 +491,9 @@
   });
 
   onDestroy(() => {
+    if (announcementFrame !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(announcementFrame);
+    }
     unsubscribe();
     ownedStore?.disconnect();
   });
@@ -354,6 +558,14 @@
   </header>
 
   <div class="chat__body">
+    {#if chatState.error && chatState.hasOlder}
+      <div class="chat__older-error" role="status">
+        <span>{$t('web.chat.older_failed')}</span>
+        <Button variant="ghost" size="sm" onclick={() => void activeStore.loadOlder()}>
+          {$t('common.action.retry')}
+        </Button>
+      </div>
+    {/if}
     {#if chatState.error && !chatState.loading && !chatState.chat && chatState.turns.length === 0}
       <div class="chat__error" role="alert">
         <p class="chat__error-line">{$t('web.chat.load_failed')}</p>
@@ -361,7 +573,7 @@
           {$t('common.action.retry')}
         </Button>
       </div>
-    {:else if chatState.turns.length === 0 && !chatState.loading}
+    {:else if chatState.turns.length === 0 && !chatState.loading && !endedNotice}
       <div class="chat__empty">
         <p class="chat__empty-line">
           {$t('control.chat.empty', {
@@ -388,18 +600,35 @@
         hasOlder={chatState.hasOlder}
         loadingOlder={chatState.loadingOlder}
         {announcement}
-        focusTurnId={turnId}
+        focusTurnId={scrollTarget ?? turnId}
+        focusRequest={scrollRequest}
+        proposal={chatState.chat?.proposal ?? null}
+        proposalBusy={chatState.proposalBusy}
+        proposalVersion={appliedVersion}
+        plan={revisionPlan}
+        {endedNotice}
         onloadolder={() => activeStore.loadOlder()}
         onretry={(clientTurnId) => activeStore.retryTurn(clientTurnId)}
         onedit={(clientTurnId) => {
           activeStore.editFailedTurn(clientTurnId);
           focusComposer();
         }}
+        onlostretry={retryLostReply}
+        onacceptproposal={(proposalTurnId) => void activeStore.acceptProposal(proposalTurnId)}
+        onrejectproposal={(proposalTurnId) => void activeStore.rejectProposal(proposalTurnId)}
       />
     {/if}
   </div>
 
   <div class="chat__composer">
+    {#if openProposal}
+      <div class="chat__pinned" data-testid="chat-pinned-proposal">
+        <span>{pinnedLabel}</span>
+        <Button variant="ghost" size="sm" onclick={showPinnedProposal}>
+          {$t('control.chat.pinned.show')}
+        </Button>
+      </div>
+    {/if}
     {#if refMenuOpen}
       <div class="chat__refs" role="listbox" aria-label={$t('control.chat.refs.label')}>
         <div class="chat__refs-head">{$t('control.chat.refs.label')}</div>
@@ -570,6 +799,16 @@
     font-size: var(--text-base);
   }
 
+  .chat__older-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+    color: var(--color-danger-text);
+  }
+
   .chat__empty {
     padding: var(--space-4) var(--space-3);
     display: flex;
@@ -593,6 +832,20 @@
     position: relative;
     padding: var(--space-2) var(--space-3) var(--space-3);
     border-top: 1px solid var(--color-border);
+  }
+
+  .chat__pinned {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-bg-surface);
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
   }
 
   .chat__refs {
