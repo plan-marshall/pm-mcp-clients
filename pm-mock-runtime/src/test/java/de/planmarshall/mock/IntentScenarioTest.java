@@ -163,10 +163,10 @@ class IntentScenarioTest {
                 var response = get(runtime, "/api/v1/plans/relay-auth-v2/intent");
                 assertEquals(200, response.status(), response.bodyText());
 
-                var record = PlanIntentResource.fromJson(response.bodyText());
-                assertEquals("relay-auth-v2", record.planId());
-                assertTrue(record.nonGoals().isEmpty());
-                assertEquals(1, record.criteria().size());
+                var intent = PlanIntentResource.fromJson(response.bodyText());
+                assertEquals("relay-auth-v2", intent.planId());
+                assertTrue(intent.nonGoals().isEmpty());
+                assertEquals(1, intent.criteria().size());
             }
         }
 

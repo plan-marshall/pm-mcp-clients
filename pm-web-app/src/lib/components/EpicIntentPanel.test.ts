@@ -246,7 +246,7 @@ describe('EpicIntentPanel', () => {
     expect(read.mock.calls).toHaveLength(reads);
 
     onEvent?.('epic.row_changed', { epic_id: 'relay-hardening' });
-    await waitFor(() => expect(read.mock.calls.length).toBe(reads + 1));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(reads + 1));
   });
 
   it('keeps the held record and offers a retry when a live refresh fails', async () => {
