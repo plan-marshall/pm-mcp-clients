@@ -21,18 +21,27 @@ Version read and checked: `modern-web-guidance@1.0.2` (repository commit `2b4aa1
 . Switch the telemetry off first. It is on by default, runs in a detached background process, and sends the search
   queries the agent writes (they name the feature being built), the guide ids and the agent's name. Put
   `export DISABLE_TELEMETRY=1` in the shell profile of the account that starts the agent.
-. Install the skill for Claude Code:
+. Install the skill globally, for every agent of the account, with the skills command line (the preferred install):
 +
 [source,shell]
 ----
-claude plugin marketplace add GoogleChrome/modern-web-guidance
-claude plugin install modern-web-guidance@googlechrome
+npx skills add GoogleChrome/modern-web-guidance -g
 ----
 +
-The vendor's own wizard, `npx modern-web-guidance@latest install`, runs a second download (`npx skills add`) and is not
-needed.
-. Allow only the one command the skill runs, `npx -y modern-web-guidance@latest *`, never a bare `npx *`.
-. The skill runs `@latest` on every call, so the code that runs is whatever the vendor published last. To run exactly the
+Choose Claude Code and OpenCode when it asks for the agents. The skill lands in `~/.agents/skills/modern-web-guidance`
+(`SKILL.md` and the 211 guides) with a link in `~/.claude/skills/`, and both Claude Code and OpenCode list it: OpenCode
+is the harness of the runbook lane, which a Claude Code plugin does not reach. Check the installed commit in
+`~/.agents/.skill-lock.json`: the entry `modern-web-guidance` names `commit` `2b4aa13a72dd47cd135b06ce5abfccd92e19b24f`,
+the commit read above. Update with `npx skills update`, and read the diff of the new commit before the next run.
++
+Claude Code alone can also take it as a plugin (`claude plugin marketplace add GoogleChrome/modern-web-guidance`, then
+`claude plugin install modern-web-guidance@googlechrome`); OpenCode then does not see it. The vendor's own wizard,
+`npx modern-web-guidance@latest install`, runs the same `npx skills add` after a download of its own and is not needed.
+. Allow only the one command the skill runs, `npx -y modern-web-guidance@latest *`, never a bare `npx *`. An agent that
+  runs it unattended prefixes it with `DISABLE_TELEMETRY=1`, so the telemetry stays off whatever the shell profile
+  says.
+. The installed guides are pinned by the commit, the search code is not: the skill runs `@latest` on every call, so the
+  code that runs is whatever the vendor published last. To run exactly the
   version checked above, run the commands yourself with `@1.0.2` (`npx modern-web-guidance@1.0.2 search "<query>"`), or
   copy the skill directory into your user skill directory and replace `@latest` by `@1.0.2` (keep the `LICENSE` and say
   in the file that it was changed).
@@ -41,6 +50,9 @@ needed.
 
 == How It Is Used Here
 
+* A work package that changes `pm-web-app` names the skill, with `svelte-core-bestpractices`, in its standing
+  constraints, so an agent of the operator's machine loads it before its first change to the web app. It searches and
+  retrieves guides only, with the telemetry off; `legacy-scan` stays the operator's.
 * A guide is a pattern for plain HTML, CSS and JavaScript. The web app is Svelte; adapt the pattern, never paste it, and
   never let a guide add a dependency.
 * The rules of this repository win over a guide: the Web Standards of `CLAUDE.md` (no `innerHTML`, no sanitizer without
