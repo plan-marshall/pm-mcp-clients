@@ -2,10 +2,10 @@
   "id": "PLAN-200",
   "slug": "web-chat-announce-once-send-once",
   "workstream": "WS-07",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
-  "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "plan_marshall_plan_id": "rb-200-web-chat-announce-once-send-once",
+  "pr": "619",
+  "landing": "landings/PLAN-200.md",
   "seq": 200
 }
