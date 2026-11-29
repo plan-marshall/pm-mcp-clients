@@ -1,0 +1,31 @@
+= The local speech model's recording limit
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-clients`] » `voice-local-limit`
+
+[horizontal]
+Serves:: link:../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6] (variation _Transcription_); link:../../../plan-marshall-documentation/doc/roadmap.adoc[Roadmap] Milestone 11
+Where:: `pm-api` (the onboarding contract and the mock runtime), `pm-operator`, `pm-web-app`
+Part of:: link:epic-clients.adoc[the client work]
+Status and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+== Tasks
+
+. The check's real-time factor and the longest recording in time in the onboarding contract and the machine's answer; the mock runtime offers a fast and a slow local model.
+  Anchor: link:../../../pm-mcp-core/doc/specification/model-work/01-roles-and-configuration.adoc#transcribe-speed[Model Work § Speech Transcription, real-time factor].
+  Proof: contract tests against both models.
+. Both clients show the limit on the check line; the web app ends a recording of the local method at it and shows it while recording.
+  Anchor: link:../design/web-app/onboarding-steps-4-7.adoc#speech[Web App, Onboarding, The Speech Role]; link:../design/web-app/chat.adoc#microphone[Web App, Chat, The App's Microphone].
+  Proof: tests against the slow model stop a recording at the limit, and the fast model's recording runs to two minutes.
+
+== Trace
+
+Requirements and use cases stay in `plan-marshall-documentation`; the specifications of the client modules,
+their implementation watch and the traceability live in this repository (`doc/Specification.adoc`,
+`doc/specification/`, `doc/ImplementationWatch.adoc`, `doc/implementation-watch/`, `doc/Traceability.adoc`); the
+specifications of the engine and their watch documents stay in `pm-mcp-core`.
+
+* Requirement: link:../../../plan-marshall-documentation/doc/requirements/02-workflow.adoc#PM-WF-24[PM-WF-24]
+* Specification: link:../../../pm-mcp-core/doc/specification/timeouts/02-runtime-leases-operator-web.adoc#transcription-bounds[Timeouts § Transcription Bounds]
+* Use case: link:../../../plan-marshall-documentation/doc/use-cases/01-onboarding.adoc#UC-ONB-6[UC-ONB-6]
+* Reason: link:../../../plan-marshall-documentation/doc/articles/vibe-coding-companion-blurt.adoc[blurt] (the model chosen from the speed measured on the machine, not from its name)
