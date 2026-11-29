@@ -13,11 +13,11 @@ import { auditViewA11y, formatViolation } from './helpers/a11y.js';
  * tab and PLAN-58/PLAN-59 in the epic's and the project's.
  */
 
-/** The fixture's own hook: it is drawn once per theme, so its panels appear twice. */
-const FIXTURE = 'intent-fixture';
+/** The fixture's own hook, one per theme: each id names the fixture of that theme alone. */
+const FIXTURES = { light: 'intent-fixture-light', dark: 'intent-fixture-dark' };
 
-/** The epic's intent panel inside the fixture, drawn once per theme. */
-const EPIC_FIXTURE = 'epic-fixture';
+/** The epic's intent panel inside the fixture, one per theme. */
+const EPIC_FIXTURES = { light: 'epic-fixture-light', dark: 'epic-fixture-dark' };
 
 /**
  * @param {import('@playwright/test').Page} page the running app
@@ -26,7 +26,8 @@ const EPIC_FIXTURE = 'epic-fixture';
 async function openFixtureIn(page, locale) {
   await page.evaluate((active) => localStorage.setItem('pm_locale', active), locale);
   await page.goto('/dev/components');
-  await expect(page.getByTestId(FIXTURE)).toHaveCount(2);
+  await expect(page.getByTestId(FIXTURES.light)).toHaveCount(1);
+  await expect(page.getByTestId(FIXTURES.dark)).toHaveCount(1);
 }
 
 test.describe('The plan intent and outline panels', () => {
@@ -68,9 +69,66 @@ test.describe('The plan intent and outline panels', () => {
     await expect(page.getByTestId('intent-head')).toContainText('Intent · fix-relay');
   });
 
+  test('refetches the plan intent on a live event that names the plan, and on no other', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/plans/fix-relay?tab=intent');
+    await expect(page.getByTestId('intent-head')).toContainText('Intent · fix-relay');
+
+    const reads = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/plans/fix-relay/intent')) {
+        reads.push(request.url());
+      }
+    });
+
+    // A phase change of another plan moves no panel of this one: the event names another record.
+    await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: { event: 'phase.changed', data: { plan_id: 'drop-legacy-api' } },
+    });
+    await expect.poll(() => reads.length, { timeout: 2000 }).toBe(0);
+
+    // The plan's own phase change reads its record again.
+    await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: { event: 'phase.changed', data: { plan_id: 'fix-relay' } },
+    });
+    await expect.poll(() => reads.length, { timeout: 5000 }).toBeGreaterThan(0);
+  });
+
+  test('says refine has not written the intent for a plan the runtime has no record for', async ({
+    page,
+  }) => {
+    await page.goto('/plans/profile-loader?tab=intent');
+
+    await expect(page.getByTestId('plan-intent-none')).toHaveText(
+      'Refine has not written the intent yet.',
+    );
+    await expect(page.getByTestId('plan-intent-panel')).toHaveCount(0);
+  });
+
+  test('draws a builder check that never ran as evidence with its reason', async ({ page }) => {
+    await page.goto('/plans/relay-metrics?tab=intent');
+
+    const builder = page.getByTestId('builder-check');
+    await expect(builder.getByTestId('builder-state')).toContainText(
+      'not run: The builder check task was lost before it could start.',
+    );
+    // A check that never ran is neither a pass nor a hold: it carries no state label of either tone.
+    await expect(builder.locator('.status-label--success')).toHaveCount(0);
+    await expect(builder.locator('.status-label--danger')).toHaveCount(0);
+  });
+
+  test('says no non-goal is stated for the light lane record', async ({ page }) => {
+    await page.goto('/plans/relay-auth-v2?tab=intent');
+
+    await expect(page.getByTestId('intent-non-goals-none')).toHaveText('none stated');
+    await expect(page.getByTestId('plan-intent-panel').locator('[data-non-goal-id]')).toHaveCount(0);
+  });
+
   test('draws the intent, the builder check and the outline in English', async ({ page }) => {
     await openFixtureIn(page, 'en');
-    const light = page.getByTestId(FIXTURE).first();
+    const light = page.getByTestId(FIXTURES.light);
 
     // The head: the plan, its revision, the goal and the counts by verdict.
     const intent = light.getByTestId('plan-intent-panel');
@@ -119,7 +177,7 @@ test.describe('The plan intent and outline panels', () => {
 
   test('draws both panels in the German catalogue', async ({ page }) => {
     await openFixtureIn(page, 'de');
-    const light = page.getByTestId(FIXTURE).first();
+    const light = page.getByTestId(FIXTURES.light);
 
     await expect(light.getByTestId('intent-head')).toHaveText('Absicht · fix-relay · Revision 3');
     await expect(light.getByTestId('intent-counts')).toHaveText(
@@ -134,8 +192,8 @@ test.describe('The plan intent and outline panels', () => {
   test('draws the panels in both themes', async ({ page }) => {
     await openFixtureIn(page, 'en');
 
-    for (const index of [0, 1]) {
-      const fixture = page.getByTestId(FIXTURE).nth(index);
+    for (const fixtureId of Object.values(FIXTURES)) {
+      const fixture = page.getByTestId(fixtureId);
       await expect(fixture.getByTestId('plan-intent-panel')).toBeVisible();
       await expect(fixture.getByTestId('outline-panel')).toBeVisible();
       await expect(fixture.getByTestId('builder-check')).toBeVisible();
@@ -144,7 +202,7 @@ test.describe('The plan intent and outline panels', () => {
 
   test("draws the epic's intent with its verdicts, evidence and plans", async ({ page }) => {
     await openFixtureIn(page, 'en');
-    const epic = page.getByTestId(FIXTURE).first().getByTestId(EPIC_FIXTURE);
+    const epic = page.getByTestId(FIXTURES.light).getByTestId(EPIC_FIXTURES.light);
 
     await expect(epic.getByTestId('epic-destination')).toHaveText(
       'The relay survives a dropped connection without losing an event.',
@@ -182,8 +240,8 @@ test.describe('The plan intent and outline panels', () => {
 
   test('draws the epic panel in the German catalogue', async ({ page }) => {
     await openFixtureIn(page, 'de');
-    const fixture = page.getByTestId(FIXTURE).first();
-    const epic = fixture.getByTestId(EPIC_FIXTURE);
+    const fixture = page.getByTestId(FIXTURES.light);
+    const epic = fixture.getByTestId(EPIC_FIXTURES.light);
 
     await expect(epic.getByTestId('epic-destination')).toHaveText(
       'The relay survives a dropped connection without losing an event.',
@@ -195,9 +253,11 @@ test.describe('The plan intent and outline panels', () => {
   test('draws the epic panel in both themes', async ({ page }) => {
     await openFixtureIn(page, 'en');
 
-    for (const index of [0, 1]) {
-      const fixture = page.getByTestId(FIXTURE).nth(index);
-      await expect(fixture.getByTestId(EPIC_FIXTURE).getByTestId('epic-destination')).toBeVisible();
+    for (const theme of ['light', 'dark']) {
+      const fixture = page.getByTestId(FIXTURES[theme]);
+      await expect(
+        fixture.getByTestId(EPIC_FIXTURES[theme]).getByTestId('epic-destination'),
+      ).toBeVisible();
     }
   });
 
@@ -207,13 +267,15 @@ test.describe('The plan intent and outline panels', () => {
 
     // The audit reads the DOM as it stands, so both fixtures wait for their served content first:
     // a wrapper alone can be there while the record is still loading.
-    for (const index of [0, 1]) {
-      const fixture = page.getByTestId(FIXTURE).nth(index);
-      await expect(fixture.getByTestId(EPIC_FIXTURE).getByTestId('epic-destination')).toBeVisible();
+    for (const theme of ['light', 'dark']) {
+      const fixture = page.getByTestId(FIXTURES[theme]);
+      await expect(
+        fixture.getByTestId(EPIC_FIXTURES[theme]).getByTestId('epic-destination'),
+      ).toBeVisible();
     }
 
     const { violations, failing } = await auditViewA11y(page, {
-      include: [`[data-testid="${EPIC_FIXTURE}"]`],
+      include: Object.values(EPIC_FIXTURES).map((id) => `[data-testid="${id}"]`),
     });
     const label = 'epic intent (en, phone)';
     for (const violation of violations) {

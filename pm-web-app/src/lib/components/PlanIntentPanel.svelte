@@ -334,18 +334,24 @@
     </ul>
 
     <h3 class="intent-panel__title">{$t('intent.non_goals.title')}</h3>
-    <ul class="intent-non-goals">
-      {#each record.non_goals as nonGoal (nonGoal.id)}
-        <li
-          class="intent-non-goal"
-          data-testid={`non-goal-${nonGoal.id}`}
-          data-non-goal-id={nonGoal.id}
-        >
-          <span class="intent-non-goal__id">{nonGoal.id}</span>
-          <span class="intent-non-goal__text">{safe(nonGoal.text)}</span>
-        </li>
-      {/each}
-    </ul>
+    {#if record.non_goals.length === 0}
+      <p class="intent-panel__none" data-testid="intent-non-goals-none">
+        {$t('intent.non_goals.none')}
+      </p>
+    {:else}
+      <ul class="intent-non-goals">
+        {#each record.non_goals as nonGoal (nonGoal.id)}
+          <li
+            class="intent-non-goal"
+            data-testid={`non-goal-${nonGoal.id}`}
+            data-non-goal-id={nonGoal.id}
+          >
+            <span class="intent-non-goal__id">{nonGoal.id}</span>
+            <span class="intent-non-goal__text">{safe(nonGoal.text)}</span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     <h3 class="intent-panel__title">{$t('intent.choices.title')}</h3>
     {#each deciders() as decider (decider)}

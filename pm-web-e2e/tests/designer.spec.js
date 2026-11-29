@@ -269,7 +269,8 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
     const dialog = page.getByTestId('confirm-dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('Remove this machine');
-    await expect(dialog).toContainText('Then in force: the compiled default.');
+    // The pack and the design say what takes over: no copy is in force after the machine's removal.
+    await expect(dialog).toContainText('No copy is in force afterwards.');
 
     // Nothing is removed before the confirmation.
     await expect(remove).toBeVisible();

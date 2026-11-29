@@ -226,6 +226,13 @@ describe('PlanIntentPanel', () => {
     );
   });
 
+  it('says no non-goal is stated where the record carries none', async () => {
+    await renderPanel(intent({ non_goals: [] }));
+
+    expect(screen.getByTestId('intent-non-goals-none')).toHaveTextContent('none stated');
+    expect(screen.queryAllByTestId(/^non-goal-/)).toEqual([]);
+  });
+
   it('groups the choices the operator and a quorum made first, the role calls apart', async () => {
     const container = await renderPanel(intent());
 
@@ -438,6 +445,43 @@ describe('PlanIntentPanel', () => {
     expect(document.getElementById(reasonId ?? '')).toHaveTextContent(
       'The compatibility test still fails',
     );
+  });
+
+  it('keeps an expanded reason open across a refresh', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getPlanIntent')
+      .mockResolvedValueOnce(intent())
+      .mockResolvedValueOnce(intent({ revision: 4 }));
+
+    render(PlanIntentPanel, { props: { planId: 'fix-relay', deliverables: [] } });
+    await screen.findByTestId('intent-head');
+    await fireEvent.click(screen.getByTestId('criterion-reason-AC-002'));
+    expect(screen.getByTestId('criterion-reason-text-AC-002')).toBeInTheDocument();
+
+    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
+
+    await waitFor(() => expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 4'));
+    // The operator's expansion is theirs: a refresh of the same record keeps it open.
+    expect(screen.getByTestId('criterion-reason-text-AC-002')).toBeInTheDocument();
+  });
+
+  it('unsubscribes from the event stream when it is destroyed', async () => {
+    const unsubscribe = vi.fn();
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(unsubscribe);
+    vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(intent());
+
+    const { unmount } = render(PlanIntentPanel, {
+      props: { planId: 'fix-relay', deliverables: [] },
+    });
+    await screen.findByTestId('intent-head');
+
+    unmount();
+
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the newer record when two reads answer out of order', async () => {

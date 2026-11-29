@@ -157,6 +157,39 @@ class IntentScenarioTest {
         }
 
         @Test
+        @DisplayName("serves the light lane's record, which carries no non-goal")
+        void servesLightLaneRecord() throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var response = get(runtime, "/api/v1/plans/relay-auth-v2/intent");
+                assertEquals(200, response.status(), response.bodyText());
+
+                var record = PlanIntentResource.fromJson(response.bodyText());
+                assertEquals("relay-auth-v2", record.planId());
+                assertTrue(record.nonGoals().isEmpty());
+                assertEquals(1, record.criteria().size());
+            }
+        }
+
+        @Test
+        @DisplayName("serves a builder check that never ran, and an absent record as 404")
+        void servesNotRunAndAbsentRecords() throws Exception {
+            try (var runtime = MockRuntime.start(STATE)) {
+                var notRun = PlanIntentResource.fromJson(
+                        get(runtime, "/api/v1/plans/relay-metrics/intent").bodyText());
+                assertNotNull(notRun.builderCheck());
+                assertEquals(BuilderCheckResource.Resolution.NOT_RUN, notRun.builderCheck().resolution());
+                assertEquals("The builder check task was lost before it could start.",
+                        notRun.builderCheck().reason());
+
+                var absent = get(runtime, "/api/v1/plans/profile-loader/intent");
+                assertEquals(404, absent.status(), absent.bodyText());
+                var body = JsonTree.asObject(JsonTree.parse(absent.bodyText()));
+                assertNotNull(body);
+                assertEquals("intent_not_found", JsonTree.string(body, "error"));
+            }
+        }
+
+        @Test
         @DisplayName("a path without an id is answered mock_no_route")
         void pathWithoutId() throws Exception {
             try (var runtime = MockRuntime.start(STATE)) {

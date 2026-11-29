@@ -32,21 +32,25 @@ describe('/dev/components page fixture', () => {
   it('assigns unique accessible names to RowMenu fixture instances across themes (D2)', () => {
     render(DevComponentsPage);
 
-    const moreMenuButtons = screen.getAllByRole('button', { name: /Row menu \(More/i });
-    expect(moreMenuButtons).toHaveLength(2);
-
-    const markReadButtons = screen.getAllByRole('button', { name: /Row menu \(Mark read/i });
-    expect(markReadButtons).toHaveLength(2);
-
-    const labels = [...moreMenuButtons, ...markReadButtons].map(
-      (button) => button.getAttribute('aria-label') ?? '',
+    // The fixture draws the whole catalogue twice, once per theme; the accessible names are read from
+    // the attribute, because computing every element's role over that whole page costs the timeout.
+    const labels = ['light', 'dark'].flatMap((theme) =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          `[data-testid="row-menu-fixture-${theme}"] [aria-label]`,
+        ),
+      ).map((button) => button.getAttribute('aria-label') ?? ''),
     );
+    const moreMenuLabels = labels.filter((label) => label.includes('More'));
+    const markReadLabels = labels.filter((label) => label.includes('Mark read'));
+
+    expect(moreMenuLabels).toHaveLength(2);
+    expect(markReadLabels).toHaveLength(2);
+
     // One unique accessible name per fixture per theme: dropping the theme label collapses a pair.
     expect(new Set(labels).size).toBe(4);
-
-    // Each fixture carries the theme's own label, never the raw theme key.
-    expect(labels.filter((label) => label.endsWith(', Light theme)'))).toHaveLength(2);
-    expect(labels.filter((label) => label.endsWith(', Dark theme)'))).toHaveLength(2);
+    expect(labels.filter((label) => label.endsWith('Light theme)'))).toHaveLength(2);
+    expect(labels.filter((label) => label.endsWith('Dark theme)'))).toHaveLength(2);
     expect(labels.some((label) => label.endsWith(', light)') || label.endsWith(', dark)'))).toBe(
       false,
     );
@@ -348,6 +352,20 @@ describe('/dev/components page fixture', () => {
       ],
     };
 
+    it('gives each fixture one id per theme, never one id twice', async () => {
+      vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(PLAN_INTENT);
+      vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(PLAN_OUTLINE);
+      render(DevComponentsPage);
+
+      for (const theme of ['light', 'dark']) {
+        expect(document.querySelectorAll(`[data-testid="intent-fixture-${theme}"]`)).toHaveLength(1);
+        expect(document.querySelectorAll(`[data-testid="epic-fixture-${theme}"]`)).toHaveLength(1);
+      }
+      // No copy is reachable by the bare hook: a spec that asked for it would find two.
+      expect(document.querySelectorAll('[data-testid="intent-fixture"]')).toHaveLength(0);
+      expect(document.querySelectorAll('[data-testid="epic-fixture"]')).toHaveLength(0);
+    });
+
     it.each(['en', 'de'] as const)('draws both panels in both themes, in %s', async (locale) => {
       vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(PLAN_INTENT);
       vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(PLAN_OUTLINE);
@@ -358,7 +376,7 @@ describe('/dev/components page fixture', () => {
 
       for (const theme of ['light', 'dark']) {
         const block = document.querySelector(`[data-theme="${theme}"]`) as HTMLElement;
-        const fixture = within(block).getByTestId('intent-fixture');
+        const fixture = within(block).getByTestId(`intent-fixture-${theme}`);
 
         await waitFor(() =>
           expect(within(fixture).getByTestId('plan-intent-panel')).toBeInTheDocument(),

@@ -279,6 +279,23 @@ final class IntentJson {
     }
 
     /**
+     * Reads the named field as a list of objects the record must carry. An absent field fails closed
+     * — an empty list is an answer, an absent member is not; a present {@code null}, a non-array
+     * value, or an element that is not an object fails closed too.
+     *
+     * @param object the object
+     * @param key    the member name
+     * @return the object maps, never {@code null}
+     * @throws IOException if the member is absent or a present value is not an object array
+     */
+    static List<Map<String, Object>> requireObjects(Map<String, Object> object, String key) throws IOException {
+        if (!object.containsKey(key)) {
+            throw new JsonFormatException("Missing " + key);
+        }
+        return readObjects(object, key);
+    }
+
+    /**
      * Reads the named field as a list of integral numbers.
      *
      * @param object the object
