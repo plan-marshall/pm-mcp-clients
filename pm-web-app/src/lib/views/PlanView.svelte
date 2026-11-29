@@ -1884,7 +1884,7 @@
     />
   {/if}
   <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
-  {#if $narrowLayout && !isLoading && upParent?.kind && upParent.address}
+  {#if $narrowLayout && !isLoading && !taskLevelTaskId && upParent?.kind && upParent.address}
     <div class="plan-view__up" data-testid="plan-view-up">
       <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
     </div>
@@ -2624,9 +2624,12 @@
 
   .node-info {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-size: var(--text-sm);
   }
 
@@ -2670,6 +2673,7 @@
 
   .task-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-2);
@@ -2680,6 +2684,8 @@
     text-align: left;
     font-size: var(--text-xs);
     transition: background-color 0.15s ease;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .task-row:hover {

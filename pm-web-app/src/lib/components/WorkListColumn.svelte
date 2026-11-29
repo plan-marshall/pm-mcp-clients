@@ -78,10 +78,19 @@
     }
   });
 
+  /**
+   * The route this column belongs to: a task stands to the right of the plan, so the column of
+   * plans keeps the plan's own chain and Up leads from the plans list to the epic
+   * (`navigation.adoc#up`).
+   */
+  const chainRoute = $derived(
+    $runtimeStore.currentRoute === 'task' ? 'plan' : $runtimeStore.currentRoute,
+  );
+
   const upParent = $derived(
     upOf(
       buildChain(
-        $runtimeStore.currentRoute,
+        chainRoute,
         {
           plan: $runtimeStore.currentProcessTree,
           epic: $runtimeStore.currentEpicResource,

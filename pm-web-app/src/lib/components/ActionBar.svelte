@@ -56,6 +56,9 @@
     .filter((act) => (hasRoles ? act.role === 'secondary' && !act.destructive : !act.destructive))
     .slice(0, MAX_SECONDARY);
   $: overflow = rest.filter((act) => !secondary.includes(act));
+  // A state can name no primary act (a running plan's acts are pause, chat, settings and cancel):
+  // the compact head then carries the first act the bar would draw as its main act.
+  $: compactAct = primary ?? secondary[0] ?? null;
 
   async function handleTriggerClick(event: CustomEvent | MouseEvent): Promise<void> {
     overflowButton = (event.currentTarget as HTMLElement) ?? null;
@@ -77,16 +80,16 @@
 {#if acts.length > 0}
   <div class="action-bar" data-testid="action-bar">
     {#if compact}
-      {#if primary}
+      {#if compactAct}
         <Button
           variant="secondary"
-          disabled={busy || primary.disabled}
-          disabledReason={primary.disabledReason}
-          title={primary.advisory}
-          data-testid={`action-${primary.id}`}
-          on:click={(event) => chooseAct(primary.id, event.currentTarget as HTMLElement)}
+          disabled={busy || compactAct.disabled}
+          disabledReason={compactAct.disabledReason}
+          title={compactAct.advisory}
+          data-testid={`action-${compactAct.id}`}
+          on:click={(event) => chooseAct(compactAct.id, event.currentTarget as HTMLElement)}
         >
-          {primary.label}
+          {compactAct.label}
         </Button>
       {/if}
     {:else}

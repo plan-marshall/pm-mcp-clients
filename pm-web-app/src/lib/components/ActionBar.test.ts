@@ -51,6 +51,22 @@ describe('ActionBar', () => {
     expect(onAct).toHaveBeenCalledWith('next');
   });
 
+  it('carries the first act a state offers as the compact head’s main act without a primary', async () => {
+    // A running plan names no primary act: pause, chat, settings and cancel are all secondary or
+    // later, and the compact head still needs its one act.
+    const runningPlan = [
+      { id: 'pause', label: 'Pause', role: 'secondary' as const },
+      { id: 'chat', label: 'Chat', role: 'secondary' as const },
+      { id: 'settings', label: 'Settings', role: 'overflow' as const },
+      { id: 'cancel', label: 'End the plan', role: 'overflow' as const, destructive: true },
+    ];
+    render(ActionBar, { props: { acts: runningPlan, compact: true } });
+
+    expect(screen.getByTestId('action-pause')).toHaveTextContent('Pause');
+    expect(screen.getByTestId('action-pause')).toHaveClass('btn--secondary');
+    expect(screen.queryByText('Chat')).toBeNull();
+  });
+
   it('keeps the focus on the act a person chose outside the menu', async () => {
     const onAct = vi.fn();
     render(ActionBar, { props: { acts: FIVE_ACTS, onAct } });
