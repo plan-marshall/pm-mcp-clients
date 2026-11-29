@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -21,9 +22,13 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,8 +39,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.ChatResource;
+import de.planmarshall.api.chat.ChatSubject;
+import de.planmarshall.api.chat.ChatSubjectKind;
+import de.planmarshall.api.chat.ChatTurnCompletedEvent;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -50,6 +59,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -181,6 +191,31 @@ class WorkChatDialogueTest {
                             () -> assertTrue(firstIdx >= 0, text),
                             () -> assertEquals(-1, text.indexOf(notice, firstIdx + notice.length()), text),
                             () -> assertTrue(text.contains("Left the chat; it stays with " + subject + "."), text));
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', value = {
+                        "pause|plan pause P-1",
+                        "start|plan start P-1",
+                        "cancel|plan cancel P-1",
+                        "abandon|plan abandon P-1",
+                        "settings|config <aspect> --plan P-1",
+                        "next_plan|epic next P-1",
+                        "auto|epic auto P-1",
+                        "decompose|epic decompose P-1",
+                        "archive|epic archive P-1",
+                        "cancel_epic|epic cancel P-1"})
+    @DisplayName("the act the role names becomes the command that carries it out")
+    void actCommandFollowsTheAct(String act, String expected) {
+        var subject = new ChatSubject(ChatSubjectKind.PLAN, "P-1");
+        assertEquals(expected, WorkChatDialogue.actCommand(act, subject));
+    }
+
+    @Test
+    @DisplayName("an act without a command prints none")
+    void unknownActHasNoCommand() {
+        var subject = new ChatSubject(ChatSubjectKind.PLAN, "P-1");
+        assertNull(WorkChatDialogue.actCommand("teleport", subject));
     }
 
     private static String chatTurnJson(String id, String author, String text, String at) {
@@ -1672,6 +1707,7 @@ class WorkChatDialogueTest {
         }
 
         private static String archiveProposalChat(String epic, String state, boolean withFinding) {
+
             var finding = withFinding
                                 ? ",\"finding\":{\"key\":\"chat.finding.check_failed\",\"args\":{\"reason\":\"no\"}}"
                                 : "";
@@ -1682,6 +1718,944 @@ class WorkChatDialogueTest {
                                 + "\"kind\":\"follow_up\",\"summary\":\"Next\",\"applies\":{\"key\":\"chat.applies.on_start\","
                                 + "\"args\":{\"kind\":\"plan\",\"subject\":\"next\"}},\"before\":\"a\",\"after\":\"b\","
                                 + "\"state\":\"" + state + "\"" + finding + "}}";
+        }
+    }
+
+    @Nested
+    @DisplayName("what the role knows, the starters, older turns, reserved lines (D1)")
+    class KnowsStartersOlderAndReservedLines {
+
+        private static final String KNOWS = "[{\"key\":\"chat.knows.description\",\"args\":{}},"
+                            + "{\"key\":\"chat.knows.tasks\",\"args\":{\"count\":17}},"
+                            + "{\"key\":\"chat.knows.phase\",\"args\":{\"phase\":\"execute\"}},"
+                            + "{\"key\":\"chat.knows.version\",\"args\":{\"version\":7}}]";
+
+        @Test
+        @DisplayName("prints the knows line under the head at open")
+        void knowsLineAtOpen() throws Exception {
+            var subject = "fix-relay";
+            var chat = chatJson(subject, "plan", KNOWS, "2026-10-16T10:42:00Z", "");
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/chat")) {
+                    response.json(200, chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("q\n");
+                term.endOfInput();
+                int exitCode = WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", subject, false, false);
+                assertEquals(0, exitCode, out.toString());
+            }
+            assertTrue(out.toString().contains(
+                                                    "replan knows: the description, 17 tasks, phase execute, version 7 \u00b7 as of 10:42"),
+                                out.toString());
+        }
+
+        @Test
+        @DisplayName("reprints the knows line above a reply when what it names changed")
+        void knowsLineReprintedWhenChanged() throws Exception {
+            var subject = "fix-relay";
+            var turnPosted = new CountDownLatch(1);
+            var done = new CountDownLatch(1);
+            var chat = chatJson(subject, "plan", KNOWS, "2026-10-16T10:42:00Z", "");
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.equals("/api/v1/plans/" + subject + "/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.started", eventData("chat.turn.started", subject, Map.of(
+                                            "chat_id", "C-1", "turn_id", "T-2", "kind", "message",
+                                            "author", "replan", "format", "markdown", "untrusted", false,
+                                            "model", "sonnet",
+                                            "context", Map.of("knows", List.of(
+                                                                                    Map.of("key", "chat.knows.version", "args", Map.of("version", 8)),
+                                                                                    Map.of("key", "chat.knows.phase", "args", Map.of("phase", "finalize"))),
+                                                                "as_of", "2026-10-16T10:50:00Z"))));
+                        stream.send("chat.turn.delta", eventData("chat.turn.delta", subject, Map.of(
+                                            "chat_id", "C-1", "turn_id", "T-2", "text", "All recorded.\n")));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", subject, Map.of(
+                                            "chat_id", "C-1", "turn_id", "T-2", "kind", "message",
+                                            "status", "complete", "untrusted", false, "text", "All recorded.",
+                                            "refs", List.of(), "lines", List.of())));
+                        done.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.equals("/api/v1/plans/" + subject + "/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    turnPosted.countDown();
+                } else if (path.equals("/api/v1/plans/" + subject + "/chat")) {
+                    response.json(200, chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            var exitRef = new AtomicInteger(-1);
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        exitRef.set(WorkChatDialogue.run(fixed, writer, "plan", subject, false, false));
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    } finally {
+                        done.countDown();
+                    }
+                });
+                term.type("hello\n\n");
+                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                awaitScreenContains(term, "finalize", "All recorded.");
+                var screen = screenText(term);
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                var text = out.toString();
+                assertAll(
+                                    () -> assertEquals(0, exitRef.get(), text),
+                                    () -> assertTrue(screen.contains(
+                                                                            "replan knows: version 8, phase finalize \u00b7 as of 10:50"),
+                                                        screen),
+                                    () -> assertTrue(screen.indexOf("replan knows: version 8, phase finalize")
+                                                        < screen.indexOf("All recorded."), screen));
+            }
+        }
+
+        @Test
+        @DisplayName("a starter's number prefills the line editor and sends nothing until Enter")
+        void starterNumberPrefillsWithoutSending() throws Exception {
+            var subject = "fix-relay";
+            var sent = new CopyOnWriteArrayList<String>();
+            var posted = new AtomicBoolean();
+            var emptyChat = chatJson(subject, "plan", KNOWS, "2026-10-16T10:42:00Z", "");
+            var repliedChat = chatJson(subject, "plan", KNOWS, "2026-10-16T10:42:00Z",
+                                chatTurnJson("T-1", "operator", "asked", "2026-10-16T10:41:00Z") + ","
+                                                    + chatTurnJson("T-2", "replan", "answered", "2026-10-16T10:41:01Z"));
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/chat/turns")) {
+                    var parsed = JsonTree.parse(request.bodyText());
+                    if (parsed instanceof Map<?, ?> map && map.get("text") instanceof String text) {
+                        sent.add(text);
+                    }
+                    posted.set(true);
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, posted.get() ? repliedChat : emptyChat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("1\n\n\n");
+                term.endOfInput();
+                int exitCode = WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", subject, false, false);
+                assertEquals(0, exitCode, out.toString());
+            }
+            assertAll(
+                                () -> assertEquals(List.of("What is the riskiest open task?"), sent, out.toString()),
+                                () -> assertTrue(out.toString().contains("Ask replan about the whole plan."),
+                                                    out.toString()),
+                                () -> assertTrue(out.toString().contains("1) What is the riskiest open task?"),
+                                                    out.toString()));
+        }
+
+        @Test
+        @DisplayName("older prints the page before until the beginning of the chat")
+        void olderPagesToTheBeginning() throws Exception {
+            var subject = "fix-relay";
+            var olderRequests = new AtomicInteger();
+            var newest = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":" + KNOWS
+                                + ",\"as_of\":\"2026-10-16T10:42:00Z\"},\"turns\":["
+                                + chatTurnJson("T-3", "operator", "newest", "2026-10-16T10:40:00Z")
+                                + "],\"before\":\"T-3\"}";
+            var olderPage = chatJson(subject, "plan", KNOWS, "2026-10-16T10:42:00Z",
+                                chatTurnJson("T-1", "operator", "oldest", "2026-10-16T09:00:00Z"));
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.contains("/chat?before=T-3")) {
+                    olderRequests.incrementAndGet();
+                    response.json(200, olderPage);
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, newest);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("older\nolder\nq\n");
+                term.endOfInput();
+                int exitCode = WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", subject, false, false);
+                assertEquals(0, exitCode, out.toString());
+            }
+            assertAll(
+                                () -> assertEquals(1, olderRequests.get(), out.toString()),
+                                () -> assertTrue(out.toString().contains("oldest"), out.toString()),
+                                () -> assertTrue(out.toString().contains("This is the beginning of the chat."),
+                                                    out.toString()));
+        }
+
+        @ParameterizedTest(name = "\"{0}\"")
+        @ValueSource(strings = {"older now", " changes"})
+        @DisplayName("older now and a space-led reserved word are messages")
+        void reservedWordsAsMessages(String typed) throws Exception {
+            var subject = "fix-relay";
+            var sent = new CopyOnWriteArrayList<String>();
+            var chat = chatJson(subject, "plan", KNOWS, "2026-10-16T10:42:00Z",
+                                chatTurnJson("T-1", "operator", "earlier", "2026-10-16T10:41:00Z") + ","
+                                                    + chatTurnJson("T-2", "replan", "answered", "2026-10-16T10:41:01Z"));
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/chat/turns")) {
+                    var parsed = JsonTree.parse(request.bodyText());
+                    if (parsed instanceof Map<?, ?> map && map.get("text") instanceof String text) {
+                        sent.add(text);
+                    }
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type(typed + "\n\nq\n");
+                term.endOfInput();
+                int exitCode = WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", subject, false, false);
+                assertEquals(0, exitCode, out.toString());
+            }
+            var expected = typed.startsWith(" ") ? typed.substring(1) : typed;
+            assertEquals(List.of(expected), sent, out.toString());
+        }
+
+        private OperatorContext fixedContext(VirtualScreenTerminal term) {
+            var env = new HashMap<>(fixture.environment());
+            env.put("LANG", "en_US.UTF-8");
+            return new OperatorContext(env, fixture.base().getParent(), true,
+                                ClientEnvironment.capture(env), term::terminal, null,
+                                Clock.fixed(Instant.parse("2026-10-16T10:43:00Z"),
+                                                    ZoneOffset.UTC));
+        }
+
+        private static String chatJson(String subject, String kind, String knows, String asOf, String turns) {
+            return "{\"id\":\"C-1\",\"subject\":{\"kind\":\"" + kind + "\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":" + knows + ",\"as_of\":\"" + asOf + "\"},"
+                                + "\"turns\":[" + turns + "]}";
+        }
+
+        private static String eventData(String eventName, String subjectId, Map<String, Object> payload) {
+            var map = new LinkedHashMap<String, Object>();
+            map.put("event", eventName);
+            map.put("at", "2026-10-16T10:50:01Z");
+            map.put("scope", Map.of("kind", "plan", "id", subjectId));
+            map.putAll(payload);
+            return JsonTree.write(map);
+        }
+
+        private static String screenText(VirtualScreenTerminal term) {
+            return String.join("\n", term.screen().lines());
+        }
+
+        private static void awaitScreenContains(VirtualScreenTerminal term, String... expected)
+                            throws InterruptedException {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                var screen = screenText(term);
+                if (Arrays.stream(expected).allMatch(screen::contains)) {
+                    return;
+                }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+            }
+            assertTrue(Arrays.stream(expected).allMatch(screenText(term)::contains), screenText(term));
+        }
+    }
+
+    @Nested
+    @DisplayName("status lines and o (D2)")
+    @Timeout(30)
+    class StatusLinesAndOpen {
+
+        private static final String ENVELOPE = "{\"id\":\"Q-007\",\"revision\":1,\"title\":\"Keep the API?\","
+                            + "\"subject\":\"plan fix-relay\",\"scope\":\"PLAN\",\"askingPhase\":\"execute\","
+                            + "\"askingRole\":\"replan\",\"blocks\":\"plan\",\"reversibility\":\"reversible\","
+                            + "\"parts\":[]}";
+
+        @Test
+        @DisplayName("a decision named by a reply gets its status line, no act, and o opens it")
+        void decisionStatusLineAndOpen() throws Exception {
+            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
+                                "/api/v1/decisions/Q-007", "o\n");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains(
+                                                    "\u25c6 Q-007 \u00b7 open \u00b7 blocks the plan"), outcome.text()),
+                                () -> assertTrue(outcome.text().contains("o) open it"), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "Q-007", null),
+                                                    outcome.target()),
+                                () -> assertTrue(outcome.text().contains("Left the chat; it stays with fix-relay."),
+                                                    outcome.text()));
+        }
+
+        @Test
+        @DisplayName("a hold named by a reply gets its status line and o opens its dialogue")
+        void holdStatusLineAndOpen() throws Exception {
+            var outcome = runWithReply("{\"kind\":\"hold\",\"id\":\"H-1\"}", "",
+                                "/api/v1/plans/fix-relay/holds",
+                                "o\n");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains("\u2016 H-1"), outcome.text()),
+                                () -> assertTrue(outcome.text().contains("o) open it"), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("hold", "fix-relay", "H-1"),
+                                                    outcome.target()));
+        }
+
+        @Test
+        @DisplayName("an act the role names prints its command and never runs it")
+        void actStatusLinePrintsCommandOnly() throws Exception {
+            var outcome = runWithReply(
+                                "{\"kind\":\"act\",\"act\":\"pause\",\"subject\":{\"kind\":\"plan\",\"id\":\"fix-relay\"}}",
+                                "", "/api/v1/plans/fix-relay/holds", "o\n");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains(
+                                                    "\u2016 Pause fix-relay \u2014 in the acts of fix-relay"), outcome.text()),
+                                () -> assertTrue(outcome.text().contains("plan pause fix-relay"), outcome.text()),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("plan", "fix-relay", null),
+                                                    outcome.target()));
+        }
+
+        @Test
+        @DisplayName("o with no status line printed says so and the chat stays open")
+        void openWithoutStatusLine() throws Exception {
+            var subject = "fix-relay";
+            var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]}";
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/chat")) {
+                    response.json(200, chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            WorkChatDialogue.Outcome outcome;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("o\nq\n");
+                term.endOfInput();
+                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
+            }
+            var text = out.toString();
+            assertAll(
+                                () -> assertEquals(0, outcome.exitCode(), text),
+                                () -> assertNull(outcome.openTarget()),
+                                () -> assertTrue(text.contains("No status line to open."), text),
+                                () -> assertEquals(1, occurrences(text, "Left the chat"), text));
+        }
+
+        @Test
+        @DisplayName("a message that only begins with o is a message, never o <id>")
+        void openIdDoesNotSwallowAMessage() throws Exception {
+            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
+                                "/api/v1/decisions/Q-007", "o well, what about it\n\nq\n");
+            assertAll(
+                                () -> assertNull(outcome.target(), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("No status line to open."),
+                                                    outcome.text()));
+        }
+
+        @Test
+        @DisplayName("o hands the plan view to the operator's command factory, not a bare dialogue")
+        void planViewHandsOffThroughTheCommandFactory() throws Exception {
+            var process = """
+                                {"plan_id": "fix-relay", "title": "Fix Relay Transport",
+                                 "project": {"project_id": "pm-mcp-clients", "display_name": "pm-mcp-clients"},
+                                 "current_phase": "execute", "phase_state": "running", "duration_seconds": 60,
+                                 "needs_operator": false,
+                                 "tokens_so_far": {"total": 0, "input": 0, "output": 0, "floor": true,
+                                   "tasks_total": 0, "tasks_measured": 0, "none_yet": true, "not_measured": false},
+                                 "nodes": [], "current_position_path": []}
+                                """;
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/process")) {
+                    response.json(200, process);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            // A non-interactive context prints the plan instead of opening the full-screen view, which
+            // would wait for a key that no one types; the hand-off itself is what this test proves.
+            var env = new HashMap<>(fixture.environment());
+            env.put("LANG", "en_US.UTF-8");
+            var printing = new OperatorContext(env, fixture.base().getParent(), false,
+                                ClientEnvironment.capture(env), virtual::terminal, null);
+            var out = new StringWriter();
+            ActionSupport.open(printing, new PrintWriter(out),
+                                new WorkChatDialogue.OpenTarget("plan", "fix-relay", null));
+            assertTrue(out.toString().contains("fix-relay"), out.toString());
+        }
+
+        @Test
+        @DisplayName("a streamed reply's references get their status line from the completion")
+        void streamedReplyGetsItsStatusLine() throws Exception {
+            var subject = "fix-relay";
+            var turnPosted = new CountDownLatch(1);
+            var done = new CountDownLatch(1);
+            var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]}";
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.equals("/api/v1/plans/" + subject + "/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.started", eventData("chat.turn.started", subject, Map.of(
+                                            "chat_id", "C-1", "turn_id", "T-2", "kind", "message", "author", "replan",
+                                            "format", "plain", "untrusted", false, "model", "sonnet",
+                                            "context", Map.of("knows", List.of(), "as_of", "2026-10-16T10:00:00Z"))));
+                        stream.send("chat.turn.delta", eventData("chat.turn.delta", subject,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "text", "Answer\n")));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", subject, Map.of(
+                                            "chat_id", "C-1", "turn_id", "T-2", "kind", "message", "status", "complete",
+                                            "untrusted", false, "text", "Answer",
+                                            "refs", List.of(Map.of("kind", "decision", "id", "Q-007")),
+                                            "lines", List.of())));
+                        done.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    turnPosted.countDown();
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chat);
+                } else if (path.equals("/api/v1/decisions/Q-007")) {
+                    response.json(200, ENVELOPE);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            var exitRef = new AtomicInteger(-1);
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        exitRef.set(WorkChatDialogue.run(fixed, writer, "plan", subject, false, false));
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    } finally {
+                        done.countDown();
+                    }
+                });
+                term.type("hi\n\n");
+                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                awaitScreenContains(term, "Answer");
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+            }
+            assertEquals(0, exitRef.get(), out.toString());
+            assertTrue(out.toString().contains("\u25c6 Q-007"), out.toString());
+        }
+
+        private static int occurrences(String text, String needle) {
+            var count = 0;
+            var index = text.indexOf(needle);
+            while (index >= 0) {
+                count++;
+                index = text.indexOf(needle, index + needle.length());
+            }
+            return count;
+        }
+
+        private static String eventData(String eventName, String subjectId, Map<String, Object> payload) {
+            var map = new LinkedHashMap<String, Object>();
+            map.put("event", eventName);
+            map.put("at", "2026-10-16T10:00:20Z");
+            map.put("scope", Map.of("kind", "plan", "id", subjectId));
+            map.putAll(payload);
+            return JsonTree.write(map);
+        }
+
+        private static String screenText(VirtualScreenTerminal term) {
+            return String.join("\n", term.screen().lines());
+        }
+
+        private static void awaitScreenContains(VirtualScreenTerminal term, String... expected)
+                            throws InterruptedException {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                var screen = screenText(term);
+                if (Arrays.stream(expected).allMatch(screen::contains)) {
+                    return;
+                }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+            }
+            assertTrue(Arrays.stream(expected).allMatch(screenText(term)::contains), screenText(term));
+        }
+
+        @Test
+        @DisplayName("an accepted plan revision shows the queued revision and o opens the plan view")
+        void queuedRevisionStatusLineAndOpen() throws Exception {
+            var subject = "fix-relay";
+            var accepted = new AtomicBoolean();
+            var proposal = "\"proposal\":{\"turn_id\":\"T-3\",\"reply_turn_id\":\"T-2\",\"kind\":\"revision\","
+                                + "\"summary\":\"Add a test.\",\"applies\":{\"key\":\"chat.applies.after_task\","
+                                + "\"args\":{\"task_id\":\"TASK-4\"}},\"before\":\"4 tasks\",\"after\":\"5 tasks\","
+                                + "\"state\":\"" + "open" + "\"}";
+            var answered = proposal.replace("\"state\":\"open\"", "\"state\":\"accepted\"");
+            var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.read-back\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]," + proposal + "}";
+            var answeredChat = chat.replace(proposal, answered);
+            fixture.start((request, response) -> {
+                var target = request.target();
+                if (target.endsWith("/proposal/accept")) {
+                    accepted.set(true);
+                    response.json(200, answeredChat);
+                } else if (target.endsWith("/chat")) {
+                    response.json(200, accepted.get() ? answeredChat : chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            WorkChatDialogue.Outcome outcome;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("\no\n");
+                term.endOfInput();
+                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
+            }
+            var text = out.toString();
+            assertAll(
+                                () -> assertTrue(text.contains(
+                                                    "\u21bb Revision from the chat queued \u00b7 applies after TASK-4"), text),
+                                () -> assertTrue(text.contains("o) open it"), text),
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("plan", "fix-relay", null),
+                                                    outcome.openTarget()));
+        }
+
+        @Test
+        @DisplayName("o with an id opens that target, and a decision's line offers none of its acts")
+        void openByIdAndNoTargetActs() throws Exception {
+            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
+                                "/api/v1/decisions/Q-007", "o Q-007\n");
+            assertAll(
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "Q-007", null),
+                                                    outcome.target()),
+                                () -> assertTrue(outcome.text().contains("\u25c6 Q-007"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("plan pause"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("plan answer"), outcome.text()));
+        }
+
+        @Test
+        @DisplayName("an epic act prints the epic's command with no argument the reference lacks")
+        void epicActCommand() throws Exception {
+            var outcome = runWithReply(
+                                "{\"kind\":\"act\",\"act\":\"next_plan\",\"subject\":{\"kind\":\"epic\",\"id\":\"relay-hardening\"}}",
+                                "", "/api/v1/plans/fix-relay/holds", "q\n");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains("epic next relay-hardening"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("plan next"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("epic next relay-hardening "),
+                                                    outcome.text()));
+        }
+
+        private record Run(String text, WorkChatDialogue.@Nullable OpenTarget target) {
+        }
+
+        private Run runWithReply(String ref, String decisionBody, String sidePath, String after) throws Exception {
+            var subject = "fix-relay";
+            var path = new AtomicInteger();
+            var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]}";
+            var replied = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[{\"turn_id\":\"T-1\",\"kind\":\"message\",\"author\":\"operator\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,"
+                                + "\"text\":\"ask\",\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:00Z\"},"
+                                + "{\"turn_id\":\"T-2\",\"kind\":\"message\",\"author\":\"replan\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,"
+                                + "\"text\":\"answer\",\"steps\":[],\"refs\":[" + ref + "],"
+                                + "\"at\":\"2026-10-16T10:00:01Z\"}]}";
+            fixture.start((request, response) -> {
+                var target = request.target();
+                if (target.endsWith("/chat/turns")) {
+                    path.incrementAndGet();
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (target.endsWith("/chat")) {
+                    response.json(200, path.get() == 0 ? chat : replied);
+                } else if (target.equals(sidePath)) {
+                    if (target.contains("/holds")) {
+                        response.json(200, "[{\"hold_id\":\"H-1\",\"subject_id\":\"" + subject + "\","
+                                            + "\"subject_kind\":\"plan\",\"kind\":\"integrity\","
+                                            + "\"cause\":\"the file changed\",\"attempts\":1,\"acts\":[\"retry\"]}]");
+                    } else {
+                        response.json(200, decisionBody);
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            WorkChatDialogue.Outcome outcome;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("ask\n\n" + after);
+                term.endOfInput();
+                outcome = WorkChatDialogue.runDetailed(fixed, new PrintWriter(out), "plan", subject, false, false);
+            }
+            return new Run(out.toString(), outcome.openTarget());
+        }
+
+        private OperatorContext fixedContext(VirtualScreenTerminal term) {
+            var env = new HashMap<>(fixture.environment());
+            env.put("LANG", "en_US.UTF-8");
+            return new OperatorContext(env, fixture.base().getParent(), true,
+                                ClientEnvironment.capture(env), term::terminal, null,
+                                Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
+                                                    ZoneOffset.UTC));
+        }
+    }
+
+    @Nested
+    @DisplayName("what happened meanwhile (D3)")
+    class NoticesAndEndedCauses {
+
+        private static final String SUBJECT = "fix-relay";
+
+        @ParameterizedTest(name = "{0} lines")
+        @ValueSource(ints = {3, 4})
+        @DisplayName("a notice folds above three lines only")
+        void noticeFoldsAboveThreeLines(int lineCount) throws Exception {
+            ChatTurnCompletedEvent.fromJson(JsonTree.write(noticePayload(lineCount)));
+            var combined = runIdleNotice(lineCount, false, true).combined();
+            var expectedLines = lineCount == 3;
+            assertAll(
+                                () -> assertEquals(expectedLines, combined.contains("TASK-4 done"), combined),
+                                () -> assertEquals(!expectedLines,
+                                                    combined.contains(lineCount + " changes to " + SUBJECT
+                                                                        + " \u00b7 changes shows them"), combined));
+        }
+
+        @Test
+        @DisplayName("changes prints the lines a folded notice kept")
+        void changesPrintsTheFoldedLines() throws Exception {
+            var combined = runIdleNotice(4, true, true).combined();
+            assertTrue(combined.indexOf("4 changes to " + SUBJECT) < combined.lastIndexOf("TASK-4 done"), combined);
+        }
+
+        @Test
+        @DisplayName("without cursor control the notice prints between the lines at the next prompt")
+        void noticeWithoutCursorControl() throws Exception {
+            var result = runIdleNotice(2, false, false);
+            assertTrue(result.combined().contains("TASK-4 done"), result.combined());
+        }
+
+        /**
+         * A notice the stream carries before the chat opens is printed between the transcript and the
+         * first prompt; the events are sent before the chat is opened, so the drain is deterministic.
+         */
+        private Result runIdleNotice(int lines, boolean changes, boolean cursorControl) throws Exception {
+            var eventsSent = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticePayload(lines)));
+                        eventsSent.countDown();
+                        pump();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    try {
+                        eventsSent.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                    response.json(200, emptyChat());
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            String screen;
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = cursorControl ? fixedContextWithCursorControl(term) : fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!seenNotice(term, out) && System.nanoTime() < deadline) {
+                    pump();
+                }
+                if (changes) {
+                    term.type("changes\n");
+                    pump();
+                }
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                screen = String.join("\n", term.screen().lines());
+            }
+            return new Result(out.toString(), screen);
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"operator", "proposal_carried", "answered_elsewhere", "subject_ended", "entry_closed"})
+        @DisplayName("a chat ended elsewhere prints the notice of its cause")
+        void endedCauseIsPrinted(String endedBy) throws Exception {
+            var text = runEnded(endedBy);
+            var expected = switch (endedBy) {
+                case "operator" -> "The earlier chat is kept with " + SUBJECT + ".";
+                case "proposal_carried" -> "The proposal was carried out; the chat has ended and is kept with "
+                                    + SUBJECT + ".";
+                case "answered_elsewhere" -> SUBJECT + " is answered; the chat has ended with it.";
+                case "subject_ended" -> SUBJECT + " has ended; the chat has ended with it.";
+                default -> "The request was abandoned; the chat has ended with it.";
+            };
+            assertTrue(text.contains(expected), text);
+        }
+
+        private String runEnded(String endedBy) throws Exception {
+            var turnPosted = new CountDownLatch(1);
+            var chat = emptyChat();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                        var ended = new LinkedHashMap<String, Object>();
+                        ended.put("chat_id", "C-1");
+                        ended.put("ended_by", endedBy);
+                        stream.send("chat.ended", eventData("chat.ended", SUBJECT, ended));
+                        pump();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    turnPosted.countDown();
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chat);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                term.type("hi\n\n");
+                runner.join(5000);
+            }
+            return out.toString();
+        }
+
+        @Test
+        @DisplayName("three lines typed while the role writes are kept in order")
+        void heldLinesAreKeptInOrder() throws Exception {
+            var started = new CountDownLatch(1);
+            var linesTyped = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        stream.send("chat.turn.started", startedData());
+                        started.countDown();
+                        assertTrue(linesTyped.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
+                                                                "status", "complete", "untrusted", false,
+                                                                "text", "Answer", "refs", List.of(), "lines", List.of())));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var client = new WorkActionsClient(context);
+            var outcomeRef = new AtomicReference<ChatStreamFollower.Outcome>();
+            try (var term = VirtualScreenTerminal.create(160, 40);
+                 var follower = ChatStreamFollower.open(client, "plan", SUBJECT, "en_US.UTF-8",
+                                     ignoredContext -> {
+                                     }, ignoredLines -> {
+                                     }, false)) {
+                var prompt = new StartPrompt(fixedContext(term), new PrintWriter(new StringWriter()),
+                                    "en_US.UTF-8", false);
+                var runner = Thread.ofPlatform().start(() -> outcomeRef.set(follower.followReply(
+                                    prompt.reader(), "C-1", "T-1", "replan", new HashSet<>())));
+                assertTrue(started.await(5, TimeUnit.SECONDS));
+                for (var held : List.of("alpha", "beta", "gamma")) {
+                    term.type(held + "\n");
+                    pump();
+                }
+                pump();
+                pump();
+                linesTyped.countDown();
+                runner.join(5000);
+                follower.close();
+            }
+            assertEquals(List.of("alpha", "beta", "gamma"), outcomeRef.get().heldLines());
+        }
+
+        @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")
+        @CsvSource({"outline,plan,plan,true", "execute,plan,plan,false", "finalize,plan,plan,false",
+                            "outline,archive,plan,false", "outline,plan,epic,false"})
+        @DisplayName("the no-proposal notice is said once and only before the revision window")
+        void noProposalNoticeIsPhaseAware(String phase, String scope, String kind, boolean expected) throws Exception {
+            var path = new AtomicInteger();
+            var empty = chatJson(kind, scope, phase, "");
+            var replied = chatJson(kind, scope, phase, turnJson("T-1", "operator", "hi", "")
+                                + "," + turnJson("T-2", "replan", "answer", ""));
+            fixture.start((request, response) -> {
+                var target = request.target();
+                if (target.endsWith("/chat/turns")) {
+                    path.incrementAndGet();
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (target.endsWith("/chat")) {
+                    response.json(200, path.get() == 0 ? empty : replied);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                term.type("hi\n\nq\n");
+                term.endOfInput();
+                WorkChatDialogue.run(fixed, new PrintWriter(out), kind, SUBJECT, false, false);
+            }
+            assertEquals(expected, out.toString().contains("proposes no change yet"), out.toString());
+        }
+
+        private record Result(String text, String screen) {
+            private String combined() {
+                return screen + "\n" + text;
+            }
+        }
+
+        private static void pump() {
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(150));
+        }
+
+        private static boolean seenNotice(VirtualScreenTerminal term, StringWriter out) {
+            return String.join("\n", term.screen().lines()).contains("\u2013")
+                                || out.toString().contains("\u2013");
+        }
+
+        private Map<String, Object> noticePayload(int lines) {
+            var narrative = new ArrayList<Map<String, Object>>();
+            var keys = List.of("task_ended", "phase_changed", "decision_opened", "pr_merged", "version_changed");
+            for (int index = 0; index < lines; index++) {
+                var key = keys.get(index);
+                var args = switch (key) {
+                    case "task_ended" -> Map.of("task_id", "TASK-4", "outcome", "done");
+                    case "phase_changed" -> Map.of("phase", "execute");
+                    case "decision_opened" -> Map.of("id", "Q-009", "blocks", "plan");
+                    case "pr_merged" -> Map.of("number", 214);
+                    default -> Map.of("version", 8, "cause", "chat");
+                };
+                narrative.add(Map.of("key", "chat.line." + key, "args", args, "refs", List.of(),
+                                    "at", "2026-10-16T10:00:20Z"));
+            }
+            return Map.of("chat_id", "C-1", "turn_id", "T-9", "kind", "notice", "status", "complete",
+                                "untrusted", false, "text", "", "refs", List.of(), "lines", narrative);
+        }
+
+        private String emptyChat() {
+            return chatJson("plan", "plan", "outline", "");
+        }
+
+        private String chatJson(String kind, String scope, String phase, String turns) {
+            return "{\"id\":\"C-1\",\"subject\":{\"kind\":\"" + kind + "\",\"id\":\"" + SUBJECT
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"" + scope
+                                + "\",\"state\":\"chat.turn\",\"context\":{\"knows\":[{\"key\":\"chat.knows.phase\","
+                                + "\"args\":{\"phase\":\"" + phase + "\"}}],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[" + turns + "]}";
+        }
+
+        private static String turnJson(String id, String author, String text, String refs) {
+            return "{\"turn_id\":\"" + id + "\",\"kind\":\"message\",\"author\":\"" + author
+                                + "\",\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,\"text\":\""
+                                + text + "\",\"steps\":[],\"refs\":[" + refs + "],\"at\":\"2026-10-16T10:00:01Z\"}";
+        }
+
+        private static String startedData() {
+            return eventData("chat.turn.started", SUBJECT, Map.of(
+                                "chat_id", "C-1", "turn_id", "T-2", "kind", "message", "author", "replan",
+                                "format", "plain", "untrusted", false, "model", "sonnet",
+                                "context", Map.of("knows", List.of(), "as_of", "2026-10-16T10:00:00Z")));
+        }
+
+        private static String eventData(String eventName, String subjectId, Map<String, Object> payload) {
+            var map = new LinkedHashMap<String, Object>();
+            map.put("event", eventName);
+            map.put("at", "2026-10-16T10:00:20Z");
+            map.put("scope", Map.of("kind", "plan", "id", subjectId));
+            map.putAll(payload);
+            return JsonTree.write(map);
+        }
+
+        private OperatorContext fixedContext(VirtualScreenTerminal term) {
+            return contextWithCursorControl(term, false);
+        }
+
+        private OperatorContext fixedContextWithCursorControl(VirtualScreenTerminal term) {
+            return contextWithCursorControl(term, true);
+        }
+
+        /**
+         * The environment decides the notice path: the immediate one needs terminal cursor control,
+         * the deferred one runs without it. CI clears TERM, so both are set here explicitly.
+         */
+        private OperatorContext contextWithCursorControl(VirtualScreenTerminal term, boolean cursorControl) {
+            var env = new HashMap<>(fixture.environment());
+            env.put("LANG", "en_US.UTF-8");
+            env.remove("TERM");
+            if (cursorControl) {
+                env.put("TERM", "xterm-256color");
+            }
+            return new OperatorContext(env, fixture.base().getParent(), true,
+                                ClientEnvironment.capture(env), term::terminal, null,
+                                Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
+                                                    ZoneOffset.UTC));
         }
     }
 }

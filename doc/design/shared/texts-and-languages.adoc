@@ -226,9 +226,13 @@ Every instant and every duration is shown in one format, defined here and nowher
 |`Mon 18:40`
 |`Mo 18:40`
 
-|Moment before
+|Moment before, in the current year
 |`12 Sep`
 |`12. Sep.`
+
+|Moment outside the current year
+|`12 Sep 2025`
+|`12. Sep. 2025`
 
 |Age in a list, under a minute
 |`just now`
@@ -260,7 +264,7 @@ Every instant and every duration is shown in one format, defined here and nowher
 |a list, with the `short` rendering as its hover advisory
 
 |`short`
-|the moment itself to the minute — the rows _Moment today_, _Moment yesterday_, _Moment within 7 days_, and _Moment before_, and the time beside the day where a detail shows one (`16 Oct, 11:25`, `16. Okt., 11:25`)
+|the moment itself to the minute — the rows _Moment today_, _Moment yesterday_, _Moment within 7 days_, _Moment before, in the current year_, and _Moment outside the current year_, and the time beside the day where a detail shows one (`16 Oct, 11:25`, `16. Okt., 11:25`)
 |a detail, and the hover advisory of a list
 
 |`clock`

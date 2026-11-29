@@ -54,6 +54,18 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 |untrusted
 |nicht vertrauenswürdig
 
+|`start.state.by_others`
+|written by others
+|von anderen geschrieben
+
+|`start.documents.by_others`
+|Written by others
+|Von anderen geschrieben
+
+|`start.documents.by_others_hint`
+|Not your own words, such as a list made from a screen recording or a colleague's notes. The plan reads them as text from outside.
+|Nicht deine eigenen Worte, etwa eine Liste aus einer Bildschirmaufnahme oder Notizen anderer. Der Plan liest sie als Text von außen.
+
 |`start.state.removing_from_git`
 |removing from git
 |wird aus Git entfernt

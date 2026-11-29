@@ -190,6 +190,29 @@ public final class PmOperator implements Callable<Integer> {
         return code;
     }
 
+    /**
+     * Wraps one command with the context, the resource bundle and the exception handling the
+     * operator's own command line uses, so a command run in-process refuses the way a verb does.
+     *
+     * @param context the operator context
+     * @param command the command to run
+     * @param out     standard output
+     * @param err     standard error
+     * @return the configured command line
+     */
+    public static CommandLine commandLine(OperatorContext context, Callable<Integer> command,
+                        PrintWriter out, PrintWriter err) {
+        var commandLine = new CommandLine(command, new Factory(context));
+        commandLine.setOut(out);
+        commandLine.setErr(err);
+        applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
+        commandLine.setParameterExceptionHandler((ex, parseArgs) ->
+                            handleParameterException(ex, context));
+        commandLine.setExecutionExceptionHandler((exception, executed, _) ->
+                            handleExecutionException(exception, executed, context, err));
+        return commandLine;
+    }
+
     private static int handleParameterException(CommandLine.ParameterException ex, OperatorContext context) {
         var writer = ex.getCommandLine().getErr();
         var text = ex instanceof CommandLine.UnmatchedArgumentException uae && !uae.getUnmatched().isEmpty()
@@ -244,7 +267,7 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /** Creates the commands with the process context. */
-    private record Factory(OperatorContext context) implements CommandLine.IFactory {
+    record Factory(OperatorContext context) implements CommandLine.IFactory {
         @Override
         public <K> K create(Class<K> type) throws Exception {
             try {

@@ -28,6 +28,7 @@ import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessNode;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.report.TokenFormat;
+import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;
@@ -54,6 +55,8 @@ public final class PlanViewLevel {
     public static final String TOKENS_ROW_ID = "summary:tokens";
     /** The row id of the change-so-far line. */
     public static final String CHANGE_ROW_ID = "summary:change";
+    /** The row id of the queued revision's line. */
+    public static final String REVISION_ROW_ID = "summary:revision";
 
     private static final String DETAIL_PREFIX = "detail:";
     private static final String TOKENS_PREFIX = "tokens:";
@@ -224,6 +227,9 @@ public final class PlanViewLevel {
     public List<TuiRow> rows(String locale) {
         var rows = new ArrayList<TuiRow>();
         rows.add(summaryRow(locale));
+        if (tree.queuedRevision() != null) {
+            rows.add(revisionRow(locale));
+        }
         rows.add(tokensRow(locale));
         if (tree.change() != null) {
             rows.add(changeRow(locale));
@@ -486,6 +492,12 @@ public final class PlanViewLevel {
             parts.add(String.join(PlanViewFormatting.DOT_SEPARATOR, endedParts));
         }
         return TuiRow.leaf(SUMMARY_ROW_ID, String.join(PlanViewFormatting.DOT_SEPARATOR, parts));
+    }
+
+    private TuiRow revisionRow(String locale) {
+        var revision = tree.queuedRevision();
+        return TuiRow.leaf(REVISION_ROW_ID, revision == null ? ""
+                            : ChatRevisionText.line(locale, revision, tree.planId()));
     }
 
     private TuiRow tokensRow(String locale) {

@@ -71,7 +71,7 @@ This plan fixes these four and nothing else. The error banner of PLAN-136 L3-1 s
   - If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
 - **Ports of this plan:** mock web port `22020`, app port `22021` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
-  1. Start the mock (`./mvnw -pl pm-mock-runtime exec:java -Dexec.args="--scenario <scenario> --web-port 22020"`), then the app (`PM_MOCK_WEB_PORT=22020 ./pm-web-app/start.sh -p 22021`).
+  1. Start the mock (`./pm-mock-runtime/start.sh --scenario <scenario> --web-port 22020`; not a bare `exec:java`, which deletes the base and the device secret on shutdown, `AGENTS.md` § Ports and startup), then the app (`PM_MOCK_WEB_PORT=22020 ./pm-web-app/start.sh -p 22021`).
   2. Pair afresh each session (`POST http://127.0.0.1:22020/mock/pairing`, then `<app>/pair#code=<CODE>`).
   3. Take snapshots before and after, plus one screenshot per target, named `{plan}-{target}-{before|after}`, under `.plan/temp/playwright-mcp/`.
   4. Stop the app and the mock afterwards.
