@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
+  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
   import { readPlanSnapshot } from '../chat/client';
   import { createChatStore, type ChatStore, type ChatStoreState } from '../chat/store';
   import type { ChatScopeKind, ChatSubject, ChatTarget, MessageText, TurnRef } from '../chat/types';
@@ -74,9 +74,37 @@
   let scrollTarget = $state<string | null>(null);
   let scrollRequest = $state(0);
   let announcement = $state('');
+  /** The frame that restores a repeated announcement, so it lands in a later frame. */
+  let announcementFrame: number | null = null;
   /** The last proposal turn announced, seeded from the first snapshot so an open one is silent. */
   let announcedProposalId: string | null = null;
   let proposalSeeded = false;
+
+  /**
+   * Writes an announcement into the polite region. A live region announces only a change, so the same
+   * words again are cleared first and restored in a later frame.
+   *
+   * @param text the words to announce
+   */
+  function announce(text: string): void {
+    if (announcementFrame !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(announcementFrame);
+      announcementFrame = null;
+    }
+    if (text !== announcement) {
+      announcement = text;
+      return;
+    }
+    announcement = '';
+    if (typeof requestAnimationFrame !== 'function') {
+      announcement = text;
+      return;
+    }
+    announcementFrame = requestAnimationFrame(() => {
+      announcementFrame = null;
+      announcement = text;
+    });
+  }
 
   const MAX_LENGTH = 8000;
   const COUNTER_THRESHOLD = 7000;
@@ -445,18 +473,11 @@
     const proposal = chat.proposal;
     if (proposal && proposal.state === 'open' && proposal.turn_id !== announcedProposalId) {
       announcedProposalId = proposal.turn_id;
-      const text = $t('control.chat.proposal.announce', {
-        kind: $t('control.chat.proposal.kind', { kind: proposal.kind }),
-      });
-      if (text === announcement) {
-        // A live region announces only a change; clear it and write the same words again.
-        announcement = '';
-        void tick().then(() => {
-          announcement = text;
-        });
-      } else {
-        announcement = text;
-      }
+      announce(
+        $t('control.chat.proposal.announce', {
+          kind: $t('control.chat.proposal.kind', { kind: proposal.kind }),
+        }),
+      );
     }
   });
 
@@ -470,6 +491,9 @@
   });
 
   onDestroy(() => {
+    if (announcementFrame !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(announcementFrame);
+    }
     unsubscribe();
     ownedStore?.disconnect();
   });
@@ -534,6 +558,14 @@
   </header>
 
   <div class="chat__body">
+    {#if chatState.error && chatState.hasOlder}
+      <div class="chat__older-error" role="status">
+        <span>{$t('web.chat.older_failed')}</span>
+        <Button variant="ghost" size="sm" onclick={() => void activeStore.loadOlder()}>
+          {$t('common.action.retry')}
+        </Button>
+      </div>
+    {/if}
     {#if chatState.error && !chatState.loading && !chatState.chat && chatState.turns.length === 0}
       <div class="chat__error" role="alert">
         <p class="chat__error-line">{$t('web.chat.load_failed')}</p>
@@ -765,6 +797,16 @@
     margin: 0;
     color: var(--color-danger-text);
     font-size: var(--text-base);
+  }
+
+  .chat__older-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+    color: var(--color-danger-text);
   }
 
   .chat__empty {

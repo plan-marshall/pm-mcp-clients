@@ -227,7 +227,13 @@
       scrolledRequest = request;
       missingFocusTurnId = null;
       pinnedToBottom = false;
-      match.scrollIntoView?.({ block: 'nearest' });
+      // A proposal card stands in a sibling wrapper after its turn; scroll the card when there is one.
+      const next = match.nextElementSibling;
+      const card =
+        next instanceof HTMLElement && next.classList.contains('chat-transcript__proposal')
+          ? next
+          : match;
+      card.scrollIntoView?.({ block: 'nearest' });
     } else if (count > 0 && !morePages && !paging) {
       missingFocusTurnId = focusTurnId;
       scrolledRequest = request;
