@@ -2171,6 +2171,42 @@ export function openPlanView(planId: string, taskId?: string | null): void {
 }
 
 /**
+ * Opens a task of the open plan as the next level: the plan becomes a list column and the task its
+ * object column (`plan-view-interaction.adoc#layout`).
+ *
+ * A task is a level, so the change pushes. Selecting it ends the follow mode and the node a part
+ * selected earlier, together with the view's memory of that node: the task's address names no
+ * `node=` and no `tab=` of the plan (`plan-view-interaction.adoc#addresses`).
+ *
+ * @param planId the plan the task belongs to
+ * @param taskId the task to open
+ */
+export function openTaskLevel(planId: string, taskId: string): void {
+  runtimeStore.update((s) => ({
+    ...s,
+    phaseNode: null,
+    rememberedNode: null,
+    lensFollow: false,
+  }));
+  pushRoute('task', { planId, taskId });
+}
+
+/**
+ * Returns from a task to its plan: the plan is the object column again with its tabs (a push, so
+ * the history's back re-opens the task). A node a caller names is selected on that plan, so the
+ * plan's address carries it (`plan-view-interaction.adoc#addresses`).
+ *
+ * @param planId the plan to show
+ * @param nodeId the part to select on the plan, or nothing to keep its default
+ */
+export function closeTaskLevel(planId: string, nodeId?: string | null): void {
+  pushRoute('plan', { planId });
+  if (nodeId) {
+    selectPlanNode(nodeId);
+  }
+}
+
+/**
  * Opens an ended plan's view with how it ended, so the head can say so.
  *
  * @param info the ended plan as Ended Work named it
@@ -2284,6 +2320,9 @@ function rememberedNodeOf(address: Address): string | null {
  * leaves the plan rather than walking through its nodes (`navigation.adoc#url`). The node is also
  * remembered for the open plan, so a return to Process from Intent or Changes writes it back.
  *
+ * A node belongs to the plan, whichever level of that plan is shown: the memory is kept from the
+ * task level too, where the caller pushes the plan's own address with the node it selected.
+ *
  * A load whose address names a node on another tab (`tab=intent&node=…`) records the node without
  * leaving that tab: such a caller passes `keepTab`, and only the store and its memory change, so
  * the address keeps the tab it was opened on.
@@ -2293,11 +2332,15 @@ function rememberedNodeOf(address: Address): string | null {
  */
 export function selectPlanNode(nodeId: string | null, options: { keepTab?: boolean } = {}): void {
   const current = currentAddress();
-  const planId = current?.route === 'plan' ? (current.planId ?? null) : null;
+  const planId =
+    current?.route === 'plan' || current?.route === 'task' ? (current.planId ?? null) : null;
   runtimeStore.update((s) => ({
     ...s,
     phaseNode: nodeId,
     rememberedNode: nodeId && planId ? { planId, nodeId } : null,
+    // Selecting a part of the tree ends the follow mode: the selection is the operator's own
+    // (`navigation.adoc#url`).
+    lensFollow: nodeId ? false : s.lensFollow,
   }));
   if (current?.route !== 'plan' || options.keepTab) {
     return;

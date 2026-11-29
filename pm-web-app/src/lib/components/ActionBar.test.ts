@@ -38,6 +38,19 @@ describe('ActionBar', () => {
     expect(screen.queryByTestId('action-bar-overflow')).not.toBeInTheDocument();
   });
 
+  it('draws the main act alone as a secondary button in a list column’s compact head', async () => {
+    const onAct = vi.fn();
+    const { container } = render(ActionBar, { props: { acts: FIVE_ACTS, compact: true, onAct } });
+
+    expect(container.querySelectorAll('.btn--primary')).toHaveLength(0);
+    expect(container.querySelectorAll('.btn--secondary')).toHaveLength(1);
+    expect(screen.queryByText('Pause')).toBeNull();
+    expect(screen.queryByTestId('action-bar-overflow')).not.toBeInTheDocument();
+
+    await fireEvent.click(screen.getByTestId('action-next'));
+    expect(onAct).toHaveBeenCalledWith('next');
+  });
+
   it('keeps the focus on the act a person chose outside the menu', async () => {
     const onAct = vi.fn();
     render(ActionBar, { props: { acts: FIVE_ACTS, onAct } });

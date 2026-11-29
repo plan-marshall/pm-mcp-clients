@@ -33,6 +33,11 @@
   export let busy = false;
   /** Reports the act a person chose, by its id. */
   export let onAct: (id: string) => void = () => {};
+  /**
+   * Whether the bar is the one act a list column's compact head carries: the main act alone, as a
+   * secondary `Button`, with no secondary act and no overflow (`navigation.adoc#column-types`).
+   */
+  export let compact = false;
 
   /** How many secondary acts the bar shows before it overflows. */
   const MAX_SECONDARY = 3;
@@ -71,58 +76,73 @@
 
 {#if acts.length > 0}
   <div class="action-bar" data-testid="action-bar">
-    {#if primary}
-      <Button
-        variant="primary"
-        disabled={busy || primary.disabled}
-        disabledReason={primary.disabledReason}
-        title={primary.advisory}
-        data-testid={`action-${primary.id}`}
-        on:click={(event) => chooseAct(primary.id, event.currentTarget as HTMLElement)}
-      >
-        {primary.label}
-      </Button>
-    {/if}
+    {#if compact}
+      {#if primary}
+        <Button
+          variant="secondary"
+          disabled={busy || primary.disabled}
+          disabledReason={primary.disabledReason}
+          title={primary.advisory}
+          data-testid={`action-${primary.id}`}
+          on:click={(event) => chooseAct(primary.id, event.currentTarget as HTMLElement)}
+        >
+          {primary.label}
+        </Button>
+      {/if}
+    {:else}
+      {#if primary}
+        <Button
+          variant="primary"
+          disabled={busy || primary.disabled}
+          disabledReason={primary.disabledReason}
+          title={primary.advisory}
+          data-testid={`action-${primary.id}`}
+          on:click={(event) => chooseAct(primary.id, event.currentTarget as HTMLElement)}
+        >
+          {primary.label}
+        </Button>
+      {/if}
 
-    {#each secondary as act (act.id)}
-      <Button
-        variant="secondary"
-        disabled={busy || act.disabled}
-        disabledReason={act.disabledReason}
-        title={act.advisory}
-        data-testid={`action-${act.id}`}
-        on:click={(event) => chooseAct(act.id, event.currentTarget as HTMLElement)}
-      >
-        {act.label}
-      </Button>
-    {/each}
+      {#each secondary as act (act.id)}
+        <Button
+          variant="secondary"
+          disabled={busy || act.disabled}
+          disabledReason={act.disabledReason}
+          title={act.advisory}
+          data-testid={`action-${act.id}`}
+          on:click={(event) => chooseAct(act.id, event.currentTarget as HTMLElement)}
+        >
+          {act.label}
+        </Button>
+      {/each}
 
-    {#if overflow.length > 0}
-      <div class="action-bar__overflow">
-        <IconButton
-          icon="act.more"
-          label={$t('web.common.more')}
-          advisory={$t('web.common.more.title')}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          disabled={busy}
-          data-testid="action-bar-overflow"
-          on:click={handleTriggerClick}
-        />
-        <ActMenu
-          bind:this={actMenu}
-          bind:open
-          items={overflow}
-          label={$t('web.common.more')}
-          {busy}
-          confirmDestructive={false}
-          triggerElement={overflowButton}
-          onAct={(item) => onAct(item.id)}
-          onClose={() => {
-            open = false;
-          }}
-        />
-      </div>
+      {#if overflow.length > 0}
+        <div class="action-bar__overflow">
+          <IconButton
+            icon="act.more"
+            label={$t('web.common.more')}
+            advisory={$t('web.common.more.title')}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            disabled={busy}
+            data-testid="action-bar-overflow"
+            on:click={handleTriggerClick}
+          />
+          <ActMenu
+            bind:this={actMenu}
+            bind:open
+            items={overflow}
+            label={$t('web.common.more')}
+            {busy}
+            confirmDestructive={false}
+            triggerElement={overflowButton}
+            onAct={(item) => onAct(item.id)}
+            onClose={() => {
+              open = false;
+            }}
+          />
+        </div>
+      {/if}
     {/if}
   </div>
 {/if}

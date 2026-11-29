@@ -41,6 +41,8 @@
   import {
     runtimeStore,
     addressOfState,
+    closeTaskLevel,
+    openTaskLevel,
     selectObjectTab,
     selectPlanChangeFile,
     selectPlanNode,
@@ -75,9 +77,6 @@
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { errorCodeOf } from '../api/errors';
-
-  /** What the inspector shows: a leaf task's live feed, or a node's own narrative. */
-  type TreeSelection = { kind: 'task'; taskId: string } | { kind: 'node'; nodeId: string };
 
   let planId = $derived($runtimeStore.selectedPlanId || '');
   let lastLoadedPlanId: string | null = null;
@@ -717,13 +716,23 @@
       [],
   });
 
-  let selection = $state<TreeSelection | null>(
-    $runtimeStore.selectedTaskId ? { kind: 'task', taskId: $runtimeStore.selectedTaskId } : null,
+  /**
+   * The task the address opens as this plan's next level, or `null` while the plan itself is the
+   * object column. A task is a level of its own and carries the plan in its path
+   * (`plan-view-interaction.adoc#layout`).
+   */
+  const taskLevelTaskId = $derived(
+    $runtimeStore.currentRoute === 'task' ? ($runtimeStore.selectedTaskId ?? null) : null,
   );
-  let selectedTaskId = $derived(selection?.kind === 'task' ? selection.taskId : null);
-  let selectedNode = $derived(
-    findNode(plan?.nodes ?? [], selection?.kind === 'node' ? selection.nodeId : null),
-  );
+
+  /**
+   * The part the tree inspects. `phaseNode` is the node the address names; a plain load names none,
+   * and the fallback stands in so the narrative never opens at "select something" while the tree
+   * shows an item (`plan-view-interaction.adoc#defaults`).
+   */
+  let fallbackNodeId = $state<string | null>(null);
+  const selectedNodeId = $derived($runtimeStore.phaseNode ?? fallbackNodeId);
+  const selectedNode = $derived(findNode(plan?.nodes ?? [], selectedNodeId));
   let taskActivity = $state<TaskActivity | null>(null);
   let isLoadingActivity = $state(false);
 
@@ -816,10 +825,11 @@
   });
 
   $effect(() => {
-    // The feed lives in the Process tab: another tab hides the inspector and ends its stream,
-    // while the selection stays so returning to Process reads the same task again.
-    if (selectedTaskId && planId && activeTab === 'process') {
-      void loadTaskActivity(planId, selectedTaskId);
+    // The task's own level holds the live stream: leaving it ends the read and closes its
+    // subscription, so a hidden stream never keeps appending to a column nobody sees
+    // (`plan-view-interaction.adoc#addresses`).
+    if (taskLevelTaskId && planId) {
+      void loadTaskActivity(planId, taskLevelTaskId);
     } else {
       activityLoadGeneration += 1;
       taskActivity = null;
@@ -889,14 +899,15 @@
       // order (`plan-view-interaction.adoc#addresses`).
       const addressed = first && res.nodes ? addressedNode(res.nodes) : null;
       if (addressed !== null) {
-        selection = { kind: 'node', nodeId: addressed };
+        fallbackNodeId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
         selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
-      } else if (res.nodes && !isSelectionValid(res.nodes, selection)) {
-        // Keep the inspected subject while it still exists; otherwise fall back deliberately, so a
-        // refresh never leaves the inspector on an item the tree no longer shows.
-        selection = defaultSelection(res.nodes);
-        syncStaleNode(res.nodes, selection);
+      } else if (res.nodes && !isNodeShown(res.nodes, selectedNodeId)) {
+        // Keep the inspected part while it still exists; otherwise fall back deliberately, so a
+        // refresh never leaves the narrative on an item the tree no longer shows.
+        const next = defaultNodeSelection(res.nodes);
+        fallbackNodeId = next;
+        syncStaleNode(res.nodes, next);
       }
     } catch (err: unknown) {
       if (gen !== processLoadGeneration) return;
@@ -966,6 +977,22 @@
         const found = findRunningTask(node.sub_nodes);
         if (found) return found;
       }
+    }
+    return null;
+  }
+
+  /**
+   * @param nodes the process tree
+   * @returns the visible node that holds the first running task, or `null`
+   */
+  function findRunningTaskNode(nodes: ProcessNode[]): ProcessNode | null {
+    for (const node of nodes) {
+      if (node.state === 'not_in_plan') continue;
+      if (node.leaf_tasks?.some((task) => task.status === 'running')) {
+        return node;
+      }
+      const found = findRunningTaskNode(node.sub_nodes ?? []);
+      if (found) return found;
     }
     return null;
   }
@@ -1050,26 +1077,34 @@
   }
 
   /**
-   * The deliberate fallback order: a running task, else a running node, else the first visible
-   * node. The inspector therefore always names something the tree shows.
+   * The deliberate fallback order of a load without a node: the node that holds the running task,
+   * else a running node, else the first visible node. The narrative therefore always names
+   * something the tree shows (`plan-view-interaction.adoc#defaults`).
    *
    * @param nodes the process tree
-   * @returns the selection to inspect
+   * @returns the node to inspect, or `null` when the tree shows none
    */
-  function defaultSelection(nodes: ProcessNode[]): TreeSelection | null {
-    const runningTask = findRunningTask(nodes);
-    if (runningTask) {
-      return { kind: 'task', taskId: runningTask.task_id };
+  function defaultNodeSelection(nodes: ProcessNode[]): string | null {
+    const runningTaskNode = findRunningTaskNode(nodes);
+    if (runningTaskNode) {
+      return runningTaskNode.node_id;
     }
     const runningNode = findRunningNode(nodes);
     if (runningNode) {
-      return { kind: 'node', nodeId: runningNode.node_id };
+      return runningNode.node_id;
     }
-    const firstNode = findFirstVisibleNode(nodes);
-    if (firstNode) {
-      return { kind: 'node', nodeId: firstNode.node_id };
-    }
-    return null;
+    return findFirstVisibleNode(nodes)?.node_id ?? null;
+  }
+
+  /**
+   * @param nodes the process tree
+   * @param nodeId the node to look for, or `null`
+   * @returns whether the tree shows that node
+   */
+  function isNodeShown(nodes: ProcessNode[], nodeId: string | null): boolean {
+    if (!nodeId) return false;
+    const node = findNode(nodes, nodeId);
+    return node !== null && node.state !== 'not_in_plan';
   }
 
   /**
@@ -1082,7 +1117,7 @@
   }
 
   /**
-   * Brings the node the store and the address name in line with the selection a fallback chose.
+   * Brings the node the store and the address name in line with the part a fallback chose.
    *
    * A node that disappeared, became `not_in_plan` or never was shown (an initial `node=`) would
    * otherwise stay in the address, and the return to Process would write it again. Nothing changes
@@ -1090,29 +1125,13 @@
    * tab is kept: a tab other than Process records the node in the store without leaving the tab.
    *
    * @param nodes the process tree
-   * @param next the selection the fallback chose
+   * @param nextNodeId the node the fallback chose, or `null`
    */
-  function syncStaleNode(nodes: ProcessNode[], next: TreeSelection | null): void {
+  function syncStaleNode(nodes: ProcessNode[], nextNodeId: string | null): void {
     const named = [$runtimeStore.phaseNode ?? null, $runtimeStore.rememberedNode?.nodeId ?? null];
     const stale = named.some((nodeId) => nodeId !== null && findNode(nodes, nodeId) === null);
     if (!stale) return;
-    selectPlanNode(next?.kind === 'node' ? next.nodeId : null, {
-      keepTab: activeTab !== 'process',
-    });
-  }
-
-  /**
-   * @param nodes the process tree
-   * @param current the selection to check
-   * @returns whether the tree still shows the selected subject
-   */
-  function isSelectionValid(nodes: ProcessNode[], current: TreeSelection | null): boolean {
-    if (!current) return false;
-    if (current.kind === 'task') {
-      return findTask(nodes, current.taskId) !== null;
-    }
-    const node = findNode(nodes, current.nodeId);
-    return node !== null && node.state !== 'not_in_plan';
+    selectPlanNode(nextNodeId, { keepTab: activeTab !== 'process' });
   }
 
   /** A field that is a string, or `null`; JSON says nothing about the type it carries. */
@@ -1441,31 +1460,47 @@
   }
 
   /**
-   * Inspects a task. A task selection writes no `node=`, so a node selected earlier is dropped from
-   * the address and from the memory of the open plan: a reload then opens on the task's own
-   * default, not on the earlier node.
+   * Opens a task as the plan's next level. A task is a level of its own, so its address is pushed
+   * and the plan stands beside it as the list column (`plan-view-interaction.adoc#layout`).
    *
    * @param taskId the task a row selected
    */
   function selectTask(taskId: string) {
-    selection = { kind: 'task', taskId };
-    selectPlanNode(null);
+    openTaskLevel(planId, taskId);
   }
 
   /**
-   * Inspects a node and writes it into the address as `node=`, by a replace; a task selection
-   * writes no node.
+   * Inspects a part of the tree and writes it into the address as `node=`; from the task level the
+   * selection also closes the task, so the plan is the object column again with that part selected
+   * (`plan-view-interaction.adoc#addresses`).
    *
    * @param nodeId the node a row body or the narrative's outline selected
    */
   function selectNode(nodeId: string) {
-    selection = { kind: 'node', nodeId };
+    if (taskLevelTaskId !== null) {
+      closeTaskLevel(planId, nodeId);
+      return;
+    }
     selectPlanNode(nodeId);
   }
 
   function isNodeSelected(nodeId: string): boolean {
-    return selection?.kind === 'node' && selection.nodeId === nodeId;
+    return selectedNodeId === nodeId;
   }
+
+  /** The task the tree shows for the open level, or `null` while the read has not delivered it. */
+  const taskAtLevel = $derived(
+    taskLevelTaskId && plan ? findTask(plan.nodes, taskLevelTaskId) : null,
+  );
+
+  /** The plan's own address: the level its head returns to from the open task. */
+  const planLevelHref = $derived(
+    formatAddress({
+      route: 'plan',
+      planId,
+      ...($runtimeStore.lensMode ? { mode: $runtimeStore.lensMode } : {}),
+    }) ?? '#',
+  );
 
   /**
    * @param nodes the process tree
@@ -1495,6 +1530,346 @@
     return visibleSubNodes(node).length > 0 || (node.leaf_tasks?.length ?? 0) > 0;
   }
 </script>
+
+{#snippet planTree(current: ProcessTree)}
+  <!-- The plan's list of children: the phase tree, and the jump to where the process is
+       (`navigation.adoc#levels`). -->
+  <section
+    class="plan-tree-panel"
+    aria-label={$t('plan.view.tree_label')}
+    data-testid="process-tree"
+  >
+    <div class="plan-tree-toolbar">
+      <IconButton
+        icon="nav.running"
+        size="sm"
+        label={$t('plan.path.jump')}
+        advisory={$t('plan.path.jump.title')}
+        onclick={() => void jumpToCurrentPosition(current)}
+        data-testid="jump-btn"
+      />
+    </div>
+    {#snippet processNode(node: ProcessNode, level: 'root' | 'sub')}
+      <div
+        class="node-item {level === 'root'
+          ? 'node-item--level-1'
+          : 'node-item--sub'} node-item--{node.state}"
+        data-testid="node-{node.node_id}"
+      >
+        <div class="node-row {isNodeSelected(node.node_id) ? 'node-row--selected' : ''}">
+          <!-- Only a node with something to open has a toggle; a leaf keeps the place free. -->
+          {#if hasChildren(node)}
+            <button
+              type="button"
+              class="toggle-btn"
+              onclick={() => toggleNode(node.node_id)}
+              aria-label={level === 'root'
+                ? $t('plan.view.toggle_node')
+                : $t('plan.view.toggle_sub_node')}
+              data-advisory={level === 'root'
+                ? $t('plan.view.toggle_node.title')
+                : $t('plan.view.toggle_sub_node.title')}
+              aria-expanded={Boolean(expandedNodes[node.node_id])}
+              data-testid="toggle-node-{node.node_id}"
+            >
+              <span class="toggle-icon" aria-hidden="true"
+                >{expandedNodes[node.node_id] ? '▾' : '▸'}</span
+              >
+            </button>
+          {:else}
+            <span class="toggle-spacer" aria-hidden="true"></span>
+          {/if}
+          <span
+            class="node-glyph"
+            aria-hidden="true"
+            data-testid="node-state-icon-{node.node_id}"
+            ><Icon name={getNodeStateIcon(node.state)} size={16} /></span
+          >
+
+          <button
+            type="button"
+            class="node-info node-select"
+            onclick={() => selectNode(node.node_id)}
+            aria-pressed={isNodeSelected(node.node_id)}
+            aria-current={isNodeSelected(node.node_id) ? 'true' : undefined}
+            data-advisory={$t('plan.node.select.title')}
+            data-testid="select-node-{node.node_id}"
+          >
+            <span class="node-kind-icon" data-testid="node-kind-{node.node_id}"
+              ><WorkflowIcon
+                id={getNodeKindIcon(node)}
+                size={16}
+                label={displayState('node_kind', node.kind, $t)}
+              /></span
+            >
+            <span class="node-title font-semibold">{getNodeDisplayName(node, $t)}</span>
+            <span class="node-state-text">{getNodeStateText(node, $t)}</span>
+            {#if node.duration_seconds > 0}
+              <span class="node-duration"
+                >{formatDuration(node.duration_seconds * 1000, $currentLocale)}</span
+              >
+            {/if}
+            <span class="sr-only">{$t('plan.node.select')}</span>
+          </button>
+        </div>
+
+        <!-- Children (sub-nodes at every depth, then this node's leaf tasks) -->
+        {#if expandedNodes[node.node_id] && hasChildren(node)}
+          <div class="node-children">
+            {#if node.sub_nodes && node.sub_nodes.length > 0}
+              {#each visibleSubNodes(node) as child (child.node_id)}
+                {@render processNode(child, 'sub')}
+              {/each}
+            {/if}
+            {#if node.leaf_tasks && node.leaf_tasks.length > 0}
+              <div class="tasks-list">
+                {#each node.leaf_tasks as task (task.task_id)}
+                  <button
+                    class="task-row {taskLevelTaskId === task.task_id ? 'task-row--selected' : ''}"
+                    onclick={() => selectTask(task.task_id)}
+                    aria-current={taskLevelTaskId === task.task_id ? 'true' : undefined}
+                    data-testid="task-{task.task_id}"
+                    data-advisory={$t('plan.view.select_task.title')}
+                  >
+                    <span class="task-glyph"
+                      ><Icon name={getNodeStateIcon(task.status)} size={16} /></span
+                    >
+                    <span class="task-id font-semibold">{task.task_id}</span>
+                    <span class="task-role">{task.role}</span>
+                    <span class="task-model">{task.harness} {task.model}</span>
+                    <span class="task-attempt"
+                      >{$t('plan.node.attempt', { attempt: task.attempt })}</span
+                    >
+                    <span class="task-status badge badge--state badge--state-{task.status}"
+                      >{displayState('task', task.status, $t)}</span
+                    >
+                    {#if task.off_track}
+                      <span class="badge badge--warning" data-testid="task-off-track-badge">
+                        {$t('plan.view.off_track', {
+                          signal: displayState('signal', task.off_track.signal, $t),
+                        })}
+                      </span>
+                    {/if}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {/snippet}
+
+    <div class="tree-container">
+      {#each current.nodes.filter((n) => n.state !== 'not_in_plan') as node (node.node_id)}
+        {@render processNode(node, 'root')}
+      {/each}
+
+      <!-- Pruned / Not in plan section -->
+      {#if prunedNodes.length > 0}
+        <div class="not-in-plan-box" data-testid="not-in-plan-box">
+          <span class="not-in-plan-glyph">·</span>
+          <span class="not-in-plan-text">
+            {$t('plan.not_in_plan.group')}: {prunedNodes
+              .map((node) => stripControlSequences(node.title))
+              .join(', ')}
+            {#if prunedReasons.length > 0}
+              ({prunedReasons.map((reason) => displayPruneReason(reason, $t)).join(' · ')})
+            {/if}
+          </span>
+        </div>
+      {/if}
+    </div>
+  </section>
+{/snippet}
+
+{#snippet planListColumn(current: ProcessTree)}
+  <!-- The plan as a list column while a task of it is open: the compact head, whose selection
+       closes the task, and the phase tree as its list (`navigation.adoc#column-types`). -->
+  <div class="plan-list-column" data-testid="plan-list-column">
+    <ObjectPage compact>
+      <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
+      <span slot="title" data-testid="plan-title">
+        <Link
+          href={planLevelHref}
+          label={stripControlSequences(current.title)}
+          advisory={$t('plan.view.open.title')}
+          testid="plan-head"
+          onactivate={() => closeTaskLevel(planId)}
+        />
+      </span>
+      <span slot="state" data-testid="plan-state">
+        <StatusLabel
+          tone={stateTone(current.phase_state)}
+          label={displayState('plan', current.phase_state, $t)}
+        />
+      </span>
+      <div slot="primary" class="plan-acts">
+        <WorkControlPanel
+          subjectId={current.plan_id}
+          subjectKind="plan"
+          projectId={current.project.project_id}
+          ended={Boolean(ended)}
+          pullRequestNumber={current.pull_request_number ?? null}
+          compact
+          onChanged={() => void loadPlanProcess(false)}
+        />
+      </div>
+    </ObjectPage>
+    <div class="plan-list-column__body">
+      {@render planTree(current)}
+    </div>
+  </div>
+{/snippet}
+
+{#snippet taskColumn(current: ProcessTree, taskId: string)}
+  <!-- The task as the object column: its head and the activity of its worker
+       (`plan-view.adoc#worker`). -->
+  <div class="task-column" data-testid="task-column">
+    {#if $narrowLayout && upParent?.kind && upParent.address}
+      <div class="plan-view__up" data-testid="plan-view-up">
+        <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
+      </div>
+    {/if}
+    <ObjectPage inColumn>
+      <span slot="kind" class="task-kind" data-testid="task-kind">
+        <span class="node-glyph" aria-hidden="true"
+          ><Icon name={getNodeStateIcon(taskAtLevel?.status ?? '')} size={16} /></span
+        >
+        <span>{$t('state.node_kind.tasks')}</span>
+      </span>
+      <span slot="title" data-testid="task-title">{stripControlSequences(taskId)}</span>
+      <span slot="id" data-testid="task-role">{taskAtLevel?.role ?? taskActivity?.role ?? ''}</span>
+      <span slot="state" class="task-state-line" data-testid="task-state-line">
+        {#if taskAtLevel}
+          <span data-testid="task-state">
+            <StatusLabel
+              tone={stateTone(taskAtLevel.status)}
+              label={displayState('task', taskAtLevel.status, $t)}
+            />
+          </span>
+          <span class="task-meta" data-testid="task-model"
+            >{taskAtLevel.harness} {taskAtLevel.model}</span
+          >
+          <span class="task-meta" data-testid="task-attempt"
+            >{$t('plan.node.attempt', { attempt: taskAtLevel.attempt })}</span
+          >
+          {#if taskAtLevel.duration_seconds > 0}
+            <span class="task-meta mono"
+              >{formatDuration(taskAtLevel.duration_seconds * 1000, $currentLocale)}</span
+            >
+          {/if}
+          {#if taskAtLevel.tokens_so_far > 0}
+            <span class="task-meta mono"
+              >{formatTokens(taskAtLevel.tokens_so_far, false, $currentLocale)}
+              {$t('plan.view.tokens')}</span
+            >
+          {/if}
+        {/if}
+      </span>
+
+      <section
+        class="task-activity"
+        aria-label={$t('plan.view.inspector_label')}
+        data-testid="activity-feed"
+      >
+        {#if isLoadingActivity}
+          <div class="detail-loading">
+            <Spinner size="2rem" label={$t('plan.activity.loading')} />
+          </div>
+        {:else if taskActivity}
+          <!-- Off-track alert banner -->
+          {#if taskActivity.off_track}
+            <div class="off-track-banner" data-testid="off-track-alert" role="alert">
+              <span class="warning-icon"><Icon name="state.alert" size={16} /></span>
+              <span class="off-track-msg">
+                {$t('plan.activity.off_track', {
+                  signal: displayState('signal', taskActivity.off_track.signal, $t),
+                  value: taskActivity.off_track.value ?? '?',
+                  threshold: taskActivity.off_track.threshold ?? '?',
+                  action: displayState('action', taskActivity.off_track.action, $t),
+                })}
+              </span>
+            </div>
+          {/if}
+
+          <!-- Activity Entries -->
+          <div class="activity-entries">
+            {#if activityEntries.length === 0}
+              <div class="activity-empty text-muted">{$t('plan.activity.empty')}</div>
+            {:else}
+              {#each activityEntries as entry, index}
+                {@const label = dayLabel(activityEntries, index)}
+                {#if label}
+                  <div class="activity-day mono" data-testid="activity-day">{label}</div>
+                {/if}
+                <div class="activity-entry activity-entry--{entry.kind}" data-testid="activity-entry">
+                  <span class="entry-time mono">{entryClock(entry.timestamp)}</span>
+                  <span
+                    class="entry-kind"
+                    data-testid="activity-kind"
+                    role="img"
+                    aria-label={displayState('activity', entry.kind, $t)}
+                  >
+                    <Icon name={activityKindIcon(entry.kind)} size={16} />
+                  </span>
+                  <div class="entry-body">
+                    {#if entry.kind === 'tool' || entry.kind === 'tool_call'}
+                      <div class="tool-call mono">
+                        <span class="tool-name">{entry.tool_name}</span>
+                        <span class="tool-target">{stripControlSequences(entry.tool_target)}</span
+                        >
+                        {#if entry.tool_failed}
+                          <span class="badge badge--danger" data-testid="tool-failed"
+                            >{entry.size
+                              ? $t('plan.activity.kind.tool_failed', { size: entry.size })
+                              : displayState('task', 'failed', $t)}</span
+                          >
+                        {/if}
+                      </div>
+                    {:else if entry.kind === 'changed' || entry.kind === 'file_changed'}
+                      <div class="file-changed mono" data-model-text>
+                        {stripControlSequences(
+                          entry.content || (entry.files && entry.files[0]) || '',
+                        )}
+                      </div>
+                    {:else if entry.kind === 'link'}
+                      <div class="entry-content mono" data-model-text>
+                        {stripControlSequences(entry.tool_target)}
+                      </div>
+                    {:else if entry.kind === 'gap'}
+                      <div class="activity-gap text-muted italic" data-model-text>
+                        {stripControlSequences(entry.content || '')}
+                      </div>
+                    {:else if entry.kind === 'model_differs'}
+                      <div
+                        class="entry-content model-differs"
+                        data-testid="model-differs"
+                        data-model-text
+                      >
+                        {$t('plan.activity.model_differs', {
+                          served: stripControlSequences(entry.served_model ?? '?'),
+                          launched: stripControlSequences(entry.launch_model ?? '?'),
+                        })}
+                      </div>
+                    {:else}
+                      <div class="entry-content" data-model-text>
+                        {stripControlSequences(entry.content)}
+                      </div>
+                    {/if}
+                  </div>
+                </div>
+              {/each}
+            {/if}
+          </div>
+        {:else}
+          <div class="no-task-selected text-muted" data-testid="task-no-activity">
+            <p>{$t('plan.activity.empty')}</p>
+          </div>
+        {/if}
+      </section>
+    </ObjectPage>
+  </div>
+{/snippet}
 
 <div
   class="plan-view-layout"
@@ -1539,6 +1914,19 @@
         />
       </div>
     {/if}
+    {#if taskLevelTaskId}
+      <!-- The task level: the plan is the list column, the task the object column beside it, and
+           the level before the plan is one Up away where the columns are one
+           (`plan-view-interaction.adoc#layout`). -->
+      {#if $narrowLayout}
+        {@render taskColumn(plan, taskLevelTaskId)}
+      {:else}
+        <div class="plan-view__levels" data-testid="plan-view-levels">
+          {@render planListColumn(plan)}
+          {@render taskColumn(plan, taskLevelTaskId)}
+        </div>
+      {/if}
+    {:else}
     <ObjectPage>
       <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
       <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
@@ -1852,287 +2240,16 @@
         aria-label={$t('plan.tab.process')}
       >
       <!-- Left: Process Tree -->
-      <section
-        class="plan-tree-panel"
-        aria-label={$t('plan.view.tree_label')}
-        data-testid="process-tree"
-      >
-        <div class="plan-tree-toolbar">
-          <IconButton
-            icon="nav.running"
-            size="sm"
-            label={$t('plan.path.jump')}
-            advisory={$t('plan.path.jump.title')}
-            onclick={() => void jumpToCurrentPosition(plan!)}
-            data-testid="jump-btn"
-          />
-        </div>
-        {#snippet processNode(node: ProcessNode, level: 'root' | 'sub')}
-          <div
-            class="node-item {level === 'root'
-              ? 'node-item--level-1'
-              : 'node-item--sub'} node-item--{node.state}"
-            data-testid="node-{node.node_id}"
-          >
-            <div class="node-row {isNodeSelected(node.node_id) ? 'node-row--selected' : ''}">
-              <!-- Only a node with something to open has a toggle; a leaf keeps the place free. -->
-              {#if hasChildren(node)}
-                <button
-                  type="button"
-                  class="toggle-btn"
-                  onclick={() => toggleNode(node.node_id)}
-                  aria-label={level === 'root'
-                    ? $t('plan.view.toggle_node')
-                    : $t('plan.view.toggle_sub_node')}
-                  data-advisory={level === 'root'
-                    ? $t('plan.view.toggle_node.title')
-                    : $t('plan.view.toggle_sub_node.title')}
-                  aria-expanded={Boolean(expandedNodes[node.node_id])}
-                  data-testid="toggle-node-{node.node_id}"
-                >
-                  <span class="toggle-icon" aria-hidden="true"
-                    >{expandedNodes[node.node_id] ? '▾' : '▸'}</span
-                  >
-                </button>
-              {:else}
-                <span class="toggle-spacer" aria-hidden="true"></span>
-              {/if}
-              <span
-                class="node-glyph"
-                aria-hidden="true"
-                data-testid="node-state-icon-{node.node_id}"
-                ><Icon name={getNodeStateIcon(node.state)} size={16} /></span
-              >
+      {@render planTree(plan)}
 
-              <button
-                type="button"
-                class="node-info node-select"
-                onclick={() => selectNode(node.node_id)}
-                aria-pressed={isNodeSelected(node.node_id)}
-                aria-current={isNodeSelected(node.node_id) ? 'true' : undefined}
-                data-advisory={$t('plan.node.select.title')}
-                data-testid="select-node-{node.node_id}"
-              >
-                <span class="node-kind-icon" data-testid="node-kind-{node.node_id}"
-                  ><WorkflowIcon
-                    id={getNodeKindIcon(node)}
-                    size={16}
-                    label={displayState('node_kind', node.kind, $t)}
-                  /></span
-                >
-                <span class="node-title font-semibold">{getNodeDisplayName(node, $t)}</span>
-                <span class="node-state-text">{getNodeStateText(node, $t)}</span>
-                {#if node.duration_seconds > 0}
-                  <span class="node-duration"
-                    >{formatDuration(node.duration_seconds * 1000, $currentLocale)}</span
-                  >
-                {/if}
-                <span class="sr-only">{$t('plan.node.select')}</span>
-              </button>
-            </div>
-
-            <!-- Children (sub-nodes at every depth, then this node's leaf tasks) -->
-            {#if expandedNodes[node.node_id] && hasChildren(node)}
-              <div class="node-children">
-                {#if node.sub_nodes && node.sub_nodes.length > 0}
-                  {#each visibleSubNodes(node) as child (child.node_id)}
-                    {@render processNode(child, 'sub')}
-                  {/each}
-                {/if}
-                {#if node.leaf_tasks && node.leaf_tasks.length > 0}
-                  <div class="tasks-list">
-                    {#each node.leaf_tasks as task (task.task_id)}
-                      <button
-                        class="task-row {selectedTaskId === task.task_id
-                          ? 'task-row--selected'
-                          : ''}"
-                        onclick={() => selectTask(task.task_id)}
-                        aria-current={selectedTaskId === task.task_id ? 'true' : undefined}
-                        data-testid="task-{task.task_id}"
-                        data-advisory={$t('plan.view.select_task.title')}
-                      >
-                        <span class="task-glyph"
-                          ><Icon name={getNodeStateIcon(task.status)} size={16} /></span
-                        >
-                        <span class="task-id font-semibold">{task.task_id}</span>
-                        <span class="task-role">{task.role}</span>
-                        <span class="task-model">{task.harness} {task.model}</span>
-                        <span class="task-attempt"
-                          >{$t('plan.node.attempt', { attempt: task.attempt })}</span
-                        >
-                        <span class="task-status badge badge--state badge--state-{task.status}"
-                          >{displayState('task', task.status, $t)}</span
-                        >
-                        {#if task.off_track}
-                          <span class="badge badge--warning" data-testid="task-off-track-badge">
-                            {$t('plan.view.off_track', {
-                              signal: displayState('signal', task.off_track.signal, $t),
-                            })}
-                          </span>
-                        {/if}
-                      </button>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-            {/if}
-          </div>
-        {/snippet}
-
-        <div class="tree-container">
-          {#each plan.nodes.filter((n) => n.state !== 'not_in_plan') as node (node.node_id)}
-            {@render processNode(node, 'root')}
-          {/each}
-
-          <!-- Pruned / Not in plan section -->
-          {#if prunedNodes.length > 0}
-            <div class="not-in-plan-box" data-testid="not-in-plan-box">
-              <span class="not-in-plan-glyph">·</span>
-              <span class="not-in-plan-text">
-                {$t('plan.not_in_plan.group')}: {prunedNodes
-                  .map((node) => stripControlSequences(node.title))
-                  .join(', ')}
-                {#if prunedReasons.length > 0}
-                  ({prunedReasons.map((reason) => displayPruneReason(reason, $t)).join(' · ')})
-                {/if}
-              </span>
-            </div>
-          {/if}
-        </div>
-      </section>
-
-      <!-- Right: Worker Task Activity Inspector -->
+      <!-- Right: the narrative of the part the tree points at. A task is a level of its own, so
+           its activity stands in the task's column, never here (`plan-view-interaction.adoc#layout`). -->
       <section
         class="plan-detail-panel"
-        aria-label={$t('plan.view.inspector_label')}
-        data-testid="task-inspector"
-        data-selected-kind={selection?.kind ?? 'none'}
+        aria-label={$t('plan.node.narrative')}
+        data-testid="node-panel"
       >
-        {#if selection?.kind === 'task'}
-          {#if isLoadingActivity}
-            <div class="detail-loading">
-              <Spinner size="2rem" label={$t('plan.activity.loading')} />
-            </div>
-          {:else if taskActivity}
-            <div class="task-inspector" data-testid="activity-feed">
-              <div class="task-inspector__head">
-                <div class="task-headline">
-                  <h3 class="task-title font-semibold">{taskActivity.task_id}</h3>
-                  <span class="task-role-tag">{taskActivity.role}</span>
-                  <span class="task-meta" data-testid="activity-model"
-                    >{taskActivity.harness} {taskActivity.model}</span
-                  >
-                  <span class="task-meta" data-testid="activity-attempt"
-                    >{$t('plan.node.attempt', { attempt: taskActivity.attempt })}</span
-                  >
-                </div>
-                <div class="task-metrics mono">
-                  <span>{formatDuration(taskActivity.duration_seconds * 1000, $currentLocale)}</span
-                  >
-                  {#if taskActivity.tokens_so_far > 0}
-                    <span
-                      >· {formatTokens(taskActivity.tokens_so_far, false, $currentLocale)}
-                      {$t('plan.view.tokens')}</span
-                    >
-                  {/if}
-                </div>
-              </div>
-
-              <!-- Off-track alert banner -->
-              {#if taskActivity.off_track}
-                <div class="off-track-banner" data-testid="off-track-alert" role="alert">
-                  <span class="warning-icon"><Icon name="state.alert" size={16} /></span>
-                  <span class="off-track-msg">
-                    {$t('plan.activity.off_track', {
-                      signal: displayState('signal', taskActivity.off_track.signal, $t),
-                      value: taskActivity.off_track.value ?? '?',
-                      threshold: taskActivity.off_track.threshold ?? '?',
-                      action: displayState('action', taskActivity.off_track.action, $t),
-                    })}
-                  </span>
-                </div>
-              {/if}
-
-              <!-- Activity Entries -->
-              <div class="activity-entries">
-                {#if activityEntries.length === 0}
-                  <div class="activity-empty text-muted">{$t('plan.activity.empty')}</div>
-                {:else}
-                  {#each activityEntries as entry, index}
-                    {@const label = dayLabel(activityEntries, index)}
-                    {#if label}
-                      <div class="activity-day mono" data-testid="activity-day">{label}</div>
-                    {/if}
-                    <div
-                      class="activity-entry activity-entry--{entry.kind}"
-                      data-testid="activity-entry"
-                    >
-                      <span class="entry-time mono">{entryClock(entry.timestamp)}</span>
-                      <span
-                        class="entry-kind"
-                        data-testid="activity-kind"
-                        role="img"
-                        aria-label={displayState('activity', entry.kind, $t)}
-                      >
-                        <Icon name={activityKindIcon(entry.kind)} size={16} />
-                      </span>
-                      <div class="entry-body">
-                        {#if entry.kind === 'tool' || entry.kind === 'tool_call'}
-                          <div class="tool-call mono">
-                            <span class="tool-name">{entry.tool_name}</span>
-                            <span class="tool-target"
-                              >{stripControlSequences(entry.tool_target)}</span
-                            >
-                            {#if entry.tool_failed}
-                              <span class="badge badge--danger" data-testid="tool-failed"
-                                >{entry.size
-                                  ? $t('plan.activity.kind.tool_failed', { size: entry.size })
-                                  : displayState('task', 'failed', $t)}</span
-                              >
-                            {/if}
-                          </div>
-                        {:else if entry.kind === 'changed' || entry.kind === 'file_changed'}
-                          <div class="file-changed mono" data-model-text>
-                            {stripControlSequences(
-                              entry.content || (entry.files && entry.files[0]) || '',
-                            )}
-                          </div>
-                        {:else if entry.kind === 'link'}
-                          <div class="entry-content mono" data-model-text>
-                            {stripControlSequences(entry.tool_target)}
-                          </div>
-                        {:else if entry.kind === 'gap'}
-                          <div class="activity-gap text-muted italic" data-model-text>
-                            {stripControlSequences(entry.content || '')}
-                          </div>
-                        {:else if entry.kind === 'model_differs'}
-                          <div
-                            class="entry-content model-differs"
-                            data-testid="model-differs"
-                            data-model-text
-                          >
-                            {$t('plan.activity.model_differs', {
-                              served: stripControlSequences(entry.served_model ?? '?'),
-                              launched: stripControlSequences(entry.launch_model ?? '?'),
-                            })}
-                          </div>
-                        {:else}
-                          <div class="entry-content" data-model-text>
-                            {stripControlSequences(entry.content)}
-                          </div>
-                        {/if}
-                      </div>
-                    </div>
-                  {/each}
-                {/if}
-              </div>
-            </div>
-          {:else}
-            <div class="no-task-selected text-muted" data-testid="task-no-activity">
-              <p>{$t('plan.activity.empty')}</p>
-            </div>
-          {/if}
-        {:else if selectedNode}
+        {#if selectedNode}
           <NodeNarrative
             node={selectedNode}
             {plan}
@@ -2149,6 +2266,7 @@
     {/if}
     </div>
     </ObjectPage>
+    {/if}
   {/if}
 </div>
   {#if inPlaceDecisionId !== null || inPlaceReportId !== null}
@@ -2210,6 +2328,46 @@
      (`navigation.adoc#up`). */
   .plan-view__up {
     padding: var(--space-3) var(--space-6) 0;
+  }
+
+  /* The levels of an open task: the plan as the list column, the task as the object column
+     (`plan-view-interaction.adoc#layout`). */
+  .plan-view__levels {
+    display: flex;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .plan-list-column {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 280px;
+    inline-size: 280px;
+    min-inline-size: 0;
+    min-block-size: 0;
+    border-inline-end: 1px solid var(--color-border);
+    background-color: var(--color-bg-surface);
+  }
+
+  .plan-list-column > :global(.object-page) {
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .plan-list-column__body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+
+  .plan-list-column__body .plan-tree-panel {
+    border-inline-end: none;
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
   }
 
   .plan-tokens {
@@ -2571,50 +2729,42 @@
     font-size: 1.1rem;
   }
 
-  /* Right panel inspector */
-  .task-inspector {
+  /* The task's column: its head and the activity of its worker. */
+  .task-column {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+    padding: var(--space-4) var(--space-6);
+    background-color: var(--color-bg-app);
+  }
+
+  .task-state-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .task-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .task-activity {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
   }
 
-  .task-inspector__head {
-    background-color: var(--color-bg-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md, 6px);
-    padding: var(--space-3) var(--space-4);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .task-headline {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .task-title {
-    margin: 0;
-    font-size: var(--text-base);
-  }
-
-  .task-role-tag {
-    font-size: var(--text-xs);
-    padding: 2px 6px;
-    background-color: var(--color-bg-subtle);
-    border-radius: var(--radius-sm);
-    font-weight: 500;
-  }
-
   .task-meta {
     font-size: var(--text-xs);
     color: var(--color-text-muted);
-  }
-
-  .task-metrics {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
   }
 
   .off-track-banner {
