@@ -83,15 +83,16 @@ test.describe('The plan intent and outline panels', () => {
       }
     });
 
-    // A phase change of another plan moves no panel of this one: the plan's own phase change is the
-    // barrier, and exactly one read may follow the two broadcasts.
+    // A phase change of another plan moves no panel of this one: the plan's own change is the
+    // barrier. Exactly the two readers of the record — the plan frame and the intent panel — read it
+    // once each; a read for the foreign event would make the count three.
     await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
       data: { event: 'phase.changed', data: { plan_id: 'drop-legacy-api' } },
     });
     await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
       data: { event: 'phase.changed', data: { plan_id: 'fix-relay' } },
     });
-    await expect.poll(() => reads.length, { timeout: 5000 }).toBe(1);
+    await expect.poll(() => reads.length, { timeout: 5000 }).toBe(2);
   });
 
   test('says refine has not written the intent for a plan the runtime has no record for', async ({
