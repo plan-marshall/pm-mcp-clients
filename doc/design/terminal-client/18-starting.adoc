@@ -24,6 +24,7 @@ What starting a plan or an epic shows is link:../shared/starting-work.adoc[Start
 
   <source>:  --description <text>|-             a description; - reads it from standard input
              --document <path>                  a file or a directory; repeatable
+             --by-others                        the documents of this run are written by others
              --issue <number>|<url>             an issue of the project or a URL; repeatable
              --lesson <lesson_id>               plan add only
              --local-changes                    plan add only
@@ -104,6 +105,7 @@ Start the plan? [Enter]   e) edit   ?   › ⏎
 pm ›
 ----
 
+* *Written by others*: `--by-others`, or `o) written by others` after the documents are picked, marks them as documents the operator did not write; their line then ends with `written by others` (link:../shared/starting-work.adoc#documents[Starting Work, Documents]).
 * *Copy or move* is asked only while the machine's `sources.documents_mode` is `ask`, its default, with `copy` preselected; `a` stores the answer as the machine's mode, after which the line just says `copied` or `moved` (`config set sources.documents_mode ask` asks again, xref:01-commands.adoc#command-tree[The Verbs]).
 * *The grant* of another repository's issues answers `1` for this time, `2` for this project; `n` fails the source with `not granted`, to be tried again or removed. A forge without a credential reads a public issue without one and fails another with `no credential for <forge>`. A fetch refused for the forge's rate limit fails with `rate limited until <time>` (`start.cause.rate_limited`), adding `add a credential for <forge> for a higher limit` where it ran without one; it is not retried by itself, and `r) try again` fetches again (link:../shared/starting-work.adoc#issue[Starting Work, An Issue]).
 * The source line updates in place while it is fetched and screened; the prompt stays usable, and a source still at work is shown by `Enter) continue` as `waits for 1 source`.
