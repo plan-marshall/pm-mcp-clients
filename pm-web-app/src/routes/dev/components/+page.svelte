@@ -226,7 +226,7 @@
   /** The four skeleton shapes of the fixture, in the order VD-P-05 names them. */
   const SKELETON_SHAPES = ['row', 'card', 'table', 'figure'] as const;
 
-  /** The seven kinds, in the order `KindMark` declares them. */
+  /** The kinds of the closed set, in the order `KindMark` declares them. */
   const KINDS = Object.keys(KIND_ICONS) as Kind[];
 
   /**

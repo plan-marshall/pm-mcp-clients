@@ -28,6 +28,8 @@ import {
   openProjectOnboarding,
   openRunningWork,
   openStartPage,
+  openTaskLevel,
+  closeTaskLevel,
   pairBrowser,
   pushRoute,
   RECONNECT_INTERVAL_MS,
@@ -2126,5 +2128,76 @@ describe('the node of the plan’s process in the address', () => {
 
     expect(nodeInAddress()).toBeNull();
     expect(get(runtimeStore).rememberedNode).toBeNull();
+  });
+});
+
+/**
+ * A task is the plan's next level (`plan-view-interaction.adoc#layout`): opening it pushes its own
+ * path, and returning through the plan's head pushes the plan's.
+ */
+describe('the task level', () => {
+  /** @returns the `node=` the address bar names, or `null` */
+  function nodeInAddress(): string | null {
+    return new URLSearchParams(window.location.search).get('node');
+  }
+
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/plans/fix-relay?node=execute&follow=on');
+    runtimeStore.set(
+      makeRuntimeState({
+        currentRoute: 'plan',
+        selectedPlanId: 'fix-relay',
+        phaseNode: 'execute',
+        rememberedNode: { planId: 'fix-relay', nodeId: 'execute' },
+        lensFollow: true,
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('opens a task by a push, and ends the node and the follow mode with it', () => {
+    const push = vi.spyOn(window.history, 'pushState');
+
+    openTaskLevel('fix-relay', 'TASK-4');
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe('/plans/fix-relay/tasks/TASK-4');
+    expect(window.location.search).toBe('');
+    expect(get(runtimeStore)).toMatchObject({
+      currentRoute: 'task',
+      selectedPlanId: 'fix-relay',
+      selectedTaskId: 'TASK-4',
+      phaseNode: null,
+      rememberedNode: null,
+      lensFollow: false,
+    });
+  });
+
+  it('returns to the plan by a push, with the part a caller names', () => {
+    openTaskLevel('fix-relay', 'TASK-4');
+    const push = vi.spyOn(window.history, 'pushState');
+
+    closeTaskLevel('fix-relay', 'refine');
+
+    expect(push).toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/plans/fix-relay');
+    expect(nodeInAddress()).toBe('refine');
+    expect(get(runtimeStore)).toMatchObject({
+      currentRoute: 'plan',
+      selectedTaskId: null,
+      phaseNode: 'refine',
+    });
+  });
+
+  it('returns to the plan without a node when no part is named', () => {
+    openTaskLevel('fix-relay', 'TASK-4');
+
+    closeTaskLevel('fix-relay');
+
+    expect(window.location.pathname).toBe('/plans/fix-relay');
+    expect(nodeInAddress()).toBeNull();
   });
 });

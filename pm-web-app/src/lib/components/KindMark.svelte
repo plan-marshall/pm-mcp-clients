@@ -1,12 +1,21 @@
 <script lang="ts" module>
   /** The closed set of kinds an object of the interface has (components-tags.adoc, KindMark). */
-  export type Kind = 'project' | 'epic' | 'plan' | 'side_job' | 'decision' | 'report' | 'machine';
+  export type Kind =
+    | 'project'
+    | 'epic'
+    | 'plan'
+    | 'task'
+    | 'side_job'
+    | 'decision'
+    | 'report'
+    | 'machine';
 
   /** The UI icon of each kind. */
   export const KIND_ICONS: Readonly<Record<Kind, string>> = Object.freeze({
     project: 'kind.project',
     epic: 'kind.epic',
     plan: 'kind.plan',
+    task: 'kind.task',
     side_job: 'kind.side-job',
     decision: 'kind.decision',
     report: 'kind.report',
@@ -21,13 +30,14 @@
     project: 'common.kind.project',
     epic: 'common.kind.epic',
     plan: 'common.kind.plan',
+    task: 'common.kind.task',
     side_job: 'common.kind.side_job',
     decision: 'common.kind.decision',
     report: 'common.kind.report',
     machine: 'common.kind.machine',
   });
 
-  /** The three kinds whose icon takes a tint of its own; the other four stay neutral. */
+  /** The three kinds whose icon takes a tint of its own; the other five stay neutral. */
   export const TINTED_KINDS: readonly Kind[] = Object.freeze(['project', 'epic', 'plan']);
 </script>
 

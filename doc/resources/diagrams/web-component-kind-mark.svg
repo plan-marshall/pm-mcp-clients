@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 196" font-family="Inter, -apple-system, 'Segoe UI', sans-serif" role="img" aria-labelledby="t d">
   <!-- Theme handling: theme-neutral. The picture paints its own surface, as every component picture of components.adoc does, so it reads the same on a light and a dark page. -->
   <title id="t">KindMark</title>
-  <desc id="d">The seven kind marks, each an icon and a word, in the light theme above and the dark theme below. Project (olive), epic (magenta) and plan (teal) carry their tint on the icon only; side job, decision, report and machine are neutral and told apart by shape and word.</desc>
+  <desc id="d">The eight kind marks, each an icon and a word, in the light theme above and the dark theme below. Project (olive), epic (magenta) and plan (teal) carry their tint on the icon only; task, side job, decision, report and machine are neutral and told apart by shape and word.</desc>
   <rect width="360" height="196" fill="#F7F7F5"/>
   <rect x="0" y="0" width="360" height="86" fill="#FFFFFF"/>
   <text x="16" y="16" font-size="10" fill="#5F6672">light</text>
@@ -19,6 +19,8 @@
   <text x="124" y="66" font-size="12" fill="#16181D">report</text>
   <rect x="189" y="56" width="14" height="9" rx="1.5" stroke="#3E4450" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M193 69h6M196 65v4" stroke="#3E4450" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="210" y="66" font-size="12" fill="#16181D">machine</text>
+  <rect x="277" y="56" width="12" height="12" rx="2" stroke="#3E4450" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M280 62l2 2 4-4" stroke="#3E4450" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="296" y="66" font-size="12" fill="#16181D">task</text>
   <rect x="0" y="86" width="360" height="86" fill="#161B22"/>
   <text x="16" y="102" font-size="10" fill="#8B95A7">dark</text>
   <path d="M17 116h5l2 2h7v8h-14z" stroke="#ADCD4A" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
@@ -35,5 +37,7 @@
   <text x="124" y="152" font-size="12" fill="#E6EAF2">report</text>
   <rect x="189" y="142" width="14" height="9" rx="1.5" stroke="#AEB6C4" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M193 155h6M196 151v4" stroke="#AEB6C4" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="210" y="152" font-size="12" fill="#E6EAF2">machine</text>
+  <rect x="277" y="142" width="12" height="12" rx="2" stroke="#AEB6C4" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M280 148l2 2 4-4" stroke="#AEB6C4" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="296" y="152" font-size="12" fill="#E6EAF2">task</text>
   <text x="16" y="188" font-size="10" fill="#5F6672">colour on the icon only; three tints, the other kinds neutral</text>
 </svg>

@@ -173,6 +173,7 @@ Every object the operator sees has one kind, from a closed set, and one word for
 |`common.kind.project` |project |Projekt
 |`common.kind.epic` |epic |Epic
 |`common.kind.plan` |plan |Plan
+|`common.kind.task` |task |Aufgabe
 |`common.kind.side_job` |side job |Nebenarbeit
 |`common.kind.decision` |decision |Entscheidung
 |`common.kind.report` |report |Bericht

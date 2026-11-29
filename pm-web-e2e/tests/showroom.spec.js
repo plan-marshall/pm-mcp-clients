@@ -114,7 +114,10 @@ test.describe('Fully onboarded showroom', () => {
     }
 
     await expect(page.getByTestId('task-TASK-003')).toBeVisible();
-    await expect(page.getByTestId('task-inspector')).toContainText('TASK-003');
+    // The task is the plan's next level: selecting its row opens its own column and address.
+    await page.getByTestId('task-TASK-003').click();
+    await expect(page).toHaveURL(/tasks\/TASK-003$/);
+    await expect(page.getByTestId('task-column').getByTestId('task-title')).toHaveText('TASK-003');
     await expect(page.getByTestId('activity-entry').first()).toBeVisible();
     await expect(page.getByTestId('off-track-alert')).toContainText('off track: repeating');
   });

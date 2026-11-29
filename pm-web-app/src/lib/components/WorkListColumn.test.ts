@@ -319,4 +319,32 @@ describe('WorkListColumn component', () => {
     expect(upLink).toHaveTextContent('Relay Hardening');
     expect(upLink).toHaveAttribute('href', '/epics/relay-hardening');
   });
+
+  it('leads Up from the plans list to the epic while a task of a plan is open (D1)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    runtime.runtimeStore.update((s) => ({
+      ...s,
+      currentRoute: 'task',
+      selectedPlanId: 'fix-relay',
+      selectedTaskId: 'TASK-3',
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'Fix Relay Transport',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients', link: '' },
+        epic: { epic_id: 'relay-hardening', title: 'Relay Hardening', link: '' },
+      } as unknown as ProcessTree,
+    }));
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('up-link')).toBeInTheDocument();
+    });
+
+    // The plans column belongs to the plan's level: a task to its right never moves its Up to the
+    // plan the task belongs to (`navigation.adoc#up`).
+    const upLink = screen.getByTestId('up-link');
+    expect(upLink).toHaveTextContent('Relay Hardening');
+    expect(upLink).toHaveAttribute('href', '/epics/relay-hardening');
+  });
 });
