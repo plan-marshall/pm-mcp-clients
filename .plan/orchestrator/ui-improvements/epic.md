@@ -329,6 +329,118 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Decisions
 
+- 2026-11-29 (inbox `ui-audit-2026-11-29-001` drained; the operator: "after analyzing …"): **UI AUDIT FILED: 98 FINDINGS, 22 MAJOR AS FILED (19 AFTER VERIFICATION); ROUTING PROPOSED, NOTHING STAGED.**
+  - **The audit:** a direct read-only session of the operator ran `.plan/temp/ui-audit/COMMAND.md` at `1bda9a3a`. Lenses: svelte-core-bestpractices, modern-web-guidance and frontend-design. The full report is the archived inbox message (`inbox/archive/ui-audit-2026-11-29/`); the screenshots are in `.plan/temp/ui-audit/shots/` (local only).
+  - **Verification:** one read-only sub-agent checked at `1fee012e`, where nothing under `pm-web-app/` or `doc/design/` had changed since `1bda9a3a`.
+    - 18 of the 22 MAJORs are confirmed as filed. 3 are only partly confirmed (UA-003: `LessonSourceModal` has no opener, re-checked: `openLessonSource` has no caller; UA-022: a screen-reader failure, not colour alone; UA-021: a wrong name only while a count shows). UA-002 and UA-004 are also design-acknowledged debt (`components.adoc:231-233`, `chat.adoc:36`).
+    - 3 MAJORs are downgraded to MINOR: UA-025, 075 and 086. UA-014 and UA-085 are borderline.
+    - A spot-check of 14 MINORs and NITs found 14 confirmed.
+    - The orchestrator re-read UA-037 (`chain.ts:130` `epic?.display_name`) and UA-043 (no `Last-Event-ID` in `client.ts`).
+  - **Already covered, so a landing check only:**
+    - UA-001 is PLAN-192's objective.
+    - UA-027 (PlanIntentPanel), the UA-052 FindingsReviewModal site and the UA-063 EpicView buttons are in PLAN-179 D1/D2 (running).
+    - UA-039's NodeNarrative rows are in PLAN-190 D1 (running).
+    - UA-002 and the onboarding-input part of UA-021 are in PLAN-193 D1 (parked).
+    - UA-084, UA-091 and UA-093 are in PLAN-72 (parked; DQ-12).
+  - **Proposed folds into staged specs, each on the operator's word:**
+    - PLAN-192 takes UA-008 (GapStrip), UA-011 and UA-087 (SideColumn: `inert`, a layer token, no `100vh`) and UA-018 (ChatPanel IME guard). This adds ChatPanel and its test; the code files shared with PLAN-190 stay at 4.
+    - PLAN-72 takes UA-084's contrast pair and, optionally, UA-090.
+  - **Proposed new fix plans (none staged; staging is the operator's word), by MAJOR content:**
+    1. N5 `web-event-stream-resume`: UA-043/044/045/046/047 (attention)/048/050, about 14 files. It can run now; it shares 2 code files with PLAN-179 and 2 with PLAN-190.
+    2. N6 `web-epic-name-and-decomposition-project`: UA-037 and UA-038, about 10 files. It shares 5 code files with PLAN-190, so it runs strictly after PLAN-190. The epic title comes from the process tree, not a pm-api change.
+    3. N1 `web-focus-ring-forced-colours`: UA-013/014/017/023 plus the ActMenu half of the PLAN-149 entry, about 24 files. It closes the `tokens.test.ts` loophole and depends on DQ-05.
+    4. N2 `web-onboarding-step-heading-and-focus`: UA-015/072/075/079, about 23 files, with a browser walk of every step.
+    5. N4 `web-modals-on-dialog`: UA-003/004/005/010/012, the diff part of UA-022 and part of UA-029. It runs after PLAN-192; `LessonSourceModal` is deleted on the operator's word.
+    6. N9 `web-designer-at-tablet-width`: UA-076, the stages part of UA-022, UA-028/032/036 and UA-089 (designer). It runs after PLAN-179 and N1, and depends on DQ-13.
+    7. N7 `web-plan-tree-residue`: UA-024/077/086/092/095, the UpLink part of UA-040/070, and the PLAN-62 L3 entry. This is the "one small web plan after PLAN-190" that entry proposes.
+    8. Later, sized at staging: N3 onboarding choices and forms (after N2); N8 shell rail and bar (after N1); N10 chat residue (UA-033/034, the chat part of UA-047, the ChatMarkdown part of UA-056, PLAN-136 L3-5/L3-6; after PLAN-202); N11 motion and breakpoints (depends on DQ-08); N12 accessible names and live regions; N13 derive-not-effect and keys; N14 design-system conformance.
+    9. UA-020 (`lib/forms`, used only by `lib/dev`) is parked.
+  - **Blocked on design questions:** UA-006/007/009 on DQ-01; UA-055/058/059 on DQ-04/06/07; UA-097/098 on DQ-10 and the browser-support target.
+  - **Corrections to the ledger:** the "PLAN-53 residue" entry calls `GitSourceIntakeModal` dead, but it is reached from `OverviewView.svelte:1022`. Only `LessonSourceModal` and `lessonSource.ts` are dead.
+  - **Coverage gaps for later browser Done-whens (N1, N2, N9, or the parked PLAN-75/41/65):**
+    - views not walked: de/dark at any width; System and the designer at 1440 and exactly 768; the onboarding past step 1; the reports detail;
+    - conditions never emulated: forced colours, reduced motion, IME, screen reader;
+    - code not read: `pm-web-e2e`, `lib/dev`, `routes/dev`.
+- 2026-11-29 (the operator: "treat the design question as open question and use handle-open on them all"): **THE UI AUDIT'S 16 DESIGN QUESTIONS ARE OPEN OPERATOR QUESTIONS; HANDLE-OPEN RUN OVER THEM.** The source is inbox `ui-audit-2026-11-29-001` (report at `1bda9a3a`, § Design questions). The analysis was done by one read-only envelope, and the orchestrator re-read the evidence inline. Threshold 90 (unset default). Each line is marked in place when it is settled.
+  - DQ-01 native `<dialog>` behind `Dialog`'s API, and menus on popover. → DECIDED 2026-11-29 by the operator (handle-open, proposal 1; the orchestrator recommended 1 at confidence 75):
+    - **The browser-support target is _Baseline widely available_.** It is written once in the web app's design and as the build target (`vite.config.ts` `build.target`). This settles option (1) of `plan-marshall-documentation` `open-questions.adoc#web-browser-support-target`.
+    - `Dialog`, `ConfirmDialog` and the find panel move onto `<dialog>.showModal()` behind their current API, keeping the theme portal. components.adoc#dialog/#layers and :129-131 say `<dialog>`.
+    - Menus stay scripted until popover and `position-area` are widely available.
+    - Follow-ups named, nothing staged:
+      - a design change in `doc/design` (the target and the dialog text) and a resolution of the open question in plan-marshall-documentation;
+      - a fix plan `web-dialog-native` that proves `showModal()` under jsdom 26 and the theme in the top layer, and absorbs UA-006/007 and the dialog part of N4.
+  - DQ-02 light dismiss. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run: "Auto-decide every question where you are more than 75% confident"; confidence 80, evidence re-read in this run): **proposal 1.**
+    - Rule: the non-modal panels (the find panel, the Names popover of navigation.adoc:163) close on an outside click or when focus leaves them, as the menus already do (components.adoc:190). `Dialog` and `ConfirmDialog` never light-dismiss: Escape and cancel only (:301), which protects typed input.
+    - It is scripted, because `closedby` is Limited and below the DQ-01 target.
+    - Follow-ups named: design text in needs-and-find.adoc and components.adoc; the code goes into `web-dialog-native` or PLAN-192 (GapStrip, UA-008). Not staged.
+  - DQ-03 the collapsed-rail label as its `title`. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run: "Auto-decide every question where you are more than 75% confident"; confidence 82, evidence re-read in this run): **proposal 1.**
+    - Rule: a control whose label is hidden shows the label as its name tooltip. That is not an advisory, so "never restate the label" (interaction-affordances.adoc:65-66) does not apply, and the design's own table (:89-90) already asks for words on icon-only controls.
+    - Code: the hidden label becomes `.sr-only` instead of `display:none` (`NavRail.svelte:284-287`), so the accessible name is the destination, not the count (UA-021). README.adoc:144 stands as written.
+    - Follow-ups named: one sentence in interaction-affordances.adoc; the code goes to N8. Not staged.
+  - DQ-04 stores versus rune classes. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run: "Auto-decide every question where you are more than 75% confident"; confidence 82, evidence re-read in this run): **proposal 1: keep `svelte/store` as the app's model.**
+    - Why: 20 production files import it (counted); stores are fully supported in Svelte 5; `ssr = false`.
+    - The measured cost (UA-055: deep proxies, one wide store) is fixed without a migration, by `$state.raw` and store slices.
+    - Follow-ups named: one line in the web app's developer documentation; UA-055 goes to N13. Not staged.
+  - DQ-05 the focus ring in forced colours (`outline: 2px solid transparent` beside the box-shadow of `tokens.css:129`). → DECIDED 2026-11-29 by the operator (handle-open, proposal 1; recommended at confidence 88).
+    - Code: a transparent outline beside every ring (`base.css:78-86` and the components), and `:focus-visible` for button-like controls.
+    - Design: one sentence in README#breakpoints (`:279`) that the ring stays visible in forced colours.
+    - Follow-up named: fix plan N1 `web-focus-ring-forced-colours`, not staged.
+  - DQ-06 template slots versus snippets. → DECIDED 2026-11-29 by the operator (handle-open, proposal 1; recommended at confidence 72).
+    - A planned Svelte 5 migration (UA-058) moves `ObjectPage` (14 slots), `WizardPage` (5) and `DashboardPage` (4) to snippets.
+      - Order: `Button`, `Dialog`, the templates, `Tabs`, `ModelsChoice` and `PlanSettingsModal` first, then the views.
+      - It ends the forced `on:click` in 69 production files and `afterUpdate`.
+    - components.adoc:383 and #templates say "snippets", with the region names kept; TriagePage already does (:376).
+    - Follow-ups named: the design wording, and a migration plan `web-svelte5-runes-migration` (expected to be split into parts at staging). Not staged.
+  - DQ-07 `use:` versus `{@attach}`. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run; re-analysed after DQ-06 and raised from 72 to 85, evidence re-read: interaction-affordances.adoc:78; `use:advisory` in `Button.svelte:71`, `Chip.svelte:87`, `Toggle.svelte:63`; `svelte` ^5.57.1 in package.json): **proposal 1.**
+    - interaction-affordances.adoc:78 says "through an attachment" instead of "through a Svelte action".
+    - The three `use:advisory` sites, and the other `use:` sites, move to `{@attach}` inside the migration plan of DQ-06.
+    - Follow-ups named: the design wording; `web-svelte5-runes-migration`. Not staged.
+  - DQ-08 `Spinner` under reduced motion. → DECIDED 2026-11-29 by the operator (handle-open, proposal 2; recommended at confidence 70).
+    - Under reduced motion the ring stops, as components.adoc:29 says and as the waiting mark does (brand-mark.adoc:212). Its label stands as visible text beside it, from the catalogue instead of the literal `Loading…` (`Spinner.svelte:3`).
+    - Follow-ups named: one sentence in components.adoc (Spinner); the code goes to N11 (UA-085), which checks the eight `Spinner` sites for room. Not staged.
+  - DQ-09 toast persistence. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run: "Auto-decide every question where you are more than 75% confident"; confidence 80, evidence re-read in this run): **proposal 1.**
+    - The design (components.adoc:410) is kept at four seconds, with two additions: the timer pauses while focus or the pointer is inside; an act in a toast is also reachable in the view.
+    - `Toast` has no host today: only `routes/dev/components/+page.svelte` imports it.
+    - Follow-ups named: the two sentences in components.adoc#toast; the code goes to N11 (UA-094), or to whichever plan builds the first toast host. Not staged.
+  - DQ-10 `color-scheme` and `light-dark()`. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run: "Auto-decide every question where you are more than 75% confident"; confidence 85, evidence re-read in this run): **proposal 1.**
+    - `app.html`'s inline script sets `documentElement.style.colorScheme` with the theme.
+    - It accepts only `light` and `dark`, and anything else falls to system. README.adoc:426 already says so, so the script's "any other stored value is the theme" (app.html comment) is a code defect, not a design question.
+    - `system` stays stored under `pm_theme`. No `light-dark()` rewrite of the four palette blocks: no user gain.
+    - Follow-ups named: the fix, with the CSP hash of the inline script renewed, goes to N11 or a small plan (UA-098). Not staged.
+  - DQ-11 colour fades under reduced motion. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run: "Auto-decide every question where you are more than 75% confident"; confidence 90, evidence re-read in this run): **proposal 1: the design stands.**
+    - Rule: reduced motion sets both duration tokens to `0ms` (theme-readability.adoc:118; `tokens.css:290`; components.adoc:29). That is a safe superset of the guide's rule.
+    - No new token, no follow-up.
+  - DQ-12 stylelint versus a unit-test scan. → DECIDED 2026-11-29 by the orchestrator (handle-open, confidence 95 > 90): **already decided, nothing new.**
+    - stylelint in the Maven build is the operator's decision of 2026-10-25 (`doc/design/web-app/README.adoc:52`, epic.md 2026-10-25). It was kept by decision 9 of 2026-11-23 (settled.md, "stylelint's approval stays in PLAN-72's spec").
+    - Follow-up named: PLAN-72 `web-token-cleanup-lint` (parked) carries it (spec :11, :27-28, :44), and unparking it is the operator's word.
+    - The audit's UA-084 shows the regex scan missed a dot token used as text. That is a reason for PLAN-72, not a new question.
+  - DQ-13 container queries for parts inside a column, side column or workspace. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run: "Auto-decide every question where you are more than 75% confident"; confidence 85, evidence re-read in this run): **proposal 1.**
+    - Rule: the viewport decides the frame (rail or bottom bar, `--control-height`); a part placed in a column, the side column or the designer's workspace switches on its host's width (`@container`).
+    - Why: the design already measures containers for the window and the side column (navigation.adoc:84, 281; components.adoc:370), while the designer's grid `320px 1fr 360px` switches on a viewport `max-width: 900px` (`ProcessDesigner.svelte:1767-1768, 2160`). Size container queries are widely available, so the DQ-01 target admits them.
+    - Follow-ups named: a README#breakpoints paragraph; N9 (UA-076) and N11 (UA-089). Not staged.
+  - DQ-14 disabled submit versus `:user-invalid`. → DECIDED 2026-11-29 by the orchestrator (handle-open, threshold 75 set by the operator for this run: "Auto-decide every question where you are more than 75% confident"; confidence 88, evidence re-read in this run): **proposal 1: the design stands.**
+    - Rule: submit is disabled with its reason, and the same reason stands in `FormStatus` (components-fields.adoc:105).
+    - `:user-invalid` may be used for styling only.
+    - UA-020 and UA-029 are code not following the design (N3, N12). No design change.
+  - DQ-15 durations and dates. → DECIDED 2026-11-29 by the operator (handle-open, proposal 1; recommended at confidence 70).
+    - The catalogue unit marks stay (texts-and-languages.adoc:249): parity with the terminal, and `Intl.DurationFormat` is below the DQ-01 target.
+    - A moment outside the current year shows its year (`12 Sep 2025`, `12. Sep. 2025`) in both clients.
+    - Follow-ups named: the "Moment before" row of texts-and-languages.adoc:228-230; the code in `pm-web-app` `format.ts:114-117` and `pm-operator` `WebCommand.java:658` and `CleanupCommand.java:491`, as a small plan of its own. Not staged.
+  - **Run summary (handle-open 2026-11-29 over DQ-01..16):**
+    - Threshold: 90 (unset default) at the start; 75 from the operator's word after DQ-05.
+    - Decided by the operator, 5: DQ-01, 05, 06, 08 and 15 (proposal 1, 1, 1, 2, 1).
+    - Decided by the orchestrator, 11: DQ-12 and 16 at threshold 90; DQ-13, 02, 04, 03, 10, 09, 14, 11, and DQ-07 after re-analysis, at threshold 75.
+    - Open: none.
+    - Unreadable sources: none.
+    - Follow-ups named, all unstaged:
+      - one design change in `doc/design`: the target and the `<dialog>` text (DQ-01), the ring sentence (05), container queries (13), light dismiss (02), the hidden-label tooltip (03), the toast pause (09), the Spinner label (08), snippets (06), attachment (07), the year (15);
+      - one in plan-marshall-documentation: close `open-questions.adoc#web-browser-support-target` with option (1);
+      - plans `web-dialog-native`, `web-svelte5-runes-migration`, and a small dates plan, beside N1 to N14 of the audit routing.
+  - DQ-16 a sanitizer and popover hover cards. → DECIDED 2026-11-29 by the orchestrator (handle-open, confidence 93 > 90): **no change; recorded as weighed.**
+    - `CLAUDE.md` Web Standards: a sanitizer is a dependency and needs the operator's decision, and no HTML sink exists (the audit's Not findings).
+    - interaction-affordances.adoc:17: the native `title` only, no popover or hover card.
+    - modern-web-guidance.adoc:56-61: the repository's rules win.
+    - The minor lenses listed with it (dialog title level, `focusgroup` (Limited), `execCommand` copy on LAN HTTP, middle-dot strings, BEM versus cascade layers) are noted and not acted on. A follow-up is needed only if the operator raises one.
 - 2026-11-29 (inbox `blurt-ingestion-2026-11-29-001` drained; the operator: "command started"): **THE UI AUDIT RUNS; THE BLURT FOLLOW-UPS ARE OWED STAGING, NOTHING STAGED.**
   - The UI audit (`.plan/temp/ui-audit/COMMAND.md`) is running as a direct Claude Code session of the operator. It is read-only, works in its own worktree `.plan/local/worktrees/ui-audit` at `1bda9a3a` on the port block NN=990 (29900/29901), and files one inbox finding `ui-audit-2026-11-29-001`. Its clusters are routed to plans on the operator's word only.
   - The blurt ingestion (docs merged: core #667 `c9a2bdd1`, clients #633 `85bd8bc2`, docs #212 `3cf3252`) brings three client packages in `doc/plans/`. The code is untouched, and the epic decides the staging:
@@ -820,6 +932,21 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Open Defects
 
+- **UI audit 2026-11-29: 19 verified MAJORs on `main` in `pm-web-app` (inbox `ui-audit-2026-11-29-001`, see Decisions 2026-11-29); owner: the operator's word on the proposed routing.** The MAJORs:
+  - UA-001: chat inline in the head (PLAN-192).
+  - UA-002, 003, 004: hand-built modals without focus handling (PLAN-193, N4).
+  - UA-013, 014, 023: the focus ring and icons in forced colours (N1).
+  - UA-015, 072: onboarding focus and English headings (N2).
+  - UA-018: IME send in ChatPanel (fold into PLAN-192).
+  - UA-021: an unnamed collapsed rail entry and the onboarding input (N8, PLAN-193).
+  - UA-022: stage results and diff counts without text (N9, N4).
+  - UA-024: a 6 × 20 px tree toggle (N7).
+  - UA-037: the epic breadcrumb shows the project's name (N6).
+  - UA-038: the decomposition project literal (N6).
+  - UA-043: stale counts after a reconnect (N5).
+  - UA-076: the designer editor is 39 px wide at 1000 px (N9).
+  - UA-084: the attention colour as text fails AA (PLAN-72).
+  - UA-085: Spinner ignores reduced motion (N11; DQ-08).
 - **PLAN-136 #618: two layer-3 MAJORs on `main` in the web chat (recorded 2026-11-29, `landings/PLAN-136.md`); owner: the operator's word.**
   - **L3-1:** a failed accept, reject, stop or end, or a 409 without a `chat.finding.*` key, is hidden or mislabelled.
     - With `hasOlder` true it shows "Could not load the earlier turns" plus a load-older retry (`Chat.svelte:561`).
@@ -1208,6 +1335,7 @@ plan spec names the plan, proposal and finding documents it comes from.
 - **PLAN-144 landed (2026-11-23, #542, `43f0e416`): layer-3 findings reported to the operator, no fix plan staged.** L3-1 the deleted-object fall-back listens for eight events nothing emits (`runtime.ts:1390-1420`; the D0 test fires the invented names; the one real trigger `decision.closed` also fires when the operator answers the decision in view); L3-2 `pm-web-e2e/tests/overview.spec.js:183` clicks a removed Back (hidden by the default build, red at the first `-Pe2e`); L3-3 no Up below 1024 px on the plan and epic views (the Up sits in `WorkListColumn`, hidden there); L3-4 the work list is the project's plans and epics for both plan and epic, not the epic's plans, and `PlanView`/`EpicView` are not on the column engine; minors L3-5 to L3-9 and the ended-mode chain (no code, no test) in `landings/PLAN-144.md`. D5's browser evidence is not recorded and not credited. CARRIER (2026-11-23, the operator: PLAN-144 fix plan, proposal 1): PLAN-185 `web-shell-up-and-deletion-residue` (runbook, 5 deliverables, ports 21850/21851; STAGED, after PLAN-176 which shares four files with it). Re-read at `a1e33f94`: L3-1 to L3-4 hold; L3-1 sharpened (`decision.closed` fires on every answer, the spec offers no per-subject deletion event, only `cleanup.done` without ids; the spec's text is the cleanup text of `cleanup-texts.adoc:189`); L3-7 (`web.settings.back` unused) REFUTED: it is the rotate-cancel label at `SettingsView.svelte:1659`, kept. Still open and NOT in PLAN-185: `decision.closed` payload `closure` (specification) versus `outcome` (`DecisionClosedEvent.java:28`, client); the `ReportsView` tests that poke the store instead of the close path; L3-5, L3-6 (partly), L3-8, L3-9, L3-10; D5's browser evidence.
 - **PLAN-180 landed (2026-11-23, #543, `33f82210`): layer-3 findings reported to the operator, no fix plan staged; no major.** `landings/PLAN-180.md`. Minors: `DetachedStartTest.java:89-104` the Awaitility wait is swallowed on timeout and an `IOException` now dies in a virtual thread (the wait can never fail the test); `pom.xml:77-85,163-183` Hamcrest admitted at `*:jar:test`, on the test classpath of three modules with no guard against importing it, comment says "version waits"; the test count 1681 to 1689 is +11 methods in the diff; the S1075 suppression is a source suppression chosen by the operator (the lane's `sonar_rest transition` cannot transmit). Nits: `START_BUDGET` also times the exit-code wait, the suppression inventory of the PR body is off, `IntentJson.optionalObject` and `JsonTree.optionalObject` share a name with different meaning, `StagedDaemon.awaitStart` throws `IllegalArgumentException` below the 2 ms poll delay. Owner: the operator; carrier candidate: the `pm-operator` Sonar part (not yet staged; Awaitility is now in `pm-relay` and `pm-operator`, `PmOperatorProcessIT.java` still has `Thread.sleep(100)`). Provider defects reported by the lane, owner: the plan-marshall repository: `sonar_rest transition` cannot post any dismissal (JSON body to a form-encoded endpoint); `-Ppre-commit` is not idempotent on `main` (rewrites untouched files, re-inserts the markers its own gate rejects); `resolve`'s `inbox_read_command` names an invalid plan id for numbered plans; `landing-check` rejects `unknown` for `total_tokens`.
 - **PLAN-53 residue not folded into PLAN-177 (2026-11-23, at `33f82210`); owner: the operator.** Still present and unowned: "Back on every step" (L1-5: the contract offers none at `start.sources`, `backShown` `StartView.svelte:214-217`; settle the Objective or add Back), the description card with stored sources (`:1191`), `Field`/`RadioGroup` adoption of the raw `textarea`/`input`/radios with Enter-to-submit (`:1195,1220,1251,1274-1296`), the four dead components `SourceIntakePanel`, `RecipeSelector`, `GitSourceIntakeModal`, `LessonSourceModal` and `stores/lessonSource.ts`, the constant ✓ step mark (`:930-932`), L3-9 (`:283,561-564`), L3-11 (prettier drift, partly unverified), L3-12 (touch). The stray `+` of `starting-work.adoc:25` goes through as a trivial direct change. The entry "PLAN-53 landed" stays open for them.
+  → CORRECTED 2026-11-29 (UI audit verification): `GitSourceIntakeModal` is NOT dead: it is reached from `OverviewView.svelte:1022` (`openGitSource`), and its modal defects are UA-003/010/022 (proposed N4). `LessonSourceModal` and `stores/lessonSource.ts` are dead: `openLessonSource` has no caller.
 
 - **PLAN-181 landed (2026-11-23, #544 `3db842df` and #547 `76606841`): layer-3 findings reported to the operator, no fix plan staged; three Sonar issues need the operator's hand (kept as an open issue on the operator's word, 2026-11-24).** The default branch keeps three open issues that the operator selected for dismissal and the lane could not transmit (`sonar_rest transition` answers HTTP 400): `AaFGfsYupdXNQ-N4ArY-` (`java:S1313`, `MockRuntimeEngine.java:10695`, wontfix), `AaGRMDtGxhXuOwwhaS0K` (`java:S4449`, `MockRuntime.java:245`, false positive), `AaEcTdY0MJNX7b6L9QAy` (`java:S112`, `NativeKernel.java:229`, wontfix); the reasons are in the body of #547. L3-1 seven `cui-rewrite:disable InvalidExceptionUsageRecipe` markers on `catch (RuntimeException)` in production code (`MockRuntimeEngine.java:1569,5860,10807,11080,11226,11408`, `ScenarioLoader.java:1413`); L3-3 `StartRegistry.runtimeFixtureOf` null handling; nits L3-2, 4, 5, 6 in `landings/PLAN-181.md`. The `pm-operator` Sonar part (110 standing issues) is ~~not staged~~ **PLAN-186** (staged 2026-11-23 under the 2026-11-20 zero-issue decision; running).
 
