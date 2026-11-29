@@ -60,6 +60,33 @@ test.describe('Epic page (UC-PLN-5, UX-P-10)', () => {
     }
   });
 
+  test('follows the epic the command palette switches to in place', async ({ page, request }) => {
+    await pair(page, request, 'running-work');
+    await openEpicFromOverview(page);
+
+    // A's head and rows stand before the switch.
+    await expect(page.getByTestId('epic-title')).toHaveText('Relay Hardening');
+    await expect(page.getByTestId('epic-row-relay-reconnect-backoff')).toBeVisible();
+
+    await page.keyboard.press('Control+k');
+    const field = page.getByTestId('command-palette-field');
+    await field.fill('relay-docs-epic');
+    const target = page.getByRole('option', { name: /relay-docs-epic/ });
+    await expect(target).toBeVisible();
+    await target.click();
+
+    // The same view, on B: B's head and rows, and none of A's.
+    await expect(page.getByTestId('epic-title')).toHaveText('relay-docs-epic');
+    await expect(page.getByTestId('epic-view')).toBeVisible();
+    await expect(page.getByTestId('epic-row-relay-reconnect-backoff')).toHaveCount(0);
+    await expect(page.getByTestId('epic-row-relay-docs')).toBeVisible();
+
+    // The intent panel follows the epic it now shows.
+    await page.getByRole('tab', { name: 'Intent' }).click();
+    await expect(page.getByTestId('epic-intent-panel')).toBeVisible();
+    await expect(page.getByTestId('epic-intent-panel')).toContainText('The relay survives a dropped');
+  });
+
   test('opens from Running Work with the object page head and no path of its own', async ({
     page,
     request,

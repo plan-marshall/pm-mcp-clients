@@ -8101,6 +8101,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 }
             }
         }
+        // An epic the control fixture serves by its own resource is known to the runtime although the
+        // collection does not list it: the palette opens it like any other, under its id.
+        synchronized (controlLock) {
+            for (var entry : controlEpics.entrySet()) {
+                var id = entry.getKey();
+                if (!seen.contains(id) && matchesText(text, id, null, null)) {
+                    matches.add(new FindMatch(FindKind.EPIC, id, id,
+                            location(entry.getValue().projectId(), null), location(id, id), null, false, null));
+                }
+            }
+        }
     }
 
     private void collectRunningPlans(String text, List<FindMatch> matches) {
