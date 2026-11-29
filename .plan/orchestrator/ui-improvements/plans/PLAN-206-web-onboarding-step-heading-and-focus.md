@@ -98,6 +98,7 @@ The machine onboarding has four defects. The audit saw only step 1 rendered; thi
   - `PM_MOCK_WEB_PORT=22060 PM_WEB_PORT=22061 ./mvnw -pl pm-web-e2e verify -Pe2e -am`;
   - the full `./mvnw verify`;
   - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
+  - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
   - If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
 - **Ports of this plan:** mock web port `22060`, app port `22061` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
@@ -182,6 +183,19 @@ The machine onboarding has four defects. The audit saw only step 1 rendered; thi
 - **Depends on:** nothing open. The design change of the UI-audit decisions (in flight, #640) touches no line of `onboarding.adoc`.
 - **Overlaps:** 0 code files with the running PLAN-179 and PLAN-190, the staged PLAN-192, PLAN-85, PLAN-205 and PLAN-207, and the parked PLAN-193 and PLAN-137. `pm-web-e2e/tests/onboarding.spec.js`, only if touched, is also in PLAN-85's surface.
 - **Runs before:** the audit's N3 (onboarding choices and forms), which the routing places after it.
+
+## Amendment 2026-11-29 (handle-open, on the operator's decisions)
+
+Written before the emit, against `origin/main` `5b56c508`. Re-read each line it cites at the plan's start (verify-first): an item already fixed on `main` is dropped and named in the landing report, never re-done.
+
+- **D0 (new, before deliverable 1).**
+  - (a) **PLAN-182 L3-1 (MAJOR, untested):** `adoptRecordedLocaleBeforeStep` (`pm-web-app/src/lib/i18n/index.ts:689-690`, bound `ADOPTION_BOUND_MS` `:723`), which the record step calls (`stores/runtime.ts:2019`), gets a test that fails when the bound is lost. Done when: `i18n/index.test.ts` (new) fails on a revert of the bound (evidence order: `test-first`).
+  - (b) **PLAN-182 L3-2 (MAJOR, untested):** the Change round trip is tested for `language` only; add `harness` (consent → reconfigure), `store` and `back` in `OnboardingView.scenarios.test.ts`, and the `harness` path in `pm-web-e2e/tests/onboarding.spec.js`. Done when: each fails on a revert of its branch (evidence order: `test-first`). The Java side (`OnboardingScenarioTest.java`) only if the web tests cannot reach the mock's branch; say so in the PR.
+  - (c) **The PLAN-64 residue** (`landings/PLAN-64.md` L3-2..L3-7, the fold rule of 2026-11-18): `WorkingScreen.svelte:41` labels every link "Continue without the advice"; `AutoResultScreen.svelte:27` keys; `ConsentScreen.svelte:22` "No" takes `links[0]`; `OnboardingView.svelte:127` `goBack()` on `history.length`; `StatusScreen.svelte:43` a token title with no field; `MissingScreen.svelte:26` the literal prompt. Fix what is still on `main`; one test per fix, failing on a revert (evidence order: `test-first`).
+  - Persona: plan-marshall:persona-implementer
+  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+  - Surface added: `pm-web-app/src/lib/i18n/index.test.ts` (new), `pm-web-app/src/lib/views/onboarding/MissingScreen.svelte`, `pm-web-e2e/tests/onboarding.spec.js` (now changed, no longer a hypothesis).
+  - The aspect vocabulary after `change:`/`reconfigure:` is an engine question (`briefs/engine-contract-questions.md`, question 2): use the catalogue's spelling and report a mismatch, never invent one.
 
 ## Hand-Off Command
 

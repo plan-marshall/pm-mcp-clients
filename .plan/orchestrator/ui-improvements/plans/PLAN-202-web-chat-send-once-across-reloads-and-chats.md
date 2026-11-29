@@ -68,6 +68,7 @@ This plan fixes these four and nothing else. The error banner of PLAN-136 L3-1 s
   - `PM_MOCK_WEB_PORT=22020 PM_WEB_PORT=22021 ./mvnw -pl pm-web-e2e verify -Pe2e -am`;
   - the full `./mvnw verify`;
   - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
+  - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
   - If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
 - **Ports of this plan:** mock web port `22020`, app port `22021` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
@@ -118,6 +119,25 @@ This plan fixes these four and nothing else. The error banner of PLAN-136 L3-1 s
 - Runs before `PLAN-192` (staged). PLAN-192 hosts `Chat` on the plan and epic pages, where long-lived streams make C1 more likely.
 - Overlaps: `PLAN-192`, `PLAN-137` and `PLAN-193` (parked) share chat files. None of them is running.
 - No overlap with the running PLAN-179, 201 and 139, or with the launched PLAN-190.
+
+## Amendment 2026-11-29 (handle-open, on the operator's decisions)
+
+Written before the emit, against `origin/main` `5b56c508`. Re-read each line it cites at the plan's start (verify-first): an item already fixed on `main` is dropped and named in the landing report, never re-done.
+
+- **Deliverable 3 (new): every failed act of the chat says what failed (PLAN-136 L3-1, MAJOR).**
+  - What:
+    - Today a failed accept, reject, stop or end, or a 409 without a `chat.finding.*` key, only sets `error` (`pm-web-app/src/lib/chat/store.ts:1226`, `:1256`, `:1269`), and `Chat.svelte:562` shows an error only while `hasOlder` is true, as "Could not load the earlier turns" with a load-older retry. With `hasOlder` false nothing is shown.
+    - Each act failure carries which act failed. The chat shows it as its own line: the `chat.finding.*` text when the refusal has one, otherwise one generic line naming the act, in English and German, with the keys in `control.{en,de}.properties` and `doc/design/web-app/chat.adoc` in the same pull request.
+    - The line shows whatever `hasOlder` is. "Could not load the earlier turns" and its retry stay for a failed page read only.
+    - The mock's 409 "The proposal … is not the open one" (`ChatRegistry.java:1823,2078`) is one test case.
+  - Persona: plan-marshall:persona-implementer
+  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+  - Done when:
+    - `Chat.test.ts`: a failed accept with `hasOlder` false shows the act's failure line, and with `hasOlder` true shows it and not "Could not load the earlier turns". It fails on a revert (evidence order: `test-first`).
+    - `store.test.ts`: a 409 without a `chat.finding.*` key on accept leaves a failure that names the act. It fails on a revert (evidence order: `test-first`).
+    - `chat.adoc` names the failure line and its keys (evidence order: `none`).
+  - Surface: `pm-api/src/main/resources/messages/control.en.properties` and `control.de.properties` are added to the Expected Surface; the other files are already in it.
+- **D1's lost-reply choice is confirmed** (handle-open Q-6, the orchestrator at confidence 80): the staged default stands; the operator's override window is closed.
 
 ## Hand-Off Command
 

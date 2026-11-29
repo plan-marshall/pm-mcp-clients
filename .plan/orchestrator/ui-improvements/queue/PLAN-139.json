@@ -2,10 +2,10 @@
   "id": "PLAN-139",
   "slug": "cli-chat-knows-and-status",
   "workstream": "WS-07",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "rb-139-cli-chat-knows-and-status",
-  "pr": "",
-  "landing": "",
+  "pr": "624",
+  "landing": "landings/PLAN-139.md",
   "seq": 139
 }

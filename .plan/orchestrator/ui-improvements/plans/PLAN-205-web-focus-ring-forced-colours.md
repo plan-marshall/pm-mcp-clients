@@ -107,6 +107,7 @@ The DQ-05 decision (epic.md 2026-11-29): a transparent outline beside every ring
   - `PM_MOCK_WEB_PORT=22050 PM_WEB_PORT=22051 ./mvnw -pl pm-web-e2e verify -Pe2e -am`;
   - the full `./mvnw verify`;
   - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
+  - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
   - If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
 - **Ports of this plan:** mock web port `22050`, app port `22051` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
@@ -200,6 +201,19 @@ The DQ-05 decision (epic.md 2026-11-29): a transparent outline beside every ring
   - PLAN-206 (staged): 0.
   - Each edit in a shared view or template is one CSS rule.
 - **Runs before:** the audit's N8 (shell rail and bar) and N9 (designer at tablet width), which the routing places after it.
+
+## Amendment 2026-11-29 (handle-open, on the operator's decisions)
+
+Written before the emit, against `origin/main` `5b56c508`. Re-read each line it cites at the plan's start (verify-first): an item already fixed on `main` is dropped and named in the landing report, never re-done.
+
+- **D0 (new, before deliverable 1).**
+  - (a) **The stale revision of the settings** (PLAN-60 L3-1, MAJOR; the fold rule of 2026-11-18): `readRevision` is set only at `SettingsView.svelte:624`, `:750`, `:819`; a consent withdrawal (`withdraw`, `:925`) and a token replace never refresh it, so the next write goes out at an old revision and may get a spurious 409. Done when: `SettingsView.test.ts` shows a write after a withdrawal carrying the new revision, failing on a revert (evidence order: `test-first`).
+  - (b) **A hover rule that ignores `aria-disabled`** (PLAN-149): `.row-menu__item:hover` styles a disabled item as live (`landings/PLAN-149.md:54`). The hover is suppressed for `[aria-disabled="true"]`, beside this plan's focus-ring work on the same items. Done when: the item test or the stylesheet guard shows it (evidence order: `none` if CSS-only, stated).
+  - (c) **The PLAN-164 Changes-tab minors** (the fold rule): F4 the spinner of `PlanChanges.svelte:309-312` gets a test; F5 the header of `pm-web-app/src/lib/utils/outputSafety.ts:1-11` stops overclaiming; F6 `styles/tokens.test.ts:243-251` guards the selected row's `--color-brand-subtle` ground. Done when: F4's and F6's tests fail on a revert (evidence order: `test-first`).
+  - Persona: plan-marshall:persona-implementer
+  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+  - Surface added: `pm-web-app/src/lib/views/SettingsView.test.ts`, `pm-web-app/src/lib/components/PlanChanges.svelte`, `PlanChanges.test.ts`, `pm-web-app/src/lib/utils/outputSafety.ts`, `pm-web-app/src/styles/tokens.test.ts` (where not already listed).
+- **The browser walk of deliverable 3 also measures `/plans/{id}` at 390 px** (watch W-16: it scrolled horizontally at 498 px before PLAN-55): record the page width; if it still scrolls, report it, do not fix it here.
 
 ## Hand-Off Command
 

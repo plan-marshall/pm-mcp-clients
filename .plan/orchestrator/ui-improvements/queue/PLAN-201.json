@@ -2,10 +2,10 @@
   "id": "PLAN-201",
   "slug": "find-kind-words-rebase",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
-  "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "plan_marshall_plan_id": "rb-201-find-kind-words-rebase",
+  "pr": "636",
+  "landing": "landings/PLAN-201.md",
   "seq": 201
 }
