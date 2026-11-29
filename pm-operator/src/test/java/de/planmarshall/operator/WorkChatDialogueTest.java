@@ -42,6 +42,8 @@ import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.ChatResource;
+import de.planmarshall.api.chat.ChatSubject;
+import de.planmarshall.api.chat.ChatSubjectKind;
 import de.planmarshall.api.chat.ChatTurnCompletedEvent;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
@@ -189,6 +191,31 @@ class WorkChatDialogueTest {
                             () -> assertTrue(firstIdx >= 0, text),
                             () -> assertEquals(-1, text.indexOf(notice, firstIdx + notice.length()), text),
                             () -> assertTrue(text.contains("Left the chat; it stays with " + subject + "."), text));
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', value = {
+                        "pause|plan pause P-1",
+                        "start|plan start P-1",
+                        "cancel|plan cancel P-1",
+                        "abandon|plan abandon P-1",
+                        "settings|config <aspect> --plan P-1",
+                        "next_plan|epic next P-1",
+                        "auto|epic auto P-1",
+                        "decompose|epic decompose P-1",
+                        "archive|epic archive P-1",
+                        "cancel_epic|epic cancel P-1"})
+    @DisplayName("the act the role names becomes the command that carries it out")
+    void actCommandFollowsTheAct(String act, String expected) {
+        var subject = new ChatSubject(ChatSubjectKind.PLAN, "P-1");
+        assertEquals(expected, WorkChatDialogue.actCommand(act, subject));
+    }
+
+    @Test
+    @DisplayName("an act without a command prints none")
+    void unknownActHasNoCommand() {
+        var subject = new ChatSubject(ChatSubjectKind.PLAN, "P-1");
+        assertNull(WorkChatDialogue.actCommand("teleport", subject));
     }
 
     private static String chatTurnJson(String id, String author, String text, String at) {
@@ -2310,9 +2337,6 @@ class WorkChatDialogueTest {
         private OperatorContext fixedContext(VirtualScreenTerminal term) {
             var env = new HashMap<>(fixture.environment());
             env.put("LANG", "en_US.UTF-8");
-            // The idle notice is printed above the prompt through the reader, which needs terminal
-            // cursor control; the CI environment is cleared and carries no TERM.
-            env.put("TERM", "xterm-256color");
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
                                 Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
@@ -2331,7 +2355,7 @@ class WorkChatDialogueTest {
         @DisplayName("a notice folds above three lines only")
         void noticeFoldsAboveThreeLines(int lineCount) throws Exception {
             ChatTurnCompletedEvent.fromJson(JsonTree.write(noticePayload(lineCount)));
-            var combined = runIdleNotice(lineCount, false).combined();
+            var combined = runIdleNotice(lineCount, false, true).combined();
             var expectedLines = lineCount == 3;
             assertAll(
                                 () -> assertEquals(expectedLines, combined.contains("TASK-4 done"), combined),
@@ -2343,14 +2367,14 @@ class WorkChatDialogueTest {
         @Test
         @DisplayName("changes prints the lines a folded notice kept")
         void changesPrintsTheFoldedLines() throws Exception {
-            var combined = runIdleNotice(4, true).combined();
+            var combined = runIdleNotice(4, true, true).combined();
             assertTrue(combined.indexOf("4 changes to " + SUBJECT) < combined.lastIndexOf("TASK-4 done"), combined);
         }
 
         @Test
         @DisplayName("without cursor control the notice prints between the lines at the next prompt")
         void noticeWithoutCursorControl() throws Exception {
-            var result = runIdleNotice(2, false);
+            var result = runIdleNotice(2, false, false);
             assertTrue(result.combined().contains("TASK-4 done"), result.combined());
         }
 
@@ -2358,7 +2382,7 @@ class WorkChatDialogueTest {
          * A notice the stream carries before the chat opens is printed between the transcript and the
          * first prompt; the events are sent before the chat is opened, so the drain is deterministic.
          */
-        private Result runIdleNotice(int lines, boolean changes) throws Exception {
+        private Result runIdleNotice(int lines, boolean changes, boolean cursorControl) throws Exception {
             var eventsSent = new CountDownLatch(1);
             fixture.start((request, response) -> {
                 var path = request.target();
@@ -2383,7 +2407,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             String screen;
             try (var term = VirtualScreenTerminal.create(160, 40)) {
-                var fixed = fixedContext(term);
+                var fixed = cursorControl ? fixedContextWithCursorControl(term) : fixedContext(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
                         WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
@@ -2610,11 +2634,24 @@ class WorkChatDialogueTest {
         }
 
         private OperatorContext fixedContext(VirtualScreenTerminal term) {
+            return contextWithCursorControl(term, false);
+        }
+
+        private OperatorContext fixedContextWithCursorControl(VirtualScreenTerminal term) {
+            return contextWithCursorControl(term, true);
+        }
+
+        /**
+         * The environment decides the notice path: the immediate one needs terminal cursor control,
+         * the deferred one runs without it. CI clears TERM, so both are set here explicitly.
+         */
+        private OperatorContext contextWithCursorControl(VirtualScreenTerminal term, boolean cursorControl) {
             var env = new HashMap<>(fixture.environment());
             env.put("LANG", "en_US.UTF-8");
-            // The idle notice is printed above the prompt through the reader, which needs terminal
-            // cursor control; the CI environment is cleared and carries no TERM.
-            env.put("TERM", "xterm-256color");
+            env.remove("TERM");
+            if (cursorControl) {
+                env.put("TERM", "xterm-256color");
+            }
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
                                 Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),

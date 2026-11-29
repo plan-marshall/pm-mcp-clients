@@ -151,16 +151,6 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
-     * Opens the subject's SSE stream before the chat is read. Returns an inactive follower when the
-     * runtime serves no event stream so unit servers without {@code /events} can fall back cleanly.
-     */
-    static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale) {
-        return open(client, kind, subjectId, locale, context -> {
-        }, lines -> {
-        }, false);
-    }
-
-    /**
      * Opens the subject's SSE stream before the chat is read, and reports the context every reply
      * of the role carries and every notice written while no reply is followed.
      *

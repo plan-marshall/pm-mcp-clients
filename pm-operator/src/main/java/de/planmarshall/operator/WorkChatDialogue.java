@@ -1330,7 +1330,7 @@ final class WorkChatDialogue {
      * @return the command that carries out the act, with no argument the reference does not name, or
      *         {@code null} where the reference names no command for it
      */
-    private @Nullable String actCommand(String act, ChatSubject subject) {
+    static @Nullable String actCommand(String act, ChatSubject subject) {
         var id = OutputSafety.stripControlSequences(subject.id());
         return switch (act) {
             case "pause" -> "plan pause " + id;
