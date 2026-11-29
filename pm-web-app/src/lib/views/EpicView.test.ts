@@ -806,15 +806,31 @@ describe('EpicView component', () => {
       deliver = onEvent as (event: string) => void;
       return () => {};
     });
-    vi.spyOn(apiClient, 'getEpicProcess').mockRejectedValue(new ClientError('network_offline'));
+    let release: () => void = () => {};
+    const process = vi
+      .spyOn(apiClient, 'getEpicProcess')
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            release = () => reject(new ClientError('network_offline'));
+          }),
+      );
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(new ClientError('network_offline'));
 
     render(EpicView);
     await screen.findByTestId('epic-error');
 
     deliver!('epic.row_changed');
 
-    // The re-read keeps the failure on screen rather than blanking the page under a live bar.
-    expect(screen.getByTestId('epic-error')).toHaveTextContent('The machine is not reachable');
+    // While the re-read runs the failure stays on screen: the code that cleared it at the start of a
+    // read blanked the page here, under a bar that still said the read runs.
+    await waitFor(() => expect(process).toHaveBeenCalledTimes(2));
+    try {
+      expect(screen.getByTestId('epic-error')).toHaveTextContent('The machine is not reachable');
+    } finally {
+      release();
+    }
     expect(await screen.findByTestId('epic-error')).toBeInTheDocument();
   });
 
@@ -918,6 +934,12 @@ describe('EpicView component', () => {
       not_yet_specified: [],
       plans: [],
     }));
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-v2',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    });
 
     render(EpicView);
     await screen.findByTestId('epic-row-relay-docs');
@@ -927,6 +949,8 @@ describe('EpicView component', () => {
     expect(await screen.findByTestId('epic-row-second-plan')).toBeInTheDocument();
     expect(screen.queryByTestId('epic-row-relay-docs')).not.toBeInTheDocument();
     expect(screen.getByTestId('epic-title')).toHaveTextContent('relay-v2');
+    // The acts follow B too: the bar names B's next plan, never A's.
+    expect(screen.getByTestId('action-next')).toHaveTextContent('Next plan: second-plan');
     await fireEvent.click(screen.getByRole('tab', { name: 'Intent' }));
     expect(await screen.findByTestId('epic-destination')).toHaveTextContent(
       'destination of relay-v2',

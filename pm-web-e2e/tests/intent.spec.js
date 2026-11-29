@@ -83,17 +83,15 @@ test.describe('The plan intent and outline panels', () => {
       }
     });
 
-    // A phase change of another plan moves no panel of this one: the event names another record.
+    // A phase change of another plan moves no panel of this one: the plan's own phase change is the
+    // barrier, and exactly one read may follow the two broadcasts.
     await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
       data: { event: 'phase.changed', data: { plan_id: 'drop-legacy-api' } },
     });
-    await expect.poll(() => reads.length, { timeout: 2000 }).toBe(0);
-
-    // The plan's own phase change reads its record again.
     await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
       data: { event: 'phase.changed', data: { plan_id: 'fix-relay' } },
     });
-    await expect.poll(() => reads.length, { timeout: 5000 }).toBeGreaterThan(0);
+    await expect.poll(() => reads.length, { timeout: 5000 }).toBe(1);
   });
 
   test('says refine has not written the intent for a plan the runtime has no record for', async ({

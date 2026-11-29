@@ -32,15 +32,15 @@ describe('/dev/components page fixture', () => {
   it('assigns unique accessible names to RowMenu fixture instances across themes (D2)', () => {
     render(DevComponentsPage);
 
-    // The fixture draws the whole catalogue twice, once per theme; the accessible names are read from
-    // the attribute, because computing every element's role over that whole page costs the timeout.
-    const labels = ['light', 'dark'].flatMap((theme) =>
-      Array.from(
-        document.querySelectorAll<HTMLElement>(
-          `[data-testid="row-menu-fixture-${theme}"] [aria-label]`,
-        ),
-      ).map((button) => button.getAttribute('aria-label') ?? ''),
-    );
+    // The fixture draws the whole catalogue twice, once per theme; each copy is queried through its
+    // own section, so the role stays the contract and the scan stays small.
+    const labels = ['light', 'dark'].flatMap((theme) => {
+      const section = document.querySelector(`[data-testid="row-menu-fixture-${theme}"]`);
+      expect(section).not.toBeNull();
+      return within(section as HTMLElement)
+        .getAllByRole('button', { name: /Row menu \((More|Mark read)/i })
+        .map((button) => button.getAttribute('aria-label') ?? '');
+    });
     const moreMenuLabels = labels.filter((label) => label.includes('More'));
     const markReadLabels = labels.filter((label) => label.includes('Mark read'));
 

@@ -12,6 +12,7 @@ import {
   type ProcessTree,
   type TaskActivity,
 } from '../api/client';
+import { ClientError } from '../api/errors';
 import { reportBox } from '../test/resizeObserver';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { formatTime } from '../display/format';
@@ -3288,6 +3289,38 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
 
     expect(await screen.findByTestId('error-state')).toBeInTheDocument();
     expect(screen.queryByTestId('plan-intent-none')).toBeNull();
+  });
+
+  it('keeps the held tab and offers a retry when a live re-read fails', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    const read = vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(intentRecord);
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('builder-check')).toBeInTheDocument();
+
+    // From here every read fails: the tab's own re-read and the panels' alike.
+    read.mockRejectedValue(new ClientError('network_offline'));
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+
+    expect(await screen.findByTestId('plan-intent-refresh-failed')).toHaveTextContent(
+      'The machine is not reachable',
+    );
+    // The tab keeps its panels: a failed re-read is said beside the read, never as a blank page.
+    expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('error-state')).toBeNull();
+
+    const before = read.mock.calls.length;
+    await fireEvent.click(screen.getByTestId('plan-intent-refresh-retry'));
+    await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before));
   });
 
   it('lays the process side by side at a 720 px column and stacked at 719 px', async () => {

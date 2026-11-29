@@ -40,7 +40,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param revision     the intent record's revision, from 1
  * @param goal         the plan's goal in one sentence
  * @param criteria     the EARS criteria, at least one
- * @param nonGoals     what the plan deliberately leaves out, at least one, each with its record id
+ * @param nonGoals     what the plan deliberately leaves out, each with its record id: at least one on
+ *                     the deep lane, and none on the light lane, whose record may carry an empty list
  * @param decisions    the decisions the record carries, each with its decider
  * @param openQuestions the questions the plan still carries
  * @param deferred     the items the plan defers, each with its reason

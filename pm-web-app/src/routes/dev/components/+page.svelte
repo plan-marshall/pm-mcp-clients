@@ -301,8 +301,8 @@
     void readFixtureData();
     // The panels read their own records on the same events; the fixture's own parts follow, so the
     // builder check and the criterion titles never lag behind the record on screen.
-    const unsubscribe = apiClient.subscribeEvents((event) => {
-      if (refreshesIntentView(event)) {
+    const unsubscribe = apiClient.subscribeEvents((event, data) => {
+      if (refreshesIntentView(event, data, INTENT_PLAN_ID)) {
         void readFixtureData();
       }
     });
