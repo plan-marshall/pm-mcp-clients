@@ -51,13 +51,13 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/ux/plan.adoc (UX-S-13)`, `doc/claude_review/visual-design/plan.adoc#VD-S-09` — read at `doc/claude_review/ux/plan.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:86-91; visual-design/plan.adoc:69-73; proposals.adoc:217 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:86-91; visual-design/plan.adoc:69-73; proposals.adoc:217-218 (33aed802)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): doc/design/web-app/components.adoc now exists (added by PLAN-35, 5650c41e), so the 'add components.adoc' part of the deliverables is already partly done and must be reworked as 'update'; README.adoc, brand-mark.adoc and theme-readability.adoc exist and changed since the anchor.
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/design/web-app/components.adoc and components-*.adoc, linked README.adoc:22 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: components.adoc present; README.adoc:20-22 links view-density, interaction-affordances, components (33aed802)
 - RESCOPE at outline (design audit 2026-11-02): no done/dropped list with PLAN ids in web-app/README (Z2); the web-app design status FINAL becomes AGREED (R7-3/R7-4), and the same rule covers the new web-app/components.adoc:15 FINAL.
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: README.adoc:12 and theme-readability.adoc:12 read AGREED; no proposal-status list in README (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: README.adoc:12 and components.adoc:15 read AGREED; theme-readability Status moved to :15; no FINAL anywhere in doc/design (33aed802)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
@@ -112,6 +112,18 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 
 - No claim contradicted. D1, D3 and D4 are done (`README.adoc:20-22` links; PLAN-108 #362); stays parked.
 - **D2** conflicts with the no-plan-ids rule of the design README: put the per-proposal status in `doc/claude_review/{ux,visual-design,cross-cutting,use-cases}/proposals.adoc` and set FINAL per document only when its package is done (`doc/design/README.adoc:20`).
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:** it waits on PLAN-72 and PLAN-73, and on the D4 chat implementations.
+- **Do not absorb the PLAN-71 findings.** #606 (`e87b1735`) fixed `UC-V-02`/`UC-V-03` and `UC-P-03` directly.
+- **Do not set FINAL** on a document whose "Texts to add" table still has a row. Today that is only `shared/plan-overview.adoc:183`.
+- Nine web-app documents still restate `|Key |English |German` rows: chat, entry, machine-settings, navigation, needs-and-find, onboarding-texts, plan-view-interaction, process-designer-texts and view-density-and-filtering.
+  - ADR 002 limited its conversion to 10 documents, so converting these is not this plan's work.
+  - Name them as residue in the closure record.
+- Still open: `analysis.adoc` UC-ONB-4 is unmoved after #606. The move needs a `UC-V-05` re-run, which no plan owns.
 
 ## Hand-Off Command
 

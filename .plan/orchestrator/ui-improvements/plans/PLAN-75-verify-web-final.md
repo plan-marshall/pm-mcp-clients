@@ -46,11 +46,11 @@ Run the closing checks of the web review: the guard in failing mode, the visual 
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cross-cutting/verification.adoc`
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting CC-V-01 :12; visual-design VD-V-06..10 :41-63; ux UX-V-13 :131 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: CC-V-01 :12; VD-V-06..10 :41-63; UX-V-13 :131; targets ux/verification.adoc:9 (33aed802)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): mobile.spec.js changed (PLAN-90 green e2e baseline); verify-web-final.adoc and visual.spec.js still absent (created by this plan, correct). Dependencies PLAN-72/73/74 not landed.
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: verify-web-final.adoc and visual.spec.js absent; mobile.spec.js present; no stylelint (PLAN-72 not landed); text-guard baseline non-empty (PLAN-73 not landed) (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: verify-web-final.adoc and visual.spec.js absent (verification-results holds 3 files); mobile.spec.js present; no stylelint; baseline non-empty (33aed802)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (3dea04b2)
+  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
 
 ## Expected Surface
 
@@ -82,6 +82,16 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 
 - No claim contradicted; blocked on PLAN-72/73/74. The text-guard baseline is non-empty (ProcessDesigner, ProjectExplorerView), the token lint is absent, `visual.spec.js` does not exist: expect fail / not verified for those rows.
 - The verdicts move into the matrices `doc/claude_review/{visual-design,cross-cutting,ux}/analysis.adoc`: added to the surface.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:** it waits on PLAN-72, 73 and 74.
+- `CC-V-01`: run with `-Pe2e`, not the stale `-Pintegration-tests` of `:16`. The suite is red on `main`: route the red tests as findings.
+- `UX-V-13`: `doc-review` can be replaced by the validators only on the operator's word (the PLAN-71 precedent).
+- The new `visual.spec.js` must read no documentation (ADR 002).
+- `VD-V-09` is this plan's; PLAN-41 drops it.
 
 ## Hand-Off Command
 

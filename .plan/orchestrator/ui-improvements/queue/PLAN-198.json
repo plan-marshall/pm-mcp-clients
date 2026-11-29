@@ -2,10 +2,10 @@
   "id": "PLAN-198",
   "slug": "tests-read-no-documentation",
   "workstream": "WS-01",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "611",
-  "landing": "",
+  "landing": "landings/PLAN-198.md",
   "seq": 198
 }

@@ -56,9 +56,9 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - HYPOTHESIS: selecting a task only sets local state and pushes no address — confirm/refute at `pm-web-app/src/lib/views/PlanView.svelte` § `selectTask` (verify-at-outline)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanView.svelte:758-760 selection is local; no navigation call (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanView.svelte:1260-1262 selectTask sets local selection only (33aed802)
 - HYPOTHESIS: the route `/plans/{id}/tasks/{task}` exists and renders `PlanView` — confirm/refute at `pm-web-app/src/routes/plans/[id]/tasks/[task]/+page.svelte` (verify-at-outline)
-  - verdict: corroborated | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: n/a | evidence: routes/plans/[id]/tasks/[task]/+page.svelte:3-13; AppRouter.svelte:63-64; runtime.ts:1729-1733 (3dea04b2)
+  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: routes/plans/[id]/tasks/[task]/+page.svelte:1-13; AppRouter.svelte:63-64; runtime.ts:1400-1401 (33aed802)
 - Verify-first clause: before each deliverable, re-read the named files at the current HEAD (after `PLAN-55` and `PLAN-62` landed) and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
 
 ## Expected Surface
@@ -92,6 +92,22 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - **D1** takes over from PLAN-62 D6: selecting a part in the tree closes the task by a push with that part's `node=` and without `follow=on`, and unsubscribes `subscribeTaskActivity` (`plan-view-interaction.adoc:20,67`).
 - **D2**: the off-track banner and badge render the old closed list; the design's signals are `repeating`, `no_progress`, `failing_again`, `edit_churn`, `agent_started` (`plan-view.adoc:165`, core model-work/03): test with a current signal, never `over_size`/`outside_footprint`; sequence after the `OffTrackSignal` change or rebase.
 - **D3** becomes a confirm-and-adjust pass (the design states the built form); include the seven-phase wireframe fix if PLAN-62 has not made it.
+
+## Re-Grounding 2026-11-28 (at `33aed802`)
+
+Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts stamped by the orchestrator. It covers #576 through #612, among them PLAN-55, PLAN-135 (web chat core), PLAN-199 (predictions and `over_size` removed), PLAN-198 (ADR 002: tests read no documentation, and design text sections are link-only) and PLAN-138 (terminal chat). **This section binds over the body and the earlier sections where they differ.**
+
+- **Gate:** it waits on PLAN-62 (running; 5 shared code files, and this plan depends on it) and on PLAN-136 (running; 5 shared). Re-read the lines after PLAN-62 lands.
+- **Already on `main`:**
+  - D2's off-track precondition holds: `OffTrackInfo.signal` is a string (`client.ts:368-373`), and the `state.signal.*` keys are in `common.en.properties:367-371`.
+  - No `over_size` or `outside_footprint` is left (#609).
+  - Drop the clause "sequence after the OffTrackSignal change".
+- **PlanView sits on `ObjectPage`** (`:1344`). `compact` exists (`ObjectPage.svelte:18,29`), and `EpicView:724` shows the pattern.
+- Lines:
+  - `subscribeTaskActivity :1018`, activity feed `:1804`, task banner `:1830-1840`, plan banner `:1416`;
+  - `buildTaskChain` is at `chain.ts:36`.
+- The design lines are now `plan-view-interaction.adoc:22,59,69,132` and `plan-view.adoc:59,168`. D3 keeps the `#bounds` and `#timeline` sections of #600.
+- The task address accepts `chat=open` (`markdown.ts:100` builds it).
 
 ## Hand-Off Command
 

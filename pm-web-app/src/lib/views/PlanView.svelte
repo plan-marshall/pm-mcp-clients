@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
+  import IconButton from '../components/IconButton.svelte';
   import NodeNarrative from '../components/NodeNarrative.svelte';
   import Spinner from '../components/Spinner.svelte';
   import Tabs, { type TabItem } from '../components/Tabs.svelte';
@@ -21,7 +22,6 @@
   import StatusLabel from '../components/StatusLabel.svelte';
   import AttentionStrip from '../components/AttentionStrip.svelte';
   import Link from '../components/Link.svelte';
-  import { phaseIconId } from '../icons/workflowIcons';
   import {
     apiClient,
     type ProcessTree,
@@ -42,6 +42,7 @@
     addressOfState,
     selectObjectTab,
     selectPlanChangeFile,
+    selectPlanNode,
   } from '../stores/runtime';
   import { refreshesPlanProcess } from '../stores/refreshEvents';
   import { refreshesIntentView } from '../components/intentEvents';
@@ -56,8 +57,13 @@
     type Locale,
   } from '../display/format';
   import { stripControlSequences } from '../utils/outputSafety';
-  import { getNodeStateIcon, getNodeStateText } from '../utils/processNode';
-  import { displayState, formatChangeSize } from '../display';
+  import {
+    getNodeDisplayName,
+    getNodeKindIcon,
+    getNodeStateIcon,
+    getNodeStateText,
+  } from '../utils/processNode';
+  import { displayPruneReason, displayState, formatChangeSize } from '../display';
   import { buildChain, upOf } from '../navigation/chain';
   import { formatAddress, PLAN_TABS, type Address, type PlanTab } from '../routes';
   import { writeAddress } from '../navigation/history';
@@ -717,16 +723,17 @@
   /** Every node the process omitted from the tree, at any depth. */
   let prunedNodes = $derived(collectNotInPlan(plan?.nodes ?? []));
 
-  /** The distinct reasons of the omitted nodes, shown once in the pruned group. */
-  let prunedReason = $derived(
-    [
-      ...new Set(
-        prunedNodes
-          .map((node) => node.prune_reason)
-          .filter((reason): reason is string => Boolean(reason)),
-      ),
-    ].join(' · '),
-  );
+  /**
+   * The distinct reasons of the omitted nodes, shown once in the pruned group through the
+   * catalogue's words, never as the raw reason.
+   */
+  let prunedReasons = $derived([
+    ...new Set(
+      prunedNodes
+        .map((node) => node.prune_reason)
+        .filter((reason): reason is string => Boolean(reason)),
+    ),
+  ]);
 
   let unsubscribeEvents: (() => void) | null = null;
   let unsubscribeActivity: (() => void) | null = null;
@@ -815,17 +822,32 @@
   });
 
   let processLoadGeneration = 0;
+  /**
+   * Whether the plan's first accepted read is still to come.
+   *
+   * A process event can start a read while the initial one is in flight, and the newer read wins:
+   * the initial answer is discarded. The first read that is accepted then owes what the initial one
+   * carried — the expansion and the node the address names — so the address still takes effect.
+   */
+  let initialReadPending = true;
   async function loadPlanProcess(initial = false) {
     if (!planId) return;
     const currentId = planId;
     const gen = ++processLoadGeneration;
     // A revision event that arrives while this read is in flight is newer than its answer.
     const queuedEventsAtStart = queuedRevisionEvent;
-    if (initial) isLoading = true;
+    if (initial) {
+      isLoading = true;
+      // Every initial read owes the expansion and the addressed node, including the read of
+      // another plan the view opens in place: a superseding read must still honour it.
+      initialReadPending = true;
+    }
     errorCode = null;
     try {
       const res = await apiClient.getPlanProcess(currentId);
       if (gen !== processLoadGeneration) return;
+      const first = initialReadPending;
+      initialReadPending = false;
       const previousPlanId = plan?.plan_id ?? null;
       plan = res;
       // The resource carries the queued revision too, so a reload while one waits shows its line.
@@ -840,7 +862,7 @@
       }
 
       // Expand all nodes by default or ensure active path is expanded
-      if (initial && res.nodes) {
+      if (first && res.nodes) {
         const initExpanded: Record<string, boolean> = {};
         function expand(nodes: ProcessNode[]) {
           for (const n of nodes) {
@@ -854,10 +876,18 @@
         expandedNodes = initExpanded;
       }
 
-      // Keep the inspected subject while it still exists; otherwise fall back deliberately, so a
-      // refresh never leaves the inspector on an item the tree no longer shows.
-      if (res.nodes && !isSelectionValid(res.nodes, selection)) {
+      // A load whose address names a node the tree shows opens on that node, ahead of the default
+      // order (`plan-view-interaction.adoc#addresses`).
+      const addressed = first && res.nodes ? addressedNode(res.nodes) : null;
+      if (addressed !== null) {
+        selection = { kind: 'node', nodeId: addressed };
+        // An address that names another tab keeps it; the node waits for the return to Process.
+        selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
+      } else if (res.nodes && !isSelectionValid(res.nodes, selection)) {
+        // Keep the inspected subject while it still exists; otherwise fall back deliberately, so a
+        // refresh never leaves the inspector on an item the tree no longer shows.
         selection = defaultSelection(res.nodes);
+        syncStaleNode(res.nodes, selection);
       }
     } catch (err: unknown) {
       if (gen !== processLoadGeneration) return;
@@ -977,6 +1007,31 @@
     return null;
   }
 
+  /** The states a node waits for the operator in, under every name the runtime sends them. */
+  const WAITING_NODE_STATES: readonly string[] = [
+    'waiting',
+    'waiting_for_you',
+    'waiting_for_operator',
+  ];
+
+  /**
+   * The node the process is at, read from the position's path: the deepest node of the path the
+   * tree shows, when it runs or waits for the operator.
+   *
+   * @param current the process tree
+   * @returns that node, or `null` when the path names no such node
+   */
+  function findCurrentPositionNode(current: ProcessTree): ProcessNode | null {
+    const path = current.current_position_path ?? [];
+    for (let index = path.length - 1; index >= 0; index -= 1) {
+      const node = findNode(current.nodes, path[index]);
+      if (node !== null) {
+        return node.state === 'running' || WAITING_NODE_STATES.includes(node.state) ? node : null;
+      }
+    }
+    return null;
+  }
+
   /**
    * @param nodes the process tree
    * @returns the first node the tree shows, or `null`
@@ -1006,6 +1061,35 @@
       return { kind: 'node', nodeId: firstNode.node_id };
     }
     return null;
+  }
+
+  /**
+   * @param nodes the process tree
+   * @returns the node the address names (`node=`), when the tree shows it, or `null`
+   */
+  function addressedNode(nodes: ProcessNode[]): string | null {
+    const named = $runtimeStore.phaseNode ?? null;
+    return findNode(nodes, named) !== null ? named : null;
+  }
+
+  /**
+   * Brings the node the store and the address name in line with the selection a fallback chose.
+   *
+   * A node that disappeared, became `not_in_plan` or never was shown (an initial `node=`) would
+   * otherwise stay in the address, and the return to Process would write it again. Nothing changes
+   * while the store names no stale node, so a plain default selection writes no `node=`. The active
+   * tab is kept: a tab other than Process records the node in the store without leaving the tab.
+   *
+   * @param nodes the process tree
+   * @param next the selection the fallback chose
+   */
+  function syncStaleNode(nodes: ProcessNode[], next: TreeSelection | null): void {
+    const named = [$runtimeStore.phaseNode ?? null, $runtimeStore.rememberedNode?.nodeId ?? null];
+    const stale = named.some((nodeId) => nodeId !== null && findNode(nodes, nodeId) === null);
+    if (!stale) return;
+    selectPlanNode(next?.kind === 'node' ? next.nodeId : null, {
+      keepTab: activeTab !== 'process',
+    });
   }
 
   /**
@@ -1115,7 +1199,7 @@
   }
 
   /** Opens the path to the current position and selects what runs there; offered with a plan. */
-  function jumpToCurrentPosition(current: ProcessTree) {
+  async function jumpToCurrentPosition(current: ProcessTree) {
     const path = current.current_position_path;
     const nextExp = { ...expandedNodes };
     for (const p of path) {
@@ -1123,17 +1207,38 @@
     }
     expandedNodes = nextExp;
 
+    let target: ProcessNode | null = null;
     const running = findRunningTask(current.nodes);
     if (running) {
-      selection = { kind: 'task', taskId: running.task_id };
+      // Through the same path as a click on the task row, so no earlier node stays in the address.
+      selectTask(running.task_id);
     } else {
-      const runningNode = findRunningNode(current.nodes);
-      if (runningNode) {
-        selection = { kind: 'node', nodeId: runningNode.node_id };
+      // The position names the node the process is at, a waiting child of a running parent
+      // included; the first running node of the tree is the parent and would miss it.
+      target = findCurrentPositionNode(current) ?? findRunningNode(current.nodes);
+      if (target) {
+        // Through the same path as a click, so the address and the store name the node too.
+        selectNode(target.node_id);
       }
     }
-    // The app renders in the browser only (`ssr = false` in the root layout).
-    const el = document.querySelector('.node-item--running, .node-item--waiting');
+    // The rows of the path just opened exist only once Svelte has drawn the expansion: a target
+    // below a node the operator had collapsed is looked up after that, never before.
+    await tick();
+    // The app renders in the browser only (`ssr = false` in the root layout). A selected node is
+    // the row scrolled to; without one — a running task, or a row not drawn — the first running
+    // or waiting row the page draws is.
+    const targetTestId = target ? `node-${target.node_id}` : null;
+    const targetRow =
+      targetTestId === null
+        ? null
+        : (Array.from(document.querySelectorAll('.node-item')).find(
+            (item) => item.getAttribute('data-testid') === targetTestId,
+          ) ?? null);
+    const el =
+      targetRow ??
+      document.querySelector(
+        '.node-item--running, .node-item--waiting_for_operator, .node-item--waiting_for_you, .node-item--waiting',
+      );
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -1326,12 +1431,27 @@
     return value === null ? '—' : formatBreakdownValue(value);
   }
 
+  /**
+   * Inspects a task. A task selection writes no `node=`, so a node selected earlier is dropped from
+   * the address and from the memory of the open plan: a reload then opens on the task's own
+   * default, not on the earlier node.
+   *
+   * @param taskId the task a row selected
+   */
   function selectTask(taskId: string) {
     selection = { kind: 'task', taskId };
+    selectPlanNode(null);
   }
 
+  /**
+   * Inspects a node and writes it into the address as `node=`, by a replace; a task selection
+   * writes no node.
+   *
+   * @param nodeId the node a row body or the narrative's outline selected
+   */
   function selectNode(nodeId: string) {
     selection = { kind: 'node', nodeId };
+    selectPlanNode(nodeId);
   }
 
   function isNodeSelected(nodeId: string): boolean {
@@ -1729,15 +1849,14 @@
         data-testid="process-tree"
       >
         <div class="plan-tree-toolbar">
-          <Button
-            variant="ghost"
+          <IconButton
+            icon="nav.running"
             size="sm"
-            onclick={() => jumpToCurrentPosition(plan!)}
+            label={$t('plan.path.jump')}
+            advisory={$t('plan.path.jump.title')}
+            onclick={() => void jumpToCurrentPosition(plan!)}
             data-testid="jump-btn"
-            data-advisory={$t('plan.path.jump.title')}
-          >
-            {$t('plan.path.jump')}
-          </Button>
+          />
         </div>
         {#snippet processNode(node: ProcessNode, level: 'root' | 'sub')}
           <div
@@ -1747,30 +1866,34 @@
             data-testid="node-{node.node_id}"
           >
             <div class="node-row {isNodeSelected(node.node_id) ? 'node-row--selected' : ''}">
-              <button
-                type="button"
-                class="toggle-btn"
-                onclick={() => toggleNode(node.node_id)}
-                aria-label={level === 'root'
-                  ? $t('plan.view.toggle_node')
-                  : $t('plan.view.toggle_sub_node')}
-                data-advisory={level === 'root'
-                  ? $t('plan.view.toggle_node.title')
-                  : $t('plan.view.toggle_sub_node.title')}
-                aria-expanded={hasChildren(node) ? Boolean(expandedNodes[node.node_id]) : undefined}
-                data-testid="toggle-node-{node.node_id}"
-              >
-                <span class="node-glyph"
-                  ><Icon name={getNodeStateIcon(node.state)} size={16} /></span
+              <!-- Only a node with something to open has a toggle; a leaf keeps the place free. -->
+              {#if hasChildren(node)}
+                <button
+                  type="button"
+                  class="toggle-btn"
+                  onclick={() => toggleNode(node.node_id)}
+                  aria-label={level === 'root'
+                    ? $t('plan.view.toggle_node')
+                    : $t('plan.view.toggle_sub_node')}
+                  data-advisory={level === 'root'
+                    ? $t('plan.view.toggle_node.title')
+                    : $t('plan.view.toggle_sub_node.title')}
+                  aria-expanded={Boolean(expandedNodes[node.node_id])}
+                  data-testid="toggle-node-{node.node_id}"
                 >
-                <span class="toggle-icon">
-                  {#if hasChildren(node)}
-                    {expandedNodes[node.node_id] ? '▾' : '▸'}
-                  {:else}
-                    &nbsp;
-                  {/if}
-                </span>
-              </button>
+                  <span class="toggle-icon" aria-hidden="true"
+                    >{expandedNodes[node.node_id] ? '▾' : '▸'}</span
+                  >
+                </button>
+              {:else}
+                <span class="toggle-spacer" aria-hidden="true"></span>
+              {/if}
+              <span
+                class="node-glyph"
+                aria-hidden="true"
+                data-testid="node-state-icon-{node.node_id}"
+                ><Icon name={getNodeStateIcon(node.state)} size={16} /></span
+              >
 
               <button
                 type="button"
@@ -1781,15 +1904,14 @@
                 data-advisory={$t('plan.node.select.title')}
                 data-testid="select-node-{node.node_id}"
               >
-                {#if level === 'root' && node.kind === 'phase'}
-                  <WorkflowIcon id={phaseIconId(node.node_id)} size={16} />
-                {/if}
-                <span class="node-kind-badge"
-                  >{level === 'sub'
-                    ? `↳ ${displayState('node_kind', node.kind, $t)}`
-                    : displayState('node_kind', node.kind, $t)}</span
+                <span class="node-kind-icon" data-testid="node-kind-{node.node_id}"
+                  ><WorkflowIcon
+                    id={getNodeKindIcon(node)}
+                    size={16}
+                    label={displayState('node_kind', node.kind, $t)}
+                  /></span
                 >
-                <span class="node-title font-semibold">{stripControlSequences(node.title)}</span>
+                <span class="node-title font-semibold">{getNodeDisplayName(node, $t)}</span>
                 <span class="node-state-text">{getNodeStateText(node, $t)}</span>
                 {#if node.duration_seconds > 0}
                   <span class="node-duration"
@@ -1801,7 +1923,7 @@
             </div>
 
             <!-- Children (sub-nodes at every depth, then this node's leaf tasks) -->
-            {#if expandedNodes[node.node_id]}
+            {#if expandedNodes[node.node_id] && hasChildren(node)}
               <div class="node-children">
                 {#if node.sub_nodes && node.sub_nodes.length > 0}
                   {#each visibleSubNodes(node) as child (child.node_id)}
@@ -1861,8 +1983,8 @@
                 {$t('plan.not_in_plan.group')}: {prunedNodes
                   .map((node) => stripControlSequences(node.title))
                   .join(', ')}
-                {#if prunedReason}
-                  ({stripControlSequences(prunedReason)})
+                {#if prunedReasons.length > 0}
+                  ({prunedReasons.map((reason) => displayPruneReason(reason, $t)).join(' · ')})
                 {/if}
               </span>
             </div>
@@ -2308,14 +2430,28 @@
   }
 
   .node-glyph {
-    font-family: monospace;
-    font-weight: bold;
+    display: inline-flex;
+    justify-content: center;
     width: 1.2rem;
-    text-align: center;
   }
 
   .toggle-icon {
     font-size: 0.8rem;
+    color: var(--color-text-muted);
+  }
+
+  /* A leaf has no toggle; the spacer keeps its state icon in line with its siblings'. */
+  .toggle-spacer {
+    display: inline-block;
+    width: 0.8rem;
+  }
+
+  /* A step the process did not take stays readable, muted, with its state word kept. */
+  .node-item--not_taken > .node-row {
+    color: var(--color-text-muted);
+  }
+
+  .node-item--not_taken > .node-row .node-state-text {
     color: var(--color-text-muted);
   }
 
@@ -2327,10 +2463,10 @@
     font-size: var(--text-sm);
   }
 
-  .node-kind-badge {
-    font-size: var(--text-xs);
+  .node-kind-icon {
+    display: inline-flex;
+    align-items: center;
     color: var(--color-text-muted);
-    font-weight: 500;
   }
 
   .node-state-text {
