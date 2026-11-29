@@ -151,7 +151,7 @@ A leaf shows what runs or ran in it:
 Selecting a task of a leaf shows what its worker does, as it does it (link:../../../../pm-mcp-core/doc/specification/harness-profiles/01-profile-schema.adoc#worker-activity[What a Worker Does]):
 
 ----
-  Tasks · TASK-003
+  Task · TASK-003
   implement · ● running · claude sonnet · attempt 1 · 6 min · 48 k tokens
   ⚠ off track  repeating (5 of 5): shown
   14:02:11  wrote      Reading the relay's transport before changing it.

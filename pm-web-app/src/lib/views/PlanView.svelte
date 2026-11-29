@@ -1742,12 +1742,7 @@
       </div>
     {/if}
     <ObjectPage inColumn>
-      <span slot="kind" class="task-kind" data-testid="task-kind">
-        <span class="node-glyph" aria-hidden="true"
-          ><Icon name={getNodeStateIcon(taskAtLevel?.status ?? '')} size={16} /></span
-        >
-        <span>{$t('state.node_kind.tasks')}</span>
-      </span>
+      <span slot="kind" data-testid="task-kind"><KindMark kind="task" /></span>
       <span slot="title" data-testid="task-title">{stripControlSequences(taskId)}</span>
       <span slot="id" data-testid="task-role">{taskAtLevel?.role ?? taskActivity?.role ?? ''}</span>
       <span slot="state" class="task-state-line" data-testid="task-state-line">
@@ -2770,12 +2765,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-  }
-
-  .task-kind {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
   }
 
   .task-activity {

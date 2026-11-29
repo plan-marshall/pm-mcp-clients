@@ -125,7 +125,7 @@ describe('the navigation chain (PLAN-144 D2)', () => {
 
     // Segment 4: Task (current)
     expect(chain[4]).toEqual({
-      kind: 'plan',
+      kind: 'task',
       title: 'Verify socket connection',
       id: true,
     });
