@@ -34,7 +34,9 @@ public final class ChatRevisionText {
      * @return the line, with {@code h) chat} or the origin of the chat that proposed it
      */
     public static String line(String locale, QueuedRevision revision, String planId) {
-        var args = new LinkedHashMap<String, Object>(revision.applies().args());
+        var args = new LinkedHashMap<String, Object>();
+        revision.applies().args().forEach((name, value) -> args.put(name,
+                            value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
         args.put("applies", revision.applies().key().endsWith("on_start") ? "on_start" : "after_task");
         args.put("plan", OutputSafety.stripControlSequences(planId));
         var text = MessageCatalogue.format(locale, "control.chat.revision_queued", args);

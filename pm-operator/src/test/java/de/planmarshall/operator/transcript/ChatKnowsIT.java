@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.mock.StandardScenarios;
 
 import org.junit.jupiter.api.DisplayName;
@@ -22,8 +23,8 @@ import org.junit.jupiter.api.condition.OS;
 
 /**
  * End-to-end PTY tests for what the terminal chat knows and shows ({@code PLAN-139} D5) against the
- * mock runtime: the knows line and the starters at open, and {@code older} at the newest page of a
- * chat's transcript.
+ * mock runtime: the knows line and the starters at open, {@code older} at the newest page, the
+ * status line of an act the role names, and a folded notice with {@code changes}.
  */
 @DisplayName("pm-operator chat knows and status")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -79,6 +80,27 @@ class ChatKnowsIT {
                                                                         .noneMatch(act -> "POST".equals(act.method())
                                                                                             && act.path().endsWith("/chat/turns")),
                                                     harness.acts().toString()));
+        }
+    }
+
+    @Test
+    @DisplayName("the notices of the subject fold while the chat is open and changes prints them")
+    void foldedNoticeAndChanges() throws Exception {
+        try (var harness = DialogueHarness.start(StandardScenarios.RUNNING_WORK);
+             var session = harness.open("plan", "chat", PLAN_EMPTY_CHAT)) {
+            assertTrue(session.awaitText("you  \u203a", DialogueHarness.TIMEOUT), session.rawOutput());
+            for (int index = 1; index <= 4; index++) {
+                assertEquals(200, harness.send(HttpRequest.json("POST", "/mock/broadcast",
+                                    "{\"event\":\"task.ended\",\"data\":{\"plan_id\":\"" + PLAN_EMPTY_CHAT
+                                                        + "\",\"task_id\":\"TASK-" + index
+                                                        + "\",\"status\":\"done\"}}")).status());
+            }
+            assertTrue(session.awaitText("changes shows them", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "changes\n");
+            assertTrue(session.awaitText("TASK-1 done", DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "q\n");
+            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
         }
     }
 }

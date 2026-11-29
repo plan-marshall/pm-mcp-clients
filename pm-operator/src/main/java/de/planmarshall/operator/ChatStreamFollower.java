@@ -106,6 +106,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final String locale;
     private final Consumer<ChatContext> replyContext;
     private final Consumer<List<NarrativeLine>> noticePrinter;
+    private final boolean immediateNotices;
     private final @Nullable HttpExchange exchange;
     private final BlockingQueue<StreamItem> queue = new LinkedBlockingQueue<>();
     private final AtomicBoolean closed = new AtomicBoolean();
@@ -116,13 +117,14 @@ final class ChatStreamFollower implements AutoCloseable {
 
     private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId, String locale,
                         Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter,
-                        @Nullable HttpExchange exchange) {
+                        boolean immediateNotices, @Nullable HttpExchange exchange) {
         this.client = client;
         this.kind = kind;
         this.subjectId = subjectId;
         this.locale = locale;
         this.replyContext = replyContext;
         this.noticePrinter = noticePrinter;
+        this.immediateNotices = immediateNotices;
         this.exchange = exchange;
         if (exchange != null) {
             this.sseThread = Thread.ofPlatform().daemon(true)
@@ -140,29 +142,32 @@ final class ChatStreamFollower implements AutoCloseable {
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale) {
         return open(client, kind, subjectId, locale, context -> {
         }, lines -> {
-        });
+        }, false);
     }
 
     /**
      * Opens the subject's SSE stream before the chat is read, and reports the context every reply
      * of the role carries and every notice written while no reply is followed.
      *
-     * @param client        the actions client
-     * @param kind          the subject kind
-     * @param subjectId     the subject id
-     * @param locale        the interface locale
-     * @param replyContext  what a reply started with
-     * @param noticePrinter where a notice goes that arrives while no reply is followed
+     * @param client          the actions client
+     * @param kind            the subject kind
+     * @param subjectId       the subject id
+     * @param locale          the interface locale
+     * @param replyContext    what a reply started with
+     * @param noticePrinter   where a notice goes that arrives while no reply is followed
+     * @param immediateNotices whether the notice is printed at once, {@code false} to print it at the
+     *                        next prompt (a terminal without cursor control)
      * @return the follower
      */
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale,
-                        Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter) {
+                        Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter,
+                        boolean immediateNotices) {
         HttpExchange opened = null;
         try {
             opened = client.openEvents(kind, subjectId);
             if (opened.status() == 200) {
                 return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, noticePrinter,
-                                    opened);
+                                    immediateNotices, opened);
             }
             opened.close();
         } catch (IOException _) {
@@ -170,7 +175,8 @@ final class ChatStreamFollower implements AutoCloseable {
                 closeQuietly(opened);
             }
         }
-        return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, noticePrinter, null);
+        return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, noticePrinter,
+                            immediateNotices, null);
     }
 
     boolean isActive() {
@@ -524,6 +530,13 @@ final class ChatStreamFollower implements AutoCloseable {
                                     ? event.event()
                                     : stringMember(parsed, EventEnvelope.FIELD_EVENT);
                 if (name != null && ROUTED_EVENTS.contains(name)) {
+                    if (immediateNotices && EVENT_COMPLETED.equals(name) && !following) {
+                        var completed = completedNotice(parsed);
+                        if (completed != null) {
+                            noticePrinter.accept(completed.lines());
+                            continue;
+                        }
+                    }
                     enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
                 }
             }

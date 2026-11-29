@@ -2080,6 +2080,32 @@ class WorkChatDialogueTest {
                                                     outcome.openTarget()));
         }
 
+        @Test
+        @DisplayName("o with an id opens that target, and a decision's line offers none of its acts")
+        void openByIdAndNoTargetActs() throws Exception {
+            var outcome = runWithReply("{\"kind\":\"decision\",\"id\":\"Q-007\"}", ENVELOPE,
+                                "/api/v1/decisions/Q-007", "o Q-007\n");
+            assertAll(
+                                () -> assertEquals(new WorkChatDialogue.OpenTarget("decision", "Q-007", null),
+                                                    outcome.target()),
+                                () -> assertTrue(outcome.text().contains("\u25c6 Q-007"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("plan pause"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("plan answer"), outcome.text()));
+        }
+
+        @Test
+        @DisplayName("an epic act prints the epic's command with no argument the reference lacks")
+        void epicActCommand() throws Exception {
+            var outcome = runWithReply(
+                                "{\"kind\":\"act\",\"act\":\"next_plan\",\"subject\":{\"kind\":\"epic\",\"id\":\"relay-hardening\"}}",
+                                "", "/api/v1/plans/fix-relay/holds", "q\n");
+            assertAll(
+                                () -> assertTrue(outcome.text().contains("epic next relay-hardening"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("plan next"), outcome.text()),
+                                () -> assertFalse(outcome.text().contains("epic next relay-hardening "),
+                                                    outcome.text()));
+        }
+
         private record Run(String text, WorkChatDialogue.@Nullable OpenTarget target) {
         }
 

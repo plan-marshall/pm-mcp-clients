@@ -384,13 +384,7 @@ final class ActionSupport {
     static int chat(OperatorContext context, CommandSpec spec, String kind, String id,
                         boolean noInput) throws IOException {
         context.gate().verify();
-        var out = spec.commandLine().getOut();
-        var outcome = WorkChatDialogue.runDetailed(context, out, kind, id, false, noInput);
-        var target = outcome.openTarget();
-        if (target != null) {
-            openTarget(context, out, target);
-        }
-        return outcome.exitCode();
+        return WorkChatDialogue.run(context, spec.commandLine().getOut(), kind, id, false, noInput);
     }
 
     /**
@@ -403,21 +397,20 @@ final class ActionSupport {
      * @param target  the target, as the chat named it
      * @throws IOException on transport failure
      */
-    private static void openTarget(OperatorContext context, PrintWriter out, WorkChatDialogue.OpenTarget target)
+    static void open(OperatorContext context, PrintWriter out, WorkChatDialogue.OpenTarget target)
                         throws IOException {
         switch (target.kind()) {
             case "hold" -> OperatorActions.runHold(context, out, target.id(), target.subId());
-            case "decision" -> runInProcess(context, out, new AnswerCommand(context), target.id());
-            case "plan" -> runInProcess(context, out, new PlanCommand(context), target.id());
-            case "epic" -> runInProcess(context, out, new EpicCommand(context), target.id());
+            case "decision" -> runInProcess(new AnswerCommand(context), out, target.id());
+            case "plan" -> runInProcess(new PlanCommand(context), out, target.id());
+            case "epic" -> runInProcess(new EpicCommand(context), out, target.id());
             default -> {
                 // A kind the chat does not open leaves nothing to do.
             }
         }
     }
 
-    private static void runInProcess(OperatorContext context, PrintWriter out,
-                        Callable<Integer> command, String argument) {
+    private static void runInProcess(Callable<Integer> command, PrintWriter out, String argument) {
         var commandLine = new CommandLine(command);
         commandLine.setOut(new PrintWriter(out, true));
         commandLine.setErr(new PrintWriter(out, true));
