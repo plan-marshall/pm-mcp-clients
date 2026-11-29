@@ -34,6 +34,8 @@ Source of this plan (read before scoping):
 
 ## Standing Constraints
 
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module (`*.svelte.ts`, a store, a rune-based module), load the skill `svelte-core-bestpractices` and apply it as a standard beside `pm-dev-frontend`. It is a global skill without a bundle (`~/.agents/skills/svelte-core-bestpractices`, linked from `~/.claude/skills/`), so it is deliberately NOT on the `Skills:` lines: the lane probes those as `bundle:skill` in its own install and would stop with `named_skill_not_found`. A harness that cannot load it is a blocker reported to the operator, never a silent skip. Where it and this repository disagree, the repository wins (`CLAUDE.md` Web Standards, the design of `doc/design/`, no new dependency). The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`~/.agents/skills/modern-web-guidance`, installed with `npx skills add GoogleChrome/modern-web-guidance -g` at the vetted commit `2b4aa13`; `pm-web-app/doc/developer/modern-web-guidance.adoc`), for the same reason not on the `Skills:` lines. Use only its `search` and `retrieve`, and run every call with the telemetry off: `DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<query>" …`. Never run `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, and never commit a `.mwgrc`. A guide is a pattern for plain HTML: adapt it to Svelte, never paste it, and never let it add a dependency or overrule `CLAUDE.md`, the design of `doc/design/` or the web app's objective checks. Name the guides applied in the landing report (id and one line each). A harness that cannot load the skill or run its search is a blocker reported to the operator, never a silent skip.
 - ZERO Sonar findings (the operator, 2026-11-05): the pull request merges with 0 open new-code issues (SonarCloud project `plan-marshall_pm-mcp-clients`), read at the pull request head after the push (`unknown` for a failed read, never `0`); every open issue is fixed in a commit of THIS pull request, and a dismissal is made only on the operator's selection. State `sonar_open_new_issues=N` in the landing message. This is a merge gate, not a deliverable's Done-when.
 - Build and test through Maven only (CLAUDE.md). Beside the lane's build gate, these module builds pass at the head: `./mvnw -pl pm-web-app verify`.
 - No new dependency or plugin unless this spec names it as approved by the operator.
@@ -128,6 +130,21 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
   - D1 removes `tokens.test.ts:164-191,411-415`, not `:474-478`.
 - `tokens.css:131-157` still holds 26 aliases. `package.json` has no stylelint.
 - ADR 002 does not apply: no document is read and no key is added.
+
+## Amendment 2026-11-29 (UI audit folds, on the operator's word "do all 4")
+
+From the UI audit `ui-audit-2026-11-29-001` (epic.md, Decisions 2026-11-29 "UI AUDIT FILED" and DQ-12). Grounded by the orchestrator at `2951b25a`. **This section binds over the body where they differ.** The plan stays parked; this records what it carries when it is unparked.
+
+- **D1 + the attention colour as text (UA-084, MAJOR, verified).**
+  - `--color-warning` resolves to `--color-attention` `#b86e00`, which is 3.99:1 on white. That fails AA in the light theme where it colours text.
+  - The 10 text uses (among them `styles/choice-screen.css:147`, `SettingsView.svelte:1942,1957`, `CredentialEntry.svelte:157`, `PlanChanges.svelte:569`, `ProjectExplorerView.svelte:2002` and `ProjectOnboardingView.svelte:1143,1291,1414`) take `--color-attention-text` when the alias goes.
+  - The pair `--color-attention-text` on `--color-bg-surface` and on the attention subtle ground joins the contrast pairs of `tokens.test.ts`.
+  - Done when: `tokens.test.ts` fails on a dot token (`--color-attention`, `--color-warning`) used as `color:` and on the pair below 4.5:1. It fails on a revert (evidence order: `test-first`).
+- **D2 + the scan gaps (UA-093, UA-091; DQ-12).**
+  - The stylelint rule also fails on a named colour, `color-mix()`/`oklch()` with a literal, an old token name, and a dot token used as text.
+  - The stale z-index allowlist entry of `tokens.test.ts` goes.
+  - UA-090 (font weight 700 off the scale, 44 places) joins the rule set only if the run finds it cheap. Otherwise it is named in the landing report as left.
+- **Order:** unchanged (parked behind its own gates). The UI audit plans PLAN-205 (focus ring) and PLAN-206 (onboarding) also touch style blocks. Whichever merges second merges `main`.
 
 ## Hand-Off Command
 

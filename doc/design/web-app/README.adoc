@@ -51,6 +51,10 @@ The operator of the visual redesign decided on 2026-10-25:
 * *axe-core in `pm-web-e2e`.* The automated accessibility audit of the built app runs with axe-core in the end-to-end suite.
 * *stylelint in `pm-web-app`.* The token rules — no raw colour literal and no old token name in a view or a component — are enforced with stylelint in the Maven build.
 
+The operator decided on 2026-11-29:
+
+* [[browser-support]]*Baseline widely available.* The browser-support target of the app is _Baseline widely available_, and the build target of `pm-web-app/vite.config.ts` (`build.target`) is that level. A platform feature that is not yet widely available is used only with a fallback that keeps the app whole without it, or it waits until it is.
+
 Each decision is carried out by the step of the visual redesign that needs it; this section records the decision itself, not the state of its implementation.
 
 [#structure]
@@ -276,7 +280,9 @@ The other two-column views (the sources beside the start's chat) split at `2fr 1
 |One column throughout; the rail is hidden and the bottom bar (What waits, Running work, Decisions, More) carries the destinations, with a visible label each and the rest in the More sheet; the top bar keeps the path and the search trigger; breadcrumbs shorten in the middle; a table becomes a list of rows, each row a labelled pair (the terminal's field list, link:../terminal-client/03-dialogues.adoc#state-frame[Terminal Client, The Frame of a State]); a dialogue takes the whole body; a badge stays visible but never widens its row.
 |===
 
-The layout is usable down to `320px` without horizontal scrolling. A touch target is at least `2.75rem` high on the phone. Focus is never hidden: every interactive element carries the `--focus-ring`, and the focus order follows the reading order.
+The viewport decides the frame: the rail or the bottom bar, and `--control-height`. A part placed in a column, in the side column or in the designer's workspace switches on the width of its host (a container query), never on the viewport, as the column window does (link:navigation.adoc#window[Navigation, The Column Window]).
+
+The layout is usable down to `320px` without horizontal scrolling. A touch target is at least `2.75rem` high on the phone. Focus is never hidden: every interactive element carries the `--focus-ring`, and the focus order follows the reading order. Beside the ring stands a transparent outline, which the system draws where it forces its colours, so the focus stays visible there too; a button-like control shows the ring on keyboard focus (`:focus-visible`).
 
 [#typography]
 === Typography
