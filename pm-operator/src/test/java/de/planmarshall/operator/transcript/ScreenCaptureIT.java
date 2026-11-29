@@ -96,7 +96,8 @@ class ScreenCaptureIT {
      */
     private record Capture(String name, String scenario, List<String> states, List<String> command,
     String keys, int columns, int rows, String locale, Map<String, String> environment,
-    String beforeKeys, String broadcast, int expectedExit, boolean declaresExit) {
+    String beforeKeys, String broadcast, int expectedExit, boolean declaresExit, String timing,
+    String afterBroadcast) {
     }
 
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
@@ -127,7 +128,9 @@ class ScreenCaptureIT {
     private void capture(Capture capture, Path output) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .webPort(0)
-                                 .scenario(capture.scenario()).timing(MockTiming.ORDERED).build())) {
+                                 .scenario(capture.scenario())
+                                 .timing("realistic".equals(capture.timing()) ? MockTiming.REALISTIC : MockTiming.ORDERED)
+                                 .build())) {
             MockMachine.recordLiveRuntime(runtime);
             for (var state : capture.states()) {
                 runtime.goToState(state);
@@ -141,6 +144,13 @@ class ScreenCaptureIT {
                     broadcast(runtime, capture.broadcast());
                     assertTrue(awaitBroadcast(session, drawn, consoleCapture, capture.expectedExit()),
                                         capture.name() + " did not settle after the broadcast within " + READY_TIMEOUT);
+                }
+                if (!capture.afterBroadcast().isEmpty()) {
+                    var drawn = session.rawOutput().length();
+                    DialogueHarness.type(session, capture.afterBroadcast());
+                    assertTrue(awaitRedraw(session, drawn),
+                                        capture.name() + " did not redraw after its post-broadcast keys within "
+                                                            + READY_TIMEOUT);
                 }
                 if (capture.declaresExit() && session.exitCode() == null) {
                     // A line that names its exit expects the process to leave: a quiet prompt is not
@@ -217,8 +227,10 @@ class ScreenCaptureIT {
     }
 
     private static void broadcast(MockRuntime runtime, String body) throws IOException {
-        var response = runtime.client().send(HttpRequest.json("POST", "/mock/broadcast", body));
-        assertEquals(200, response.status(), "POST /mock/broadcast refused: " + body);
+        for (var one : body.split(";;")) {
+            var response = runtime.client().send(HttpRequest.json("POST", "/mock/broadcast", one.strip()));
+            assertEquals(200, response.status(), "POST /mock/broadcast refused: " + one);
+        }
     }
 
     private PtySession start(MockRuntime runtime, Capture capture) throws IOException {
@@ -382,9 +394,10 @@ class ScreenCaptureIT {
 
     private static Capture parse(String line) {
         var fields = line.split("\\|", -1);
-        if (fields.length != 8 && fields.length != 9 && fields.length != 10 && fields.length != 11) {
+        if (fields.length != 8 && fields.length != 9 && fields.length != 10 && fields.length != 11
+                            && fields.length != 12 && fields.length != 13) {
             throw new IllegalArgumentException(
-                                "A capture line names 8 fields and up to 3 optional ones, got " + fields.length + ": " + line);
+                                "A capture line names 8 fields and up to 5 optional ones, got " + fields.length + ": " + line);
         }
         var size = fields[5].strip().split("x");
         if (size.length != 2) {
@@ -416,11 +429,29 @@ class ScreenCaptureIT {
         }
         var beforeKeys = fields.length >= 9 ? keys(fields[8].strip()) : "";
         var broadcast = fields.length >= 10 && !"-".equals(fields[9].strip()) ? fields[9].strip() : "";
-        var expectedExit = fields.length >= 11 ? Integer.parseInt(fields[10].strip()) : 0;
+        var declaresExit = fields.length >= 11 && isInteger(fields[10].strip());
+        var expectedExit = declaresExit ? Integer.parseInt(fields[10].strip()) : 0;
+        var timingIndex = declaresExit ? 11 : 10;
+        var timing = fields.length > timingIndex && !"-".equals(fields[timingIndex].strip())
+                            ? fields[timingIndex].strip() : "ordered";
+        var afterBroadcast = fields.length > timingIndex + 1 ? keys(fields[timingIndex + 1].strip()) : "";
         return new Capture(fields[0].strip(), fields[1].strip(), List.copyOf(states), List.copyOf(command),
                             keys(fields[4].strip()), Integer.parseInt(size[0].strip()),
                             Integer.parseInt(size[1].strip()), fields[6].strip(), Map.copyOf(environment),
-                            beforeKeys, broadcast, expectedExit, fields.length >= 11);
+                            beforeKeys, broadcast, expectedExit, declaresExit, timing, afterBroadcast);
+    }
+
+    private static boolean isInteger(String text) {
+        if (text.isEmpty()) {
+            return false;
+        }
+        for (var index = 0; index < text.length(); index++) {
+            var character = text.charAt(index);
+            if (!Character.isDigit(character) && !(index == 0 && character == '-')) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String keys(String raw) {

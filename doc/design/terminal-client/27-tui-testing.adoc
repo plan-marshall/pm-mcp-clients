@@ -210,6 +210,16 @@ prompt, a badge that changed. The keys before the capture are typed after it (`-
 |The exit code the capture expects, `0` when the field is absent. A capture that names it waits for
 the process to leave and compares the code; a verb that refuses by design names its code (`4` for an
 act verb refused by the gate), so the refusal's output is written instead of failing the set.
+
+|timing (optional)
+|`ordered`, the default, plays the chat's replies at once; `realistic` plays them at a reading pace
+ (`MockTiming.REALISTIC`), so a capture can show a reply while it is being written and press a key
+ during it. The field is read only when the expected exit code is present; `-` is `ordered`.
+
+|keys after the broadcast (optional)
+|Keys typed once the broadcast has settled, before the capture is written, so that the capture shows
+ what they drew — `changes` printing a folded notice (`\n` for Enter, `-` for none). A broadcast body
+ may name several events separated by `;;`, each sent in order.
 |===
 
 Every capture writes its files below `target/screens/{set}/` (or `-Dpm.screens.out`):
