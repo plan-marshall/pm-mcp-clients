@@ -171,7 +171,7 @@ class MessageCatalogueTest {
         var rest = trimmed.substring(commaAt + 1).strip();
         var typeEnd = identifierEnd(rest);
         var type = rest.substring(0, typeEnd);
-        if (type.equals("plural") || type.equals("select") || type.equals("selectordinal")) {
+        if ("plural".equals(type) || "select".equals(type) || "selectordinal".equals(type)) {
             addBranchArguments(rest.substring(typeEnd), names);
         }
     }

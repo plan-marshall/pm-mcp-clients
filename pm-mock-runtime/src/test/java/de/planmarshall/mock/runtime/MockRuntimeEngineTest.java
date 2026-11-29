@@ -26,6 +26,7 @@ import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -1262,7 +1263,7 @@ class MockRuntimeEngineTest {
                 .map(match -> JsonTree.string(match, "kind") + ":" + JsonTree.string(match, "id"))
                 .toList();
 
-        assertEquals(keys.size(), new java.util.HashSet<>(keys).size(),
+        assertEquals(keys.size(), new HashSet<>(keys).size(),
                 "a match key must be unique, or the palette's keyed list throws: " + keys);
         assertTrue(keys.contains("epic:relay-docs-epic"), keys.toString());
     }
