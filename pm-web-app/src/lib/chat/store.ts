@@ -1181,8 +1181,11 @@ export function createChatStore(
         reason: null,
         lines: [],
       };
-      // An edited text supersedes the Not-sent turn, as Edit does: it is removed and a new id is drawn.
-      const keptTurns = notSentTurn
+      // An edited composer text supersedes the Not-sent turn, as Edit does: it is removed and a new id
+      // is drawn. A text the composer never held — a historical turn sent again — leaves it alone.
+      const supersedesFailedTurn =
+        notSentTurn !== undefined && (overrideText === undefined || overrideText === state.draft);
+      const keptTurns = supersedesFailedTurn
         ? state.turns.filter((turn) => turn !== notSentTurn)
         : state.turns;
       patch({ turns: [...keptTurns, optimistic] });

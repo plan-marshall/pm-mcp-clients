@@ -353,6 +353,25 @@ describe('chat store and follow lifecycle', () => {
       expect(get(store).turns.some((turn) => turn.delivery === 'not_sent')).toBe(false);
     });
 
+    it('keeps another Not-sent turn when a historical text is sent again', async () => {
+      const sentPayloads = mockFirstPostFails();
+      const store = createChatStore(planTarget);
+      await store.connect();
+      store.setDraft('Keep this draft safe');
+      await store.send();
+      expect(get(store).turns.filter((turn) => turn.delivery === 'not_sent')).toHaveLength(1);
+
+      await store.send('A historical reply sent again');
+
+      expect(sentPayloads).toHaveLength(2);
+      expect(sentPayloads[1].client_turn_id).not.toBe(sentPayloads[0].client_turn_id);
+      expect(sentPayloads[1].text).toBe('A historical reply sent again');
+      const operatorTurns = get(store).turns.filter((turn) => turn.author === 'operator');
+      expect(operatorTurns).toHaveLength(2);
+      expect(operatorTurns.filter((turn) => turn.delivery === 'not_sent')).toHaveLength(1);
+      expect(get(store).draft).toBe('Keep this draft safe');
+    });
+
     it('keeps one Not-sent turn with its text when Try again on an ended chat fails again', async () => {
       vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
       const calls: string[] = [];
