@@ -1,0 +1,206 @@
+# PLAN-209: The Shell's Rail and Bar
+
+epic: ui-improvements
+workstream: WS-02
+
+> Staged plan spec, one shippable unit of work, for the `runbook` lane. It was staged on 2026-11-30 on the operator's handle-open decision of 2026-11-29 (D-2, the UI audit routing, the operator: "1": "N8 `web-shell-rail-and-bar` (UA-021, after PLAN-205)"). Its source is the UI audit `ui-audit-2026-11-29-001`.
+> - The audit's findings: UA-021 (MAJOR, rail part), and the rail, bottom-bar and More-sheet parts of UA-039, UA-041 and UA-042.
+> - It applies DQ-03 (decided 2026-11-29, written into `interaction-affordances.adoc:68` by #640).
+> - It also takes the shell's Up minors of the Open Defect "PLAN-185 landed" (L3-2..L3-6), which the operator's decision of 2026-11-29 (D-68) sends to N8.
+> - The onboarding input of UA-021 is PLAN-193's and stays out.
+> - Grounded at `origin/main` `0dad9a66`. Line numbers are at `0dad9a66`.
+> This spec is SELF-SUFFICIENT.
+
+## Objective
+
+The frame's rail and bottom bar name, count and link their destinations in ways the design does not allow. The shell's Up comes and goes:
+- **UA-021:** the collapsed rail hides each entry's label with `display: none` (`NavRail.svelte:284-287`). The entry's name is then only the count's `aria-label` on a generic `<span>` (`:160-168`), announced as "3 open, button" instead of "Decisions". DQ-03: the hidden label becomes `.sr-only`, and its tooltip stays (`:152`, `interaction-affordances.adoc:68`).
+- **UA-042:** the rail's and the bar's counts are hand-built brand pills (`NavRail.svelte:361-373`, `BottomBar.svelte:439-451`). The design has `CountBadge` with the attention tone for what waits (`components-tags.adoc:123-133`, `:312`). What waits shows "18", not "! 18".
+- **UA-041:** the bar's label is cut with `text-overflow: ellipsis` (`BottomBar.svelte:431-436`), so German reads "Entscheidun…". The design says each item keeps a visible label (`README.adoc:160`).
+- **UA-039 (shell part):** the rail's entries (`NavRail.svelte:144-157`), the bar's (`BottomBar.svelte:126-133`) and the More sheet's (`:180-186`) navigate, but they are `<button>`s. A middle click and a copied link do not work (`components.adoc:27,145`).
+- **PLAN-185 minors:**
+- L3-2: Up is absent at narrow widths during every first read (`PlanView.svelte:1906`, `EpicView.svelte:704`: `!isLoading`).
+- L3-3: the deletion fall-back's project falls back to a stale selection or lens on a cache mismatch (`runtime.ts:1436-1446`).
+- L3-4: there is no Up at ≥ 768 px on a deep link with no project (`PlanView.svelte:1898`, `EpicView.svelte:700`: the column renders only with a project).
+- L3-5: an in-place switch from A to B keeps A's epic in the column's Up (`WorkListColumn.svelte:90-106` reads `currentProcessTree` unchecked; `PlanView.svelte:1902`).
+- L3-6: the deletion notice can name the previous object (`runtime.ts:1384-1401`).
+
+## Deliverables
+
+1. **The rail's and the bar's names, counts and labels (UA-021 rail part, UA-042 rail and bar, UA-041)**
+ - What:
+ - **The collapsed label:** `.nav-rail--collapsed .nav-rail__item-label` becomes visually hidden (the global `.sr-only` pattern), not `display: none` (`NavRail.svelte:284-287`). Each entry's accessible name begins with its destination. The tooltip `title={collapsed ? label : undefined}` (`:152`) stays, per DQ-03.
+ - **The counts:**
+   - The counts of the rail (`:160-168`), the bar (`BottomBar.svelte:136-144`) and More (`:160-167`) become `CountBadge`: `attention` for what waits, neutral for the rest, with `label` from today's `countLabel` keys.
+   - The hand-built pill rules go (`NavRail.svelte:361-373`, `BottomBar.svelte:439-451`).
+   - The collapsed rail keeps its badge at the icon's corner (`NavRail.svelte:375-…`).
+ - **The bar's label:** it wraps to at most two lines, with `hyphens: auto` (`<html lang>` follows the locale, `i18n/index.ts:54`). It is never cut: the `ellipsis` and the `nowrap` go (`BottomBar.svelte:431-436`). The item keeps its 44 px minimum.
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-frontend:css, pm-dev-frontend:jest-testing
+ - Done when:
+ - `NavRail.test.ts`:
+   - in the collapsed rail, each destination is found by a name that starts with its label (for example `/^Decisions/`);
+   - with a count, the count's words follow the label;
+   - the label's collapsed rule is not `display: none` (read with `ruleOf`).
+   - It fails on a revert (evidence order: `test-first`).
+ - `NavRail.test.ts` and `BottomBar.test.ts`:
+   - the What waits count renders a `CountBadge` with the attention tone and the text `! 18` (the `overview.needs.count` form);
+   - the other counts are neutral `CountBadge`s.
+   - It fails on a revert (evidence order: `test-first`).
+ - `BottomBar.test.ts`: `.bottom-bar__label` sets no `text-overflow: ellipsis` and no `white-space: nowrap` (read with `ruleOf`). It fails on a revert (evidence order: `test-first`).
+2. **Destinations are links (UA-039, the rail, the bar and the More sheet)**
+ - What:
+ - **Each entry is an `<a href>` with `aria-current`:** the rail (`NavRail.svelte:144-157`), the bottom bar (`BottomBar.svelte:126-133`) and the More sheet (`:180-186`). The `href`s:
+   - What waits: `/?lens=waits` (`navigation.adoc:216`);
+   - Running work: `/overview`. A load without the app's mark fills it from the remembered place (`navigation.adoc:217-218`);
+   - every other destination: its own route's path through `formatAddress` or `pathForRoute` (`routes.ts:437`, `:674`).
+ - **Clicks:** an unmodified primary click keeps today's handler (`openAttention`, `openRunningWork`, `navigateTo`) with `preventDefault`, as `UpLink.svelte:24-28` does. A modified click is left to the browser.
+ - **What stays a button:** *More* opens a sheet and stays a `<button>` (`BottomBar.svelte:148-…`). The theme and language controls stay as they are. The brand stays as it is (its start-page address depends on onboarding, `runtime.ts:610-…`).
+ - **The selectors:** the `data-testid`s stay. Every e2e that selects these entries as buttons follows them.
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+ - Done when:
+ - `NavRail.test.ts` and `BottomBar.test.ts`:
+   - each destination is a link with its `href` (`/?lens=waits`, `/overview`, `/decisions`, …);
+   - a plain click pushes the same address as today;
+   - a ctrl-click is not prevented;
+   - *More* is still a button with `aria-expanded`.
+   - It fails on a revert (evidence order: `test-first`).
+3. **Up stands at every width and names the shown object's parent (PLAN-185 L3-2..L3-6)**
+ - What:
+ - **First read (L3-2):** at narrow widths, Up shows during the first read whenever the chain knows the parent: the address's project, or a cached tree or epic of the *same* object. The `!isLoading` gate goes (`PlanView.svelte:1906`, `EpicView.svelte:704`).
+ - **Stale project (L3-3):** `projectOfShownObject` (`runtime.ts:1436-1446`) takes the project only from a cached resource that names the shown object. Otherwise it takes none (the unscoped ended work), never `selectedProjectId` or `lensProject`.
+ - **No project (L3-4):** where no work-list column renders (no project, `PlanView.svelte:1898`, `EpicView.svelte:700`), the view shows its own Up at every width.
+ - **Plan switch (L3-5):** `WorkListColumn`'s Up (`:90-106`, `:219`) and `PlanView`'s `parentEpicId` (`:1902`) read a tree only where `plan_id` is the shown plan, and an epic resource only where `epic_id` is the shown epic. During a switch from A to B, the column never names A's epic.
+ - **The notice (L3-6):** `shownObjectOf` (`runtime.ts:1384-1401`) names the object from the cache only where the cache's id is the address's id. Otherwise it uses the id.
+ - L3-7 ("(by X, )") stays with the cleanup-contract alignment (Q-29).
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+ - Done when:
+ - `PlanView.test.ts` and `EpicView.test.ts`:
+   - at narrow widths, during a pending first read with the project known, `plan-view-up` and `epic-view-up` stand;
+   - at a wide width with no project and a failed read, the view's own Up stands.
+   - It fails on a revert (evidence order: `test-first`).
+ - `WorkListColumn.test.ts`: with `currentProcessTree` of plan A and `currentPlanId` B, the column's Up does not name A's epic. It fails on a revert (evidence order: `test-first`).
+ - `runtime.test.ts`:
+   - the deletion of plan A, while the cache holds plan B and `selectedProjectId` is P, goes to the ended work without P;
+   - the notice for plan A, while the cache holds B, names A's id, not B's title.
+   - It fails on a revert (evidence order: `test-first`).
+4. **The browser check**
+ - What: Playwright MCP, scenario `running-work`. The checks:
+ - **At 1440 × 900, rail expanded and collapsed:** the accessibility snapshot names each collapsed entry by its destination (Decisions, not "3 open"), and its tooltip shows the label. The counts render as `CountBadge`s (What waits `! N`).
+ - **Links:** a middle click on Decisions opens `/decisions` in a new tab. A plain click on Running work opens the remembered place.
+ - **At 390 × 844 in `de`:** every bar label is whole (no `…`), at most two lines. `browser_evaluate` shows `scrollWidth <= clientWidth` on each label. Also checked at 320 × 640.
+ - **Up:** a plan's Up at 390 during the first read, with the network throttled through a slow mock read if the mock offers one, else by a reload screenshot taken at once. A deep link to an unknown plan at 1440 with no project selected shows Up.
+ - Dark and light, `de` and `en`.
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-frontend:javascript
+ - Done when: browser check with the observations above, in `de` and `en`, dark and light, at 1440 × 900, 390 × 844 and 320 × 640, with the snapshots and screenshots named below (evidence order: `mutation-after`).
+
+## Standing Constraints
+
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module (`*.svelte.ts`, a store, a rune-based module), load the skill `svelte-core-bestpractices` and apply it as a standard beside `pm-dev-frontend`. It is a global skill without a bundle (`~/.agents/skills/svelte-core-bestpractices`, linked from `~/.claude/skills/`), so it is deliberately NOT on the `Skills:` lines: the lane probes those as `bundle:skill` in its own install and would stop with `named_skill_not_found`. A harness that cannot load it is a blocker reported to the operator, never a silent skip. Where it and this repository disagree, the repository wins (`CLAUDE.md` Web Standards, the design of `doc/design/`, no new dependency). The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`~/.agents/skills/modern-web-guidance`, installed with `npx skills add GoogleChrome/modern-web-guidance -g` at the vetted commit `2b4aa13`; `pm-web-app/doc/developer/modern-web-guidance.adoc`). For the same reason, it is not on the `Skills:` lines.
+- Use only its `search` and `retrieve`, and run every call with the telemetry off: `DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<query>" …`.
+- Never run `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, and never commit a `.mwgrc`.
+- A guide is a pattern for plain HTML: adapt it to Svelte, never paste it. It never adds a dependency or overrules `CLAUDE.md`, the design of `doc/design/` or the web app's objective checks.
+- Name the guides applied in the landing report, with the id and one line each.
+- A harness that cannot load the skill or run its search is a blocker reported to the operator, never a silent skip.
+- **Build and test through Maven only** (`CLAUDE.md`). At the head:
+- `./mvnw -pl pm-web-app verify`;
+- `PM_MOCK_WEB_PORT=22090 PM_WEB_PORT=22091 ./mvnw -pl pm-web-e2e verify -Pe2e -am`;
+- the full `./mvnw verify`;
+- `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
+- Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
+- If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
+- **Ports of this plan:** mock web port `22090`, app port `22091` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
+- **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
+1. Start the mock (`./pm-mock-runtime/start.sh --scenario <scenario> --web-port 22090`), then the app (`PM_MOCK_WEB_PORT=22090 ./pm-web-app/start.sh -p 22091`).
+2. Pair afresh each session (`POST http://127.0.0.1:22090/mock/pairing`, then `<app>/pair#code=<CODE>`).
+3. Take snapshots before and after, plus one screenshot per target, named `{plan}-{target}-{before|after}`, under `.plan/temp/playwright-mcp/`.
+4. Stop the app and the mock afterwards.
+
+Without the MCP server, the browser Done-when is NOT met: a blocker, never replaced by a unit test.
+- **No new dependency or plugin.** Web standards of `CLAUDE.md`: no timer wait in a test; text only through text-treating sinks; no `{@html}`. Pre-1.0: no compatibility shim. No new token or catalogue key: the counts reuse `countLabel`'s keys, and `CountBadge` stays as it is.
+- **Tests never read documentation** (ADR 002): no test reads a `.adoc` file. Reading a component's own style source, as the existing guards do, is allowed.
+- **Keep the change minimal:**
+- Change the files of the Expected Surface.
+- These stay untouched:
+  - the theme radios' and the rail's focus rules (PLAN-205's);
+  - the onboarding chat input (PLAN-193's);
+  - the cleanup sentence's shape (Q-29);
+  - the brand control.
+- **ZERO Sonar findings** on the new code of the pull request (SonarCloud `plan-marshall_pm-mcp-clients`), read at the head after the push:
+- State `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`).
+- No `NOSONAR`.
+- **The merge rule** (`CLAUDE.md`, Git Workflow): the plan merges its own pull request once the gates hold:
+- every review thread replied to and resolved;
+- one CodeRabbit review on some head;
+- build and Sonar green.
+- Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- If CodeRabbit refuses on quota, wait out the window and trigger it once more. Ask the operator only if it still refuses.
+- **Commit each red test before its fix**, review fixes included, so the test-first order shows in the history and not only in a local log.
+- **Other plans:** whichever merges second merges `main` and keeps both changes. Never touch another plan's branch.
+- **The landing message** states every claim with line numbers re-read at the merged tree.
+
+## Claim Labels
+
+- OBSERVED: the collapsed rail hides the label with `display: none`, while the entry's tooltip is the label — read at `pm-web-app/src/lib/shell/NavRail.svelte:152,159,284-287`
+- OBSERVED: the counts are hand-built pills, named by an `aria-label` on a generic span — read at `NavRail.svelte:160-168,361-373`, `pm-web-app/src/lib/shell/BottomBar.svelte:136-144,160-167,439-451`
+- OBSERVED: `CountBadge` has `count`, `attention` and `label`, and renders `! N` for attention — read at `pm-web-app/src/lib/components/CountBadge.svelte:1-28`; the design at `doc/design/web-app/components-tags.adoc:123-133,312`
+- OBSERVED: the bar's label is cut — read at `BottomBar.svelte:431-436`; the design at `doc/design/web-app/README.adoc:160`
+- OBSERVED: `<html lang>` follows the locale — read at `pm-web-app/src/lib/i18n/index.ts:54`
+- OBSERVED: rail, bar and sheet entries are buttons that navigate — read at `NavRail.svelte:144-157`, `BottomBar.svelte:126-133,180-186`; the design at `doc/design/web-app/components.adoc:27,145`, `navigation.adoc:216-218`
+- OBSERVED: DQ-03's sentence is in the design — read at `doc/design/web-app/interaction-affordances.adoc:68`
+- OBSERVED: the narrow Up waits for the first read — read at `pm-web-app/src/lib/views/PlanView.svelte:1906`, `pm-web-app/src/lib/views/EpicView.svelte:704`
+- OBSERVED: the work-list column renders only with a project, and the views' Up is narrow-only — read at `PlanView.svelte:1898-1908`, `EpicView.svelte:700-707`
+- OBSERVED: the column's Up reads the cached tree and epic without an id check; `parentEpicId` drops to `null` during a switch — read at `pm-web-app/src/lib/components/WorkListColumn.svelte:90-106,219`, `PlanView.svelte:1902`
+- OBSERVED: the fall-back's project and the notice's name come from an unchecked cache — read at `pm-web-app/src/lib/stores/runtime.ts:1384-1401,1436-1446`
+- HYPOTHESIS: `formatAddress({ route: 'inbox', lens: 'waits' })` is `/?lens=waits` and every rail destination has a path — confirm in `routes.ts` at the start; a destination without one keeps its button and is named in the PR
+- HYPOTHESIS: `mobile.spec.js`, `chrome.spec.js`, `work-list.spec.js` and `column-window.spec.js` select rail or bar entries by role `button` — confirm with a search; each one found is updated
+- HYPOTHESIS: two lines suffice for every de label at 320 px — confirm in the browser; if not, stop and ask for a short catalogue form
+
+## Expected Surface
+
+- OBSERVED: `pm-web-app/src/lib/shell/NavRail.svelte` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/shell/NavRail.test.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/shell/BottomBar.svelte` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/shell/BottomBar.test.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.test.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.svelte` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.test.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/stores/runtime.ts` — present at `0dad9a66`
+- OBSERVED: `pm-web-app/src/lib/stores/runtime.test.ts` — present at `0dad9a66`
+- HYPOTHESIS: `pm-web-e2e/tests/mobile.spec.js`, `chrome.spec.js`, `work-list.spec.js` and `column-window.spec.js` — present at `0dad9a66`; changed only where they select an entry as a button
+
+## Dependencies and Sequencing
+
+- **Depends on:** PLAN-205 (launched), which changes the focus rules of `BottomBar.svelte` and `NavRail.svelte` that this plan's markup sits under.
+- **Overlaps:**
+- **PLAN-85 (staged, waits): 5**, `BottomBar.svelte`, `BottomBar.test.ts`, `NavRail.svelte`, `runtime.ts` and `runtime.test.ts`. **This blocks: the two never run at the same time.**
+- PLAN-208 (staged with this one): 4, `PlanView.svelte`, `PlanView.test.ts`, `runtime.ts` and `runtime.test.ts`. Run after PLAN-208.
+- PLAN-179 (running, #644): 4, `PlanView.svelte`, `PlanView.test.ts`, `EpicView.svelte` and `EpicView.test.ts`.
+- PLAN-204 (staged): 4, `EpicView.svelte`, `EpicView.test.ts`, `runtime.ts` and `runtime.test.ts`.
+- PLAN-203 (launched): 3, `runtime.ts`, `runtime.test.ts` and `PlanView.svelte`.
+- PLAN-205: 2, `BottomBar.svelte` and `NavRail.svelte`.
+- PLAN-192 (staged): 2, `PlanView.svelte` and `EpicView.svelte`.
+- **Pre-existing on `main`:** `chrome.spec.js:31` is red (owner PLAN-179 D4). A red there that this plan did not cause is recorded, not fixed.
+
+## Dropped at Grounding
+
+None. Every item was re-read on `0dad9a66` and is present.
+
+## Hand-Off Command
+
+Lane: `runbook` (run with opencode).
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements/plans/PLAN-209-web-shell-rail-and-bar.md
+```
+
+## Write-Boundary
+
+The session touches only its own repository source and tests. It creates NO file under `.plan/orchestrator/` other than its own `inbox/{sender}-{seq}` message; the orchestrator owns every other ledger write.
