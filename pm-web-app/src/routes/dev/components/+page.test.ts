@@ -29,13 +29,27 @@ describe('/dev/components page fixture', () => {
     currentLocale.set('en');
     messagesStore.set(loadMessages('en'));
   });
+  /**
+   * The RowMenu trigger is an IconButton, named by its `aria-label`, so the fixture buttons are found
+   * by that attribute. A role or label-text query over the whole page computes the accessible name of
+   * every element of every fixture and outlasts the global test timeout under parallel load.
+   *
+   * @param name the pattern the accessible name matches
+   * @returns the buttons of the page whose `aria-label` matches
+   */
+  function buttonsNamed(name: RegExp): HTMLButtonElement[] {
+    return Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>('button[aria-label]'),
+    ).filter((button) => name.test(button.getAttribute('aria-label') ?? ''));
+  }
+
   it('assigns unique accessible names to RowMenu fixture instances across themes (D2)', () => {
     render(DevComponentsPage);
 
-    const moreMenuButtons = screen.getAllByRole('button', { name: /Row menu \(More/i });
+    const moreMenuButtons = buttonsNamed(/Row menu \(More/i);
     expect(moreMenuButtons).toHaveLength(2);
 
-    const markReadButtons = screen.getAllByRole('button', { name: /Row menu \(Mark read/i });
+    const markReadButtons = buttonsNamed(/Row menu \(Mark read/i);
     expect(markReadButtons).toHaveLength(2);
 
     const labels = [...moreMenuButtons, ...markReadButtons].map(
@@ -50,7 +64,7 @@ describe('/dev/components page fixture', () => {
     expect(labels.some((label) => label.endsWith(', light)') || label.endsWith(', dark)'))).toBe(
       false,
     );
-  }, 60_000);
+  });
 
   it('names both themes in German on the page itself (D3b)', () => {
     currentLocale.set('de');
@@ -58,16 +72,17 @@ describe('/dev/components page fixture', () => {
 
     render(DevComponentsPage);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Helles Theme' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Dunkles Theme' })).toBeInTheDocument();
+    // The theme titles are the h2 of each theme block; a text query reads only the h2 elements.
+    expect(screen.getByText('Helles Theme', { selector: 'h2' })).toBeInTheDocument();
+    expect(screen.getByText('Dunkles Theme', { selector: 'h2' })).toBeInTheDocument();
 
     // The fixture labels carry the page's own theme words, not the raw keys and not the English.
-    const labels = screen
-      .getAllByRole('button', { name: /Zeilenmenü/i })
-      .map((button) => button.getAttribute('aria-label') ?? '');
+    const labels = buttonsNamed(/Zeilenmenü/i).map(
+      (button) => button.getAttribute('aria-label') ?? '',
+    );
     expect(labels.filter((label) => label.endsWith(', Helles Theme)'))).toHaveLength(2);
     expect(labels.filter((label) => label.endsWith(', Dunkles Theme)'))).toHaveLength(2);
-  }, 60_000);
+  });
 
   it.each([
     ['en', 'Brand', 'replan is reading the whole plan…'],
