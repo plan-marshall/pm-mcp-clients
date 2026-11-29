@@ -8103,19 +8103,30 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
         }
         // An epic the control fixture serves by its own resource is known to the runtime although the
-        // collection does not list it: the palette opens it like any other, under its id. A control epic
-        // the operator cancelled is ended, and the search says so.
+        // collection does not list it: the palette opens it like any other, under its id.
+        collectControlEpics(text, seen, matches);
+    }
+
+    /**
+     * Adds the control-fixture epics the collection does not list, each under its id and its own state.
+     *
+     * @param text    the search text
+     * @param seen    the ids the collection already answered
+     * @param matches the matches collected so far
+     */
+    private void collectControlEpics(String text, Set<String> seen, List<FindMatch> matches) {
         synchronized (controlLock) {
             for (var entry : controlEpics.entrySet()) {
                 var id = entry.getKey();
-                if (!seen.contains(id) && matchesText(text, id, null, null)) {
-                    seen.add(id);
-                    var state = controlEpicStates.getOrDefault(id, entry.getValue().state());
-                    var ended = "ended".equals(state);
-                    matches.add(new FindMatch(FindKind.EPIC, id, id,
-                            location(entry.getValue().projectId(), null), location(id, id), null, ended,
-                            ended ? state : null));
+                if (seen.contains(id) || !matchesText(text, id, null, null)) {
+                    continue;
                 }
+                seen.add(id);
+                var state = controlEpicStates.getOrDefault(id, entry.getValue().state());
+                var ended = STATE_ENDED.equals(state);
+                matches.add(new FindMatch(FindKind.EPIC, id, id,
+                        location(entry.getValue().projectId(), null), location(id, id), null, ended,
+                        ended ? state : null));
             }
         }
     }
