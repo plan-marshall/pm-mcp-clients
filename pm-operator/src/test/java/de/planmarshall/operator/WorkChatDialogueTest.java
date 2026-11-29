@@ -2075,6 +2075,71 @@ class WorkChatDialogueTest {
             assertTrue(out.toString().contains("fix-relay"), out.toString());
         }
 
+        @Test
+        @DisplayName("a streamed reply's references get their status line from the completion")
+        void streamedReplyGetsItsStatusLine() throws Exception {
+            var subject = "fix-relay";
+            var turnPosted = new CountDownLatch(1);
+            var done = new CountDownLatch(1);
+            var chat = "{\"id\":\"C-1\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + subject
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"},"
+                                + "\"turns\":[]}";
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.equals("/api/v1/plans/" + subject + "/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.started", eventData("chat.turn.started", subject, Map.of(
+                                            "chat_id", "C-1", "turn_id", "T-2", "kind", "message", "author", "replan",
+                                            "format", "plain", "untrusted", false, "model", "sonnet",
+                                            "context", Map.of("knows", List.of(), "as_of", "2026-10-16T10:00:00Z"))));
+                        stream.send("chat.turn.delta", eventData("chat.turn.delta", subject,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "text", "Answer\n")));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", subject, Map.of(
+                                            "chat_id", "C-1", "turn_id", "T-2", "kind", "message", "status", "complete",
+                                            "untrusted", false, "text", "Answer",
+                                            "refs", List.of(Map.of("kind", "decision", "id", "Q-007")),
+                                            "lines", List.of())));
+                        done.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    turnPosted.countDown();
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chat);
+                } else if (path.equals("/api/v1/decisions/Q-007")) {
+                    response.json(200, ENVELOPE);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            var exitRef = new AtomicInteger(-1);
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        exitRef.set(WorkChatDialogue.run(fixed, writer, "plan", subject, false, false));
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    } finally {
+                        done.countDown();
+                    }
+                });
+                term.type("hi\n\n");
+                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                awaitScreenContains(term, "Answer");
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+            }
+            assertEquals(0, exitRef.get(), out.toString());
+            assertTrue(out.toString().contains("\u25c6 Q-007"), out.toString());
+        }
+
         private static int occurrences(String text, String needle) {
             var count = 0;
             var index = text.indexOf(needle);
@@ -2083,6 +2148,35 @@ class WorkChatDialogueTest {
                 index = text.indexOf(needle, index + needle.length());
             }
             return count;
+        }
+
+        private static String eventData(String eventName, String subjectId, Map<String, Object> payload) {
+            var map = new LinkedHashMap<String, Object>();
+            map.put("event", eventName);
+            map.put("at", "2026-10-16T10:00:20Z");
+            map.put("scope", Map.of("kind", "plan", "id", subjectId));
+            map.putAll(payload);
+            return JsonTree.write(map);
+        }
+
+        private static String screenText(VirtualScreenTerminal term) {
+            return String.join("\n", term.screen().lines());
+        }
+
+        private static void awaitScreenContains(VirtualScreenTerminal term, String... expected)
+                            throws InterruptedException {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                var screen = screenText(term);
+                if (Arrays.stream(expected).allMatch(screen::contains)) {
+                    return;
+                }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+            }
+            assertTrue(Arrays.stream(expected).allMatch(screenText(term)::contains), screenText(term));
         }
 
         @Test

@@ -129,7 +129,7 @@ class ScreenCaptureIT {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .webPort(0)
                                  .scenario(capture.scenario())
-                                 .timing("realistic".equals(capture.timing()) ? MockTiming.REALISTIC : MockTiming.ORDERED)
+                                 .timing(timingOf(capture.timing()))
                                  .build())) {
             MockMachine.recordLiveRuntime(runtime);
             for (var state : capture.states()) {
@@ -439,6 +439,18 @@ class ScreenCaptureIT {
                             keys(fields[4].strip()), Integer.parseInt(size[0].strip()),
                             Integer.parseInt(size[1].strip()), fields[6].strip(), Map.copyOf(environment),
                             beforeKeys, broadcast, expectedExit, declaresExit, timing, afterBroadcast);
+    }
+
+    /**
+     * @param timing the capture's timing field
+     * @return the mock's timing for it; {@code -} or blank is {@code ordered}, and a name the
+     *         catalogue does not hold is refused rather than silently replaced
+     */
+    private static MockTiming timingOf(String timing) {
+        if (timing.isBlank() || "-".equals(timing)) {
+            return MockTiming.ORDERED;
+        }
+        return MockTiming.fromWire(timing);
     }
 
     private static boolean isInteger(String text) {

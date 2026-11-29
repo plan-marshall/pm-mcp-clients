@@ -273,7 +273,7 @@ final class WorkChatDialogue {
     }
 
     private record TurnSubmission(@Nullable ChatResource updatedChat, List<String> heldLines,
-    @Nullable ChatEndedEvent ended) {
+    @Nullable ChatEndedEvent ended, List<TurnRef> completedRefs) {
     }
 
     private int execute() throws IOException {
@@ -340,6 +340,7 @@ final class WorkChatDialogue {
             return chat;
         }
         loop.heldLines.addAll(submission.heldLines());
+        showStatusLines(submission.completedRefs(), loop);
         ChatResource updated = chat;
         var submissionChat = submission.updatedChat();
         if (submissionChat != null) {
@@ -361,6 +362,11 @@ final class WorkChatDialogue {
             try {
                 if (follower.isActive()) {
                     follower.drainQueuedEvents();
+                    var endedMeanwhile = follower.takePendingEnded();
+                    if (endedMeanwhile != null) {
+                        // The chat ended while the message was typed: show the cause, post nothing.
+                        return new TurnSubmission(currentChat, List.of(), endedMeanwhile, List.of());
+                    }
                     var accepted = client.postTurn(kind, subjectId, message, clientTurnId);
                     printedTurnIds.add(accepted.turnId());
                     var outcome = follower.followReply(prompt.reader(), currentChat.id(), accepted.turnId(),
@@ -371,10 +377,11 @@ final class WorkChatDialogue {
                     var refreshed = outcome.completedViaStream() || outcome.endedEvent() != null
                                         ? client.readChatQuietly(kind, subjectId, currentChat)
                                         : client.awaitReply(kind, subjectId, accepted.turnId(), currentChat);
-                    return new TurnSubmission(refreshed, outcome.heldLines(), outcome.endedEvent());
+                    return new TurnSubmission(refreshed, outcome.heldLines(), outcome.endedEvent(),
+                                        outcome.completedRefs());
                 }
                 var updated = client.chatTurn(kind, subjectId, message, clientTurnId, currentChat);
-                return new TurnSubmission(updated, List.of(), null);
+                return new TurnSubmission(updated, List.of(), null, List.of());
             } catch (IOException failure) {
                 prompt.raw(OperatorRefusedException.screenText(failure, prompt.locale()));
                 var retryTitle = MessageCatalogue.format(prompt.locale(), "common.action.retry", Map.of()) + "?";
@@ -465,9 +472,12 @@ final class WorkChatDialogue {
                 return true;
             }
             case OPEN, OPEN_ID -> {
-                openTarget(reserved == ReservedLine.OPEN ? null
+                var opened = openTarget(reserved == ReservedLine.OPEN ? null
                                     : line.substring(openKey().length()).trim(), loop);
-                throw new StartPrompt.StartLeftException();
+                if (opened) {
+                    throw new StartPrompt.StartLeftException();
+                }
+                return true;
             }
         }
         return true;
@@ -1200,13 +1210,14 @@ final class WorkChatDialogue {
         }
     }
 
-    private void openTarget(@Nullable String id, ChatLoopState loop) {
+    private boolean openTarget(@Nullable String id, ChatLoopState loop) {
         var target = id != null ? loop.statusTargets.get(id) : loop.lastStatusTarget;
         if (target == null) {
             prompt.line("operator.actions.chat.nothing_to_open", Map.of());
-            return;
+            return false;
         }
         openRequest = target;
+        return true;
     }
 
     /**
@@ -1214,10 +1225,18 @@ final class WorkChatDialogue {
      * shows the target with its state and offers only the way to it, never its own acts.
      */
     private void showStatusLines(ChatTurn turn, ChatLoopState loop) {
-        for (var ref : turn.refs()) {
+        showStatusLines(turn.refs(), loop);
+    }
+
+    /**
+     * Prints the status line of every target a set of references names: the references of a turn read
+     * back, and those a streamed reply carried in its completion, which the read-back may not hold.
+     */
+    private void showStatusLines(List<TurnRef> refs, ChatLoopState loop) {
+        for (var ref : refs) {
             switch (ref.kind()) {
-                case DECISION -> showDecisionStatus(ref.id(), loop);
-                case HOLD -> showHoldStatus(ref.id(), loop);
+                case DECISION -> showDecisionStatus(Objects.requireNonNull(ref.id()), loop);
+                case HOLD -> showHoldStatus(Objects.requireNonNull(ref.id()), loop);
                 case ACT -> showActStatus(ref, loop);
                 default -> {
                     // tasks, files and plans carry no status line of their own
@@ -1284,7 +1303,8 @@ final class WorkChatDialogue {
     private String actTitle(String act) {
         var key = "operator.actions.chat.act." + act;
         var text = MessageCatalogue.format(prompt.locale(), key, Map.of());
-        return text.startsWith("operator.actions.") ? act : text;
+        // An unknown act is a runtime string: it reaches the terminal only stripped, like every other.
+        return OutputSafety.stripControlSequences(text.startsWith("operator.actions.") ? act : text);
     }
 
     /**
@@ -1332,9 +1352,13 @@ final class WorkChatDialogue {
                 if (loop.partialTurnIds.add(turn.turnId())) {
                     showTurn(turn);
                 }
-            } else if (loop.printedTurnIds.add(turn.turnId())) {
-                loop.partialTurnIds.remove(turn.turnId());
-                showTurn(turn);
+            } else {
+                if (loop.printedTurnIds.add(turn.turnId())) {
+                    loop.partialTurnIds.remove(turn.turnId());
+                    showTurn(turn);
+                }
+                // The status line is not part of the text: a streamed reply adds its own id to the
+                // printed turns, and its references still need their line.
                 renderStatusOnce(turn, loop);
             }
         }

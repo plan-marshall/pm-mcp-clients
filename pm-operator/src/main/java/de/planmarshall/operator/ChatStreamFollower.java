@@ -41,6 +41,7 @@ import de.planmarshall.api.chat.ChatTurnStartedEvent;
 import de.planmarshall.api.chat.MessageText;
 import de.planmarshall.api.chat.NarrativeLine;
 import de.planmarshall.api.chat.TurnKind;
+import de.planmarshall.api.chat.TurnRef;
 import de.planmarshall.api.chat.TurnStatus;
 import de.planmarshall.api.event.EventEnvelope;
 import de.planmarshall.api.http.HttpExchange;
@@ -86,7 +87,8 @@ final class ChatStreamFollower implements AutoCloseable {
     boolean completedViaStream,
     List<String> heldLines,
     boolean leftDialogue,
-    @Nullable ChatEndedEvent endedEvent
+    @Nullable ChatEndedEvent endedEvent,
+    List<TurnRef> completedRefs
     ) {
     }
 
@@ -214,6 +216,17 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
+     * Takes the chat's end that arrived while no reply was followed, clearing it.
+     *
+     * @return the end, or {@code null}
+     */
+    synchronized @Nullable ChatEndedEvent takePendingEnded() {
+        var ended = idleEnded;
+        idleEnded = null;
+        return ended;
+    }
+
+    /**
      * Takes what the stream carried while no reply was followed: the notices to print between two
      * prompts, and a chat that ended meanwhile. Events of a reply that is not followed belong to
      * nobody and are dropped.
@@ -301,7 +314,8 @@ final class ChatStreamFollower implements AutoCloseable {
             throw new StartPrompt.InterruptException();
         }
         return new Outcome(session.state.completed, session.heldLinesSnapshot(),
-                            session.leftDuringReply.get(), session.state.endedEvent);
+                            session.leftDuringReply.get(), session.state.endedEvent,
+                            session.state.completedRefs);
     }
 
     private void drainReplyEvents(FollowSession session) {
@@ -678,6 +692,7 @@ final class ChatStreamFollower implements AutoCloseable {
         private boolean firstLinePrinted;
         private boolean completed;
         private @Nullable ChatEndedEvent endedEvent;
+        private List<TurnRef> completedRefs = List.of();
 
         private ReplyRenderState(LineReader reader, String fallbackRole, Set<String> printedTurnIds) {
             this.reader = reader;
@@ -724,6 +739,7 @@ final class ChatStreamFollower implements AutoCloseable {
 
         private void completeReply(ChatTurnCompletedEvent event, String activeLocale) {
             printedTurnIds.add(event.turnId());
+            completedRefs = event.refs();
             this.untrusted = this.untrusted || event.untrusted();
             boolean isUntrusted = this.untrusted;
             if (!sawDelta && !event.text().isBlank()) {
