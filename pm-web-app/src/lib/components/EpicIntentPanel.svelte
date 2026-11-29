@@ -55,7 +55,7 @@
   onMount(() => {
     void load();
     unsubscribe = apiClient.subscribeEvents((event, data) => {
-      if (refreshesEpicIntentView(event, data, epicId, planIds())) {
+      if (refreshesEpicIntentView(event, data, epicId, record === null ? null : planIds())) {
         void load(false);
       }
     });

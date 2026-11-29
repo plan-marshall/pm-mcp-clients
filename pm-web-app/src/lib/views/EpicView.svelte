@@ -737,7 +737,7 @@
       />
     </div>
   {:else if epic}
-    <ObjectPage compact={listColumn}>
+    <ObjectPage compact={listColumn} notice={resourceErrorCode !== null}>
       <span slot="kind"><KindMark kind="epic" /></span>
       <span slot="title" data-testid="epic-title">{epic.title}</span>
       <span slot="id">{epic.epic_id}</span>
@@ -1474,6 +1474,11 @@
 
   .plan-title {
     font-size: var(--text-sm);
+    /* The plan-opening `Button` is `nowrap` for its own labels; a plan title may be long, so the
+       title itself wraps and breaks rather than overflowing the workstream at phone width. */
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
 
   @media (max-width: 480px) {

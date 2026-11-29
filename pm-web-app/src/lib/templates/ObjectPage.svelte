@@ -18,6 +18,12 @@
   export let compact = false;
   /** Whether the page stands inside the engine's object column: no cap and no page inset. */
   export let inColumn = false;
+  /**
+   * Whether the `notice` slot carries a notice. A slot is always present once the view supplies it, so
+   * the view says whether it has something to say; without this the template would draw an empty
+   * wrapper, and its gap, below a page that has nothing to report.
+   */
+  export let notice = false;
 </script>
 
 <div
@@ -43,7 +49,7 @@
       </div>
     </header>
 
-    {#if $$slots.notice}
+    {#if notice && $$slots.notice}
       <div class="object-page__notice" data-testid="object-page-notice">
         <slot name="notice" />
       </div>
@@ -76,7 +82,7 @@
       </div>
     {/if}
 
-    {#if $$slots.notice}
+    {#if notice && $$slots.notice}
       <div class="object-page__notice" data-testid="object-page-notice">
         <slot name="notice" />
       </div>

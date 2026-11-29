@@ -49,24 +49,25 @@ function namedId(data: unknown, member: 'plan_id' | 'epic_id'): string | null {
  * @param event the event name the stream delivered
  * @param data the payload the stream delivered beside it
  * @param epicId the epic whose panel asks
- * @param planIds the plans the epic's own record carries
+ * @param planIds the plans the epic's own record carries, or `null` while that record has not answered
  * @returns `true` when a panel of the epic's intent must read its record again
  */
 export function refreshesEpicIntentView(
   event: string,
   data?: unknown,
   epicId = '',
-  planIds: readonly string[] = [],
+  planIds: readonly string[] | null = null,
 ): boolean {
   // The epic's row change names the epic it moved; another epic's row leaves this record alone.
   if (event === 'epic.row_changed') {
     const named = namedId(data, 'epic_id');
     return named === null || named === epicId;
   }
-  // A plan's revision moves the epic's intent only where the epic's record carries that plan.
+  // A plan's revision moves the epic's intent only where the epic's record carries that plan. While no
+  // record has answered, which plans it carries is unknown: a named plan may be one of them.
   if (event === 'plan.revision_queued') {
     const named = namedId(data, 'plan_id');
-    return named === null || planIds.includes(named);
+    return named === null || planIds === null || planIds.includes(named);
   }
   return INTENT_EPIC_EVENTS.includes(event);
 }

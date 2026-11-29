@@ -6,6 +6,7 @@ import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { get } from 'svelte/store';
+import { tick } from 'svelte';
 
 describe('EpicView component', () => {
   const mockEpic: EpicProcess = {
@@ -906,6 +907,16 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('epic-resource-retry')).toBeInTheDocument();
   });
 
+  it('reserves no notice space while the read answers', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+
+    render(EpicView);
+    await screen.findByTestId('epic-workstreams');
+
+    // The notice slot is supplied for the failure states alone: an empty wrapper would add its gap.
+    expect(screen.queryByTestId('object-page-notice')).not.toBeInTheDocument();
+  });
+
   it('follows the epic the route switches to in place', async () => {
     const secondEpic: EpicProcess = { ...mockEpic, epic_id: 'relay-v2', title: 'relay-v2' };
     const secondResource: EpicResource = {
@@ -987,6 +998,10 @@ describe('EpicView component', () => {
 
     release();
     await waitFor(() => expect(resource).toHaveBeenCalledTimes(2));
+    // The older read answers last: its continuation runs on the microtask queue, so two ticks let it
+    // (and the DOM it would write) run before the assertions — the call count alone is no barrier.
+    await tick();
+    await tick();
     expect(screen.getByTestId('epic-row-newer-plan')).toBeInTheDocument();
     expect(screen.queryByTestId('epic-row-relay-docs')).not.toBeInTheDocument();
     expect(screen.queryByTestId('epic-resource-stale')).not.toBeInTheDocument();

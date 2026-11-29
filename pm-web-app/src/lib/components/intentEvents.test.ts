@@ -125,6 +125,17 @@ describe('the panels refresh on the record the event names', () => {
     );
     expect(refreshesEpicIntentView('epic.register_changed', undefined, 'relay-hardening')).toBe(true);
   });
+
+  it('refetches on a named plan while the epic’s own record has not answered', () => {
+    // `null` is "which plans it carries is unknown", never "carries none": a revision that arrives
+    // before the first read may name one of them, and its record would otherwise stay stale.
+    expect(
+      refreshesEpicIntentView('plan.revision_queued', { plan_id: 'fix-relay' }, 'relay-hardening', null),
+    ).toBe(true);
+    expect(
+      refreshesEpicIntentView('plan.revision_queued', { plan_id: 'fix-relay' }, 'relay-hardening', []),
+    ).toBe(false);
+  });
 });
 
 describe('the change notice a panel says once', () => {
