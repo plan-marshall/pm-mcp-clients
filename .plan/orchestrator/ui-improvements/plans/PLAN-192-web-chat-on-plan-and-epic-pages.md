@@ -140,6 +140,25 @@ On the operator's word of 2026-11-28: "3: Add the side-column and unpark", "4: f
 - PLAN-137 (parked) docks the decision's chat in `TriagePage` and rebases onto D3.
 - ADR 002 applies: no test reads a `.adoc` file. Any new key goes into the pack, and a design text section only links it.
 
+## Amendment 2026-11-29 (UI audit folds, on the operator's word "do all 4")
+
+From the UI audit `ui-audit-2026-11-29-001` (routing in epic.md, Decisions 2026-11-29 "UI AUDIT FILED"). Grounded by the orchestrator at `2951b25a`. **This section binds over the body where they differ.** It adds no deliverable: each item joins the deliverable named, with its own Done-when.
+
+- **D0 + `SideColumn` on the phone (UA-011, UA-087).** When the side column takes the screen below `768px` (`SideColumn.svelte:69-79`):
+  - the rest of the frame is `inert`, so it leaves the tab and screen-reader order;
+  - `z-index: 60` becomes a `--layer-*` token (components.adoc#layers);
+  - `inline-size: 100vw; block-size: 100vh` goes, because `inset: 0` fills the screen alone. This keeps the compose field above the phone's browser toolbar.
+  - Done when: `ObjectPage.test.ts` or a `SideColumn` test asserts `inert` on the frame while the side column takes the space, and no `inert` once it is hidden. It fails on a revert (evidence order: `test-first`).
+- **D4 + the Names popover closes on light dismiss (UA-008; the operator's DQ-02 decision).** The Names popover of `GapStrip.svelte:57-64,77-84` closes on a click outside it and when focus leaves it, as the menus do (components.adoc:190). It stays scripted, not `popover` (DQ-01: the target is _Baseline widely available_).
+  - Done when: `GapStrip.test.ts` asserts the close on an outside pointer-down and on focus leaving, with the focus on the Names button where a keyboard closed it. It fails on a revert (evidence order: `test-first`).
+- **D1 + IME-safe send in `ChatPanel` (UA-018, MAJOR).** `ChatPanel.svelte:170-172` sends on `Enter` during an IME composition. Guard `event.isComposing` (and `keyCode 229`) as `Compose.svelte` does, for as long as `ChatPanel` still hosts a chat (PLAN-193 removes it later).
+  - Done when: `ChatPanel.test.ts` asserts that `Enter` with `isComposing` sends nothing, and that a plain `Enter` sends once. It fails on a revert (evidence order: `test-first`).
+- **Expected Surface additions:**
+  - OBSERVED: `pm-web-app/src/lib/components/ChatPanel.svelte` — present at `2951b25a` (`:170-172`)
+  - OBSERVED: `pm-web-app/src/lib/components/ChatPanel.test.ts` — the existing test, or created by this plan
+  - `SideColumn.svelte` and `GapStrip.svelte` are already in the surface.
+- **Overlap:** the code files shared with the running PLAN-190 stay at 4. ChatPanel is shared with no running plan.
+
 ## Hand-Off Command
 
 Lane: `runbook`.

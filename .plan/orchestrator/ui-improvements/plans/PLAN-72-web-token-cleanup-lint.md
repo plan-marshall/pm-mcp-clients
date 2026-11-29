@@ -131,6 +131,21 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
 - `tokens.css:131-157` still holds 26 aliases. `package.json` has no stylelint.
 - ADR 002 does not apply: no document is read and no key is added.
 
+## Amendment 2026-11-29 (UI audit folds, on the operator's word "do all 4")
+
+From the UI audit `ui-audit-2026-11-29-001` (epic.md, Decisions 2026-11-29 "UI AUDIT FILED" and DQ-12). Grounded by the orchestrator at `2951b25a`. **This section binds over the body where they differ.** The plan stays parked; this records what it carries when it is unparked.
+
+- **D1 + the attention colour as text (UA-084, MAJOR, verified).**
+  - `--color-warning` resolves to `--color-attention` `#b86e00`, which is 3.99:1 on white. That fails AA in the light theme where it colours text.
+  - The 10 text uses (among them `styles/choice-screen.css:147`, `SettingsView.svelte:1942,1957`, `CredentialEntry.svelte:157`, `PlanChanges.svelte:569`, `ProjectExplorerView.svelte:2002` and `ProjectOnboardingView.svelte:1143,1291,1414`) take `--color-attention-text` when the alias goes.
+  - The pair `--color-attention-text` on `--color-bg-surface` and on the attention subtle ground joins the contrast pairs of `tokens.test.ts`.
+  - Done when: `tokens.test.ts` fails on a dot token (`--color-attention`, `--color-warning`) used as `color:` and on the pair below 4.5:1. It fails on a revert (evidence order: `test-first`).
+- **D2 + the scan gaps (UA-093, UA-091; DQ-12).**
+  - The stylelint rule also fails on a named colour, `color-mix()`/`oklch()` with a literal, an old token name, and a dot token used as text.
+  - The stale z-index allowlist entry of `tokens.test.ts` goes.
+  - UA-090 (font weight 700 off the scale, 44 places) joins the rule set only if the run finds it cheap. Otherwise it is named in the landing report as left.
+- **Order:** unchanged (parked behind its own gates). The UI audit plans PLAN-205 (focus ring) and PLAN-206 (onboarding) also touch style blocks. Whichever merges second merges `main`.
+
 ## Hand-Off Command
 
 Lane: `runbook` (run with opencode).
