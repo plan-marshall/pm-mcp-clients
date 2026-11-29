@@ -2544,17 +2544,44 @@ class WorkChatDialogueTest {
                 var runner = Thread.ofPlatform().start(() -> outcomeRef.set(follower.followReply(
                                     prompt.reader(), "C-1", "T-1", "replan", new HashSet<>())));
                 assertTrue(started.await(5, TimeUnit.SECONDS));
-                for (var held : List.of("alpha", "beta", "gamma")) {
-                    term.type(held + "\n");
-                    pump();
-                }
-                pump();
-                pump();
+                // Each readLine re-draws the writing prompt: the next one appearing proves the
+                // previous line was consumed, so the completion cannot overtake a held line.
+                awaitWritingPrompt(term, 1);
+                term.type("alpha\n");
+                awaitWritingPrompt(term, 2);
+                term.type("beta\n");
+                awaitWritingPrompt(term, 3);
+                term.type("gamma\n");
+                awaitWritingPrompt(term, 4);
                 linesTyped.countDown();
                 runner.join(5000);
                 follower.close();
             }
             assertEquals(List.of("alpha", "beta", "gamma"), outcomeRef.get().heldLines());
+        }
+
+        /**
+         * Waits until the writing prompt has been drawn {@code expected} times: one draw per line the
+         * input loop has read and handed over.
+         */
+        private static void awaitWritingPrompt(VirtualScreenTerminal term, int expected)
+                            throws InterruptedException {
+            var needle = "the reply goes on";
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                if (occurrences(term.rawOutput(), needle) >= expected) {
+                    return;
+                }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+            }
+            assertTrue(occurrences(term.rawOutput(), needle) >= expected, term.rawOutput());
+        }
+
+        private static int occurrences(String haystack, String needle) {
+            return haystack.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
         }
 
         @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")

@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import de.planmarshall.api.chat.ChatSubject;
@@ -58,6 +59,22 @@ class ChatRevisionTextTest {
         var text = ChatRevisionText.line("en",
                             new QueuedRevision("chat-1", "turn-3",
                                                 new ChatSubject(ChatSubjectKind.PLAN, "fix-relay"), true, applies),
+                            "fix-relay");
+        assertAll(
+                            () -> assertTrue(text.contains("Revision from the chat queued"), text),
+                            () -> assertFalse(text.contains("applies after"), text),
+                            () -> assertFalse(text.contains("task_id"), text));
+    }
+
+    @Test
+    @DisplayName("a task id that is present but null keeps the unscheduled wording")
+    void nullTaskId() {
+        var args = new LinkedHashMap<String, Object>();
+        args.put("task_id", null);
+        var text = ChatRevisionText.line("en",
+                            new QueuedRevision("chat-1", "turn-3",
+                                                new ChatSubject(ChatSubjectKind.PLAN, "fix-relay"), true,
+                                                new MessageText(AFTER_TASK, args)),
                             "fix-relay");
         assertAll(
                             () -> assertTrue(text.contains("Revision from the chat queued"), text),
