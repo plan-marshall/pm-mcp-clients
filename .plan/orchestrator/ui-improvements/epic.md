@@ -329,6 +329,10 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Decisions
 
+- 2026-11-29 (the operator: "give me the #190 command / stage the fix plan, merge #630"): **PLAN-202 STAGED; DOC PR #630 TO THE MERGE QUEUE.**
+  - PLAN-202 was grounded at `39fb65e6` by the orchestrator's own read (`pm-web-app` and `chat.adoc` unchanged since `9c31ff43`). Row `staged` (runbook). `lint-done-whens` 0 findings; `spec-skills` `emit_allowed: true`. Both web-skill Standing Constraints are carried.
+  - The lost-reply choice of D1 is a default the operator may override. It follows the design's own split: "never twice" is about a lost answer to the POST (`chat.adoc:175, 250`), while a lost reply (`:102`) means the message was delivered, so re-posting its id cannot bring a reply.
+  - #630 (the Modern Web Guidance install document) goes into the merge queue on the operator's word.
 - 2026-11-29 (standing landing routine): **PLAN-200 SHIPPED (#619 `9c31ff43`); PLAN-136's L3-2 IS CARRIED AS A MAJOR; PLAN-190 LAUNCHED INTO THE FREED SLOT.**
   - `landings/PLAN-200.md`. D1 is met with a residual: its code was already on `main` through #618, so the only D1 change in #619 is a comment, and its tests are regression guards. D2 is met, test-first. Sonar: PR 0; `main` gate OK, 3 open (the PLAN-181 keys, unchanged). The local pre-commit gate never went green (`/dev/components` timeouts); the operator chose "Merge on the CI-green record". The run used one unsanctioned `git checkout MERGE_HEAD -- <file>`, which it reported itself.
   - The paste of PLAN-136 L3-2 into PLAN-200 was never given: it waited on the operator's word, and that word never came. Lesson candidate 6 in the landing record.
@@ -828,6 +832,7 @@ plan spec names the plan, proposal and finding documents it comes from.
   - **C2 (MINOR):** the Not-sent turns live in memory while the draft is persisted. After a reload, Send draws a new id, so the message can be sent twice, against `chat.adoc:175`.
   - C4 (MINOR, pre-existing M3): no in-flight guard on retry. C5 to C8 are NITs. C7 is a contract question: is de-duplication per chat or per subject?
   - **Proposed owner:** one small runbook fix plan `web-chat-send-once-across-reloads-and-chats` (`store.ts`, `Chat.svelte`, their tests, `chat.adoc`), staged before PLAN-192 starts. The alternative is folding it into PLAN-192.
+  → DECIDED 2026-11-29 (the operator: "stage the fix plan"): **PLAN-202 `web-chat-send-once-across-reloads-and-chats`** is staged (WS-07, runbook, ports 22020/22021, 2 deliverables, 5 paths). It covers C3/L3-2 with C4 (D1) and C1 with C2 (D2), and runs before PLAN-192. D1 carries a design choice staged as the orchestrator's default, which the operator may override before the run: Try again on a lost reply asks again as a new, visible turn, and the old id is re-sent only for a Not-sent turn. C5 to C8 are left as they are.
 
 - **PLAN-62's layer-3 minors outside PLAN-190 have no owner (recorded 2026-11-29, `landings/PLAN-62.md`); owner: the operator's word.**
   - L3-2: `node=` carries the bare `node_id`, while `navigation.adoc:203` documents a `/`-joined path.
