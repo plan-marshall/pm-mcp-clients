@@ -411,6 +411,46 @@ The first run (2026-11-29, harness `opencode`, model `deepseek-v4.1-flash/high`;
 
 `MessageCatalogueTest` and `PmOperatorTest` hold pre-commit rewrites only. They may stay; name them in the PR.
 
+## Continuation 2026-11-29 (2): the CI hang, then merge
+
+The second run (inbox `rb-139-cli-chat-knows-and-status-003.md`) opened PR #624 (head `ed0be274`). Every review thread is resolved, but the PR cannot merge: `build (25)`, `build (27)` and `sonar-build` are cancelled at the 45-minute job timeout on all 5 runs. **This section binds over every earlier section.**
+
+**The cause is a hanging test, not a slow suite.** A read-only analysis by a sub-agent of the orchestrator, verified by the orchestrator at `ed0be274`:
+- Every cancelled log stops at `[INFO] Running status lines and o (D2)`. For run 46285492139 that is 17:09:59/17:12:43, then silence until the cancel at 17:47:39.
+- `main` and the other PRs build in 10–23 minutes.
+- `WorkChatDialogueTest.StatusLinesAndOpen.planViewHandsOffThroughTheCommandFactory` (`WorkChatDialogueTest.java:2053-2076`, added in `86e3950a`) calls `ActionSupport.open(context, …, OpenTarget("plan", "fix-relay", null))`.
+  - Its class-level `context` is interactive, on a 160-column xterm `VirtualScreenTerminal`, with no machine config, so the full-screen plan view starts.
+  - The view waits for a key forever: nothing is typed, there is no `endOfInput()` and no timeout.
+- The local green at `1853b6f0` predates this test.
+- Raising the CI timeout does not help. The schema of `read-project-config` says not to raise it to cover a hang.
+
+**Deliverable of this run (the only blocker):**
+- Make `planViewHandsOffThroughTheCommandFactory` end. Either give it a non-interactive context, so `PlanCommand` prints its scrollback containing `fix-relay`, or type the leave key and call `virtual.endOfInput()` before the call.
+- Keep its assertion that the hand-off goes through the command factory.
+- Add `@Timeout` to the nested class `StatusLinesAndOpen`, so a future hang fails in seconds.
+- Done when:
+  - `./mvnw -pl pm-operator verify` passes locally in normal time;
+  - CI's `build (25)`, `build (27)` and `sonar-build` complete green;
+  - `sonar_open_new_issues=0` is read at the head (the first analysis of this branch).
+
+**Also before the merge (cheap, evidence only):**
+- Restore the test `heldLinesAreKeptInOrder` that `46422fb4` deleted under a "style" subject (D3 clause "held lines in order"). Make it pass at the head.
+- Correct the PR body: it says `MessageCatalogueTest`/`PmOperatorTest` carry pre-commit rewrites, which are no longer in the diff.
+
+**Not in this run; routed as residue after the merge** (epic.md Open Defects, "PLAN-139 residue"; proposed owner PLAN-140):
+- `ANSWERED_ELSEWHERE` prints `decision.chat.answered` instead of `closed_elsewhere` (`WorkChatDialogue.java:737`).
+- The decision's state never updates (`:1259`).
+- An act's status line uses the hold mark and no `o)` hint (`:1305`).
+- The notice path runs status reads on the SSE thread without the dialogue's lock (`:645-680`, `ChatStreamFollower.java:556`).
+- Notices of another chat are not filtered on the immediate path.
+- An `older` `IOException` ends the chat (`:579`).
+- After a reserved line, notices are not flushed (`:441`).
+- Cursor control is decided by `TERM` only (`:683`).
+- `ENTRY_CLOSED` hard-codes `outcome: other` (`:740`).
+- D1–D5 evidence gaps: `changes` not shown to be no message; status-line and `o` cases in `ChatKnowsIT`; a `TERM=dumb` case; `ended_elsewhere` with device/channel; origin and paused cases on the view and the row; the `s` capture.
+
+The merge rule is unchanged: one CodeRabbit review on some head, every thread resolved, build and Sonar green. The deliverables are reported as written. Items that stay open go into the landing message as residue, never as met.
+
 ## Hand-Off Command
 
 Lane: `runbook`.

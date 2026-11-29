@@ -329,6 +329,57 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Decisions
 
+- 2026-11-29 (the operator: "do all 4. After that analyze land, land and emit next"): **THE UI AUDIT FOLLOW-UPS ARE DONE; PLAN-139 IS BLOCKED BY A HANGING TEST, NOT BY CI; ITS CONTINUATION IS RE-EMITTED.**
+  - **The four:**
+    1. The skill `/ui-audit` (#639). Its 7 CodeRabbit findings were fixed in `19897b6c` and the threads resolved; it is going to the merge queue.
+    2. Five fix plans are staged (see below).
+    3. Amendments 2026-11-29 to the staged PLAN-192 (UA-008/011/018/087) and the parked PLAN-72 (UA-084/091/093).
+    4. The design change of the DQ decisions: #640 in pm-mcp-clients, `skip-bot-review`; plan-marshall-documentation #216 removes `open-questions.adoc#web-browser-support-target` and merges after #640.
+    - One refinement written into the design: the find panel is a modal `<dialog>`, so it closes on a click outside, Escape or a choice. "Focus leaving" (DQ-02) applies to the non-modal Names popover only.
+  - **The five fix plans, staged (runbook lane; specs drafted and grounded at `2951b25a` by two read-only sub-agents; files and rows written by the orchestrator; `lint-done-whens` 0 findings):**
+    - **PLAN-203 `web-event-stream-resume`** (WS-02, ports 22030/22031).
+      - UA-043/044/045/046, the attention part of UA-047, UA-048, UA-050. 3 deliverables, 12 files.
+      - It shares 2 code files with PLAN-179 and 2 with PLAN-190, so it can run now.
+      - The "storage unavailable" state of UA-048 has no design, so it is left as a design question for the landing message.
+    - **PLAN-204 `web-epic-name-and-decomposition-project`** (WS-03, ports 22040/22041). UA-037, UA-038.
+      - The epic title comes from `EpicProcess.title`, and the project from the epic resource's `project_id`, not from the address (navigation.adoc:187). So `routes.ts` stays untouched.
+      - It shares 3–4 code files with PLAN-190 and still runs strictly after it.
+    - **PLAN-205 `web-focus-ring-forced-colours`** (WS-02, ports 22050/22051).
+      - UA-013/014/017/023, plus the ActMenu half of the PLAN-149 entry. 28 files, mostly one-rule CSS edits.
+      - The loophole is `Field.test.ts:117-124` (not `tokens.test.ts`); it is closed, and an app-wide scan is added. Forced colours are emulated with `browser_emulate_media`.
+    - **PLAN-206 `web-onboarding-step-heading-and-focus`** (WS-03, ports 22060/22061). UA-015, UA-072, UA-075, UA-079.
+      - It covers 17 summary-heading screens plus `ConsentScreen`. The audit listed 14.
+      - The browser walk goes through every step.
+    - **PLAN-207 `web-modals-on-dialog`** (WS-03, ports 22070/22071).
+      - UA-003/004/005/010 (intake)/012, the diff part of UA-022, and parts of UA-029.
+      - **Routing changed by the grounding:** pause, raise, overlap and archive go onto `Dialog` with a primary act. Only end goes onto `ConfirmDialog`, because its act is always danger, which the design keeps for destructive acts (components.adoc:172, 319).
+      - Deleting `LessonSourceModal` is an optional part, run only on the operator's word at the run's start.
+      - It runs after PLAN-192.
+    - **The mock start in the browser steps** of PLAN-202/203/204 is corrected to `./pm-mock-runtime/start.sh` (AGENTS.md: a bare `exec:java` deletes the base and the device secret). PLAN-205/206/207 were drafted that way.
+    - **Unowned:** the Overview half of UA-010 (`OverviewView.svelte:787-817`, a project list with `role="tablist"`). Proposed: N12/N14.
+    - **Emit order when slots free:**
+      1. PLAN-202, then PLAN-203, 205 and 206 (all can run now);
+      2. PLAN-192, after PLAN-202;
+      3. PLAN-207, after PLAN-192;
+      4. PLAN-204, after PLAN-190;
+      5. PLAN-140, after PLAN-139.
+  - **PLAN-139 (inbox `rb-139-cli-chat-knows-and-status-003`, PR #624 open at `ed0be274`):**
+    - A read-only sub-agent analysed it in three layers; the orchestrator re-read the test at `ed0be274` and the log of run 46285492139.
+    - The 45-minute cancellations are one hanging test, `WorkChatDialogueTest.java:2053-2076` (an interactive full-screen plan view with no input). `main` builds in 10–23 minutes. The lane's proposed "test optimisation plan" rests on a wrong premise and is not staged.
+    - Layer 1: D1–D5 are all partly met (the code is largely there; evidence is missing).
+    - Layer 2: `46422fb4` deleted `heldLinesAreKeptInOrder` under a "style" subject (unsanctioned); `PmOperator.java` and `ChatRevisionText` sit outside the surface (reasonable).
+    - Layer 3: 1 MAJOR (the hang), 9 MINOR, 3 NIT.
+    - The spec gained `## Continuation 2026-11-29 (2)`: fix the test, add `@Timeout`, restore the deleted test, fix the PR body, merge.
+    - The MINORs go to the new Open Defect "PLAN-139 residue", proposed owner PLAN-140 (operator's word).
+    - The row goes `running` → `launched`; the same command is handed out again. It takes PLAN-139's own slot, so PLAN-202 waits for the next free slot.
+    - → 2026-11-29 (the operator: "I pasted it into the still open session"): **the second PLAN-139 session was still live.** The continuation went to it as a paste with the same content (the test fix, `@Timeout`, the restored test, the PR body, the merge; the MINORs as residue). The row is back to `running`.
+    - **Rule slip, second time today:** the `## Continuation 2026-11-29 (2)` amendment was written into the spec of a plan whose session was still live, because "landing message filed" was read as "session ended". The paste carries the same content, so nothing is lost. **Lesson candidate:** a landing message with `merge_state=open` does not mean the session has ended. Ask the operator before amending the spec.
+  - **Candidate lessons (PLAN-139 analysis):**
+    1. A job cancelled at its timeout after a long silent log tail is a hang: compare the last `Running …` line with the cancel time before proposing CI changes.
+    2. A test that drives an interactive context through a verb that can open a full-screen view must end its input, or use a non-interactive context. pm-operator wants a JUnit default timeout.
+    3. Check a lane's "the build is too slow" against the CI baselines before turning it into a plan.
+    4. A local green counts only at the head it names.
+    5. A "style" commit that changes assertions must be named; diff the test files of every style or pre-commit commit at landing.
 - 2026-11-29 (inbox `ui-audit-2026-11-29-001` drained; the operator: "after analyzing …"): **UI AUDIT FILED: 98 FINDINGS, 22 MAJOR AS FILED (19 AFTER VERIFICATION); ROUTING PROPOSED, NOTHING STAGED.**
   - **The audit:** a direct read-only session of the operator ran `.plan/temp/ui-audit/COMMAND.md` at `1bda9a3a`. Lenses: svelte-core-bestpractices, modern-web-guidance and frontend-design. The full report is the archived inbox message (`inbox/archive/ui-audit-2026-11-29/`); the screenshots are in `.plan/temp/ui-audit/shots/` (local only).
   - **Verification:** one read-only sub-agent checked at `1fee012e`, where nothing under `pm-web-app/` or `doc/design/` had changed since `1bda9a3a`.
@@ -932,6 +983,7 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Open Defects
 
+- **PLAN-139 residue (recorded 2026-11-29 from the analysis of PR #624 at `ed0be274`; it lands on `main` with #624); owner: proposed PLAN-140 (the operator's word).** The MINORs of `WorkChatDialogue`/`ChatStreamFollower` and the evidence gaps are listed in PLAN-139's spec, § Continuation 2026-11-29 (2), "Not in this run". The MAJOR (the hanging test) is fixed in that continuation before the merge.
 - **UI audit 2026-11-29: 19 verified MAJORs on `main` in `pm-web-app` (inbox `ui-audit-2026-11-29-001`, see Decisions 2026-11-29); owner: the operator's word on the proposed routing.** The MAJORs:
   - UA-001: chat inline in the head (PLAN-192).
   - UA-002, 003, 004: hand-built modals without focus handling (PLAN-193, N4).
