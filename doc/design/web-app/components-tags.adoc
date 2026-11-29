@@ -51,7 +51,7 @@ Every element that looks like a tag is one of seven components, one per type. A 
 |Kind
 |<<kind-mark,`KindMark`>>
 |icon + word, no box
-|the kind of the object: project, epic, plan, side job, decision, report, machine
+|the kind of the object: project, epic, plan, task, side job, decision, report, machine
 
 |Phase
 |<<phase-label,`PhaseLabel`>>
@@ -153,7 +153,7 @@ Source and surface: `pm-web-app/src/lib/components/PrChip.svelte` (new), tests b
 [#kind-mark]
 === KindMark
 
-image::../../resources/diagrams/web-component-kind-mark.svg[The seven kind marks in light and dark: project, epic and plan in their tints, side job, decision, report and machine neutral,360,align=center]
+image::../../resources/diagrams/web-component-kind-mark.svg[The eight kind marks in light and dark: project, epic and plan in their tints, task, side job, decision, report and machine neutral,360,align=center]
 
 Every object has exactly one kind, from a closed set, and `KindMark` shows it: the kind's icon and its word, no box. It stands first in every row and every object head, and wherever else the navigation design shows an object (a list column's head, a breadcrumb segment, Up, the strip of hidden levels, a match of find, a row of what waits). Where the space is short, the word is visually hidden and stays the accessible name; the icon never stands without its word in the accessibility tree.
 
@@ -176,6 +176,11 @@ Every object has exactly one kind, from a closed set, and `KindMark` shows it: t
 |`kind-plan`, redrawn so that it stays apart from `kind-task` at 16 px
 |`--color-kind-plan`
 
+|Task
+|a task of a plan, at its own level
+|`kind-task`: a rounded box with a check
+|`--color-text-secondary`
+
 |Side job
 |a short landing, and a running onboarding or setup run of a project (the group `alongside` of link:../shared/plan-overview.adoc#project-row[Plan Overview, A Project])
 |`kind-side-job` (new)
@@ -197,10 +202,10 @@ Every object has exactly one kind, from a closed set, and `KindMark` shows it: t
 |`--color-text-secondary`
 |===
 
-* *Phases and tasks are no kinds*: they belong to the plan and take the phase icons and `kind-task` (<<phase-label>>). A workstream groups rows and is no kind either. The kind icons are drawn so that none of them is a clipboard, which is the waiting mark of link:brand-mark.adoc#waiting-mark[Brand Mark and Mascot], or a star badge, which is the brand icon.
+* *Phases are no kinds*: they belong to the plan and take the phase icons (<<phase-label>>). A task is a kind of its own — `kind-task`, the rounded box with a check, and the word `common.kind.task` — and it is the object column's kind at the task's level and the last segment of the breadcrumb there. A workstream groups rows and is no kind either. The kind icons are drawn so that none of them is a clipboard, which is the waiting mark of link:brand-mark.adoc#waiting-mark[Brand Mark and Mascot], or a star badge, which is the brand icon.
 * *Colour is on the icon only*, never on the row, its edge, its background or its word. The word is in the colour of the text around it.
 * *Only Project, Epic and Plan are tinted* (the operator's decision of 2026-11-06). Side job, Decision, Report and Machine stay neutral and are told apart by shape and word.
-* *The word* is the kind's noun, `common.kind.<kind>` (`common.kind.project`, `.epic`, `.plan`, `.side_job`, `.decision`, `.report`, `.machine`): lowercase in English (`plan`, `side job`), a capitalised noun in German (`Plan`, `Nebenarbeit`). It is the only kind word of both clients: the words of a match of find and of the machine's path are the same keys; what an item blocks has the decision's words (`decision.blocks.*`, link:../shared/needs-and-find.adoc#blocks[What It Blocks]).
+* *The word* is the kind's noun, `common.kind.<kind>` (`common.kind.project`, `.epic`, `.plan`, `.task`, `.side_job`, `.decision`, `.report`, `.machine`): lowercase in English (`plan`, `task`, `side job`), a capitalised noun in German (`Plan`, `Aufgabe`, `Nebenarbeit`). It is the only kind word of both clients: the words of a match of find and of the machine's path are the same keys; what an item blocks has the decision's words (`decision.blocks.*`, link:../shared/needs-and-find.adoc#blocks[What It Blocks]).
 
 Source and surface: `pm-web-app/src/lib/components/KindMark.svelte` (new), tests beside it; the props are `kind` and `wordHidden`. The icons are of the UI icon set (`pm-web-app/src/lib/icons/ui/`).
 
