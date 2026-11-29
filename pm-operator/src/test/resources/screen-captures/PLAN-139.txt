@@ -1,0 +1,17 @@
+# Screen captures for PLAN-139: What the Chat Knows and Shows (D5)
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | expected-exit | timing | after-broadcast-keys
+#
+# Four captures in en and de:
+# 1. The knows line and the starters of an empty chat: opens the unseeded plan relay-auth-v2,
+#    captures the screen the verb opens, and leaves with q / v.
+# 2. Older at the newest page: opens fix-relay, rejects the open proposal, types `older`, and
+#    captures `This is the beginning of the chat.` in `.after.txt` before leaving.
+#
+# The folded notice and `changes` are driven by `ChatKnowsIT` instead: a broadcast in the middle of
+# the capture harness's settle window is not a condition the harness waits on, and the capture hung.
+
+chat-knows-starters-120x30-en | running-work | - | plan chat relay-auth-v2 | q\n | 120x30 | en_US.UTF-8 | -
+chat-knows-starters-120x30-de | running-work | - | plan chat relay-auth-v2 | v\n | 120x30 | de_DE.UTF-8 | -
+
+chat-older-beginning-120x30-en | running-work | - | plan chat fix-relay | q\n | 120x30 | en_US.UTF-8 | - | r\nolder\n
+chat-older-beginning-120x30-de | running-work | - | plan chat fix-relay | v\n | 120x30 | de_DE.UTF-8 | - | l\nälter\n

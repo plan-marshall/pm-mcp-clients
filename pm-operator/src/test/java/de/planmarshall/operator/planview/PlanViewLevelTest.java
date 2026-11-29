@@ -116,6 +116,29 @@ class PlanViewLevelTest {
     }
 
     @Test
+    @DisplayName("a queued revision shows its line in en and de and goes when none is queued")
+    void queuedRevisionRow() throws Exception {
+        var queued = TREE.replace("\"current_position_path\"",
+                            "\"queued_revision\": {\"chat_id\": \"chat-1\", \"turn_id\": \"turn-3\","
+                                                + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
+                                                + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
+                                                + " \"args\": {\"task_id\": \"TASK-4\"}}},\n"
+                                                + "  \"current_position_path\"");
+        var level = new PlanViewLevel(ProcessTree.fromJson(queued));
+        var en = level.rows("en").stream().filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+        var de = level.rows("de").stream().filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+        assertAll(
+                            () -> assertTrue(en.contains("Revision from the chat queued \u00b7 applies after TASK-4"),
+                                                en),
+                            () -> assertTrue(en.contains("h) chat"), en),
+                            () -> assertTrue(de.contains("Revision aus dem Chat vorgemerkt \u00b7 gilt nach TASK-4"),
+                                                de),
+                            () -> assertFalse(ids(view()).contains(PlanViewLevel.REVISION_ROW_ID)));
+    }
+
+    @Test
     @DisplayName("two days renders as 2 d in English and 2 T in German")
     void twoDaysRendersInBothLanguages() throws Exception {
         var twoDays = new PlanViewLevel(ProcessTree.fromJson(

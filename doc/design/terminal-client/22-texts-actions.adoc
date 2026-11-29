@@ -296,6 +296,58 @@ The texts of the actions, the dialogues, the settings, the review, and the holds
 |`operator.actions.chat.open_hint`
 |o) open it
 |o) öffne es
+
+|`operator.actions.chat.status.open`
+|open
+|offen
+
+|`operator.actions.chat.label`
+|chat
+|Chat
+
+|`operator.actions.chat.act.pause`
+|Pause
+|Pausiere
+
+|`operator.actions.chat.act.start`
+|Start
+|Starte
+
+|`operator.actions.chat.act.cancel`
+|Cancel
+|Brich ab
+
+|`operator.actions.chat.act.abandon`
+|Abandon
+|Verwirf
+
+|`operator.actions.chat.act.settings`
+|Settings
+|Einstellungen
+
+|`operator.actions.chat.act.next_plan`
+|Next plan
+|Nächster Plan
+
+|`operator.actions.chat.act.auto`
+|Automatic start
+|Automatischer Start
+
+|`operator.actions.chat.act.decompose`
+|Decompose again
+|Erneut zerlegen
+
+|`operator.actions.chat.act.archive`
+|Archive
+|Archiviere
+
+|`operator.actions.chat.act.cancel_epic`
+|Cancel epic
+|Epic abbrechen
+
+|`operator.actions.chat.act.answer`
+|Answer
+|Antworte
 |===
 
 Where a text's `{running}` parameter is unknown, the terminal renders `?` rather than a count:

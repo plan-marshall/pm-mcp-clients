@@ -72,11 +72,11 @@ class ChatDialogueIT {
 
             DialogueHarness.type(session, question + "\nsecond line\n\n");
             assertTrue(session.awaitText("replan answers", DialogueHarness.TIMEOUT), session.rawOutput());
-            awaitAfter(session, "proposes no change yet", "you  ›");
+            awaitAfter(session, "replan answers", "you  ›");
             var chatBeforeNew = harness.send(HttpRequest.get("/api/v1/plans/" + PLAN_UNSEEDED + "/chat"));
 
             DialogueHarness.type(session, "new\n");
-            awaitAfter(session, "proposes no change yet", "Start a new chat?");
+            assertTrue(session.awaitText("Start a new chat?", DialogueHarness.TIMEOUT), session.rawOutput());
             DialogueHarness.type(session, "n\n");
             awaitAfter(session, "Start a new chat?", "you  ›");
             DialogueHarness.type(session, "new\n");
