@@ -88,6 +88,21 @@
     return prev.author === curr.author && (prev.model ?? null) === (curr.model ?? null);
   }
 
+  /**
+   * @param all the loaded turns
+   * @param index the index of a lost role turn
+   * @returns whether the operator message that produced it is loaded, so Try again can re-send it
+   */
+  function hasOperatorSource(all: LocalChatTurn[], index: number): boolean {
+    for (let cursor = index - 1; cursor >= 0; cursor--) {
+      const previous = all[cursor];
+      if (previous.author === 'operator') {
+        return previous.text.trim().length > 0;
+      }
+    }
+    return false;
+  }
+
   function handleScroll(): void {
     if (!logEl) return;
     if (topLoading) {
@@ -263,7 +278,7 @@
         deviceName={turn.author === 'operator' && localDevice ? localDevice : null}
         {onretry}
         {onedit}
-        onlostretry={onlostretry ? () => onlostretry(turn.turn_id) : undefined}
+        onlostretry={onlostretry && hasOperatorSource(turns, idx) ? () => onlostretry(turn.turn_id) : undefined}
       />
       {#if proposal && proposal.turn_id === turn.turn_id}
         <div class="chat-transcript__proposal">

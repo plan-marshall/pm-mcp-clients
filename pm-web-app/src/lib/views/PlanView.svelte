@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
+  import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
   import IconButton from '../components/IconButton.svelte';
@@ -302,7 +303,7 @@
     /** Whether the chat that proposed it is still open. */
     chatOpen: boolean;
     /** The subject of that chat. */
-    subjectKind: string | null;
+    subjectKind: ChatSubjectKind | null;
     subjectId: string | null;
     /** The turn that proposed it, for the address of the chat at that turn. */
     turnId: string | null;
@@ -339,11 +340,17 @@
         : key === 'chat.applies.after_task'
           ? ('after_task' as const)
           : ('unknown' as const);
+    // A subject kind outside the closed set names no subject the app can route to.
+    const rawKind = subjectRecord ? textOf(subjectRecord.kind) : null;
+    const subjectKind =
+      rawKind && (CHAT_SUBJECT_KINDS as readonly string[]).includes(rawKind)
+        ? (rawKind as ChatSubjectKind)
+        : null;
     return {
       applies: point,
       taskId,
       chatOpen: record.chat_open === true,
-      subjectKind: subjectRecord ? textOf(subjectRecord.kind) : null,
+      subjectKind,
       subjectId: subjectRecord ? textOf(subjectRecord.id) : null,
       turnId: textOf(record.turn_id),
     };
@@ -358,7 +365,11 @@
       return null;
     }
     const turn = revision.turnId ? `&turn=${encodeURIComponent(revision.turnId)}` : '';
-    switch (revision.subjectKind) {
+    const kind = revision.subjectKind;
+    if (kind === null) {
+      return plan ? `/plans/${encodeURIComponent(plan.plan_id)}?chat=open${turn}` : null;
+    }
+    switch (kind) {
       case 'decision':
         return revision.subjectId
           ? `/decisions/${encodeURIComponent(revision.subjectId)}?chat=open${turn}`
@@ -377,8 +388,6 @@
           : plan
             ? `/plans/${encodeURIComponent(plan.plan_id)}?chat=open${turn}`
             : null;
-      default:
-        return plan ? `/plans/${encodeURIComponent(plan.plan_id)}?chat=open${turn}` : null;
     }
   }
 

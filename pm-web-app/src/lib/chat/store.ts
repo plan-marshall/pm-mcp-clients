@@ -284,6 +284,8 @@ export function createChatStore(
   const acceptedAtSeq = new Map<string, number>();
   /** The plan's version when an already-queued finding was set, so its clearance reads as applied. */
   let acceptedBaseVersion: number | null = null;
+  /** Counts clearance starts, so a read from an earlier refusal cannot clear a later one. */
+  let clearanceRequest = 0;
 
   /**
    * @returns the plan a finding about a revision names: the chat's own plan, or the plan of the
@@ -837,9 +839,13 @@ export function createChatStore(
    * was applied (the card reads the older-version line).
    *
    * @param turnId the turn of the proposal that waits
+   * @param request the clearance start this read serves; a later refusal makes it stale
    */
-  async function resolveQueuedClearance(turnId: string): Promise<void> {
+  async function resolveQueuedClearance(turnId: string, request: number): Promise<void> {
     const snapshot = await readPlanSnapshot(findingPlanId());
+    if (request !== clearanceRequest) {
+      return;
+    }
     const proposal = state.chat?.proposal;
     if (!proposal) {
       return;
@@ -920,7 +926,7 @@ export function createChatStore(
     ) {
       return;
     }
-    void resolveQueuedClearance(proposal.turn_id);
+    void resolveQueuedClearance(proposal.turn_id, ++clearanceRequest);
   }
 
   /**
@@ -928,13 +934,14 @@ export function createChatStore(
    * version was being read, so a clearance event that arrived too early is not lost.
    *
    * @param turnId the turn of the proposal that waits
+   * @param request the clearance start this reconcile serves
    */
-  async function reconcileQueuedState(turnId: string): Promise<void> {
+  async function reconcileQueuedState(turnId: string, request: number): Promise<void> {
     const snapshot = await readPlanSnapshot(findingPlanId());
-    if (!snapshot || snapshot.queued) {
+    if (!snapshot || snapshot.queued || request !== clearanceRequest) {
       return;
     }
-    await resolveQueuedClearance(turnId);
+    await resolveQueuedClearance(turnId, request);
   }
 
   /**
@@ -975,7 +982,8 @@ export function createChatStore(
         error: null,
       });
       if (finding.key === 'chat.finding.already_queued') {
-        void reconcileQueuedState(turnId);
+        const request = ++clearanceRequest;
+        void reconcileQueuedState(turnId, request);
       }
     }
   }
@@ -1190,7 +1198,7 @@ export function createChatStore(
     },
 
     async acceptProposal(turnId: string): Promise<void> {
-      if (archive) return;
+      if (archive || state.proposalBusy) return;
       const baseline = streamSeq;
       patch({ proposalBusy: true, error: null });
       let attemptBase: number | null = null;
@@ -1208,7 +1216,7 @@ export function createChatStore(
     },
 
     async rejectProposal(turnId: string): Promise<void> {
-      if (archive) return;
+      if (archive || state.proposalBusy) return;
       const baseline = streamSeq;
       patch({ proposalBusy: true, error: null });
       try {

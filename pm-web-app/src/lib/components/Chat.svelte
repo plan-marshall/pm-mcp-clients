@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
+  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import { readPlanSnapshot } from '../chat/client';
   import { createChatStore, type ChatStore, type ChatStoreState } from '../chat/store';
   import type { ChatScopeKind, ChatSubject, ChatTarget, MessageText, TurnRef } from '../chat/types';
@@ -180,6 +180,9 @@
     if (appliedFor === identity) {
       return;
     }
+    // A different chat or proposal: the previous version no longer describes this line.
+    appliedVersion = null;
+    appliedFor = null;
     const planId = subject.id;
     const turnId = proposal.turn_id;
     void readPlanSnapshot(planId).then((snapshot) => {
@@ -326,7 +329,10 @@
     const proposalTurnId = openProposal.turn_id;
     // A proposal older than the loaded page first needs its turn read, or the transcript has no card
     // to scroll to.
-    void activeStore.loadToTurn(proposalTurnId).then(() => {
+    void activeStore.loadToTurn(proposalTurnId).then((loaded) => {
+      if (!loaded) {
+        return;
+      }
       scrollTarget = proposalTurnId;
       scrollRequest += 1;
     });
@@ -439,9 +445,18 @@
     const proposal = chat.proposal;
     if (proposal && proposal.state === 'open' && proposal.turn_id !== announcedProposalId) {
       announcedProposalId = proposal.turn_id;
-      announcement = $t('control.chat.proposal.announce', {
+      const text = $t('control.chat.proposal.announce', {
         kind: $t('control.chat.proposal.kind', { kind: proposal.kind }),
       });
+      if (text === announcement) {
+        // A live region announces only a change; clear it and write the same words again.
+        announcement = '';
+        void tick().then(() => {
+          announcement = text;
+        });
+      } else {
+        announcement = text;
+      }
     }
   });
 
