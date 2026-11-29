@@ -99,6 +99,7 @@ final class WorkChatDialogue {
         private final Set<String> reportedAppliedTurnIds = new HashSet<>();
         private final Set<String> reportedLapsedTurnIds = new HashSet<>();
         private final Set<String> overtakenTurnIds = new HashSet<>();
+        private final Set<String> statusTurnIds = new HashSet<>();
         private boolean saidNoProposal;
         private final Deque<String> heldLines = new ArrayDeque<>();
         private @Nullable String before;
@@ -121,6 +122,10 @@ final class WorkChatDialogue {
             reportedAppliedTurnIds.clear();
             reportedLapsedTurnIds.clear();
             overtakenTurnIds.clear();
+            statusTurnIds.clear();
+            startersActive = false;
+            starters = List.of();
+            before = chat.before();
             seedPrintedTurns(chat, printedTurnIds);
             seedAcceptedProposal(chat, acceptedProposalTurnIds);
             saidNoProposal = false;
@@ -281,21 +286,26 @@ final class WorkChatDialogue {
                                  }, cursorControl())) {
             var chat = client.openChat(kind, subjectId);
             var loop = new ChatLoopState(ended || chat.scope() == ChatScopeKind.ARCHIVE);
-            activeLoop = loop;
-            showTranscript(chat, loop);
-            if (!earlyNotices.isEmpty()) {
-                if (cursorControl()) {
-                    showNoticeNow(List.copyOf(earlyNotices), loop);
-                } else {
-                    showNotice(List.copyOf(earlyNotices), loop);
+            synchronized (this) {
+                activeLoop = loop;
+                if (!earlyNotices.isEmpty()) {
+                    if (cursorControl()) {
+                        showNoticeNow(List.copyOf(earlyNotices), loop);
+                    } else {
+                        showNotice(List.copyOf(earlyNotices), loop);
+                    }
+                    earlyNotices.clear();
                 }
-                earlyNotices.clear();
             }
+            showTranscript(chat, loop);
             seedAcceptedProposal(chat, loop.acceptedProposalTurnIds);
             while (true) {
                 if (chatReset) {
                     chatReset = false;
                     loop.reset(chat);
+                    if (chat.turns().isEmpty()) {
+                        showStarters(chat, loop);
+                    }
                 }
                 reportProposalStateUpdates(chat, loop);
                 var next = runSingleStep(chat, follower, loop);
@@ -386,6 +396,7 @@ final class WorkChatDialogue {
                 loop.partialTurnIds.add(turn.turnId());
             } else {
                 loop.printedTurnIds.add(turn.turnId());
+                renderStatusOnce(turn, loop);
             }
             showTurn(turn);
         }
@@ -554,6 +565,9 @@ final class WorkChatDialogue {
         var page = client.chatPage(kind, subjectId, loop.before);
         for (var turn : page.turns()) {
             showTurn(turn);
+            if (turn.status() != TurnStatus.STREAMING) {
+                renderStatusOnce(turn, loop);
+            }
         }
         loop.before = page.before();
     }
@@ -611,12 +625,14 @@ final class WorkChatDialogue {
      * A notice that arrives while no reply is followed is printed above the prompt at once.
      */
     private void onNotice(List<NarrativeLine> lines) {
-        var loop = activeLoop;
-        if (loop == null) {
-            earlyNotices.addAll(lines);
-            return;
+        synchronized (this) {
+            var loop = activeLoop;
+            if (loop == null) {
+                earlyNotices.addAll(lines);
+                return;
+            }
+            showNoticeNow(lines, loop);
         }
-        showNoticeNow(lines, loop);
     }
 
     private void showNoticeNow(List<NarrativeLine> lines, ChatLoopState loop) {
@@ -627,6 +643,12 @@ final class WorkChatDialogue {
         if (rendered.size() > 3) {
             loop.changeLines.addAll(rendered);
             prompt.above("  \u2013 " + foldedNotice(rendered.size()));
+            statusAbove = true;
+            try {
+                showNoticeStatusLines(lines, loop);
+            } finally {
+                statusAbove = false;
+            }
             return;
         }
         for (var line : rendered) {
@@ -959,7 +981,9 @@ final class WorkChatDialogue {
         if (applies == null) {
             return;
         }
-        var args = new LinkedHashMap<String, Object>(applies.args());
+        var args = new LinkedHashMap<String, Object>();
+        applies.args().forEach((name, value) -> args.put(name,
+                            value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
         args.putIfAbsent(KEY_PLAN, OutputSafety.stripControlSequences(subjectId));
         args.put("applies", applies.key().endsWith("on_start") ? "on_start" : "after_task");
         var line = MessageCatalogue.format(prompt.locale(), "control.chat.revision_queued", args);
@@ -1311,8 +1335,18 @@ final class WorkChatDialogue {
             } else if (loop.printedTurnIds.add(turn.turnId())) {
                 loop.partialTurnIds.remove(turn.turnId());
                 showTurn(turn);
-                showStatusLines(turn, loop);
+                renderStatusOnce(turn, loop);
             }
+        }
+    }
+
+    /**
+     * Prints a turn's status line once, independently of whether its text was already printed: a
+     * streamed reply adds its id to the printed turns itself, and its references still need the line.
+     */
+    private void renderStatusOnce(ChatTurn turn, ChatLoopState loop) {
+        if (loop.statusTurnIds.add(turn.turnId())) {
+            showStatusLines(turn, loop);
         }
     }
 

@@ -214,7 +214,9 @@ act verb refused by the gate), so the refusal's output is written instead of fai
 |timing (optional)
 |`ordered`, the default, plays the chat's replies at once; `realistic` plays them at a reading pace
  (`MockTiming.REALISTIC`), so a capture can show a reply while it is being written and press a key
- during it. The field is read only when the expected exit code is present; `-` is `ordered`.
+ during it. Without an expected exit code the field is 11; with one it is 12. `-` is `ordered`.
+ Declaring an exit code makes the capture wait for the process to leave; use the layout without one
+ for an interactive capture that stays open.
 
 |keys after the broadcast (optional)
 |Keys typed once the broadcast has settled, before the capture is written, so that the capture shows

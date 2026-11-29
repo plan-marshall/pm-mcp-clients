@@ -112,6 +112,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean streamEnded = new AtomicBoolean();
     private final List<ChatTurnCompletedEvent> pendingNotices = new ArrayList<>();
+    private @Nullable ChatEndedEvent idleEnded;
     private volatile boolean following;
     private final @Nullable Thread sseThread;
 
@@ -201,6 +202,13 @@ final class ChatStreamFollower implements AutoCloseable {
                         pendingNotices.add(completed);
                     }
                 }
+            } else if (EVENT_ENDED.equals(next.eventName())) {
+                var ended = endedEvent(next.payload());
+                if (ended != null) {
+                    synchronized (this) {
+                        idleEnded = ended;
+                    }
+                }
             }
         }
     }
@@ -215,7 +223,8 @@ final class ChatStreamFollower implements AutoCloseable {
     synchronized PendingNotices drainNotices() {
         var notices = new ArrayList<>(pendingNotices);
         pendingNotices.clear();
-        ChatEndedEvent ended = null;
+        ChatEndedEvent ended = idleEnded;
+        idleEnded = null;
         while (true) {
             var item = queue.peek();
             if (item == null || item.signal() != StreamSignal.EVENT) {

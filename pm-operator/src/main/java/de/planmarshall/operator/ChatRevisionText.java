@@ -39,11 +39,11 @@ public final class ChatRevisionText {
                             value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
         args.put("applies", revision.applies().key().endsWith("on_start") ? "on_start" : "after_task");
         args.put("plan", OutputSafety.stripControlSequences(planId));
-        if (!args.containsKey("task_id")
-                            && !revision.applies().key().endsWith("on_start")) {
-            return MessageCatalogue.format(locale, "control.chat.revision_queued_unscheduled", Map.of());
-        }
-        var text = MessageCatalogue.format(locale, "control.chat.revision_queued", args);
+        var unscheduled = !args.containsKey("task_id")
+                            && !revision.applies().key().endsWith("on_start");
+        var text = unscheduled
+                            ? MessageCatalogue.format(locale, "control.chat.revision_queued_unscheduled", Map.of())
+                            : MessageCatalogue.format(locale, "control.chat.revision_queued", args);
         if (revision.chatOpen()) {
             return text + "   " + MessageCatalogue.format(locale, "operator.actions.key.chat", Map.of())
                                 + ") " + MessageCatalogue.format(locale, "operator.actions.chat.label", Map.of());

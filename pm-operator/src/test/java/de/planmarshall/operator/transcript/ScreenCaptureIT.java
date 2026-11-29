@@ -445,13 +445,16 @@ class ScreenCaptureIT {
         if (text.isEmpty()) {
             return false;
         }
+        var digits = 0;
         for (var index = 0; index < text.length(); index++) {
             var character = text.charAt(index);
-            if (!Character.isDigit(character) && !(index == 0 && character == '-')) {
+            if (Character.isDigit(character)) {
+                digits++;
+            } else if (!(index == 0 && character == '-')) {
                 return false;
             }
         }
-        return true;
+        return digits > 0;
     }
 
     private static String keys(String raw) {

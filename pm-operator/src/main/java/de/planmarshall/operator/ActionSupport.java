@@ -412,11 +412,10 @@ final class ActionSupport {
 
     private static void runInProcess(OperatorContext context, PrintWriter out, Callable<Integer> command,
                         String argument) {
-        // PlanCommand and EpicCommand build their subcommands eagerly: they take the context through
-        // the same factory the operator's own command line uses, never picocli's default factory.
-        var commandLine = new CommandLine(command, new PmOperator.Factory(context));
-        commandLine.setOut(new PrintWriter(out, true));
-        commandLine.setErr(new PrintWriter(out, true));
+        // The target runs with the operator's own command line: the context through the factory, and
+        // the same parameter/execution handlers and resource bundle as a verb.
+        var commandLine = PmOperator.commandLine(context, command,
+                            new PrintWriter(out, true), new PrintWriter(out, true));
         commandLine.execute(argument);
     }
 
