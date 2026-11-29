@@ -24,6 +24,9 @@ import de.planmarshall.api.message.MessageCatalogue;
  */
 public final class ChatRevisionText {
 
+    private static final String ON_START = "on_start";
+    private static final String AFTER_TASK = "after_task";
+
     private ChatRevisionText() {
     }
 
@@ -37,10 +40,10 @@ public final class ChatRevisionText {
         var args = new LinkedHashMap<String, Object>();
         revision.applies().args().forEach((name, value) -> args.put(name,
                             value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
-        args.put("applies", revision.applies().key().endsWith("on_start") ? "on_start" : "after_task");
+        var onStart = revision.applies().key().endsWith(ON_START);
+        args.put("applies", onStart ? ON_START : AFTER_TASK);
         args.put("plan", OutputSafety.stripControlSequences(planId));
-        var unscheduled = !args.containsKey("task_id")
-                            && !revision.applies().key().endsWith("on_start");
+        var unscheduled = !args.containsKey("task_id") && !onStart;
         var text = unscheduled
                             ? MessageCatalogue.format(locale, "control.chat.revision_queued_unscheduled", Map.of())
                             : MessageCatalogue.format(locale, "control.chat.revision_queued", args);

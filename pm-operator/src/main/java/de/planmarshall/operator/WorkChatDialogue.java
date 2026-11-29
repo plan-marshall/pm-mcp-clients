@@ -73,6 +73,8 @@ final class WorkChatDialogue {
     private static final String FINDING_CHANGED_SINCE = "chat.finding.changed_since";
     private static final String FINDING_ALREADY_QUEUED = "chat.finding.already_queued";
     private static final String ROLE_OPERATOR = ChatTurn.AUTHOR_OPERATOR;
+    private static final String ON_START = "on_start";
+    private static final String DOT = " \u00b7 ";
 
     private enum ProposalDecision {
         ACCEPT,
@@ -200,8 +202,9 @@ final class WorkChatDialogue {
     static int run(OperatorContext context, PrintWriter out, String kind, String subjectId,
                         boolean ended, boolean noInput) throws IOException {
         var outcome = runDetailed(context, out, kind, subjectId, ended, noInput);
-        if (outcome.openTarget() != null) {
-            ActionSupport.open(context, out, outcome.openTarget());
+        var target = outcome.openTarget();
+        if (target != null) {
+            ActionSupport.open(context, out, target);
         }
         return outcome.exitCode();
     }
@@ -281,7 +284,7 @@ final class WorkChatDialogue {
             throw new StartPrompt.MissingInputException(STATE_ID, "turn", subjectId);
         }
         try (var follower = ChatStreamFollower.open(client, kind, subjectId, prompt.locale(),
-                                 context -> reprintKnows(context),
+                                 this::reprintKnows,
                                  cursorControl() ? this::onNotice : lines -> {
                                  }, cursorControl())) {
             var chat = client.openChat(kind, subjectId);
@@ -351,8 +354,9 @@ final class WorkChatDialogue {
             updated = submissionChat;
             showUnprintedTurns(submissionChat, loop);
         }
-        if (submission.ended() != null) {
-            showEndedCause(submission.ended());
+        var endedEvent = submission.ended();
+        if (endedEvent != null) {
+            showEndedCause(endedEvent);
             return null;
         }
         loop.saidNoProposal = reportNoProposalOnce(updated, loop.saidNoProposal);
@@ -365,24 +369,7 @@ final class WorkChatDialogue {
         while (true) {
             try {
                 if (follower.isActive()) {
-                    follower.drainQueuedEvents();
-                    var endedMeanwhile = follower.takePendingEnded();
-                    if (endedMeanwhile != null && currentChat.id().equals(endedMeanwhile.chatId())) {
-                        // The chat ended while the message was typed: show the cause, post nothing.
-                        return new TurnSubmission(currentChat, List.of(), endedMeanwhile, List.of(), null);
-                    }
-                    var accepted = client.postTurn(kind, subjectId, message, clientTurnId);
-                    printedTurnIds.add(accepted.turnId());
-                    var outcome = follower.followReply(prompt.reader(), currentChat.id(), accepted.turnId(),
-                                        currentChat.role().name(), printedTurnIds);
-                    if (outcome.leftDialogue()) {
-                        throw new StartPrompt.StartLeftException();
-                    }
-                    var refreshed = outcome.completedViaStream() || outcome.endedEvent() != null
-                                        ? client.readChatQuietly(kind, subjectId, currentChat)
-                                        : client.awaitReply(kind, subjectId, accepted.turnId(), currentChat);
-                    return new TurnSubmission(refreshed, outcome.heldLines(), outcome.endedEvent(),
-                                        outcome.completedRefs(), accepted.turnId());
+                    return followActiveTurn(message, follower, currentChat, printedTurnIds, clientTurnId);
                 }
                 var updated = client.chatTurn(kind, subjectId, message, clientTurnId, currentChat);
                 return new TurnSubmission(updated, List.of(), null, List.of(), null);
@@ -394,6 +381,28 @@ final class WorkChatDialogue {
                 }
             }
         }
+    }
+
+    private TurnSubmission followActiveTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
+                        Set<String> printedTurnIds, String clientTurnId) throws IOException {
+        follower.drainQueuedEvents();
+        var endedMeanwhile = follower.takePendingEnded();
+        if (endedMeanwhile != null && currentChat.id().equals(endedMeanwhile.chatId())) {
+            // The chat ended while the message was typed: show the cause, post nothing.
+            return new TurnSubmission(currentChat, List.of(), endedMeanwhile, List.of(), null);
+        }
+        var accepted = client.postTurn(kind, subjectId, message, clientTurnId);
+        printedTurnIds.add(accepted.turnId());
+        var outcome = follower.followReply(prompt.reader(), currentChat.id(), accepted.turnId(),
+                            currentChat.role().name(), printedTurnIds);
+        if (outcome.leftDialogue()) {
+            throw new StartPrompt.StartLeftException();
+        }
+        var refreshed = outcome.completedViaStream() || outcome.endedEvent() != null
+                            ? client.readChatQuietly(kind, subjectId, currentChat)
+                            : client.awaitReply(kind, subjectId, accepted.turnId(), currentChat);
+        return new TurnSubmission(refreshed, outcome.heldLines(), outcome.endedEvent(),
+                            outcome.completedRefs(), accepted.turnId());
     }
 
     private void showTranscript(ChatResource chat, ChatLoopState loop) {
@@ -609,9 +618,9 @@ final class WorkChatDialogue {
                 showNotice(notice.lines(), loop);
             }
         }
-        var ended = pending.ended();
-        if (ended != null && chat.id().equals(ended.chatId())) {
-            showEndedCause(ended);
+        var endedEvent = pending.ended();
+        if (endedEvent != null && chat.id().equals(endedEvent.chatId())) {
+            showEndedCause(endedEvent);
             return true;
         }
         return false;
@@ -689,8 +698,8 @@ final class WorkChatDialogue {
         for (var line : lines) {
             for (var ref : line.refs()) {
                 switch (ref.kind()) {
-                    case DECISION -> showDecisionStatus(ref.id(), loop);
-                    case HOLD -> showHoldStatus(ref.id(), loop);
+                    case DECISION -> showDecisionStatus(Objects.requireNonNull(ref.id()), loop);
+                    case HOLD -> showHoldStatus(Objects.requireNonNull(ref.id()), loop);
                     default -> {
                         // a task, file or plan in a notice needs no status line of its own
                     }
@@ -708,7 +717,7 @@ final class WorkChatDialogue {
             var message = ChatMessageKeys.render(new MessageText(line.key(), line.args()));
             rendered.add("\u2013 " + OutputSafety.stripControlSequences(
                                 MessageCatalogue.format(prompt.locale(), message.key(), message.args()))
-                                + " \u00b7 " + Display.eventTime(line.at(), clock));
+                                + DOT + Display.eventTime(line.at(), clock));
         }
         return rendered;
     }
@@ -974,7 +983,7 @@ final class WorkChatDialogue {
     private void printAcceptedNotice(ChatProposal updated, ChatLoopState loop) {
         loop.acceptedProposalTurnIds.add(updated.turnId());
         var applies = updated.applies();
-        if (applies != null && applies.key().endsWith("on_start")) {
+        if (applies != null && applies.key().endsWith(ON_START)) {
             var onStart = appliesText(updated);
             if (onStart != null) {
                 prompt.raw("  " + OutputSafety.stripControlSequences(onStart));
@@ -1003,7 +1012,7 @@ final class WorkChatDialogue {
         applies.args().forEach((name, value) -> args.put(name,
                             value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
         args.putIfAbsent(KEY_PLAN, OutputSafety.stripControlSequences(subjectId));
-        args.put("applies", applies.key().endsWith("on_start") ? "on_start" : "after_task");
+        args.put("applies", applies.key().endsWith(ON_START) ? ON_START : "after_task");
         var line = MessageCatalogue.format(prompt.locale(), "control.chat.revision_queued", args);
         printStatusLine("\u21bb", line, openHint());
         var target = new OpenTarget("plan", subjectId, null);
@@ -1261,7 +1270,7 @@ final class WorkChatDialogue {
         if (envelope != null) {
             parts.add(DecisionBlockWords.text(prompt.locale(), envelope.blocks()));
         }
-        printStatusLine("\u25c6", String.join(" \u00b7 ", parts), openHint());
+        printStatusLine("\u25c6", String.join(DOT, parts), openHint());
         var target = new OpenTarget("decision", id, null);
         loop.statusTargets.put(id, target);
         loop.lastStatusTarget = target;
@@ -1280,7 +1289,7 @@ final class WorkChatDialogue {
                 break;
             }
         }
-        printStatusLine("\u2016", String.join(" \u00b7 ", parts), openHint());
+        printStatusLine("\u2016", String.join(DOT, parts), openHint());
         var target = new OpenTarget("hold", subjectId, id);
         loop.statusTargets.put(id, target);
         loop.lastStatusTarget = target;

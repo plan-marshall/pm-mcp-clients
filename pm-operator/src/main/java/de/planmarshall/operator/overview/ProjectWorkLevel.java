@@ -242,8 +242,9 @@ public final class ProjectWorkLevel {
             detailParts.add(MessageCatalogue.format(locale, "overview.plan.off_track",
                                 Map.of("signal", OverviewFormatting.clean(plan.offTrackSignal()))));
         }
-        if (plan.queuedRevision() != null) {
-            detailParts.add(ChatRevisionText.line(locale, plan.queuedRevision(), plan.planId()));
+        var queuedRevision = plan.queuedRevision();
+        if (queuedRevision != null) {
+            detailParts.add(ChatRevisionText.line(locale, queuedRevision, plan.planId()));
         }
         appendPrDetails(detailParts, plan, locale, helpVisible);
         return detailParts;

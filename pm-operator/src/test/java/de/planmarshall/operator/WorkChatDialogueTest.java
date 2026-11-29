@@ -2511,25 +2511,6 @@ class WorkChatDialogueTest {
             assertEquals(List.of("alpha", "beta", "gamma"), outcomeRef.get().heldLines());
         }
 
-        /**
-         * Waits until the line editor at the chat's prompt shows {@code text}: the held line the
-         * dialogue offers, drawn before Enter accepts it.
-         */
-        private static void awaitPromptWith(VirtualScreenTerminal term, String text)
-                            throws InterruptedException {
-            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (System.nanoTime() < deadline) {
-                if (term.rawOutput().contains("\u203a " + text)) {
-                    return;
-                }
-                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
-                if (Thread.interrupted()) {
-                    throw new InterruptedException();
-                }
-            }
-            assertTrue(term.rawOutput().contains("\u203a " + text), term.rawOutput());
-        }
-
         @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")
         @CsvSource({"outline,plan,plan,true", "execute,plan,plan,false", "finalize,plan,plan,false",
                             "outline,archive,plan,false", "outline,plan,epic,false"})
@@ -2560,68 +2541,6 @@ class WorkChatDialogueTest {
             assertEquals(expected, out.toString().contains("proposes no change yet"), out.toString());
         }
 
-        private Result runWithReplyStreamingReply(int lines, boolean changes) throws Exception {
-            return runWithReplyStreamingReply(lines, changes, "xterm-256color");
-        }
-
-        private Result runWithReplyStreamingReply(int lines, boolean changes, String termKind)
-                            throws Exception {
-            var turnPosted = new CountDownLatch(1);
-            var chat = emptyChat();
-            fixture.start((request, response) -> {
-                var path = request.target();
-                if (path.endsWith("/events")) {
-                    try (var stream = response.events(200)) {
-                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
-                        stream.send("chat.turn.started", startedData());
-                        stream.send("chat.turn.delta", eventData("chat.turn.delta", SUBJECT,
-                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "text", "Answer line\n")));
-                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
-                                            noticePayload(lines)));
-                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
-                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
-                                                                "status", "complete", "untrusted", false,
-                                                                "text", "Answer line", "refs", List.of(), "lines", List.of())));
-                        pump();
-                    } catch (InterruptedException _) {
-                        Thread.currentThread().interrupt();
-                    }
-                } else if (path.endsWith("/chat/turns")) {
-                    response.json(202, "{\"turn_id\":\"T-1\"}");
-                    turnPosted.countDown();
-                } else if (path.endsWith("/chat")) {
-                    response.json(200, chat);
-                } else {
-                    response.send(404, null, "");
-                }
-            });
-            var out = new StringWriter();
-            String screen;
-            try (var term = VirtualScreenTerminal.create(160, 40)) {
-                var env = new HashMap<>(fixture.environment());
-                env.put("LANG", "en_US.UTF-8");
-                env.put("TERM", termKind);
-                var fixed = new OperatorContext(env, fixture.base().getParent(), true,
-                                    ClientEnvironment.capture(env), term::terminal, null,
-                                    Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
-                                                        ZoneOffset.UTC));
-                term.type("hi\n\n");
-                var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!seenNotice(term, out) && System.nanoTime() < deadline) {
-                    pump();
-                }
-                if (changes) {
-                    term.type("changes\n");
-                    pump();
-                }
-                term.type("q\n");
-                term.endOfInput();
-                WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", SUBJECT, false, false);
-                screen = String.join("\n", term.screen().lines());
-            }
-            return new Result(out.toString(), screen);
-        }
-
         private record Result(String text, String screen) {
             private String combined() {
                 return screen + "\n" + text;
@@ -2630,22 +2549,6 @@ class WorkChatDialogueTest {
 
         private static void pump() {
             LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(150));
-        }
-
-        private static void awaitScreenContains(VirtualScreenTerminal term, String expected)
-                            throws InterruptedException {
-            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (System.nanoTime() < deadline) {
-                if (String.join("\n", term.screen().lines()).contains(expected)) {
-                    return;
-                }
-                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
-                if (Thread.interrupted()) {
-                    throw new InterruptedException();
-                }
-            }
-            assertTrue(String.join("\n", term.screen().lines()).contains(expected),
-                                String.join("\n", term.screen().lines()));
         }
 
         private static boolean seenNotice(VirtualScreenTerminal term, StringWriter out) {

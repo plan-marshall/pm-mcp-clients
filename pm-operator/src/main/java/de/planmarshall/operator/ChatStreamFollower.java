@@ -118,16 +118,28 @@ final class ChatStreamFollower implements AutoCloseable {
     private volatile boolean following;
     private final @Nullable Thread sseThread;
 
-    private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId, String locale,
-                        Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter,
-                        boolean immediateNotices, @Nullable HttpExchange exchange) {
+    /**
+     * How the follower presents what the stream carries.
+     *
+     * @param locale           the interface locale
+     * @param replyContext     what a reply started with
+     * @param noticePrinter    where a notice goes that arrives while no reply is followed
+     * @param immediateNotices whether a notice is printed at once, {@code false} to print it at the
+     *                         next prompt (a terminal without cursor control)
+     */
+    private record Presentation(String locale, Consumer<ChatContext> replyContext,
+                        Consumer<List<NarrativeLine>> noticePrinter, boolean immediateNotices) {
+    }
+
+    private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId,
+                        Presentation presentation, @Nullable HttpExchange exchange) {
         this.client = client;
         this.kind = kind;
         this.subjectId = subjectId;
-        this.locale = locale;
-        this.replyContext = replyContext;
-        this.noticePrinter = noticePrinter;
-        this.immediateNotices = immediateNotices;
+        this.locale = presentation.locale();
+        this.replyContext = presentation.replyContext();
+        this.noticePrinter = presentation.noticePrinter();
+        this.immediateNotices = presentation.immediateNotices();
         this.exchange = exchange;
         if (exchange != null) {
             this.sseThread = Thread.ofPlatform().daemon(true)
@@ -166,11 +178,11 @@ final class ChatStreamFollower implements AutoCloseable {
                         Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter,
                         boolean immediateNotices) {
         HttpExchange opened = null;
+        var presentation = new Presentation(locale, replyContext, noticePrinter, immediateNotices);
         try {
             opened = client.openEvents(kind, subjectId);
             if (opened.status() == 200) {
-                return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, noticePrinter,
-                                    immediateNotices, opened);
+                return new ChatStreamFollower(client, kind, subjectId, presentation, opened);
             }
             opened.close();
         } catch (IOException _) {
@@ -178,8 +190,7 @@ final class ChatStreamFollower implements AutoCloseable {
                 closeQuietly(opened);
             }
         }
-        return new ChatStreamFollower(client, kind, subjectId, locale, replyContext, noticePrinter,
-                            immediateNotices, null);
+        return new ChatStreamFollower(client, kind, subjectId, presentation, null);
     }
 
     boolean isActive() {
@@ -545,23 +556,7 @@ final class ChatStreamFollower implements AutoCloseable {
             var sse = activeExchange.events();
             SseEvent event;
             while (!closed.get() && (event = sse.next()) != null) {
-                var parsed = parseMap(event.data());
-                if (parsed == null) {
-                    continue;
-                }
-                var name = event.event() != null && !event.event().isBlank()
-                                    ? event.event()
-                                    : stringMember(parsed, EventEnvelope.FIELD_EVENT);
-                if (name != null && ROUTED_EVENTS.contains(name)) {
-                    if (immediateNotices && EVENT_COMPLETED.equals(name) && !following) {
-                        var completed = completedNotice(parsed);
-                        if (completed != null) {
-                            noticePrinter.accept(completed.lines());
-                            continue;
-                        }
-                    }
-                    enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
-                }
+                route(event);
             }
         } catch (IOException _) {
             // Stream closed or broken; signal completion loop below.
@@ -569,6 +564,31 @@ final class ChatStreamFollower implements AutoCloseable {
             streamEnded.set(true);
             enqueue(StreamItem.CLOSED);
         }
+    }
+
+    /**
+     * Routes one stream event: an idle notice goes straight to the printer, every other routed
+     * event waits in the queue for the dialogue.
+     */
+    private void route(SseEvent event) {
+        var parsed = parseMap(event.data());
+        if (parsed == null) {
+            return;
+        }
+        var name = event.event() != null && !event.event().isBlank()
+                            ? event.event()
+                            : stringMember(parsed, EventEnvelope.FIELD_EVENT);
+        if (name == null || !ROUTED_EVENTS.contains(name)) {
+            return;
+        }
+        if (immediateNotices && EVENT_COMPLETED.equals(name) && !following) {
+            var completed = completedNotice(parsed);
+            if (completed != null) {
+                noticePrinter.accept(completed.lines());
+                return;
+            }
+        }
+        enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
     }
 
     private void enqueue(StreamItem item) {
