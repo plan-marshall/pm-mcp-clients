@@ -390,6 +390,7 @@ describe('chat store and follow lifecycle', () => {
       expect(turns[0].delivery).toBe('not_sent');
       expect(turns[0].text).toBe('Do not lose me');
       expect(turns[0].client_turn_id).toBe(failedTurn!.client_turn_id);
+      expect(get(store).draft).toBe('Do not lose me');
     });
   });
 

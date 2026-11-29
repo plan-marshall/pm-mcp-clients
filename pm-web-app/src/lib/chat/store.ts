@@ -756,11 +756,19 @@ export function createChatStore(
     pendingTurn?: LocalChatTurn,
   ): Promise<void> {
     patch({ sending: true, error: null });
+    const chatIdBeforeSend = state.chat?.id ?? null;
+    let draftOwner = ownedDraftVersion;
     try {
       await ensureChatOpen(pendingTurn);
+      // A replacement chat clears the composer and bumps the draft version. The turn still owns
+      // the text it was given, so carry the ownership across — unless the operator typed since,
+      // which the emptied draft would not show.
+      if (draftOwner !== null && (state.chat?.id ?? null) !== chatIdBeforeSend && state.draft === '') {
+        draftOwner = draftVersion;
+      }
       const accepted = await sendChatTurn(target, text, clientTurnId);
       const nextTurns = reconcileAcceptedTurn(clientTurnId, accepted.turn_id);
-      const shouldClearDraft = ownedDraftVersion !== null && ownedDraftVersion === draftVersion;
+      const shouldClearDraft = draftOwner !== null && draftOwner === draftVersion;
       if (shouldClearDraft) {
         clearStoredDraft(draftKey);
         draftVersion += 1;
@@ -772,7 +780,7 @@ export function createChatStore(
         turns: nextTurns,
       });
     } catch (error) {
-      const shouldRestoreDraft = ownedDraftVersion !== null && ownedDraftVersion === draftVersion;
+      const shouldRestoreDraft = draftOwner !== null && draftOwner === draftVersion;
       if (shouldRestoreDraft) {
         writeStoredDraft(draftKey, state.chat?.id ?? null, text);
       }
