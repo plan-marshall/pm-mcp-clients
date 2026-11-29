@@ -344,6 +344,7 @@ plan spec names the plan, proposal and finding documents it comes from.
     - `spec-skills`: `emit_allowed: true`.
     - PLAN-136's L3-5 and L3-6 fit PLAN-179's D2. They can fold in only before PLAN-179 starts, and only on the operator's word.
   - **Next:** PLAN-190, then PLAN-192 (after PLAN-200), then PLAN-140 (after PLAN-139).
+  - → 2026-11-29 (the operator: "#179 is running"): PLAN-179 is `running`, without the PLAN-136 folds, because its spec is now frozen. L3-5 and L3-6 need another owner. All four slots are full: PLAN-200, 201, 139 and 179.
 
 - 2026-11-29 (operator: "analyze, land and emit"): **PLAN-62 SHIPPED; PLAN-139 STOPPED BEFORE ITS PR, RE-EMITTED; PLAN-201 AND PLAN-139 TAKE THE TWO FREE SLOTS.**
   - **PLAN-62** shipped #610 (`14d728b3`). `landings/PLAN-62.md` records it.
@@ -808,7 +809,7 @@ plan spec names the plan, proposal and finding documents it comes from.
   - **Proposed owners:**
     - L3-2 → the running PLAN-200 D2, by a paste;
     - L3-1, with L3-4 and L3-8 → PLAN-192, which hosts `Chat` and creates `chat.spec.js`;
-    - L3-5 and L3-6 → PLAN-179 D2, before it starts;
+    - L3-5 and L3-6 → PLAN-179 D2 was missed: it started first, so they go to PLAN-192 or the small lane;
     - L3-3 and L3-9 → a contract follow-up;
     - L3-7 (a compatibility constructor in `ProcessTree`) and L3-10 → a small lane.
 
