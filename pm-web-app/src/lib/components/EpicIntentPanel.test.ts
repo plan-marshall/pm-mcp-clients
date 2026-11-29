@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/svelte';
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/svelte';
 import EpicIntentPanel from './EpicIntentPanel.svelte';
 import { apiClient, type EpicIntentRecord } from '../api/client';
+import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -227,5 +228,74 @@ describe('EpicIntentPanel', () => {
 
     expect(read.mock.calls).toHaveLength(reads);
     expect(screen.queryByTestId('epic-changed')).toBeNull();
+  });
+
+  it("reads again for its own epic's row change and not for another epic's", async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const read = vi.spyOn(apiClient, 'getEpicIntent').mockResolvedValue(epicIntent());
+
+    render(EpicIntentPanel, { props: { epicId: 'relay-hardening' } });
+    await screen.findByTestId('epic-destination');
+    const reads = read.mock.calls.length;
+
+    onEvent?.('epic.row_changed', { epic_id: 'relay-v2' });
+    expect(read.mock.calls).toHaveLength(reads);
+
+    onEvent?.('epic.row_changed', { epic_id: 'relay-hardening' });
+    await waitFor(() => expect(read.mock.calls.length).toBe(reads + 1));
+  });
+
+  it('keeps the held record and offers a retry when a live refresh fails', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getEpicIntent')
+      .mockResolvedValueOnce(epicIntent())
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockResolvedValueOnce(epicIntent({ destination: 'The relay survives a restart.' }));
+
+    render(EpicIntentPanel, { props: { epicId: 'relay-hardening' } });
+    await screen.findByTestId('epic-destination');
+
+    onEvent?.('epic.decomposition_changed');
+
+    expect(await screen.findByTestId('epic-intent-refresh-failed')).toHaveTextContent(
+      'The machine is not reachable',
+    );
+    // The record stays: a failed refresh is a failure beside the read, never a blank panel.
+    expect(screen.getByTestId('epic-destination')).toHaveTextContent('The relay survives a dropped');
+
+    await fireEvent.click(screen.getByTestId('epic-intent-refresh-retry'));
+    await waitFor(() =>
+      expect(screen.getByTestId('epic-destination')).toHaveTextContent(
+        'The relay survives a restart.',
+      ),
+    );
+    expect(screen.queryByTestId('epic-intent-refresh-failed')).not.toBeInTheDocument();
+  });
+
+  it('says that the record changed in a live region', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getEpicIntent')
+      .mockResolvedValueOnce(epicIntent())
+      .mockResolvedValueOnce(epicIntent({ destination: 'The relay survives a restart.' }));
+
+    render(EpicIntentPanel, { props: { epicId: 'relay-hardening' } });
+    await screen.findByTestId('epic-destination');
+
+    onEvent?.('epic.decomposition_changed');
+
+    const changed = await screen.findByTestId('epic-changed');
+    expect(changed).toHaveAttribute('role', 'status');
   });
 });

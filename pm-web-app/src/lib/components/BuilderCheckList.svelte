@@ -1,7 +1,6 @@
 <script lang="ts">
   import { t } from '../i18n';
   import {
-    apiClient,
     BUILDER_SORTS,
     type BuilderCheckRecord,
     type BuilderQuestionRecord,

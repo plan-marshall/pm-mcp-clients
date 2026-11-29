@@ -866,7 +866,9 @@
                 </p>
               {/if}
             </section>
-            <EpicIntentPanel {epicId} />
+            {#key epicId}
+              <EpicIntentPanel {epicId} />
+            {/key}
           </div>
         {:else if activeTab === 'landings'}
           <div

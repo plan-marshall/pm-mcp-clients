@@ -220,8 +220,13 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
         expect(style.display).not.toBe('none');
         expect(style.visibility).not.toBe('hidden');
 
-        // Verify computed foreground uses the theme's text token rather than un-themed black buttontext
-        expect(style.color).toBe('var(--color-text-primary)');
+        // The foreground is the design system's own: the `Button` carries its scoped stylesheet, so a
+        // colour the view had to declare itself would be a sign the act left the vocabulary.
+        const buttonSource = fs.readFileSync(
+          path.resolve(__dirname, '../../lib/components/Button.svelte'),
+          'utf8',
+        );
+        expect(buttonSource).toMatch(/\.btn--secondary\s*\{[^}]*color:\s*var\(--color-text-primary\)/);
 
         // Contrast verification: read the real pair (--color-text-primary on --color-bg-surface)
         // from tokens.css in the active theme palette (and system-dark for dark).

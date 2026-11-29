@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import PlanIntentPanel from './PlanIntentPanel.svelte';
 import { apiClient, type PlanIntentRecord } from '../api/client';
+import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -141,7 +142,7 @@ describe('PlanIntentPanel', () => {
       'Make the relay reconnect without losing queued events.',
     );
     expect(screen.getByTestId('intent-counts')).toHaveTextContent(
-      '4 criteria · 1 met · 1 not met · 1 not verified',
+      '4 criteria · 1 met · 1 not met · 1 not verified · 1 not reviewed',
     );
   });
 
@@ -371,6 +372,72 @@ describe('PlanIntentPanel', () => {
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 4'));
     expect(screen.getByTestId('intent-changed')).toHaveTextContent('the record changed');
+  });
+
+  it("does not read again for another plan's event, and holds its own record on a failed refresh", async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const read = vi
+      .spyOn(apiClient, 'getPlanIntent')
+      .mockResolvedValueOnce(intent())
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockResolvedValueOnce(intent({ revision: 4 }));
+
+    render(PlanIntentPanel, { props: { planId: 'fix-relay', deliverables: [] } });
+    await screen.findByTestId('intent-head');
+    expect(read).toHaveBeenCalledTimes(1);
+
+    onEvent?.('phase.changed', { plan_id: 'other-plan' });
+    expect(read).toHaveBeenCalledTimes(1);
+
+    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
+
+    expect(await screen.findByTestId('intent-refresh-failed')).toHaveTextContent(
+      'The machine is not reachable',
+    );
+    // The held record stays on screen, and its retry reads the record again.
+    expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 3');
+
+    await fireEvent.click(screen.getByTestId('intent-refresh-retry'));
+    await waitFor(() => expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 4'));
+    expect(screen.queryByTestId('intent-refresh-failed')).not.toBeInTheDocument();
+  });
+
+  it('says that the record changed in a live region', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getPlanIntent')
+      .mockResolvedValueOnce(intent())
+      .mockResolvedValueOnce(intent({ revision: 4 }));
+
+    render(PlanIntentPanel, { props: { planId: 'fix-relay', deliverables: [] } });
+    await screen.findByTestId('intent-head');
+
+    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
+
+    const changed = await screen.findByTestId('intent-changed');
+    expect(changed).toHaveAttribute('role', 'status');
+  });
+
+  it('points the reason toggle at the reason it opens', async () => {
+    await renderPanel(intent());
+
+    const toggle = screen.getByTestId('criterion-reason-AC-002');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const reasonId = toggle.getAttribute('aria-controls');
+    expect(reasonId).toBe('criterion-reason-AC-002');
+    expect(document.getElementById(reasonId ?? '')).toHaveTextContent(
+      'The compatibility test still fails',
+    );
   });
 
   it('keeps the newer record when two reads answer out of order', async () => {

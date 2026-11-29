@@ -64,7 +64,7 @@
     getNodeStateIcon,
     getNodeStateText,
   } from '../utils/processNode';
-  import { displayPruneReason, displayState, formatChangeSize } from '../display';
+  import { displayPruneReason, displayState, displayError, formatChangeSize } from '../display';
   import { buildChain, upOf } from '../navigation/chain';
   import { formatAddress, PLAN_TABS, type Address, type PlanTab } from '../routes';
   import { writeAddress } from '../navigation/history';
@@ -493,12 +493,12 @@
     const request = ++intentRequest;
     const currentId = planId;
     intentLoading = true;
-    intentError = null;
     try {
       const record = await apiClient.getPlanIntent(currentId);
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
+      intentError = null;
       intentHasRecord = record !== null;
       intentCheck = record?.builder_check ?? null;
       if (record === null) {
@@ -788,7 +788,7 @@
       if (event === 'plan.change_captured') {
         applyCapturedChange(data);
       }
-      if (refreshesIntentView(event) && activeTab === 'intent') {
+      if (refreshesIntentView(event, data, planId) && activeTab === 'intent') {
         void loadIntent();
       }
     });
@@ -1820,7 +1820,7 @@
         aria-label={$t('intent.tab.title')}
         data-testid="plan-intent-panel-tab"
       >
-        {#if intentError !== null}
+        {#if intentError !== null && !intentHasRecord}
           <ErrorState
             code={intentError}
             actionLabel={$t('common.action.retry')}
@@ -1834,6 +1834,24 @@
         {:else if !intentHasRecord}
           <p class="text-muted" data-testid="plan-intent-none">{$t('intent.plan.none')}</p>
         {:else}
+          {#if intentError !== null}
+            <p class="text-muted" data-testid="plan-intent-refresh-failed" role="status">
+              <span>
+                {$t('intent.record.read_failed', {
+                  reason: displayError(intentError, $t).title,
+                })}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                loading={intentLoading}
+                data-testid="plan-intent-refresh-retry"
+                onclick={() => void loadIntent()}
+              >
+                {$t('common.action.retry')}
+              </Button>
+            </p>
+          {/if}
           <PlanIntentPanel
             planId={plan.plan_id}
             deliverables={intentDeliverables}
