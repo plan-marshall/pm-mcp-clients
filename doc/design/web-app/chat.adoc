@@ -217,7 +217,7 @@ The keyboard microphone of a phone, macOS dictation (`Fn` twice) and Windows voi
 === The App's Microphone
 
 * *Where*: a microphone `IconButton` (`web.voice.start`) in the composer and in every prose text area (a reason, a description, own words). It is shown only when a method of the speech role is allowed for the machine and the project, available in this browser, and chosen for it (<<methods>>).
-* *Press to talk*: from the press until _Stop and insert_ (`web.voice.stop`) or _Cancel_ (`common.action.cancel`), the field shows a level meter and the time so far (`web.voice.recording`); `Escape` cancels. Then `Turning it into text…` (`web.voice.transcribing`).
+* *Press to talk*: from the press until _Stop and insert_ (`web.voice.stop`) or _Cancel_ (`common.action.cancel`), the field shows a level meter and the time so far (`web.voice.recording`); `Escape` cancels. With the local model a recording ends by itself at the longest recording in time its check derived, where that is shorter than two minutes, and the time shows it from the start (`0:12 of 0:48`, `web.voice.recording_limit`), so a recording the model cannot finish in time is never made. Then `Turning it into text…` (`web.voice.transcribing`).
 * *The text* is inserted at the cursor as ordinary text the operator can change; it is never sent by itself and is not marked untrusted.
 * *A failure* keeps the recording in memory with `Not turned into text: <reason>` (`web.voice.failed`), _Try again_ and _Discard the recording_ (`web.voice.discard`); it is never stored.
 * *The microphone permission* is asked by the browser on first use; refused, the button says how to allow it in this browser's site settings (`web.voice.denied`).
