@@ -147,6 +147,7 @@ The documents are the specification; read them first: `doc/design/web-app/epic-v
 - OBSERVED: `pm-web-e2e/tests/chrome.spec.js` — present at HEAD 33aed802 (amendment 2026-11-28)
 - OBSERVED: `pm-api/src/main/resources/messages/designer.en.properties` — present at HEAD 33aed802 (amendment 2026-11-28)
 - OBSERVED: `pm-api/src/main/resources/messages/designer.de.properties` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/components/Tabs.test.ts` — present at fc56e494 (re-grounding 2026-11-29)
 
 ## Dependencies and Sequencing
 
@@ -261,6 +262,45 @@ On the operator's word of 2026-11-28 ("5 and 6: stage a plan or add to existing 
   - Reproduce it on `main` with the plan's ports, find the cause, fix it in the test or the app, and name the cause in the pull request.
   - PLAN-85 (staged) also has `chrome.spec.js` in its surface. Whichever lands second rebases.
 - **Done when, added to D4:** the full `-Pe2e` run at the head passes `designer.spec.js` and `chrome.spec.js` with no retry, cited by its log (evidence order: `test-first`, the red run on `main` cited first).
+
+## Re-Grounding 2026-11-29 (at `fc56e494`)
+
+A read-only sub-agent of the orchestrator re-grounded this spec at `origin/main` `fc56e494`. Nothing was built.
+- Since `33aed802`, two code commits have landed: #610 (`14d728b3`, PLAN-62) and #618 (`88c8595b`, PLAN-136).
+- Only four files of this surface changed: `PlanView.svelte`, `PlanView.test.ts`, `client.ts` (+11) and `running-work.json`.
+- Every other surface file is byte-identical, so the verdicts of 2026-11-28 still hold. This section binds over them where it moves a line.
+
+**Gate cleared.** PLAN-136 and PLAN-62 have both landed, so the 8 shared files are no longer a block.
+
+**Deliverables.**
+- D1 holds. `EpicView.svelte` and `FindingsReviewModal` are untouched.
+- D2 holds and is still needed:
+  - `PlanView` still reloads the Intent tab on the event name alone (`PlanView.svelte:791`).
+  - A failed read still replaces the tab with `ErrorState` (`:1823-1828`).
+  - #618's `plan_id` filter covers only the queued-revision banner (`applyQueuedRevision`, `:410-416`), not the intent reload.
+- D3 stays void.
+- D4 holds. The panels are mounted at `PlanView.svelte:1837-1843`, and the non-404 rethrow of `readRecord` is at `client.ts:4327-4337`.
+- D5 holds:
+  - `PlanIntentResource.java:456`;
+  - `client.ts:2791`, with `recordRequiredObjects` at `:2687`;
+  - `intent-and-outline.adoc:104`;
+  - `EpicIntentResource.java:150`;
+  - `intent.non_goals.none` is not on main yet;
+  - `running-work.json` `non_goals` at `:1222` and `:1429`, and `intent.ready` at `:7348`.
+- The amendment (the e2e reds) holds:
+  - `designer.spec.js:264`, with the assertion at `:272`;
+  - `designer.en.properties:99` and `designer.de.properties:98`;
+  - `chrome.spec.js:31`, whose cause is still unread. The PR names the app file that fixes it.
+
+**Moved lines.**
+- `PlanView.svelte`: `706-708` → `791`, `1612-1618` → `1823-1828`, `1626-1632` → `1837-1843`.
+- `client.ts`: `2788` → `2791`, `2684-2690` → `2687`, `4318` → `4327-4337`.
+
+**Surface.** Nothing is missing on main. Add `pm-web-app/src/lib/components/Tabs.test.ts` (present at `fc56e494`) for the tab `id`/`aria-labelledby` change.
+
+**Overlap with the running plans:**
+- PLAN-200, 201 and 139: 0 shared code files.
+- The staged PLAN-190 shares `PlanView.svelte` and `PlanView.test.ts`. Whichever merges second merges `main`.
 
 ## Hand-Off Command
 
