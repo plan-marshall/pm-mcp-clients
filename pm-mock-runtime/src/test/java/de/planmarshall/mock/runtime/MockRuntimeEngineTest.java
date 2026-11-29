@@ -1247,6 +1247,27 @@ class MockRuntimeEngineTest {
     }
 
     @Test
+    @DisplayName("find answers the control epic once, and each match key is unique")
+    void findAnswersTheControlEpicOnce() throws Exception {
+        engine.switchScenario(StandardScenarios.RUNNING_WORK);
+
+        var found = send("GET", "/api/v1/find?q=relay", auth, new byte[0], false);
+        assertEquals(200, found.status(), String.valueOf(found.json()));
+
+        var matches = JsonTree.asArray(found.json().get("matches"));
+        assertNotNull(matches);
+        var keys = matches.stream()
+                .map(JsonTree::asObject)
+                .filter(Objects::nonNull)
+                .map(match -> JsonTree.string(match, "kind") + ":" + JsonTree.string(match, "id"))
+                .toList();
+
+        assertEquals(keys.size(), new java.util.HashSet<>(keys).size(),
+                "a match key must be unique, or the palette's keyed list throws: " + keys);
+        assertTrue(keys.contains("epic:relay-docs-epic"), keys.toString());
+    }
+
+    @Test
     @DisplayName("a concurrent find during an enrol does not throw")
     void concurrentFindDuringEnrolDoesNotThrow() throws Exception {
         engine.switchScenario(StandardScenarios.PROJECTS_AND_START);

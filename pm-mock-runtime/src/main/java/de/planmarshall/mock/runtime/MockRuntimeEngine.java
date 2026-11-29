@@ -8096,6 +8096,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (id != null && !seen.contains(id)) {
                 var title = JsonTree.string(row, KEY_TITLE);
                 if (matchesText(text, id, title, null)) {
+                    seen.add(id);
                     matches.add(new FindMatch(FindKind.EPIC, id, requireText(title, id),
                             location(JsonTree.string(row, KEY_PROJECT), null), location(id, title), null, false, null));
                 }
@@ -8107,6 +8108,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             for (var entry : controlEpics.entrySet()) {
                 var id = entry.getKey();
                 if (!seen.contains(id) && matchesText(text, id, null, null)) {
+                    seen.add(id);
                     matches.add(new FindMatch(FindKind.EPIC, id, id,
                             location(entry.getValue().projectId(), null), location(id, id), null, false, null));
                 }
