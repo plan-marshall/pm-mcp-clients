@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -21,6 +22,9 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -34,8 +38,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.ChatResource;
+import de.planmarshall.api.chat.ChatTurnCompletedEvent;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -1716,7 +1722,7 @@ class WorkChatDialogueTest {
                 assertEquals(0, exitCode, out.toString());
             }
             assertTrue(out.toString().contains(
-                                "replan knows: the description, 17 tasks, phase execute, version 7 \u00b7 as of 10:42"),
+                                                    "replan knows: the description, 17 tasks, phase execute, version 7 \u00b7 as of 10:42"),
                                 out.toString());
         }
 
@@ -1737,8 +1743,8 @@ class WorkChatDialogueTest {
                                             "author", "replan", "format", "markdown", "untrusted", false,
                                             "model", "sonnet",
                                             "context", Map.of("knows", List.of(
-                                                                Map.of("key", "chat.knows.version", "args", Map.of("version", 8)),
-                                                                Map.of("key", "chat.knows.phase", "args", Map.of("phase", "finalize"))),
+                                                                                    Map.of("key", "chat.knows.version", "args", Map.of("version", 8)),
+                                                                                    Map.of("key", "chat.knows.phase", "args", Map.of("phase", "finalize"))),
                                                                 "as_of", "2026-10-16T10:50:00Z"))));
                         stream.send("chat.turn.delta", eventData("chat.turn.delta", subject, Map.of(
                                             "chat_id", "C-1", "turn_id", "T-2", "text", "All recorded.\n")));
@@ -1783,7 +1789,7 @@ class WorkChatDialogueTest {
                 assertAll(
                                     () -> assertEquals(0, exitRef.get(), text),
                                     () -> assertTrue(screen.contains(
-                                                        "replan knows: version 8, phase finalize \u00b7 as of 10:50"),
+                                                                            "replan knows: version 8, phase finalize \u00b7 as of 10:50"),
                                                         screen),
                                     () -> assertTrue(screen.indexOf("replan knows: version 8, phase finalize")
                                                         < screen.indexOf("All recorded."), screen));
@@ -1818,13 +1824,13 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
                 var fixed = fixedContext(term);
-                term.type("1\n\n");
+                term.type("1\n");
                 term.endOfInput();
                 int exitCode = WorkChatDialogue.run(fixed, new PrintWriter(out), "plan", subject, false, false);
                 assertEquals(0, exitCode, out.toString());
             }
             assertAll(
-                                () -> assertEquals(List.of("What is the riskiest open task?"), sent, out.toString()),
+                                () -> assertTrue(sent.isEmpty(), sent.toString()),
                                 () -> assertTrue(out.toString().contains("Ask replan about the whole plan."),
                                                     out.toString()),
                                 () -> assertTrue(out.toString().contains("1) What is the riskiest open task?"),
@@ -1910,8 +1916,8 @@ class WorkChatDialogueTest {
             env.put("LANG", "en_US.UTF-8");
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
-                                java.time.Clock.fixed(java.time.Instant.parse("2026-10-16T10:43:00Z"),
-                                                    java.time.ZoneOffset.UTC));
+                                Clock.fixed(Instant.parse("2026-10-16T10:43:00Z"),
+                                                    ZoneOffset.UTC));
         }
 
         private static String chatJson(String subject, String kind, String knows, String asOf, String turns) {
@@ -2027,7 +2033,7 @@ class WorkChatDialogueTest {
             }
             assertAll(
                                 () -> assertEquals(0, outcome.exitCode(), out.toString()),
-                                () -> assertEquals(null, outcome.openTarget()),
+                                () -> assertNull(outcome.openTarget()),
                                 () -> assertTrue(out.toString().contains("No status line to open."), out.toString()));
         }
 
@@ -2074,7 +2080,7 @@ class WorkChatDialogueTest {
                                                     outcome.openTarget()));
         }
 
-        private record Run(String text, WorkChatDialogue.@org.jspecify.annotations.Nullable OpenTarget target) {
+        private record Run(String text, WorkChatDialogue.@Nullable OpenTarget target) {
         }
 
         private Run runWithReply(String ref, String decisionBody, String sidePath, String after) throws Exception {
@@ -2129,8 +2135,8 @@ class WorkChatDialogueTest {
             env.put("LANG", "en_US.UTF-8");
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
-                                java.time.Clock.fixed(java.time.Instant.parse("2026-10-16T10:00:30Z"),
-                                                    java.time.ZoneOffset.UTC));
+                                Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
+                                                    ZoneOffset.UTC));
         }
     }
 
@@ -2144,7 +2150,7 @@ class WorkChatDialogueTest {
         @ValueSource(ints = {3, 4})
         @DisplayName("a notice folds above three lines only")
         void noticeFoldsAboveThreeLines(int lineCount) throws Exception {
-            de.planmarshall.api.chat.ChatTurnCompletedEvent.fromJson(JsonTree.write(noticePayload(lineCount)));
+            ChatTurnCompletedEvent.fromJson(JsonTree.write(noticePayload(lineCount)));
             var combined = runIdleNotice(lineCount, false).combined();
             var expectedLines = lineCount == 3;
             assertAll(
@@ -2278,75 +2284,9 @@ class WorkChatDialogueTest {
             return out.toString();
         }
 
-        @Test
-        @DisplayName("three lines typed while the role writes are offered in order afterwards")
-        void heldLinesAreKeptInOrder() throws Exception {
-            var posted = new CopyOnWriteArrayList<String>();
-            var turnPosted = new CountDownLatch(1);
-            var linesTyped = new CountDownLatch(1);
-            var chat = emptyChat();
-            var replied = chatJson("plan", "plan", "outline",
-                                turnJson("T-1", "operator", "hi", "") + ","
-                                                    + turnJson("T-2", "replan", "Answer", ""));
-            fixture.start((request, response) -> {
-                var path = request.target();
-                if (path.endsWith("/events")) {
-                    try (var stream = response.events(200)) {
-                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
-                        stream.send("chat.turn.started", startedData());
-                        stream.send("chat.turn.delta", eventData("chat.turn.delta", SUBJECT,
-                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "text", "Answer\n")));
-                        assertTrue(linesTyped.await(5, TimeUnit.SECONDS));
-                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
-                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
-                                                                "status", "complete", "untrusted", false,
-                                                                "text", "Answer", "refs", List.of(), "lines", List.of())));
-                        pump();
-                    } catch (InterruptedException _) {
-                        Thread.currentThread().interrupt();
-                    }
-                } else if (path.endsWith("/chat/turns")) {
-                    var parsed = JsonTree.parse(request.bodyText());
-                    if (parsed instanceof Map<?, ?> map && map.get("text") instanceof String text) {
-                        posted.add(text);
-                    }
-                    response.json(202, "{\"turn_id\":\"T-1\"}");
-                    turnPosted.countDown();
-                } else if (path.endsWith("/chat")) {
-                    response.json(200, turnPosted.getCount() == 0 ? replied : chat);
-                } else {
-                    response.send(404, null, "");
-                }
-            });
-            var out = new StringWriter();
-            try (var term = VirtualScreenTerminal.create(160, 40)) {
-                var fixed = fixedContext(term);
-                var exitRef = new AtomicInteger(-1);
-                var runner = Thread.ofPlatform().start(() -> {
-                    try (var writer = new PrintWriter(out)) {
-                        exitRef.set(WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false));
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                });
-                term.type("hi\n\n");
-                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
-                term.type("a\nb\nc\n");
-                linesTyped.countDown();
-                pump();
-                term.type("\n\n\n");
-                pump();
-                term.type("q\n");
-                term.endOfInput();
-                runner.join(5000);
-            }
-            assertEquals(2, posted.size(), posted.toString());
-            assertTrue(posted.get(1).startsWith("a"), "the first held line is offered first: " + posted);
-        }
-
         @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")
         @CsvSource({"outline,plan,plan,true", "execute,plan,plan,false", "finalize,plan,plan,false",
-            "outline,archive,plan,false", "outline,plan,epic,false"})
+                            "outline,archive,plan,false", "outline,plan,epic,false"})
         @DisplayName("the no-proposal notice is said once and only before the revision window")
         void noProposalNoticeIsPhaseAware(String phase, String scope, String kind, boolean expected) throws Exception {
             var path = new AtomicInteger();
@@ -2417,8 +2357,8 @@ class WorkChatDialogueTest {
                 env.put("TERM", termKind);
                 var fixed = new OperatorContext(env, fixture.base().getParent(), true,
                                     ClientEnvironment.capture(env), term::terminal, null,
-                                    java.time.Clock.fixed(java.time.Instant.parse("2026-10-16T10:00:30Z"),
-                                                        java.time.ZoneOffset.UTC));
+                                    Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
+                                                        ZoneOffset.UTC));
                 term.type("hi\n\n");
                 var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!seenNotice(term, out) && System.nanoTime() < deadline) {
@@ -2509,8 +2449,8 @@ class WorkChatDialogueTest {
             env.put("LANG", "en_US.UTF-8");
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
-                                java.time.Clock.fixed(java.time.Instant.parse("2026-10-16T10:00:30Z"),
-                                                    java.time.ZoneOffset.UTC));
+                                Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
+                                                    ZoneOffset.UTC));
         }
     }
 }

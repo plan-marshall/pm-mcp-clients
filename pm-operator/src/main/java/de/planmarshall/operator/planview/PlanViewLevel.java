@@ -500,7 +500,8 @@ public final class PlanViewLevel {
                             : ChatRevisionText.line(locale, revision, tree.planId()));
     }
 
-    private TuiRow tokensRow(String locale) {        return TuiRow.leaf(TOKENS_ROW_ID, MessageCatalogue.format(locale, "plan.view.tokens", Map.of())
+    private TuiRow tokensRow(String locale) {
+        return TuiRow.leaf(TOKENS_ROW_ID, MessageCatalogue.format(locale, "plan.view.tokens", Map.of())
                             + "   " + PlanViewFormatting.tokens(locale, tree.tokensSoFar()));
     }
 

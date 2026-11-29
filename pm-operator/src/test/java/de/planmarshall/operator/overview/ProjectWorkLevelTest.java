@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.chat.ChatSubjectKind;
@@ -44,7 +45,7 @@ class ProjectWorkLevelTest {
     void queuedRevisionDetail() {
         var revision = new QueuedRevision("chat-1", "turn-3",
                             new ChatSubject(ChatSubjectKind.PLAN, "pln-1"), true,
-                            new MessageText("chat.applies.after_task", java.util.Map.of("task_id", "TASK-4")));
+                            new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4")));
         var withRevision = new ActivePlanSummary("pln-1", "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
                             2, 5, null, null, null, null, null, null, null, null, revision);
@@ -66,7 +67,8 @@ class ProjectWorkLevelTest {
     }
 
     @Test
-    @DisplayName("empty project work returns non-selectable empty row")    void emptyWork() {
+    @DisplayName("empty project work returns non-selectable empty row")
+    void emptyWork() {
         var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of());
         var level = new ProjectWorkLevel(detail, false);
         var rows = level.rows("en", clock, false);

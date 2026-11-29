@@ -11,6 +11,7 @@ package de.planmarshall.operator;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -22,7 +23,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.ChatContext;
@@ -140,7 +140,7 @@ final class WorkChatDialogue {
     private final String kind;
     private final String subjectId;
     private final boolean ended;
-    private final java.time.Clock clock;
+    private final Clock clock;
     private boolean chatReset;
     private @Nullable OpenTarget openRequest;
     private @Nullable String subjectRole;
@@ -261,7 +261,7 @@ final class WorkChatDialogue {
     }
 
     private record TurnSubmission(@Nullable ChatResource updatedChat, List<String> heldLines,
-    de.planmarshall.api.chat.@Nullable ChatEndedEvent ended) {
+    @Nullable ChatEndedEvent ended) {
     }
 
     private int execute() throws IOException {
@@ -269,7 +269,7 @@ final class WorkChatDialogue {
             throw new StartPrompt.MissingInputException(STATE_ID, "turn", subjectId);
         }
         try (var follower = ChatStreamFollower.open(client, kind, subjectId, prompt.locale(),
-                            context -> reprintKnows(context), this::onNotice)) {
+                                 context -> reprintKnows(context), this::onNotice)) {
             var chat = client.openChat(kind, subjectId);
             var loop = new ChatLoopState(ended || chat.scope() == ChatScopeKind.ARCHIVE);
             activeLoop = loop;
@@ -656,7 +656,7 @@ final class WorkChatDialogue {
         var cleanSubject = OutputSafety.stripControlSequences(subjectId);
         switch (ended.endedBy()) {
             case OPERATOR -> prompt.line(ended.device() != null || ended.channel() != null
-                                ? "control.chat.ended_elsewhere" : "control.chat.ended",
+                                                    ? "control.chat.ended_elsewhere" : "control.chat.ended",
                                 Map.of(KEY_SUBJECT, cleanSubject,
                                                     "channel", Objects.requireNonNullElse(ended.channel(), ""),
                                                     "device", Objects.requireNonNullElse(ended.device(), "")));

@@ -53,8 +53,8 @@ class ChatKnowsIT {
             assertAll(
                                 () -> assertEquals(0, session.exitCode(), session.rawOutput()),
                                 () -> assertTrue(harness.acts().stream()
-                                                    .noneMatch(act -> "POST".equals(act.method())
-                                                                        && act.path().endsWith("/chat/turns")),
+                                                                        .noneMatch(act -> "POST".equals(act.method())
+                                                                                            && act.path().endsWith("/chat/turns")),
                                                     harness.acts().toString()));
         }
     }
@@ -76,8 +76,8 @@ class ChatKnowsIT {
             assertAll(
                                 () -> assertEquals(0, session.exitCode(), session.rawOutput()),
                                 () -> assertTrue(harness.acts().stream()
-                                                    .noneMatch(act -> "POST".equals(act.method())
-                                                                        && act.path().endsWith("/chat/turns")),
+                                                                        .noneMatch(act -> "POST".equals(act.method())
+                                                                                            && act.path().endsWith("/chat/turns")),
                                                     harness.acts().toString()));
         }
     }
