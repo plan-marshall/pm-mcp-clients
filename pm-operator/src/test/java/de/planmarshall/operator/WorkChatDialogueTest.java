@@ -28,6 +28,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +57,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -1959,6 +1961,7 @@ class WorkChatDialogueTest {
 
     @Nested
     @DisplayName("status lines and o (D2)")
+    @Timeout(30)
     class StatusLinesAndOpen {
 
         private static final String ENVELOPE = "{\"id\":\"Q-007\",\"revision\":1,\"title\":\"Keep the API?\","
@@ -2069,8 +2072,14 @@ class WorkChatDialogueTest {
                     response.send(404, null, "");
                 }
             });
+            // A non-interactive context prints the plan instead of opening the full-screen view, which
+            // would wait for a key that no one types; the hand-off itself is what this test proves.
+            var env = new HashMap<>(fixture.environment());
+            env.put("LANG", "en_US.UTF-8");
+            var printing = new OperatorContext(env, fixture.base().getParent(), false,
+                                ClientEnvironment.capture(env), virtual::terminal, null);
             var out = new StringWriter();
-            ActionSupport.open(context, new PrintWriter(out),
+            ActionSupport.open(printing, new PrintWriter(out),
                                 new WorkChatDialogue.OpenTarget("plan", "fix-relay", null));
             assertTrue(out.toString().contains("fix-relay"), out.toString());
         }
@@ -2452,6 +2461,72 @@ class WorkChatDialogueTest {
             return out.toString();
         }
 
+        @Test
+        @DisplayName("three lines typed while the role writes are kept in order")
+        void heldLinesAreKeptInOrder() throws Exception {
+            var started = new CountDownLatch(1);
+            var linesTyped = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        stream.send("chat.turn.started", startedData());
+                        started.countDown();
+                        assertTrue(linesTyped.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message",
+                                                                "status", "complete", "untrusted", false,
+                                                                "text", "Answer", "refs", List.of(), "lines", List.of())));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var client = new WorkActionsClient(context);
+            var outcomeRef = new AtomicReference<ChatStreamFollower.Outcome>();
+            try (var term = VirtualScreenTerminal.create(160, 40);
+                 var follower = ChatStreamFollower.open(client, "plan", SUBJECT, "en_US.UTF-8",
+                                     ignoredContext -> {
+                                     }, ignoredLines -> {
+                                     }, false)) {
+                var prompt = new StartPrompt(fixedContext(term), new PrintWriter(new StringWriter()),
+                                    "en_US.UTF-8", false);
+                var runner = Thread.ofPlatform().start(() -> outcomeRef.set(follower.followReply(
+                                    prompt.reader(), "C-1", "T-1", "replan", new HashSet<>())));
+                assertTrue(started.await(5, TimeUnit.SECONDS));
+                for (var held : List.of("alpha", "beta", "gamma")) {
+                    term.type(held + "\n");
+                    pump();
+                }
+                pump();
+                pump();
+                linesTyped.countDown();
+                runner.join(5000);
+                follower.close();
+            }
+            assertEquals(List.of("alpha", "beta", "gamma"), outcomeRef.get().heldLines());
+        }
+
+        /**
+         * Waits until the line editor at the chat's prompt shows {@code text}: the held line the
+         * dialogue offers, drawn before Enter accepts it.
+         */
+        private static void awaitPromptWith(VirtualScreenTerminal term, String text)
+                            throws InterruptedException {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                if (term.rawOutput().contains("\u203a " + text)) {
+                    return;
+                }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+            }
+            assertTrue(term.rawOutput().contains("\u203a " + text), term.rawOutput());
+        }
+
         @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")
         @CsvSource({"outline,plan,plan,true", "execute,plan,plan,false", "finalize,plan,plan,false",
                             "outline,archive,plan,false", "outline,plan,epic,false"})
@@ -2552,6 +2627,22 @@ class WorkChatDialogueTest {
 
         private static void pump() {
             LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(150));
+        }
+
+        private static void awaitScreenContains(VirtualScreenTerminal term, String expected)
+                            throws InterruptedException {
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                if (String.join("\n", term.screen().lines()).contains(expected)) {
+                    return;
+                }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+                if (Thread.interrupted()) {
+                    throw new InterruptedException();
+                }
+            }
+            assertTrue(String.join("\n", term.screen().lines()).contains(expected),
+                                String.join("\n", term.screen().lines()));
         }
 
         private static boolean seenNotice(VirtualScreenTerminal term, StringWriter out) {
