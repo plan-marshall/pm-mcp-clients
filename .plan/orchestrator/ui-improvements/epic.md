@@ -353,6 +353,19 @@ plan spec names the plan, proposal and finding documents it comes from.
     - PLAN-139's continuation is launched.
     - PLAN-201 and PLAN-139 share no code file (the branch does not touch `PmConsole.java`).
   - → 2026-11-29 (the operator: "201 and 139 are running"): PLAN-201 and PLAN-139 are `running`. All four slots are full: PLAN-136, 200, 201 and 139.
+  - → 2026-11-29 (the operator: "139 was already running … I stopped the new one"; then "I pasted into the plan. the other session terminated"): **the first PLAN-139 session was still live.**
+    - Its first landing message had read as a stop.
+    - **Rule slip:** the `## Continuation 2026-11-29` amendment was written into a running plan's spec. The live session had read its spec before that, so the open items went to it as a paste instead, re-checked at branch head `1853b6f0`.
+      - Still open:
+        - `ActionSupport.runInProcess` without the factory;
+        - the `OPEN_ID` prefix match;
+        - the starter-send test and the `isBlank` fallback;
+        - the presence-only anchors in `ChatDialogueIT`;
+        - the held-lines test;
+        - the unscheduled key.
+      - Closed by `1908eaef` and `1853b6f0`: the D5 captures and columns, `22-texts`, `27-tui-testing`, notices at the prompt, the starter lifecycle, `o` from every caller, sanitised status text, and `o` with nothing to open.
+    - The duplicate run (inbox `rb-139-…-002`) stopped on the operator's choice and wrote nothing. Verified: the worktree is clean at `1853b6f0`, and the run's only write is in `.plan/temp`. Archived.
+    - The live session opened **PR #624** (08:32Z, head `1853b6f0`, BEHIND `main`). The row stays `running`.
   - **Next after them:** PLAN-190, re-grounded at `14d728b3` first (#610 changed `PlanView.svelte` by +282). Then PLAN-140 after PLAN-139, PLAN-179 after PLAN-136, and PLAN-192 after PLAN-136 and PLAN-200.
 
 - 2026-11-28 (operator: "Stage a runbook lane to rebase #405. It must be the next plan"): **PLAN-201 STAGED, NEXT TO EMIT.**
