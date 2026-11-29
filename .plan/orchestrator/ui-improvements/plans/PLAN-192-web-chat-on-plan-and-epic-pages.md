@@ -69,6 +69,16 @@ the `ChatPanel` inside `WorkControlPanel`.
 - OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.svelte` — present at HEAD 3dea04b2
 - OBSERVED: `pm-web-e2e/tests/chat.spec.js` — absent at HEAD 3dea04b2; created by this plan
 - OBSERVED: `pm-web-app/src/lib/views/AppRouter.svelte` — present at HEAD 33aed802 (cleanup 2026-11-28; the engine route of the plan and epic pages)
+- OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.test.ts` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/templates/SideColumn.svelte` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/templates/TriagePage.svelte` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/templates/TriagePage.test.ts` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/templates/GapStrip.svelte` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/templates/GapStrip.test.ts` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/views/ReportsView.svelte` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-web-app/src/lib/views/ReportsView.test.ts` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `doc/design/web-app/navigation.adoc` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `doc/design/web-app/components.adoc` — present at HEAD 33aed802 (amendment 2026-11-28)
 
 ## Dependencies and Sequencing
 
@@ -88,6 +98,45 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
 - `CountBadge.svelte` exists. The PLAN-194 fixtures landed (#589): use them. `chat.spec.js` is still absent.
 - `WorkControlPanel.svelte:9` imports `ChatPanel` (`:1166,1184`).
 - **Surface:** `AppRouter.svelte` is added for the engine route.
+
+## Amendment 2026-11-28 (unparked: `ObjectPage` gains a side column)
+
+On the operator's word of 2026-11-28: "3: Add the side-column and unpark", "4: find an owner" and "5 and 6: stage a plan or add to existing (preferred)". **This section binds over the body and every earlier section where they differ.** The spec now has 5 deliverables (D0 to D4).
+
+**The decision.** The plan and epic pages stay on `ObjectPage` (PlanView `:1344`, EpicView `:724`; `AppRouter.svelte:63-66` mounts them on their own). They do not move into the column engine. Instead, **`ObjectPage` gains a side column of its own**:
+- the same props as `TriagePage` and `WizardPage`: `side` snippet, `sideOpen`, `onHideSide`;
+- drawn through `SideColumn.svelte`, which `WizardPage.svelte:3,146` already uses;
+- used only when the page stands on its own. Inside the engine (`inColumn`) the side column stays the engine's.
+- Width (`480`, or `400` where `480` would cost the content), take-the-space and the phone are computed from the template's container, never from the viewport (`navigation.adoc#side-columns`).
+- The unpark condition of the header and of the 2026-11-25 and 2026-11-28 sections is met by this decision. "Engine adoption" is not needed.
+
+**Deliverables (body D1 and D2 keep their text, with "the template" now being `ObjectPage`):**
+- **D0. `ObjectPage`'s side column.**
+  - Add `side`, `sideOpen` and `onHideSide` to `ObjectPage.svelte`, and `Escape` hides, as in `TriagePage.svelte:466-473`.
+  - Replace the header comment's "the template has no side column of its own" (`ObjectPage.svelte`, the comment block).
+  - The design, in the same pull request:
+    - `navigation.adoc:280` ("Its templates … the object column has no side column of its own") names `ObjectPage` standing on its own as a third template;
+    - `components.adoc:383` ("It has no side column of its own") gives the new props.
+  - Done when: `ObjectPage.test.ts` asserts the side column with `sideOpen`, the hide by `onHideSide` and `Escape`, the 480/400 width from the container, and no side column `inColumn`. Each fails on a revert (evidence order: `test-first`).
+- **D3. The hidden chat gives the focus back (the PLAN-166 residue, Open Defect "PLAN-166 landed").**
+  - In `TriagePage.svelte:421-460`, when the side column stops taking the space and nothing was remembered (`:441-443` returns early), the focus falls to the page body.
+    - Return it to the act that opened the chat, or else to the object column's head.
+    - Do not take the focus from a docked editor the person is typing in (`:430` moves it to the side column's first button).
+    - `ObjectPage`'s new column follows the same rule. Share the logic, or let `SideColumn` carry it, if that stays small.
+  - Also from PLAN-166's landing (`landings/PLAN-166.md`):
+    - the slide flag is untested;
+    - the Escape move off the window listener is untested;
+    - the transform-loop test and the reduced-motion test cannot fail. Make each fail on a revert.
+  - Done when: `TriagePage.test.ts` and `ObjectPage.test.ts` assert the focus after hiding (with and without a remembered control), and no theft from a docked editor. Each fails on a revert (evidence order: `test-first`).
+- **D4. Template residue (the PLAN-142 landing leads 1 and 6, Watch "`PLAN-142` landing leads").**
+  - `GapStrip.svelte:94,113,129,149` hand-roll four `<button>` elements where `IconButton` exists. Use `IconButton` where the closed vocabulary (`components.adoc` § vocabulary; `vocabulary.test.ts`) asks for it. Where it does not, say why in the pull request.
+  - `ReportsView.svelte:214,248` reads `window.innerWidth < 1100`. Measure the container, as the templates do (`pageWidth.ts`, `columnWindow.ts`), never the viewport.
+  - Done when: `GapStrip.test.ts` and `ReportsView.test.ts` assert it. Each fails on a revert (evidence order: `test-first`).
+
+**Order:**
+- After PLAN-136 and PLAN-200 (both running; they share `WorkControlPanel` and `PlanView` with this plan). Re-check the overlap at emit.
+- PLAN-137 (parked) docks the decision's chat in `TriagePage` and rebases onto D3.
+- ADR 002 applies: no test reads a `.adoc` file. Any new key goes into the pack, and a design text section only links it.
 
 ## Hand-Off Command
 

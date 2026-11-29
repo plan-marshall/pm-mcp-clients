@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.chat.ChatOrigin;
 import de.planmarshall.api.chat.QueuedRevision;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -44,6 +45,8 @@ import de.planmarshall.api.overview.ChangeSize;
  * @param change              the size of the plan's change at its last capture, or {@code null}
  * @param queuedRevision      the revision accepted in a chat that waits for the plan's next task boundary
  *                            ({@code queued_revision}), or {@code null} when none is queued
+ * @param origin              the origin of the current version where a chat's revision made it
+ *                            ({@code origin}, {@link ChatOrigin}), or {@code null}
  */
 public record ProcessTree(
         String planId,
@@ -62,11 +65,58 @@ public record ProcessTree(
         @Nullable String pullRequestUrl,
         long durationSeconds,
         @Nullable ChangeSize change,
-        @Nullable QueuedRevision queuedRevision
+        @Nullable QueuedRevision queuedRevision,
+        @Nullable ChatOrigin origin
 ) {
     private static final String QUEUED_REVISION = "queued_revision";
+    private static final String ORIGIN_KEY = "origin";
     private static final String PROJECT_KEY = "project";
     private static final String DEFAULT_PROJECT_ID = "project";
+
+    /**
+     * The tree without a version origin, as every caller that predates {@code origin} builds it.
+     *
+     * @param planId              unique plan identifier
+     * @param title               plan title
+     * @param project             parent project reference
+     * @param epic                parent epic reference, or {@code null}
+     * @param currentPhase        current phase name
+     * @param phaseState          current state
+     * @param activity            active summary string, or {@code null}
+     * @param needsOperator       whether operator attention is required
+     * @param instanceVersion     workflow composition instance version
+     * @param tokensSoFar         tokens consumed so far
+     * @param nodes               top-level nodes
+     * @param currentPositionPath path of node IDs from root to the active execution cursor
+     * @param pullRequestNumber   associated pull request number, or {@code null}
+     * @param pullRequestUrl      associated pull request URL, or {@code null}
+     * @param durationSeconds     total running duration in seconds
+     * @param change              the size of the plan's change at its last capture, or {@code null}
+     * @param queuedRevision      the queued chat revision, or {@code null}
+     */
+    public ProcessTree(
+            String planId,
+            String title,
+            ProcessProjectRef project,
+            @Nullable ProcessEpicRef epic,
+            String currentPhase,
+            String phaseState,
+            @Nullable String activity,
+            boolean needsOperator,
+            int instanceVersion,
+            ProcessTokens tokensSoFar,
+            List<ProcessNode> nodes,
+            List<String> currentPositionPath,
+            @Nullable Integer pullRequestNumber,
+            @Nullable String pullRequestUrl,
+            long durationSeconds,
+            @Nullable ChangeSize change,
+            @Nullable QueuedRevision queuedRevision
+    ) {
+        this(planId, title, project, epic, currentPhase, phaseState, activity, needsOperator,
+                instanceVersion, tokensSoFar, nodes, currentPositionPath, pullRequestNumber,
+                pullRequestUrl, durationSeconds, change, queuedRevision, null);
+    }
 
     public ProcessTree {
         Objects.requireNonNull(planId, "planId");
@@ -117,6 +167,9 @@ public record ProcessTree(
         }
         if (queuedRevision != null) {
             map.put(QUEUED_REVISION, queuedRevision.toMap());
+        }
+        if (origin != null) {
+            map.put(ORIGIN_KEY, origin.toMap());
         }
         return map;
     }
@@ -178,6 +231,8 @@ public record ProcessTree(
         var change = ChangeSize.fromMap(JsonTree.asObject(map.get("change")));
         var queuedRevisionMap = JsonTree.optionalObject(map, QUEUED_REVISION, "ProcessTree");
         var queuedRevision = queuedRevisionMap.isPresent() ? QueuedRevision.fromMap(queuedRevisionMap.get()) : null;
+        var originMap = JsonTree.optionalObject(map, ORIGIN_KEY, "ProcessTree");
+        var origin = originMap.isPresent() ? ChatOrigin.fromMap(originMap.get()) : null;
 
         return new ProcessTree(
                 planId,
@@ -196,7 +251,8 @@ public record ProcessTree(
                 prUrl,
                 durationSeconds,
                 change,
-                queuedRevision
+                queuedRevision,
+                origin
         );
     }
 

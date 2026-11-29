@@ -1,10 +1,11 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { ChatScopeKind, ChatSubject, LocalChatTurn } from '../chat/types';
+  import type { ChatProposal, ChatScopeKind, ChatSubject, LocalChatTurn } from '../chat/types';
   import { dayOf, formatDay } from '../display/format';
   import { currentLocale, t } from '../i18n';
   import Button from './Button.svelte';
   import ChatTurn from './ChatTurn.svelte';
+  import ProposalCard from './ProposalCard.svelte';
 
   export interface ChatTranscriptProps {
     turns: LocalChatTurn[];
@@ -16,9 +17,19 @@
     loadingOlder?: boolean;
     announcement?: string;
     focusTurnId?: string | null;
+    /** Counts navigation requests, so a repeated request for the same turn scrolls again. */
+    focusRequest?: number;
+    proposal?: ChatProposal | null;
+    proposalBusy?: boolean;
+    proposalVersion?: number | null;
+    plan?: string;
+    endedNotice?: string;
     onloadolder?: () => Promise<void> | void;
     onretry?: (clientTurnId: string) => void;
     onedit?: (clientTurnId: string) => void;
+    onlostretry?: (turnId: string) => void;
+    onacceptproposal?: (turnId: string) => void;
+    onrejectproposal?: (turnId: string) => void;
   }
 
   let {
@@ -31,9 +42,18 @@
     loadingOlder = false,
     announcement = '',
     focusTurnId = null,
+    focusRequest = 0,
+    proposal = null,
+    proposalBusy = false,
+    proposalVersion = null,
+    plan = '',
+    endedNotice = '',
     onloadolder,
     onretry,
     onedit,
+    onlostretry,
+    onacceptproposal,
+    onrejectproposal,
   }: ChatTranscriptProps = $props();
 
   let logEl: HTMLElement | undefined = $state();
@@ -47,6 +67,8 @@
   let previousFirstId: string | null = null;
   let previousLastText = '';
   let scrolledFocusTurnId = '';
+  /** The navigation request the scroll last served, so a repeated "Show it" scrolls again. */
+  let scrolledRequest = -1;
 
   let isBusy = $derived(
     turns.some((turn) => turn.author !== 'operator' && turn.status === 'streaming'),
@@ -64,6 +86,21 @@
     if (curr.delivery === 'not_sent' || prev.delivery === 'not_sent') return false;
     if (dayKeyOf(prev.at) !== dayKeyOf(curr.at)) return false;
     return prev.author === curr.author && (prev.model ?? null) === (curr.model ?? null);
+  }
+
+  /**
+   * @param all the loaded turns
+   * @param index the index of a lost role turn
+   * @returns whether the operator message that produced it is loaded, so Try again can re-send it
+   */
+  function hasOperatorSource(all: LocalChatTurn[], index: number): boolean {
+    for (let cursor = index - 1; cursor >= 0; cursor--) {
+      const previous = all[cursor];
+      if (previous.author === 'operator') {
+        return previous.text.trim().length > 0;
+      }
+    }
+    return false;
   }
 
   function handleScroll(): void {
@@ -170,22 +207,36 @@
     const count = turns.length;
     const morePages = hasOlder;
     const paging = loadingOlder;
+    const request = focusRequest;
     if (!focusTurnId) {
       scrolledFocusTurnId = '';
+      scrolledRequest = -1;
       missingFocusTurnId = null;
       return;
     }
-    if (!logEl || focusTurnId === scrolledFocusTurnId || focusTurnId === missingFocusTurnId) {
+    if (
+      !logEl ||
+      (focusTurnId === scrolledFocusTurnId && request === scrolledRequest) ||
+      (focusTurnId === missingFocusTurnId && request === scrolledRequest)
+    ) {
       return;
     }
     const match = findTurnElement(logEl, focusTurnId);
     if (match) {
       scrolledFocusTurnId = focusTurnId;
+      scrolledRequest = request;
       missingFocusTurnId = null;
       pinnedToBottom = false;
-      match.scrollIntoView?.({ block: 'nearest' });
+      // A proposal card stands in a sibling wrapper after its turn; scroll the card when there is one.
+      const next = match.nextElementSibling;
+      const card =
+        next instanceof HTMLElement && next.classList.contains('chat-transcript__proposal')
+          ? next
+          : match;
+      card.scrollIntoView?.({ block: 'nearest' });
     } else if (count > 0 && !morePages && !paging) {
       missingFocusTurnId = focusTurnId;
+      scrolledRequest = request;
       jumpToBottom();
     }
   });
@@ -233,8 +284,26 @@
         deviceName={turn.author === 'operator' && localDevice ? localDevice : null}
         {onretry}
         {onedit}
+        onlostretry={onlostretry && hasOperatorSource(turns, idx) ? () => onlostretry(turn.turn_id) : undefined}
       />
+      {#if proposal && proposal.turn_id === turn.turn_id}
+        <div class="chat-transcript__proposal">
+          <ProposalCard
+            {proposal}
+            {subject}
+            {subjectLabel}
+            {plan}
+            appliedVersion={proposalVersion}
+            busy={proposalBusy}
+            onaccept={onacceptproposal}
+            onreject={onrejectproposal}
+          />
+        </div>
+      {/if}
     {/each}
+    {#if endedNotice}
+      <p class="chat-transcript__ended" data-testid="chat-ended-notice">{endedNotice}</p>
+    {/if}
   </div>
 
   {#if hasUnreadReply}
@@ -284,6 +353,19 @@
     bottom: var(--space-2);
     align-self: center;
     z-index: var(--layer-sticky);
+  }
+
+  .chat-transcript__proposal {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .chat-transcript__ended {
+    margin: 0;
+    padding: var(--space-1) 0;
+    text-align: center;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
   }
 
   .sr-only {
