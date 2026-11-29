@@ -162,22 +162,37 @@
 
   /** The plan's version after the applied proposal, read once, so its line can name it. */
   let appliedVersion = $state<number | null>(null);
+  /** The chat and proposal turn that version belongs to, so a later chat never reuses it. */
+  let appliedFor = $state<string | null>(null);
 
   $effect(() => {
-    const proposal = chatState.chat?.proposal;
-    if (!proposal || proposal.state !== 'applied' || proposal.kind === 'follow_up') {
+    const chat = chatState.chat;
+    const proposal = chat?.proposal;
+    if (!chat || !proposal || proposal.state !== 'applied' || proposal.kind === 'follow_up') {
       appliedVersion = null;
+      appliedFor = null;
       return;
     }
-    if (appliedVersion !== null || subject.kind !== 'plan') {
+    if (subject.kind !== 'plan') {
+      return;
+    }
+    const identity = `${chat.id}:${proposal.turn_id}`;
+    if (appliedFor === identity) {
       return;
     }
     const planId = subject.id;
     const turnId = proposal.turn_id;
     void readPlanSnapshot(planId).then((snapshot) => {
-      // Only the version this proposal made: the plan's origin names its turn.
-      if (snapshot && snapshot.version !== null && snapshot.originTurnId === turnId) {
+      // Only the version this proposal made, on the same chat and turn: the plan's origin names its turn.
+      if (
+        snapshot &&
+        snapshot.version !== null &&
+        snapshot.originTurnId === turnId &&
+        chatState.chat?.id === chat.id &&
+        chatState.chat?.proposal?.turn_id === turnId
+      ) {
         appliedVersion = snapshot.version;
+        appliedFor = identity;
       }
     });
   });

@@ -861,6 +861,8 @@ export function createChatStore(
       return;
     }
     acceptedBaseVersion = null;
+    streamSeq += 1;
+    chatMetaTouchedSeq = streamSeq;
     if (snapshot.version > base) {
       patch({
         chat: {
@@ -959,12 +961,15 @@ export function createChatStore(
         finding.args = { ...finding.args, version };
       }
     } else if (finding.key === 'chat.finding.already_queued') {
-      acceptedBaseVersion = attemptBase ?? (await readPlanVersion(planId));
+      acceptedBaseVersion = attemptBase;
     }
     // The version read awaited; the proposal may have lapsed or been replaced meanwhile, so the
-    // finding is installed only on the same, still-open proposal.
+    // finding is installed only on the same, still-open proposal. The finding is chat metadata, so a
+    // snapshot that started before it cannot overwrite it.
     const current = state.chat?.proposal;
     if (current?.turn_id === turnId && current.state === 'open') {
+      streamSeq += 1;
+      chatMetaTouchedSeq = streamSeq;
       patch({
         chat: { ...state.chat!, proposal: { ...current, finding } },
         error: null,
@@ -1187,11 +1192,12 @@ export function createChatStore(
     async acceptProposal(turnId: string): Promise<void> {
       if (archive) return;
       const baseline = streamSeq;
-      // The baseline is read before the attempt: a revision that applies while the request waits must
-      // not be mistaken for the refusal's own version.
-      const attemptBase = await readPlanVersion(findingPlanId());
       patch({ proposalBusy: true, error: null });
+      let attemptBase: number | null = null;
       try {
+        // The baseline is read before the attempt: a revision that applies while the request waits
+        // must not be mistaken for the refusal's own version.
+        attemptBase = await readPlanVersion(findingPlanId());
         const updated = await acceptChatProposal(target, turnId);
         applySnapshot(updated, baseline);
       } catch (error) {
