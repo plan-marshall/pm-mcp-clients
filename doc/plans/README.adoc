@@ -429,4 +429,22 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 |nothing
 |client work
 
+|link:start-documents-by-others.adoc[`start-documents-by-others`]
+|Documents written by others at the start: the mark when picked, its line, the trust `third_party`
+|`open`
+|`start-contract`; `cli-start`; `web-start`
+|Milestone 10
+
+|link:decomposition-source-points.adoc[`decomposition-source-points`]
+|The points of an epic's sources in the decomposition review, an unplaced point as a failing check, and drafting again that keeps the operator's edits and drops
+|`open`
+|`control-contract`; `cli-start`; `web-start`
+|Milestone 12
+
+|link:voice-local-limit.adoc[`voice-local-limit`]
+|The local speech model's measured speed: the limit on its check line, and a web recording that ends at it
+|`open`
+|`onboarding-contract`; `cli-onboarding`; `web-onboarding`
+|Milestone 11
+
 |===

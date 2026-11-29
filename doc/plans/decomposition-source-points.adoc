@@ -1,0 +1,31 @@
+= The points of an epic's sources, and drafting again, in the decomposition
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-clients`] » `decomposition-source-points`
+
+[horizontal]
+Serves:: link:../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-6[UC-STA-6] (variations _The points of the sources_, _Drafting again_); link:../../../plan-marshall-documentation/doc/roadmap.adoc[Roadmap] Milestone 12
+Where:: `pm-api` (the control contract and the mock runtime), `pm-operator`, `pm-web-app`
+Part of:: link:epic-clients.adoc[the client work]
+Status and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+== Tasks
+
+. The epic intent's `source_claims` and the check that names an unplaced one in the control contract; the mock runtime offers a draft with every point placed, one unplaced, and one returned by a dropped plan.
+  Anchor: link:../../../pm-mcp-core/doc/specification/model-work/08-epic-coordination.adoc#epic-source-claims[Model Work § Epic Intent, `source_claims`]; link:../../../pm-mcp-core/doc/specification/model-work/08-epic-coordination.adoc#decomposition-review[§ The Decomposition Is Reviewed].
+  Proof: contract tests against the three scenarios.
+. Both clients show the points under the plans, an unplaced point as a failing check, and _Draft again_ keeping the edited and dropped plans.
+  Anchor: link:../design/shared/starting-work.adoc#decomposition[Starting Work, The Decomposition].
+  Proof: both clients pass through the three scenarios and a redraft whose instruction names no edited plan against the mock runtime in their tests.
+
+== Trace
+
+Requirements and use cases stay in `plan-marshall-documentation`; the specifications of the client modules,
+their implementation watch and the traceability live in this repository (`doc/Specification.adoc`,
+`doc/specification/`, `doc/ImplementationWatch.adoc`, `doc/implementation-watch/`, `doc/Traceability.adoc`); the
+specifications of the engine and their watch documents stay in `pm-mcp-core`.
+
+* Requirement: link:../../../plan-marshall-documentation/doc/requirements/02-workflow.adoc#PM-WF-15[PM-WF-15]
+* Specification: link:../../../pm-mcp-core/doc/specification/model-work/08-epic-coordination.adoc#redraft-keeps-operator[Model Work § Drafting Again Keeps the Operator's Work]
+* Use case: link:../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-6[UC-STA-6]
+* Reason: link:../../../plan-marshall-documentation/doc/articles/vibe-coding-companion-blurt.adoc[blurt] (an epic started from a list of points)

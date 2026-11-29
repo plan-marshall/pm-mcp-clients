@@ -1,0 +1,31 @@
+= Documents written by others, at the start
+:nofooter:
+
+link:README.adoc[Work packages of `pm-mcp-clients`] » `start-documents-by-others`
+
+[horizontal]
+Serves:: link:../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-3[UC-STA-3] (variation _Written by others_); link:../../../plan-marshall-documentation/doc/roadmap.adoc[Roadmap] Milestone 10
+Where:: `pm-api` (the start contract and the mock runtime), `pm-operator`, `pm-web-app`
+Part of:: link:epic-clients.adoc[the client work]
+Status and dependencies:: in the link:README.adoc#packages[index], the only place that states them
+
+== Tasks
+
+. The pick's `by_others` and the source's trust `third_party` in the start contract; the mock runtime stores marked and unmarked documents.
+  Anchor: link:../../../pm-mcp-core/doc/specification/state-catalogue/09-bootstrap-and-lessons.adoc#documents-by-others[State Catalogue § Documents Written by Others]; link:../../../pm-mcp-core/doc/specification/filesystem-layout/03-project-store.adoc#source-directory[Filesystem Layout § The Source Directory].
+  Proof: contract tests against both scenarios.
+. Both clients offer the mark when documents are picked (the web app's check, the terminal's `--by-others` and `o`) and show it on the source's line.
+  Anchor: link:../design/shared/starting-work.adoc#documents[Starting Work, Documents]; link:../design/terminal-client/18-starting.adoc[Terminal Client, Starting Work].
+  Proof: both clients add marked and unmarked documents against the mock runtime in their tests, the line showing `written by others` only for the marked ones.
+
+== Trace
+
+Requirements and use cases stay in `plan-marshall-documentation`; the specifications of the client modules,
+their implementation watch and the traceability live in this repository (`doc/Specification.adoc`,
+`doc/specification/`, `doc/ImplementationWatch.adoc`, `doc/implementation-watch/`, `doc/Traceability.adoc`); the
+specifications of the engine and their watch documents stay in `pm-mcp-core`.
+
+* Requirement: link:../../../plan-marshall-documentation/doc/requirements/08-security.adoc#PM-SEC-1[PM-SEC-1]
+* Specification: link:../../../pm-mcp-core/doc/specification/model-work/07-untrusted-text-screening.adoc#third-party-content[Model Work § Third-Party Content on This Machine]
+* Use case: link:../../../plan-marshall-documentation/doc/use-cases/05-starting-work.adoc#UC-STA-3[UC-STA-3]
+* Reason: link:../../../plan-marshall-documentation/doc/articles/vibe-coding-companion-blurt.adoc[blurt] (a list made from a screen and a voice recording is not the operator's own text)
