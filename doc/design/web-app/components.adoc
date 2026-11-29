@@ -128,7 +128,7 @@ One component per kind of interaction:
 
 |Modal
 |<<dialog,`Dialog`>>, <<confirm-dialog,`ConfirmDialog`>>
-|`role="dialog"`
+|`<dialog>`, opened with `showModal()`
 |every modal and every confirmation
 
 |Copy
@@ -196,7 +196,7 @@ So `RowMenu` takes the `disabledReason` the `ActionBar` already has (today it sk
 [#row-menu-placement]
 ==== Where the Menu Opens
 
-The menu opens at its trigger — at the row, never in a panel elsewhere on the page — below it, aligned to the trigger's inline end. It opens above the trigger instead when it would pass the bottom of the viewport below the trigger and the viewport has more room above the trigger than below it. It is placed again while it is open, whenever the page scrolls or the viewport changes its size, and opens below again as soon as there is room. A menu taller than the room on its side is capped to that room and scrolls, so none of its entries lies beyond the viewport. The open menu lies on the menu layer (<<layers>>), above the bottom bar of a phone and below a dialog: a row at the bottom of a phone screen therefore opens its menu where the bar does not cover it — upwards into the page, or, where the menu still fits in the viewport, over the bar until it closes. `pm-web-e2e/tests/row-menu.spec.js` measures this at 390 px.
+The menu opens at its trigger — at the row, never in a panel elsewhere on the page — below it, aligned to the trigger's inline end. It opens above the trigger instead when it would pass the bottom of the viewport below the trigger and the viewport has more room above the trigger than below it. It is placed again while it is open, whenever the page scrolls or the viewport changes its size, and opens below again as soon as there is room. A menu taller than the room on its side is capped to that room and scrolls, so none of its entries lies beyond the viewport. The open menu lies on the menu layer (<<layers>>), above the bottom bar of a phone and below a dialog: a row at the bottom of a phone screen therefore opens its menu where the bar does not cover it — upwards into the page, or, where the menu still fits in the viewport, over the bar until it closes. `pm-web-e2e/tests/row-menu.spec.js` measures this at 390 px. The menu is placed by its own script, not as a popover with anchor positioning, until both are widely available (link:README.adoc#browser-support[Web App, Baseline Widely Available]).
 
 Source and surface: `pm-web-app/src/lib/components/RowMenu.svelte`, tests in `RowMenu.test.ts`; the props are `items` (`id`, `label`, `destructive`, `disabled`, `disabledReason`, `advisory`, `title`, `onclick`), `label`, `advisory`, `size`, `disabled`, and forwarded button attributes. The menu itself is shared with `ActionBar.svelte`. A menu a view opens from its own act, without a click on the trigger, finds its trigger itself and hands the focus back to it when it closes.
 
@@ -227,7 +227,7 @@ What lies above what is stated once, as tokens of `tokens.css`, and no component
 
 |Modals
 |`--layer-dialog` (`100`)
-|`Dialog`, `ConfirmDialog`, the command palette
+|`Dialog`, `ConfirmDialog`, the command palette; as native `<dialog>` elements opened with `showModal()` they lie in the browser's top layer, above every layer of this table, so the token holds only for a modal still drawn by hand
 |===
 
 The modals that are still drawn by hand on layers of their own — `PlanSettingsModal`, `GitSourceIntakeModal` and `LessonSourceModal` (`50`), the views of the project explorer and the onboarding (`100`, `110`), and `SideColumn` (`60`) — take design tokens when they move onto `Dialog` and the template vocabulary.
@@ -298,7 +298,7 @@ Source and surface: `pm-web-app/src/lib/components/Breadcrumb.svelte`, tests in 
 
 image::../../resources/diagrams/web-component-dialog.svg[A danger dialogue over the dimmed page,360,align=center]
 
-Every modal of the app: radius 12 px, `--shadow-overlay`, on the modal layer (<<layers>>), the title at `--text-xl` as its accessible name, the focus held inside while it is open. The footer is right-aligned: the cancel act (ghost) on the left, the confirming act (primary, or danger) on the right; a stage that offers no act draws no footer at all. `Escape` closes it, as cancel does, and the focus returns to the act that opened it — or to the `returnFocusElement` the caller names, which is what a dialog does whose opener is unmounted while it is open (the system view's upgrade consent hands it the page heading). Its width is the dialog's own: `default` for a confirmation, `wide` — up to 1000 px, `min(1000px, 100%)` — for a side-by-side difference, and a caller never overrides it from outside.
+Every modal of the app: a native `<dialog>` opened with `showModal()` behind the props of this component, radius 12 px, `--shadow-overlay`, in the top layer (<<layers>>), the title at `--text-xl` as its accessible name, the focus held inside and the page behind it inert while it is open. The find panel of the top bar is the same native `<dialog>` behind its own surface (link:needs-and-find.adoc#search[What Waits and Find, The Search Button of the Top Bar]). The footer is right-aligned: the cancel act (ghost) on the left, the confirming act (primary, or danger) on the right; a stage that offers no act draws no footer at all. `Escape` closes it, as cancel does, and a click outside it never does, so a stray click never takes what was typed; the focus returns to the act that opened it — or to the `returnFocusElement` the caller names, which is what a dialog does whose opener is unmounted while it is open (the system view's upgrade consent hands it the page heading). Its width is the dialog's own: `default` for a confirmation, `wide` — up to 1000 px, `min(1000px, 100%)` — for a side-by-side difference, and a caller never overrides it from outside.
 
 The dialog is drawn under the page's body, or under the nearest section that carries a theme of its own (`data-theme`), so a dialog opened inside a themed section keeps that section's palette and every dialog at the page level takes the document theme. Two dialogs may be open at once, one opened from the other: the one on top owns the keyboard, so `Tab` walks it alone and `Escape` closes it first. `Escape` yields to an open menu only when the menu holds the focus — that menu closes itself on the press — and closes the dialog otherwise. A field that takes the focus as it mounts keeps it; the dialog box takes the focus only where nothing inside the dialog holds it.
 
@@ -360,7 +360,7 @@ Every component draws these itself, so every use has them:
 [#templates]
 == Page Templates
 
-A view sits on one of the four templates of `pm-web-app/src/lib/templates/` and takes its width and its split from it (link:view-density-and-filtering.adoc#templates[View Density and Filtering, Page Templates]). Two of them carry the columns of link:navigation.adoc[Navigation]; `WizardPage` and `DashboardPage` stay single pages, and `WizardPage` hosts the chat's side column beside its content with the same props as `TriagePage` (`side`, `sideOpen`, `onHideSide`; link:navigation.adoc#side-columns[Navigation, Side Columns]).
+A view sits on one of the four templates of `pm-web-app/src/lib/templates/` and takes its width and its split from it (link:view-density-and-filtering.adoc#templates[View Density and Filtering, Page Templates]). The regions of a template are snippets the view passes, under the names each template below gives them. Two of them carry the columns of link:navigation.adoc[Navigation]; `WizardPage` and `DashboardPage` stay single pages, and `WizardPage` hosts the chat's side column beside its content with the same props as `TriagePage` (`side`, `sideOpen`, `onHideSide`; link:navigation.adoc#side-columns[Navigation, Side Columns]).
 
 [#triage-page]
 === TriagePage: the Column Engine
@@ -380,7 +380,7 @@ Source and surface: `pm-web-app/src/lib/templates/TriagePage.svelte`, tests in `
 
 The regions of an object — the head (`KindMark`, title, id, state sentence, and the `ActionBar`), the attention strip, the tabs and the body — are the regions of the object column (link:navigation.adoc#column-types[Navigation, Two Column Types]). Inside the column engine it draws no path (the top bar's breadcrumb is the only one) and no page cap; outside it, on a page of its own, it keeps its cap of `1440 px`. The same object as a list column shows only the compact head: `KindMark`, title, state word, and its main act as a secondary `Button`.
 
-Source and surface: `pm-web-app/src/lib/templates/ObjectPage.svelte`, tests in `ObjectPage.test.ts`; the slots are `kind`, `title`, `id`, `state`, `primary`, `secondary`, `overflow`, `attention`, `tabs` and the body, and the prop `compact` draws the head of a list column. The slot `path` goes. It has no side column of its own: inside the engine the side column is the engine's.
+Source and surface: `pm-web-app/src/lib/templates/ObjectPage.svelte`, tests in `ObjectPage.test.ts`; the snippets are `kind`, `title`, `id`, `state`, `primary`, `secondary`, `overflow`, `attention`, `tabs` and the body, and the prop `compact` draws the head of a list column. The region `path` goes. It has no side column of its own: inside the engine the side column is the engine's.
 
 [#containers]
 == Containers
@@ -408,7 +408,7 @@ Source and surface: `pm-web-app/src/lib/components/KeyValueList.svelte`, tests i
 
 image::../../resources/diagrams/web-component-toast.svg[A toast at the bottom right with one act,360,align=center]
 
-Bottom right (bottom on a phone), four seconds, on the toast layer (<<layers>>), with an optional act. It is announced in the polite live region of the frame, never as a browser notification and never as a sound.
+Bottom right (bottom on a phone), four seconds, on the toast layer (<<layers>>), with an optional act. The four seconds pause while the focus or the pointer is inside the toast, and an act a toast offers is also reachable in the view, so a toast that is gone takes no act with it. It is announced in the polite live region of the frame, never as a browser notification and never as a sound.
 
 Source and surface: `pm-web-app/src/lib/components/Toast.svelte`, tests in `Toast.test.ts`; the props are `open`, `message`, `actionLabel`, `onAction` and `onDismiss`.
 
@@ -480,7 +480,7 @@ The loading pattern has two forms, and the shapes are the first: a *first read* 
 
 `BrandMark` (the brand icon), `MascotFigure` (a figure of the mascot) and `WaitingMark` (the long wait beside a text) are specified in link:components-brand.adoc[Brand Pieces].
 
-`Spinner` (`Spinner.svelte`) is the single-line wait of a check that has not answered yet, and every wait on a screen with a mascot figure; its label comes from the catalogue.
+`Spinner` (`Spinner.svelte`) is the single-line wait of a check that has not answered yet, and every wait on a screen with a mascot figure; its label comes from the catalogue. Where the person asked for reduced motion, the spinner stands still and shows its label beside it as visible text.
 
 `StepBar` (`StepBar.svelte`) is the step progress bar used by `WizardPage` and the onboarding. Feature composites (`ConsentBox`, `PairingQr`, `HarnessChoice`, `LessonPicker` and the like) are built from the vocabulary and are not part of it.
 
