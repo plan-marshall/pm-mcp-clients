@@ -329,6 +329,22 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 ## Decisions
 
+- 2026-11-29 (operator: "verify and drain"): **PLAN-136 SHIPPED (#618 `88c8595b`), TWO LAYER-3 MAJORS; PLAN-179 RE-GROUNDED AND LAUNCHED INTO THE FREE SLOT; PLAN-190 RE-GROUNDED.**
+  - **PLAN-136:** `landings/PLAN-136.md`.
+    - Three layers by a read-only sub-agent: every deliverable is met with a residual, and D3's task-href fix is not done.
+    - **L3-1 and L3-2 are MAJOR** (Open Defect) and go to the operator. No fix is staged.
+    - Sonar on `main` (analysis of `88c8595b`): gate OK, 3 open (the PLAN-181 keys). CI on `main` at `fc56e494` is green.
+  - **PLAN-200 (running):** #618 already did D1's code, and its branch will conflict in `Chat.svelte` and `chat/store.ts`. A paste for the running session is offered to the operator; its spec is untouched.
+  - **Re-grounding at `fc56e494`** by a read-only sub-agent (`## Re-Grounding 2026-11-29` in both specs):
+    - **PLAN-179:** the gate is cleared, every verdict holds, the lines moved, and `Tabs.test.ts` joins the surface.
+    - **PLAN-190:** the gate is cleared, the lines moved, and 6 surface paths are added. PLAN-62's L3-1, L3-4, L3-6 and L3-11 are written in as proposed, not binding until the operator's word.
+    - Both share 0 code files with the running PLAN-200, 201 and 139.
+  - **Emit: PLAN-179** goes into the slot PLAN-136 freed (`launched`, ports 21790/21791).
+    - Why PLAN-179 first: it owns the e2e reds, which PLAN-190's `-Pe2e` gate would otherwise hit.
+    - `spec-skills`: `emit_allowed: true`.
+    - PLAN-136's L3-5 and L3-6 fit PLAN-179's D2. They can fold in only before PLAN-179 starts, and only on the operator's word.
+  - **Next:** PLAN-190, then PLAN-192 (after PLAN-200), then PLAN-140 (after PLAN-139).
+
 - 2026-11-29 (operator: "analyze, land and emit"): **PLAN-62 SHIPPED; PLAN-139 STOPPED BEFORE ITS PR, RE-EMITTED; PLAN-201 AND PLAN-139 TAKE THE TWO FREE SLOTS.**
   - **PLAN-62** shipped #610 (`14d728b3`). `landings/PLAN-62.md` records it.
     - Three layers by a read-only sub-agent: no layer-3 MAJOR, and L3-1..L3-11 are minors and nits.
@@ -782,6 +798,19 @@ plan spec names the plan, proposal and finding documents it comes from.
 - 2026-11-28 (orchestrator, routine): PLAN-139's D4 split proposal (2026-11-27) is withdrawn. It existed so the work could run while PLAN-138 was unlanded, and PLAN-138 has landed. PLAN-138 L3-1 (the vacuous escape test) and L3-5 (a silent end) fold into PLAN-139, because they lie in the same files.
 
 ## Open Defects
+
+- **PLAN-136 #618: two layer-3 MAJORs on `main` in the web chat (recorded 2026-11-29, `landings/PLAN-136.md`); owner: the operator's word.**
+  - **L3-1:** a failed accept, reject, stop or end, or a 409 without a `chat.finding.*` key, is hidden or mislabelled.
+    - With `hasOlder` true it shows "Could not load the earlier turns" plus a load-older retry (`Chat.svelte:561`).
+    - With `hasOlder` false it shows nothing (`store.ts:1225,1239`).
+    - The mock sends exactly such a 409 (`ChatRegistry.java:1823,2078`).
+  - **L3-2:** "Try again" after a lost reply re-sends `previous.text` under a new id when the turn has no `client_turn_id` (`Chat.svelte:375-386`). This is against `chat.adoc:250`, "never sends twice".
+  - **Proposed owners:**
+    - L3-2 → the running PLAN-200 D2, by a paste;
+    - L3-1, with L3-4 and L3-8 → PLAN-192, which hosts `Chat` and creates `chat.spec.js`;
+    - L3-5 and L3-6 → PLAN-179 D2, before it starts;
+    - L3-3 and L3-9 → a contract follow-up;
+    - L3-7 (a compatibility constructor in `ProcessTree`) and L3-10 → a small lane.
 
 - **PLAN-62's layer-3 minors outside PLAN-190 have no owner (recorded 2026-11-29, `landings/PLAN-62.md`); owner: the operator's word.**
   - L3-2: `node=` carries the bare `node_id`, while `navigation.adoc:203` documents a `/`-joined path.

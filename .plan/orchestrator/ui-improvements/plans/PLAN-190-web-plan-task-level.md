@@ -77,6 +77,12 @@ Source of this plan (read before scoping):
 - OBSERVED: `pm-web-app/src/lib/components/UpLink.svelte` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-web-app/src/lib/stores/runtime.test.ts` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-web-app/src/lib/routes.test.ts` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/components/NodeNarrative.svelte` — present at fc56e494 (re-grounding 2026-11-29)
+- OBSERVED: `pm-web-app/src/lib/components/NodeNarrative.test.ts` — present at fc56e494 (re-grounding 2026-11-29)
+- OBSERVED: `pm-web-app/src/lib/views/AppRouter.svelte` — present at fc56e494 (re-grounding 2026-11-29)
+- OBSERVED: `pm-web-app/src/lib/views/AppRouter.test.ts` — present at fc56e494 (re-grounding 2026-11-29)
+- OBSERVED: `pm-web-app/src/lib/navigation/history.ts` — present at fc56e494 (re-grounding 2026-11-29)
+- OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.test.ts` — present at fc56e494 (re-grounding 2026-11-29, only if `compact` changes)
 
 ## Dependencies and Sequencing
 
@@ -108,6 +114,62 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
   - `buildTaskChain` is at `chain.ts:36`.
 - The design lines are now `plan-view-interaction.adoc:22,59,69,132` and `plan-view.adoc:59,168`. D3 keeps the `#bounds` and `#timeline` sections of #600.
 - The task address accepts `chat=open` (`markdown.ts:100` builds it).
+
+## Re-Grounding 2026-11-29 (at `fc56e494`)
+
+A read-only sub-agent of the orchestrator re-grounded this spec at `origin/main` `fc56e494`, which includes #610 (PLAN-62) and #618 (PLAN-136). Nothing was built.
+
+**Gate cleared.** PLAN-62 and PLAN-136 have both landed.
+
+**Claims.**
+- H1 holds. `selectTask` (`PlanView.svelte:1450-1453`) still sets local state only. Since #610 it also calls `selectPlanNode(null)`, which drops `node=`, but it still pushes no task address.
+- H2 holds:
+  - the task route renders `PlanView` (`routes/plans/[id]/tasks/[task]/+page.svelte`, `AppRouter.svelte:63`, `routes.ts:443`);
+  - `openPlanView(planId, taskId)` already pushes `'task'` (`runtime.ts:2156-2171`).
+- D1 is still needed. There is no list-column form:
+  - `PlanView` sits on `ObjectPage` at `:1542`, whose `compact` prop exists (`ObjectPage.svelte:18,29`);
+  - task rows are selected at `:1946` and through `NodeNarrative`'s `onSelectTask` (`:2136-2139`).
+- D2 is still needed:
+  - the activity feed at `:2017-2130`;
+  - the task off-track banner at `:2043-2056`;
+  - the plan banner at `:1615`;
+  - `subscribeTaskActivity` at `:1180`, inside `loadTaskActivity` (`:1161-1200`).
+- D3 is a confirm-and-adjust pass. The design already names this plan at `plan-view-interaction.adoc:22,59,72` and `plan-view.adoc:53,60`.
+
+**Moved lines.**
+- `PlanView.svelte`:
+  - `selectTask` `1260` → `1450`;
+  - `subscribeTaskActivity` `1018` → `1180`;
+  - the activity feed `1804` → `2017`;
+  - the task banner `1830-1840` → `2043-2056`;
+  - the plan banner `1416` → `1615`;
+  - `ObjectPage` `1344` → `1542`.
+- `plan-view-interaction.adoc`: `69` → `72`, `132` → `137`.
+- `plan-view.adoc`: `59` → `60`, `168` → `169`.
+
+**Surface additions** (all present at `fc56e494`):
+- `NodeNarrative.svelte` and `NodeNarrative.test.ts`: the task-row select and the Intent link;
+- `AppRouter.svelte` and `AppRouter.test.ts`: one `PlanView` for the plan route and the task route;
+- `navigation/history.ts`: `switchTab` at `:291` keeps `follow`;
+- `templates/ObjectPage.test.ts`: only if `compact` gains anything.
+
+**Overlap:**
+- PLAN-200, 201 and 139: 0 shared code files.
+- The staged PLAN-179: `PlanView.svelte`, `PlanView.test.ts`, and possibly `ObjectPage.svelte`, so 2-3 files, under the five-file block.
+
+**Proposed fold-ins from PLAN-62's landing (`landings/PLAN-62.md`): NOT binding until the operator's word.** All of them are confirmed on `main`, and all fit D1:
+- **L3-1:** `rememberedNode` survives a fresh open of the same plan.
+  - Where: `runtime.ts:2161`, and the write-back in `selectObjectTab` at `:2205-2211,2224-2226`. `runtime.test.ts:2077-2112` enshrines it.
+  - Fix: clear it on a fresh open, not on a tab return.
+- **L3-4:** the running-task jump leaves `target=null` and scrolls the first `.node-item--running` ancestor.
+  - Where: `jumpToCurrentPosition`, `PlanView.svelte:1211-1254`, at `:1220-1222` and `:1243-1253`, against `plan-view-interaction.adoc:73`.
+  - Fix: under D1 the jump pushes the task level and scrolls the task row. Assert the scrolled element in place of the weak `PlanView.test.ts:1566`.
+- **L3-6:** on the task route the narrative's Intent link changes only the store.
+  - Where: `NodeNarrative.svelte:58-69,104-111`. `tabOf` knows no tab for `'task'` (`routes.ts:540-554`).
+  - Fix: either do not draw the narrative in the list column, or push `/plans/{id}?tab=intent`.
+- **L3-11:** `selectPlanNode` keeps `follow=on`.
+  - Where: `runtime.ts:2294-2310`, `history.ts:291-296`, `routes.ts:712`, against `plan-view-interaction.adoc:72`.
+- **Two untested jump paths:** the `findRunningNode` fallback (`:1227`), and `node=` lost on a running-task jump. Each gets a `PlanView.test.ts` case.
 
 ## Hand-Off Command
 
