@@ -72,6 +72,7 @@
   let confirmNewOpen = $state(false);
   let dismissedRefToken = $state<string | null>(null);
   let scrollTarget = $state<string | null>(null);
+  let scrollRequest = $state(0);
   let announcement = $state('');
   /** The last proposal turn announced, seeded from the first snapshot so an open one is silent. */
   let announcedProposalId: string | null = null;
@@ -311,8 +312,8 @@
     // A proposal older than the loaded page first needs its turn read, or the transcript has no card
     // to scroll to.
     void activeStore.loadToTurn(proposalTurnId).then(() => {
-      scrollTarget = null;
       scrollTarget = proposalTurnId;
+      scrollRequest += 1;
     });
   }
 
@@ -538,6 +539,7 @@
         loadingOlder={chatState.loadingOlder}
         {announcement}
         focusTurnId={scrollTarget ?? turnId}
+        focusRequest={scrollRequest}
         proposal={chatState.chat?.proposal ?? null}
         proposalBusy={chatState.proposalBusy}
         proposalVersion={appliedVersion}

@@ -2,6 +2,7 @@
   import { translateChatMessage, translateProposalApplies } from '../chat/messages';
   import { hrefWithoutChat, oneColumnWindow } from '../chat/markdown';
   import type { ChatProposal, ChatSubject } from '../chat/types';
+  import { narrowLayout } from '../utils/narrowLayout';
   import { diffLines } from '../utils/lineDiff';
   import { diffWords, type WordSegment } from '../utils/wordDiff';
   import { t } from '../i18n';
@@ -156,8 +157,9 @@
     const base = `/plans/${encodeURIComponent(planId)}?chat=open`;
     const own = subject?.kind === 'plan' && subject.id === planId;
     // The chat stays beside the plan of its own subject; another subject, or a one-column window,
-    // pushes the plan without the chat (`chat.adoc#status-cards`).
-    return own && !oneColumnWindow() ? base : hrefWithoutChat(base);
+    // pushes the plan without the chat (`chat.adoc#status-cards`). The layout store keeps the link
+    // right when the window narrows while the card stays mounted.
+    return own && !$narrowLayout && !oneColumnWindow() ? base : hrefWithoutChat(base);
   });
 
   /**

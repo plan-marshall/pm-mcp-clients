@@ -17,6 +17,8 @@
     loadingOlder?: boolean;
     announcement?: string;
     focusTurnId?: string | null;
+    /** Counts navigation requests, so a repeated request for the same turn scrolls again. */
+    focusRequest?: number;
     proposal?: ChatProposal | null;
     proposalBusy?: boolean;
     proposalVersion?: number | null;
@@ -40,6 +42,7 @@
     loadingOlder = false,
     announcement = '',
     focusTurnId = null,
+    focusRequest = 0,
     proposal = null,
     proposalBusy = false,
     proposalVersion = null,
@@ -64,6 +67,8 @@
   let previousFirstId: string | null = null;
   let previousLastText = '';
   let scrolledFocusTurnId = '';
+  /** The navigation request the scroll last served, so a repeated "Show it" scrolls again. */
+  let scrolledRequest = -1;
 
   let isBusy = $derived(
     turns.some((turn) => turn.author !== 'operator' && turn.status === 'streaming'),
@@ -187,22 +192,30 @@
     const count = turns.length;
     const morePages = hasOlder;
     const paging = loadingOlder;
+    const request = focusRequest;
     if (!focusTurnId) {
       scrolledFocusTurnId = '';
+      scrolledRequest = -1;
       missingFocusTurnId = null;
       return;
     }
-    if (!logEl || focusTurnId === scrolledFocusTurnId || focusTurnId === missingFocusTurnId) {
+    if (
+      !logEl ||
+      (focusTurnId === scrolledFocusTurnId && request === scrolledRequest) ||
+      (focusTurnId === missingFocusTurnId && request === scrolledRequest)
+    ) {
       return;
     }
     const match = findTurnElement(logEl, focusTurnId);
     if (match) {
       scrolledFocusTurnId = focusTurnId;
+      scrolledRequest = request;
       missingFocusTurnId = null;
       pinnedToBottom = false;
       match.scrollIntoView?.({ block: 'nearest' });
     } else if (count > 0 && !morePages && !paging) {
       missingFocusTurnId = focusTurnId;
+      scrolledRequest = request;
       jumpToBottom();
     }
   });

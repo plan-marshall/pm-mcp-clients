@@ -839,7 +839,7 @@ export function createChatStore(
    * @param turnId the turn of the proposal that waits
    */
   async function resolveQueuedClearance(turnId: string): Promise<void> {
-    const version = await readPlanVersion(findingPlanId());
+    const snapshot = await readPlanSnapshot(findingPlanId());
     const proposal = state.chat?.proposal;
     if (!proposal) {
       return;
@@ -851,9 +851,17 @@ export function createChatStore(
     ) {
       return;
     }
+    // An unreadable plan, or a queue a replacement revision occupies, leaves the finding in place: the
+    // refusal and the applied/cleared outcome cannot be told apart, so Accept stays blocked.
+    if (!snapshot || snapshot.queued || snapshot.version === null) {
+      return;
+    }
     const base = acceptedBaseVersion;
+    if (base === null) {
+      return;
+    }
     acceptedBaseVersion = null;
-    if (version !== null && base !== null && version > base) {
+    if (snapshot.version > base) {
       patch({
         chat: {
           ...state.chat!,
@@ -861,7 +869,7 @@ export function createChatStore(
             ...proposal,
             finding: {
               key: 'chat.finding.changed_since',
-              args: { plan: findingPlanId(), version },
+              args: { plan: findingPlanId(), version: snapshot.version },
             },
           },
         },
@@ -872,18 +880,27 @@ export function createChatStore(
   }
 
   /**
+   * @returns the plan a `plan.revision_queued` on this chat is about: the chat's own plan, or the plan
+   *   of the decision it belongs to
+   */
+  function queuedEventPlanId(): string | null {
+    if (target.kind === 'plan') {
+      return target.id;
+    }
+    if (target.kind === 'decision' && target.scope?.kind === 'plan') {
+      return target.scope.id;
+    }
+    return null;
+  }
+
+  /**
    * Applies a plan's `plan.revision_queued` to an already-queued proposal: a cleared queue is resolved
    * once its outcome (applied or refused) is known.
    *
    * @param data the event's payload
    */
   function applyRevisionQueued(data: unknown): void {
-    const planId =
-      target.kind === 'plan'
-        ? target.id
-        : target.kind === 'decision' && target.scope?.kind === 'plan'
-          ? target.scope.id
-          : null;
+    const planId = queuedEventPlanId();
     if (planId === null || !data || typeof data !== 'object') {
       return;
     }
@@ -916,6 +933,46 @@ export function createChatStore(
       return;
     }
     await resolveQueuedClearance(turnId);
+  }
+
+  /**
+   * Installs an accept refusal on the proposal it belongs to.
+   *
+   * @param error the failure the accept caught
+   * @param turnId the turn the operator accepted
+   * @param attemptBase the plan's version read just before the attempt, for an unchanged-version check
+   */
+  async function installAcceptRefusal(
+    error: unknown,
+    turnId: string,
+    attemptBase: number | null,
+  ): Promise<void> {
+    const finding = refusedFinding(error);
+    if (!finding) {
+      patch({ error });
+      return;
+    }
+    const planId = findingPlanId();
+    if (finding.key === 'chat.finding.changed_since') {
+      const version = await readPlanVersion(planId);
+      if (version !== null) {
+        finding.args = { ...finding.args, version };
+      }
+    } else if (finding.key === 'chat.finding.already_queued') {
+      acceptedBaseVersion = attemptBase ?? (await readPlanVersion(planId));
+    }
+    // The version read awaited; the proposal may have lapsed or been replaced meanwhile, so the
+    // finding is installed only on the same, still-open proposal.
+    const current = state.chat?.proposal;
+    if (current?.turn_id === turnId && current.state === 'open') {
+      patch({
+        chat: { ...state.chat!, proposal: { ...current, finding } },
+        error: null,
+      });
+      if (finding.key === 'chat.finding.already_queued') {
+        void reconcileQueuedState(turnId);
+      }
+    }
   }
 
   return {
@@ -1130,37 +1187,15 @@ export function createChatStore(
     async acceptProposal(turnId: string): Promise<void> {
       if (archive) return;
       const baseline = streamSeq;
+      // The baseline is read before the attempt: a revision that applies while the request waits must
+      // not be mistaken for the refusal's own version.
+      const attemptBase = await readPlanVersion(findingPlanId());
       patch({ proposalBusy: true, error: null });
       try {
         const updated = await acceptChatProposal(target, turnId);
         applySnapshot(updated, baseline);
       } catch (error) {
-        const finding = refusedFinding(error);
-        if (!finding) {
-          patch({ error });
-          return;
-        }
-        const planId = findingPlanId();
-        if (finding.key === 'chat.finding.changed_since') {
-          const version = await readPlanVersion(planId);
-          if (version !== null) {
-            finding.args = { ...finding.args, version };
-          }
-        } else if (finding.key === 'chat.finding.already_queued') {
-          acceptedBaseVersion = await readPlanVersion(planId);
-        }
-        // The version read awaited; the proposal may have lapsed or been replaced meanwhile, so the
-        // finding is installed only on the same, still-open proposal.
-        const current = state.chat?.proposal;
-        if (current && current.turn_id === turnId && current.state === 'open') {
-          patch({
-            chat: { ...state.chat!, proposal: { ...current, finding } },
-            error: null,
-          });
-          if (finding.key === 'chat.finding.already_queued') {
-            void reconcileQueuedState(turnId);
-          }
-        }
+        await installAcceptRefusal(error, turnId, attemptBase);
       } finally {
         patch({ proposalBusy: false });
       }

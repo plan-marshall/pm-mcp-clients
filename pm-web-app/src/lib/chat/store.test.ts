@@ -934,6 +934,8 @@ describe('chat store and follow lifecycle', () => {
           proposal: openProposal,
         }),
       )
+      // acceptProposal's baseline read, before the attempt
+      .mockResolvedValueOnce({ instance_version: 1, queued_revision: null })
       // acceptProposal -> accepted snapshot
       .mockResolvedValueOnce(
         makeChat({
@@ -1085,7 +1087,7 @@ describe('chat store and follow lifecycle', () => {
 
     await store.openNew();
     expect(get(store).chat?.id).toBe('chat-3');
-    expect(req).toHaveBeenCalledTimes(9);
+    expect(req).toHaveBeenCalledTimes(10);
   });
 
   it('hardens draft isolation, stream-ahead snapshot protection, operator ID reconciliation, retry draft preservation, stale loadOlder rejection, UUID fallback, and archive openNew guard', async () => {
