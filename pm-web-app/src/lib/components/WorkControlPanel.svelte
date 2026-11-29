@@ -50,7 +50,7 @@
     /** An epic's review is opened by its view, which owns the review screen. */
     onReview?: (register: 'findings' | 'watches') => void;
     onDecompose?: () => void;
-    /** Whether the panel stands in a list column's compact head: its main act alone. */
+    /** Whether the panel stands in a list column's compact head: its main act alone, and no hold resolution (that stays on the plan's own page). */
     compact?: boolean;
   }
 

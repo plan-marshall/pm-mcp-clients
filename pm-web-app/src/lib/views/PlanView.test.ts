@@ -771,6 +771,8 @@ describe('PlanView component', () => {
   });
 
   it('selects the node that holds the running task on initial load', async () => {
+    // The running task sits in a *planned* node, beside a node that runs without a running task:
+    // the first rule of the fallback names the task's node, not the running one.
     const planWithMultipleTasks: ProcessTree = {
       ...mockPlan,
       nodes: [
@@ -778,7 +780,7 @@ describe('PlanView component', () => {
           node_id: 'phase-1',
           title: 'phase-1',
           kind: 'phase',
-          state: 'done',
+          state: 'planned',
           run_count: 1,
           current_run: 1,
           duration_seconds: 60,
@@ -790,7 +792,7 @@ describe('PlanView component', () => {
               harness: 'claude',
               model: 'sonnet',
               attempt: 1,
-              status: 'done',
+              status: 'running',
               duration_seconds: 60,
               tokens_so_far: 1000,
             },
@@ -812,7 +814,7 @@ describe('PlanView component', () => {
               harness: 'claude',
               model: 'sonnet',
               attempt: 1,
-              status: 'running',
+              status: 'done',
               duration_seconds: 120,
               tokens_so_far: 5000,
             },
@@ -827,7 +829,8 @@ describe('PlanView component', () => {
     await screen.findByTestId('plan-title');
     // The plan's own page selects the part the process is at; a task is a level of its own, so no
     // worker activity is read here (`plan-view-interaction.adoc#layout`).
-    expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('phase-2');
+    expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('phase-1');
+    expect(screen.getByTestId('select-node-phase-1')).toHaveAttribute('aria-current', 'true');
     expect(apiClient.getTaskActivity).not.toHaveBeenCalled();
   });
 
@@ -3610,6 +3613,23 @@ describe('PlanView on a task’s level', () => {
     expect(window.location.pathname).toBe('/plans/fix-relay');
     await screen.findByTestId('object-page-tabs');
     expect(screen.queryByTestId('task-column')).toBeNull();
+  });
+
+  it('returns to the part the process is at when the plan’s head closes the task', async () => {
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+
+    await fireEvent.click(await screen.findByTestId('plan-head'));
+
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('plan'));
+    // The returned address names no node: the view shows the part the process is at, never "select
+    // something" while the tree shows an item (`plan-view-interaction.adoc#defaults`).
+    expect(screen.queryByTestId('nothing-selected')).toBeNull();
+    expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('execute');
+    expect(get(runtimeStore).phaseNode).toBeNull();
   });
 
   it('closes the task and keeps the part’s node when a part of the list is selected', async () => {

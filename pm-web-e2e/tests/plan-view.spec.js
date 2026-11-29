@@ -74,12 +74,13 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(page.locator('[data-testid="activity-feed"]')).toHaveCount(0);
 
     // Jump to now is an icon button named by the catalogue; it opens the running task as the next
-    // level and brings its row into view.
+    // level and brings its own row in the list column into view.
     const jumpBtn = page.getByRole('button', { name: 'to where it is' });
     await expect(jumpBtn).toHaveAttribute('data-testid', 'jump-btn');
     await jumpBtn.click();
     await expect(page).toHaveURL(/\/plans\/fix-relay\/tasks\/TASK-003$/);
     await expect(page.getByTestId('task-column').getByTestId('task-title')).toHaveText('TASK-003');
+    await expect(page.getByTestId('plan-list-column').getByTestId('task-TASK-003')).toBeInViewport();
   });
 
   test('opens a task as the plan’s next level and returns through the head and Up', async ({

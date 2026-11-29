@@ -840,6 +840,15 @@
     }
   });
 
+  $effect(() => {
+    // Returning from a task leaves the plan's address without a node (the task's level names none):
+    // the Process tab shows the part the process is at, as a plain load does
+    // (`plan-view-interaction.adoc#defaults`).
+    if (taskLevelTaskId === null && plan !== null && selectedNodeId === null) {
+      fallbackNodeId = defaultNodeSelection(plan.nodes);
+    }
+  });
+
   let processLoadGeneration = 0;
   /**
    * Whether the plan's first accepted read is still to come.
@@ -1236,10 +1245,12 @@
     expandedNodes = nextExp;
 
     let target: ProcessNode | null = null;
+    let targetTestId: string | null = null;
     const running = findRunningTask(current.nodes);
     if (running) {
       // Through the same path as a click on the task row, so no earlier node stays in the address.
       selectTask(running.task_id);
+      targetTestId = `task-${running.task_id}`;
     } else {
       // The position names the node the process is at, a waiting child of a running parent
       // included; the first running node of the tree is the parent and would miss it.
@@ -1247,19 +1258,19 @@
       if (target) {
         // Through the same path as a click, so the address and the store name the node too.
         selectNode(target.node_id);
+        targetTestId = `node-${target.node_id}`;
       }
     }
     // The rows of the path just opened exist only once Svelte has drawn the expansion: a target
     // below a node the operator had collapsed is looked up after that, never before.
     await tick();
-    // The app renders in the browser only (`ssr = false` in the root layout). A selected node is
-    // the row scrolled to; without one — a running task, or a row not drawn — the first running
-    // or waiting row the page draws is.
-    const targetTestId = target ? `node-${target.node_id}` : null;
+    // The app renders in the browser only (`ssr = false` in the root layout). The item the jump
+    // opened — the running task's row or the selected part's — is the row scrolled to; without one
+    // a row not drawn, the first running or waiting row the page draws is.
     const targetRow =
       targetTestId === null
         ? null
-        : (Array.from(document.querySelectorAll('.node-item')).find(
+        : (Array.from(document.querySelectorAll('.node-item, .task-row')).find(
             (item) => item.getAttribute('data-testid') === targetTestId,
           ) ?? null);
     const el =
@@ -1721,7 +1732,7 @@
   </div>
 {/snippet}
 
-{#snippet taskColumn(current: ProcessTree, taskId: string)}
+{#snippet taskColumn(taskId: string)}
   <!-- The task as the object column: its head and the activity of its worker
        (`plan-view.adoc#worker`). -->
   <div class="task-column" data-testid="task-column">
@@ -1919,11 +1930,11 @@
            the level before the plan is one Up away where the columns are one
            (`plan-view-interaction.adoc#layout`). -->
       {#if $narrowLayout}
-        {@render taskColumn(plan, taskLevelTaskId)}
+        {@render taskColumn(taskLevelTaskId)}
       {:else}
         <div class="plan-view__levels" data-testid="plan-view-levels">
           {@render planListColumn(plan)}
-          {@render taskColumn(plan, taskLevelTaskId)}
+          {@render taskColumn(taskLevelTaskId)}
         </div>
       {/if}
     {:else}
@@ -2521,7 +2532,8 @@
   .plan-tree-panel {
     flex: 1;
     min-width: 320px;
-    border-right: 1px solid var(--color-border);
+    min-inline-size: 0;
+    border-inline-end: 1px solid var(--color-border);
     overflow-y: auto;
     padding: var(--space-4);
     background-color: var(--color-bg-surface);
@@ -2747,6 +2759,11 @@
     overscroll-behavior: contain;
     padding: var(--space-4) var(--space-6);
     background-color: var(--color-bg-app);
+  }
+
+  /* Up leads from the task to the plan at one column; the column's own inset places it. */
+  .task-column > .plan-view__up {
+    padding: 0 0 var(--space-3);
   }
 
   .task-state-line {
