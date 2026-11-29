@@ -273,7 +273,7 @@ final class WorkChatDialogue {
     }
 
     private record TurnSubmission(@Nullable ChatResource updatedChat, List<String> heldLines,
-    @Nullable ChatEndedEvent ended, List<TurnRef> completedRefs) {
+    @Nullable ChatEndedEvent ended, List<TurnRef> completedRefs, @Nullable String replyTurnId) {
     }
 
     private int execute() throws IOException {
@@ -340,7 +340,11 @@ final class WorkChatDialogue {
             return chat;
         }
         loop.heldLines.addAll(submission.heldLines());
-        showStatusLines(submission.completedRefs(), loop);
+        if (submission.replyTurnId() != null && !submission.completedRefs().isEmpty()
+                            && loop.statusTurnIds.add(submission.replyTurnId())) {
+            // The completion carries the references; the read-back may not. Render them once, here.
+            showStatusLines(submission.completedRefs(), loop);
+        }
         ChatResource updated = chat;
         var submissionChat = submission.updatedChat();
         if (submissionChat != null) {
@@ -363,9 +367,9 @@ final class WorkChatDialogue {
                 if (follower.isActive()) {
                     follower.drainQueuedEvents();
                     var endedMeanwhile = follower.takePendingEnded();
-                    if (endedMeanwhile != null) {
+                    if (endedMeanwhile != null && currentChat.id().equals(endedMeanwhile.chatId())) {
                         // The chat ended while the message was typed: show the cause, post nothing.
-                        return new TurnSubmission(currentChat, List.of(), endedMeanwhile, List.of());
+                        return new TurnSubmission(currentChat, List.of(), endedMeanwhile, List.of(), null);
                     }
                     var accepted = client.postTurn(kind, subjectId, message, clientTurnId);
                     printedTurnIds.add(accepted.turnId());
@@ -378,10 +382,10 @@ final class WorkChatDialogue {
                                         ? client.readChatQuietly(kind, subjectId, currentChat)
                                         : client.awaitReply(kind, subjectId, accepted.turnId(), currentChat);
                     return new TurnSubmission(refreshed, outcome.heldLines(), outcome.endedEvent(),
-                                        outcome.completedRefs());
+                                        outcome.completedRefs(), accepted.turnId());
                 }
                 var updated = client.chatTurn(kind, subjectId, message, clientTurnId, currentChat);
-                return new TurnSubmission(updated, List.of(), null, List.of());
+                return new TurnSubmission(updated, List.of(), null, List.of(), null);
             } catch (IOException failure) {
                 prompt.raw(OperatorRefusedException.screenText(failure, prompt.locale()));
                 var retryTitle = MessageCatalogue.format(prompt.locale(), "common.action.retry", Map.of()) + "?";
@@ -583,7 +587,11 @@ final class WorkChatDialogue {
     }
 
     private void showChanges(ChatLoopState loop) {
-        for (var line : loop.changeLines) {
+        List<String> snapshot;
+        synchronized (this) {
+            snapshot = List.copyOf(loop.changeLines);
+        }
+        for (var line : snapshot) {
             prompt.raw(line);
         }
     }
