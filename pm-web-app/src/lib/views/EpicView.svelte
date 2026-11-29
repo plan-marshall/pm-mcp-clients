@@ -5,6 +5,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import { errorCodeOf, actFailureText } from '../api/errors';
   import FilterInput from '../components/FilterInput.svelte';
+  import Button from '../components/Button.svelte';
   import WorkControlPanel from '../components/WorkControlPanel.svelte';
   import WorkListColumn from '../components/WorkListColumn.svelte';
   import UpLink from '../components/UpLink.svelte';
@@ -85,6 +86,8 @@
   let errorCode = $state<string | null>(null);
   /** The code of a failed epic-resource read: the page keeps the epic's head and says so. */
   let resourceErrorCode = $state<string | null>(null);
+  /** Whether a re-read of the epic's resource runs, so its retry can say so. */
+  let resourceLoading = $state(false);
 
   let unsubscribeEvents: (() => void) | null = null;
 
@@ -141,6 +144,14 @@
     return tab === activeTab ? `epic-panel-${tab}` : undefined;
   }
 
+  /**
+   * @param tab a tab of the epic
+   * @returns the id of the tab element, which its panel names as `aria-labelledby`
+   */
+  function tabElementId(tab: EpicTab): string {
+    return `epic-tab-${tab}`;
+  }
+
   /** The number of findings that are new since the last review, or `0` where none is. */
   const newFindings = $derived(resource?.findings.new ?? 0);
 
@@ -165,6 +176,7 @@
     EPIC_TABS.map((tab) => ({
       id: tab,
       label: tabLabel(tab),
+      tabId: tabElementId(tab),
       panelId: panelIdOf(tab),
       ...(tab === 'reviews' && newFindings > 0 && !ended
         ? {
@@ -303,15 +315,19 @@
     const currentId = epicId;
     const gen = ++epicLoadGeneration;
     if (initial) isLoading = true;
-    errorCode = null;
-    resourceErrorCode = null;
+    // The failure of an earlier read stays on screen until a read answers: a page that blanked its
+    // banner, or its error, the moment a retry started would tell the operator the failure is gone
+    // while the bar still says the read runs.
+    resourceLoading = true;
     const [process, epicResource] = await Promise.allSettled([
       apiClient.getEpicProcess(currentId),
       apiClient.getEpicResource(currentId),
     ]);
     if (gen !== epicLoadGeneration) return;
+    resourceLoading = false;
     if (process.status === 'fulfilled') {
       epic = process.value;
+      errorCode = null;
     }
     if (epicResource.status === 'fulfilled') {
       resource = epicResource.value;
@@ -755,7 +771,7 @@
               {$t('overview.ended.epic_end', { end: resource.terminal_reason })}
             </span>
           {/if}
-          {#if nextPlanId()}
+          {#if resourceErrorCode === null && nextPlanId()}
             <span class="epic-state__word" data-testid="epic-next-plan">
               {$t('epic.views.next_plan', { plan: nextPlanId() })}
             </span>
@@ -770,10 +786,10 @@
           projectId={resource?.project_id ?? epic.project}
           ended={resource?.state === 'ended'}
           scope={resource?.scope ?? 0}
-          scopeKnown={resource !== null}
+          scopeKnown={resource !== null && resourceErrorCode === null}
           resourceFailed={resourceErrorCode !== null}
           running={resource?.running ?? null}
-          nextPlan={nextPlanId()}
+          nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
           autoStart={resource?.auto_start ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}
@@ -793,16 +809,16 @@
             {/if}
             {#if resource.tokens.plans.length > 0 || resource.tokens.own.measured}
               <span class="tokens-sep" aria-hidden="true">·</span>
-              <button
-                type="button"
-                class="tokens-more"
+              <Button
+                variant="ghost"
+                size="sm"
                 aria-expanded={tokensOpen}
                 data-testid="epic-tokens-disclosure"
                 data-advisory={$t('epic.views.tokens_detail.title')}
                 onclick={() => (tokensOpen = !tokensOpen)}
               >
                 {$t('overview.epic.tokens_detail')}
-              </button>
+              </Button>
             {/if}
           </div>
           {#if tokensOpen}
@@ -820,25 +836,22 @@
       </div>
 
       {#if resource}
-        {#if resourceErrorCode !== null}
-          <p class="epic-view__stale" data-testid="epic-resource-stale" role="status">
-            <span>{$t('epic.views.read_failed')}</span>
-            <button
-              type="button"
-              class="review-open"
-              data-testid="epic-resource-retry"
-              onclick={() => void loadEpic(false)}
-            >
-              {$t('common.action.retry')}
-            </button>
-          </p>
-        {/if}
         {#if activeTab === 'plans'}
-          <div id="epic-panel-plans" role="tabpanel" data-testid="epic-panel-plans">
+          <div
+            id="epic-panel-plans"
+            role="tabpanel"
+            aria-labelledby={tabElementId('plans')}
+            data-testid="epic-panel-plans"
+          >
             {@render plans(true)}
           </div>
         {:else if activeTab === 'intent'}
-          <div id="epic-panel-intent" role="tabpanel" data-testid="epic-panel-intent">
+          <div
+            id="epic-panel-intent"
+            role="tabpanel"
+            aria-labelledby={tabElementId('intent')}
+            data-testid="epic-panel-intent"
+          >
             <section class="epic-facts" data-testid="epic-intent-sources">
               <h2 class="section-title">{$t('overview.epic.sources')}</h2>
               {#if resource.sources.length > 0}
@@ -856,7 +869,12 @@
             <EpicIntentPanel {epicId} />
           </div>
         {:else if activeTab === 'landings'}
-          <div id="epic-panel-landings" role="tabpanel" data-testid="epic-panel-landings">
+          <div
+            id="epic-panel-landings"
+            role="tabpanel"
+            aria-labelledby={tabElementId('landings')}
+            data-testid="epic-panel-landings"
+          >
             <p data-testid="epic-landing-count">
               {$t('epic.views.landing_count', { count: landings.length })}
             </p>
@@ -902,7 +920,12 @@
             </p>
           </div>
         {:else if activeTab === 'reviews'}
-          <div id="epic-panel-reviews" role="tabpanel" data-testid="epic-panel-reviews">
+          <div
+            id="epic-panel-reviews"
+            role="tabpanel"
+            aria-labelledby={tabElementId('reviews')}
+            data-testid="epic-panel-reviews"
+          >
             <section class="epic-registers" data-testid="epic-registers">
               <div class="register" data-testid="epic-findings">
                 <h2 class="section-title">{$t('overview.epic.findings')}</h2>
@@ -914,15 +937,14 @@
                   })}
                 </p>
                 {#if resource.state !== 'ended'}
-                  <button
-                    type="button"
-                    class="review-open"
+                  <Button
+                    variant="secondary"
                     data-testid="open-findings-review"
                     data-advisory={$t('epic.views.review_open.title')}
                     onclick={() => void openReview('findings')}
                   >
                     {$t('epic.views.review_open')}
-                  </button>
+                  </Button>
                 {/if}
               </div>
               <div class="register" data-testid="epic-watches">
@@ -934,21 +956,25 @@
                   })}
                 </p>
                 {#if resource.state !== 'ended'}
-                  <button
-                    type="button"
-                    class="review-open"
+                  <Button
+                    variant="secondary"
                     data-testid="open-watches-review"
                     data-advisory={$t('epic.views.review_watches.title')}
                     onclick={() => void openReview('watches')}
                   >
                     {$t('epic.views.review_open')}
-                  </button>
+                  </Button>
                 {/if}
               </div>
             </section>
           </div>
         {:else}
-          <div id="epic-panel-events" role="tabpanel" data-testid="epic-panel-events">
+          <div
+            id="epic-panel-events"
+            role="tabpanel"
+            aria-labelledby={tabElementId('events')}
+            data-testid="epic-panel-events"
+          >
             <section class="epic-events" data-testid="epic-events">
               <h2 class="section-title">{$t('overview.epic.events')}</h2>
               {#if resource.events.length > 0}
@@ -966,17 +992,34 @@
             </section>
           </div>
         {/if}
-      {:else if resourceErrorCode !== null}
-        <div class="epic-view__resource-error" data-testid="epic-resource-error">
-          <ErrorState
-            code={resourceErrorCode}
-            actionLabel={$t('common.action.retry')}
-            onAct={() => loadEpic(true)}
-            titleLevel={2}
-            announce={true}
-          />
-        </div>
       {/if}
+
+      <svelte:fragment slot="notice">
+        {#if resourceErrorCode !== null && resource !== null}
+          <p class="epic-view__stale" data-testid="epic-resource-stale" role="status">
+            <span>{$t('epic.views.read_failed')}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={resourceLoading}
+              data-testid="epic-resource-retry"
+              onclick={() => void loadEpic(false)}
+            >
+              {$t('common.action.retry')}
+            </Button>
+          </p>
+        {:else if resourceErrorCode !== null}
+          <div class="epic-view__resource-error" data-testid="epic-resource-error">
+            <ErrorState
+              code={resourceErrorCode}
+              actionLabel={$t('common.action.retry')}
+              onAct={() => loadEpic(true)}
+              titleLevel={2}
+              announce={true}
+            />
+          </div>
+        {/if}
+      </svelte:fragment>
     </ObjectPage>
 
     {#if listColumn && resource}
@@ -1008,9 +1051,9 @@
     {#each filteredWorkstreams as workstream (workstream.id)}
       <div class="workstream" data-testid={`workstream-${workstream.id}`}>
         <h3 class="workstream__title">
-          <button
-            type="button"
-            class="workstream__toggle"
+          <Button
+            variant="ghost"
+            size="sm"
             aria-expanded={isWorkstreamOpen(workstream)}
             data-testid={`workstream-toggle-${workstream.id}`}
             data-advisory={$t('epic.views.toggle_workstream.title')}
@@ -1021,7 +1064,7 @@
             </span>
             <span class="workstream__id mono">{workstream.id}</span>
             <span class="workstream__name">{workstream.name}</span>
-          </button>
+          </Button>
           <span class="workstream__counts" data-testid={`workstream-counts-${workstream.id}`}>
             {countsText(workstream.rows)}
           </span>
@@ -1030,15 +1073,15 @@
           <div class="workstream__rows">
             {#each workstream.rows as row (row.plan_id)}
               <div class="workstream__row" data-testid={`epic-row-${row.plan_id}`}>
-                <button
-                  type="button"
-                  class="workstream__plan"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   data-testid={`epic-open-${row.plan_id}`}
                   data-advisory={$t('epic.views.open_plan.title')}
                   onclick={() => openPlan(row.plan_id)}
                 >
                   <span class="plan-title font-semibold">{row.title}</span>
-                </button>
+                </Button>
                 <span data-testid={`epic-plan-chip-${row.plan_id}`}><Chip value={row.plan_id} /></span>
                 <span data-testid={`epic-plan-status-${row.plan_id}`}>
                   <StatusLabel tone={rowTone(row.status)} label={rowStatus(row.status)} fixed />
@@ -1233,19 +1276,6 @@
     color: var(--color-text-muted);
   }
 
-  .tokens-more {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--color-accent);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .tokens-more:hover {
-    color: var(--color-accent-hover);
-  }
-
   .token-facts {
     display: grid;
     grid-template-columns: minmax(8rem, max-content) 1fr;
@@ -1292,19 +1322,6 @@
     flex-wrap: wrap;
   }
 
-  .workstream__toggle {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-  }
-
   .workstream__marker {
     width: 1ch;
     color: var(--color-text-muted);
@@ -1336,20 +1353,6 @@
     gap: var(--space-2);
     padding: var(--space-1) 0;
     border-top: 1px solid var(--color-border-subtle);
-  }
-
-  .workstream__plan {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    flex: 0 1 auto;
   }
 
   .workstream__wait {
@@ -1430,18 +1433,6 @@
     color: var(--color-text-secondary);
   }
 
-  .review-open {
-    align-self: flex-start;
-    min-height: 44px;
-    padding: var(--space-2) var(--space-3);
-    cursor: pointer;
-    color: var(--color-primary);
-  }
-
-  .review-open:hover {
-    color: var(--color-primary-hover);
-  }
-
   .event-list {
     list-style: none;
     margin: 0;
@@ -1493,7 +1484,6 @@
       align-items: flex-start;
     }
 
-    .workstream__plan,
     .workstream__wait {
       flex: 1 1 100%;
       max-width: 100%;

@@ -42,6 +42,12 @@
         <slot name="primary" />
       </div>
     </header>
+
+    {#if $$slots.notice}
+      <div class="object-page__notice" data-testid="object-page-notice">
+        <slot name="notice" />
+      </div>
+    {/if}
   {:else}
     <header class="object-page__head">
       <div class="object-page__identity">
@@ -67,6 +73,12 @@
     {#if $$slots.attention}
       <div class="object-page__attention" data-testid="object-page-attention">
         <slot name="attention" />
+      </div>
+    {/if}
+
+    {#if $$slots.notice}
+      <div class="object-page__notice" data-testid="object-page-notice">
+        <slot name="notice" />
       </div>
     {/if}
 

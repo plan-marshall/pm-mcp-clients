@@ -13,6 +13,8 @@
     attention?: boolean;
     /** The id of the panel the tab controls, when the view draws one. */
     panelId?: string;
+    /** The id of the tab element itself, which the panel names as its `aria-labelledby`. */
+    tabId?: string;
   }
 </script>
 
@@ -127,6 +129,7 @@
       type="button"
       role="tab"
       class="tabs__tab"
+      id={tab.tabId}
       class:tabs__tab--active={selected === tab.id}
       aria-selected={selected === tab.id}
       aria-controls={tab.panelId}

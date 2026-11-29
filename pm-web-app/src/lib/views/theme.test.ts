@@ -212,30 +212,30 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
         const reviewBtn = await screen.findByTestId('open-findings-review');
         expect(reviewBtn).toBeInTheDocument();
         expect(reviewBtn.tagName).toBe('BUTTON');
-        expect(reviewBtn).toHaveClass('review-open');
+        // The act is the design system's secondary `Button`, never an element of the view's own.
+        expect(reviewBtn).toHaveClass('btn', 'btn--secondary');
 
         // Review button must not carry inline black or un-themed colors
         const style = window.getComputedStyle(reviewBtn);
         expect(style.display).not.toBe('none');
         expect(style.visibility).not.toBe('hidden');
 
-        // Verify computed foreground uses the primary action token rather than un-themed black buttontext
-        expect(style.color).toBe('var(--color-primary)');
+        // Verify computed foreground uses the theme's text token rather than un-themed black buttontext
+        expect(style.color).toBe('var(--color-text-primary)');
 
-        // Contrast verification: read the real pair (--color-primary -> --color-brand on --color-bg-surface)
+        // Contrast verification: read the real pair (--color-text-primary on --color-bg-surface)
         // from tokens.css in the active theme palette (and system-dark for dark).
         const tokensCss = fs.readFileSync(
           path.resolve(__dirname, '../../styles/tokens.css'),
           'utf8',
         );
         const themes = parseThemes(tokensCss);
-        expect(tokenOf(themes.root, '--color-primary')).toBe('var(--color-brand)');
 
         const palettes =
           theme === 'dark' ? [themes.dark, themes.mediaDark] : [themes.root, themes.light];
         for (const palette of palettes) {
           const contrast = contrastRatio(
-            tokenOf(palette, '--color-brand'),
+            tokenOf(palette, '--color-text-primary'),
             tokenOf(palette, '--color-bg-surface'),
           );
           expect(contrast).toBeGreaterThanOrEqual(4.5);
@@ -244,7 +244,7 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
         // Verify the watches review button as well
         const watchesBtn = screen.getByTestId('open-watches-review');
         expect(watchesBtn).toBeInTheDocument();
-        expect(watchesBtn).toHaveClass('review-open');
+        expect(watchesBtn).toHaveClass('btn', 'btn--secondary');
       });
 
       it('renders attention and epic badges in OverviewView with theme roles', async () => {
