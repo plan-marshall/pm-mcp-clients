@@ -24,6 +24,9 @@ Environment variables:
 
 An assigned port that is in use is a blocker, never a reason to take another port or kill foreign processes.
 
+A `-Pe2e` run (`CLAUDE.md`, Build) rebuilds a stale mock itself and stops when `pm-web-app/node_modules` is out of
+step with its lock: run `npm ci` in `pm-web-app` when it says so, and never take another port for it.
+
 ## Browser checks (Playwright MCP)
 
 Playwright MCP is configured in `opencode.json`, pinned to a package version. `pm-web-app/README.md` is the source of
