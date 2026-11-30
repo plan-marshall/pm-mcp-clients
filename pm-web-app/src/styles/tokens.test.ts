@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { contrastRatio, deltaE00, hueDistance, toOklch } from '../test/colourMetrics';
 import { blockOf, declarations, parseThemes, withoutComments } from '../lib/test/stylesheet';
+import { REMOVED_OUTLINE, TRANSPARENT_OUTLINE } from '../test/fieldContract';
 
 /**
  * The design system v2 contract of `tokens.css` (VD-P-02, VD-P-03, VD-P-04).
@@ -911,6 +912,73 @@ describe('tokens.css: static scans over the source tree', () => {
     }
 
     expect(violations).toEqual([]);
+  });
+
+  function styleBlocksUnderSrc(): { file: string; css: string }[] {
+    const srcDir = path.resolve(__dirname, '..');
+    return walkFiles(srcDir, ['.svelte', '.css'])
+      .filter((file) => {
+        const rel = path.relative(srcDir, file).replace(/\\/g, '/');
+        return !rel.startsWith('routes/dev/') && !rel.startsWith('lib/dev/');
+      })
+      .map((file) => {
+        const source = fs.readFileSync(file, 'utf8');
+        return {
+          file: path.relative(srcDir, file),
+          css: file.endsWith('.svelte')
+            ? (/<style[^>]*>([\s\S]*?)<\/style>/i.exec(source)?.[1] ?? '')
+            : source,
+        };
+      })
+      .filter((entry) => entry.css.trim().length > 0);
+  }
+
+  function focusRingRules(): { file: string; selector: string; body: string }[] {
+    return styleBlocksUnderSrc().flatMap(({ file, css }) =>
+      collectStyleRules(css)
+        .filter((rule) => rule.body.includes('var(--focus-ring)'))
+        .map((rule) => ({ file, selector: rule.selector, body: rule.body })),
+    );
+  }
+
+  it('keeps a transparent outline beside every focus ring and removes none', () => {
+    const rules = focusRingRules();
+
+    // The population is derived from the source, and the floor is the ring rules of today: a scan
+    // that silently matched nothing would otherwise pass on a renamed token.
+    expect(rules.map((rule) => `${rule.file} ${rule.selector}`).length).toBeGreaterThanOrEqual(17);
+    for (const rule of rules) {
+      expect(
+        rule.body,
+        `${rule.file} ${rule.selector} draws the ring and removes the outline`,
+      ).not.toMatch(REMOVED_OUTLINE);
+      expect(
+        rule.body,
+        `${rule.file} ${rule.selector} draws the ring without the transparent outline`,
+      ).toMatch(TRANSPARENT_OUTLINE);
+    }
+  });
+
+  it('rings the button-like controls on keyboard focus only', () => {
+    const rules = focusRingRules();
+    for (const file of [
+      'lib/components/Button.svelte',
+      'lib/components/IconButton.svelte',
+      'lib/components/Toggle.svelte',
+      'lib/components/SegmentedControl.svelte',
+    ]) {
+      const own = rules.filter((rule) => rule.file === file);
+      expect(own.length, `${file} draws its ring`).toBeGreaterThan(0);
+      for (const rule of own) {
+        expect(rule.selector, `${file} rings on a mouse press`).toContain(':focus-visible');
+        // The `:focus-visible` text is dropped first, so a rule that also carries a bare `:focus`
+        // is caught rather than read as the keyboard one.
+        expect(
+          rule.selector.replace(/:focus-visible/g, ''),
+          `${file} keeps a :focus rule that draws the ring`,
+        ).not.toContain(':focus');
+      }
+    }
   });
 
   it('detects numeric z-index declarations on universal selectors and across line breaks', () => {

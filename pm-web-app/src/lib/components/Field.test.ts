@@ -114,14 +114,10 @@ describe('Field', () => {
       }
 
       const style = styleOf(path.resolve(__dirname, `./${field.name}.svelte`));
-      // Rule by rule: a block that takes the outline away must draw the ring in that same block.
+      // Rule by rule: a block that takes the outline away leaves a keyboard user in forced colours
+      // with no focus mark at all, because that mode drops the ring's box-shadow.
       for (const block of style.split('}')) {
-        if (REMOVED_OUTLINE.test(block)) {
-          expect(
-            block,
-            `${field.name} removes its outline without drawing the focus ring in the same rule`,
-          ).toContain('var(--focus-ring)');
-        }
+        expect(block, `${field.name} removes its outline`).not.toMatch(REMOVED_OUTLINE);
       }
       drawn.unmount();
     }
