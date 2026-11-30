@@ -995,20 +995,25 @@ export function createChatStore(
     streamSeq += 1;
     chatMetaTouchedSeq = streamSeq;
     if (snapshot.version > base) {
+      const finding: MessageText = {
+        key: 'chat.finding.changed_since',
+        args: { plan: findingPlanId(), version: snapshot.version },
+      };
       patch({
         chat: {
           ...state.chat!,
           proposal: {
             ...proposal,
-            finding: {
-              key: 'chat.finding.changed_since',
-              args: { plan: findingPlanId(), version: snapshot.version },
-            },
+            finding,
           },
         },
+        failure: { act: 'accept', finding },
       });
     } else {
-      patch({ chat: { ...state.chat!, proposal: { ...proposal, finding: null } } });
+      patch({
+        chat: { ...state.chat!, proposal: { ...proposal, finding: null } },
+        failure: null,
+      });
     }
   }
 

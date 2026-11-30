@@ -99,7 +99,7 @@ The chat is a side column beside the object it belongs to, or beside a `WizardPa
 A notice is a centred muted line in the transcript, never a turn:
 
 * `replan cannot change that: <reason>` (`control.chat.infeasible`) when the role finds the change infeasible;
-* `The reply was lost: <reason> · Try again` (`control.chat.lost`, `common.action.retry`), the text so far kept above it; _Try again_ asks again: it sends the operator's text as a new turn under a new identifier, so the second message is visible, never a hidden re-post of a delivered turn;
+* `The reply was lost: <reason> · Try again` (`control.chat.lost`, `common.action.retry`), the text so far kept above it; _Try again_ asks again: it sends the operator's text as a new turn (a Not-sent turn keeps its identifier), so the second message is visible, never a hidden re-post of a delivered turn;
 * `The reply was too long (over 64 KiB); the text so far is kept.` (`control.chat.too_long_reply`) when the reply ends `failed` with the reason `too_long`, the text so far kept above it;
 * `Stopped; the reply so far is kept.` (`control.chat.stopped`) after _Stop_;
 * `A new plan is being started in <project> with this description; go on with its sources.` (`control.chat.follow_up.opened`) after ended work's _Start a plan with it_: the chat goes on and the way to that start stands beside the line;

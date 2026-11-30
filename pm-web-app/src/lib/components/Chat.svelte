@@ -392,8 +392,9 @@
   }
 
   /**
-   * Asks again for a lost reply: the operator's message is sent as a new turn under a new client id, so
-   * the second message is visible. A delivered turn is never re-posted under its old id.
+   * Asks again for a lost reply: the operator's message is sent as a new turn, so the second message
+   * is visible. A delivered turn is never re-posted under its old id; only a Not-sent turn keeps its
+   * id, so it is never delivered twice.
    *
    * @param turnId the lost role turn
    */
