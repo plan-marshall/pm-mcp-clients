@@ -221,6 +221,7 @@ const TEXT_PAIRS: Array<[string, string]> = [
   ['--color-brand-hover', '--color-bg-raised'],
   ['--color-brand-hover', '--color-bg-subtle'],
   ['--color-text-primary', '--color-brand-subtle'],
+  ['--color-text-secondary', '--color-brand-subtle'],
   ['--color-text-primary', '--color-danger-subtle'],
   ['--color-on-brand', '--color-brand'],
   ['--color-on-brand', '--color-brand-hover'],
@@ -272,9 +273,12 @@ const TINT_NEIGHBOURS = [
 /** Every ground a kind icon stands on, the selected row's brand-subtle among them. */
 const TINT_GROUNDS = [...SURFACES, '--color-brand-subtle'];
 
-/** The dotted pairs of the state colours on every surface. */
-const DOT_PAIRS: Array<[string, string]> = SURFACES.flatMap((surface) =>
-  STATE_DOTS.map((dot): [string, string] => [dot, surface]),
+/**
+ * The dotted pairs of the state colours on every surface, the selected row's brand-subtle ground
+ * included: a marked row keeps its dot on the fill its selection paints.
+ */
+const DOT_PAIRS: Array<[string, string]> = [...SURFACES, '--color-brand-subtle'].flatMap(
+  (surface) => STATE_DOTS.map((dot): [string, string] => [dot, surface]),
 );
 
 /**

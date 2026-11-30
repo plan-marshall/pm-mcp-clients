@@ -589,6 +589,38 @@ describe('the machine settings panels of the one settings view', () => {
     });
   });
 
+  it('aims the write after a withdrawal at the revision the withdrawal left behind', async () => {
+    const updateSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
+      applied: true,
+      conflict: false,
+      revision: 5,
+    });
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce(settings)
+      .mockResolvedValueOnce({ ...settings, revision: 5, consents: [] })
+      .mockResolvedValue({ ...settings, revision: 6, consents: [] });
+
+    render(SettingsView);
+    await openTab('Consents');
+    await waitFor(() => {
+      expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument();
+    });
+    await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
+    });
+
+    // Act: the next write of the page goes out after the withdrawal moved the record's revision.
+    await openTab('Setup');
+    await fireEvent.click(screen.getByLabelText('Move'));
+    await fireEvent.click(screen.getByTestId('save-documents'));
+
+    // Assert: the withdrawal's answer raised the revision, so the write is not a spurious conflict.
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenLastCalledWith('documents_mode', 'move', 5);
+    });
+  });
+
   it('sends the reminder interval beside the days on the retention tab', async () => {
     let recorded: MachineSettingsRecord = settings;
     const updateSpy = vi
