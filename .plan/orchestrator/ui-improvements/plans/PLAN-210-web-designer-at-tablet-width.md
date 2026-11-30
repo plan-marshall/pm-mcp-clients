@@ -106,7 +106,6 @@ The process designer switches its three panes on the viewport, so at tablet widt
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22100`, app port `22101` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
 1. Start the mock (`./pm-mock-runtime/start.sh --scenario <scenario> --web-port 22100`), then the app (`PM_MOCK_WEB_PORT=22100 ./pm-web-app/start.sh -p 22101`).
@@ -140,15 +139,25 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 ## Claim Labels
 
 - OBSERVED: the workspace is a fixed three-pane grid that stacks on a viewport query — read at `pm-web-app/src/lib/views/ProcessDesigner.svelte:1765-1771,2160-2165`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProcessDesigner.svelte:1765-1772 .designer__workspace grid-template-columns 320px 1fr 360px; :2160-2165 stacks to 1fr under @media max-width:900px.
 - OBSERVED: the designer is `100vh` tall — read at `ProcessDesigner.svelte:1658-1663`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProcessDesigner.svelte:1658-1663 .designer height:100vh.
 - OBSERVED: the phone edge is 639 px in CSS and in the script — read at `ProcessDesigner.svelte:254,2167`; the design at `doc/design/web-app/README.adoc:279`, `doc/design/web-app/process-designer.adoc:269-272`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProcessDesigner.svelte:254 matchMedia('(max-width: 639px)') and :2167 @media max-width:639px; README.adoc:279 phone is below 768px; process-designer.adoc:269-272 At Phone Width.
 - OBSERVED: DQ-13 is in the design — read at `README.adoc:283`; container-query precedent at `pm-web-app/src/lib/views/OverviewView.svelte:1505,1584`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: README.adoc:283 states a designer workspace part switches on its host width via container query; OverviewView.svelte:1505 container-type:inline-size and :1584 @container (min-width: 760px).
 - OBSERVED: a stage's result is an `aria-hidden` icon with no word except `not_run` — read at `pm-web-app/src/lib/components/WorkflowValidationResults.svelte:19-21,32-40`; `Icon` takes `label` at `pm-web-app/src/lib/components/Icon.svelte:16-17,27-31`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: WorkflowValidationResults.svelte:19-21 statusLabel returns text only for not_run; :32-34 Icon sits in aria-hidden span; Icon.svelte:16-17 label prop and :27-31 role img plus aria-label.
 - OBSERVED: `WorkflowValidationResults` has no test — read by listing `pm-web-app/src/lib/components/` at `0dad9a66`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: components/ holds WorkflowValidationResults.svelte and no WorkflowValidationResults.test.ts; git grep finds it used only by ProcessDesigner.svelte:9,1444.
 - OBSERVED: *Insert* and *Remove…* repeat one name per row; the selected block and the open unit are colour-only — read at `pm-web-app/src/lib/components/BlockPalette.svelte:84-102`, `ProcessDesigner.svelte:1200-1227`; keys at `pm-api/src/main/resources/messages/designer.en.properties:55,95`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: BlockPalette.svelte:96-102 Button per row with the designer.blocks.insert text; ProcessDesigner.svelte:1223-1229 Button with designer.remove.action per row; selected :86 and active :1202 are class-only, no aria state; keys designer.en.properties:55,95.
 - OBSERVED: the place dialog's fieldset has no legend; the dialog's title is `designer.place.question` — read at `ProcessDesigner.svelte:161,1516-1548`, `designer.en.properties:68`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProcessDesigner.svelte:1516-1548 <fieldset class=designer__targets> has no <legend>; :161 title is designer.place.question; designer.en.properties:68.
 - HYPOTHESIS: `20rem` for the text pane and the blocks and structure panes at their current widths give the stacking edges a usable editor at 1000 px — confirm in the browser; adjust the values, never the rule, and name them in the PR
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Needs a browser run at 1000 px; current grid is 320px 1fr 360px (ProcessDesigner.svelte:1768) with stack edge 900px (:2160).
 - HYPOTHESIS: `Button` passes `aria-label` through to its `<button>` — confirm in `Button.svelte`; if not, the name is a visually hidden span inside the button
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Button.svelte:68 spreads {...$$restProps} onto the <button>, so aria-label passes through (title and aria-describedby are set after it at :69-70).
 
 ## Expected Surface
 

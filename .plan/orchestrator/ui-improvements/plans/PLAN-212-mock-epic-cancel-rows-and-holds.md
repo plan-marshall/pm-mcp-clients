@@ -76,7 +76,6 @@ The result: after an epic cancel no row of the epic shows live work, every clear
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22120`, app port `22121` (`AGENTS.md` § Ports). The plan has no browser check; a mock it starts by hand uses these ports. An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **No new dependency or plugin.** Code standards of `CLAUDE.md`:
 - Java 25;
@@ -106,16 +105,27 @@ The result: after an epic cancel no row of the epic shows live work, every clear
 ## Claim Labels
 
 - OBSERVED: `cancelEpicPlans` `continue`s past an ended plan before `setRowStatus` — read at `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java:6449-6466` (`continue` `:6453-6455`, `setRowStatus` `:6459`)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: MockRuntimeEngine.java:6449-6466 cancelEpicPlans: continue at :6453-6455 when planEnded, setRowStatus(..., STATUS_CANCELLED) at :6459.
 - OBSERVED: a plan cancel/abandon sets the control state `ended`, removes holds, and sets no row status — read at `MockRuntimeEngine.java:6354-6362`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: MockRuntimeEngine.java:6354-6362 ACTION_CANCEL/ABANDON puts STATE_ENDED, removes pause point and holds (removeHolds), emits cancelled event; no setRowStatus.
 - OBSERVED: `planEnded` is true by control state, recorded activity or row; `rowEnded` reads only the row — read at `MockRuntimeEngine.java:6474-6497`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: MockRuntimeEngine.java:6474-6478 planEnded = control state ended OR planActivities ended OR rowEnded; :6485-6496 rowEnded reads only the epic row status via planStateOf.
 - OBSERVED: `removeHolds` drops holds silently; `clearHoldsOf` returns `hold.cleared` payloads and `endPlanByHold` publishes them — read at `MockRuntimeEngine.java:6302-6304`, `:6787-6790`, `:6836-6849`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: removeHolds :6302-6304 removeIf silently; clearHoldsOf :6836-6848 returns hold.cleared payloads; endPlanByHold :6787-6790 publishes them via broadcastEvent(EVENT_CLEARED).
 - OBSERVED: `handlePlanAction` publishes one event; `handleEpicAction` publishes a list — read at `MockRuntimeEngine.java:6377-6379`, `:6387`, `:6436-6438`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: handlePlanAction publishes one event at :6377-6379; handleEpicAction collects a published list (:6388) and broadcasts each at :6434-6436, response :6437.
 - OBSERVED: `startNextEpicPlan` returns an empty answer when the epic has no resource — read at `MockRuntimeEngine.java:6506-6511`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: MockRuntimeEngine.java:6506-6511 startNextEpicPlan returns the empty answer when controlEpics.get(epicId) is null.
 - OBSERVED: every shipped control epic carries a `resource`, so no scenario reaches L3-3 — read in `running-work.json` and `fully-onboarded.json` (`facts.runtime.control.epics`); `readEpicResources` accepts an epic without one (`MockRuntimeEngine.java:4304-4312`)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Every control.epics entry in running-work.json (resources at :1968,:2232,:2317) and fully-onboarded.json (:1884,:2187) carries resource; other control blocks have empty or no epics; readEpicResources :4304-4311 skips an epic without one.
 - OBSERVED: no client reads `started_plan`/`not_started` — `git grep` over `pm-operator/src/main` and `pm-web-app/src` at `0dad9a66`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: git grep for started_plan, not_started, startedPlan, notStarted in pm-operator/src/main and pm-web-app/src: only an unrelated task state 'not_started' in CompletionReportView.test.ts:499.
 - OBSERVED: the tests pin the epic cancel without the ended-plan row and without `hold.cleared` — read at `pm-mock-runtime/src/test/java/de/planmarshall/mock/ControlScenarioTest.java:359-409`, `:138-158`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ControlScenarioTest.java:359-406 epic cancel asserts rows (shipped first, six cancelled) with no previously ended plan row and no hold.cleared; :138-158 plan ending asserts holds empty only.
 - HYPOTHESIS: the mock records no end for a plan other than `ended`, so `cancelled` is the right row status — confirm by reading `planActivities` and the abandon arm; if refuted, use the recorded end and state it in the PR
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: recordActivityOf :2630-2638 and the abandon arm :6354-6362 treat only STATE_ENDED as an end; no other end value is recorded, so cancelled (STATUS_CANCELLED :569, mapped to ended at :12938) is the row status.
 - HYPOTHESIS: an in-memory `Scenario` reaches the epic action routes in `MockRuntimeEngineTest` — confirm at D3's start; if refuted, put the test in `ControlScenarioTest` with a minimal state the loader accepts, and state why
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: MockRuntimeEngineTest reaches epic cancel only via the shipped RUNNING_WORK scenario (:1283); whether an in-memory Scenario with control epics is accepted is not shown by reading, to confirm at D3.
 
 ## Expected Surface
 

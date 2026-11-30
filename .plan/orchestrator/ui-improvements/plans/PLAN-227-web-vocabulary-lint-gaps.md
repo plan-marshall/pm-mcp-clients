@@ -97,7 +97,6 @@ The `--error` flip is **not** in this plan. It stays a watch until the baseline 
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22270`, app port `22271` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **No browser check.** The plan changes the lint script, its test and possibly its baseline, and nothing rendered.
 - **No new dependency or plugin.** The lint keeps using `svelte/compiler`'s `parse` and `parseCss` (`:4`). Web standards of `CLAUDE.md`: ES modules only; no timer wait in a test; text only through text-treating sinks; no `{@html}`. Pre-1.0: no compatibility shim.
@@ -126,14 +125,23 @@ The `--error` flip is **not** in this plan. It stays a watch until the baseline 
 ## Claim Labels
 
 - OBSERVED: `walkTemplate` checks `RegularElement` only — read at `pm-web-app/scripts/vocabulary-lint.mjs:166-193`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: vocabulary-lint.mjs walkTemplate :166-193 acts only when node.type === RegularElement (:169).
 - OBSERVED: `isOutlineNone` accepts the property `outline` with `none` or `0` only — read at `vocabulary-lint.mjs:77-82`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: isOutlineNone :77-82 requires property outline and value none or 0 (after !important strip).
 - OBSERVED: no inline-style check; `RULES` holds `button`, `a`, `input`, `textarea`, `select`, `outline: none`, `unparseable` — read at `vocabulary-lint.mjs:28-36,195-201`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: No inline-style check in lintSvelteSource :138-204; RULES :28-36 = button, a, input, textarea, select, outline: none, unparseable.
 - OBSERVED: `--write-baseline` refuses a new file or a higher count — read at `vocabulary-lint.mjs:438-457`; tests at `pm-web-app/src/lib/vocabularyLint.test.ts:320-…,357-…`; the ratchet at `:548-559`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: --write-baseline refuses new file/higher count at :438-457; vocabularyLint.test.ts tests at :320 and :357; ratchet it() at :548-559.
 - OBSERVED: the baseline holds 61 findings in 14 files (`button` 29, `input` 18, `outline: none` 6, `a` 4, `textarea` 2, `select` 2) — read at `pm-web-app/scripts/vocabulary-baseline.json`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: vocabulary-baseline.json recounted: 14 files, 61 findings = button 29, input 18, outline: none 6, a 4, textarea 2, select 2.
 - OBSERVED: outside `src/lib/components/`, every `<svelte:element>` is a heading (`` this={`h${…}`} ``, `CompletionReportView.svelte:312-602`); no `outline: 0px`, `outline-style` or `outline-width`; no `style` attribute or `style:outline*` directive that removes an outline (`style:` directives only set sizes in `src/lib/templates/`) — read by `git grep` under `pm-web-app/src`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Outside src/lib/components only CompletionReportView.svelte uses svelte:element (:312,350,535,576,600), all heading templates h${...}; no outline 0px/-style/-width; style: directives only size/inset in lib/templates; style= attributes only in test fixtures.
 - OBSERVED: in the Svelte AST, `<svelte:element this="button">` is a `SvelteElement` whose `tag` is a `Literal`, a conditional `this` is a `ConditionalExpression`, `style="…"` is an `Attribute` with `Text` parts, and `style:outline="0"` is a `StyleDirective` — read by running `svelte/compiler` `parse(…, { modern: true })` in the local `pm-web-app/node_modules` (svelte 5.57.2; `package.json` `^5.57.1`)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Ran svelte/compiler parse(modern) in pm-web-app (svelte 5.57.2): svelte:element this=button -> SvelteElement tag Literal; conditional -> ConditionalExpression; style=... Attribute/Text; style:outline -> StyleDirective.
 - OBSERVED: the rule the lint enforces — read at `doc/design/web-app/components.adoc:26`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/design/web-app/components.adoc:26 the vocabulary is closed: no raw button/a/input/textarea/select, no outline: none outside lib/components, lint as warning.
 - HYPOTHESIS: the three detections add no finding to the tree at the head — confirm with the first lint run at deliverable 4; any finding is recorded once and listed
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: By reading: git grep outside lib/components finds no svelte:element with a raw literal tag, no outline 0px/outline-style/outline-width and no inline outline style, so the new detections add no finding.
 
 ## Expected Surface
 

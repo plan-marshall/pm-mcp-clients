@@ -53,11 +53,15 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/ux/plan.adoc#CLI-UX-S-06`, `doc/claude_review/cli/ux/proposals.adoc#CLI-UX-P-07` — read at `doc/claude_review/cli/ux/plan.adoc`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:56 #CLI-UX-S-06; proposals.adoc:125 #CLI-UX-P-07 (33aed802)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: CLI-UX-S-06 at doc/claude_review/cli/ux/plan.adoc:56-57; CLI-UX-P-07 at ux/proposals.adoc:125-126.
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): --json already exists on StatusCommand, PlansCommand and SystemCommand; NeedsCommand and the json/ test dir are still absent (created by this plan, correct). PLAN-26 put 'system' on one SystemView model with exit 1 on refused read: the system --json schema should be built from it.
-  - verdict: contradicted | checked_at: 3dea04b2419b7f1f164a7694f4b9aa445965e710 | by: ui-improvements/cleanup | rescoped: yes | evidence: NeedsCommand exists with --json (NeedsCommand.java:45, pass-through :69-73); --json also in PmConsole.java:545; json/ test dir absent; plans --json delegates to status (PlansCommand.java:93,130-133) (3dea04b2)
+  - verdict: contradicted | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: yes | evidence: NeedsCommand exists with --json (NeedsCommand.java:45); PlansCommand, StatusCommand, SystemCommand, PmConsole too; json/ test dir still absent; spec re-scoped in Re-Grounding 2026-11-30
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; no artifact to settle by reading.
+
+## Re-Grounding 2026-11-30 (cleanup, at `46c6977d`)
+
+- Claim 1 (that `needs` and the other verbs have no `--json`) is refuted: `NeedsCommand` carries `--json` (`NeedsCommand.java:45`, raw pass-through `:69-73`), and so do `PlansCommand.java:44`, `StatusCommand.java:76`, `SystemCommand.java:70` and `PmConsole.java:543`. The `json/` test directory is still absent, and the Questions, Reports, Projects, Epic and Plan commands still have no `--json`. The scope is those verbs and the test directory; `NeedsCommand` is not re-done, and its flag is the pattern to follow.
 
 ## Expected Surface
 

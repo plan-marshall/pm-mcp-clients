@@ -82,7 +82,6 @@ The operator can mark picked documents as written by others: a list a capture to
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22190`, app port `22191` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
 1. Start the mock (`./pm-mock-runtime/start.sh --scenario projects-and-start --web-port 22190`; not a bare `exec:java`), then the app (`PM_MOCK_WEB_PORT=22190 ./pm-web-app/start.sh -p 22191`).
@@ -119,16 +118,27 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 ## Claim Labels
 
 - OBSERVED: the engine's `pick` takes `by_others`, and marked documents get the trust `third_party` — read at pm-mcp-core `3315b8a7` `doc/specification/state-catalogue/09-bootstrap-and-lessons.adoc:171,183,184` (from #667 `c9a2bdd1`)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: pm-mcp-core 09-bootstrap-and-lessons.adoc:171 documents-by-others sets trust third_party; :183 the pick link has by_others (boolean, false by default). The engine commit c9a2bdd1 (#667) exists.
 - OBSERVED: the package, its tasks and proofs, and its index row — read at `doc/plans/start-documents-by-others.adoc:12-19`, `doc/plans/README.adoc:432-436` (dependencies `done` at `:234-250`)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: start-documents-by-others.adoc:12-19 holds the two tasks and proofs. README.adoc:432-436 is the index row (open, depends on start-contract, cli-start, web-start); those three are done at :234-250.
 - OBSERVED: the web design, the texts and the terminal design — read at `doc/design/shared/starting-work.adoc:74`, `doc/design/shared/starting-work-sources-texts.adoc:57-67`, `doc/design/terminal-client/18-starting.adoc:27,108`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: starting-work.adoc:74 (by_others check); starting-work-sources-texts.adoc:57-67 holds start.state.by_others, start.documents.by_others and its hint; 18-starting.adoc:27 (--by-others) and :108 (o) written by others).
 - OBSERVED: no `by_others` or `third_party` in the code — `git grep` over `pm-api`, `pm-mock-runtime`, `pm-operator`, `pm-web-app/src` at `0dad9a66`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: git grep for by_others|third_party|byOthers over pm-api, pm-mock-runtime, pm-operator and pm-web-app/src at 46c6977d returns no hits.
 - OBSERVED: `SourceTrust` has two values; the web types the same — read at `pm-api/src/main/java/de/planmarshall/api/start/SourceTrust.java:24-30`, `pm-web-app/src/lib/api/client.ts:1623`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: SourceTrust.java:24-30 has TRUSTED and UNTRUSTED only. client.ts:1623 is export type SourceTrust = 'trusted' | 'untrusted'.
 - OBSERVED: the web adds documents by `add_documents` with `documents` — read at `pm-web-app/src/lib/views/StartView.svelte:547-557`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:547-557 addDocuments calls act('add_documents', { documents: paths }) and then opens the copy/move mode.
 - OBSERVED: the mock's trust default and the terminal's `untrusted` line — read at `pm-mock-runtime/.../StartRegistry.java:956,1301`, `pm-operator/.../StartRenderer.java:295-296`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartRegistry.java:956 uses source.kind().external() ? TRUSTED : source.trust(); defaultTrust at :1308-1312 (drifted from :1301). StartRenderer.java:295-296 appends start.state.untrusted for UNTRUSTED.
 - OBSERVED: the `--document` options — read at `PlanCommand.java:797`, `EpicCommand.java:431`, `RecipeCommand.java:81`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: --document options with description Input documents at PlanCommand.java:797, EpicCommand.java:431, RecipeCommand.java:81.
 - HYPOTHESIS: `by_others` travels as an argument of the client's `add_documents` link and of `StartPlanRequest`, not as a separate `pick` act — confirm/refute at the start contract (verify-at-outline); follow the contract the mock serves
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Hypothesis, verify-at-outline against the start contract the mock serves; engine spec :183 puts by_others on the pick link, so the client's add_documents link would need a design decision.
 - HYPOTHESIS: the check sits in `ConfinedFilePicker`'s footer under the selected files, so it stands even when copy or move is not asked — confirm at outline against `starting-work.adoc:74`
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Hypothesis to confirm at outline against ConfinedFilePicker; needs a design decision (starting-work.adoc:74 says only a check under the picked files).
 - HYPOTHESIS: the terminal's `o) written by others` needs a catalogue key the design does not list — confirm at outline; report it if so
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: 21-texts-starting.adoc has no key for the by-others mark (no by_others or by-others hit); 18-starting.adoc:108 names o) written by others. So the terminal catalogue lists no key for it.
 
 ## Expected Surface
 

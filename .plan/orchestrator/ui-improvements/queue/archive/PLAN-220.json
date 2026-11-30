@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-220",
+  "slug": "cli-chat-notice-test-stable",
+  "workstream": "WS-07",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-220-cli-chat-notice-test-stable",
+  "pr": "656",
+  "landing": "landings/PLAN-220.md",
+  "seq": 220
+}
