@@ -102,7 +102,6 @@ The start page's sources step still has raw controls and three smaller defects:
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22180`, app port `22181` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
 1. Start the mock (`./pm-mock-runtime/start.sh --scenario projects-and-start --web-port 22180`; not a bare `exec:java`), then the app (`PM_MOCK_WEB_PORT=22180 ./pm-web-app/start.sh -p 22181`).
@@ -135,14 +134,27 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 ## Claim Labels
 
 - OBSERVED: raw `textarea`, text inputs and radios with no `<form>`; the radios act on click — read at `pm-web-app/src/lib/views/StartView.svelte:1222-1245,1251,1282,1302-1330`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte has no form element. Raw textarea at :1226, text inputs at :1251 and :1282, radios at :1305-1321 acting on on:click (chooseDocumentsMode copy/move).
 - OBSERVED: the design's form rule and the copy-or-move form with _Add documents_ — read at `doc/design/web-app/components-fields.adoc:85`, `doc/design/shared/starting-work.adoc:80-88`, `pm-api/src/main/resources/messages/start.en.properties:141`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: components-fields.adoc:85 form rule; starting-work.adoc:81-88 sketch of the copy/move form with [Add documents]; start.en.properties:141 start.documents.add=Add documents.
 - OBSERVED: the step numbering and marks — read at `StartView.svelte:212-216,950-968`, `starting-work.adoc:19-22`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:212-216 stepNumber (ready 2, started and decomposition 3, else 1); :950-968 marks with a fixed check for the third and an extra circled 3 for an epic; starting-work.adoc:19-22 lists a plan as 1, 2, started.
 - OBSERVED: the unawaited repository read and the name fallback — read at `StartView.svelte:309,329,574-599`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:309 uses void resolveProjectRepository(...) (not awaited); :329-339 the read; :594-599 isOwnRepository falls back to repository.split('/').pop() === currentProject.
 - OBSERVED: `start.spec.js` fails `prettier --check` with `pm-web-e2e`'s prettier, and `StartView.svelte` passes `pm-web-app`'s (run read-only at `0dad9a66`)
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Result of a prettier --check run; running it is not permitted for this read-only pass.
 - OBSERVED: the disabled reason is an `aria-hidden` span shown on focus — read at `pm-web-app/src/lib/components/ActMenu.svelte:198-231`, `SourceList.svelte:29-37`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ActMenu.svelte:223-232 renders the disabled reason as a span with aria-hidden=true, made visible only when focusedId matches (:226). SourceList.svelte:29-37 builds disabledReason on unavailable offers.
 - OBSERVED: the engine offers no `back` at `start.sources` — read at pm-mcp-core `3315b8a7` `doc/specification/state-catalogue/09-bootstrap-and-lessons.adoc:46-48`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: pm-mcp-core 09-bootstrap-and-lessons.adoc:46-48: start.sources links are add_*, remove, chat, start, abandon; back appears only for start.ready (:87-88).
 - HYPOTHESIS: a tap on a disabled entry shows no reason on a touch device — confirm/refute in the browser at 390 (deliverable 4); `ActMenu` changes only if confirmed
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Hypothesis needing a browser run at 390 px (a tap on a disabled entry).
 - HYPOTHESIS: `TextArea`, `TextField`, `RadioGroup` and `CheckField` carry the test ids through (`data-testid` forwarded) — confirm at outline; otherwise the tests select by label
+  - verdict: contradicted | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: yes | evidence: TextArea, TextField, RadioGroup and CheckField take a testid prop and render data-testid (TextArea.svelte:44,129; TextField.svelte:56,151; CheckField.svelte:25,82). None forwards a data-testid attribute (no restProps), and RadioGroup puts it on the fieldset only (:111), with no per-option id. (spec re-scoped: Re-Grounding 2026-11-30 cleanup)
+
+## Re-Grounding 2026-11-30 (cleanup, at `46c6977d`)
+
+- Claim 8 is refuted: `TextArea`, `TextField`, `RadioGroup` and `CheckField` take a `testid` prop and render `data-testid` from it (`TextArea.svelte:44,129`, `TextField.svelte:56,151`, `CheckField.svelte:25,82`). None forwards a `data-testid` attribute (no `restProps`), and `RadioGroup` puts the id on the fieldset only (`:111`), with no per-option id. A per-option test id is therefore a component change (a `testid` per option), or the test selects the option by its role and name; the spec states which.
 
 ## Expected Surface
 

@@ -96,7 +96,6 @@ workstream: WS-03
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22170`, app port `22171` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
 1. Start the mock (`./pm-mock-runtime/start.sh --scenario running-work --web-port 22170`; not a bare `exec:java`), then the app (`PM_MOCK_WEB_PORT=22170 ./pm-web-app/start.sh -p 22171`).
@@ -128,16 +127,27 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 ## Claim Labels
 
 - OBSERVED: `Enter` is dropped inside any `input`, a radio included — read at `pm-web-app/src/lib/views/DecisionView.svelte:1336-1352`; options are a `RadioGroup` at `:1730`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: DecisionView.svelte:1336-1352 onDetailKeydown returns when the target is inside button, a, input, textarea, select or summary. Options are a RadioGroup at :1730.
 - OBSERVED: the unit test fires on the legend, and the e2e moves focus to the title — read at `DecisionView.test.ts:652-662`, `pm-web-e2e/tests/decisions.spec.js:133-141`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: DecisionView.test.ts:652-662 fires keyDown on getByText('Select merge strategy') (the legend). decisions.spec.js:139-141 focuses .decision-title and presses Enter.
 - OBSERVED: the design's `Enter` in Decisions and in a one-line form — read at `doc/design/web-app/navigation.adoc:251-252`, `components-fields.adoc:85`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: navigation.adoc:251-252: Enter decides a decision with a chosen option in Decisions. components-fields.adoc:85: every form is a form; Enter submits a one-line form.
 - OBSERVED: the busy-marker test releases the first turn first — read at `DecisionView.test.ts:1181-1220`; the map at `DecisionView.svelte:117,1054-1061,1927`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: DecisionView.test.ts:1181-1220 releases releases[0] (the first turn) first, then asserts the second chat is still busy. chatBusy map at DecisionView.svelte:117, holdChatBusy at :1053-1061, busy prop at :1927.
 - OBSERVED: the reload after an answer, the close effect, and the key fallback — read at `DecisionView.svelte:404-415,565-575,623-666,857,918,957,971`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: loadDecisions(true) after answers at DecisionView.svelte:857,918,957,971. Close effect at :407-415. The decision.answered handler at :623-669 uses optionLabelOf, whose key fallback is at :573 (return option?.label || optionKey).
 - OBSERVED: the preselection table — read at `doc/design/shared/decisions.adoc:80-95`; no preselection in `answerOf` at `DecisionView.svelte:754-756`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: decisions.adoc:80-95 table (reversible with unanimous or clear majority preselected). answerOf at DecisionView.svelte:754-756 returns the partAnswers entry or empty string, no preselection.
 - OBSERVED: `Q-007` is reversible, `clear_majority`, recommendation `2` — read at `pm-mock-runtime/src/main/resources/scenarios/running-work.json:2985-3061`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: running-work.json now has Q-007 at :3040-3118 (drifted from 2985-3061): reversibility reversible, both quorum options band clear_majority, recommendation 2.
 - OBSERVED: the in-place close compares the envelope's optional `plan` — read at `DecisionView.svelte:421-425`, `pm-web-app/src/lib/api/client.ts:1195-1196`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: DecisionView.svelte:421-425 closes in place unless decisions.some(dec.id === inPlace.id && dec.plan === inPlace.planId). client.ts:1195-1196 declares plan as an optional member.
 - OBSERVED: the German line is in #646 (open) — read at `decisions.de.properties:57-58`, `gh pr view 646`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: decisions.de.properties:57-58 hold the answered_elsewhere lines. gh pr diff 646 lists decisions.de.properties; the PR state is OPEN (docs: trivial fixes from the ui-improvements handle-open run).
 - HYPOTHESIS: a recommendation "without a quorum" is an option whose `quorum_support` is absent — confirm/refute at the producer contract (verify-at-outline); if the contract marks it otherwise, follow the contract
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Hypothesis, verify-at-outline. pm-api DecisionOption.java:27,62 treats quorum_support as optional (if voted upon), but no spec in pm-mcp-core or the documentation defines a recommendation without a quorum.
 - HYPOTHESIS: deliverable 2 needs no production change — confirm by the mutation run; a defect found is fixed here
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Needs the mutation run (a test run); reading does not settle it.
 
 ## Expected Surface
 

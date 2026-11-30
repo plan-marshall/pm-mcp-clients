@@ -91,12 +91,16 @@ The cause is not known. It may be in the test (a race between the stream, the fi
 ## Claim Labels
 
 - OBSERVED: the failing test and its helper — read at `pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java:2374-2379` (`noticeWithoutCursorControl`), `:2385-2431` (`runIdleNotice`), `:2397-2402` (the `/chat` latch wait), `:2418-2421` (the 5 s deadline loop), `:2578-2581` (`seenNotice`)
+  - verdict: corroborated | checked_at: e09eb107cc76adaa9ddcd7f2238cf2f590d9f72b | by: ui-improvements/analyze | rescoped: n/a | evidence: WorkChatDialogueTest.java:2374-2379 noticeWithoutCursorControl and helper runIdleNotice at e09eb107 (three-layer read, re-read)
 - OBSERVED: the failure — CI runs 46336665156 (attempts 1 and 2) and 46374803518, each `noticeWithoutCursorControl -- Time elapsed: 5.13 s <<< FAILURE!`, `Tests run: 3001, Failures: 1`
 - OBSERVED: one green run on the same tree — merge-group run 46335456944 of #644
 - OBSERVED: without cursor control a notice is not printed at once — read at `pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java:574` (`immediateNotices && EVENT_COMPLETED.equals(name) && !following`), the flag at `:111`, `:142`
+  - verdict: corroborated | checked_at: e09eb107cc76adaa9ddcd7f2238cf2f590d9f72b | by: ui-improvements/analyze | rescoped: n/a | evidence: ChatStreamFollower.java:574 no immediate print without cursor control; flag :111, :142; event queued via enqueue
 - OBSERVED: #644 did not change this path — `git diff dc751661 788039b6 -- pm-operator/`: `WorkChatDialogueTest.java:2149` (an `equals` order) and `ChatStreamFollower.java:131` (a reindent)
 - HYPOTHESIS: the notice arrives while no prompt is pending, is queued for "the next prompt", and the first prompt has already been drawn, so it is printed only after the operator types (the shape of PLAN-139 L3-3) — confirm or refute in deliverable 1
+  - verdict: corroborated | checked_at: e09eb107cc76adaa9ddcd7f2238cf2f590d9f72b | by: ui-improvements/analyze | rescoped: n/a | evidence: WorkChatDialogue.java:325 the only flushNotices, before the blocking prompt read :336; re-read by the orchestrator
 - HYPOTHESIS: the race is in the test alone (the deadline starts before the dialogue has opened its stream) — confirm or refute in deliverable 1
+  - verdict: contradicted | checked_at: e09eb107cc76adaa9ddcd7f2238cf2f590d9f72b | by: ui-improvements/analyze | rescoped: no | evidence: mechanism is not the deadline start: once the one flush is missed no longer wait helps, nothing flushes until the operator types (WorkChatDialogue.java:325,336); plan shipped, spec archived with the landing
 
 ## Expected Surface
 

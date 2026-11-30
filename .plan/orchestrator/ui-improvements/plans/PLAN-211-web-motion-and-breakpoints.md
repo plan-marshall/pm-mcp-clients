@@ -120,7 +120,6 @@ Motion the person asked to reduce still runs, ten parts switch to the phone layo
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22110`, app port `22111` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
 1. Start the mock (`./pm-mock-runtime/start.sh --scenario <scenario> --web-port 22110`), then the app (`PM_MOCK_WEB_PORT=22110 ./pm-web-app/start.sh -p 22111`).
@@ -155,16 +154,31 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 ## Claim Labels
 
 - OBSERVED: `Spinner` rotates with no reduced-motion rule, and its default label is the literal `Loading…` — read at `pm-web-app/src/lib/components/Spinner.svelte:2-8,18`; the test pins the literal at `Spinner.test.ts:16`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Spinner.svelte:3 label default 'Loading…', :18 animation spin 0.8s with no reduced-motion rule (none in the file or base.css); Spinner.test.ts:16 pins aria-label 'Loading…'.
 - OBSERVED: the eleven non-dev call sites, two without a label, one with an undefined size — read at `EpicIntentPanel.svelte:118`, `OutlinePanel.svelte:129`, `PlanIntentPanel.svelte:205`, `PlanChanges.svelte:343,406`, `PlanView.svelte:1796,2119,2246`, `PairingView.svelte:117`, `StartView.svelte:979`, `onboarding/WorkingScreen.svelte:21`, `routes/+layout.svelte:333`
+  - verdict: contradicted | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: yes | evidence: Non-dev Spinner sites are twelve not eleven (the claim's own list has 12; plus dev page :587). Two without label (PairingView:117, WorkingScreen:21) is right; undefined 1.5rem size occurs twice (PlanChanges:343, PlanView:2246), not once. (spec re-scoped: Re-Grounding 2026-11-30 cleanup)
 - OBSERVED: the design asks for a still ring with a visible catalogue label — read at `doc/design/web-app/components.adoc:29,483`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: components.adoc:29 motion tokens fall to 0ms under reduced motion; :483 Spinner stands still and shows its label as visible text.
 - OBSERVED: `Toggle` hard-codes 150 ms; the motion tokens fall to `0ms` under reduced motion — read at `pm-web-app/src/lib/components/Toggle.svelte:92-94`, `pm-web-app/src/styles/tokens.css:65-66,290-293`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Toggle.svelte:92-94 transition 150ms ease hard-coded; tokens.css:65-66 --duration-fast/base and :290-294 fall to 0ms under prefers-reduced-motion.
 - OBSERVED: `transition: all` in three components — read at `Button.svelte:98`, `CheckGroup.svelte:140`, `RadioGroup.svelte:187`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: transition: all at Button.svelte:98, CheckGroup.svelte:140, RadioGroup.svelte:187 and nowhere else in pm-web-app/src.
 - OBSERVED: ten rules switch at `max-width: 768px`; the frame's rules use `767px` — read at the ten sites of Deliverable 3 and `tokens.css:297`, `AppShell.svelte:78`, `NavRail.svelte:518`; the design at `doc/design/web-app/README.adoc:275-283`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: max-width:768px in ChatPanel:319, ConsentBox:194, FindingsReviewModal:622, StepBar:220, OverviewView:1905, PairingView:398, SettingsView:2014, SystemView:1664, screens.css:197, choice-screen.css:151 (ten); frame uses 767px (tokens.css:297, AppShell:78, NavRail:518); README.adoc:275-283.
 - OBSERVED: the inline theme script takes any stored value and sets no `color-scheme` — read at `pm-web-app/src/app.html:8-36`; its tests at `pm-web-app/src/lib/theme.test.ts:89-108,110-…`; the design at `README.adoc:432`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: app.html:16-36 reads pm_theme and sets dataset.theme to any stored value other than system, no color-scheme set; theme.test.ts:89-106 and :108 ff.; README.adoc:432 describes the stored value naming no theme.
 - OBSERVED: the daemon computes the inline script's CSP hash from the served document — read at `plan-marshall-mcp` `pm-mcp-server/src/main/java/de/planmarshall/mcp/server/web/StaticWebApp.java:140-185`, `WebRequestHandler.java:53-61` (sibling checkout)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Sibling plan-marshall-mcp StaticWebApp.java:143-189 extractInlineScriptHash/extractScriptHash/sha256Hash hash the served index; WebRequestHandler.java:58-63 builds the CSP script-src with that hash.
 - OBSERVED: `browser_emulate_media` takes `reducedMotion` — read in `@playwright/mcp` README:950-958 (local npx cache)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Playwright MCP README.md:950-955 lists browser_emulate_media with reducedMotion.
 - HYPOTHESIS: every one of the eleven sites has room for the visible label — confirm in the browser; a site without room gets its layout change, named in the PR
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Needs a browser run per site (twelve non-dev Spinner call sites); not decidable from source.
 - HYPOTHESIS: none of the ten `768px` parts besides `ChatPanel` sits in a column, the side column or a dialog in a way that needs `@container` — confirm per site at the start; `FindingsReviewModal` is a dialog and the likeliest exception
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Per-site layout judgement (column, side column, dialog) at the start; FindingsReviewModal.svelte:622 is the dialog case; ChatPanel.svelte:319 is the stated exception; a design decision.
+
+## Re-Grounding 2026-11-30 (cleanup, at `46c6977d`)
+
+- Claim 1 is refuted in its counts: the non-dev `Spinner` sites are twelve, not eleven (the claim's own list names twelve; the dev page `:587` is the thirteenth and is out of scope). Two without a label (`PairingView:117`, `WorkingScreen:21`) is right; the undefined `1.5rem` size occurs twice (`PlanChanges:343`, `PlanView:2246`), not once. The deliverable covers all twelve and both sizes.
 
 ## Expected Surface
 
