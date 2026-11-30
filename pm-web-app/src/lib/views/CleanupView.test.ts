@@ -308,6 +308,25 @@ describe('CleanupView component', () => {
     expect(ignoreSpy).toHaveBeenCalledWith('cln-0007');
   });
 
+  it('clears its timers when the view is destroyed, so no late navigation pulls the operator', async () => {
+    // Arrange: a due job, and the view mounted on the cleanup route
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue();
+    const { unmount } = render(CleanupView);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: /Ask me again/i })).toBeTruthy());
+
+    // Act: Remind me later, then leave the view before its 1.5 s
+    await fireEvent.click(screen.getByRole('button', { name: /Ask me again/i }));
+    unmount();
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // Assert: the operator is not pulled back to the system view
+    expect(get(runtimeStore).currentRoute).toBe('cleanup');
+    vi.useRealTimers();
+  });
+
   it('opens an item read-only and returns with the checks kept', async () => {
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });

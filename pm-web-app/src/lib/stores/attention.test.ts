@@ -362,4 +362,40 @@ describe('the attention store', () => {
     expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['decision', 'cleanup_due']);
     expect(get(attentionStore).total).toBe(2);
   });
+
+  it('keeps the page a Show more asked for when a change arrives while it is in flight', async () => {
+    // Arrange: page 1, then a page 2 the person asked for and that has not answered yet
+    let answerSecond!: () => void;
+    let call = 0;
+    const first = pageOf([itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' })], {
+      has_older: true,
+      total: 2,
+    });
+    const second = pageOf([itemOf('credential')], { page: 2, has_older: false, total: 2 });
+    globalThis.fetch = vi.fn().mockImplementation(() => {
+      call += 1;
+      if (call === 1) return Promise.resolve({ ok: true, status: 200, json: async () => first });
+      if (call === 2) {
+        return new Promise((resolve) => {
+          answerSecond = () =>
+            resolve({ ok: true, status: 200, json: async () => second });
+        });
+      }
+      const page = call === 3 ? first : second;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    // Act: the person asks for page 2, and a change arrives before it answers
+    const more = loadMoreAttention();
+    await handleNeedsOperatorChanged();
+    answerSecond!();
+    await more;
+
+    // Assert: the requested page is in the list, and the list stands on page 2
+    const state = get(attentionStore);
+    expect(state.page).toBe(2);
+    expect(state.items.map((item) => item.kind)).toEqual(['decision', 'credential']);
+    expect(state.total).toBe(2);
+  });
 });

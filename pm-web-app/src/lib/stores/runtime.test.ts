@@ -1378,6 +1378,20 @@ describe('the onboarding step of a state', () => {
 
     expect(routeParamsOf(get(runtimeStore)).onboardingId).toBeUndefined();
   });
+
+  it('keeps a run opened by its project in the address the layout writes', () => {
+    // Arrange: the explorer opens a project's onboarding without an onboarding id of its own
+    window.history.replaceState(null, '', '/projects');
+
+    // Act
+    openProjectOnboarding(null, 'pm-mcp-clients');
+
+    // Assert: the address the layout writes for the store still names the run
+    const address = addressOfState(get(runtimeStore));
+    expect(address.onboardingId).toBe('pm-mcp-clients');
+    expect(formatAddress(address)).toBe('/projects/onboarding/pm-mcp-clients');
+    expect(window.location.pathname).toBe('/projects/onboarding/pm-mcp-clients');
+  });
 });
 
 /** The route a view opens, and the identifiers the store keeps for it. */
@@ -2233,6 +2247,200 @@ describe('the task level', () => {
 
     expect(window.location.pathname).toBe('/plans/fix-relay');
     expect(nodeInAddress()).toBeNull();
+  });
+});
+
+/**
+ * The shared stream of the shell, the counts it reads, and the list it keeps in step (`UA-043`..
+ * `UA-045`, `UA-050`): a reconnect or a `reset` reads again, a count comes from a read, and Try
+ * again never opens a second stream.
+ */
+describe('the shared stream and the counts', () => {
+  let onState: ((state: string) => void) | undefined;
+  let onEvent: ((event: string, data: unknown) => void) | undefined;
+  let unsubscribe: ReturnType<typeof vi.fn>;
+
+  const ONE_ITEM = {
+    page: 1,
+    total_pages: 1,
+    has_newer: false,
+    has_older: false,
+    total: 1,
+    items: [{ kind: 'cleanup_due', blocks: 'nothing' }],
+  };
+
+  function serveRuntime(): void {
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue(ONE_ITEM as never);
+    unsubscribe = vi.fn();
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onEvent = handler;
+      return unsubscribe;
+    });
+    vi.spyOn(apiClient, 'setOnStreamState').mockImplementation((callback) => {
+      onState = callback;
+    });
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    vi.restoreAllMocks();
+    runtimeStore.set(makeRuntimeState());
+    resetAttention();
+    onState = undefined;
+    onEvent = undefined;
+  });
+
+  afterEach(() => {
+    stopRuntimeRecovery();
+    vi.useRealTimers();
+  });
+
+  it('reads the counts and the list again when the stream comes back, and on a reset', async () => {
+    // Arrange: a paired start that opened the shared stream
+    serveRuntime();
+    const reports = vi.spyOn(apiClient, 'getReports');
+    const decisions = vi.spyOn(apiClient, 'getDecisions');
+    const needs = vi.spyOn(apiClient, 'getNeedsOperator');
+    await initRuntime();
+    reports.mockClear();
+    decisions.mockClear();
+    needs.mockClear();
+    reports.mockResolvedValue({ ...EMPTY_REPORTS, unread_count: 3 });
+    decisions.mockResolvedValue([{}, {}] as never);
+    needs.mockResolvedValue(ONE_ITEM as never);
+
+    // Act: the dropped stream is back
+    onState?.('reconnecting');
+    onState?.('connected');
+
+    // Assert: what it missed is read, not announced
+    await vi.waitFor(() => expect(reports).toHaveBeenCalled());
+    expect(decisions).toHaveBeenCalled();
+    expect(needs).toHaveBeenCalled();
+    expect(get(runtimeStore).unreadReportsCount).toBe(3);
+    expect(get(runtimeStore).openDecisionsCount).toBe(2);
+    expect(get(attentionStore).total).toBe(1);
+
+    // Act: the runtime says its history is gone
+    reports.mockClear();
+    decisions.mockClear();
+    needs.mockClear();
+    reports.mockResolvedValue({ ...EMPTY_REPORTS, unread_count: 4 });
+    needs.mockResolvedValue({ ...ONE_ITEM, total: 2, items: ONE_ITEM.items } as never);
+    onEvent?.('reset', {});
+
+    // Assert: the same reads
+    await vi.waitFor(() => expect(reports).toHaveBeenCalledTimes(1));
+    expect(decisions).toHaveBeenCalledTimes(1);
+    expect(needs).toHaveBeenCalledTimes(1);
+    expect(get(runtimeStore).unreadReportsCount).toBe(4);
+  });
+
+  it('moves a count from a read, never by ±1, and coalesces a burst into one read', async () => {
+    // Arrange
+    const reports = vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+      ...EMPTY_REPORTS,
+      unread_count: 5,
+    });
+    const decisions = vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([{}, {}, {}] as never);
+    runtimeStore.set(makeRuntimeState({ unreadReportsCount: 9, openDecisionsCount: 9 }));
+
+    // Act: three arrivals in one burst
+    handleRuntimeEvent('report.sent', { subject: 'a' });
+    handleRuntimeEvent('report.sent', { subject: 'b' });
+    handleRuntimeEvent('report.sent', { subject: 'c' });
+
+    // Assert: one read, its value, and the notice still says what arrived
+    await vi.waitFor(() => expect(get(runtimeStore).unreadReportsCount).toBe(5));
+    expect(reports).toHaveBeenCalledTimes(1);
+    expect(get(runtimeStore).quietReportNotice).toBe('c');
+
+    // Act: two reads of one report
+    handleRuntimeEvent('report.read', {});
+    handleRuntimeEvent('report.read', {});
+
+    // Assert: one read, and the count is what the read answers
+    await vi.waitFor(() => expect(reports).toHaveBeenCalledTimes(2));
+    expect(get(runtimeStore).unreadReportsCount).toBe(5);
+
+    // Act: one decision answered and closed
+    handleRuntimeEvent('decision.answered', { id: 'Q-1' });
+    handleRuntimeEvent('decision.closed', { id: 'Q-1' });
+
+    // Assert: one read, not two decrements
+    await vi.waitFor(() => expect(decisions).toHaveBeenCalled());
+    expect(decisions).toHaveBeenCalledTimes(1);
+    expect(get(runtimeStore).openDecisionsCount).toBe(3);
+  });
+
+  it('leaves a live stream in place on Try again, instead of opening a second one', async () => {
+    // Arrange
+    serveRuntime();
+    const needs = vi.spyOn(apiClient, 'getNeedsOperator');
+    const subscribe = vi.spyOn(apiClient, 'subscribeEvents');
+    await initRuntime();
+    const retry = vi.spyOn(apiClient, 'retryEventStream').mockImplementation(() => {});
+
+    // Act
+    retryEventStream();
+    await vi.waitFor(() => expect(retry).toHaveBeenCalled());
+
+    // Assert: the retried initialization ran to its end, and the subscription is still the same one
+    await vi.waitFor(() => expect(needs).toHaveBeenCalledTimes(2));
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(get(runtimeStore).isOffline).toBe(false);
+    expect(get(runtimeStore).streamState).not.toBe('offline');
+  });
+
+  it('starts no second initialization while a retry of it is in flight', async () => {
+    // Arrange: the status read the Try again triggers never answers in this test
+    serveRuntime();
+    let release!: (status: StatusResponse) => void;
+    const status = vi.spyOn(apiClient, 'getStatus').mockImplementation(
+      () =>
+        new Promise<StatusResponse>((resolve) => {
+          release = resolve;
+        }),
+    );
+    vi.spyOn(apiClient, 'retryEventStream').mockImplementation(() => {});
+
+    // Act: Try again twice while the retried initialization is in flight
+    retryEventStream();
+    retryEventStream();
+
+    // Assert: one initialization
+    await vi.waitFor(() => expect(status).toHaveBeenCalledTimes(1));
+    release(PAIRED_STATUS);
+  });
+
+  it('lands on the pairing page when the browser refuses its storage', async () => {
+    // Arrange: the localStorage getter itself throws
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('site data blocked', 'SecurityError');
+      },
+    });
+
+    try {
+      // Act
+      await initRuntime();
+
+      // Assert: the shell initialises and lands on the pairing page instead of rejecting
+      expect(get(runtimeStore)).toMatchObject({
+        isInitialized: true,
+        isPaired: false,
+        currentRoute: 'pair',
+      });
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+    }
   });
 });
 
