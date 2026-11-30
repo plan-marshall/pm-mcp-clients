@@ -112,7 +112,7 @@ The frame's rail and bottom bar name, count and link their destinations in ways 
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
+- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22090`, app port `22091` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
 1. Start the mock (`./pm-mock-runtime/start.sh --scenario <scenario> --web-port 22090`), then the app (`PM_MOCK_WEB_PORT=22090 ./pm-web-app/start.sh -p 22091`).
@@ -192,6 +192,12 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 ## Dropped at Grounding
 
 None. Every item was re-read on `0dad9a66` and is present.
+
+## Amendment 2026-11-30 (the operator's answers to the open questions)
+
+On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
+- **The scope is confirmed as written** (question 8): UA-021, the rail, bar and More-sheet parts of UA-039, UA-041 and UA-042, and PLAN-185 L3-2..L3-6. It never runs at the same time as PLAN-85 (5 shared code files).
+- **Re-read against `788039b6`:** #644 changed `EpicView.svelte`(+test) and `PlanView.svelte`(+test).
 
 ## Hand-Off Command
 

@@ -171,6 +171,11 @@ Written before the emit, against `origin/main` `5b56c508`. Re-read each line it 
   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
 - PLAN-136's L3-1 is no longer this plan's: it is PLAN-202 deliverable 3 (handle-open 2026-11-29). L3-4 and L3-8 stay with this plan as named in the 2026-11-29 routing.
 
+## Amendment 2026-11-30 (the operator's answers to the open questions)
+
+On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
+- **Re-read against `788039b6`:** #644 changed `ObjectPage.svelte` (a new `notice` slot), `EpicView.svelte` and `PlanView.svelte`.
+
 ## Hand-Off Command
 
 Lane: `runbook`.
