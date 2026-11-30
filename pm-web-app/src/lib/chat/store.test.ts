@@ -411,6 +411,180 @@ describe('chat store and follow lifecycle', () => {
       expect(turns[0].client_turn_id).toBe(failedTurn!.client_turn_id);
       expect(get(store).draft).toBe('Do not lose me');
     });
+
+    it('posts nothing and leaves the turn unchanged when Try again names an accepted turn', async () => {
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      const acceptedTurn = {
+        turn_id: 't-op',
+        client_turn_id: 'ct-op',
+        delivery: 'accepted' as const,
+        kind: 'message' as const,
+        author: 'operator',
+        status: 'complete' as const,
+        format: 'plain' as const,
+        untrusted: false,
+        model: null,
+        text: 'Delivered once',
+        steps: [],
+        refs: [],
+        at: '2026-11-27T10:00:00Z',
+        reason: null,
+        lines: [],
+      };
+      const request = vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+        if (method === 'GET' && path === '/api/v1/plans/fix-relay/chat') {
+          return makeChat({ turns: [acceptedTurn] });
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+      });
+
+      const store = createChatStore(planTarget);
+      await store.connect();
+      const before = get(store).turns;
+
+      await store.retryTurn('ct-op');
+
+      expect(request.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(0);
+      expect(get(store).turns).toEqual(before);
+      expect(get(store).turns[0]?.delivery).toBe('accepted');
+    });
+
+    it('starts no second POST while a send is in flight and keeps sending true until it ends', async () => {
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      const sent: string[] = [];
+      let resolveSecond!: (value: { turn_id: string }) => void;
+      vi.spyOn(apiClient, 'request').mockImplementation(async (method, path, body) => {
+        if (method === 'GET' && path === '/api/v1/plans/fix-relay/chat') {
+          return makeChat();
+        }
+        if (method === 'POST' && path === turnsPath) {
+          const payload = body as { text: string; client_turn_id: string };
+          sent.push(payload.client_turn_id);
+          if (sent.length === 1) throw new ClientError('network_offline');
+          if (sent.length === 2) {
+            return new Promise<{ turn_id: string }>((resolve) => {
+              resolveSecond = resolve;
+            });
+          }
+          throw new ClientError('network_offline');
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+      });
+
+      const store = createChatStore(planTarget);
+      await store.connect();
+      store.setDraft('First attempt');
+      await store.send();
+      const failed = get(store).turns.find((turn) => turn.delivery === 'not_sent');
+      expect(failed?.client_turn_id).toBeTruthy();
+
+      const secondSend = store.send('Second attempt');
+      await vi.waitFor(() => expect(get(store).sending).toBe(true));
+
+      await store.retryTurn(failed!.client_turn_id!);
+
+      expect(sent).toHaveLength(2);
+      expect(get(store).sending).toBe(true);
+
+      resolveSecond({ turn_id: 't-second' });
+      await secondSend;
+      expect(get(store).sending).toBe(false);
+    });
+
+    it('restores a Not-sent turn and its id after a reload so the unchanged draft sends once', async () => {
+      const sentPayloads = mockFirstPostFails();
+      const store = createChatStore(planTarget);
+      await store.connect();
+      store.setDraft('Keep this draft safe');
+      await store.send();
+      const failed = get(store).turns.find((turn) => turn.delivery === 'not_sent');
+      const clientTurnId = failed!.client_turn_id;
+      expect(clientTurnId).toBeTruthy();
+
+      const reloaded = createChatStore(planTarget);
+      await reloaded.connect();
+
+      const restored = get(reloaded).turns.filter((turn) => turn.delivery === 'not_sent');
+      expect(restored).toHaveLength(1);
+      expect(restored[0].text).toBe('Keep this draft safe');
+      expect(get(reloaded).draft).toBe('Keep this draft safe');
+
+      await reloaded.send();
+
+      expect(sentPayloads).toHaveLength(2);
+      expect(sentPayloads[1].client_turn_id).toBe(clientTurnId);
+    });
+
+    it('keeps a Not-sent turn and the draft when a reset brings a snapshot of another chat', async () => {
+      let emitEvent: (event: string, data: unknown) => void = () => {};
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+        emitEvent = onEvent;
+        return () => {};
+      });
+      const reads: ChatResource[] = [makeChat(), makeChat({ id: 'chat-2' })];
+      vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+        if (method === 'GET' && path === '/api/v1/plans/fix-relay/chat') {
+          return reads.shift() ?? makeChat();
+        }
+        if (method === 'POST' && path === turnsPath) {
+          throw new ClientError('network_offline');
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+      });
+
+      const store = createChatStore(planTarget);
+      await store.connect();
+      store.setDraft('Keep me');
+      await store.send();
+      expect(get(store).turns.filter((turn) => turn.delivery === 'not_sent')).toHaveLength(1);
+
+      emitEvent('reset', {});
+
+      await vi.waitFor(() => expect(get(store).chat?.id).toBe('chat-2'));
+      const notSent = get(store).turns.filter((turn) => turn.delivery === 'not_sent');
+      expect(notSent).toHaveLength(1);
+      expect(notSent[0].text).toBe('Keep me');
+      expect(get(store).draft).toBe('Keep me');
+    });
+
+    it('ends a send that fails after a reset to another chat as one Not-sent turn and restores the draft', async () => {
+      let emitEvent: (event: string, data: unknown) => void = () => {};
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+        emitEvent = onEvent;
+        return () => {};
+      });
+      const reads: ChatResource[] = [makeChat(), makeChat({ id: 'chat-2' })];
+      let rejectSend!: (error: Error) => void;
+      vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+        if (method === 'GET' && path === '/api/v1/plans/fix-relay/chat') {
+          return reads.shift() ?? makeChat();
+        }
+        if (method === 'POST' && path === turnsPath) {
+          return new Promise<{ turn_id: string }>((_resolve, reject) => {
+            rejectSend = reject;
+          });
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+      });
+
+      const store = createChatStore(planTarget);
+      await store.connect();
+      store.setDraft('Keep me');
+      const sending = store.send();
+      await vi.waitFor(() => expect(rejectSend).toBeTypeOf('function'));
+
+      emitEvent('reset', {});
+      await vi.waitFor(() => expect(get(store).chat?.id).toBe('chat-2'));
+
+      rejectSend(new ClientError('network_offline'));
+      await sending;
+
+      const notSent = get(store).turns.filter((turn) => turn.delivery === 'not_sent');
+      expect(notSent).toHaveLength(1);
+      expect(notSent[0].text).toBe('Keep me');
+      expect(get(store).draft).toBe('Keep me');
+      expect(localStorage.getItem(storageKeyForDraft(planTarget))).toContain('Keep me');
+    });
   });
 
   it('stops, ends, answers proposals, and loads older pages before a turn without duplicates', async () => {
@@ -537,6 +711,35 @@ describe('chat store and follow lifecycle', () => {
       args: { plan: 'fix-relay' },
     });
     expect(get(store).error).toBeNull();
+  });
+
+  it('records the act on a 409 accept refusal that carries no finding key', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const proposal = {
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'revision' as const,
+      summary: 'A revision',
+      applies: null,
+      before: null,
+      after: null,
+      state: 'open' as const,
+      finding: null,
+    };
+    vi.spyOn(apiClient, 'request').mockImplementation(async (_method, path) => {
+      if (path.endsWith('/proposal/accept')) {
+        const error = new Error('conflict') as Error & { status?: number };
+        error.status = 409;
+        throw error;
+      }
+      return makeChat({ proposal });
+    });
+
+    const store = createChatStore(planTarget);
+    await store.connect();
+    await store.acceptProposal('t-prop');
+
+    expect(get(store).failure).toEqual({ act: 'accept', finding: null });
   });
 
   it('puts a changed-since refusal under the proposal with the plan’s version', async () => {
