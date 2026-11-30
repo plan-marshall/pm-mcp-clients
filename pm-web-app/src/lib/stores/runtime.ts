@@ -48,7 +48,7 @@ import {
 import { formatTime } from '../display/format';
 import { actFailureReason, errorCodeOf } from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
-import { refreshesProjectView } from './refreshEvents';
+import { refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
 import { handleNeedsOperatorChanged, loadAttention } from './attention';
 
 export type { AppRoute, RouteParams };
@@ -1346,16 +1346,60 @@ function handleLifecycleEvent(event: string, data: unknown): void {
   }
 }
 
-const REPORT_EVENTS = new Set(['report.sent', 'report.read']);
-const DECISION_EVENTS = new Set(['decision.opened', 'decision.answered', 'decision.closed']);
-const LIFECYCLE_EVENTS = new Set([
+const REPORT_EVENTS: ReadonlyArray<string> = ['report.sent', 'report.read'];
+const DECISION_EVENTS: ReadonlyArray<string> = [
+  'decision.opened',
+  'decision.answered',
+  'decision.closed',
+];
+const LIFECYCLE_EVENTS: ReadonlyArray<string> = [
   'runtime.draining',
   'runtime.drain_withdrawn',
   'runtime.stopping',
-]);
+];
+/** The stream-control events the store follows: a listener change, and the stream's own end. */
+const STREAM_EVENTS: ReadonlyArray<string> = ['stream.closed', 'listener.changed'];
+/** The onboarding and settings notices the store re-reads on. */
+const RECORD_EVENTS: ReadonlyArray<string> = [
+  'onboarding.step_completed',
+  'machine.settings_changed',
+];
 
 /** The cleanup events the store follows: who decided the deletion, and when it is done. */
-const CLEANUP_EVENTS = new Set(['cleanup.decided', 'cleanup.done']);
+const CLEANUP_EVENTS: ReadonlyArray<string> = ['cleanup.decided', 'cleanup.done'];
+
+/**
+ * The one checked set of every event name this store follows (watch W-12).
+ *
+ * A name the store matches but `pm-api`'s closed `EventName` catalogue does not hold is a stale
+ * member: a rename in the catalogue would silently stop the store from following it.
+ * `runtime.test.ts` checks every member against `EventName.java`, the way the refresh sets of
+ * `refreshEvents.test.ts` are checked.
+ */
+export const RUNTIME_EVENT_NAMES: ReadonlyArray<string> = Object.freeze([
+  ...STREAM_EVENTS,
+  ...REPORT_EVENTS,
+  ...DECISION_EVENTS,
+  ...LIFECYCLE_EVENTS,
+  ...CLEANUP_EVENTS,
+  ...PROJECT_REFRESH_EVENTS,
+  ...RECORD_EVENTS,
+  'needs_operator.changed',
+]);
+
+/**
+ * The names the runtime sends that `EventName` does not hold, pinned so the carve-out retires.
+ *
+ * `onboarding.step_completed` and `machine.settings_changed` are the `EVENT_NAME` constants of
+ * `pm-api`'s `OnboardingStepCompletedEvent` and `MachineSettingsChangedEvent`, and the mock runtime
+ * broadcasts both (`MockRuntimeEngine.java`). They are not members of the closed `EventName`
+ * catalogue, so they cannot pass its check; this list makes that gap explicit, and the test fails
+ * as soon as the catalogue gains one of them, so the carve-out is removed rather than forgotten.
+ */
+export const RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE: ReadonlyArray<string> = Object.freeze([
+  'onboarding.step_completed',
+  'machine.settings_changed',
+]);
 
 /**
  * The deletion a cleanup announced: its job, who decided it and when.
@@ -1561,13 +1605,13 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     }
   } else if (event === 'listener.changed') {
     handleListenerChanged(data);
-  } else if (REPORT_EVENTS.has(event)) {
+  } else if (REPORT_EVENTS.includes(event)) {
     handleReportEvent(event, data);
-  } else if (DECISION_EVENTS.has(event)) {
+  } else if (DECISION_EVENTS.includes(event)) {
     handleDecisionEvent(event, data);
-  } else if (LIFECYCLE_EVENTS.has(event)) {
+  } else if (LIFECYCLE_EVENTS.includes(event)) {
     handleLifecycleEvent(event, data);
-  } else if (CLEANUP_EVENTS.has(event)) {
+  } else if (CLEANUP_EVENTS.includes(event)) {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
     runtimeStore.update((s) => ({ ...s, projectEventNotice: `${event}_${Date.now()}` }));
