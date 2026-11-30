@@ -1238,4 +1238,12 @@ describe('forced colours: the focus mark survives', () => {
     expect(offset, 'the mark is inset or drawn at a negative offset').not.toBeNull();
     expect(Number(offset![1])).toBeLessThan(0);
   });
+
+  it('keeps the icon’s mask in the host’s forced system colour', () => {
+    const forced = blockOf(component('lib/components/Icon.svelte'), '@media (forced-colors: active)');
+
+    // The mask paints `currentColor`, which forced colours replace on the background; the opt-out
+    // keeps that colour, so an icon-only control draws its glyph.
+    expect(ruleOf(forced, '.ui-icon')).toMatch(/forced-color-adjust:\s*none\s*;/);
+  });
 });
