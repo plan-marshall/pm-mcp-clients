@@ -55,7 +55,11 @@
   onMount(() => {
     void load();
     unsubscribe = apiClient.subscribeEvents((event, data) => {
-      if (refreshesEpicIntentView(event, data, epicId, record === null ? null : planIds())) {
+      // While a read runs, the record on screen may predate the membership it is about to answer: the
+      // plans it carries are unknown for that moment, so a named plan reads again (the sequence check
+      // drops whichever answer is older).
+      const membership = record === null || refreshing ? null : planIds();
+      if (refreshesEpicIntentView(event, data, epicId, membership)) {
         void load(false);
       }
     });

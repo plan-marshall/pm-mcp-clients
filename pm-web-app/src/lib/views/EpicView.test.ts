@@ -835,6 +835,34 @@ describe('EpicView component', () => {
     expect(await screen.findByTestId('epic-error')).toBeInTheDocument();
   });
 
+  it('keeps the failed first read on screen while its retry runs', async () => {
+    let release: () => void = () => {};
+    const process = vi
+      .spyOn(apiClient, 'getEpicProcess')
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            release = () => reject(new ClientError('network_offline'));
+          }),
+      );
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(new ClientError('network_offline'));
+
+    render(EpicView);
+    await screen.findByTestId('epic-error');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    // The retry runs on the error it belongs to: no skeleton replaces it, and its act says so.
+    expect(screen.getByTestId('epic-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('epic-loading')).not.toBeInTheDocument();
+    await waitFor(() => expect(process).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute('aria-busy', 'true');
+
+    release();
+    await waitFor(() => expect(screen.getByTestId('epic-error')).toBeInTheDocument());
+  });
+
   it('takes Next plan out of a stale resource and refuses the act until a read answers', async () => {
     let deliver: ((event: string) => void) | null = null;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {

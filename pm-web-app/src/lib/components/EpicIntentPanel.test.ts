@@ -249,6 +249,33 @@ describe('EpicIntentPanel', () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(reads + 1));
   });
 
+  it('reads again for a plan revision while its first read is pending', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    let releaseFirst: ((value: EpicIntentRecord | null) => void) | undefined;
+    const read = vi
+      .spyOn(apiClient, 'getEpicIntent')
+      .mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
+      .mockResolvedValueOnce(epicIntent({ destination: 'The relay survives a restart.' }));
+
+    render(EpicIntentPanel, { props: { epicId: 'relay-hardening' } });
+
+    // The membership is unknown until the first record answers: a named plan reads again.
+    onEvent?.('plan.revision_queued', { plan_id: 'fix-relay' });
+
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('epic-destination')).toHaveTextContent(
+      'The relay survives a restart.',
+    );
+
+    // The older answer is dropped: the newer record stays on screen.
+    releaseFirst?.(epicIntent({ destination: 'The older record.' }));
+    expect(screen.getByTestId('epic-destination')).toHaveTextContent('The relay survives a restart.');
+  });
+
   it('keeps the held record and offers a retry when a live refresh fails', async () => {
     let onEvent: ((event: string, data?: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {

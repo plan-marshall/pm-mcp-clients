@@ -722,7 +722,7 @@
       <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
     </div>
   {/if}
-  {#if isLoading}
+  {#if isLoading && epic === null && errorCode === null}
     <div class="epic-view__loading" data-testid="epic-loading">
       <Skeleton shape="card" rows={3} label={$t('epic.view.loading')} />
     </div>
@@ -731,7 +731,8 @@
       <ErrorState
         code={errorCode}
         actionLabel={$t('common.action.retry')}
-        onAct={() => loadEpic(true)}
+        busy={resourceLoading}
+        onAct={() => loadEpic(false)}
         titleLevel={2}
         announce={epic !== null}
       />
@@ -1322,6 +1323,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     flex-wrap: wrap;
+    min-inline-size: 0;
   }
 
   .workstream__marker {
@@ -1335,6 +1337,10 @@
 
   .workstream__name {
     font-weight: 600;
+    /* The toggle is a shared `Button` (`nowrap` for its own labels): a workstream name may be long,
+       so it wraps and breaks inside the column instead of overflowing it at phone width. */
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .workstream__counts {
