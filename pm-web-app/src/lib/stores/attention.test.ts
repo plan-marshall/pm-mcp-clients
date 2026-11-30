@@ -17,6 +17,7 @@ import {
   type AttentionKind,
 } from './attention';
 import type { NeedsOperatorItem, NeedsOperatorPage } from '../api/client';
+import { apiClient } from '../api/client';
 
 /**
  * The attention store (shared/needs-and-find.adoc, The List of What Waits): the runtime's list as
@@ -296,5 +297,69 @@ describe('the attention store', () => {
 
     expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
     expect(get(attentionStore).loadError).not.toBeNull();
+  });
+
+  it('never calls an item with a moved since a departure: it is still the same item', async () => {
+    servePages(
+      pageOf([itemOf('cleanup_due', { since: '2026-01-01T00:00:00Z' })]),
+      pageOf([itemOf('cleanup_due', { since: '2026-01-02T00:00:00Z' })]),
+    );
+
+    await loadAttention();
+    await handleNeedsOperatorChanged();
+
+    // The item is still served; only its since moved, which is no resolution anywhere.
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    expect(get(attentionStore).leftNotice).toBeNull();
+    expect(get(attentionStore).leftSeq).toBe(0);
+  });
+
+  it('announces no departure for the decision this client answered', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/decisions/Q-7',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/answer')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'answered' }) });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    // The operator answers it in this client.
+    await apiClient.answerDecision('Q-7', { option: '1' });
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    // The departure is this client's own answer, never another client's resolution.
+    expect(get(attentionStore).leftNotice).toBeNull();
+    expect(get(attentionStore).leftSeq).toBe(0);
+  });
+
+  it('appends a later page without repeating an item the list already shows', async () => {
+    servePages(
+      pageOf([itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' })], {
+        has_older: true,
+        total: 2,
+      }),
+      pageOf(
+        [
+          itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' }),
+          itemOf('cleanup_due'),
+        ],
+        { page: 2, has_older: false, total: 2 },
+      ),
+    );
+
+    await loadAttention();
+    await loadMoreAttention();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['decision', 'cleanup_due']);
+    expect(get(attentionStore).total).toBe(2);
   });
 });

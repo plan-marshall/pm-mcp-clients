@@ -62,6 +62,7 @@ import { writeRememberedPlace } from '../navigation/rememberedPlace';
 import { formatAddress } from '../routes';
 import { resetOpenedFromOutside } from '../navigation/history';
 import { PROJECT_REFRESH_EVENTS } from './refreshEvents';
+import { attentionStore, resetAttention } from './attention';
 
 const PAIRED_STATUS: StatusResponse = {
   status: 'ready',
@@ -1225,6 +1226,35 @@ describe('the pairing state the store keeps', () => {
       });
     },
   );
+
+  it('clears the list of what waits when the pairing is revoked', async () => {
+    // Arrange: a paired start that loaded one item of the list
+    localStorage.setItem('pm_device_secret', 'pmw_revoked');
+    resetAttention();
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(PAIRED_STATUS);
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue({
+      page: 1,
+      total_pages: 1,
+      has_newer: false,
+      has_older: false,
+      total: 1,
+      items: [{ kind: 'cleanup_due', blocks: 'nothing' }],
+    } as never);
+    const hook = vi.spyOn(apiClient, 'setOnRevoked');
+    await initRuntime();
+    await vi.waitFor(() => expect(get(attentionStore).total).toBe(1));
+    const onRevoked = hook.mock.calls[0][0] as unknown as (info: string) => void;
+
+    // Act
+    onRevoked('unauthorized');
+
+    // Assert: the revoked page keeps no list and no count of a pairing it lost
+    expect(get(attentionStore).items).toHaveLength(0);
+    expect(get(attentionStore).total).toBe(0);
+  });
 
   it('reconnects the stream at once and reads the runtime again on Try again', async () => {
     // Arrange
