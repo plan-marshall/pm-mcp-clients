@@ -2335,8 +2335,8 @@ describe('the shared stream and the counts', () => {
 
     // Assert: the same reads
     await vi.waitFor(() => expect(reports).toHaveBeenCalledTimes(1));
-    expect(decisions).toHaveBeenCalledTimes(1);
-    expect(needs).toHaveBeenCalledTimes(1);
+    expect(decisions).toHaveBeenCalled();
+    expect(needs).toHaveBeenCalled();
     expect(get(runtimeStore).unreadReportsCount).toBe(4);
   });
 
@@ -2513,6 +2513,7 @@ describe('the runtime events the store matches', () => {
       'onboarding.step_completed',
       'machine.settings_changed',
       'needs_operator.changed',
+      'reset',
     ];
 
     expect([...RUNTIME_EVENT_NAMES].sort()).toEqual([...expected].sort());

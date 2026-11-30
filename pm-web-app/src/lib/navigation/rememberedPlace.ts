@@ -15,6 +15,7 @@
  */
 
 import { formatAddress, type Address } from '../routes';
+import { browserStorage } from '../utils/storage';
 
 /** The grouping of the overview's list: by plan or by epic. */
 export type PlaceGrouping = 'plan' | 'epic';
@@ -63,19 +64,25 @@ export interface StoredObject {
  * @param storage the browser's local storage
  * @returns the place, with only the keys that hold something
  */
-export function readRememberedPlace(storage: Storage | undefined = globalThis.localStorage): RememberedPlace {
+export function readRememberedPlace(storage?: Storage): RememberedPlace {
   const place: RememberedPlace = {};
   try {
-    const project = storage?.getItem(PLACE_KEYS.project);
+    // The default is resolved inside the guard: a browser that refuses site data throws on the
+    // `localStorage` getter itself, which a default parameter would evaluate outside every `try`.
+    const target = storage ?? browserStorage();
+    // No storage is no place at all: a start rule that reads a grouping would otherwise open on a
+    // memory this browser never kept.
+    if (!target) return {};
+    const project = target.getItem(PLACE_KEYS.project);
     if (project) place.project = project;
-    const group = storage?.getItem(PLACE_KEYS.group);
+    const group = target.getItem(PLACE_KEYS.group);
     place.group = group === 'epic' ? 'epic' : 'plan';
   } catch {
     // A storage that cannot be read is no place at all: the start rule decides instead.
     return {};
   }
   try {
-    const object = storage?.getItem(PLACE_KEYS.object);
+    const object = (storage ?? browserStorage())?.getItem(PLACE_KEYS.object);
     if (object) {
       const stored = JSON.parse(object) as StoredObject;
       if (stored.planId) place.planId = stored.planId;
@@ -96,24 +103,22 @@ export function readRememberedPlace(storage: Storage | undefined = globalThis.lo
  * @param place the place to keep
  * @param storage the browser's local storage
  */
-export function writeRememberedPlace(
-  place: RememberedPlace,
-  storage: Storage | undefined = globalThis.localStorage,
-): void {
+export function writeRememberedPlace(place: RememberedPlace, storage?: Storage): void {
   try {
+    const target = storage ?? browserStorage();
     if (place.project) {
-      storage?.setItem(PLACE_KEYS.project, place.project);
+      target?.setItem(PLACE_KEYS.project, place.project);
     } else {
-      storage?.removeItem(PLACE_KEYS.project);
+      target?.removeItem(PLACE_KEYS.project);
     }
-    storage?.setItem(PLACE_KEYS.group, place.group === 'epic' ? 'epic' : 'plan');
+    target?.setItem(PLACE_KEYS.group, place.group === 'epic' ? 'epic' : 'plan');
     if (place.planId || place.epicId) {
       const object: StoredObject = {};
       if (place.planId) object.planId = place.planId;
       if (place.epicId) object.epicId = place.epicId;
-      storage?.setItem(PLACE_KEYS.object, JSON.stringify(object));
+      target?.setItem(PLACE_KEYS.object, JSON.stringify(object));
     } else {
-      storage?.removeItem(PLACE_KEYS.object);
+      target?.removeItem(PLACE_KEYS.object);
     }
   } catch {
     // A storage that refuses the write loses the memory, never the view it is looking at.

@@ -103,6 +103,15 @@ const initialState: AttentionState = {
 /** The newest attention read; an answer an older read superseded never writes the store. */
 let readGeneration = 0;
 
+/**
+ * The page a Show more asked for and has not shown yet.
+ *
+ * A `needs_operator.changed` that arrives while that read is in flight supersedes it, so without
+ * this the re-read would cover only the pages already shown and the person's request would be lost
+ * (UA-047).
+ */
+let askedPage: number | null = null;
+
 /** The one store of the list of what waits. */
 export const attentionStore = writable<AttentionState>({ ...initialState });
 
@@ -334,6 +343,30 @@ function countOf(value: number | null | undefined, fallback: number): number {
 }
 
 /**
+ * @param items the items already in the list
+ * @param item an item a later page served
+ * @returns whether that identity is already shown
+ */
+function hasIdentity(items: AttentionItem[], item: AttentionItem): boolean {
+  const identity = identityOf(item);
+  return items.some((shown) => identityOf(shown) === identity);
+}
+
+/**
+ * @param items the items of several pages, in the order served
+ * @returns the same items with a repeated identity kept once, at its first place
+ */
+function dedupeByAttentionIdentity(items: AttentionItem[]): AttentionItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const identity = identityOf(item);
+    if (seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  });
+}
+
+/**
  * Reads one page of the list.
  *
  * Page 1 replaces the list; a later page is read by {@link loadMoreAttention}. A failed read
@@ -371,7 +404,9 @@ export async function loadAttention(page = 1): Promise<void> {
           }
         : {
             ...state,
-            items: [...state.items, ...items],
+            // A later page is appended once: a runtime that repeats an item it already served must
+            // not show the row twice (PLAN-49 L3-5).
+            items: [...state.items, ...items.filter((item) => !hasIdentity(state.items, item))],
             total,
             page,
             hasOlder: answer.has_older === true,
@@ -404,32 +439,64 @@ export async function loadMoreAttention(): Promise<void> {
   if (!state.hasOlder || state.isLoading) {
     return;
   }
-  await loadAttention(state.page + 1);
+  const page = state.page + 1;
+  askedPage = page;
+  try {
+    await loadAttention(page);
+  } finally {
+    // The answer, or the change that superseded it, ends the request either way.
+    if (askedPage === page) {
+      askedPage = null;
+    }
+  }
 }
 
 /**
  * @param item one item of the list
- * @returns the identity its row keeps — its kind, its link, the objects it belongs to and its since
- *   — so a neighbour never takes the key of the item that left, and two items of one kind without a
- *   link stay apart
+ * @returns the identity its row keeps — its kind, its link and the objects it belongs to — so a
+ *   neighbour never takes the key of the item that left
+ *
+ * `since` is not part of it: an item the runtime re-serves with a later `since` is still the same
+ * item, and keying on it made every moved timestamp look like a resolution (PLAN-49 L3-1). Two
+ * items of one kind without a link stay apart because {@link leftOf} counts occurrences.
  */
 export function identityOf(item: AttentionItem): string {
   const where = [item.project?.id ?? '', item.epic?.id ?? '', item.plan?.id ?? ''].join('\u0000');
-  return `${item.kind}\u0000${item.link ?? ''}\u0000${where}\u0000${item.since ?? ''}`;
+  return `${item.kind}\u0000${item.link ?? ''}\u0000${where}`;
 }
 
 /**
  * @param state the state before the read
  * @param items the items the read served
  * @returns the kind of the first item that left the list, or `null` when none did
+ *
+ * A departure this client made itself is not announced: when the decision was answered here, the
+ * runtime's `needs_operator.changed` reports the same departure another client's answer would, and
+ * the mark `answerDecision` left tells them apart.
  */
 function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | null {
   if (!state.loaded) {
     return null;
   }
-  const kept = new Set(items.map(identityOf));
-  const gone = state.items.find((item) => !kept.has(identityOf(item)));
-  return gone?.kind ?? null;
+  const remaining = new Map<string, number>();
+  for (const item of items) {
+    const identity = identityOf(item);
+    remaining.set(identity, (remaining.get(identity) ?? 0) + 1);
+  }
+  for (const item of state.items) {
+    const identity = identityOf(item);
+    const count = remaining.get(identity) ?? 0;
+    if (count > 0) {
+      remaining.set(identity, count - 1);
+      continue;
+    }
+    const decision = decisionOf(item);
+    if (decision !== null && apiClient.takeLocalAnswer(decision)) {
+      continue;
+    }
+    return item.kind;
+  }
+  return null;
 }
 
 /**
@@ -476,7 +543,10 @@ function departureOf(
  */
 export async function handleNeedsOperatorChanged(): Promise<void> {
   const state = get(attentionStore);
-  const pages = Math.max(1, state.page);
+  // Every page the person already opened is read again, and so is a page a Show more asked for
+  // while its read was in flight: that request must not vanish with the read it superseded.
+  const pages = Math.max(1, state.page, askedPage ?? 0);
+  askedPage = null;
   if (!apiClient.isPaired()) {
     return;
   }
@@ -493,13 +563,13 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
     if (last === undefined) {
       return;
     }
-    const items = answers.flatMap((answer) => itemsOf(answer.items));
+    const items = dedupeByAttentionIdentity(answers.flatMap((answer) => itemsOf(answer.items)));
     const total = countOf(last.total, items.length);
     attentionStore.update((current) => ({
       ...current,
       items,
       total,
-      page: Math.max(1, countOf(last.page, 1)),
+      page: Math.max(pages, countOf(last.page, 1)),
       hasOlder: last.has_older === true,
       loaded: true,
       isLoading: false,

@@ -1,4 +1,5 @@
 import { ClientError, isClientError } from './errors';
+import { browserStorage } from '../utils/storage';
 
 export interface PairingResponse {
   device_secret: string;
@@ -2968,6 +2969,15 @@ export class ApiClient {
   /** The last state the shared stream reported, so a late subscriber hears it at once. */
   private streamState: EventStreamState = 'connecting';
 
+  /**
+   * The decisions this client answered and has not yet seen leave the list of what waits.
+   *
+   * The list follows the runtime's `needs_operator.changed`, so it learns of the departure the same
+   * way it learns of another client's: the mark is what tells the two apart, so this client's own
+   * answer is never announced as "resolved in another client" (PLAN-49 L3-1).
+   */
+  private readonly answeredDecisions = new Set<string>();
+
   constructor(baseUrl = '') {
     this.baseUrl = baseUrl;
   }
@@ -3094,18 +3104,20 @@ export class ApiClient {
     });
   }
 
-  // The app renders in the browser only (`ssr = false` in the root layout), so `localStorage` is
-  // always there when a method of the client runs.
+  // The app renders in the browser only (`ssr = false` in the root layout), but a browser that
+  // blocks site data answers the `localStorage` getter itself with a `SecurityError`, so every read
+  // goes through the guarded accessor and a browser without storage is an unpaired one, never a
+  // shell that fails to start (UA-048).
   public getSecret(): string | null {
-    return localStorage.getItem(STORAGE_KEY_SECRET);
+    return browserStorage()?.getItem(STORAGE_KEY_SECRET) ?? null;
   }
 
   public getLabel(): string | null {
-    return localStorage.getItem(STORAGE_KEY_LABEL);
+    return browserStorage()?.getItem(STORAGE_KEY_LABEL) ?? null;
   }
 
   public getDeviceId(): string | null {
-    return localStorage.getItem(STORAGE_KEY_DEVICE_ID);
+    return browserStorage()?.getItem(STORAGE_KEY_DEVICE_ID) ?? null;
   }
 
   public isPaired(): boolean {
@@ -3113,12 +3125,19 @@ export class ApiClient {
   }
 
   public clearAuth(): void {
-    localStorage.removeItem(STORAGE_KEY_SECRET);
-    localStorage.removeItem(STORAGE_KEY_DEVICE_ID);
-    localStorage.removeItem(STORAGE_KEY_LABEL);
+    const storage = browserStorage();
+    storage?.removeItem(STORAGE_KEY_SECRET);
+    storage?.removeItem(STORAGE_KEY_DEVICE_ID);
+    storage?.removeItem(STORAGE_KEY_LABEL);
   }
 
   public async pair(code: string): Promise<PairingResponse> {
+    const storage = browserStorage();
+    if (!storage) {
+      // A pairing this browser cannot keep is refused before the code is spent, instead of
+      // reporting a device the next load does not find.
+      throw new Error('storage_unavailable: this browser does not keep site data');
+    }
     const cleanCode = code.trim();
     const url = `${this.baseUrl}/api/v1/pair`;
     const deadline = AbortSignal.timeout(ApiClient.REQUEST_TIMEOUT_MS);
@@ -3143,9 +3162,9 @@ export class ApiClient {
     }
 
     const data = await this.readBody<PairingResponse>(res, undefined, deadline);
-    localStorage.setItem(STORAGE_KEY_SECRET, data.device_secret);
-    localStorage.setItem(STORAGE_KEY_DEVICE_ID, data.device_id);
-    localStorage.setItem(STORAGE_KEY_LABEL, data.label);
+    storage.setItem(STORAGE_KEY_SECRET, data.device_secret);
+    storage.setItem(STORAGE_KEY_DEVICE_ID, data.device_id);
+    storage.setItem(STORAGE_KEY_LABEL, data.label);
 
     return data;
   }
@@ -3945,7 +3964,19 @@ export class ApiClient {
     const path = plan
       ? `/api/v1/plans/${encodeURIComponent(plan)}/decisions/${safeQid}/answer`
       : `/api/v1/decisions/${safeQid}/answer`;
-    return this.request<Record<string, unknown>>('POST', path, payload);
+    const answer = await this.request<Record<string, unknown>>('POST', path, payload);
+    this.answeredDecisions.add(id);
+    return answer;
+  }
+
+  /**
+   * Consumes the mark of a decision this client answered.
+   *
+   * @param id the decision's id
+   * @returns whether this client answered it and the mark was still unread
+   */
+  public takeLocalAnswer(id: string): boolean {
+    return this.answeredDecisions.delete(id);
   }
 
   public async interpretDecision(id: string, words: string): Promise<DecisionInterpretation> {
@@ -4842,79 +4873,30 @@ export class ApiClient {
     throw new Error(err.error || `HTTP ${res.status}`);
   }
 
+  /**
+   * Subscribes to the activity of one task.
+   *
+   * It runs on the one SSE reader of the client ({@link subscribeStream}), so it gets the same
+   * retry, connect deadline, `401` handling and `Last-Event-ID` as every other stream instead of
+   * its own loop that stops without a word.
+   *
+   * @param planId the plan the task belongs to
+   * @param taskId the task's id
+   * @param onEvent the callback per event
+   * @param signal an optional abort signal
+   * @returns the unsubscribe function
+   */
   public subscribeTaskActivity(
     planId: string,
     taskId: string,
     onEvent: (event: string, data: unknown) => void,
     signal?: AbortSignal,
   ): () => void {
-    let active = true;
-    let currentReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-    const internalController = new AbortController();
-
-    if (signal) {
-      if (signal.aborted) {
-        internalController.abort();
-      } else {
-        signal.addEventListener('abort', () => internalController.abort(), { once: true });
-      }
-    }
-
-    const abortAll = () => {
-      active = false;
-      internalController.abort();
-      if (currentReader) {
-        void currentReader.cancel().catch(() => {});
-        currentReader = undefined;
-      }
-    };
-
-    const connect = async () => {
-      const secret = this.getSecret();
-      if (!secret || !active || internalController.signal.aborted) return;
-
-      try {
-        const path = `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity/events`;
-        const res = await fetch(`${this.baseUrl}${path}`, {
-          headers: {
-            Authorization: `Bearer ${secret}`,
-          },
-          signal: internalController.signal,
-        });
-
-        if (!res.ok || !res.body) {
-          return;
-        }
-
-        const reader = res.body.getReader();
-        currentReader = reader;
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (active && !internalController.signal.aborted) {
-          const { done, value } = await reader.read();
-          if (done) {
-            currentReader = undefined;
-            return;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split(/(?:\r\n|\r|\n){2}/);
-          buffer = parts.pop() || '';
-
-          for (const chunk of parts) {
-            const parsed = parseSseChunk(chunk);
-            if (!parsed) continue;
-            handleSseMessage(parsed.eventType, parsed.eventData, onEvent, () => {});
-          }
-        }
-      } catch {
-        // Ignore stream closing
-      }
-    };
-
-    void connect();
-    return abortAll;
+    return this.subscribeStream(
+      `/api/v1/plans/${encodeURIComponent(planId)}/tasks/${encodeURIComponent(taskId)}/activity/events`,
+      onEvent,
+      signal,
+    );
   }
 
   /**
@@ -5031,6 +5013,12 @@ export class ApiClient {
     let connecting = false;
     let failures = 0;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    /**
+     * The last `id:` this stream saw, held in memory for this stream only and never stored. Every
+     * connect after the first sends it as `Last-Event-ID`, so the runtime replays what the stream
+     * missed instead of the client starting blind (`03-web-app.adoc`, `06-event-catalogue.adoc`).
+     */
+    let lastEventId: string | null = null;
     const internalController = new AbortController();
 
     if (signal) {
@@ -5090,7 +5078,10 @@ export class ApiClient {
     const dispatchMessages = (messages: string[]): boolean => {
       for (const chunk of messages) {
         const parsed = parseSseChunk(chunk);
-        if (!parsed) continue;
+        // A message without `data:` carries no event, but its `id:` still moves the stream's
+        // position: the SSE rule gives an id line its own effect.
+        if (parsed.id !== null) lastEventId = parsed.id;
+        if (!parsed.eventData) continue;
 
         const revoked = handleSseMessage(parsed.eventType, parsed.eventData, onEvent, (reason) => {
           this.clearAuth();
@@ -5115,10 +5106,12 @@ export class ApiClient {
       const deadline = setTimeout(() => attempt.abort(), CONNECT_TIMEOUT_MS);
 
       try {
+        const headers: Record<string, string> = { Authorization: `Bearer ${secret}` };
+        if (lastEventId !== null) {
+          headers['Last-Event-ID'] = lastEventId;
+        }
         const res = await fetch(`${this.baseUrl}${path}`, {
-          headers: {
-            Authorization: `Bearer ${secret}`,
-          },
+          headers,
           signal: AbortSignal.any([internalController.signal, attempt.signal]),
         });
         clearTimeout(deadline);
@@ -5155,7 +5148,7 @@ export class ApiClient {
           // A stream that is accepted and ends again without data stays on its way to `offline`.
           failures = 0;
           buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split(/(?:\r\n|\r|\n){2}/);
+          const parts = buffer.split(SSE_FRAME_BREAK);
           buffer = parts.pop() || '';
 
           if (dispatchMessages(parts)) {
@@ -5197,20 +5190,38 @@ const CONNECT_TIMEOUT_MS = 10_000;
 /** The attempts after which the stream reports `offline` and waits for `Try again`. */
 const STREAM_RETRY_LIMIT = 10;
 
-function parseSseChunk(chunk: string): { eventType: string; eventData: string } | null {
+/**
+ * The blank line that ends one SSE message.
+ *
+ * A line ends with CRLF, LF or CR, and a blank line is two of them in a row; the split must never
+ * cut between two lines of one message, which a backtracking `(?:\r\n|\r|\n){2}` did for every
+ * CRLF-framed event.
+ */
+const SSE_FRAME_BREAK = /\r\n\r\n|\n\n|\r\r/;
+
+function parseSseChunk(chunk: string): {
+  eventType: string;
+  eventData: string;
+  id: string | null;
+} {
   const lines = chunk.split(/\r\n|\r|\n/);
   let eventType = 'message';
   let eventData = '';
+  let id: string | null = null;
 
   for (const line of lines) {
     if (line.startsWith('event:')) {
       eventType = line.slice(6).trim();
     } else if (line.startsWith('data:')) {
       eventData += line.slice(5).trim();
+    } else if (line.startsWith('id:')) {
+      const value = line.slice(3).trim();
+      // An empty id is the SSE rule's own reset: the stream has no position to send back.
+      id = value === '' ? null : value;
     }
   }
 
-  return eventData ? { eventType, eventData } : null;
+  return { eventType, eventData, id };
 }
 
 function handleSseMessage(
@@ -5219,18 +5230,25 @@ function handleSseMessage(
   onEvent: (event: string, data: unknown) => void,
   onRevoke: (info?: string | RevokedEventData) => void,
 ): boolean {
+  let payload: unknown = eventData;
+  let parsedOk = false;
   try {
-    const parsed = JSON.parse(eventData);
-    onEvent(eventType, parsed);
-    if (
-      eventType === 'stream.closed' &&
-      (parsed.reason === 'device_revoked' || parsed.reason === 'device_expired')
-    ) {
-      onRevoke(parsed);
+    payload = JSON.parse(eventData);
+    parsedOk = true;
+  } catch {
+    // Data that is no JSON is handed on as text, and never parsed a second time.
+  }
+  try {
+    onEvent(eventType, payload);
+  } catch {
+    // One broken listener is no stream failure, and is never called again with the raw text.
+  }
+  if (parsedOk && eventType === 'stream.closed') {
+    const reason = (payload as { reason?: string }).reason;
+    if (reason === 'device_revoked' || reason === 'device_expired') {
+      onRevoke(payload as RevokedEventData);
       return true;
     }
-  } catch {
-    onEvent(eventType, eventData);
   }
   return false;
 }
