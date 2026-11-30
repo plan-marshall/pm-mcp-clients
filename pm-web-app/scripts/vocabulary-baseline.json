@@ -29,7 +29,6 @@
   "src/lib/views/ProcessDesigner.svelte": {
     "button": 3,
     "input": 4,
-    "outline: none": 1,
     "textarea": 1
   },
   "src/lib/views/ProjectExplorerView.svelte": {

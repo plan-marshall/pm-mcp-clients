@@ -456,7 +456,7 @@ describe('RowMenu component', () => {
         expect(screen.getByRole('menu').style.maxBlockSize).toBe('336px');
         const listRules = rulesOf(
           styleOf(path.resolve(__dirname, './ActMenu.svelte')),
-          '.row-menu__list',
+          '.act-menu',
         ).join(';');
         expect(listRules).toContain('overflow-y: auto');
       } finally {
