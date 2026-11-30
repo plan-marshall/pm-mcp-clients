@@ -536,6 +536,8 @@ describe('chat store and follow lifecycle', () => {
       await store.connect();
       store.setDraft('Keep me');
       await store.send();
+      const failed = get(store).turns.find((turn) => turn.delivery === 'not_sent');
+      expect(failed?.client_turn_id).toBeTruthy();
       expect(get(store).turns.filter((turn) => turn.delivery === 'not_sent')).toHaveLength(1);
 
       emitEvent('reset', {});
@@ -544,6 +546,7 @@ describe('chat store and follow lifecycle', () => {
       const notSent = get(store).turns.filter((turn) => turn.delivery === 'not_sent');
       expect(notSent).toHaveLength(1);
       expect(notSent[0].text).toBe('Keep me');
+      expect(notSent[0].client_turn_id).toBe(failed!.client_turn_id);
       expect(get(store).draft).toBe('Keep me');
     });
 
@@ -572,6 +575,8 @@ describe('chat store and follow lifecycle', () => {
       store.setDraft('Keep me');
       const sending = store.send();
       await vi.waitFor(() => expect(rejectSend).toBeTypeOf('function'));
+      const inFlight = get(store).turns.find((turn) => turn.delivery === 'sending');
+      expect(inFlight?.client_turn_id).toBeTruthy();
 
       emitEvent('reset', {});
       await vi.waitFor(() => expect(get(store).chat?.id).toBe('chat-2'));
@@ -582,6 +587,7 @@ describe('chat store and follow lifecycle', () => {
       const notSent = get(store).turns.filter((turn) => turn.delivery === 'not_sent');
       expect(notSent).toHaveLength(1);
       expect(notSent[0].text).toBe('Keep me');
+      expect(notSent[0].client_turn_id).toBe(inFlight!.client_turn_id);
       expect(get(store).draft).toBe('Keep me');
       expect(localStorage.getItem(storageKeyForDraft(planTarget))).toContain('Keep me');
     });
@@ -862,9 +868,10 @@ describe('chat store and follow lifecycle', () => {
 
       onEvent?.('plan.revision_queued', { plan_id: 'fix-relay', queued_revision: null });
 
-      await vi.waitFor(() =>
-        expect(get(store).chat?.proposal?.finding?.key ?? null).toBe(expectedKey),
-      );
+      await vi.waitFor(() => {
+        expect(get(store).chat?.proposal?.finding?.key ?? null).toBe(expectedKey);
+        expect(get(store).failure?.finding?.key ?? null).toBe(expectedKey);
+      });
     },
   );
 
