@@ -270,35 +270,36 @@ describe('RowMenu component', () => {
     expect(carried).toHaveAttribute('title', 'Show the acts that do not fit the row');
   });
 
-  it('has a visible focus style distinct from its hover with >= 3:1 contrast cue (D2a)', () => {
+  it('rings the entry on keyboard focus only, with the shared ring and the transparent outline', () => {
     const style = styleOf(path.resolve(__dirname, './ActMenu.svelte'));
-    const focusVisibleRules = rulesOf(style, '.row-menu__item:focus-visible:not(:disabled)');
+    const focusVisibleRules = rulesOf(style, '.act-menu__item:focus-visible');
     expect(focusVisibleRules.length).toBeGreaterThan(0);
     const combinedVisible = focusVisibleRules.join(';');
-    expect(combinedVisible).not.toContain('outline: none');
-    expect(combinedVisible).toContain('outline:');
-    expect(combinedVisible).toContain('var(--color-brand)');
+    expect(combinedVisible).toContain('box-shadow: var(--focus-ring)');
+    expect(combinedVisible).toContain('outline: 2px solid transparent');
 
-    // Mouse focus has outline: none
-    const focusRules = rulesOf(style, '.row-menu__item:focus:not(:disabled)');
-    expect(focusRules.join(';')).toContain('outline: none');
+    // The entry draws one mark: no `:focus` rule of it draws a ring, so a mouse open stays quiet.
+    expect(rulesOf(style, '.act-menu__item:focus')).toEqual([]);
 
     // Read the real theme blocks from tokens.css: the light palette, the dark palette, and the
     // system-dark block the app follows while the choice is `system`.
     const tokensCss = fs.readFileSync(path.resolve(__dirname, '../../styles/tokens.css'), 'utf-8');
     const themes = parseThemes(tokensCss);
 
-    // The focus-visible cue is a 2 px brand outline on the subtle fill the row keeps under it, so
-    // the pair the 3:1 rule measures is brand against bg-subtle, in each palette that can paint it.
+    // The ring is two layers: a 2 px surface separator inside and a 2 px brand ring outside. The
+    // brand layer therefore faces the menu's own ground (bg-raised), and the separator faces the
+    // item's fill, which the focused entry paints bg-subtle.
     for (const [label, palette] of [
       ['light', themes.light],
       ['dark', themes.dark],
       ['system dark', themes.mediaDark],
     ] as const) {
-      expect(
-        contrastRatio(tokenOf(palette, '--color-brand'), tokenOf(palette, '--color-bg-subtle')),
-        `focus cue contrast in the ${label} palette`,
-      ).toBeGreaterThanOrEqual(3.0);
+      for (const ground of ['--color-bg-raised', '--color-bg-surface', '--color-bg-subtle']) {
+        expect(
+          contrastRatio(tokenOf(palette, '--color-brand'), tokenOf(palette, ground)),
+          `focus ring contrast on ${ground} in the ${label} palette`,
+        ).toBeGreaterThanOrEqual(3.0);
+      }
     }
   });
 
@@ -307,11 +308,11 @@ describe('RowMenu component', () => {
     const mediaMatch = style.match(/@media\s*\(max-width:\s*767px\)\s*\{([\s\S]*?\})\s*\}/);
     expect(mediaMatch).not.toBeNull();
     const mediaBlock = mediaMatch![1];
-    expect(mediaBlock).toMatch(/\.row-menu__item\s*\{[^}]*min-block-size:\s*44px/);
+    expect(mediaBlock).toMatch(/\.act-menu__item\s*\{[^}]*min-block-size:\s*44px/);
 
-    // Outside the phone media query, row-menu__item does not have min-block-size
+    // Outside the phone media query, the item does not have min-block-size
     const outsideStyle = style.replace(/@media\s*\(max-width:\s*767px\)\s*\{[\s\S]*?\}/, '');
-    const outsideRules = rulesOf(outsideStyle, '.row-menu__item');
+    const outsideRules = rulesOf(outsideStyle, '.act-menu__item');
     expect(outsideRules.join(';')).not.toContain('min-block-size');
   });
 
@@ -555,7 +556,7 @@ describe('RowMenu component', () => {
 
     it('lays the open menu above the sticky chrome of the phone frame', () => {
       const style = styleOf(path.resolve(__dirname, './ActMenu.svelte'));
-      const listRules = rulesOf(style, '.row-menu__list').join(';');
+      const listRules = rulesOf(style, '.act-menu').join(';');
       const bottomBarStyle = styleOf(path.resolve(__dirname, '../shell/BottomBar.svelte'));
       const tokensCss = fs.readFileSync(path.resolve(__dirname, '../../styles/tokens.css'), 'utf8');
       const barLayer = Number(/--layer-bar:\s*(\d+)/.exec(tokensCss)?.[1]);
@@ -565,7 +566,7 @@ describe('RowMenu component', () => {
       expect(bottomBarStyle).toContain('z-index: var(--layer-bar)');
       expect(barLayer).toBeGreaterThan(0);
       expect(menuLayer).toBeGreaterThan(barLayer);
-      const aboveRules = rulesOf(style, '.row-menu__list--above').join(';');
+      const aboveRules = rulesOf(style, '.act-menu--above').join(';');
       expect(aboveRules).toContain('inset-block-end: calc(100% + var(--space-1))');
       expect(aboveRules).toContain('inset-block-start: auto');
     });

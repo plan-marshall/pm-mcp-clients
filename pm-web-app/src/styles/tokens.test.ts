@@ -3,7 +3,7 @@ import { LAYER_TOKENS as SHARED_LAYER_TOKENS } from './layers';
 import fs from 'fs';
 import path from 'path';
 import { contrastRatio, deltaE00, hueDistance, toOklch } from '../test/colourMetrics';
-import { blockOf, declarations, parseThemes, withoutComments } from '../lib/test/stylesheet';
+import { blockOf, declarations, parseThemes, ruleOf, stylesheetOf, withoutComments } from '../lib/test/stylesheet';
 import { REMOVED_OUTLINE, TRANSPARENT_OUTLINE } from '../test/fieldContract';
 
 /**
@@ -1208,5 +1208,34 @@ describe('tokens.css: static scans over the source tree', () => {
       'border-bottom-color: var(--color-border)',
       'border-left: 2px solid var(--color-border)',
     ]);
+  });
+});
+
+describe('forced colours: the focus mark survives', () => {
+  const component = (relPath: string): string => stylesheetOf(path.resolve(__dirname, '..', relPath));
+
+  it.each([
+    ['lib/shell/BottomBar.svelte', '.sheet-theme__input:focus-visible + .sheet-theme__option'],
+    ['lib/shell/NavRail.svelte', '.theme-choice__input:focus-visible + .theme-choice__option'],
+  ])('rings %s’s theme choice on its label, with the transparent outline', (file, selector) => {
+    // The radio itself is clipped to a pixel, so the mark is drawn on its visible label; the
+    // transparent outline is what a forced-colours user sees in place of the dropped ring.
+    const rule = ruleOf(component(file), selector);
+
+    expect(rule).toContain('box-shadow: var(--focus-ring)');
+    expect(rule).toMatch(TRANSPARENT_OUTLINE);
+  });
+
+  it('draws the designer editor’s focus mark inside the clipped textarea', () => {
+    const css = component('lib/views/ProcessDesigner.svelte');
+
+    // The wrapper clips every reach outside the box, so the editor must not remove its outline; its
+    // mark is an outline at a negative offset, which forced colours repaint in the system colour.
+    expect(ruleOf(css, '.designer__editor')).not.toMatch(REMOVED_OUTLINE);
+    const focus = ruleOf(css, '.designer__editor:focus-visible');
+    expect(focus).toContain('outline:');
+    const offset = /outline-offset:\s*(-?\d+(?:\.\d+)?)px/.exec(focus);
+    expect(offset, 'the mark is inset or drawn at a negative offset').not.toBeNull();
+    expect(Number(offset![1])).toBeLessThan(0);
   });
 });
