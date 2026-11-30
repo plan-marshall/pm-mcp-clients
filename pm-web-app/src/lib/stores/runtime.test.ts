@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { get } from 'svelte/store';
 import {
   apiClient,
@@ -38,6 +40,8 @@ import {
   retryRuntime,
   routeParamsOf,
   runtimeStore,
+  RUNTIME_EVENT_NAMES,
+  RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE,
   setChatOpen,
   setChatTurn,
   startOnboardingAuto,
@@ -2199,5 +2203,80 @@ describe('the task level', () => {
 
     expect(window.location.pathname).toBe('/plans/fix-relay');
     expect(nodeInAddress()).toBeNull();
+  });
+});
+
+/**
+ * `EventName` is the closed catalogue of every event the runtime streams. The runtime store only
+ * chooses which of them it follows; a name the catalogue does not hold is a stale member, and a
+ * rename in `pm-api` would silently stop the store from following an event.
+ */
+const EVENT_NAME_SOURCE = path.resolve(
+  __dirname,
+  '../../../../pm-api/src/main/java/de/planmarshall/api/event/EventName.java',
+);
+
+/** @returns the wire names of the closed `EventName` catalogue */
+function catalogueNames(): Set<string> {
+  const source = fs.readFileSync(EVENT_NAME_SOURCE, 'utf-8');
+  const names = new Set<string>();
+  // A member is `NAME("wire", STREAM, ...)`: the wire name comes first, its streams follow.
+  for (const match of source.matchAll(/^\s*[A-Z][A-Z0-9_]*\("([^"]+)"[,)]/gm)) {
+    names.add(match[1]);
+  }
+  return names;
+}
+
+describe('the runtime events the store matches', () => {
+  it('names only members of the closed EventName catalogue', () => {
+    // Arrange
+    const catalogue = catalogueNames();
+    const carveOuts = new Set(RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE);
+
+    // Assert
+    expect(catalogue.size).toBeGreaterThan(20);
+    expect(RUNTIME_EVENT_NAMES.length).toBeGreaterThan(10);
+    for (const event of RUNTIME_EVENT_NAMES) {
+      if (carveOuts.has(event)) continue;
+      expect(catalogue, `the runtime set names ${event}, which EventName does not hold`).toContain(
+        event,
+      );
+    }
+  });
+
+  it('carves out only names the catalogue really lacks, so an addition retires the carve-out', () => {
+    const catalogue = catalogueNames();
+
+    expect(RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE.length).toBeGreaterThan(0);
+    for (const event of RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE) {
+      expect(catalogue, `${event} is in EventName and no longer needs a carve-out`).not.toContain(
+        event,
+      );
+      expect(RUNTIME_EVENT_NAMES).toContain(event);
+    }
+  });
+
+  it('pins the set as a literal inventory, so a dropped member fails', () => {
+    // The names of `handleRuntimeEvent` at `2951b25a`.
+    const expected = [
+      'stream.closed',
+      'listener.changed',
+      'report.sent',
+      'report.read',
+      'decision.opened',
+      'decision.answered',
+      'decision.closed',
+      'runtime.draining',
+      'runtime.drain_withdrawn',
+      'runtime.stopping',
+      'cleanup.decided',
+      'cleanup.done',
+      'project.changed',
+      'onboarding.step_completed',
+      'machine.settings_changed',
+      'needs_operator.changed',
+    ];
+
+    expect([...RUNTIME_EVENT_NAMES].sort()).toEqual([...expected].sort());
   });
 });
