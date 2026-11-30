@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { mockBuildNeeded } from './fresh-state.js';
+import { mockBuildNeeded, appDependencyMismatches, appDependencyMismatchMessage } from './fresh-state.js';
 
 /**
  * The freshness rules of the e2e setup, exercised on a fake repository root.
@@ -161,3 +161,114 @@ test('mockBuildNeeded: a class newer than the stamp asks for a rebuild', (t) => 
 
   assert.equal(reason, 'class newer than the last build');
 });
+
+/**
+ * Builds a fake app directory: a lock file and the hidden lockfile `npm ci` writes.
+ *
+ * @param t the test context, which removes the root afterwards
+ * @param packages the locked `packages` map, the root entry included
+ * @param installed the hidden lockfile's `packages` map; `undefined` leaves it out
+ * @returns the fixture app directory
+ */
+function appFixture(t, packages, installed) {
+  const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-e2e-app-deps-'));
+  t.after(() => fs.rmSync(appDir, { recursive: true, force: true }));
+  write(
+    appDir,
+    'package-lock.json',
+    JSON.stringify({ name: 'pm-web-app', lockfileVersion: 3, packages }, null, 2),
+  );
+  if (installed !== undefined) {
+    write(
+      appDir,
+      'node_modules/.package-lock.json',
+      JSON.stringify({ name: 'pm-web-app', lockfileVersion: 3, packages: installed }, null, 2),
+    );
+  }
+  return appDir;
+}
+
+/** The root entry every lock and hidden lockfile carries. */
+const ROOT_ENTRY = { name: 'pm-web-app', version: '0.1.0-SNAPSHOT' };
+
+test('appDependencyMismatches: an installed tree equal to the lock has no mismatch', (t) => {
+  const appDir = appFixture(
+    t,
+    { '': ROOT_ENTRY, 'node_modules/foo': { version: '1.0.0' } },
+    { '': ROOT_ENTRY, 'node_modules/foo': { version: '1.0.0' } },
+  );
+
+  const mismatches = appDependencyMismatches(appDir);
+
+  assert.deepEqual(mismatches, []);
+});
+
+test('appDependencyMismatches: an entry the hidden lockfile lacks is named', (t) => {
+  const appDir = appFixture(
+    t,
+    { '': ROOT_ENTRY, 'node_modules/marked': { version: '18.3.0' } },
+    { '': ROOT_ENTRY },
+  );
+
+  const mismatches = appDependencyMismatches(appDir);
+
+  assert.deepEqual(mismatches, ['node_modules/marked: absent']);
+});
+
+test('appDependencyMismatches: a different installed version is named', (t) => {
+  const appDir = appFixture(
+    t,
+    { '': ROOT_ENTRY, 'node_modules/foo': { version: '2.0.0' } },
+    { '': ROOT_ENTRY, 'node_modules/foo': { version: '1.0.0' } },
+  );
+
+  const mismatches = appDependencyMismatches(appDir);
+
+  assert.deepEqual(mismatches, ['node_modules/foo: 1.0.0 ≠ 2.0.0']);
+});
+
+test('appDependencyMismatches: an installed entry the lock lacks is named', (t) => {
+  const appDir = appFixture(
+    t,
+    { '': ROOT_ENTRY },
+    { '': ROOT_ENTRY, 'node_modules/extra': { version: '1.0.0' } },
+  );
+
+  const mismatches = appDependencyMismatches(appDir);
+
+  assert.deepEqual(mismatches, ['node_modules/extra: not in the lock']);
+});
+
+test('appDependencyMismatches: a missing hidden lockfile is a mismatch', (t) => {
+  const appDir = appFixture(t, { '': ROOT_ENTRY }, undefined);
+
+  const mismatches = appDependencyMismatches(appDir);
+
+  assert.deepEqual(mismatches, ['node_modules/.package-lock.json: absent']);
+});
+
+test('appDependencyMismatches: an absent optional entry is no mismatch', (t) => {
+  const appDir = appFixture(
+    t,
+    { '': ROOT_ENTRY, 'node_modules/binary': { version: '1.0.0', optional: true } },
+    { '': ROOT_ENTRY },
+  );
+
+  const mismatches = appDependencyMismatches(appDir);
+
+  assert.deepEqual(mismatches, []);
+});
+
+test('appDependencyMismatchMessage: names the remedy and the first five entries', (t) => {
+  const mismatches = ['a: absent', 'b: absent', 'c: absent', 'd: absent', 'e: absent', 'f: absent'];
+
+  const message = appDependencyMismatchMessage(mismatches);
+
+  assert.match(message, /npm ci/);
+  assert.match(message, /pm-web-app/);
+  assert.match(message, /a: absent/);
+  assert.match(message, /e: absent/);
+  assert.doesNotMatch(message, /f: absent/);
+  assert.match(message, /1 more/);
+});
+

@@ -105,3 +105,21 @@ export function mockBuildNeeded(rootDir) {
 
   return null;
 }
+
+/**
+ * @param appDir the `pm-web-app` directory
+ * @returns the entries whose installed version differs from the lock, one line each
+ */
+export function appDependencyMismatches(appDir) {
+  // TEMPORARY stub for the test-first run of PLAN-222/D2: the check is replaced by `return []`.
+  return [];
+}
+
+/**
+ * @param mismatches the entries `appDependencyMismatches` returned
+ * @returns the message the setup throws, naming the remedy
+ */
+export function appDependencyMismatchMessage(mismatches) {
+  // TEMPORARY stub for the test-first run of PLAN-222/D2.
+  return `${mismatches.length} difference(s)`;
+}
