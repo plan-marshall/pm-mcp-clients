@@ -3,8 +3,10 @@
   import { t } from '../i18n';
   import { apiClient, type OutlineRecord } from '../api/client';
   import { errorCodeOf } from '../api/errors';
+  import { displayError } from '../display';
   import { stripControlSequences } from '../utils/outputSafety';
   import { refreshesIntentView, changedRevision } from './intentEvents';
+  import Button from './Button.svelte';
   import ErrorState from './ErrorState.svelte';
   import Link from './Link.svelte';
   import Spinner from './Spinner.svelte';
@@ -36,6 +38,8 @@
   let record = $state<OutlineRecord | null>(null);
   let loading = $state(true);
   let errorCode = $state<string | null>(null);
+  /** Whether a re-read runs, so the retry beside a held record can say so. */
+  let refreshing = $state(false);
   /** The revision that arrived on a runtime event, so `the record changed` is said once. */
   let announcedRevision = $state<number | null>(null);
   /**
@@ -47,8 +51,8 @@
 
   onMount(() => {
     void load();
-    unsubscribe = apiClient.subscribeEvents((event) => {
-      if (refreshesIntentView(event)) {
+    unsubscribe = apiClient.subscribeEvents((event, data) => {
+      if (refreshesIntentView(event, data, planId)) {
         void load(false);
       }
     });
@@ -67,6 +71,7 @@
     if (initial) {
       loading = true;
     }
+    refreshing = true;
     try {
       const next = await apiClient.getPlanOutline(planId);
       if (sequence !== readSequence) {
@@ -83,6 +88,7 @@
     } finally {
       if (sequence === readSequence) {
         loading = false;
+        refreshing = false;
       }
     }
   }
@@ -120,7 +126,7 @@
   }
 </script>
 
-{#if errorCode !== null}
+{#if errorCode !== null && record === null}
   <div class="outline-panel" data-testid="outline-panel">
     <ErrorState code={errorCode} titleLevel={2} announce={false} />
   </div>
@@ -136,10 +142,29 @@
   >
     <h2 class="outline-panel__head">{$t('intent.outline.title')}</h2>
 
+    {#if errorCode !== null}
+      <p class="outline-panel__changed" data-testid="outline-refresh-failed" role="status">
+        <span>{$t('intent.record.read_failed', { reason: displayError(errorCode, $t).title })}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={refreshing}
+          data-testid="outline-refresh-retry"
+          onclick={() => void load(false)}
+        >
+          {$t('common.action.retry')}
+        </Button>
+      </p>
+    {/if}
+
     {#if record !== null && changed()}
-      <p class="outline-panel__changed" data-testid="outline-changed">
+      <p class="outline-panel__changed" data-testid="outline-changed" role="status">
         {$t('intent.record.changed')}
       </p>
+    {/if}
+
+    {#if record === null}
+      <p class="outline-panel__none" data-testid="outline-none">{$t('intent.outline.none')}</p>
     {/if}
 
     {#if record !== null}

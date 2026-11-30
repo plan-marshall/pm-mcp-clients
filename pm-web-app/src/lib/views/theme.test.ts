@@ -191,9 +191,14 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
     const epicView = fs.readFileSync(path.resolve(__dirname, './EpicView.svelte'), 'utf8');
     const epicStyleMatch = epicView.match(/<style>([\s\S]*?)<\/style>/);
     const epicStyle = epicStyleMatch ? epicStyleMatch[1] : '';
+    // The acts of the page are the shared `Button`, whose styles live in its own scoped block: the
+    // test document has to carry them, or `getComputedStyle` would answer `inherit` for every act.
+    const button = fs.readFileSync(path.resolve(__dirname, '../components/Button.svelte'), 'utf8');
+    const buttonStyleMatch = button.match(/<style>([\s\S]*?)<\/style>/);
+    const buttonStyle = buttonStyleMatch ? buttonStyleMatch[1] : '';
 
     const styleEl = document.createElement('style');
-    styleEl.textContent = `${tokensCss}\n${baseCss.replace(/@import[^;]+;/g, '')}\n${epicStyle}`;
+    styleEl.textContent = `${tokensCss}\n${baseCss.replace(/@import[^;]+;/g, '')}\n${epicStyle}\n${buttonStyle}`;
     document.head.appendChild(styleEl);
   });
 
@@ -212,30 +217,32 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
         const reviewBtn = await screen.findByTestId('open-findings-review');
         expect(reviewBtn).toBeInTheDocument();
         expect(reviewBtn.tagName).toBe('BUTTON');
-        expect(reviewBtn).toHaveClass('review-open');
+        // The act is the design system's secondary `Button`, never an element of the view's own.
+        expect(reviewBtn).toHaveClass('btn', 'btn--secondary');
 
         // Review button must not carry inline black or un-themed colors
         const style = window.getComputedStyle(reviewBtn);
         expect(style.display).not.toBe('none');
         expect(style.visibility).not.toBe('hidden');
 
-        // Verify computed foreground uses the primary action token rather than un-themed black buttontext
-        expect(style.color).toBe('var(--color-primary)');
+        // The foreground is the design system's own token, read off the rendered act: a colour the
+        // view had to declare itself would be a sign the act left the vocabulary.
+        expect(style.color).toBe('var(--color-text-primary)');
 
-        // Contrast verification: read the real pair (--color-primary -> --color-brand on --color-bg-surface)
+        // Contrast verification: read the real pair (--color-text-primary on --color-bg-surface)
         // from tokens.css in the active theme palette (and system-dark for dark).
         const tokensCss = fs.readFileSync(
           path.resolve(__dirname, '../../styles/tokens.css'),
           'utf8',
         );
         const themes = parseThemes(tokensCss);
-        expect(tokenOf(themes.root, '--color-primary')).toBe('var(--color-brand)');
+        expect(tokenOf(themes.root, '--color-text-primary')).not.toBe('');
 
         const palettes =
           theme === 'dark' ? [themes.dark, themes.mediaDark] : [themes.root, themes.light];
         for (const palette of palettes) {
           const contrast = contrastRatio(
-            tokenOf(palette, '--color-brand'),
+            tokenOf(palette, '--color-text-primary'),
             tokenOf(palette, '--color-bg-surface'),
           );
           expect(contrast).toBeGreaterThanOrEqual(4.5);
@@ -244,7 +251,7 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
         // Verify the watches review button as well
         const watchesBtn = screen.getByTestId('open-watches-review');
         expect(watchesBtn).toBeInTheDocument();
-        expect(watchesBtn).toHaveClass('review-open');
+        expect(watchesBtn).toHaveClass('btn', 'btn--secondary');
       });
 
       it('renders attention and epic badges in OverviewView with theme roles', async () => {

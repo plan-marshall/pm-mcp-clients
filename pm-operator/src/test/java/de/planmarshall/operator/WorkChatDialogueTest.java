@@ -2146,7 +2146,7 @@ class WorkChatDialogueTest {
                     turnPosted.countDown();
                 } else if (path.endsWith("/chat")) {
                     response.json(200, chat);
-                } else if (path.equals("/api/v1/decisions/Q-007")) {
+                } else if ("/api/v1/decisions/Q-007".equals(path)) {
                     response.json(200, ENVELOPE);
                 } else {
                     response.send(404, null, "");

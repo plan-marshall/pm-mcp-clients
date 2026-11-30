@@ -6,6 +6,7 @@ import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { get } from 'svelte/store';
+import { tick } from 'svelte';
 
 describe('EpicView component', () => {
   const mockEpic: EpicProcess = {
@@ -761,6 +762,277 @@ describe('EpicView component', () => {
     // The last read stays on screen rather than being replaced by a blank page.
     expect(screen.getByTestId('epic-workstreams')).toBeInTheDocument();
     expect(screen.getByTestId('epic-resource-retry')).toBeInTheDocument();
+  });
+
+  it('keeps the failed-read banner while its retry runs, and takes it down on a read', async () => {
+    let deliver: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+      deliver = onEvent as (event: string) => void;
+      return () => {};
+    });
+    let release: () => void = () => {};
+    const resource = vi
+      .spyOn(apiClient, 'getEpicResource')
+      .mockResolvedValueOnce(mockResource)
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockImplementationOnce(
+        () =>
+          new Promise<EpicResource>((resolve) => {
+            release = () => resolve(mockResource);
+          }),
+      );
+
+    render(EpicView);
+    await screen.findByTestId('epic-workstreams');
+    deliver!('epic.row_changed');
+    await screen.findByTestId('epic-resource-stale');
+
+    await fireEvent.click(screen.getByTestId('epic-resource-retry'));
+
+    // The banner stays, and its act says the read runs, until a read answers.
+    expect(screen.getByTestId('epic-resource-stale')).toBeInTheDocument();
+    const retry = screen.getByTestId('epic-resource-retry');
+    expect(retry).toHaveAttribute('aria-busy', 'true');
+    expect(retry).toBeDisabled();
+    release();
+    await waitFor(() => expect(resource).toHaveBeenCalledTimes(3));
+    await waitFor(() =>
+      expect(screen.queryByTestId('epic-resource-stale')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps the failed first read on screen while an event re-reads it', async () => {
+    let deliver: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+      deliver = onEvent as (event: string) => void;
+      return () => {};
+    });
+    let release: () => void = () => {};
+    const process = vi
+      .spyOn(apiClient, 'getEpicProcess')
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            release = () => reject(new ClientError('network_offline'));
+          }),
+      );
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(new ClientError('network_offline'));
+
+    render(EpicView);
+    await screen.findByTestId('epic-error');
+
+    deliver!('epic.row_changed');
+
+    // While the re-read runs the failure stays on screen: the code that cleared it at the start of a
+    // read blanked the page here, under a bar that still said the read runs.
+    await waitFor(() => expect(process).toHaveBeenCalledTimes(2));
+    try {
+      expect(screen.getByTestId('epic-error')).toHaveTextContent('The machine is not reachable');
+    } finally {
+      release();
+    }
+    expect(await screen.findByTestId('epic-error')).toBeInTheDocument();
+  });
+
+  it('keeps the failed first read on screen while its retry runs', async () => {
+    let release: () => void = () => {};
+    const process = vi
+      .spyOn(apiClient, 'getEpicProcess')
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            release = () => reject(new ClientError('network_offline'));
+          }),
+      );
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(new ClientError('network_offline'));
+
+    render(EpicView);
+    await screen.findByTestId('epic-error');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    // The retry runs on the error it belongs to: no skeleton replaces it, and its act says so.
+    expect(screen.getByTestId('epic-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('epic-loading')).not.toBeInTheDocument();
+    await waitFor(() => expect(process).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute('aria-busy', 'true');
+
+    release();
+    await waitFor(() => expect(screen.getByTestId('epic-error')).toBeInTheDocument());
+  });
+
+  it('takes Next plan out of a stale resource and refuses the act until a read answers', async () => {
+    let deliver: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+      deliver = onEvent as (event: string) => void;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    });
+    vi.spyOn(apiClient, 'getEpicResource')
+      .mockResolvedValueOnce(mockResource)
+      .mockRejectedValueOnce(new ClientError('network_offline'));
+
+    render(EpicView);
+    expect(await screen.findByTestId('epic-next-plan')).toHaveTextContent(
+      'Next plan: relay-reconnect-metrics',
+    );
+
+    deliver!('epic.row_changed');
+    await screen.findByTestId('epic-resource-stale');
+
+    // A stale read names no next plan, and the act waits for a read that answers.
+    expect(screen.queryByTestId('epic-next-plan')).not.toBeInTheDocument();
+    const next = screen.getByTestId('action-next');
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    expect(next).toHaveAttribute(
+      'title',
+      'The epic could not be read; try again before the next plan starts.',
+    );
+  });
+
+  it('names every tab panel after its own tab', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+    render(EpicView);
+
+    expect(await screen.findByRole('tabpanel', { name: 'Plans' })).toBe(
+      screen.getByTestId('epic-panel-plans'),
+    );
+
+    await fireEvent.click(screen.getByRole('tab', { name: 'Intent' }));
+    expect(screen.getByRole('tabpanel', { name: 'Intent' })).toBe(
+      screen.getByTestId('epic-panel-intent'),
+    );
+  });
+
+  it('draws the failed-read banner in the compact list column too', async () => {
+    runtimeStore.update((state) => ({
+      ...state,
+      openObject: { kind: 'plan', id: 'relay-cursor-order' },
+    }));
+    let deliver: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+      deliver = onEvent as (event: string) => void;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getEpicResource')
+      .mockResolvedValueOnce(mockResource)
+      .mockRejectedValueOnce(new ClientError('network_offline'));
+
+    render(EpicView);
+    await screen.findByTestId('epic-list-column');
+
+    deliver!('epic.row_changed');
+
+    const stale = await screen.findByTestId('epic-resource-stale');
+    expect(stale).toHaveTextContent('The epic could not be read');
+    expect(screen.getByTestId('epic-resource-retry')).toBeInTheDocument();
+  });
+
+  it('reserves no notice space while the read answers', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+
+    render(EpicView);
+    await screen.findByTestId('epic-workstreams');
+
+    // The notice slot is supplied for the failure states alone: an empty wrapper would add its gap.
+    expect(screen.queryByTestId('object-page-notice')).not.toBeInTheDocument();
+  });
+
+  it('follows the epic the route switches to in place', async () => {
+    const secondEpic: EpicProcess = { ...mockEpic, epic_id: 'relay-v2', title: 'relay-v2' };
+    const secondResource: EpicResource = {
+      ...mockResource,
+      epic_id: 'relay-v2',
+      workstreams: [
+        {
+          id: 'WS-9',
+          name: 'Second workstream',
+          open: true,
+          rows: [{ plan_id: 'second-plan', title: 'Second plan', status: 'staged' }],
+        },
+      ],
+    };
+    vi.spyOn(apiClient, 'getEpicProcess').mockImplementation(async (id: string) =>
+      id === 'relay-v2' ? secondEpic : mockEpic,
+    );
+    vi.spyOn(apiClient, 'getEpicResource').mockImplementation(async (id: string) =>
+      id === 'relay-v2' ? secondResource : mockResource,
+    );
+    vi.spyOn(apiClient, 'getEpicIntent').mockImplementation(async (id: string) => ({
+      epic_id: id,
+      destination: `destination of ${id}`,
+      done_when: [],
+      non_goals: [],
+      not_yet_specified: [],
+      plans: [],
+    }));
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-v2',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'next', available: true }],
+    });
+
+    render(EpicView);
+    await screen.findByTestId('epic-row-relay-docs');
+
+    runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-v2' }));
+
+    expect(await screen.findByTestId('epic-row-second-plan')).toBeInTheDocument();
+    expect(screen.queryByTestId('epic-row-relay-docs')).not.toBeInTheDocument();
+    expect(screen.getByTestId('epic-title')).toHaveTextContent('relay-v2');
+    // The acts follow B too: the bar names B's next plan, never A's.
+    expect(screen.getByTestId('action-next')).toHaveTextContent('Next plan: second-plan');
+    await fireEvent.click(screen.getByRole('tab', { name: 'Intent' }));
+    expect(await screen.findByTestId('epic-destination')).toHaveTextContent(
+      'destination of relay-v2',
+    );
+  });
+
+  it('lets the older of two overlapping reads finish last without replacing the newer one', async () => {
+    let release: () => void = () => {};
+    const resource = vi
+      .spyOn(apiClient, 'getEpicResource')
+      .mockImplementationOnce(
+        () =>
+          new Promise<EpicResource>((resolve) => {
+            release = () => resolve(mockResource);
+          }),
+      )
+      .mockResolvedValueOnce({
+        ...mockResource,
+        workstreams: [
+          {
+            id: 'WS-2',
+            name: 'Newer',
+            open: true,
+            rows: [{ plan_id: 'newer-plan', title: 'Newer plan', status: 'staged' }],
+          },
+        ],
+      });
+
+    render(EpicView);
+    await waitFor(() => expect(resource).toHaveBeenCalledTimes(1));
+
+    runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-newer' }));
+    expect(await screen.findByTestId('epic-row-newer-plan')).toBeInTheDocument();
+
+    release();
+    await waitFor(() => expect(resource).toHaveBeenCalledTimes(2));
+    // The older read answers last: its continuation runs on the microtask queue, so two ticks let it
+    // (and the DOM it would write) run before the assertions — the call count alone is no barrier.
+    await tick();
+    await tick();
+    expect(screen.getByTestId('epic-row-newer-plan')).toBeInTheDocument();
+    expect(screen.queryByTestId('epic-row-relay-docs')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('epic-resource-stale')).not.toBeInTheDocument();
   });
 
   it('reloads the epic on a row change and ignores an event it does not show', async () => {

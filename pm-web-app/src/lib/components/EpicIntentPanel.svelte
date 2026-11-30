@@ -3,8 +3,10 @@
   import { t } from '../i18n';
   import { apiClient, type EpicIntentRecord, type DoneWhenVerdict } from '../api/client';
   import { errorCodeOf } from '../api/errors';
+  import { displayError } from '../display';
   import { stripControlSequences } from '../utils/outputSafety';
   import { refreshesEpicIntentView, recordFingerprint, changedFingerprint } from './intentEvents';
+  import Button from './Button.svelte';
   import ErrorState from './ErrorState.svelte';
   import Spinner from './Spinner.svelte';
   import StatusLabel from './StatusLabel.svelte';
@@ -32,6 +34,8 @@
   let record = $state<EpicIntentRecord | null>(null);
   let loading = $state(true);
   let errorCode = $state<string | null>(null);
+  /** Whether a re-read runs, so the retry beside a held record can say so. */
+  let refreshing = $state(false);
   /** The record that arrived on a runtime event, so `the record changed` is said once. */
   let announced = $state<string | null>(null);
   /**
@@ -50,12 +54,21 @@
 
   onMount(() => {
     void load();
-    unsubscribe = apiClient.subscribeEvents((event) => {
-      if (refreshesEpicIntentView(event)) {
+    unsubscribe = apiClient.subscribeEvents((event, data) => {
+      // While a read runs, the record on screen may predate the membership it is about to answer: the
+      // plans it carries are unknown for that moment, so a named plan reads again (the sequence check
+      // drops whichever answer is older).
+      const membership = record === null || refreshing ? null : planIds();
+      if (refreshesEpicIntentView(event, data, epicId, membership)) {
         void load(false);
       }
     });
   });
+
+  /** @returns the plans the epic's own record carries, which a revision event may move */
+  function planIds(): string[] {
+    return (record?.plans ?? []).map((plan) => plan.plan_id);
+  }
 
   onDestroy(() => {
     unsubscribe?.();
@@ -70,6 +83,7 @@
     if (initial) {
       loading = true;
     }
+    refreshing = true;
     try {
       const next = await apiClient.getEpicIntent(epicId);
       if (sequence !== readSequence) {
@@ -86,6 +100,7 @@
     } finally {
       if (sequence === readSequence) {
         loading = false;
+        refreshing = false;
       }
     }
   }
@@ -109,7 +124,7 @@
   }
 </script>
 
-{#if errorCode !== null}
+{#if errorCode !== null && record === null}
   <div class="epic-intent" data-testid="epic-intent-panel">
     <ErrorState code={errorCode} titleLevel={2} announce={false} />
   </div>
@@ -123,8 +138,22 @@
   </div>
 {:else}
   <section class="epic-intent" data-testid="epic-intent-panel" aria-label={$t('intent.tab.title')}>
+    {#if errorCode !== null}
+      <p class="epic-intent__changed" data-testid="epic-intent-refresh-failed" role="status">
+        <span>{$t('intent.record.read_failed', { reason: displayError(errorCode, $t).title })}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={refreshing}
+          data-testid="epic-intent-refresh-retry"
+          onclick={() => void load(false)}
+        >
+          {$t('common.action.retry')}
+        </Button>
+      </p>
+    {/if}
     {#if changed()}
-      <p class="epic-intent__changed" data-testid="epic-changed">
+      <p class="epic-intent__changed" data-testid="epic-changed" role="status">
         {$t('intent.record.changed')}
       </p>
     {/if}

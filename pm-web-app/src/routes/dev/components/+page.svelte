@@ -301,8 +301,8 @@
     void readFixtureData();
     // The panels read their own records on the same events; the fixture's own parts follow, so the
     // builder check and the criterion titles never lag behind the record on screen.
-    const unsubscribe = apiClient.subscribeEvents((event) => {
-      if (refreshesIntentView(event)) {
+    const unsubscribe = apiClient.subscribeEvents((event, data) => {
+      if (refreshesIntentView(event, data, INTENT_PLAN_ID)) {
         void readFixtureData();
       }
     });
@@ -396,7 +396,7 @@
       <ActionBar {acts} onAct={() => {}} />
 
       <h3 class="dev__section-title">{$t('dev.section.row_menu')}</h3>
-      <div class="dev__row dev__row--end">
+      <div class="dev__row dev__row--end" data-testid={`row-menu-fixture-${theme}`}>
         <RowMenu
           items={rowMenuItems}
           label="{$t('dev.section.row_menu')} ({$t('web.common.more')}, {$t(`dev.theme.${theme}`)})"
@@ -835,7 +835,7 @@
       <ColumnEngineFixture />
 
       <h3 class="dev__section-title">{$t('intent.tab.title')}</h3>
-      <div class="dev__grid" data-testid="intent-fixture">
+      <div class="dev__grid" data-testid={`intent-fixture-${theme}`}>
         <Card>
           <PlanIntentPanel planId={INTENT_PLAN_ID} {deliverables} {deliverableHref} />
         </Card>
@@ -845,7 +845,7 @@
         <Card>
           <BuilderCheckList check={builderCheck} />
         </Card>
-        <div class="dev__stack" data-testid="epic-fixture">
+        <div class="dev__stack" data-testid={`epic-fixture-${theme}`}>
           <Card>
             <EpicIntentPanel epicId={INTENT_EPIC_ID} />
           </Card>

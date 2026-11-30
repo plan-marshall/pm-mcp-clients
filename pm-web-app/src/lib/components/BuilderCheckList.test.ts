@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { render, screen, within } from '@testing-library/svelte';
 import BuilderCheckList from './BuilderCheckList.svelte';
 import type { BuilderCheckRecord } from '../api/client';
@@ -161,5 +163,11 @@ describe('BuilderCheckList', () => {
 
     expect(screen.getByTestId('builder-check')).toHaveTextContent('Builder check');
     expect(screen.queryAllByTestId(/^builder-question-/)).toEqual([]);
+  });
+
+  it('imports no client it does not read through', () => {
+    const source = fs.readFileSync(path.resolve(__dirname, './BuilderCheckList.svelte'), 'utf-8');
+
+    expect(source).not.toMatch(/\bapiClient\b/);
   });
 });

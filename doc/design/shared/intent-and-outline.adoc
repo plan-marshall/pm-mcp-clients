@@ -101,7 +101,7 @@ The verdict and its reason belong together. The server refuses a `not_met` or `n
 [#non-goals]
 === Non-Goals
 
-The non-goals are shown as a list, each with its id (`NG-n`, the record's own, never a position) and its sentence. They are not a footnote: every one of them is a claim the plan does not make, and the outline's deliverables are read against them. At least one is required.
+The non-goals are shown as a list, each with its id (`NG-n`, the record's own, never a position) and its sentence. They are not a footnote: every one of them is a claim the plan does not make, and the outline's deliverables are read against them. At least one is required on the deep lane; the light lane's record may carry none, and the section then says so.
 
 [#choices]
 === Choices and Who Made Them

@@ -729,16 +729,21 @@ class IntentContractTest {
         }
 
         @Test
-        @DisplayName("an empty non-goal list is refused at record level, naming the field")
-        void emptyNonGoalsAreRefused() {
-            var thrown = assertThrows(IllegalArgumentException.class,
-                    () -> intentWith(List.of(), List.of()));
+        @DisplayName("a plan intent record may carry no non-goals, and an absent member is refused")
+        void emptyNonGoalsAreAccepted() throws Exception {
+            var intent = intentWith(List.of(), List.of());
+            assertEquals(List.of(), intent.nonGoals());
+            assertTrue(intent.toJson().contains("\"non_goals\":[]"), intent.toJson());
 
-            assertTrue(thrown.getMessage().contains("non_goals must not be empty"), thrown.getMessage());
-            var fromWire = assertThrows(JsonFormatException.class,
-                    () -> PlanIntentResource.fromJson(intentJsonWithNonGoals("[]")));
-            assertTrue(fromWire.getMessage().contains("non_goals must not be empty"),
-                    fromWire.getMessage());
+            var parsed = PlanIntentResource.fromJson(intent.toJson());
+            assertEquals(List.of(), parsed.nonGoals());
+
+            var fromWire = PlanIntentResource.fromJson(intentJsonWithNonGoals("[]"));
+            assertEquals(List.of(), fromWire.nonGoals());
+
+            var absent = assertThrows(JsonFormatException.class,
+                    () -> PlanIntentResource.fromJson(intentJsonWithoutNonGoals()));
+            assertTrue(absent.getMessage().contains("non_goals"), absent.getMessage());
         }
 
         @Test
@@ -789,8 +794,6 @@ class IntentContractTest {
                         sentence(), criteria, nonGoals, noDecisions, noQuestions, noDeferred, null)),
                 Arguments.of("criteria must not be empty", (Executable) () -> new PlanIntentResource(planId(), 1,
                         sentence(), null, nonGoals, noDecisions, noQuestions, noDeferred, null)),
-                Arguments.of("non_goals must not be empty", (Executable) () -> new PlanIntentResource(planId(), 1,
-                        sentence(), criteria, null, noDecisions, noQuestions, noDeferred, null)),
                 Arguments.of("open_questions must not carry a blank entry", (Executable) () ->
                         new PlanIntentResource(planId(), 1, sentence(), criteria, nonGoals, noDecisions,
                                 blankQuestion, noDeferred, null)),
@@ -840,6 +843,14 @@ class IntentContractTest {
 
     private static String intentJsonWithNonGoals(String nonGoals) {
         return intentJsonWithNonGoals(nonGoals, "");
+    }
+
+    private static String intentJsonWithoutNonGoals() {
+        return "{\"plan_id\":\"" + Generators.letterStrings(4, 10).next().toLowerCase() + "\","
+                + "\"revision\":1,\"goal\":\"The relay keeps every event across a restart.\","
+                + "\"criteria\":[{\"id\":\"AC-001\",\"text\":\"The relay shall keep every event.\","
+                + "\"satisfies\":[]}],"
+                + "\"decisions\":[],\"open_questions\":[],\"deferred\":[]}";
     }
 
     private static String intentJsonWithNonGoals(String nonGoals, String decisions) {

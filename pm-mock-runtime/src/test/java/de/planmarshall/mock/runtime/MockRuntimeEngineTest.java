@@ -26,6 +26,7 @@ import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -1244,6 +1245,56 @@ class MockRuntimeEngineTest {
         var afterCleanup = JsonTree.asObject(afterDeleteRes.json().get("cleanup"));
         assertNotNull(afterCleanup);
         assertEquals(0, JsonTree.integer(afterCleanup, "plans_count"));
+    }
+
+    @Test
+    @DisplayName("find answers the control epic once, and each match key is unique")
+    void findAnswersTheControlEpicOnce() throws Exception {
+        engine.switchScenario(StandardScenarios.RUNNING_WORK);
+
+        var found = send("GET", "/api/v1/find?q=relay", auth, new byte[0], false);
+        assertEquals(200, found.status(), String.valueOf(found.json()));
+
+        var matches = JsonTree.asArray(found.json().get("matches"));
+        assertNotNull(matches);
+        var keys = matches.stream()
+                .map(JsonTree::asObject)
+                .filter(Objects::nonNull)
+                .map(match -> JsonTree.string(match, "kind") + ":" + JsonTree.string(match, "id"))
+                .toList();
+
+        assertEquals(keys.size(), new HashSet<>(keys).size(),
+                "a match key must be unique, or the palette's keyed list throws: " + keys);
+        assertTrue(keys.contains("epic:relay-docs-epic"), keys.toString());
+
+        var controlEpic = matches.stream()
+                .map(JsonTree::asObject)
+                .filter(Objects::nonNull)
+                .filter(match -> "relay-docs-epic".equals(JsonTree.string(match, "id")))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(false, controlEpic.get("ended"), controlEpic.toString());
+    }
+
+    @Test
+    @DisplayName("a control epic the operator cancelled is ended in find")
+    void cancelledControlEpicIsEndedInFind() throws Exception {
+        engine.switchScenario(StandardScenarios.RUNNING_WORK);
+        var cancelled = send("POST", "/api/v1/epics/relay-docs-epic/cancel", auth,
+                "{\"with_plans\":false,\"reason\":\"stopped\"}".getBytes(StandardCharsets.UTF_8), false);
+        assertEquals(200, cancelled.status(), String.valueOf(cancelled.json()));
+
+        var found = send("GET", "/api/v1/find?q=relay-docs-epic", auth, new byte[0], false);
+        assertEquals(200, found.status(), String.valueOf(found.json()));
+        var controlEpic = JsonTree.asArray(found.json().get("matches")).stream()
+                .map(JsonTree::asObject)
+                .filter(Objects::nonNull)
+                .filter(match -> "relay-docs-epic".equals(JsonTree.string(match, "id")))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals(true, controlEpic.get("ended"), controlEpic.toString());
+        assertEquals("ended", JsonTree.string(controlEpic, "outcome"));
     }
 
     @Test
