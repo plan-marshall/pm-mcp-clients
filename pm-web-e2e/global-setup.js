@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { MOCK_WEB_PORT } from './tests/helpers/ports.js';
+import { mockBuildNeeded } from './scripts/fresh-state.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,37 +59,45 @@ export default async function globalSetup() {
   }
 
   const rootDir = path.resolve(__dirname, '..');
-  const mockClasses = path.resolve(rootDir, 'pm-mock-runtime/target/classes');
 
-  if (!fs.existsSync(mockClasses)) {
-    console.log('[pm-web-e2e] Building pm-mock-runtime classes...');
-    execSync('mvn -pl pm-api,pm-mock-runtime compile -DskipTests', {
-      cwd: rootDir,
-      stdio: 'inherit',
+  const checkStarted = Date.now();
+  const buildReason = mockBuildNeeded(rootDir);
+  const checkMs = Date.now() - checkStarted;
+  if (buildReason) {
+    console.log(`[pm-web-e2e] Rebuilding pm-mock-runtime (${checkMs} ms to check): ${buildReason}`);
+    const buildStarted = Date.now();
+    const classpathFile = path.resolve(rootDir, 'pm-mock-runtime/target/classpath.txt');
+    const stampFile = path.resolve(rootDir, 'pm-mock-runtime/target/.build-stamp');
+    const tmpClasspathFile = `${classpathFile}.tmp.${process.pid}`;
+    // Discard previously compiled classes instead of trusting them: the IDE's incremental
+    // compiler can overwrite target/classes with bytecode whose Lombok @Value constructors miss
+    // the Object super call, which fails at runtime with "Constructor must call super()".
+    fs.rmSync(path.resolve(rootDir, 'pm-mock-runtime/target/classes'), {
+      recursive: true,
+      force: true,
     });
-  }
-
-  console.log('[pm-web-e2e] Resolving classpath for pm-mock-runtime...');
-  let cpOutput = '';
-  try {
-    cpOutput = execSync(
-      'mvn -q -pl pm-mock-runtime exec:exec -Dexec.executable="echo" -Dexec.args="%classpath"',
-      { cwd: rootDir },
-    )
-      .toString()
-      .trim();
-  } catch {
-    // Fallback if exec:exec is not available
-    cpOutput = [
-      path.resolve(rootDir, 'pm-mock-runtime/target/classes'),
-      path.resolve(rootDir, 'pm-api/target/classes'),
-    ].join(path.delimiter);
+    fs.rmSync(path.resolve(rootDir, 'pm-api/target/classes'), { recursive: true, force: true });
+    try {
+      execSync(
+        `./mvnw compile dependency:build-classpath -Dmdep.outputFile=${tmpClasspathFile} -pl pm-mock-runtime -am`,
+        { cwd: rootDir, stdio: 'inherit' },
+      );
+    } catch (err) {
+      // The error carries Maven's exit status; the setup stops instead of serving stale classes.
+      fs.rmSync(tmpClasspathFile, { force: true });
+      throw err;
+    }
+    fs.renameSync(tmpClasspathFile, classpathFile);
+    fs.writeFileSync(stampFile, '');
+    console.log(`[pm-web-e2e] pm-mock-runtime rebuilt in ${Date.now() - buildStarted} ms`);
+  } else {
+    console.log(`[pm-web-e2e] pm-mock-runtime classes are current (${checkMs} ms to check)`);
   }
 
   const cp = [
     path.resolve(rootDir, 'pm-mock-runtime/target/classes'),
     path.resolve(rootDir, 'pm-api/target/classes'),
-    cpOutput,
+    fs.readFileSync(path.resolve(rootDir, 'pm-mock-runtime/target/classpath.txt'), 'utf8').trim(),
   ].join(path.delimiter);
 
   console.log(`[pm-web-e2e] Starting pm-mock-runtime on port ${MOCK_WEB_PORT}...`);

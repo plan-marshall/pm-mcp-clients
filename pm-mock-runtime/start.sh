@@ -31,6 +31,9 @@ if [ -f "$PID_FILE" ]; then
 fi
 
 # 2. Smart build check
+# pm-web-e2e/scripts/fresh-state.js:mockBuildNeeded is the JS copy of this rule: the e2e setup
+# rebuilds on the same inputs and the same stamp files, so both ways of starting the mock agree
+# on what "fresh" means.
 CLASSES_DIR="$SCRIPT_DIR/target/classes"
 CP_FILE="$SCRIPT_DIR/target/classpath.txt"
 BUILD_STAMP="$SCRIPT_DIR/target/.build-stamp"

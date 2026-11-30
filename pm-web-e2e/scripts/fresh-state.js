@@ -8,19 +8,100 @@ import path from 'node:path';
  * the mock is rebuilt when its compiled classes, its cached classpath or its build stamp is
  * missing, when a source, scenario, catalogue or POM of `pm-mock-runtime`/`pm-api` is newer than
  * the stamp, or when a class is newer than the stamp (an IDE compile). The two copies must agree
- * on what "fresh" means, so the same inputs decide both.
+ * on what "fresh" means, so the same inputs, the same stamp files and the same build command
+ * decide both. `start.sh` names this module as the other copy of the rule.
  */
+
+/** The directories whose files are mock sources (scenarios and catalogues included). */
+const MOCK_SOURCE_DIRS = ['pm-mock-runtime/src/main', 'pm-api/src/main'];
+/** The POMs whose change invalidates the compiled classes. */
+const MOCK_POMS = ['pm-mock-runtime/pom.xml', 'pm-api/pom.xml', 'pom.xml'];
+/** The classpath `start.sh` writes and this setup reads instead of starting Maven again. */
+const MOCK_CLASSPATH = 'pm-mock-runtime/target/classpath.txt';
+/** The stamp `start.sh` touches after a successful build. */
+const MOCK_STAMP = 'pm-mock-runtime/target/.build-stamp';
+/** The module class directories that must never be shadowed by installed snapshot jars. */
+const MOCK_CLASSES = ['pm-mock-runtime/target/classes', 'pm-api/target/classes'];
+
+/**
+ * @param target a file or a directory below the root
+ * @returns every file below the target, or the target itself when it is a file
+ */
+function filesOf(target) {
+  if (!fs.existsSync(target)) {
+    return [];
+  }
+  const stat = fs.statSync(target);
+  if (!stat.isDirectory()) {
+    return stat.isFile() ? [target] : [];
+  }
+  const files = [];
+  for (const entry of fs.readdirSync(target, { withFileTypes: true })) {
+    const fullPath = path.join(target, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...filesOf(fullPath));
+    } else if (entry.isFile()) {
+      files.push(fullPath);
+    }
+  }
+  return files;
+}
+
+/**
+ * @param rootDir the repository root
+ * @param targets files and directories to scan
+ * @returns the newest file among them as `{ fullPath, mtimeMs }`, or `null` when there is none
+ */
+function newestFile(rootDir, targets) {
+  let newest = null;
+  for (const target of targets) {
+    for (const fullPath of filesOf(path.resolve(rootDir, target))) {
+      const { mtimeMs } = fs.statSync(fullPath);
+      if (newest === null || mtimeMs > newest.mtimeMs) {
+        newest = { fullPath, mtimeMs };
+      }
+    }
+  }
+  return newest;
+}
+
+/**
+ * @param rootDir the repository root
+ * @param fullPath a path below the root
+ * @returns the path with forward slashes, relative to the root
+ */
+function relativeToRoot(rootDir, fullPath) {
+  return path.relative(rootDir, fullPath).split(path.sep).join('/');
+}
 
 /**
  * @param rootDir the repository root
  * @returns the reason a mock rebuild is needed, or `null` when the classes are current
  */
 export function mockBuildNeeded(rootDir) {
-  // TEMPORARY old rule for the test-first run of PLAN-222: only a missing classes directory
-  // triggers a rebuild, which is the rule global-setup.js carried at :60-69.
-  const mockClasses = path.resolve(rootDir, 'pm-mock-runtime/target/classes');
-  if (!fs.existsSync(mockClasses)) {
+  if (!fs.existsSync(path.resolve(rootDir, MOCK_CLASSES[0]))) {
     return 'classes missing';
   }
+  if (!fs.existsSync(path.resolve(rootDir, MOCK_CLASSPATH))) {
+    return 'classpath missing';
+  }
+  const stampPath = path.resolve(rootDir, MOCK_STAMP);
+  if (!fs.existsSync(stampPath)) {
+    return 'stamp missing';
+  }
+
+  const { mtimeMs: stampMtime } = fs.statSync(stampPath);
+  const newestSource = newestFile(rootDir, [...MOCK_SOURCE_DIRS, ...MOCK_POMS]);
+  if (newestSource !== null && newestSource.mtimeMs > stampMtime) {
+    return `${relativeToRoot(rootDir, newestSource.fullPath)} newer than the last build`;
+  }
+
+  // A class written after the build (an IDE compiler) is not the tree the build verified, so the
+  // classes are rebuilt rather than trusted — the same discard rule start.sh applies.
+  const newestClass = newestFile(rootDir, MOCK_CLASSES);
+  if (newestClass !== null && newestClass.mtimeMs > stampMtime) {
+    return 'class newer than the last build';
+  }
+
   return null;
 }
