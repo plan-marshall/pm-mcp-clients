@@ -64,11 +64,11 @@ describe('Field', () => {
     expect(container.querySelector('.field')).toHaveClass('field--disabled');
   });
 
-  it('leaves the focus outline of every field control to the design, never removing it without the focus ring', async () => {
+  it('leaves the focus outline of every field control to the design, never removing it', async () => {
     // The population is the field components of components-fields.adoc that draw a control of their
     // own: a component added there has to be added here, which is a visible decision and not a
-    // silently skipped one. A rule that takes the outline away must draw the ring in the same block:
-    // forced-colors mode drops a box-shadow-less focus mark entirely.
+    // silently skipped one. No rule of a field may take the outline away, ring or no ring:
+    // forced-colors mode drops the box-shadow, so a removed outline is no focus mark at all.
     const fields = [
       {
         name: 'Field',

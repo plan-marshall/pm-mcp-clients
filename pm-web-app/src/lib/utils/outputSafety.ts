@@ -6,9 +6,9 @@
  * and a byte-order mark.
  *
  * An OSC or DCS sequence is not removed as a unit: only its ESC introducer is taken, so the payload
- * that follows it stays as text. A zero-width space (U+200B), a soft hyphen (U+00AD) and the tag
- * block are kept too. The joiners U+200C and U+200D are kept: some scripts need them to shape a
- * word, and they reorder nothing.
+ * that follows it stays as text. A zero-width space (U+200B), a soft hyphen (U+00AD), the word
+ * joiners U+2060–U+2064 and the tag block are kept too, and so are the joiners U+200C and U+200D:
+ * some scripts need them to shape a word, and they reorder nothing.
  *
  * A path or a diff line comes from the project, so what is stripped here is removed before the text
  * reaches a text sink (`plan-view.adoc`, The Changes: "shown as plain text after removing every

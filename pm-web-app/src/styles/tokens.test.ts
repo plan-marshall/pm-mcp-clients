@@ -275,11 +275,11 @@ const TINT_NEIGHBOURS = [
 const TINT_GROUNDS = [...SURFACES, '--color-brand-subtle'];
 
 /**
- * The dotted pairs of the state colours on every surface, the selected row's brand-subtle ground
- * included: a marked row keeps its dot on the fill its selection paints.
+ * The dotted pairs of the state colours on every ground a marked row or chip paints, the selected
+ * row's brand-subtle among them.
  */
-const DOT_PAIRS: Array<[string, string]> = [...SURFACES, '--color-brand-subtle'].flatMap(
-  (surface) => STATE_DOTS.map((dot): [string, string] => [dot, surface]),
+const DOT_PAIRS: Array<[string, string]> = TINT_GROUNDS.flatMap((ground) =>
+  STATE_DOTS.map((dot): [string, string] => [dot, ground]),
 );
 
 /**
@@ -924,7 +924,7 @@ describe('tokens.css: static scans over the source tree', () => {
       .map((file) => {
         const source = fs.readFileSync(file, 'utf8');
         return {
-          file: path.relative(srcDir, file),
+          file: path.relative(srcDir, file).replace(/\\/g, '/'),
           css: file.endsWith('.svelte')
             ? (/<style[^>]*>([\s\S]*?)<\/style>/i.exec(source)?.[1] ?? '')
             : source,
@@ -944,9 +944,10 @@ describe('tokens.css: static scans over the source tree', () => {
   it('keeps a transparent outline beside every focus ring and removes none', () => {
     const rules = focusRingRules();
 
-    // The population is derived from the source, and the floor is the ring rules of today: a scan
-    // that silently matched nothing would otherwise pass on a renamed token.
-    expect(rules.map((rule) => `${rule.file} ${rule.selector}`).length).toBeGreaterThanOrEqual(17);
+    // The population is derived from the source, and the floor is every ring rule the tree carries
+    // today — the spec's 17 (base.css and the 16 component/view rules) plus the six fields that
+    // already set the outline and the radios' new rule — so a deleted rule cannot shrink it.
+    expect(rules.length).toBeGreaterThanOrEqual(25);
     for (const rule of rules) {
       expect(
         rule.body,
