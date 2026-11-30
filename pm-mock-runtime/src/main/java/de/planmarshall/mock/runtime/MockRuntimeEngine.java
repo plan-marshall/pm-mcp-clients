@@ -7281,8 +7281,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (hasIdBetween(path, PATH_PLANS_PREFIX, SUFFIX_INTENT)) {
             var sub = path.substring(PATH_PLANS_PREFIX.length());
             var planId = sub.substring(0, sub.length() - SUFFIX_INTENT.length());
-            return !planId.contains("/")
-                    && serveIntentFixture(response, FIXTURE_PLAN_INTENT, PlanIntentResource::fromMap,
+            if (planId.contains("/")) {
+                return false;
+            }
+            // A scenario may carry a record of its own for one plan — the light lane's record carries
+            // no non-goal list, one plan's builder check never ran, one plan has no record at all — and
+            // every other plan is answered from the shared fixture with its id.
+            var route = activeRoute("GET", PATH_PLANS_PREFIX + planId + SUFFIX_INTENT);
+            if (route == null) {
+                route = activeRoute("GET", FIXTURE_PLAN_INTENT);
+            }
+            return route != null
+                    && serveIntentFixture(response, route, PlanIntentResource::fromMap,
                     PlanIntentResource.FIELD_PLAN_ID, planId);
         }
         if (hasIdBetween(path, PATH_PLANS_PREFIX, SUFFIX_OUTLINE)) {
@@ -7315,12 +7325,20 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private boolean serveIntentFixture(MockHttpResponse response, String fixturePath, FixtureReader reader,
             String idField, String id) throws IOException {
-        var representation = Optional.ofNullable(activeRoute("GET", fixturePath))
-                .map(RouteDefinition::representation)
-                .map(JsonTree::asObject)
-                .orElse(null);
+        var route = activeRoute("GET", fixturePath);
+        return route != null && serveIntentFixture(response, route, reader, idField, id);
+    }
+
+    private boolean serveIntentFixture(MockHttpResponse response, RouteDefinition route, FixtureReader reader,
+            String idField, String id) throws IOException {
+        var representation = JsonTree.asObject(route.representation());
         if (representation == null) {
             return false;
+        }
+        if (route.status() < 200 || route.status() >= 300) {
+            // A record the scenario does not serve answers with its error body, as the runtime does.
+            response.json(route.status(), representation);
+            return true;
         }
         reader.read(representation);
         var copy = new LinkedHashMap<String, Object>(representation);
@@ -8078,9 +8096,37 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (id != null && !seen.contains(id)) {
                 var title = JsonTree.string(row, KEY_TITLE);
                 if (matchesText(text, id, title, null)) {
+                    seen.add(id);
                     matches.add(new FindMatch(FindKind.EPIC, id, requireText(title, id),
                             location(JsonTree.string(row, KEY_PROJECT), null), location(id, title), null, false, null));
                 }
+            }
+        }
+        // An epic the control fixture serves by its own resource is known to the runtime although the
+        // collection does not list it: the palette opens it like any other, under its id.
+        collectControlEpics(text, seen, matches);
+    }
+
+    /**
+     * Adds the control-fixture epics the collection does not list, each under its id and its own state.
+     *
+     * @param text    the search text
+     * @param seen    the ids the collection already answered
+     * @param matches the matches collected so far
+     */
+    private void collectControlEpics(String text, Set<String> seen, List<FindMatch> matches) {
+        synchronized (controlLock) {
+            for (var entry : controlEpics.entrySet()) {
+                var id = entry.getKey();
+                if (seen.contains(id) || !matchesText(text, id, null, null)) {
+                    continue;
+                }
+                seen.add(id);
+                var state = controlEpicStates.getOrDefault(id, entry.getValue().state());
+                var ended = STATE_ENDED.equals(state);
+                matches.add(new FindMatch(FindKind.EPIC, id, id,
+                        location(entry.getValue().projectId(), null), location(id, id), null, ended,
+                        ended ? state : null));
             }
         }
     }

@@ -21,6 +21,8 @@
   export let actionLabel: string | undefined = undefined;
   /** Reports the act the person took. */
   export let onAct: () => void = () => {};
+  /** Whether the act's own read runs, so the act can say so instead of inviting a second click. */
+  export let busy = false;
   /** The heading level of the title, so a view keeps its outline in order. */
   export let titleLevel: 1 | 2 | 3 | 4 | 5 | 6 = 3;
   /**
@@ -32,8 +34,7 @@
   export let announce = true;
 
   $: error = displayError(code, $t);
-  $: hasCode = (code ?? '').trim().length > 0;
-</script>
+  $: hasCode = (code ?? '').trim().length > 0;</script>
 
 <div class="error-state" data-testid="error-state" role={announce ? 'alert' : undefined}>
   <span class="error-state__mark"><Icon name="state.error" size={24} /></span>
@@ -42,7 +43,7 @@
   >
   <p class="error-state__message">{error.fix}</p>
   {#if actionLabel}
-    <Button variant="secondary" on:click={onAct}>{actionLabel}</Button>
+    <Button variant="secondary" loading={busy} on:click={onAct}>{actionLabel}</Button>
   {/if}
   <details class="error-state__details">
     <summary class="error-state__summary">{$t('common.action.details')}</summary>

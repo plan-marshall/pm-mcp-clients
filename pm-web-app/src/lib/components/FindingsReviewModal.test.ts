@@ -271,6 +271,36 @@ describe('FindingsReviewModal component', () => {
     expect(onEdit).toHaveBeenCalledWith('F-0004', 'name the transport');
   });
 
+  it('drops a typed instruction when the review replaces the item it belonged to', async () => {
+    const { rerender } = render(FindingsReviewModal, {
+      props: { epicId: 'relay-hardening', review, open: true },
+    });
+
+    await fireEvent.click(screen.getByTestId('review-item-F-0004'));
+    await fireEvent.click(screen.getByTestId('review-edit'));
+    await fireEvent.input(screen.getByTestId('review-instruction'), {
+      target: { value: 'name the transport' },
+    });
+
+    // The review refreshes and the item the person was editing is no longer carried: the item that
+    // takes the selection must not inherit the words typed for the other one.
+    await rerender({
+      epicId: 'relay-hardening',
+      review: {
+        ...review,
+        items: [
+          { ...review.items[1], item_id: 'F-0006', statement: 'A newer finding', state: 'open' },
+          review.items[1],
+        ],
+      },
+      open: true,
+    });
+
+    expect(screen.queryByTestId('review-instruction')).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByTestId('review-edit'));
+    expect(screen.getByTestId('review-instruction')).toHaveValue('');
+  });
+
   it('reads back an edit old against new', () => {
     render(FindingsReviewModal, {
       props: {

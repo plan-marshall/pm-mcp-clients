@@ -307,7 +307,7 @@ class FindCommandTest {
             try (var runtime = runningWork()) {
                 var environment = Map.of(MachinePaths.ENV_BASE, runtime.base().toString());
                 var opened = new AtomicInteger();
-                var terminal = dumbTerminal("2\n");
+                var terminal = dumbTerminal("3\n");
                 var context = new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment),
                                     () -> {
                                         opened.incrementAndGet();
@@ -319,9 +319,10 @@ class FindCommandTest {
                 var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "find", "relay");
 
                 var output = out.toString();
-                // Match 2 is the running plan fix-relay. The match list names it by its title and
-                // only names its id at the end of "opens with plan fix-relay"; the plan view alone
-                // prints the plan's head line, "<plan id> · <phase> · <state>".
+                // Match 3 is the running plan fix-relay — the two epics the list answers stand ahead of
+                // it. The match list names it by its title and only names its id at the end of "opens
+                // with plan fix-relay"; the plan view alone prints the plan's head line,
+                // "<plan id> · <phase> · <state>".
                 assertAll(
                                     () -> assertEquals(0, code, "the opened view finishes: " + output + "\n" + err),
                                     () -> assertFalse(output.contains("is not offered here"),

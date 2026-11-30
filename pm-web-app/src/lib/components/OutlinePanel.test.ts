@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
 import OutlinePanel from './OutlinePanel.svelte';
 import { apiClient, type OutlineRecord } from '../api/client';
+import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -248,6 +249,66 @@ describe('OutlinePanel', () => {
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getByTestId('outline-changed')).toHaveTextContent('the record changed'),
+    );
+  });
+
+  it("does not read again for another plan's event, and holds its record on a failed refresh", async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const load = vi
+      .spyOn(apiClient, 'getPlanOutline')
+      .mockResolvedValueOnce(outline())
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockResolvedValueOnce(outline({ revision: 4 }));
+
+    render(OutlinePanel, { props: { planId: 'fix-relay' } });
+    await screen.findByTestId('outline-deliverable-1');
+    expect(load).toHaveBeenCalledTimes(1);
+
+    onEvent?.('phase.changed', { plan_id: 'other-plan' });
+    expect(load).toHaveBeenCalledTimes(1);
+
+    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
+
+    expect(await screen.findByTestId('outline-refresh-failed')).toHaveTextContent(
+      'The machine is not reachable',
+    );
+    expect(screen.getByTestId('outline-deliverable-1')).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByTestId('outline-refresh-retry'));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(3));
+    await waitFor(() =>
+      expect(screen.queryByTestId('outline-refresh-failed')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('says that the record changed in a live region', async () => {
+    let onEvent: ((event: string, data?: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getPlanOutline')
+      .mockResolvedValueOnce(outline())
+      .mockResolvedValueOnce(outline({ revision: 3 }));
+
+    render(OutlinePanel, { props: { planId: 'fix-relay' } });
+    await screen.findByTestId('outline-deliverable-1');
+
+    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
+
+    const changed = await screen.findByTestId('outline-changed');
+    expect(changed).toHaveAttribute('role', 'status');
+  });
+
+  it('says the outline has not been written when the runtime serves none', async () => {
+    await renderPanel(null);
+
+    expect(screen.getByTestId('outline-panel')).toHaveTextContent(
+      'The outline has not been written yet.',
     );
   });
 

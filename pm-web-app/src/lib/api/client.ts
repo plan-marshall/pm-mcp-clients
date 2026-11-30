@@ -2788,7 +2788,7 @@ function readPlanIntent(raw: unknown): PlanIntentRecord {
           : recordEnum(criterion, 'status', CRITERION_STATUSES, 'IntentCriterion'),
       status_reason: optionalRecordText(criterion, 'status_reason', 'IntentCriterion'),
     })),
-    non_goals: recordRequiredObjects(record, 'non_goals', 'NonGoal').map((nonGoal) => ({
+    non_goals: recordObjects(record, 'non_goals', 'NonGoal').map((nonGoal) => ({
       id: recordText(nonGoal, 'id', 'NonGoal'),
       text: recordText(nonGoal, 'text', 'NonGoal'),
     })),

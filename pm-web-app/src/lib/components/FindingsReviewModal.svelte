@@ -80,6 +80,7 @@
       // A close — whether the modal's own or a parent's — forgets the selection, so the next open
       // selects its own first open item instead of a decided one it still remembers.
       selectedId = null;
+      resetDraft();
       return;
     }
     const items = review?.items ?? [];
@@ -88,7 +89,9 @@
     }
     const firstOpen = items.find((item) => item.state === 'open');
     if (firstOpen !== undefined) {
-      selectedId = firstOpen.item_id;
+      // The item that takes the selection must not inherit what was typed for the one the review
+      // no longer carries: the words, the panels and the confirmations belong to that item alone.
+      select(firstOpen);
     }
   });
 
@@ -107,6 +110,11 @@
 
   function select(item: ReviewItem): void {
     selectedId = item.item_id;
+    resetDraft();
+  }
+
+  /** Forgets the words, the panels and the confirmations of the item selected before. */
+  function resetDraft(): void {
     dropReason = '';
     editing = false;
     promoting = false;
@@ -126,10 +134,7 @@
 
   function close(): void {
     selectedId = null;
-    dropReason = '';
-    editing = false;
-    promoting = false;
-    confirmingRemaining = false;
+    resetDraft();
     onClose();
   }
 
@@ -317,16 +322,18 @@
         </div>
 
         {#if editing}
-          <div class="review-modal__edit" data-testid="review-edit-panel">
-            <Compose
-              label={$t('control.review.instruct_plan')}
-              sendLabel={$t('control.review.instruct_again')}
-              inputTestid="review-instruction"
-              submitTestid="review-instruct"
-              disabled={busy}
-              onsend={instruct}
-            />
-          </div>
+          {#key selected.item_id}
+            <div class="review-modal__edit" data-testid="review-edit-panel">
+              <Compose
+                label={$t('control.review.instruct_plan')}
+                sendLabel={$t('control.review.instruct_again')}
+                inputTestid="review-instruction"
+                submitTestid="review-instruct"
+                disabled={busy}
+                onsend={instruct}
+              />
+            </div>
+          {/key}
         {/if}
 
         {#if readBack}
@@ -368,39 +375,45 @@
         {/if}
 
         {#if promoting && drafted}
-          <div class="review-modal__draft" data-testid="review-drafted-plan">
-            <h4 class="review-modal__subtitle">{$t('control.review.draft_plan')}</h4>
-            <p class="review-modal__draft-id mono">{drafted.plan_id}</p>
-            {#if drafted.objective}
-              <p>{drafted.objective}</p>
-            {/if}
-            <ul class="review-modal__rules">
-              {#each drafted.deliverables as deliverable}
-                <li>{deliverable}</li>
-              {/each}
-            </ul>
-            <Compose
-              label={$t('control.review.instruct_plan')}
-              sendLabel={$t('control.review.instruct_again')}
-              inputTestid="review-plan-instruction"
-              submitTestid="review-plan-redraft"
-              disabled={busy}
-              onsend={redraft}
-            />
-            <div class="review-modal__actions">
-              <Button
-                variant="secondary"
-                data-testid="review-plan-stage"
+          {#key selected.item_id}
+            <div class="review-modal__draft" data-testid="review-drafted-plan">
+              <h4 class="review-modal__subtitle">{$t('control.review.draft_plan')}</h4>
+              <p class="review-modal__draft-id mono">{drafted.plan_id}</p>
+              {#if drafted.objective}
+                <p>{drafted.objective}</p>
+              {/if}
+              <ul class="review-modal__rules">
+                {#each drafted.deliverables as deliverable}
+                  <li>{deliverable}</li>
+                {/each}
+              </ul>
+              <Compose
+                label={$t('control.review.instruct_plan')}
+                sendLabel={$t('control.review.instruct_again')}
+                inputTestid="review-plan-instruction"
+                submitTestid="review-plan-redraft"
                 disabled={busy}
-                on:click={stagePlan}
-              >
-                {$t('control.review.stage_plan')}
-              </Button>
-              <Button variant="ghost" data-testid="review-plan-back" on:click={() => (promoting = false)}>
-                {$t('control.review.back')}
-              </Button>
+                onsend={redraft}
+              />
+              <div class="review-modal__actions">
+                <Button
+                  variant="secondary"
+                  data-testid="review-plan-stage"
+                  disabled={busy}
+                  on:click={stagePlan}
+                >
+                  {$t('control.review.stage_plan')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  data-testid="review-plan-back"
+                  on:click={() => (promoting = false)}
+                >
+                  {$t('control.review.back')}
+                </Button>
+              </div>
             </div>
-          </div>
+          {/key}
         {/if}
       {:else}
         <p class="review-modal__empty">{$t('control.review.select_item')}</p>

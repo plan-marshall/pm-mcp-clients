@@ -2920,8 +2920,16 @@ describe('ApiClient intent and outline records', () => {
     expect(record).toBeNull();
   });
 
+  it('rethrows a read that failed for a reason other than an absent record', async () => {
+    // Arrange: the runtime fails the read instead of answering that it has no record
+    answer({ error: 'internal', message: 'the store could not be read' }, 500);
+
+    // Act & Assert
+    await expect(client.getPlanIntent('fix-relay')).rejects.toThrow();
+  });
+
   it('fails closed on a malformed record instead of answering it half read', async () => {
-    // Arrange: a 200 whose record breaks the contract in three places
+    // Arrange: a 200 whose record breaks the contract in two places
     answer({
       plan_id: 'fix-relay',
       revision: 'three',
@@ -2931,6 +2939,29 @@ describe('ApiClient intent and outline records', () => {
 
     // Act & Assert
     await expect(client.getPlanIntent('fix-relay')).rejects.toThrow(/invalid_response/);
+  });
+
+  it('reads a plan record whose non-goals list is empty, and refuses one without the member', async () => {
+    // Arrange: the light lane's record may carry no non-goal, and the engine always writes the list
+    const base = {
+      plan_id: 'fix-relay',
+      revision: 3,
+      goal: 'Make the relay reconnect.',
+      criteria: [{ id: 'AC-001', text: 'The relay shall reconnect.', satisfies: [] }],
+      decisions: [],
+      open_questions: [],
+      deferred: [],
+    };
+    answer({ ...base, non_goals: [] });
+
+    // Act
+    const record = await client.getPlanIntent('fix-relay');
+
+    // Assert
+    expect(record?.non_goals).toEqual([]);
+
+    answer(base);
+    await expect(client.getPlanIntent('fix-relay')).rejects.toThrow(/non_goals/);
   });
 
   it('refuses an unknown closed value', async () => {

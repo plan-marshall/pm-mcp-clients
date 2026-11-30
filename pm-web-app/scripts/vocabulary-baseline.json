@@ -19,8 +19,7 @@
     "button": 1
   },
   "src/lib/views/EpicView.svelte": {
-    "a": 2,
-    "button": 6
+    "a": 2
   },
   "src/lib/views/OverviewView.svelte": {
     "a": 2,

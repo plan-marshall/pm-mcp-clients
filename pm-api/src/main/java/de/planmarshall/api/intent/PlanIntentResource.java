@@ -40,7 +40,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param revision     the intent record's revision, from 1
  * @param goal         the plan's goal in one sentence
  * @param criteria     the EARS criteria, at least one
- * @param nonGoals     what the plan deliberately leaves out, at least one, each with its record id
+ * @param nonGoals     what the plan deliberately leaves out, each with its record id: at least one on
+ *                     the deep lane, and none on the light lane, whose record may carry an empty list
  * @param decisions    the decisions the record carries, each with its decider
  * @param openQuestions the questions the plan still carries
  * @param deferred     the items the plan defers, each with its reason
@@ -452,9 +453,6 @@ public record PlanIntentResource(
         }
         requireUnique(criteria.stream().map(IntentCriterion::id).toList(), "criterion");
         nonGoals = nonGoals == null ? List.of() : List.copyOf(nonGoals);
-        if (nonGoals.isEmpty()) {
-            throw new IllegalArgumentException("non_goals must not be empty");
-        }
         requireUnique(nonGoals.stream().map(NonGoal::id).toList(), "non-goal");
         decisions = decisions == null ? List.of() : List.copyOf(decisions);
         requireUnique(decisions.stream().map(Decision::id).toList(), "decision");
@@ -604,7 +602,7 @@ public record PlanIntentResource(
                     IntentJson.requireInt(map, FIELD_REVISION, 1, Integer.MAX_VALUE, TYPE),
                     IntentJson.requireText(map, FIELD_GOAL, TYPE),
                     IntentJson.readEach(IntentJson.readObjects(map, FIELD_CRITERIA), IntentCriterion::fromMap),
-                    IntentJson.readEach(IntentJson.readObjects(map, FIELD_NON_GOALS), NonGoal::fromMap),
+                    IntentJson.readEach(IntentJson.requireObjects(map, FIELD_NON_GOALS), NonGoal::fromMap),
                     IntentJson.readEach(IntentJson.readObjects(map, FIELD_DECISIONS), Decision::fromMap),
                     IntentJson.readStrings(map, FIELD_OPEN_QUESTIONS),
                     IntentJson.readEach(IntentJson.readObjects(map, FIELD_DEFERRED), DeferredItem::fromMap),

@@ -9,6 +9,7 @@
     type OutlineDeliverableRecord,
   } from '../api/client';
   import { errorCodeOf } from '../api/errors';
+  import { displayError } from '../display';
   import { stripControlSequences } from '../utils/outputSafety';
   import { refreshesIntentView, changedRevision } from './intentEvents';
   import Button from './Button.svelte';
@@ -53,6 +54,8 @@
   let record = $state<PlanIntentRecord | null>(null);
   let loading = $state(true);
   let errorCode = $state<string | null>(null);
+  /** Whether a re-read runs, so the retry beside a held record can say so. */
+  let refreshing = $state(false);
   /** The revision that arrived on a runtime event, so `the record changed` is said once. */
   let announcedRevision = $state<number | null>(null);
   /**
@@ -79,8 +82,8 @@
 
   onMount(() => {
     void load();
-    unsubscribe = apiClient.subscribeEvents((event) => {
-      if (refreshesIntentView(event)) {
+    unsubscribe = apiClient.subscribeEvents((event, data) => {
+      if (refreshesIntentView(event, data, planId)) {
         void load(false);
       }
     });
@@ -99,6 +102,7 @@
     if (initial) {
       loading = true;
     }
+    refreshing = true;
     try {
       const next = await apiClient.getPlanIntent(planId);
       if (sequence !== readSequence) {
@@ -115,6 +119,7 @@
     } finally {
       if (sequence === readSequence) {
         loading = false;
+        refreshing = false;
       }
     }
   }
@@ -154,11 +159,23 @@
   function countsLine(): string {
     const criteria = record?.criteria ?? [];
     const parts = [$t('intent.head.criteria', { criteria: criteria.length })];
+    let reviewed = 0;
     for (const status of CRITERION_STATUSES) {
       const count = criteria.filter((criterion) => criterion.status === status).length;
       if (count > 0) {
+        reviewed += count;
         parts.push($t('intent.head.count', { count, state: $t(`state.criterion.${status}`) }));
       }
+    }
+    // The criteria the self-review has not judged are a count of their own, never an omission.
+    const notReviewed = criteria.length - reviewed;
+    if (notReviewed > 0) {
+      parts.push(
+        $t('intent.head.count', {
+          count: notReviewed,
+          state: $t('state.criterion.not_reviewed'),
+        }),
+      );
     }
     return parts.join(' · ');
   }
@@ -196,7 +213,7 @@
   }
 </script>
 
-{#if errorCode !== null}
+{#if errorCode !== null && record === null}
   <div class="intent-panel" data-testid="plan-intent-panel">
     <ErrorState code={errorCode} titleLevel={2} announce={false} />
   </div>
@@ -210,12 +227,26 @@
   </div>
 {:else}
   <section class="intent-panel" data-testid="plan-intent-panel" aria-label={$t('intent.tab.title')}>
+    {#if errorCode !== null}
+      <p class="intent-panel__changed" data-testid="intent-refresh-failed" role="status">
+        <span>{$t('intent.record.read_failed', { reason: displayError(errorCode, $t).title })}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={refreshing}
+          data-testid="intent-refresh-retry"
+          onclick={() => void load(false)}
+        >
+          {$t('common.action.retry')}
+        </Button>
+      </p>
+    {/if}
     <h2 class="intent-panel__head" data-testid="intent-head">
       {$t('intent.head.title', { plan: safe(record.plan_id), revision: record.revision })}
     </h2>
 
     {#if changed()}
-      <p class="intent-panel__changed" data-testid="intent-changed">
+      <p class="intent-panel__changed" data-testid="intent-changed" role="status">
         {$t('intent.record.changed')}
       </p>
     {/if}
@@ -253,6 +284,9 @@
                 size="sm"
                 data-testid={`criterion-reason-${criterion.id}`}
                 aria-expanded={Boolean(expanded[criterion.id])}
+                aria-controls={
+                  expanded[criterion.id] ? `criterion-reason-${criterion.id}` : undefined
+                }
                 on:click={() => toggle(criterion.id)}
               >
                 <StatusLabel
@@ -271,6 +305,7 @@
           {#if criterion.status_reason !== undefined && expanded[criterion.id]}
             <p
               class="intent-criterion__reason"
+              id={`criterion-reason-${criterion.id}`}
               data-testid={`criterion-reason-text-${criterion.id}`}
             >
               {$t('intent.criteria.reason', { reason: safe(criterion.status_reason) })}
@@ -299,18 +334,24 @@
     </ul>
 
     <h3 class="intent-panel__title">{$t('intent.non_goals.title')}</h3>
-    <ul class="intent-non-goals">
-      {#each record.non_goals as nonGoal (nonGoal.id)}
-        <li
-          class="intent-non-goal"
-          data-testid={`non-goal-${nonGoal.id}`}
-          data-non-goal-id={nonGoal.id}
-        >
-          <span class="intent-non-goal__id">{nonGoal.id}</span>
-          <span class="intent-non-goal__text">{safe(nonGoal.text)}</span>
-        </li>
-      {/each}
-    </ul>
+    {#if record.non_goals.length === 0}
+      <p class="intent-panel__none" data-testid="intent-non-goals-none">
+        {$t('intent.non_goals.none')}
+      </p>
+    {:else}
+      <ul class="intent-non-goals">
+        {#each record.non_goals as nonGoal (nonGoal.id)}
+          <li
+            class="intent-non-goal"
+            data-testid={`non-goal-${nonGoal.id}`}
+            data-non-goal-id={nonGoal.id}
+          >
+            <span class="intent-non-goal__id">{nonGoal.id}</span>
+            <span class="intent-non-goal__text">{safe(nonGoal.text)}</span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     <h3 class="intent-panel__title">{$t('intent.choices.title')}</h3>
     {#each deciders() as decider (decider)}

@@ -1324,6 +1324,59 @@
         }
       }
     },
+    "GET /api/v1/plans/relay-auth-v2/intent": {
+      "representation": {
+        "plan_id": "relay-auth-v2",
+        "revision": 1,
+        "goal": "Let the relay accept a signed token and renew it without a restart.",
+        "criteria": [
+          {
+            "id": "AC-001",
+            "text": "When a token expires, the relay shall renew it without dropping a connection.",
+            "satisfies": []
+          }
+        ],
+        "non_goals": [],
+        "decisions": [],
+        "open_questions": [],
+        "deferred": []
+      }
+    },
+    "GET /api/v1/plans/relay-metrics/intent": {
+      "representation": {
+        "plan_id": "relay-metrics",
+        "revision": 2,
+        "goal": "Report the relay's reconnect count without a second endpoint.",
+        "criteria": [
+          {
+            "id": "AC-001",
+            "text": "The relay shall report the number of reconnects it performed.",
+            "satisfies": []
+          }
+        ],
+        "non_goals": [
+          {
+            "id": "NG-1",
+            "text": "Add a metrics endpoint of its own."
+          }
+        ],
+        "decisions": [],
+        "open_questions": [],
+        "deferred": [],
+        "builder_check": {
+          "resolution": "not_run",
+          "questions": [],
+          "reason": "The builder check task was lost before it could start."
+        }
+      }
+    },
+    "GET /api/v1/plans/profile-loader/intent": {
+      "status": 404,
+      "representation": {
+        "error": "intent_not_found",
+        "message": "No intent record for this plan"
+      }
+    },
     "GET /api/v1/plans/fix-relay/outline": {
       "representation": {
         "plan_id": "fix-relay",
