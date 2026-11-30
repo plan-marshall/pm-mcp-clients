@@ -2,10 +2,10 @@
   "id": "PLAN-179",
   "slug": "web-intent-panels-and-epic-residue",
   "workstream": "WS-03",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "pr": "#644",
+  "landing": "landings/PLAN-179.md",
   "seq": 179
 }

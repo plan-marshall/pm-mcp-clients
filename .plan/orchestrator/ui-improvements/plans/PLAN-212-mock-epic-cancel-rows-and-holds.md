@@ -76,7 +76,7 @@ The result: after an epic cancel no row of the epic shows live work, every clear
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
+- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22120`, app port `22121` (`AGENTS.md` § Ports). The plan has no browser check; a mock it starts by hand uses these ports. An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **No new dependency or plugin.** Code standards of `CLAUDE.md`:
 - Java 25;
@@ -132,6 +132,11 @@ The result: after an epic cancel no row of the epic shows live work, every clear
 - PLAN-203, PLAN-204, PLAN-206 (staged): 1 each, `MockRuntimeEngine.java`.
 - PLAN-214 (staged with this one): 1, `MockRuntimeEngine.java` (the changes region).
 - The landing message re-reads the line numbers above against the then-current `main`.
+
+## Amendment 2026-11-30 (the operator's answers to the open questions)
+
+On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
+- **Re-read against `788039b6`:** #644 changed `MockRuntimeEngine.java`(+test); `find`'s `ended` now reads `controlEpicStates` under `controlLock`, so an epic cancel changes what `find` answers.
 
 ## Hand-Off Command
 

@@ -122,7 +122,7 @@ This plan fixes these and nothing else. The chat reply poll of UA-047 stays with
   - the full `./mvnw verify`;
   - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
   - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-  - If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
+  - If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22030`, app port `22031` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
   1. Start the mock (`./pm-mock-runtime/start.sh --scenario running-work --web-port 22030`; not a bare `exec:java`, which deletes the base and the device secret on shutdown, `AGENTS.md` § Ports and startup), then the app (`PM_MOCK_WEB_PORT=22030 ./pm-web-app/start.sh -p 22031`).
@@ -204,6 +204,11 @@ Written before the emit, against `origin/main` `5b56c508`. Re-read each line it 
   - Persona: plan-marshall:persona-implementer
   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
   - Surface: `pm-web-app/src/lib/stores/attention.ts`, `attention.test.ts`, `runtime.ts` and `runtime.test.ts` are already in the Expected Surface or added now.
+
+## Amendment 2026-11-30 (the operator's answers to the open questions)
+
+On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
+- **Re-read against `788039b6`:** #644 changed `client.ts` and `client.test.ts`.
 
 ## Hand-Off Command
 

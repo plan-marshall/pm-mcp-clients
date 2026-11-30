@@ -86,7 +86,7 @@ This reverses one Done-when of PLAN-197: D1(a), "a missing `blocks` fails". The 
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
+- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22130`, app port `22131` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **No browser check.** No scenario may serve a decision or an item without `blocks` (`ScenarioBlocksVocabularyTest`, the PLAN-197 rule), so the absent case cannot be shown on the mock; the unit tests above are the evidence. Do not add such a fixture.
 - **No new dependency or plugin.** Code standards of `CLAUDE.md` (Java 25, no generic `Exception`, JUnit 5 only, no Mockito, input from `Generators` with `@EnableGeneratorController`, the expected catalogue text literal). Web standards of `CLAUDE.md`: no timer wait in a test; text only through text-treating sinks; no `{@html}`. Pre-1.0: no compatibility shim. No new catalogue key: `common.unknown` exists (`common.{en,de}.properties:409`).
@@ -154,6 +154,13 @@ This reverses one Done-when of PLAN-197: D1(a), "a missing `blocks` fails". The 
 - PLAN-140 (staged): 0. It edits `AnswerCommand.java`, which this plan does not change; only `AnswerDirectFormTest` is touched.
 - The routed `web-decisions-residue` (not staged): `DecisionView.svelte`. This plan does not edit it.
 - **Adjacent to:** `briefs/engine-contract-questions.md` question 1. An answer from pm-mcp-core changes no code here.
+
+## Amendment 2026-11-30 (the operator's answers to the open questions)
+
+On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
+- **Deliverable 5 (question 5): the mock follows the rule.** `ChatRegistry.blocksOf` (`pm-mock-runtime/.../ChatRegistry.java:1378-1385`) no longer reads an absent or blank `blocks` as `nothing`. It answers the value outside the vocabulary that the clients render as the unknown word (as deliverable 1 reads it), so the mock's narrative line names the unknown word instead of dropping the blocker. Its Javadoc (`:1370-1377`) states the rule. Read first which value the narrative line's catalogue select renders as `common.unknown`; if none does without a new key, stop and report (no new catalogue key). The Standing Constraint "The mock's own fallback … is not changed here" is superseded.
+  - Persona: plan-marshall:persona-implementer. Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing.
+  - Done when: `ChatRegistryBlocksTest` has an absent and a blank case that read as the unknown value, never `nothing`, and each fails with the `nothing` fallback restored (evidence order: `test-first`). No scenario serves an absent `blocks` (`ScenarioBlocksVocabularyTest` stays).
 
 ## Hand-Off Command
 

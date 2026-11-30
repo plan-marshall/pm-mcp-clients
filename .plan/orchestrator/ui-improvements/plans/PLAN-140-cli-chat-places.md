@@ -246,6 +246,13 @@ On the operator's word of 2026-11-28 ("5 and 6: … add to existing (preferred)"
   - Leave the review captures under `doc/claude_review/` alone. They record what was seen.
 - Done when (D5): the line matches the size the console prints for that fixture value (evidence order: `none`).
 
+## Amendment 2026-11-30 (the operator's answers to the open questions)
+
+On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
+- **First item, before every deliverable: PLAN-139's lost commit `48c52c67`** (question 3). Cherry-pick it: `ChatRevisionText` reads a null `task_id` as unscheduled instead of printing "applies after null" (`ChatRevisionText.java:46`, with its `ChatRevisionTextTest` case), and the held-lines test of `WorkChatDialogueTest` waits for the prompt's redraw before the next line. If it does not apply cleanly, re-apply its two changes by hand and say so in the PR. Done when: both changes are on the branch and the `ChatRevisionTextTest` case fails with the one-line fix reverted (evidence order: `mutation-after`).
+- **PLAN-139 L3-M1 (MAJOR) stays here** (question 1) and is the first code deliverable: a notice turn the runtime re-emits under the same `turn_id` prints only the lines not printed before (`WorkChatDialogue.java:654-690`, `ChatStreamFollower.java:574-578`; mock `ChatRegistry.java:612-633`). Done when: a test feeds four re-emissions and asserts what each event adds to the screen (TASK-1 printed once), and it fails on a revert (evidence order: `test-first`). `ChatKnowsIT.foldedNoticeAndChanges` reads the whole screen and is not this evidence.
+- **Re-grounding owed before the emit:** against `788039b6` and with the PLAN-139/138/134 residue (`landings/PLAN-139.md` § Residue). The orchestrator does it; this spec is not emitted before.
+
 ## Hand-Off Command
 
 Lane: `runbook`.

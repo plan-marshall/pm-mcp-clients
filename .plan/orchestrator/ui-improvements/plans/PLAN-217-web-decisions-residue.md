@@ -82,7 +82,7 @@ workstream: WS-03
 
 ## Standing Constraints
 
-- **The pull request carries the label `skip-bot-review`:** open the pull request with the label `skip-bot-review` (the operator's word, 2026-11-29).
+- **No `skip-bot-review` label:** open the pull request without it (the operator, 2026-11-30, question 7).
 - **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module (`*.svelte.ts`, a store, a rune-based module), load the skill `svelte-core-bestpractices` and apply it as a standard beside `pm-dev-frontend`. It is a global skill without a bundle (`~/.agents/skills/svelte-core-bestpractices`, linked from `~/.claude/skills/`), so it is deliberately NOT on the `Skills:` lines: the lane probes those as `bundle:skill` in its own install and would stop with `named_skill_not_found`. A harness that cannot load it is a blocker reported to the operator, never a silent skip. Where it and this repository disagree, the repository wins (`CLAUDE.md` Web Standards, the design of `doc/design/`, no new dependency). The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`~/.agents/skills/modern-web-guidance`, installed with `npx skills add GoogleChrome/modern-web-guidance -g` at the vetted commit `2b4aa13`; `pm-web-app/doc/developer/modern-web-guidance.adoc`). For the same reason, it is not on the `Skills:` lines.
 - Use only its `search` and `retrieve`, and run every call with the telemetry off: `DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<query>" …`.
@@ -96,7 +96,7 @@ workstream: WS-03
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
+- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22170`, app port `22171` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
 1. Start the mock (`./pm-mock-runtime/start.sh --scenario running-work --web-port 22170`; not a bare `exec:java`), then the app (`PM_MOCK_WEB_PORT=22170 ./pm-web-app/start.sh -p 22171`).
@@ -119,7 +119,7 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 - **The merge rule** (`CLAUDE.md`, Git Workflow): the plan merges its own pull request once the gates hold:
 - every review thread replied to and resolved;
 - build and Sonar green.
-- With the label `skip-bot-review` no CodeRabbit review is awaited (the operator's word, 2026-11-29). A review that arrives anyway is answered like any other.
+- one CodeRabbit review, re-triggered once on a quota refusal and never waited on beyond that (the operator, 2026-11-30); every review that arrives is answered.
 - Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
 - **Commit each red test before its fix**, review fixes included, so the test-first order shows in the history and not only in a local log.
 - **Other plans:** whichever merges second merges `main` and keeps both changes. Never touch another plan's branch.
@@ -152,6 +152,11 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 - PLAN-140 (staged): 0. It changes the decisions packs, not the view.
 - PLAN-192 and PLAN-202 (staged): 0 by their declared surfaces. Both work on the chat, which this plan does not touch.
 - PLAN-179 (running, #644): 0.
+
+## Amendment 2026-11-30 (the operator's answers to the open questions)
+
+On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
+- **No `skip-bot-review` label** (question 7). D-49's label meant the trivial German-line change (#646). This pull request is opened without it and follows the normal review rule: one CodeRabbit review, re-triggered once on a quota refusal and never waited on beyond that. The two label lines of the body are replaced accordingly.
 
 ## Hand-Off Command
 
