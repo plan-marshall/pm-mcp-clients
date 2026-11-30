@@ -2379,25 +2379,44 @@ class WorkChatDialogueTest {
         }
 
         /**
-         * A notice the stream carries before the chat opens is printed between the transcript and the
-         * first prompt; the events are sent before the chat is opened, so the drain is deterministic.
+         * A notice the stream carries is printed at once with cursor control, and at the next prompt
+         * without it. Without cursor control the notice is sent only after the turn is posted, so it
+         * is routed while the reply is followed and queued for the prompt that follows: the reply
+         * proves it was routed, and that prompt prints it.
          */
         private Result runIdleNotice(int lines, boolean changes, boolean cursorControl) throws Exception {
             var eventsSent = new CountDownLatch(1);
+            var turnPosted = new CountDownLatch(1);
             fixture.start((request, response) -> {
                 var path = request.target();
                 if (path.endsWith("/events")) {
                     try (var stream = response.events(200)) {
+                        if (!cursorControl) {
+                            try {
+                                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                            } catch (InterruptedException _) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
                         stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                             noticePayload(lines)));
                         eventsSent.countDown();
+                        if (!cursorControl) {
+                            stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                                replyPayload()));
+                        }
                         pump();
                     }
+                } else if (path.endsWith("/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    turnPosted.countDown();
                 } else if (path.endsWith("/chat")) {
-                    try {
-                        eventsSent.await(5, TimeUnit.SECONDS);
-                    } catch (InterruptedException _) {
-                        Thread.currentThread().interrupt();
+                    if (cursorControl) {
+                        try {
+                            eventsSent.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException _) {
+                            Thread.currentThread().interrupt();
+                        }
                     }
                     response.json(200, emptyChat());
                 } else {
@@ -2415,6 +2434,9 @@ class WorkChatDialogueTest {
                         throw new UncheckedIOException(e);
                     }
                 });
+                if (!cursorControl) {
+                    term.type("hi\n\n");
+                }
                 var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                 while (!seenNotice(term, out) && System.nanoTime() < deadline) {
                     pump();
@@ -2578,6 +2600,11 @@ class WorkChatDialogueTest {
         private static boolean seenNotice(VirtualScreenTerminal term, StringWriter out) {
             return String.join("\n", term.screen().lines()).contains("\u2013")
                                 || out.toString().contains("\u2013");
+        }
+
+        private Map<String, Object> replyPayload() {
+            return Map.of("chat_id", "C-1", "turn_id", "T-2", "kind", "message", "status", "complete",
+                                "untrusted", false, "text", "Answer", "refs", List.of(), "lines", List.of());
         }
 
         private Map<String, Object> noticePayload(int lines) {
