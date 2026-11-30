@@ -945,8 +945,9 @@ describe('tokens.css: static scans over the source tree', () => {
     const rules = focusRingRules();
 
     // The population is derived from the source, and the floor is every ring rule the tree carries
-    // today — the spec's 17 (base.css and the 16 component/view rules) plus the six fields that
-    // already set the outline and the radios' new rule — so a deleted rule cannot shrink it.
+    // today: the spec's 17 (base.css and the 16 component/view rules), the six fields that already
+    // set the outline, the rail's theme-choice rule and the More sheet's new rule. A deleted rule
+    // cannot shrink the population below it.
     expect(rules.length).toBeGreaterThanOrEqual(25);
     for (const rule of rules) {
       expect(
