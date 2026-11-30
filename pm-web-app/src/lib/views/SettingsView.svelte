@@ -938,6 +938,9 @@
       return;
     }
     notice = $t('web.settings.consents.withdrawn');
+    // The withdrawal moved the record's revision: the next write of the page must aim at the one the
+    // runtime now holds, or a conflict that is not the operator's own change would be reported.
+    readRevision = $runtimeStore.machineSettings?.revision ?? readRevision;
   }
 
   function startRotate(credential: MachineCredentialStatus, mode: 'rotate' | 'replace'): void {
@@ -969,6 +972,9 @@
       tokenNotice = $t('web.settings.credentials.rotated', { key: target.key });
       rotatingSecret = '';
       rotating = null;
+      // A stored credential re-reads the record, revision included: a later write that kept the old
+      // revision would be a spurious conflict.
+      readRevision = $runtimeStore.machineSettings?.revision ?? readRevision;
       if (result.kindFailed || result.refreshFailed) {
         tokenError = $t('web.settings.update_failed');
       }
