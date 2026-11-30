@@ -128,7 +128,7 @@ final class ChatStreamFollower implements AutoCloseable {
      *                         next prompt (a terminal without cursor control)
      */
     private record Presentation(String locale, Consumer<ChatContext> replyContext,
-                        Consumer<List<NarrativeLine>> noticePrinter, boolean immediateNotices) {
+    Consumer<List<NarrativeLine>> noticePrinter, boolean immediateNotices) {
     }
 
     private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId,
