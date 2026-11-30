@@ -90,6 +90,11 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - No claim contradicted; it verifies PLAN-42/44/48/50, none landed, and PLAN-24 is held: CLI-CC-V-08 ends "not verified". CLI-UX-V-05 asserts the epic full screen the design still denies: amend it after the PLAN-42 decision. The running-work scenario has six phases; the seven-phase package changes it.
 - The spec's hand-off names the `plan-marshall` lane; the standing emit form is runbook only (2026-11-21): change at emit.
 
+## Amendment 2026-11-30 (PLAN-42 superseded)
+
+- Wherever this spec names `PLAN-42` (`cli-verb-modes-and-help`) as a dependency, read **PLAN-224** (`cli-verb-modes-42a`), its successor (the operator's Q-24, 2026-11-29; staged 2026-11-30).
+- CLI-UX-V-05 verifies help and the verb modes as the design states them (help console-only, `help <verb>` prints the verb's usage, `epic <epic_id>` prints), not PLAN-42's former D1/D2.
+
 ## Hand-Off Command
 
 Lane: `plan-marshall` (verification plans run in the plan lifecycle, separate from the implementation runs).
