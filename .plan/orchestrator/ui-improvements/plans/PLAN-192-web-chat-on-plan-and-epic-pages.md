@@ -56,11 +56,15 @@ the `ChatPanel` inside `WorkControlPanel`.
 ## Claim Labels
 
 - OBSERVED: `PlanView.svelte` uses no page template (`:839` plan header, `:963` `WorkControlPanel`); `EpicView.svelte:724` sits on `ObjectPage`, which has no side column (`ObjectPage.svelte:11`) — read at `3dea04b2` (cleanup 2026-11-25)
-  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: PlanView now on ObjectPage :1344 (#576); EpicView :724; ObjectPage.svelte:11 no side column, so the block stands; unpark condition is now engine adoption (33aed802)
+  - verdict: contradicted | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: yes | evidence: PlanView.svelte now uses ObjectPage (import :18; used :1713,:1757,:1956), so it is no longer template-less; EpicView.svelte uses ObjectPage at :741 (not :724). ObjectPage.svelte:11 still says it has no side column of its own: the side column is the engine's (D6). (spec re-scoped: Re-Grounding 2026-11-30 cleanup)
 - OBSERVED: `WorkControlPanel.svelte` renders `ChatPanel` for the plan's and epic's chat (`:1136`, `:1154`) — read at `3dea04b2`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: WorkControlPanel.svelte:9 import, ChatPanel :1166,:1184 (33aed802)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: WorkControlPanel.svelte:9 imports ChatPanel and renders it at :1169 (ended) and :1187 (live); WorkControlPanel is used by PlanView.svelte:1731,1984 and EpicView.svelte:784, so it serves plan and epic chat.
 - Verify-first clause: at unpark, re-read which template carries the plan and epic pages and its side API; a page without a side column stops this plan.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural clause (at unpark, re-read which template carries the plan and epic pages and its side API); not settled by reading.
+
+## Re-Grounding 2026-11-30 (cleanup, at `46c6977d`)
+
+- Claim 0 is refuted: the plan page is no longer template-less. `PlanView.svelte` imports `ObjectPage` (`:18`, used at `:1713`) and `EpicView.svelte` uses it at `:741` (not `:724`). `ObjectPage.svelte:11` still says it has no side column of its own: the side column is the engine's (D6). The chat goes into the template the two pages already share; re-read which slot carries it at unpark.
 
 ## Expected Surface
 

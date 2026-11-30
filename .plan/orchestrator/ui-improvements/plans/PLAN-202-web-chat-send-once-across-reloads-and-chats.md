@@ -69,7 +69,6 @@ This plan fixes these four and nothing else. The error banner of PLAN-136 L3-1 s
   - the full `./mvnw verify`;
   - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
   - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-  - If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22020`, app port `22021` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
   1. Start the mock (`./pm-mock-runtime/start.sh --scenario <scenario> --web-port 22020`; not a bare `exec:java`, which deletes the base and the device secret on shutdown, `AGENTS.md` § Ports and startup), then the app (`PM_MOCK_WEB_PORT=22020 ./pm-web-app/start.sh -p 22021`).
@@ -97,13 +96,21 @@ This plan fixes these four and nothing else. The error banner of PLAN-136 L3-1 s
 ## Claim Labels
 
 - OBSERVED: `retryLostReply` calls `retryTurn` with an accepted turn's id, and otherwise `send(previous.text)` — read at `pm-web-app/src/lib/components/Chat.svelte:376-390`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Chat.svelte:376-391 retryLostReply: retryTurn(previous.client_turn_id) when set (382-384), else send(previous.text) (386-388)
 - OBSERVED: `retryByClientTurnId` does not check `delivery` — read at `pm-web-app/src/lib/chat/store.ts:830-846`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: store.ts:830-846 retryByClientTurnId finds the turn by client_turn_id and re-posts it; no delivery check
 - OBSERVED: `send` reuses the id only of an in-memory Not-sent turn — read at `pm-web-app/src/lib/chat/store.ts:1146-1153`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: store.ts:1146-1157 send() reuses an id only for an in-memory turn with delivery not_sent and equal text, else createClientTurnId() at 1160
 - OBSERVED: the stored draft is `{ chatId, text }` with no turn id — read at `pm-web-app/src/lib/chat/store.ts:78-112`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: store.ts:71-74 StoredDraft is { chatId, text }; read/write at 78-105; no turn id stored
 - OBSERVED: a snapshot of another chat merges with no previous turns, and the draft is cleared on the chat change — read at `pm-web-app/src/lib/chat/store.ts:304-315,355-365,388-401`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: store.ts:358-360 mergeServerAndPending uses [] when not sameChat; resolveSnapshotDraft 304-315 clears draft+storage on prevChatId change; applySnapshot 338-386
 - OBSERVED: the failure path restores the draft only if `draftOwner === draftVersion` — read at `pm-web-app/src/lib/chat/store.ts:808-826`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: store.ts:807-826 catch: shouldRestoreDraft = draftOwner !== null && draftOwner === draftVersion gates writeStoredDraft and draft restore
 - OBSERVED: the design promises "never delivers the message twice" and shows Try again on a lost reply — read at `doc/design/web-app/chat.adoc:102,175,250`
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: chat.adoc:102 lost reply with Try again; :175 same id so a lost answer never delivers the message twice; :250 never sends twice
 - HYPOTHESIS: the mock runtime offers a send failure on demand that a browser check can reach (`chat.adoc:252`, "failures on demand … an HTTP error") — confirm/refute at `pm-mock-runtime` before the browser check (verify-at-outline). If it does not, the browser Done-when is a blocker reported to the operator, and the mock is not changed in this plan
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRegistry.java:110-113,750-790: POST /mock/inject arms an http_error; the next chat request (handle():399) answers it, incl. the turn POST. A chat GET could consume it first
 
 ## Expected Surface
 

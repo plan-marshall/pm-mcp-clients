@@ -76,11 +76,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/visual-design/plan.adoc#CLI-VD-S-03`, `doc/claude_review/cli/visual-design/plan.adoc#CLI-VD-S-05` — read at `doc/claude_review/cli/visual-design/plan.adoc`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:29,50 #CLI-VD-S-03/05; proposals.adoc:120 #CLI-VD-P-05 (33aed802)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: CLI-VD-S-03 at doc/claude_review/cli/visual-design/plan.adoc:29-30 and CLI-VD-S-05 at :50-51; CLI-VD-P-05 at proposals.adoc:120.
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): Style.java, Glyphs.java and their tests are still absent in pm-operator tui/; tui/ now also holds TuiScreenDriver, TuiLayout, TuiMenu etc. and operator/system sources changed (PLAN-26); transcript/ now has IT classes (CancelDialogueIT, SummaryLineIT, PseudoTerminal, PtySession); Expected Surface needs no removal.
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: no Style/Glyphs/StyleTest/GlyphsTest; raw ESC[ only TuiKeyRegistry.java:124-125 (33aed802)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: No Style/Glyphs/StyleTest/GlyphsTest/RawEscapeGuardTest in git ls-files. Raw ESC: TuiKeyRegistry.java:119,124-125, TuiScreenDriver.java:555, TerminalSanitizer.java:43, PmConsole.java:612 (OSC 52). tui/ holds TuiScreenDriver, TuiLayout, TuiMenu; transcript ITs exist.
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (re-read the files and confirm each hypothesis before each deliverable); no artifact to settle by reading.
 
 ## Expected Surface
 

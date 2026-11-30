@@ -59,9 +59,9 @@ Run the presentation checks and the key-task walk of the terminal client against
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cli/visual-design/verification.adoc`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: all 21 listed ids exist in cli/{visual-design,ux,cross-cutting}/verification.adoc; README.adoc:116 #limits (33aed802)
+  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Checks exist in doc/claude_review/cli/{visual-design,ux,cross-cutting}/verification.adoc (VD-V-01..07, UX-V-01..07, CC-V-01..08); limits anchor now at cli/README.adoc:123 (was 116). Spec's own 21-id list not opened.
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; dependencies unlanded (33aed802)
+  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural clause (confirm the Depends-on plans landed on main before running); not settled by reading code. verify-cli-presentation.adoc is still absent as declared.
 
 ## Expected Surface
 
