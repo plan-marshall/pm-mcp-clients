@@ -246,6 +246,10 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
   - The `planIds === null` branch of `refreshesEpicIntentView` (`intentEvents.ts:70`, the bot's L3-2 anchor) is covered at `intentEvents.test.ts:130-137`.
   - The panel's `refreshing` operand is PLAN-204 D0's.
 
+## Amendment 2026-11-30 (the operator's confirmation)
+
+- **The two design edits are confirmed** (the operator, 2026-11-30, re-grounding point 4, option 1): `plan-view-interaction.adoc:121` gains the sentence that the tab reads its records once for all its parts and says a failed refresh once at the top of the tab with one retry; `intent-and-outline.adoc:165` gains the half sentence for "no question yet" / "noch keine Frage". The one-reader shape of deliverable 1 stands. The lane makes both edits in the same pull request.
+
 ## Hand-Off Command
 
 Lane: `runbook` (run with opencode).

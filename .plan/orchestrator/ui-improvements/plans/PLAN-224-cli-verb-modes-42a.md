@@ -270,6 +270,53 @@ Read first:
 
   Whichever merges second merges `main`.
 
+## Re-Scoped 2026-11-30 (the operator: split)
+
+On 2026-11-30 the operator decided to split this plan. **Deliverables 3 and 4 move to PLAN-228 (`cli-routed-minors`, WS-05, ports 22280/22281)**, which runs after this plan. This plan keeps deliverables 1, 2 and 5 unchanged, with their numbers, so that every reference to "deliverable 5" and to the PLAN-224 capture set stays valid. Deliverables 3 and 4 above are void here: do not build them in this plan.
+
+- **Objective:** the bullet "takes in the landing minors that the operator routed to 'PLAN-42a D0' on 2026-11-29 (deliverables 3 and 4)" now reads "PLAN-228". Deliverables 1 and 2 are the D0 this plan keeps, and they are done first, in order. Deliverable 5 comes last.
+- **Sources** that move with deliverables 3 and 4: `landings/PLAN-174.md`, `landings/PLAN-184.md`, `landings/PLAN-189.md`, `landings/PLAN-191.md`, `landings/PLAN-201.md`, `landings/PLAN-138.md`. This plan keeps `landings/PLAN-42.md`, `landings/PLAN-163.md` and `landings/PLAN-171.md`.
+- **Claim Labels** that move to PLAN-228:
+  - the nine `overview.kind.plan|epic` readers;
+  - the test-only `EpicViewLevel.nextLaunchable`;
+  - PM-WF-24 tracing only the web;
+  - the `plan settings` dialogue keeping a codeless refusal's reason (`02-levels.adoc:108`);
+  - the HYPOTHESIS on the PLAN-174 L1-4 sites in `ConfigCleanupCommand`/`RolesCommand` (re-grounded at `90f915ef`: the live sites are `ConfigCleanupCommand.java:436-438` and `RolesCommand.java:358-361`).
+- **Expected Surface loses** the files that only deliverables 3 and 4 named:
+  - `pm-operator/src/main/java/de/planmarshall/operator/EnrolHarnessCommand.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/DecomposeCommand.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/AnswerCommand.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/ProjectCommand.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/CleanupCommand.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/StartApi.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java`
+  - `pm-api/src/main/java/de/planmarshall/api/control/PlanSettingsUpdateResult.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/FindCommand.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/EpicCommand.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/overview/EndedWorkLevel.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectWorkLevel.java`
+  - `pm-operator/src/main/java/de/planmarshall/operator/epicview/EpicViewLevel.java`
+  - `pm-api/src/main/resources/messages/overview.en.properties`, `overview.de.properties`
+  - `pm-api/src/test/java/de/planmarshall/api/message/OverviewCatalogueTest.java`
+  - `pm-operator/src/test/java/de/planmarshall/operator/FindCommandTest.java`, `ControlDialoguesTest.java`, `ControlCommandTest.java`
+  - `pm-operator/src/test/java/de/planmarshall/operator/epicview/EpicViewFormattingTest.java`, `epicview/EpicViewLevelTest.java`
+  - HYPOTHESIS `ConfigCleanupCommand.java`, `RolesCommand.java`
+  - HYPOTHESIS the tests of `EnrolHarnessCommand`, `DecomposeCommand`, `AnswerCommand`, `ProjectCommand`, `CleanupCommand`, `StartApi`
+
+  These stay, because deliverables 1, 2 or 5 still change them: `PlanCommand.java`, `doc/Traceability.adoc` (the parked branch's four Traceability lines; deliverable 1's search), and `operator.{en,de}.properties`.
+- **Dropped at Grounding** entries that move to PLAN-228: PLAN-174 L3-1 and PLAN-184 L3-1. **Standing Constraints**, "Not taken here": the PLAN-174 L1-2/L2-2/L2-6/L3-4/L3-6/L3-8 and PLAN-138 L3-1 to L3-11 lines move to PLAN-228. PLAN-42 L3-13/L3-14 stays here.
+- **Overlaps** (all below the five-code-file bar):
+  - PLAN-219 (`PlanCommand.java`), unchanged;
+  - PLAN-140 now shares `operator.en.properties` only (`WorkActionsClient.java` left with deliverable 3);
+  - PLAN-216 no longer overlaps (`overview.{en,de}.properties` left with deliverable 4);
+  - new: PLAN-228, which runs after this plan and shares `PlanCommand.java`, `doc/Traceability.adoc` and `operator.{en,de}.properties`.
+
+  Whichever merges second merges `main`.
+- **Unblocks** adds PLAN-228.
+- **The size:** now about 35 files (the parked branch's 22, plus deliverable 2's tests and design lines, plus deliverable 5's console, verbs, tests and the `PLAN-224.txt` capture set). The 100-file stop rule is unchanged.
+- **Dependencies** otherwise unchanged (PLAN-220 holds every plan of the epic).
+
 ## Hand-Off Command
 
 Lane: `runbook` (run with opencode).
