@@ -6,7 +6,7 @@ workstream: WS-03
 > Staged plan spec, one shippable unit of work, for the `runbook` lane. It was staged on 2026-11-30 on the operator's handle-open decision of 2026-11-29 (D-2, the UI audit routing, the operator: "1": "stage N7, N9, N11, N8"). Its source is the UI audit `ui-audit-2026-11-29-001` and the Open Defect "PLAN-62's layer-3 minors outside PLAN-190" (decided the same day: owner N7).
 > - The audit's findings: UA-024 (MAJOR), UA-077, UA-086 (downgraded to MINOR at verification), UA-092, UA-095, and the `UpLink` parts of UA-040 and UA-070.
 > - It also takes the task-row and narrative parts of UA-039 and UA-028, which `landings/PLAN-190.md` § Residue moves to N7.
-> - **Deliverable 1 carries PLAN-190 L3-1 (MAJOR), L3-2 and L3-3.** `landings/PLAN-190.md` proposes them as this plan's first item, and that waits for the operator's word (resume anchor 2026-11-30). If the operator routes them elsewhere, deliverable 1 is cut before the emit.
+> - **Deliverable 1 carries PLAN-190 L3-1 (MAJOR), L3-2 and L3-3.** `landings/PLAN-190.md` proposed them as this plan's first item; the operator confirmed it on 2026-11-30 (question 2).
 > - Grounded at `origin/main` `0dad9a66`, after PLAN-190 (#641 `4011ed23`). Line numbers are at `0dad9a66`.
 > This spec is SELF-SUFFICIENT.
 
@@ -169,7 +169,7 @@ The plan's tree and the plan page still carry the audit's tree findings, PLAN-62
 - the full `./mvnw verify`;
 - `./mvnw verify -Ppre-commit`, with every rewrite reviewed and committed.
 - Run that command yourself, as written. The build server's `quality-gate` canonical runs plain `./mvnw verify` without `-Ppre-commit` (Open Defect PLAN-198 L3-1), so a green `quality-gate` job is not this gate; name the job or log of the `-Ppre-commit` run in the landing report.
-- If the local full-tree gate fails only on `src/routes/dev/components/+page.test.ts` timing out under host load (a known Open Defect, not this plan's), record it with the log and ask the operator. Never take that as green.
+- If a build fails only on `WorkChatDialogueTest.noticeWithoutCursorControl` (`pm-operator`; red on `main`'s CI since `788039b6`, the Open Defect "`main` CI red at `WorkChatDialogueTest.noticeWithoutCursorControl`", not this plan's), record it with the log and ask the operator. Never take that as green, and never change that test. (The `/dev/components` timeout clause is retired: #644 scoped those queries, `788039b6`; the operator, 2026-11-30.)
 - **Ports of this plan:** mock web port `22080`, app port `22081` (`AGENTS.md` § Ports). An assigned port in use is a blocker. Never stop or reuse a process this worktree did not start.
 - **Browser check** of the rendered output with the Playwright MCP server of `opencode.json`, following `AGENTS.md` § Browser checks:
 1. Start the mock (`./pm-mock-runtime/start.sh --scenario <scenario> --web-port 22080`), then the app (`PM_MOCK_WEB_PORT=22080 ./pm-web-app/start.sh -p 22081`).
@@ -249,7 +249,7 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 
 ## Dependencies and Sequencing
 
-- **Depends on:** PLAN-190 (merged, #641 `4011ed23`). Deliverable 1 depends on the operator's word that PLAN-190 L3-1..3 belong here (resume anchor 2026-11-30).
+- **Depends on:** PLAN-190 (merged, #641 `4011ed23`). Deliverable 1 carries PLAN-190 L3-1..3 on the operator's word of 2026-11-30.
 - **Overlaps** (code files shared; none reaches 5, so none blocks):
 - PLAN-179 (running, #644): 2, `PlanView.svelte` and `PlanView.test.ts`. #644 is not rebased onto `4011ed23`, so expect a conflict in `PlanView.svelte`.
 - PLAN-205 (launched): 2, `PlanView.svelte` (one focus rule) and `outputSafety.ts` (its D0 F5 header). Whichever lands second keeps both the header text and the new rule.
@@ -273,6 +273,12 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 - Close steps back only after the view's own push (`PlanView.svelte:693-702`).
 - The flag resets whenever no object is open (`:660-668`).
 - Every task push clears `openObject`, so Close never steps back over a task entry (`landings/PLAN-190.md`, INFO).
+
+## Amendment 2026-11-30 (the operator's answers to the open questions)
+
+On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
+- **Deliverable 1 is confirmed** (question 2): PLAN-190 L3-1 (MAJOR), L3-2 and L3-3 belong here. The conditions in the header and in Dependencies ("waits for the operator's word") are met.
+- **Re-read against `788039b6`:** #644 changed `PlanView.svelte` (the Intent tab, `:2237-2268`) and `PlanView.test.ts` after this spec was grounded. Re-read every `PlanView` line number before deliverable 1.
 
 ## Hand-Off Command
 
