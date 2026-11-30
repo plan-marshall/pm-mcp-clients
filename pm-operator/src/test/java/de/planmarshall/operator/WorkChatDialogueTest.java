@@ -2380,9 +2380,9 @@ class WorkChatDialogueTest {
 
         /**
          * A notice the stream carries is printed at once with cursor control, and at the next prompt
-         * without it. Without cursor control the test posts one turn and lets its reply complete
-         * after the notice on the same stream: the stream is ordered, so the reply proves the notice
-         * was routed, and the prompt that follows prints it.
+         * without it. Without cursor control the notice is sent only after the turn is posted, so it
+         * is routed while the reply is followed and queued for the prompt that follows: the reply
+         * proves it was routed, and that prompt prints it.
          */
         private Result runIdleNotice(int lines, boolean changes, boolean cursorControl) throws Exception {
             var eventsSent = new CountDownLatch(1);
@@ -2391,17 +2391,19 @@ class WorkChatDialogueTest {
                 var path = request.target();
                 if (path.endsWith("/events")) {
                     try (var stream = response.events(200)) {
+                        if (!cursorControl) {
+                            try {
+                                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
+                            } catch (InterruptedException _) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
                         stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                             noticePayload(lines)));
                         eventsSent.countDown();
                         if (!cursorControl) {
-                            try {
-                                assertTrue(turnPosted.await(5, TimeUnit.SECONDS));
-                                stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
-                                                    replyPayload()));
-                            } catch (InterruptedException _) {
-                                Thread.currentThread().interrupt();
-                            }
+                            stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                                replyPayload()));
                         }
                         pump();
                     }
@@ -2409,10 +2411,12 @@ class WorkChatDialogueTest {
                     response.json(202, "{\"turn_id\":\"T-1\"}");
                     turnPosted.countDown();
                 } else if (path.endsWith("/chat")) {
-                    try {
-                        eventsSent.await(5, TimeUnit.SECONDS);
-                    } catch (InterruptedException _) {
-                        Thread.currentThread().interrupt();
+                    if (cursorControl) {
+                        try {
+                            eventsSent.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException _) {
+                            Thread.currentThread().interrupt();
+                        }
                     }
                     response.json(200, emptyChat());
                 } else {
