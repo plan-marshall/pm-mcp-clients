@@ -326,3 +326,21 @@ The first run was checkpointed by the operator after deliverables 0, 6, 4 and 5 
 - **D1, D2, D3 not started.** D1 and D2 touch lines D0 edited (`01-commands.adoc:118-122`, the `:159` statement that `help` is console-only); `PmOperatorTest` and `ExitCodesTest.registryCoversEveryRegisteredVerb` change when `help` is added. Order stays: D1 and D2 first, D3 last.
 - Carried by the same run, minor, no Done-when of their own unless the operator says so: `ConfigCommand --no-input` prints two stdout lines and `work-actions.adoc:187` names one (pin it and say so); no test for the `sub_workflow` kind or `titleNamesItsKind`, whose `startsWith("Phase")` lost its trailing space ("Phasenplan"); `reports open` 404-with-body and `reports read` non-empty `rawCode` untested; the printed path of the one-shot is padded and sanitised (a path with two spaces or control characters does not round-trip into `--file`: say so in the design text or print it unpadded).
 - Landing gates for the final pull request, none run so far: the Sonar open-issue count, `-Pintegration-tests`, `-pl pm-api verify`.
+
+## Superseded 2026-11-30
+
+Superseded by **PLAN-224** `cli-verb-modes-42a` (WS-05), on the operator's decision Q-24 (epic.md, Decisions 2026-11-29 "HANDLE-OPEN OVER EVERY OPEN ITEM": "PLAN-42: the design wins; split into 42a (the parked branch plus the D0 folds of D-9, D-47, D-54, D-58, D-60, D-72, D-76, D-85's trace); D1/D2 cut to the design; D3 → PLAN-48"). Do not run this spec: the Hand-Off Command above is void, and the row is `superseded`.
+
+- **D0 (a)-(e), D4, D5 (a), D6.** These are on the parked branch `feature/42-cli-verb-modes-and-help` (`90757a51`). They go to PLAN-224 deliverable 1, which merges the branch into PLAN-224's own branch and resolves the two conflicts with `main` (`PlanCommand.java`, `shared/plan-view.adoc`). The branch and its worktree are never pushed to or edited again; the orchestrator removes them after PLAN-224 lands.
+- **The checkpoint-1 residue** goes to PLAN-224 deliverable 2: D0 (f), the key-path test, `--components`/`--watch`, the `ExitCodesTest` rows, L3-5 to L3-12, and the D4 test-count baseline.
+- **The minors routed to "PLAN-42a D0" on 2026-11-29** go to PLAN-224 deliverables 3 and 4:
+  - PLAN-174 (D-9), PLAN-184 L3-2..4 (D-76), PLAN-189 L3-3 (D-72);
+  - PLAN-191 L3-3/L3-4, PLAN-201 L3-2/L3-9 and the other `overview.kind.*` readers;
+  - the PM-WF-24 trace (D-85).
+- **D1 (verb modes): cut.** The design says `epic <epic_id>` prints and `--print` belongs to `plan` and `find` only (`01-commands.adoc:119-123,131-133,160`; `19-actions.adoc:221`), and the code conforms. Nothing is carried.
+- **D2 (help): cut to the design**, as PLAN-224 deliverable 5:
+  - kept: `help <verb>` in the console, the help body, the designer line, one console-only set, and the PLAN-127 `epic next` row;
+  - dropped as outside the design: a shell `help` verb, `?` at the prompt, `--help` on every subcommand.
+- **D3 (the verb-mode table): moved to PLAN-48.**
+- **D5 (b), (c):** closed by #522/#536/#198 earlier; nothing is carried.
+- CLI-UX-S-05 and CLI-UX-P-04/P-06 are answered by the design as it stands. What they asked beyond it was declined by Q-24.

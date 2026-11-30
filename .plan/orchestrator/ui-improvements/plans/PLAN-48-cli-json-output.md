@@ -95,7 +95,7 @@ Source of this plan (read before scoping):
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-42` (`cli-verb-modes-and-help`)
+- Depends on: PLAN-224 (`cli-verb-modes-42a`, the successor of the superseded PLAN-42; the orchestrator, 2026-11-30). Takes over PLAN-42 D3: one table in `01-commands.adoc` with verb, terminal mode, printed mode and JSON, written against the modes the design states (help console-only, `epic <epic_id>` prints, `--print` on `plan` and `find` only; the operator's Q-24, 2026-11-29).
 - Overlaps with: none known at staging
 - Adjacent to: none
 
