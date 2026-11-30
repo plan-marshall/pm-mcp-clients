@@ -149,6 +149,7 @@ class RelayTest {
             assertEquals("Bearer " + token, request.header("Authorization"));
             assertEquals("initialize", request.header("Mcp-Method"));
             assertNull(request.header("Mcp-Name"));
+            assertNull(request.header("MCP-Protocol-Version"));
             assertEquals(PmVersion.current(), request.header("PM-MCP-Relay-Version"));
             assertEquals("2025-11-25", request.header("PM-MCP-Protocol-Version"));
             assertEquals("{\"name\":\"opencode\",\"version\":\"1.0\"}", request.header("PM-MCP-Client-Info"));
@@ -207,6 +208,7 @@ class RelayTest {
                     + "{\"name\":\"x\"}]}}", out.next(5));
             var request = awaitRequest();
             assertEquals("tools/list", request.header("Mcp-Method"));
+            assertEquals("2025-11-25", request.header("MCP-Protocol-Version"));
             assertEquals("2025-11-25", request.header("PM-MCP-Protocol-Version"));
         }
 
@@ -224,6 +226,7 @@ class RelayTest {
             var request = awaitRequest();
             assertEquals("tools/call", request.header("Mcp-Method"));
             assertEquals("pm_state", request.header("Mcp-Name"));
+            assertEquals("2026-07-28", request.header("MCP-Protocol-Version"));
             assertEquals("2026-07-28", request.header("PM-MCP-Protocol-Version"));
             assertEquals("{\"name\":\"claude-code\"}", request.header("PM-MCP-Client-Info"));
             assertEquals("{\"x\":true}", request.header("PM-MCP-Client-Capabilities"));

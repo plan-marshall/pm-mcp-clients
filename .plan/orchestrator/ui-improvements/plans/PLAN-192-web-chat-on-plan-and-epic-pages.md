@@ -44,8 +44,10 @@ the `ChatPanel` inside `WorkControlPanel`.
 
 ## Standing Constraints
 
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module (`*.svelte.ts`, a store, a rune-based module), load the skill `svelte-core-bestpractices` and apply it as a standard beside `pm-dev-frontend`. It is a global skill without a bundle (`~/.agents/skills/svelte-core-bestpractices`, linked from `~/.claude/skills/`), so it is deliberately NOT on the `Skills:` lines: the lane probes those as `bundle:skill` in its own install and would stop with `named_skill_not_found`. A harness that cannot load it is a blocker reported to the operator, never a silent skip. Where it and this repository disagree, the repository wins (`CLAUDE.md` Web Standards, the design of `doc/design/`, no new dependency). The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`~/.agents/skills/modern-web-guidance`, installed with `npx skills add GoogleChrome/modern-web-guidance -g` at the vetted commit `2b4aa13`; `pm-web-app/doc/developer/modern-web-guidance.adoc`), for the same reason not on the `Skills:` lines. Use only its `search` and `retrieve`, and run every call with the telemetry off: `DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<query>" …`. Never run `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, and never commit a `.mwgrc`. A guide is a pattern for plain HTML: adapt it to Svelte, never paste it, and never let it add a dependency or overrule `CLAUDE.md`, the design of `doc/design/` or the web app's objective checks. Name the guides applied in the landing report (id and one line each). A harness that cannot load the skill or run its search is a blocker reported to the operator, never a silent skip.
 - Build and test through Maven only: `./mvnw -pl pm-web-app verify`, `PM_MOCK_WEB_PORT=21920 PM_WEB_PORT=21921 ./mvnw -pl pm-web-e2e verify -Pe2e -am`,
-  the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21920`, app `21921` (`AGENTS.md` § Ports).
+  the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head, run yourself as written (the build server's `quality-gate` canonical runs plain verify, Open Defect PLAN-198 L3-1). Ports: mock web `21920`, app `21921` (`AGENTS.md` § Ports).
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only (no Mockito, PowerMock or Hamcrest), input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. Pre-1.0: no shim.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
 - The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`, never from memory. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer. If CodeRabbit refuses on quota, wait out the window and trigger once more; ask the operator only if it still refuses.
@@ -137,6 +139,37 @@ On the operator's word of 2026-11-28: "3: Add the side-column and unpark", "4: f
 - After PLAN-136 and PLAN-200 (both running; they share `WorkControlPanel` and `PlanView` with this plan). Re-check the overlap at emit.
 - PLAN-137 (parked) docks the decision's chat in `TriagePage` and rebases onto D3.
 - ADR 002 applies: no test reads a `.adoc` file. Any new key goes into the pack, and a design text section only links it.
+
+## Amendment 2026-11-29 (UI audit folds, on the operator's word "do all 4")
+
+From the UI audit `ui-audit-2026-11-29-001` (routing in epic.md, Decisions 2026-11-29 "UI AUDIT FILED"). Grounded by the orchestrator at `2951b25a`. **This section binds over the body where they differ.** It adds no deliverable: each item joins the deliverable named, with its own Done-when.
+
+- **D0 + `SideColumn` on the phone (UA-011, UA-087).** When the side column takes the screen below `768px` (`SideColumn.svelte:69-79`):
+  - the rest of the frame is `inert`, so it leaves the tab and screen-reader order;
+  - `z-index: 60` becomes a `--layer-*` token (components.adoc#layers);
+  - `inline-size: 100vw; block-size: 100vh` goes, because `inset: 0` fills the screen alone. This keeps the compose field above the phone's browser toolbar.
+  - Done when: `ObjectPage.test.ts` or a `SideColumn` test asserts `inert` on the frame while the side column takes the space, and no `inert` once it is hidden. It fails on a revert (evidence order: `test-first`).
+- **D4 + the Names popover closes on light dismiss (UA-008; the operator's DQ-02 decision).** The Names popover of `GapStrip.svelte:57-64,77-84` closes on a click outside it and when focus leaves it, as the menus do (components.adoc:190). It stays scripted, not `popover` (DQ-01: the target is _Baseline widely available_).
+  - Done when: `GapStrip.test.ts` asserts the close on an outside pointer-down and on focus leaving, with the focus on the Names button where a keyboard closed it. It fails on a revert (evidence order: `test-first`).
+- **D1 + IME-safe send in `ChatPanel` (UA-018, MAJOR).** `ChatPanel.svelte:170-172` sends on `Enter` during an IME composition. Guard `event.isComposing` (and `keyCode 229`) as `Compose.svelte` does, for as long as `ChatPanel` still hosts a chat (PLAN-193 removes it later).
+  - Done when: `ChatPanel.test.ts` asserts that `Enter` with `isComposing` sends nothing, and that a plain `Enter` sends once. It fails on a revert (evidence order: `test-first`).
+- **Expected Surface additions:**
+  - OBSERVED: `pm-web-app/src/lib/components/ChatPanel.svelte` — present at `2951b25a` (`:170-172`)
+  - OBSERVED: `pm-web-app/src/lib/components/ChatPanel.test.ts` — the existing test, or created by this plan
+  - `SideColumn.svelte` and `GapStrip.svelte` are already in the surface.
+- **Overlap:** the code files shared with the running PLAN-190 stay at 4. ChatPanel is shared with no running plan.
+
+## Amendment 2026-11-29 (handle-open, on the operator's decisions)
+
+Written before the emit, against `origin/main` `5b56c508`. Re-read each line it cites at the plan's start (verify-first): an item already fixed on `main` is dropped and named in the landing report, never re-done.
+
+- **D0 (new, before deliverable 1): PLAN-135 L3-6 and L3-7** (`landings/PLAN-135.md`):
+  - L3-6: the `openNew` race (a second open while the first is in flight).
+  - L3-7: `Chat` does not follow a subject change: hosting it on the plan and epic pages makes this real (keyed by subject, `{#key}` or an explicit reset).
+  - Done when: one test each fails on a revert (evidence order: `test-first`).
+  - Persona: plan-marshall:persona-implementer
+  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+- PLAN-136's L3-1 is no longer this plan's: it is PLAN-202 deliverable 3 (handle-open 2026-11-29). L3-4 and L3-8 stay with this plan as named in the 2026-11-29 routing.
 
 ## Hand-Off Command
 

@@ -33,6 +33,7 @@ const EXPECTED: Readonly<Record<Kind, KindExpectation>> = {
   project: { icon: 'kind.project', en: 'project', de: 'Projekt', tone: 'kind-mark__icon--project' },
   epic: { icon: 'kind.epic', en: 'epic', de: 'Epic', tone: 'kind-mark__icon--epic' },
   plan: { icon: 'kind.plan', en: 'plan', de: 'Plan', tone: 'kind-mark__icon--plan' },
+  task: { icon: 'kind.task', en: 'task', de: 'Aufgabe', tone: 'kind-mark__icon--neutral' },
   side_job: {
     icon: 'kind.side-job',
     en: 'side job',

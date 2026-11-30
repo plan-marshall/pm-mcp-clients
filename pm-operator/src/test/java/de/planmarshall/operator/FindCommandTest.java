@@ -25,6 +25,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +41,7 @@ import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.FindKind;
 import de.planmarshall.api.overview.FindMatch;
+import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
@@ -66,6 +68,9 @@ class FindCommandTest {
     private static final String ENDED_TITLE = "fix-relay-v1";
 
     private static final String AREA = "operator";
+
+    /** The prompt the console's {@code /} field draws, with the suffix the prompt carries. */
+    private static final String FIELD_PROMPT = "A part of an id or a title, or a pull request number  \u203a ";
 
     @TempDir
     Path tempDir;
@@ -549,6 +554,61 @@ class FindCommandTest {
     @DisplayName("the catalogue")
     class Catalogue {
 
+        private static final String KIND_PREFIX = "common.kind.";
+
+        private static final String SHARED_AREA = "overview";
+
+        private static final String GERMAN_DECISION = "Entscheidung";
+
+        private static final String GERMAN_REPORT = "Bericht";
+
+        @Test
+        @DisplayName("names the kind of every match from the catalogue, never from the wire value")
+        void namesEveryKindInBothLanguages() throws Exception {
+            for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
+                var rendered = renderedPageOfEveryKind(locale);
+                for (var kind : FindKind.values()) {
+                    var key = KIND_PREFIX + kind.value();
+                    var word = MessageCatalogue.format(locale, key, Map.of());
+
+                    assertAll(
+                                        () -> assertTrue(MessageCatalogue.hasKey(locale, key),
+                                                            locale + " carries no word for " + kind.value()),
+                                        () -> assertFalse(word.isBlank(), locale + " renders no word for " + key),
+                                        () -> assertTrue(rendered.contains(word),
+                                                            locale + " prints no " + word + " in:\n" + rendered)
+                    );
+                }
+                if (!"en".equals(locale)) {
+                    // The expected words are the catalogue's own, not the wire value the row used to print.
+                    assertAll(
+                                        () -> assertTrue(rendered.contains(GERMAN_DECISION), rendered),
+                                        () -> assertTrue(rendered.contains(GERMAN_REPORT), rendered)
+                    );
+                }
+            }
+        }
+
+        private String renderedPageOfEveryKind(String locale) throws IOException {
+            var out = new StringWriter();
+            new FindCommand(context(Map.of(), false, ""))
+                                .executeFind(senderOf(pageOfEveryKind()), new PrintWriter(out), locale, "relay");
+            return out.toString();
+        }
+
+        private static String pageOfEveryKind() {
+            var matches = new ArrayList<FindMatch>();
+            for (var kind : FindKind.values()) {
+                matches.add(new FindMatch(kind, "id-" + kind.value(), Generators.nonBlankStrings().next(), null,
+                                    null, null, false, null));
+            }
+            return new FindPage(1, 1, false, false, "relay", matches).toJson();
+        }
+
+        private static FindCommand.RuntimeSender senderOf(String page) {
+            return request -> new HttpResponse(200, "application/json", page.getBytes(StandardCharsets.UTF_8));
+        }
+
         @Test
         @DisplayName("carries every find text of the command in both languages")
         void carriesEveryKeyInBothLanguages() {
@@ -577,6 +637,7 @@ class FindCommandTest {
             arguments.put("text", "relay");
             arguments.put("count", 2);
             arguments.put("command", "plan fix-relay");
+            arguments.put("outcome", "merged");
             return arguments;
         }
 
@@ -586,6 +647,16 @@ class FindCommandTest {
                 if (key.startsWith("operator.find.")) {
                     keys.add(key);
                 }
+            }
+            // The rows the command reuses from the shared area, and one word per kind it prints: the
+            // expected kind keys are derived from the declaration they mirror, never copied.
+            for (var key : MessageCatalogue.getMessages(locale, SHARED_AREA).keySet()) {
+                if (key.startsWith("overview.find.") || "overview.ended.outcome".equals(key)) {
+                    keys.add(key);
+                }
+            }
+            for (var kind : FindKind.values()) {
+                keys.add(KIND_PREFIX + kind.value());
             }
             return keys;
         }
@@ -675,7 +746,7 @@ class FindCommandTest {
 
                 assertAll(
                                     () -> assertTrue(output.contains("99 is not offered here"), output),
-                                    () -> assertTrue(output.contains("Fix Relay Transport"), output)
+                                    () -> assertTrue(output.contains("status --project pm-mcp-clients"), output)
                 );
             }
         }
@@ -728,6 +799,21 @@ class FindCommandTest {
                 var output = console(Map.of(MachinePaths.ENV_BASE, runtime.base().toString()), "/\n\u001b");
 
                 assertFalse(output.contains("Fix Relay Transport"), output);
+            }
+        }
+
+        @Test
+        @DisplayName("Esc ends the field's own line and draws no second newline")
+        void escDrawsNoSecondNewline() throws Exception {
+            try (var runtime = runningWork()) {
+                var output = console(Map.of(MachinePaths.ENV_BASE, runtime.base().toString()), "/\n\u001b");
+
+                assertAll(
+                                    // The positive control: the field was drawn, so the claim below is
+                                    // about a prompt that exists and not about a text the run never wrote.
+                                    () -> assertTrue(output.contains(FIELD_PROMPT), output),
+                                    () -> assertFalse(output.contains(FIELD_PROMPT + "\n\n"), output)
+                );
             }
         }
 

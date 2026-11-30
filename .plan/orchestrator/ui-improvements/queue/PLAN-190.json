@@ -2,10 +2,10 @@
   "id": "PLAN-190",
   "slug": "web-plan-task-level",
   "workstream": "WS-03",
-  "status": "staged",
+  "status": "shipped",
   "lane": "runbook",
-  "plan_marshall_plan_id": "",
-  "pr": "",
-  "landing": "",
+  "plan_marshall_plan_id": "rb-190-web-plan-task-level",
+  "pr": "641",
+  "landing": "landings/PLAN-190.md",
   "seq": 190
 }

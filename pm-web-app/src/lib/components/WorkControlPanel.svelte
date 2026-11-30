@@ -50,6 +50,8 @@
     /** An epic's review is opened by its view, which owns the review screen. */
     onReview?: (register: 'findings' | 'watches') => void;
     onDecompose?: () => void;
+    /** Whether the panel stands in a list column's compact head: its main act alone, and no hold resolution (that stays on the plan's own page). */
+    compact?: boolean;
   }
 
   let {
@@ -67,6 +69,7 @@
     onChanged = () => {},
     onReview = () => {},
     onDecompose = () => {},
+    compact = false,
   }: Props = $props();
 
   let actions = $state<WorkActions | null>(null);
@@ -861,11 +864,11 @@
 >
   {#if ended}
     <div data-testid="control-actions">
-      <ActionBar acts={barActs} {busy} onAct={chooseAct} />
+      <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
     </div>
   {:else if actions}
     <div data-testid="control-actions">
-      <ActionBar acts={barActs} {busy} onAct={chooseAct} />
+      <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
     </div>
   {:else}
     <p class="control-actions__empty" data-testid="control-actions-empty">…</p>
@@ -877,7 +880,7 @@
   {#if failure}
     <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
   {/if}
-  {#if subjectKind === 'plan' && holds.length > 0}
+  {#if subjectKind === 'plan' && holds.length > 0 && !compact}
     <Button variant="secondary" data-testid="open-hold" on:click={openHold}>
       {$t('control.hold.resolve_title')}
     </Button>
@@ -1153,7 +1156,7 @@
 
 <HoldResolutionModal
   hold={holds[0] ?? null}
-  open={holdOpen}
+  open={holdOpen && !compact}
   {busy}
   project={projectId}
   outcome={holdOutcome}

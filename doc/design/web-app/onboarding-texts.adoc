@@ -118,6 +118,10 @@ The keys of the speech role in the roles step (xref:onboarding-steps-4-7.adoc#sp
 |{model} found
 |{model} gefunden
 
+|`onboard.roles.speech.limit`
+|recordings up to {length}
+|Aufnahmen bis {length}
+
 |`onboard.roles.speech.model_missing`
 |No local speech model found. Install one and look again.
 |Kein lokales Sprachmodell gefunden. Installiere eines und such erneut.

@@ -75,8 +75,8 @@ function buildTaskChain(facts: ChainFacts, translate: Translator): ChainSegment[
   }
 
   segments.push({
-    kind: 'plan',
-    title: facts.taskTitle || facts.taskId || translate('state.node_kind.tasks') || 'Task',
+    kind: 'task',
+    title: facts.taskTitle || facts.taskId || translate('common.kind.task'),
     id: true,
   });
 
