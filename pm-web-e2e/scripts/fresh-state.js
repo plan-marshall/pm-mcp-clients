@@ -10,6 +10,10 @@ import path from 'node:path';
  * the stamp, or when a class is newer than the stamp (an IDE compile). The two copies must agree
  * on what "fresh" means, so the same inputs, the same stamp files and the same build command
  * decide both. `start.sh` names this module as the other copy of the rule.
+ *
+ * `appDependencyMismatches` compares the hidden lockfile `npm ci` writes with the committed
+ * `package-lock.json`. `npm ls` checks `package.json` ranges instead, so a tree holding other
+ * versions inside those ranges passes; this comparison needs no child process and no `npm`.
  */
 
 /** The directories whose files are mock sources (scenarios and catalogues included). */
@@ -111,15 +115,56 @@ export function mockBuildNeeded(rootDir) {
  * @returns the entries whose installed version differs from the lock, one line each
  */
 export function appDependencyMismatches(appDir) {
-  // TEMPORARY stub for the test-first run of PLAN-222/D2: the check is replaced by `return []`.
-  return [];
+  const hiddenLock = path.resolve(appDir, 'node_modules/.package-lock.json');
+  if (!fs.existsSync(hiddenLock)) {
+    return ['node_modules/.package-lock.json: absent'];
+  }
+  const locked = JSON.parse(fs.readFileSync(path.resolve(appDir, 'package-lock.json'), 'utf8'));
+  const installed = JSON.parse(fs.readFileSync(hiddenLock, 'utf8'));
+  const lockedPackages = locked.packages ?? {};
+  const installedPackages = installed.packages ?? {};
+
+  const mismatches = [];
+  for (const [key, entry] of Object.entries(lockedPackages)) {
+    if (key === '') {
+      continue;
+    }
+    const present = installedPackages[key];
+    if (present === undefined) {
+      // A binary for another platform is installed only on its own platform.
+      if (entry.optional === true) {
+        continue;
+      }
+      mismatches.push(`${key}: absent`);
+      continue;
+    }
+    if (present.version !== entry.version) {
+      mismatches.push(`${key}: ${present.version} ≠ ${entry.version}`);
+    }
+  }
+  for (const key of Object.keys(installedPackages)) {
+    if (key !== '' && lockedPackages[key] === undefined) {
+      mismatches.push(`${key}: not in the lock`);
+    }
+  }
+  return mismatches;
 }
+
+/** How many differing entries the message names before it summarises the rest. */
+const NAMED_MISMATCHES = 5;
 
 /**
  * @param mismatches the entries `appDependencyMismatches` returned
  * @returns the message the setup throws, naming the remedy
  */
 export function appDependencyMismatchMessage(mismatches) {
-  // TEMPORARY stub for the test-first run of PLAN-222/D2.
-  return `${mismatches.length} difference(s)`;
+  const named = mismatches.slice(0, NAMED_MISMATCHES);
+  const rest = mismatches.length - named.length;
+  return [
+    `pm-web-app/node_modules does not match pm-web-app/package-lock.json: ${mismatches.length} difference(s).`,
+    ...named.map((line) => `  - ${line}`),
+    ...(rest > 0 ? [`  … and ${rest} more`] : []),
+    '',
+    'Run `npm ci` in pm-web-app to install the locked tree. The e2e setup never installs.',
+  ].join('\n');
 }
