@@ -23,12 +23,13 @@
 export function stripControlSequences(input?: string | null): string {
   if (!input) return '';
   return input
-    .replace(
-      // OSC and DCS as one unit, in their ESC-introduced and 8-bit forms, before the single-byte
-      // rule takes their introducer and leaves the payload as text.
-      /\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)|\x1BP[^\x1B\x9C]*(?:\x1B\\|\x9C)|\x9D[^\x07\x1B\x9C]*(?:\x07|\x1B\\|\x9C)|\x90[^\x07\x1B\x9C]*(?:\x1B\\|\x9C|\x07)/g,
-      '',
-    )
+    // OSC and DCS as one unit, in their ESC-introduced and 8-bit forms, each rule simple enough to
+    // read on its own, and all of them before the single-byte rule takes an introducer and leaves
+    // its payload as text.
+    .replace(/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)/g, '')
+    .replace(/\x9D[^\x07\x1B\x9C]*(?:\x07|\x1B\\|\x9C)/g, '')
+    .replace(/\x1BP[^\x1B\x9C]*(?:\x1B\\|\x9C)/g, '')
+    .replace(/\x90[^\x07\x1B\x9C]*(?:\x1B\\|\x9C|\x07)/g, '')
     .replace(/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g, '')
     .replace(
       // C0 and DEL, C1, U+2028 and U+2029, the bidi marks, embeddings, overrides and isolates
