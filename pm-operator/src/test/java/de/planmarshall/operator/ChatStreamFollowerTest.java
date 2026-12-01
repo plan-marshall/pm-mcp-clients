@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
+import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.actions.WorkActionsClient;
@@ -183,8 +184,22 @@ class ChatStreamFollowerTest {
 
     private ChatStreamFollower open() {
         return ChatStreamFollower.open(client, "plan", SUBJECT, "en_US.UTF-8", ignored -> {
-        }, ignored -> {
-        }, false);
+        }, noopListener(), false);
+    }
+
+    private static ChatStreamFollower.Listener noopListener() {
+        return new ChatStreamFollower.Listener() {
+
+            @Override
+            public void notice(ChatStreamFollower.NoticeTurn notice) {
+                // this follower test reads the queue, not the printed notices
+            }
+
+            @Override
+            public void ended(ChatEndedEvent ended) {
+                // this follower test reads the queue, not the printed end
+            }
+        };
     }
 
     private static void awaitStreamEnd(ChatStreamFollower follower) {

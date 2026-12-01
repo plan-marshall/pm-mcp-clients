@@ -46,6 +46,7 @@ import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
 import org.jline.reader.LineReader;
 
+import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.chat.ChatSubjectKind;
@@ -93,6 +94,21 @@ class WorkChatDialogueTest {
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
     private OperatorContext context;
+
+    private static ChatStreamFollower.Listener noopListener() {
+        return new ChatStreamFollower.Listener() {
+
+            @Override
+            public void notice(ChatStreamFollower.NoticeTurn notice) {
+                // a follower opened without a dialogue prints nothing
+            }
+
+            @Override
+            public void ended(ChatEndedEvent ended) {
+                // a follower opened without a dialogue prints nothing
+            }
+        };
+    }
 
     @BeforeEach
     void setUp() throws IOException {
@@ -2749,8 +2765,7 @@ class WorkChatDialogueTest {
             try (var term = VirtualScreenTerminal.create(160, 40);
                  var follower = ChatStreamFollower.open(client, "plan", SUBJECT, "en_US.UTF-8",
                                      ignoredContext -> {
-                                     }, ignoredLines -> {
-                                     }, false)) {
+                                     }, noopListener(), false)) {
                 var prompt = new StartPrompt(fixedContext(term), new PrintWriter(new StringWriter()),
                                     "en_US.UTF-8", false);
                 var runner = Thread.ofPlatform().start(() -> outcomeRef.set(follower.followReply(

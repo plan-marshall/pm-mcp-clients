@@ -171,7 +171,20 @@ final class WorkChatDialogue {
     private @Nullable String lastKnowsItems;
     private @Nullable ChatLoopState activeLoop;
     private final Map<String, ChatStreamFollower.NoticeTurn> earlyNotices = new LinkedHashMap<>();
+    private volatile boolean endedWhileIdle;
     private boolean statusAbove;
+    private final ChatStreamFollower.Listener streamListener = new ChatStreamFollower.Listener() {
+
+        @Override
+        public void notice(ChatStreamFollower.NoticeTurn notice) {
+            onNotice(notice);
+        }
+
+        @Override
+        public void ended(ChatEndedEvent ended) {
+            onEndedWhileIdle(ended);
+        }
+    };
 
     private WorkChatDialogue(OperatorContext context, PrintWriter out, String kind, String subjectId,
                         boolean ended, boolean noInput) {
@@ -300,9 +313,7 @@ final class WorkChatDialogue {
             throw new StartPrompt.MissingInputException(STATE_ID, "turn", subjectId);
         }
         try (var follower = ChatStreamFollower.open(client, kind, subjectId, prompt.locale(),
-                                 this::reprintKnows,
-                                 cursorControl() ? this::onNotice : lines -> {
-                                 }, cursorControl())) {
+                                 this::reprintKnows, streamListener, cursorControl())) {
             var chat = client.openChat(kind, subjectId);
             var loop = new ChatLoopState(chat.id(), ended || chat.scope() == ChatScopeKind.ARCHIVE);
             synchronized (this) {
@@ -355,6 +366,9 @@ final class WorkChatDialogue {
             return proposalOutcome;
         }
         var message = askMessageOrNew(loop);
+        if (endedWhileIdle) {
+            return null;
+        }
         if (message == null) {
             var reset = confirmAndStartNew(null);
             return reset != null ? reset : chat;
@@ -377,7 +391,7 @@ final class WorkChatDialogue {
         }
         var endedEvent = submission.ended();
         if (endedEvent != null) {
-            showEndedCause(endedEvent);
+            showEndedCause(endedEvent, false);
             return null;
         }
         loop.saidNoProposal = reportNoProposalOnce(updated, loop.saidNoProposal);
@@ -644,7 +658,7 @@ final class WorkChatDialogue {
         }
         var endedEvent = pending.ended();
         if (endedEvent != null && chat.id().equals(endedEvent.chatId())) {
-            showEndedCause(endedEvent);
+            showEndedCause(endedEvent, false);
             return true;
         }
         return false;
@@ -677,8 +691,7 @@ final class WorkChatDialogue {
     /**
      * A notice that arrives while no reply is followed is printed above the prompt at once.
      */
-    private void onNotice(ChatStreamFollower.NoticeTurn notice) {
-        synchronized (this) {
+    private void onNotice(ChatStreamFollower.NoticeTurn notice) {        synchronized (this) {
             var loop = activeLoop;
             if (loop == null) {
                 earlyNotices.put(notice.turnId(), notice);
@@ -688,6 +701,21 @@ final class WorkChatDialogue {
                 return;
             }
             showNoticeNow(notice, loop);
+        }
+    }
+
+    /**
+     * A chat that ends while the operator sits at the prompt says so at once, above that prompt:
+     * waiting for the next line would let the operator write into a chat that is over.
+     */
+    private void onEndedWhileIdle(ChatEndedEvent ended) {
+        synchronized (this) {
+            var loop = activeLoop;
+            if (endedWhileIdle || loop == null || !loop.chatId.equals(ended.chatId())) {
+                return;
+            }
+            endedWhileIdle = true;
+            showEndedCause(ended, true);
         }
     }
 
@@ -801,23 +829,33 @@ final class WorkChatDialogue {
 
     /**
      * Prints why the chat ended, in the words of its cause, before the dialogue returns to the
-     * prompt.
+     * prompt. A chat that ends while the operator sits at an idle prompt says it above that prompt.
      */
-    private void showEndedCause(ChatEndedEvent ended) {
+    private void showEndedCause(ChatEndedEvent ended, boolean above) {
         var cleanSubject = OutputSafety.stripControlSequences(subjectId);
         switch (ended.endedBy()) {
-            case OPERATOR -> prompt.line(ended.device() != null || ended.channel() != null
-                                                    ? "control.chat.ended_elsewhere" : "control.chat.ended",
+            case OPERATOR -> printEnded(ended.device() != null || ended.channel() != null
+                                                ? "control.chat.ended_elsewhere" : "control.chat.ended",
                                 Map.of(KEY_SUBJECT, cleanSubject,
                                                     "channel", OutputSafety.stripControlSequences(
                                                                         Objects.requireNonNullElse(ended.channel(), "")),
                                                     "device", OutputSafety.stripControlSequences(
-                                                                        Objects.requireNonNullElse(ended.device(), ""))));
-            case PROPOSAL_CARRIED -> prompt.line("control.chat.carried", Map.of(KEY_SUBJECT, cleanSubject));
-            case ANSWERED_ELSEWHERE -> prompt.line("decision.chat.answered", Map.of(
-                                "id", OutputSafety.stripControlSequences(subjectId)));
-            case SUBJECT_ENDED -> prompt.line("control.chat.subject_ended", Map.of(KEY_SUBJECT, cleanSubject));
-            case ENTRY_CLOSED -> prompt.line("control.chat.entry_closed", Map.of("outcome", "other"));
+                                                                        Objects.requireNonNullElse(ended.device(), ""))),
+                                above);
+            case PROPOSAL_CARRIED -> printEnded("control.chat.carried", Map.of(KEY_SUBJECT, cleanSubject), above);
+            case ANSWERED_ELSEWHERE -> printEnded("decision.chat.answered", Map.of(
+                                "id", OutputSafety.stripControlSequences(subjectId)), above);
+            case SUBJECT_ENDED -> printEnded("control.chat.subject_ended", Map.of(KEY_SUBJECT, cleanSubject), above);
+            case ENTRY_CLOSED -> printEnded("control.chat.entry_closed", Map.of("outcome", "other"), above);
+        }
+    }
+
+    private void printEnded(String key, Map<String, Object> args, boolean above) {
+        var text = MessageCatalogue.format(prompt.locale(), key, args);
+        if (above) {
+            prompt.above(text);
+        } else {
+            prompt.line(key, args);
         }
     }
 

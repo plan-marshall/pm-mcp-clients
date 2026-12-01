@@ -104,6 +104,24 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
+     * What the dialogue hears from the stream while it follows no reply: a notice to print at
+     * once, and the chat's end, which the dialogue shows where it stands instead of at the next
+     * prompt.
+     */
+    interface Listener {
+
+        /**
+         * @param notice the notice turn the stream carried
+         */
+        void notice(NoticeTurn notice);
+
+        /**
+         * @param ended the chat's end
+         */
+        void ended(ChatEndedEvent ended);
+    }
+
+    /**
      * What the stream carried that the dialogue prints between its prompts: the notices written
      * while no reply was followed, and a chat that ended meanwhile.
      *
@@ -118,7 +136,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final String subjectId;
     private final String locale;
     private final Consumer<ChatContext> replyContext;
-    private final Consumer<NoticeTurn> noticePrinter;
+    private final Listener listener;
     private final boolean immediateNotices;
     private final @Nullable HttpExchange exchange;
     private final BlockingQueue<StreamItem> queue = new LinkedBlockingQueue<>();
@@ -134,12 +152,12 @@ final class ChatStreamFollower implements AutoCloseable {
      *
      * @param locale           the interface locale
      * @param replyContext     what a reply started with
-     * @param noticePrinter    where a notice goes that arrives while no reply is followed
+     * @param listener         where a notice and the chat's end go while no reply is followed
      * @param immediateNotices whether a notice is printed at once, {@code false} to print it at the
      *                         next prompt (a terminal without cursor control)
      */
     private record Presentation(String locale, Consumer<ChatContext> replyContext,
-    Consumer<NoticeTurn> noticePrinter, boolean immediateNotices) {
+    Listener listener, boolean immediateNotices) {
     }
 
     private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId,
@@ -149,7 +167,7 @@ final class ChatStreamFollower implements AutoCloseable {
         this.subjectId = subjectId;
         this.locale = presentation.locale();
         this.replyContext = presentation.replyContext();
-        this.noticePrinter = presentation.noticePrinter();
+        this.listener = presentation.listener();
         this.immediateNotices = presentation.immediateNotices();
         this.exchange = exchange;
         if (exchange != null) {
@@ -170,16 +188,16 @@ final class ChatStreamFollower implements AutoCloseable {
      * @param subjectId       the subject id
      * @param locale          the interface locale
      * @param replyContext    what a reply started with
-     * @param noticePrinter   where a notice goes that arrives while no reply is followed
+     * @param listener        where a notice and the chat's end go while no reply is followed
      * @param immediateNotices whether the notice is printed at once, {@code false} to print it at the
      *                        next prompt (a terminal without cursor control)
      * @return the follower
      */
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale,
-                        Consumer<ChatContext> replyContext, Consumer<NoticeTurn> noticePrinter,
+                        Consumer<ChatContext> replyContext, Listener listener,
                         boolean immediateNotices) {
         HttpExchange opened = null;
-        var presentation = new Presentation(locale, replyContext, noticePrinter, immediateNotices);
+        var presentation = new Presentation(locale, replyContext, listener, immediateNotices);
         try {
             opened = client.openEvents(kind, subjectId);
             if (opened.status() == 200) {
@@ -582,12 +600,19 @@ final class ChatStreamFollower implements AutoCloseable {
         if (name == null || !ROUTED_EVENTS.contains(name)) {
             return;
         }
-        if (immediateNotices && EVENT_COMPLETED.equals(name) && !following) {
-            var completed = completedNotice(parsed);
-            if (completed != null) {
-                noticePrinter.accept(new NoticeTurn(completed.chatId(), completed.turnId(),
-                                    completed.lines()));
-                return;
+        if (immediateNotices && !following) {
+            if (EVENT_COMPLETED.equals(name)) {
+                var completed = completedNotice(parsed);
+                if (completed != null) {
+                    listener.notice(new NoticeTurn(completed.chatId(), completed.turnId(), completed.lines()));
+                    return;
+                }
+            } else if (EVENT_ENDED.equals(name)) {
+                var ended = endedEvent(parsed);
+                if (ended != null) {
+                    listener.ended(ended);
+                    return;
+                }
             }
         }
         enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
