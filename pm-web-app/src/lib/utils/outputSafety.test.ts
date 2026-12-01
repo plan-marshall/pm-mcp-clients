@@ -25,4 +25,17 @@ describe('outputSafety', () => {
       'src/\u0085File\u2028na\u2029me\u061C\u200E\u202B\u202E\u2066\u2069.ts\uFEFF and\u200C a\u200D word';
     expect(stripControlSequences(raw)).toBe('src/Filename.ts and\u200C a\u200D word');
   });
+
+  it('removes a whole OSC 8 hyperlink, never its payload', () => {
+    expect(stripControlSequences('a\u001B]8;;https://x\u0007link\u001B]8;;\u0007b')).toBe('alinkb');
+  });
+
+  it('removes a DCS sequence with its ESC \\ terminator as one unit', () => {
+    expect(stripControlSequences('a\u001BP1;2|xyz\u001B\\b')).toBe('ab');
+  });
+
+  it('removes the 8-bit forms of OSC and DCS whole', () => {
+    expect(stripControlSequences('a\u009D0;window title\u009Cb')).toBe('ab');
+    expect(stripControlSequences('a\u0090q\u009Cb')).toBe('ab');
+  });
 });

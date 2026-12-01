@@ -1448,17 +1448,22 @@ describe('PlanView component', () => {
 
   describe('the jump to the current position', () => {
     let scrolled: ReturnType<typeof vi.fn>;
+    const originalMatchMedia = window.matchMedia;
 
     beforeEach(() => {
       scrolled = vi.fn();
       Element.prototype.scrollIntoView = scrolled as unknown as Element['scrollIntoView'];
     });
 
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
     it('is an icon button named by the catalogue, with no visible label', async () => {
       render(PlanView);
       await screen.findByTestId('plan-title');
 
-      const jump = screen.getByRole('button', { name: 'to where it is' });
+      const jump = screen.getByRole('button', { name: 'Jump to now' });
       expect(jump).toHaveAttribute('data-testid', 'jump-btn');
       expect(jump).toHaveClass('icon-btn');
       expect(jump.querySelector('[data-icon="nav.running"]')).toBeInTheDocument();
@@ -1596,6 +1601,47 @@ describe('PlanView component', () => {
       await waitFor(() =>
         expect(scrolled).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' }),
       );
+      // The task's own row is the element scrolled to, not a header or a column.
+      expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('task-TASK-003'));
+    });
+
+    it('scrolls without motion when the person asked for reduced motion', async () => {
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      })) as unknown as typeof window.matchMedia;
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(screen.getByTestId('jump-btn'));
+
+      await waitFor(() =>
+        expect(scrolled).toHaveBeenCalledWith({ behavior: 'auto', block: 'center' }),
+      );
+    });
+
+    it('scrolls to the running node where the position names none', async () => {
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...mockPlan,
+        current_position_path: [],
+        nodes: mockPlan.nodes.map((node) => ({
+          ...node,
+          leaf_tasks: node.leaf_tasks.map((task) => ({ ...task, status: 'done' })),
+        })),
+      });
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(screen.getByTestId('jump-btn'));
+
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+      expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute'));
     });
 
     it('selects the running node where no task runs', async () => {

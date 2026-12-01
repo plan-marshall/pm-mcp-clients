@@ -240,6 +240,20 @@ describe('NodeNarrative component', () => {
     expect(onSelectNode).toHaveBeenCalledWith('execute.session-log');
   });
 
+  it('draws the outline’s kind as an icon and lets the name carry title, kind and state', () => {
+    render(NodeNarrative, {
+      props: { node: execute, plan, onSelectTask: vi.fn(), onSelectNode: vi.fn() },
+    });
+
+    const subNode = screen.getByTestId('node-child-node-execute.session-log');
+    // The kind is drawn as the tree draws it, never printed as a word.
+    expect(subNode.querySelector('.child-node__kind .workflow-icon')).toBeInTheDocument();
+    expect(subNode.querySelector('.child-node__kind')?.textContent?.trim()).toBe('');
+    expect(subNode).toHaveAccessibleName(/execute\.session-log/);
+    expect(subNode).toHaveAccessibleName(/Tasks/);
+    expect(subNode).toHaveAccessibleName(/running/);
+  });
+
   it('skips a sub-node the process omitted from the tree', () => {
     const prunedChild: ProcessNode = {
       node_id: 'execute.pruned',
