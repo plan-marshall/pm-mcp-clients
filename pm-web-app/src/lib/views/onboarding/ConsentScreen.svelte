@@ -40,7 +40,7 @@
     headingTextsOf(
       view.state,
       view.field('summary'),
-      'common.consent.yes',
+      'onboard.state.untitled',
       translator.current,
       hasMessage,
     ),
