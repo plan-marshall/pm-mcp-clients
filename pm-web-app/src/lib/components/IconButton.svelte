@@ -106,8 +106,8 @@
     cursor: not-allowed;
   }
 
-  .icon-btn:focus {
-    outline: none;
+  .icon-btn:focus-visible {
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 

@@ -207,7 +207,7 @@
   .gap-strip__step:focus-visible,
   .gap-strip__names:focus-visible,
   .gap-strip__return:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 

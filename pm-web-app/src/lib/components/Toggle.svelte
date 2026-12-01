@@ -104,8 +104,8 @@
     color: var(--color-text-primary);
   }
 
-  .toggle:focus {
-    outline: none;
+  .toggle:focus-visible {
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 

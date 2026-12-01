@@ -512,6 +512,7 @@
   }
 
   .theme-choice__input:focus-visible + .theme-choice__option {
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 

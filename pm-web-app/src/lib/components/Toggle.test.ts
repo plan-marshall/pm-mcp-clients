@@ -209,8 +209,11 @@ describe('Toggle component', () => {
     expect(toggleRules).toContain('min-block-size: 24px');
     expect(toggleRules).toContain('min-inline-size: 24px');
 
-    const focusRules = rulesOf(style, '.toggle:focus').join(';');
+    const focusRules = rulesOf(style, '.toggle:focus-visible').join(';');
     expect(focusRules).toContain('box-shadow: var(--focus-ring)');
+    expect(focusRules).toContain('outline: 2px solid transparent');
+    // A mouse press does not ring the control: no `:focus` rule of the toggle draws the ring.
+    expect(rulesOf(style, '.toggle:focus')).toEqual([]);
 
     const mediaMatch = style.match(/@media\s*\(max-width:\s*767px\)\s*\{([\s\S]*?\})\s*\}/);
     expect(mediaMatch).not.toBeNull();

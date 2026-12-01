@@ -201,7 +201,7 @@
         type="button"
         role="menuitem"
         tabindex="-1"
-        class="act-menu__item row-menu__item"
+        class="act-menu__item"
         class:act-menu__item--destructive={item.destructive}
         class:act-menu__item--disabled={isDisabled}
         class:act-menu__item--with-reason={hasReason}
@@ -269,28 +269,7 @@
     box-shadow: var(--shadow-2);
   }
 
-  .row-menu__list {
-    position: absolute;
-    inset-block-start: calc(100% + var(--space-1));
-    inset-inline-end: 0;
-    z-index: var(--layer-menu);
-    display: flex;
-    flex-direction: column;
-    min-inline-size: 180px;
-    overflow-y: auto;
-    padding: var(--space-1);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-raised);
-    box-shadow: var(--shadow-2);
-  }
-
   .act-menu--above {
-    inset-block-start: auto;
-    inset-block-end: calc(100% + var(--space-1));
-  }
-
-  .row-menu__list--above {
     inset-block-start: auto;
     inset-block-end: calc(100% + var(--space-1));
   }
@@ -311,49 +290,22 @@
     inline-size: 100%;
   }
 
-  .row-menu__item {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: var(--space-2) var(--space-3);
-    border: none;
-    border-radius: var(--radius-sm);
-    background: none;
-    color: var(--color-text-primary);
-    font-size: var(--text-sm);
-    line-height: var(--line-height-sm);
-    text-align: start;
-    cursor: pointer;
-    inline-size: 100%;
-  }
-
   .act-menu__item--destructive {
     color: var(--color-danger);
   }
 
-  .act-menu__item:hover:not(.act-menu__item--disabled) {
+  /* A disabled entry keeps its ground under the pointer: `aria-disabled` is the state the control
+     reports, and the hover never overrides it. */
+  .act-menu__item:hover:not([aria-disabled='true']) {
     background-color: var(--color-bg-subtle);
   }
 
-  .row-menu__item:hover:not(:disabled) {
+  /* One focus mark, on the keyboard's focus only: the shared ring with its transparent outline,
+     instead of the second 2 px outline the entry used to carry. */
+  .act-menu__item:focus-visible {
     background-color: var(--color-bg-subtle);
-  }
-
-  .act-menu__item:focus {
-    background-color: var(--color-bg-subtle);
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
-  }
-
-  .row-menu__item:focus:not(:disabled) {
-    background-color: var(--color-bg-subtle);
-    outline: none;
-  }
-
-  .row-menu__item:focus-visible:not(:disabled) {
-    background-color: var(--color-bg-subtle);
-    outline: 2px solid var(--color-brand);
-    outline-offset: -2px;
   }
 
   .act-menu__item--disabled {
@@ -373,7 +325,7 @@
   }
 
   @media (max-width: 767px) {
-    .row-menu__item {
+    .act-menu__item {
       min-block-size: 44px;
     }
   }

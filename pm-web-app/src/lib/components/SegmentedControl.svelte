@@ -136,8 +136,8 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .segmented-control__option:focus {
-    outline: none;
+  .segmented-control__option:focus-visible {
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 

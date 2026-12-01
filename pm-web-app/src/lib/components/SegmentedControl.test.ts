@@ -280,8 +280,11 @@ describe('SegmentedControl component', () => {
     const optionRules = rulesOf(style, '.segmented-control__option').join(';');
     expect(optionRules).toContain('min-block-size: 24px');
 
-    const focusRules = rulesOf(style, '.segmented-control__option:focus').join(';');
+    const focusRules = rulesOf(style, '.segmented-control__option:focus-visible').join(';');
     expect(focusRules).toContain('box-shadow: var(--focus-ring)');
+    expect(focusRules).toContain('outline: 2px solid transparent');
+    // A mouse press does not ring the option: no `:focus` rule of it draws the ring.
+    expect(rulesOf(style, '.segmented-control__option:focus')).toEqual([]);
 
     const mediaMatch = style.match(/@media\s*\(max-width:\s*767px\)\s*\{([\s\S]*?\})\s*\}/);
     expect(mediaMatch).not.toBeNull();

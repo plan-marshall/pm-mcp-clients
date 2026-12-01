@@ -94,7 +94,7 @@
   /* The whole row carries the ring while its title anchor has the keyboard's focus. A mouse click
      into a nested control does not ring the row, so the anchor's own ring is never doubled. */
   .row-link:has(a:focus-visible) {
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 

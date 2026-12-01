@@ -326,6 +326,51 @@ describe('PlanChanges', () => {
     expect(await screen.findByText('fresh line')).toBeInTheDocument();
   });
 
+  it('keeps the open row’s spinner when an earlier read of the same row lands', async () => {
+    // Arrange: a capture moves the row while its first read is still open, so a second read opens.
+    const first = deferred<PlanChangeFile>();
+    const second = deferred<PlanChangeFile>();
+    vi.spyOn(apiClient, 'getPlanChangeFile')
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const readList = vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue(CAPTURED);
+
+    const view = render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: 'pm-relay/src/main/java/Transport.java',
+      onSelectFile: () => {},
+    });
+    await screen.findAllByTestId('change-row');
+
+    readList.mockResolvedValue({
+      ...CAPTURED,
+      head: 'a1b2c3d4e5f6a',
+      files: [{ ...CAPTURED.files[0], added: 60 }, ...CAPTURED.files.slice(1)],
+    });
+    await view.rerender({
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: 'pm-relay/src/main/java/Transport.java',
+      onSelectFile: () => {},
+      reloadToken: 1,
+    });
+    await waitFor(() => expect(apiClient.getPlanChangeFile).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+
+    // Act: the superseded read answers while the row's current read is still open.
+    first.resolve(fileAnswer({ hunks: [hunkWith('stale line')] }));
+    await Promise.resolve();
+    await tick();
+
+    // Assert: the spinner belongs to the read still in flight, so it stands until that answer lands.
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.queryByText('stale line')).toBeNull();
+    second.resolve(fileAnswer({ hunks: [hunkWith('fresh line')] }));
+    expect(await screen.findByText('fresh line')).toBeInTheDocument();
+    expect(screen.queryAllByRole('status')).toHaveLength(0);
+  });
+
   it('offers a retry when a file read fails, and reads the row again', async () => {
     // Arrange
     vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue(CAPTURED);

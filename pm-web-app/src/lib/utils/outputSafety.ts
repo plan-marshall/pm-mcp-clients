@@ -1,12 +1,19 @@
 /**
  * Output safety utility for stripping ANSI escape sequences and the control or format characters a
- * wire answer can carry without showing them: the C0 and C1 controls, the Unicode line and paragraph
- * separators, the bidirectional controls that reorder what a reader sees, and a byte-order mark.
+ * wire answer can carry without showing them: the ESC-introduced two-byte and CSI sequences, the C0
+ * and C1 controls except the horizontal tab, line feed and carriage return that lay a line out, the
+ * Unicode line and paragraph separators, the bidirectional controls that reorder what a reader sees,
+ * and a byte-order mark.
  *
- * A path or a diff line comes from the project, so all of these are removed before the text reaches
- * a text sink (`plan-view.adoc`, The Changes: "shown as plain text after removing every control
- * sequence"). The joiners U+200C and U+200D are kept: some scripts need them to shape a word, and
- * they reorder nothing.
+ * An OSC or DCS sequence is not removed as a unit: only its ESC introducer is taken, so the payload
+ * that follows it stays as text. A zero-width space (U+200B), a soft hyphen (U+00AD), the word
+ * joiners U+2060–U+2064 and the tag block are kept too, and so are the joiners U+200C and U+200D:
+ * some scripts need them to shape a word, and they reorder nothing.
+ *
+ * A path or a diff line comes from the project, so what is stripped here is removed before the text
+ * reaches a text sink (`plan-view.adoc`, The Changes: "shown as plain text after removing every
+ * control sequence"). The engine has already stripped the hidden characters of every served string,
+ * so this strip is defence in depth.
  */
 
 /* eslint-disable no-control-regex */

@@ -3,7 +3,8 @@ import { LAYER_TOKENS as SHARED_LAYER_TOKENS } from './layers';
 import fs from 'fs';
 import path from 'path';
 import { contrastRatio, deltaE00, hueDistance, toOklch } from '../test/colourMetrics';
-import { blockOf, declarations, parseThemes, withoutComments } from '../lib/test/stylesheet';
+import { blockOf, declarations, parseThemes, ruleOf, stylesheetOf, withoutComments } from '../lib/test/stylesheet';
+import { REMOVED_OUTLINE, TRANSPARENT_OUTLINE } from '../test/fieldContract';
 
 /**
  * The design system v2 contract of `tokens.css` (VD-P-02, VD-P-03, VD-P-04).
@@ -221,6 +222,7 @@ const TEXT_PAIRS: Array<[string, string]> = [
   ['--color-brand-hover', '--color-bg-raised'],
   ['--color-brand-hover', '--color-bg-subtle'],
   ['--color-text-primary', '--color-brand-subtle'],
+  ['--color-text-secondary', '--color-brand-subtle'],
   ['--color-text-primary', '--color-danger-subtle'],
   ['--color-on-brand', '--color-brand'],
   ['--color-on-brand', '--color-brand-hover'],
@@ -272,9 +274,12 @@ const TINT_NEIGHBOURS = [
 /** Every ground a kind icon stands on, the selected row's brand-subtle among them. */
 const TINT_GROUNDS = [...SURFACES, '--color-brand-subtle'];
 
-/** The dotted pairs of the state colours on every surface. */
-const DOT_PAIRS: Array<[string, string]> = SURFACES.flatMap((surface) =>
-  STATE_DOTS.map((dot): [string, string] => [dot, surface]),
+/**
+ * The dotted pairs of the state colours on every ground a marked row or chip paints, the selected
+ * row's brand-subtle among them.
+ */
+const DOT_PAIRS: Array<[string, string]> = TINT_GROUNDS.flatMap((ground) =>
+  STATE_DOTS.map((dot): [string, string] => [dot, ground]),
 );
 
 /**
@@ -909,6 +914,75 @@ describe('tokens.css: static scans over the source tree', () => {
     expect(violations).toEqual([]);
   });
 
+  function styleBlocksUnderSrc(): { file: string; css: string }[] {
+    const srcDir = path.resolve(__dirname, '..');
+    return walkFiles(srcDir, ['.svelte', '.css'])
+      .filter((file) => {
+        const rel = path.relative(srcDir, file).replace(/\\/g, '/');
+        return !rel.startsWith('routes/dev/') && !rel.startsWith('lib/dev/');
+      })
+      .map((file) => {
+        const source = fs.readFileSync(file, 'utf8');
+        return {
+          file: path.relative(srcDir, file).replace(/\\/g, '/'),
+          css: file.endsWith('.svelte')
+            ? (/<style[^>]*>([\s\S]*?)<\/style>/i.exec(source)?.[1] ?? '')
+            : source,
+        };
+      })
+      .filter((entry) => entry.css.trim().length > 0);
+  }
+
+  function focusRingRules(): { file: string; selector: string; body: string }[] {
+    return styleBlocksUnderSrc().flatMap(({ file, css }) =>
+      collectStyleRules(css)
+        .filter((rule) => rule.body.includes('var(--focus-ring)'))
+        .map((rule) => ({ file, selector: rule.selector, body: rule.body })),
+    );
+  }
+
+  it('keeps a transparent outline beside every focus ring and removes none', () => {
+    const rules = focusRingRules();
+
+    // The population is derived from the source, and the floor is every ring rule the tree carries
+    // today: the spec's 17 (base.css and the 16 component/view rules), the six fields that already
+    // set the outline, the rail's theme-choice rule and the More sheet's new rule. A deleted rule
+    // cannot shrink the population below it.
+    expect(rules.length).toBeGreaterThanOrEqual(25);
+    for (const rule of rules) {
+      expect(
+        rule.body,
+        `${rule.file} ${rule.selector} draws the ring and removes the outline`,
+      ).not.toMatch(REMOVED_OUTLINE);
+      expect(
+        rule.body,
+        `${rule.file} ${rule.selector} draws the ring without the transparent outline`,
+      ).toMatch(TRANSPARENT_OUTLINE);
+    }
+  });
+
+  it('rings the button-like controls on keyboard focus only', () => {
+    const rules = focusRingRules();
+    for (const file of [
+      'lib/components/Button.svelte',
+      'lib/components/IconButton.svelte',
+      'lib/components/Toggle.svelte',
+      'lib/components/SegmentedControl.svelte',
+    ]) {
+      const own = rules.filter((rule) => rule.file === file);
+      expect(own.length, `${file} draws its ring`).toBeGreaterThan(0);
+      for (const rule of own) {
+        expect(rule.selector, `${file} rings on a mouse press`).toContain(':focus-visible');
+        // The `:focus-visible` text is dropped first, so a rule that also carries a bare `:focus`
+        // is caught rather than read as the keyboard one.
+        expect(
+          rule.selector.replace(/:focus-visible/g, ''),
+          `${file} keeps a :focus rule that draws the ring`,
+        ).not.toContain(':focus');
+      }
+    }
+  });
+
   it('detects numeric z-index declarations on universal selectors and across line breaks', () => {
     const raw = `
       /* comment */
@@ -1136,5 +1210,43 @@ describe('tokens.css: static scans over the source tree', () => {
       'border-bottom-color: var(--color-border)',
       'border-left: 2px solid var(--color-border)',
     ]);
+  });
+});
+
+describe('forced colours: the focus mark survives', () => {
+  const component = (relPath: string): string => stylesheetOf(path.resolve(__dirname, '..', relPath));
+
+  it.each([
+    ['lib/shell/BottomBar.svelte', '.sheet-theme__input:focus-visible + .sheet-theme__option'],
+    ['lib/shell/NavRail.svelte', '.theme-choice__input:focus-visible + .theme-choice__option'],
+  ])('rings %s’s theme choice on its label, with the transparent outline', (file, selector) => {
+    // The radio itself is clipped to a pixel, so the mark is drawn on its visible label; the
+    // transparent outline is what a forced-colours user sees in place of the dropped ring.
+    const rule = ruleOf(component(file), selector);
+
+    expect(rule).toContain('box-shadow: var(--focus-ring)');
+    expect(rule).toMatch(TRANSPARENT_OUTLINE);
+  });
+
+  it('draws the designer editor’s focus mark inside the clipped textarea', () => {
+    const css = component('lib/views/ProcessDesigner.svelte');
+
+    // The wrapper clips every reach outside the box, so the editor must not remove its outline; its
+    // mark is an outline at a negative offset, which forced colours repaint in the system colour.
+    expect(ruleOf(css, '.designer__editor')).not.toMatch(REMOVED_OUTLINE);
+    const focus = ruleOf(css, '.designer__editor:focus-visible');
+    expect(focus).not.toMatch(REMOVED_OUTLINE);
+    expect(focus).toContain('outline:');
+    const offset = /outline-offset:\s*(-?\d+(?:\.\d+)?)px/.exec(focus);
+    expect(offset, 'the mark is inset or drawn at a negative offset').not.toBeNull();
+    expect(Number(offset![1])).toBeLessThan(0);
+  });
+
+  it('keeps the icon’s mask in the host’s forced system colour', () => {
+    const forced = blockOf(component('lib/components/Icon.svelte'), '@media (forced-colors: active)');
+
+    // The mask paints `currentColor`, which forced colours replace on the background; the opt-out
+    // keeps that colour, so an icon-only control draws its glyph.
+    expect(ruleOf(forced, '.ui-icon')).toMatch(/forced-color-adjust:\s*none\s*;/);
   });
 });

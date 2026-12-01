@@ -30,6 +30,10 @@ describe('ActMenu component', () => {
     const items = screen.getAllByRole('menuitem');
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent('Action 1');
+    // The open moves the focus itself: a mouse open must not leave it on the trigger.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(items[0]);
+    });
   });
 
   it('navigates with ArrowDown and ArrowUp wrapping around, including disabled entries', async () => {
@@ -509,15 +513,38 @@ describe('ActMenu component', () => {
     expect(onAct).not.toHaveBeenCalled();
   });
 
+  it('draws one focus mark, on keyboard focus only, and no hover on a disabled entry', () => {
+    const style = styleOf(path.resolve(__dirname, './ActMenu.svelte'));
+    const rules = [...style.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)];
+
+    // The entry carries no second ring style: every rule that draws the shared ring is the one
+    // keyboard-focus rule.
+    const ringSelectors = rules
+      .filter((rule) => rule[2].includes('var(--focus-ring)'))
+      .map((rule) => rule[1].trim().replace(/\s+/g, ' '));
+    expect(ringSelectors).toEqual(['.act-menu__item:focus-visible']);
+
+    const focusVisible = rulesOf(style, '.act-menu__item:focus-visible').join(';');
+    expect(focusVisible).toContain('box-shadow: var(--focus-ring)');
+    expect(focusVisible).toContain('outline: 2px solid transparent');
+
+    // A mouse press opens the menu and focuses its first entry; that entry draws no ring.
+    expect(rulesOf(style, '.act-menu__item:focus')).toEqual([]);
+
+    // A hover never lights an entry the menu marks disabled for assistive technology.
+    const hoverSelectors = rules
+      .filter((rule) => rule[1].includes(':hover') && rule[2].includes('background-color'))
+      .map((rule) => rule[1].trim().replace(/\s+/g, ' '));
+    expect(hoverSelectors).toEqual([".act-menu__item:hover:not([aria-disabled='true'])"]);
+  });
+
   it('conforms to design tokens: layer-menu, focus ring, and mobile 44px height', () => {
     const style = styleOf(path.resolve(__dirname, './ActMenu.svelte'));
     const menuRules = rulesOf(style, '.act-menu').join(';');
     const itemRules = rulesOf(style, '.act-menu__item').join(';');
-    const focusRules = rulesOf(style, '.act-menu__item:focus').join(';');
 
     expect(menuRules).toContain('z-index: var(--layer-menu)');
     expect(menuRules).toContain('overflow-y: auto');
-    expect(focusRules).toContain('box-shadow: var(--focus-ring)');
     expect(itemRules).toContain('inline-size: 100%');
     expect(style).toContain('min-block-size: 44px');
   });

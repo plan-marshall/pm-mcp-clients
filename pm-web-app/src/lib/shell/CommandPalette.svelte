@@ -529,7 +529,7 @@
   }
 
   .command-palette:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring), var(--shadow-overlay);
   }
 
