@@ -32,6 +32,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -2378,6 +2379,78 @@ class WorkChatDialogueTest {
             assertTrue(result.combined().contains("TASK-4 done"), result.combined());
         }
 
+        @Test
+        @DisplayName("a re-emitted notice turn prints only the lines it has not printed yet")
+        void reEmittedNoticePrintsOnlyNewLines() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var turnId = "T-" + Generators.integers(2, 9).next();
+            var events = new ArrayBlockingQueue<Integer>(4);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        for (int lines = 1; lines <= 4; lines++) {
+                            if (events.poll(5, TimeUnit.SECONDS) == null) {
+                                return;
+                            }
+                            stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                                noticePayload(chatId, turnId, lines)));
+                        }
+                        pump();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                var marks = new ArrayList<String>();
+                var seen = term.rawOutput().length();
+                for (int lines = 1; lines <= 4; lines++) {
+                    events.put(lines);
+                    var added = switch (lines) {
+                        case 1 -> "TASK-4 done";
+                        case 2 -> "phase execute";
+                        case 3 -> "Q-009 opened";
+                        default -> "4 changes to " + SUBJECT;
+                    };
+                    assertTrue(term.awaitOutput(added, 1, 5000), term.rawOutput());
+                    var raw = term.rawOutput();
+                    marks.add(raw.substring(Math.min(seen, raw.length())));
+                    seen = raw.length();
+                }
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                var all = term.rawOutput() + "\n" + out;
+                assertAll(
+                                    () -> assertEquals(1, countIn(all, "TASK-4 done"), all),
+                                    () -> assertEquals(1, countIn(all, "phase execute"), all),
+                                    () -> assertEquals(1, countIn(all, "Q-009 opened"), all),
+                                    () -> assertEquals(1, countIn(all, "4 changes to " + SUBJECT), all),
+                                    () -> assertFalse(marks.get(1).contains("TASK-4"), marks.get(1)),
+                                    () -> assertFalse(marks.get(2).contains("TASK-4"), marks.get(2)),
+                                    () -> assertFalse(marks.get(2).contains("phase execute"), marks.get(2)));
+            }
+        }
+
+        private static int countIn(String text, String needle) {
+            return text.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+        }
+
         /**
          * A notice the stream carries is printed at once with cursor control, and at the next prompt
          * without it. Without cursor control the notice is sent only after the turn is posted, so it
@@ -2620,6 +2693,10 @@ class WorkChatDialogueTest {
         }
 
         private Map<String, Object> noticePayload(int lines) {
+            return noticePayload("C-1", "T-9", lines);
+        }
+
+        private Map<String, Object> noticePayload(String chatId, String turnId, int lines) {
             var narrative = new ArrayList<Map<String, Object>>();
             var keys = List.of("task_ended", "phase_changed", "decision_opened", "pr_merged", "version_changed");
             for (int index = 0; index < lines; index++) {
@@ -2634,16 +2711,24 @@ class WorkChatDialogueTest {
                 narrative.add(Map.of("key", "chat.line." + key, "args", args, "refs", List.of(),
                                     "at", "2026-10-16T10:00:20Z"));
             }
-            return Map.of("chat_id", "C-1", "turn_id", "T-9", "kind", "notice", "status", "complete",
+            return Map.of("chat_id", chatId, "turn_id", turnId, "kind", "notice", "status", "complete",
                                 "untrusted", false, "text", "", "refs", List.of(), "lines", narrative);
         }
 
         private String emptyChat() {
-            return chatJson("plan", "plan", "outline", "");
+            return emptyChat("C-1");
+        }
+
+        private String emptyChat(String chatId) {
+            return chatJson(chatId, "plan", "plan", "outline", "");
         }
 
         private String chatJson(String kind, String scope, String phase, String turns) {
-            return "{\"id\":\"C-1\",\"subject\":{\"kind\":\"" + kind + "\",\"id\":\"" + SUBJECT
+            return chatJson("C-1", kind, scope, phase, turns);
+        }
+
+        private String chatJson(String chatId, String kind, String scope, String phase, String turns) {
+            return "{\"id\":\"" + chatId + "\",\"subject\":{\"kind\":\"" + kind + "\",\"id\":\"" + SUBJECT
                                 + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"" + scope
                                 + "\",\"state\":\"chat.turn\",\"context\":{\"knows\":[{\"key\":\"chat.knows.phase\","
                                 + "\"args\":{\"phase\":\"" + phase + "\"}}],\"as_of\":\"2026-10-16T10:00:00Z\"},"
