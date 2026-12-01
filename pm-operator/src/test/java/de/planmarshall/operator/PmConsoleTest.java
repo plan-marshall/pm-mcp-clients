@@ -191,10 +191,10 @@ class PmConsoleTest {
                                                                     "Design a plan's process in the web app (web shows the ways in)."),
                                                 "the designer line is printed once: " + output),
                             () -> assertTrue(helpVerbs(output, "without the program name", "help <verb> shows")
-                                                .containsAll(OperatorVerbs.registered()),
+                                                                    .containsAll(OperatorVerbs.registered()),
                                                 "help names every registered verb, got: "
                                                                     + helpVerbs(output, "without the program name",
-                                                                                        "help <verb> shows")),
+                                                                    "help <verb> shows")),
                             () -> assertTrue(output.contains("tui"), output),
                             () -> assertTrue(output.contains("! is the alias"), output),
                             () -> assertTrue(output.contains("Usage: pm-operator plan"), output),
@@ -214,10 +214,10 @@ class PmConsoleTest {
                                                                     "Entwirf den Prozess eines Plans in der Web-App (web zeigt die Wege hinein)."),
                                                 "the designer line is printed once: " + output),
                             () -> assertTrue(helpVerbs(output, "ohne den Programmnamen", "help <verb> zeigt")
-                                                .containsAll(OperatorVerbs.registered()),
+                                                                    .containsAll(OperatorVerbs.registered()),
                                                 "help names every registered verb, got: "
                                                                     + helpVerbs(output, "ohne den Programmnamen",
-                                                                                        "help <verb> zeigt")),
+                                                                    "help <verb> zeigt")),
                             () -> assertTrue(output.contains("Verwendung: pm-operator plan"), output),
                             () -> assertTrue(output.contains("--changes"), output),
                             () -> assertFalse(output.contains("Hilfe zu plan"), output),
@@ -289,10 +289,10 @@ class PmConsoleTest {
                             () -> assertEquals(0, exitCode),
                             () -> assertTrue(output.contains("Commands:"), "Should show help list"),
                             () -> assertTrue(helpVerbs(output, "without the program name", "help <verb> shows")
-                                                .containsAll(OperatorVerbs.registered()),
+                                                                    .containsAll(OperatorVerbs.registered()),
                                                 "help names every registered verb, got: "
                                                                     + helpVerbs(output, "without the program name",
-                                                                                        "help <verb> shows")),
+                                                                    "help <verb> shows")),
                             () -> assertTrue(output.contains("Usage: pm-operator status"), "Should show help for status"),
                             () -> assertTrue(output.contains("plan fix-relay (running)"), "Should list running plan"),
                             () -> assertTrue(output.contains("fix-relay · execute · running"), "Should show plan details"),

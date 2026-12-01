@@ -1550,7 +1550,8 @@ public final class OverviewFullScreenApp {
      * @param planId the plan
      * @return the changes level this view holds for the plan, or {@code null} when it holds none
      */
-    @Nullable ChangesLevel changesLevel(String planId) {
+    @Nullable
+    ChangesLevel changesLevel(String planId) {
         return changesLevels.get(planId);
     }
 

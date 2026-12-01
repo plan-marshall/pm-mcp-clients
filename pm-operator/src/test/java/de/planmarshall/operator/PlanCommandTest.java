@@ -1028,10 +1028,10 @@ class PlanCommandTest {
                                                         + "/overview/PlanChangesContractTest.java"), text),
                                     () -> assertTrue(text.contains("binary"), text),
                                     () -> assertEquals(2, text.lines()
-                                                                                    .filter(line -> line.length() > 1
-                                                                                                        && "AMDRB".indexOf(line.charAt(0)) >= 0
-                                                                                                        && line.contains("unplanned"))
-                                                                                    .count(),
+                                                                            .filter(line -> line.length() > 1
+                                                                                                && "AMDRB".indexOf(line.charAt(0)) >= 0
+                                                                                                && line.contains("unplanned"))
+                                                                            .count(),
                                                         "the two files beyond the plan's footprint are marked"),
                                     () -> assertTrue(text.contains("doc/design/shared/plan-changes.svg"), text));
             }
@@ -1306,9 +1306,9 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(lines.stream().anyMatch(line -> line.equals("-\tconst x = 1;")),
+                                () -> assertTrue(lines.stream().anyMatch(line -> "-\tconst x = 1;".equals(line)),
                                                     out.toString()),
-                                () -> assertTrue(lines.stream().anyMatch(line -> line.equals("+\tconst x = 2;")),
+                                () -> assertTrue(lines.stream().anyMatch(line -> "+\tconst x = 2;".equals(line)),
                                                     out.toString()),
                                 () -> assertFalse(lines.stream().anyMatch(line -> line.startsWith("  ")),
                                                     "no indent before a hunk line: " + out));
