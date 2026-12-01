@@ -43,11 +43,13 @@ holds only what is specific to this repository.
   mandatory before a pull request.
 - Playwright suite: runs only with `-Pe2e` (`./mvnw verify -Pe2e -pl pm-web-e2e -am`, about 7 min); the default
   build runs lint, the ports guard and the setup-check tests of `pm-web-e2e` only. Run it locally when `pm-web-app`
-  or `pm-web-e2e` changed. Before the suite starts it stops with "run `npm ci` in `pm-web-app`" when
-  `pm-web-app/node_modules` does not match `pm-web-app/package-lock.json` (it never installs), and the global setup
-  rebuilds `pm-api` and `pm-mock-runtime` when their sources, scenarios or POMs are newer than the last mock build
-  (the rule of `pm-mock-runtime/start.sh`, applied at millisecond precision). A mock already answering on its port is
-  reused, not rebuilt: stop your own mock to get the rebuild, and never stop one you did not start.
+  or `pm-web-e2e` changed. Before the suite starts it stops with "run `npm ci` in `pm-web-app`" when the installed
+  lock metadata (`pm-web-app/node_modules/.package-lock.json`) does not match `pm-web-app/package-lock.json` — it
+  compares those two lockfiles and never installs — and the global setup rebuilds `pm-api` and `pm-mock-runtime` when
+  their sources, scenarios or POMs are newer than the last mock build (the rule of `pm-mock-runtime/start.sh`,
+  applied at millisecond precision). A mock already answering on the default port is reused, not rebuilt; an
+  assigned `PM_MOCK_WEB_PORT` whose port is taken stops the run. Stop your own mock to get the rebuild, and never
+  stop one you did not start.
 - Coverage: `./mvnw verify -Pcoverage` (minimum 80% instruction and branch coverage per module)
 - Integration tests: `./mvnw verify -Pintegration-tests`
 - Native binaries and their integration tests: `./mvnw verify -Pnative,integration-tests` with `GRAALVM_HOME` and

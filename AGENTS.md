@@ -24,9 +24,11 @@ Environment variables:
 
 An assigned port that is in use is a blocker, never a reason to take another port or kill foreign processes.
 
-A `-Pe2e` run (`CLAUDE.md`, Build) rebuilds a stale mock itself and stops when `pm-web-app/node_modules` is out of
-step with its lock: run `npm ci` in `pm-web-app` when it says so, and never take another port for it. A mock you
-started yourself on the default port is reused, not rebuilt — stop it before relying on the rebuild.
+A `-Pe2e` run (`CLAUDE.md`, Build) rebuilds a stale mock itself and stops when the installed lock metadata is out of
+step with `pm-web-app/package-lock.json` (it compares the two lockfiles, it never installs): run `npm ci` in
+`pm-web-app` when it says so, and never take another port for it. A mock you started yourself on the default port is
+reused, not rebuilt — stop it before relying on the rebuild; an assigned `PM_MOCK_WEB_PORT` whose port is taken stops
+the run.
 
 ## Browser checks (Playwright MCP)
 
