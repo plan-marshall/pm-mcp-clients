@@ -17,7 +17,7 @@ import { ClientError } from '../api/errors';
 import { reportBox } from '../test/resizeObserver';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { formatTime } from '../display/format';
-import { runtimeStore, openPlanView } from '../stores/runtime';
+import { runtimeStore, openPlanView, adoptRouteFromLocation } from '../stores/runtime';
 import { PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -1895,6 +1895,53 @@ describe('PlanView’s Changes tab', () => {
 
       expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute');
       expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('opens on the sub-node a path names', async () => {
+      const pathPlan: ProcessTree = {
+        ...capturedPlan,
+        nodes: [
+          {
+            ...capturedPlan.nodes[0]!,
+            sub_nodes: [
+              {
+                node_id: 'land',
+                title: 'land',
+                kind: 'sub_workflow',
+                state: 'done',
+                run_count: 1,
+                current_run: 1,
+                duration_seconds: 30,
+                sub_nodes: [],
+                leaf_tasks: [],
+              },
+            ],
+          },
+        ],
+      };
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(pathPlan);
+      window.history.replaceState({}, '', '/plans/fix-relay?node=execute/land');
+      adoptRouteFromLocation();
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('land');
+    });
+
+    it('keeps the Intent tab a load names and selects its node on the return to Process', async () => {
+      window.history.replaceState({}, '', '/plans/fix-relay?tab=intent&node=execute');
+      adoptRouteFromLocation();
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      expect(get(runtimeStore).objectTab).toBe('intent');
+
+      await fireEvent.click(screen.getAllByRole('tab')[0]);
+
+      expect(get(runtimeStore).objectTab).toBe('process');
+      expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('execute');
+      expect(new URLSearchParams(window.location.search).get('node')).toBe('execute');
     });
 
     it('falls back to the part the process is at when node= names no node the tree shows', async () => {

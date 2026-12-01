@@ -2086,6 +2086,65 @@ describe('the node of the plan’s process in the address', () => {
     expect(get(runtimeStore).phaseNode).toBe('execute');
   });
 
+  it('writes the path of ids from the plan down, and no follow=on', () => {
+    runtimeStore.update((s) => ({
+      ...s,
+      lensFollow: true,
+      currentProcessTree: {
+        plan_id: 'fix-relay',
+        title: 'fix-relay',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+        current_phase: 'execute',
+        phase_state: 'running',
+        needs_operator: false,
+        instance_version: 1,
+        duration_seconds: 60,
+        current_position_path: [],
+        tokens_so_far: {
+          total: 0,
+          input: 0,
+          output: 0,
+          floor: false,
+          tasks_total: 0,
+          tasks_measured: 0,
+          none_yet: true,
+          not_measured: false,
+        },
+        nodes: [
+          {
+            node_id: 'execute',
+            title: 'execute',
+            kind: 'phase',
+            state: 'running',
+            run_count: 1,
+            current_run: 1,
+            duration_seconds: 60,
+            leaf_tasks: [],
+            sub_nodes: [
+              {
+                node_id: 'land',
+                title: 'land',
+                kind: 'sub_workflow',
+                state: 'running',
+                run_count: 1,
+                current_run: 1,
+                duration_seconds: 30,
+                leaf_tasks: [],
+                sub_nodes: [],
+              },
+            ],
+          },
+        ],
+      },
+    }));
+
+    selectPlanNode('land');
+
+    expect(nodeInAddress()).toBe('execute/land');
+    expect(new URLSearchParams(window.location.search).has('follow')).toBe(false);
+    expect(get(runtimeStore).phaseNode).toBe('execute/land');
+  });
+
   it('records the node without leaving the tab it is asked to keep', () => {
     window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
     const replace = vi.spyOn(window.history, 'replaceState');
@@ -2164,6 +2223,16 @@ describe('the node of the plan’s process in the address', () => {
     selectPlanNode('execute');
 
     openPlanView('next-plan');
+    selectObjectTab('process');
+
+    expect(get(runtimeStore).rememberedNode).toBeNull();
+    expect(nodeInAddress()).toBeNull();
+  });
+
+  it('drops the remembered node on a fresh open of the same plan', () => {
+    selectPlanNode('execute');
+
+    openPlanView('fix-relay');
     selectObjectTab('process');
 
     expect(get(runtimeStore).rememberedNode).toBeNull();
