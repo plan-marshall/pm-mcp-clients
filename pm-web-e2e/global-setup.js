@@ -1,4 +1,4 @@
-import { spawn, execSync } from 'child_process';
+import { spawn, execFileSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -78,8 +78,18 @@ export default async function globalSetup() {
     });
     fs.rmSync(path.resolve(rootDir, 'pm-api/target/classes'), { recursive: true, force: true });
     try {
-      execSync(
-        `./mvnw compile dependency:build-classpath -Dmdep.outputFile='${tmpClasspathFile}' -pl pm-mock-runtime -am`,
+      // An argument array, not a shell string: a checkout path with a space or a quote must not
+      // reach the shell. The element order is start.sh:73's.
+      execFileSync(
+        './mvnw',
+        [
+          'compile',
+          'dependency:build-classpath',
+          `-Dmdep.outputFile=${tmpClasspathFile}`,
+          '-pl',
+          'pm-mock-runtime',
+          '-am',
+        ],
         { cwd: rootDir, stdio: 'inherit' },
       );
     } catch (err) {

@@ -46,7 +46,7 @@ holds only what is specific to this repository.
   or `pm-web-e2e` changed. Before the suite starts it stops with "run `npm ci` in `pm-web-app`" when
   `pm-web-app/node_modules` does not match `pm-web-app/package-lock.json` (it never installs), and the global setup
   rebuilds `pm-api` and `pm-mock-runtime` when their sources, scenarios or POMs are newer than the last mock build
-  (the rule of `pm-mock-runtime/start.sh`).
+  (the rule of `pm-mock-runtime/start.sh`, applied at millisecond precision).
 - Coverage: `./mvnw verify -Pcoverage` (minimum 80% instruction and branch coverage per module)
 - Integration tests: `./mvnw verify -Pintegration-tests`
 - Native binaries and their integration tests: `./mvnw verify -Pnative,integration-tests` with `GRAALVM_HOME` and

@@ -8,8 +8,10 @@ import path from 'node:path';
  * the mock is rebuilt when its compiled classes, its cached classpath or its build stamp is
  * missing, when a source, scenario, catalogue or POM of `pm-mock-runtime`/`pm-api` is newer than
  * the stamp, or when a class is newer than the stamp (an IDE compile). The two copies must agree
- * on what "fresh" means, so the same inputs, the same stamp files and the same build command
- * decide both. `start.sh` names this module as the other copy of the rule.
+ * on what "fresh" means: the same inputs, the same stamp files and the same build command. This
+ * copy compares millisecond mtimes where `start.sh` compares whole seconds, so it can only be the
+ * stricter of the two — never the one that accepts a build `start.sh` would call stale.
+ * `start.sh` names this module as the other copy of the rule.
  *
  * `appDependencyMismatches` compares the hidden lockfile `npm ci` writes with the committed
  * `package-lock.json`. `npm ls` checks `package.json` ranges instead, so a tree holding other
