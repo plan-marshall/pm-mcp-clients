@@ -19,18 +19,66 @@
  * so this strip is defence in depth.
  */
 
+/**
+ * The length of the control string that starts at `index`, or `0` when the sequence has no
+ * terminator before the next introducer.
+ *
+ * An OSC ends at BEL, ST (`ESC \`) or the 8-bit ST (`0x9C`); a DCS ends at ST alone, so a BEL inside
+ * it is payload. A payload stops at the next introducer, so an unterminated sequence never scans the
+ * rest of the answer, and one removal never creates a match for the next pass.
+ *
+ * @param input the text
+ * @param index the position of an introducer
+ * @returns the number of characters the whole sequence occupies, or `0`
+ */
+function controlStringLength(input: string, index: number): number {
+  const isOsc = input.startsWith('\x1B]', index) || input[index] === '\x9D';
+  const cursorStart = input.startsWith('\x1B]', index) || input.startsWith('\x1BP', index)
+    ? index + 2
+    : index + 1;
+  for (let cursor = cursorStart; cursor < input.length; cursor += 1) {
+    const at = input[cursor];
+    if (at === '\x1B') {
+      // ST ends either string; any other ESC starts a sequence of its own.
+      return input[cursor + 1] === '\\' ? cursor + 2 - index : 0;
+    }
+    if (at === '\x9C') {
+      return cursor + 1 - index;
+    }
+    if (at === '\x9D' || at === '\x90') {
+      return 0;
+    }
+    if (at === '\x07' && isOsc) {
+      return cursor + 1 - index;
+    }
+  }
+  return 0;
+}
+
 /* eslint-disable no-control-regex */
 export function stripControlSequences(input?: string | null): string {
   if (!input) return '';
-  return input
-    // OSC and DCS as one unit, in their ESC-introduced and 8-bit forms, each rule simple enough to
-    // read on its own, and all of them before the single-byte rule takes an introducer and leaves
-    // its payload as text. A payload stops at the next introducer and at either string terminator,
-    // so an unterminated sequence keeps its text without a scan to the end of the answer.
-    .replace(/\x1B\][^\x07\x1B\x9C\x90\x9D]*(?:\x07|\x1B\\|\x9C)/g, '')
-    .replace(/\x9D[^\x07\x1B\x9C\x90\x9D]*(?:\x07|\x1B\\|\x9C)/g, '')
-    .replace(/\x1BP[^\x07\x1B\x9C\x90\x9D]*(?:\x1B\\|\x9C)/g, '')
-    .replace(/\x90[^\x07\x1B\x9C\x90\x9D]*(?:\x1B\\|\x9C|\x07)/g, '')
+  // The control strings are taken in ONE pass over the original text, each introducer weighed once,
+  // so a removal never joins two halves into a new sequence.
+  let text = '';
+  let index = 0;
+  while (index < input.length) {
+    const introducerLength = input.startsWith('\x1B]', index) || input.startsWith('\x1BP', index)
+      ? 2
+      : input[index] === '\x9D' || input[index] === '\x90'
+        ? 1
+        : 0;
+    if (introducerLength === 0) {
+      text += input.charAt(index);
+      index += 1;
+      continue;
+    }
+    const length = controlStringLength(input, index);
+    // A terminated sequence is removed whole; one with no terminator loses only its introducer, so
+    // its payload stays as text.
+    index += length > 0 ? length : introducerLength;
+  }
+  return text
     .replace(/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g, '')
     .replace(
       // C0 and DEL, C1, U+2028 and U+2029, the bidi marks, embeddings, overrides and isolates
