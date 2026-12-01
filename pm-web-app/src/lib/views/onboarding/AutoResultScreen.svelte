@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { hasMessage, t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * The automatic run's result (`auto.result`), per aspect, with the reason the runtime names.
@@ -26,6 +27,13 @@
   }
 
   const results = $derived(view.arrayField<AspectResult>('results'));
+
+  /**
+   * The list role, restored through a spread: `list-style: none` drops the implicit list semantics
+   * in Safari/VoiceOver, and the role is what keeps the grouping announced. It is spread rather
+   * than written as an attribute because the compiler rejects a role it reads as redundant.
+   */
+  const listRole: Record<string, string> = { role: 'list' };
 
   /** @param aspect the reported aspect @returns the catalogue key of the line's name */
   function aspectKey(aspect: string | undefined): string {
@@ -72,9 +80,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.auto.result.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.auto.result.title" />
   </div>
   <table class="result-table" data-testid="auto-result">
     <thead>
@@ -109,6 +115,44 @@
       {/each}
     </tbody>
   </table>
+
+  <!--
+    The phone layout draws the same result as a list of labelled pairs: the table stays a table at
+    every width, and `display: none` keeps exactly one of the two out of the accessibility tree.
+  -->
+  <ul class="result-list" data-testid="auto-result-list" {...listRole}>
+    {#each results as result}
+      {@const aspect = $t(aspectKey(result.aspect))}
+      <li class="result-list__item">
+        <span class="result-list__pair">
+          <span class="result-list__label">{$t('onboard.auto.result.aspect')}</span>
+          <span class="result-list__value">{aspect}</span>
+        </span>
+        <span class="result-list__pair">
+          <span class="result-list__label">{$t('onboard.auto.result.value')}</span>
+          <span class="result-list__value">{result.value}</span>
+        </span>
+        <span class="result-list__pair">
+          <span class="result-list__label">{$t('onboard.auto.result.reason')}</span>
+          <span class="result-list__value">{reasonLabel(result.reason)}</span>
+        </span>
+        {#if hasChangeLink(result.aspect)}
+          <span class="result-list__pair">
+            <span class="result-list__label">{$t('onboard.auto.result.action_label')}</span>
+            <Button
+              variant="secondary"
+              loading={view.busy}
+              aria-label={$t('onboard.auto.result.change_label', { aspect })}
+              onclick={() => view.onLink(changeLinkId(result.aspect))}
+              data-testid={`auto-result-row-change-${result.aspect}`}
+            >
+              {$t('onboard.link.change')}
+            </Button>
+          </span>
+        {/if}
+      </li>
+    {/each}
+  </ul>
   <div class="state-card__actions">
     {#each footerLinks as { id, isPrimary }}
       {@const aspect = id.startsWith('change:') ? id.slice('change:'.length) : null}
@@ -131,5 +175,13 @@
   .result-table__act {
     text-align: right;
     white-space: nowrap;
+  }
+
+  @media (max-width: 768px) {
+    /* A labelled row on the phone: the act is one row of the pair, never a held-open column. */
+    .result-table__act {
+      text-align: left;
+      white-space: normal;
+    }
   }
 </style>

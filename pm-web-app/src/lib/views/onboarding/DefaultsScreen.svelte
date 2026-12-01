@@ -3,6 +3,7 @@
   import RadioGroup, { type RadioOption } from '../../components/RadioGroup.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * How plans run on this machine (`defaults.review`, `defaults.reconfigure`).
@@ -217,9 +218,7 @@
 
 <div class="state-card" data-testid="defaults-screen">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.defaults.review.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.defaults.review.title" />
     <p class="state-card__summary">{$t('onboard.defaults.review.override_note')}</p>
   </div>
 
