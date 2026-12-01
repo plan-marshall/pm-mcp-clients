@@ -86,6 +86,53 @@ class ChatStreamFollowerTest {
     }
 
     @Test
+    @DisplayName("both drains keep the first end the stream carried")
+    void bothDrainsKeepTheFirstEnd() throws Exception {
+        fixture.start((request, response) -> {
+            if (request.target().endsWith("/events")) {
+                try (var stream = response.events(200)) {
+                    stream.send("chat.ended",
+                                        eventData("chat.ended", Map.of("chat_id", "C-1", "ended_by", "operator")));
+                    stream.send("chat.ended", eventData("chat.ended",
+                                        Map.of("chat_id", "C-1", "ended_by", "subject_ended")));
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (var follower = open()) {
+            awaitStreamEnd(follower);
+            follower.drainQueuedEvents();
+            var taken = follower.takePendingEnded();
+            assertNotNull(taken);
+            assertEquals(ChatEndedEvent.EndedBy.OPERATOR, taken.endedBy());
+        }
+    }
+
+    @Test
+    @DisplayName("draining the notices keeps the first end the stream carried")
+    void drainNoticesKeepsTheFirstEnd() throws Exception {
+        fixture.start((request, response) -> {
+            if (request.target().endsWith("/events")) {
+                try (var stream = response.events(200)) {
+                    stream.send("chat.ended",
+                                        eventData("chat.ended", Map.of("chat_id", "C-1", "ended_by", "operator")));
+                    stream.send("chat.ended", eventData("chat.ended",
+                                        Map.of("chat_id", "C-1", "ended_by", "subject_ended")));
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (var follower = open()) {
+            awaitStreamEnd(follower);
+            var pending = follower.drainNotices();
+            assertNotNull(pending.ended());
+            assertEquals(ChatEndedEvent.EndedBy.OPERATOR, pending.ended().endedBy());
+        }
+    }
+
+    @Test
     @DisplayName("a notice and an end queued before the next prompt are taken from the queue")
     void queuedEventsWaitForTheNextPrompt() throws Exception {
         fixture.start((request, response) -> {
