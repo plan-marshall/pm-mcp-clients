@@ -5,8 +5,8 @@
   import StateHeading from './StateHeading.svelte';
 
   /**
-   * A read-only state of the onboarding: what the runtime reported as the title, the cause and the
-   * fix where it names them, and the links the state offers. It never prints the state's id.
+   * A read-only state of the onboarding: the catalogue's title of the state, the cause and the fix
+   * where the runtime names them, and the links the state offers. It never prints the state's id.
    */
   let { view }: ScreenProps = $props();
 </script>

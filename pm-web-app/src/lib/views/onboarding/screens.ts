@@ -82,7 +82,7 @@ export interface OnboardingScreenContext {
   onLink: (id: string, body?: Record<string, unknown>) => void;
   /** Starts the automatic run. */
   onAuto: () => void;
-  /** Goes back from a state the app cannot draw. */
+  /** Reads the state again from a state the app cannot draw. */
   onBack: () => void;
   /** The catalogue key suffix of a step's name. */
   stepKey: (step: number) => string;
@@ -172,7 +172,11 @@ export function headingTextsOf(
   if (!usableTitle(title)) title = translate(fallbackKey, facts);
   if (!usableTitle(title)) title = translate('onboard.state.untitled', facts);
   const summary =
-    summaryField !== undefined && summaryField.trim() !== title.trim() ? summaryField : null;
+    summaryField !== undefined &&
+    summaryField.trim().length > 0 &&
+    summaryField.trim() !== title.trim()
+      ? summaryField
+      : null;
   return { title, summary };
 }
 

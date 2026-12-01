@@ -91,7 +91,12 @@
           <td data-label={$t('onboard.auto.result.aspect')}>{aspect}</td>
           <td data-label={$t('onboard.auto.result.value')}>{result.value}</td>
           <td data-label={$t('onboard.auto.result.reason')}>{reasonLabel(result.reason)}</td>
-          <td class="result-table__act" data-label={$t('onboard.auto.result.action_label')}>
+          <td
+            class="result-table__act"
+            data-label={hasChangeLink(result.aspect)
+              ? $t('onboard.auto.result.action_label')
+              : undefined}
+          >
             {#if hasChangeLink(result.aspect)}
               <Button
                 variant="secondary"
