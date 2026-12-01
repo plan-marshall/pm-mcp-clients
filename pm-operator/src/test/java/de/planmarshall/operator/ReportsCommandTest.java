@@ -498,6 +498,49 @@ class ReportsCommandTest {
     }
 
     @Test
+    @DisplayName("reports open words a 404 that carries a body by that body, never as a bare not-found")
+    void reportsOpenNotFoundWithBody() throws Exception {
+        var missingId = "rep-" + Generators.integers(1000, 9999).next();
+        var cause = Generators.letterStrings(8, 16).next();
+        fixture.start((request, response) -> response.json(404,
+                            "{\"error\":\"report_expired\",\"message\":\"%s\"}".formatted(cause)));
+
+        int code = execute("reports", "open", missingId);
+
+        assertAll(
+                            () -> assertEquals(1, code, err.toString()),
+                            () -> assertTrue(err.toString().contains(cause),
+                                                "the body's own cause is shown: " + err),
+                            () -> assertFalse(err.toString().contains("is no report of this machine"),
+                                                "a 404 with a body is not the bare not-found line: " + err));
+    }
+
+    @Test
+    @DisplayName("reports read renders a 404 whose body carries a code by that body, never as a bare not-found")
+    void reportsReadNotFoundWithBody() throws Exception {
+        var id = "rep-" + Generators.integers(1000, 9999).next();
+        var cause = Generators.letterStrings(8, 16).next();
+        fixture.start((request, response) -> {
+            if (request.target().endsWith("/read")) {
+                response.json(404, "{\"error\":\"report_expired\",\"message\":\"%s\"}".formatted(cause));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("reports", "read", id);
+
+        assertAll(
+                            () -> assertEquals(1, code, err.toString()),
+                            () -> assertTrue(err.toString().contains(cause),
+                                                "the body's own cause is shown: " + err),
+                            () -> assertFalse(err.toString().contains("is no report of this machine"),
+                                                "a 404 with a code is not the bare not-found line: " + err),
+                            () -> assertFalse(out.toString().contains("\u2713"),
+                                                "nothing was marked read: " + out));
+    }
+
+    @Test
     @DisplayName("reports groups hierarchically by project, epic, and plan")
     void reportsHierarchicalGrouping() throws Exception {
         var firstId = "rep-" + Generators.integers(1000, 3999).next();
