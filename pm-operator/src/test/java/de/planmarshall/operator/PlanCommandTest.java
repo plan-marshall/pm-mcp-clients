@@ -1190,6 +1190,59 @@ class PlanCommandTest {
         }
 
         @Test
+        @DisplayName("a path with two spaces in a row stands in its own field, unpadded, and feeds --file")
+        void printedPathKeepsASpacedPathWhole() throws Exception {
+            var planId = Generators.letterStrings(6, 10).next();
+            var first = Generators.letterStrings(3, 6).next();
+            var second = Generators.letterStrings(3, 6).next();
+            var path = "doc/" + first + "  " + second + ".txt";
+            var listPath = "/api/v1/plans/" + planId + "/changes";
+            fixture.start((request, response) -> {
+                if (listPath.equals(request.target())) {
+                    response.json(200, "{\"plan_id\":\"" + planId + "\",\"state\":\"captured\","
+                                        + "\"head\":\"9f3c2ab41d7e\",\"base_ref\":\"main\",\"files\":["
+                                        + "{\"path\":\"" + path + "\",\"status\":\"modified\",\"added\":1,"
+                                        + "\"removed\":0,\"binary\":false,\"unplanned\":false}]}");
+                } else if (request.target().contains("/changes/file")) {
+                    response.json(200, "{\"path\":\"" + path + "\",\"hunks\":[{\"old_start\":1,\"old_len\":1,"
+                                        + "\"new_start\":1,\"new_len\":1,\"lines\":[{\"kind\":\"context\","
+                                        + "\"text\":\"x\"}]}],\"binary\":false,\"truncated\":false}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+
+            var listCode = execute("plan", planId, "--changes");
+            var listText = out.toString();
+            var printed = printedFieldOf(listText);
+            out.getBuffer().setLength(0);
+            err.getBuffer().setLength(0);
+            var fileCode = execute("plan", planId, "--changes", "--file", printed);
+
+            assertAll(
+                                () -> assertEquals(0, listCode, listText),
+                                () -> assertEquals(path, printed,
+                                                    "the path stands in its own field, unpadded: " + listText),
+                                () -> assertEquals(0, fileCode, err.toString()),
+                                () -> assertTrue(out.toString().contains("@@"), out.toString()));
+        }
+
+        /**
+         * @param text the list the one-shot printed
+         * @return the path field of its only row, as the operator would copy it: the field between the
+         *         row's mark and its counts, never stripped of what the path carries
+         */
+        private static String printedFieldOf(String text) {
+            var line = text.lines().filter(candidate -> candidate.contains("  "))
+                                .filter(candidate -> candidate.contains(".txt"))
+                                .findFirst()
+                                .orElseThrow(() -> new AssertionError("no file row: " + text));
+            var start = line.indexOf("  ") + 2;
+            var end = line.indexOf("  +", start);
+            return line.substring(start, end);
+        }
+
+        @Test
         @DisplayName("the path the list prints is the one --file accepts")
         void printedPathFeedsTheFile() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
