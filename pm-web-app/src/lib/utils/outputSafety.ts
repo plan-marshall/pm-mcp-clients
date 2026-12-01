@@ -20,6 +20,19 @@
  */
 
 /**
+ * @param input the text
+ * @param index a position
+ * @returns how many bytes the introducer at that position occupies, or `0` when none starts there
+ */
+function introducerLengthAt(input: string, index: number): number {
+  if (input.startsWith('\x1B]', index) || input.startsWith('\x1BP', index)) {
+    return 2;
+  }
+  const char = input[index];
+  return char === '\x9D' || char === '\x90' ? 1 : 0;
+}
+
+/**
  * The length of the control string that starts at `index`, or `0` when the sequence has no
  * terminator before the next introducer.
  *
@@ -33,9 +46,7 @@
  */
 function controlStringLength(input: string, index: number): number {
   const isOsc = input.startsWith('\x1B]', index) || input[index] === '\x9D';
-  const cursorStart = input.startsWith('\x1B]', index) || input.startsWith('\x1BP', index)
-    ? index + 2
-    : index + 1;
+  const cursorStart = index + introducerLengthAt(input, index);
   for (let cursor = cursorStart; cursor < input.length; cursor += 1) {
     const at = input[cursor];
     if (at === '\x1B') {
@@ -63,11 +74,7 @@ export function stripControlSequences(input?: string | null): string {
   let text = '';
   let index = 0;
   while (index < input.length) {
-    const introducerLength = input.startsWith('\x1B]', index) || input.startsWith('\x1BP', index)
-      ? 2
-      : input[index] === '\x9D' || input[index] === '\x90'
-        ? 1
-        : 0;
+    const introducerLength = introducerLengthAt(input, index);
     if (introducerLength === 0) {
       text += input.charAt(index);
       index += 1;
