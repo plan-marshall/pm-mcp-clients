@@ -1546,6 +1546,14 @@ public final class OverviewFullScreenApp {
                             || STRUCTURAL_EVENTS.contains(kind);
     }
 
+    /**
+     * @param planId the plan
+     * @return the changes level this view holds for the plan, or {@code null} when it holds none
+     */
+    @Nullable ChangesLevel changesLevel(String planId) {
+        return changesLevels.get(planId);
+    }
+
     void refreshActiveLevels() {
         if (interrupted.get()) {
             // The program is leaving with the interrupt status: a read of an unresponsive runtime

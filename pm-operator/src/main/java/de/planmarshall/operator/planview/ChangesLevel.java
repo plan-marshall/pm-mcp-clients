@@ -70,7 +70,11 @@ public final class ChangesLevel {
     private static final int SHORT_HEAD = 7;
 
     private final String planId;
-    private PlanChangesAnswer answer;
+    /**
+     * The list the level holds. A capture replaces it on the live refresh's thread while a key's file
+     * read was started against the older one, so {@link #showFile} must see the replacement.
+     */
+    private volatile PlanChangesAnswer answer;
     private @Nullable ChangeSize size;
     private @Nullable String openPath;
     private @Nullable PlanChangeFile openFile;
