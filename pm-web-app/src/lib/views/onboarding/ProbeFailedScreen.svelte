@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /** One harness the probe could not use, as the runtime reports it. */
   interface Check {
@@ -21,9 +22,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.harness.probe-failed.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.harness.probe-failed.title" />
   </div>
   <dl class="detail-list" data-testid="probe-checks">
     {#each view.arrayField<Check>('checks') as check}

@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { hasMessage, t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * The automatic run's result (`auto.result`), per aspect, with the reason the runtime names.
@@ -72,9 +73,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.auto.result.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.auto.result.title" />
   </div>
   <table class="result-table" data-testid="auto-result">
     <thead>
@@ -89,10 +88,10 @@
       {#each results as result}
         {@const aspect = $t(aspectKey(result.aspect))}
         <tr>
-          <td>{aspect}</td>
-          <td>{result.value}</td>
-          <td>{reasonLabel(result.reason)}</td>
-          <td class="result-table__act">
+          <td data-label={$t('onboard.auto.result.aspect')}>{aspect}</td>
+          <td data-label={$t('onboard.auto.result.value')}>{result.value}</td>
+          <td data-label={$t('onboard.auto.result.reason')}>{reasonLabel(result.reason)}</td>
+          <td class="result-table__act" data-label={$t('onboard.auto.result.action_label')}>
             {#if hasChangeLink(result.aspect)}
               <Button
                 variant="secondary"
@@ -131,5 +130,13 @@
   .result-table__act {
     text-align: right;
     white-space: nowrap;
+  }
+
+  @media (max-width: 768px) {
+    /* A labelled row on the phone: the act is one row of the pair, never a held-open column. */
+    .result-table__act {
+      text-align: left;
+      white-space: normal;
+    }
   }
 </style>

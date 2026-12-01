@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * A read-only state of the onboarding: what the runtime reported as the title, the cause and the
@@ -12,9 +13,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.state.details')}
-    </h1>
+    <StateHeading {view} />
   </div>
   <dl class="detail-list">
     {#if view.field('provider')}

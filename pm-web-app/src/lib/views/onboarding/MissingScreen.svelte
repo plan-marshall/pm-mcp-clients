@@ -23,7 +23,7 @@
     </p>
   </div>
   <p class="missing-screen__command">
-    <code>$ {$t('onboard.missing_screen.command')}</code>
+    <code>{$t('onboard.missing_screen.command')}</code>
   </p>
   <div class="state-card__actions">
     <Button variant="secondary" on:click={view.onBack}>

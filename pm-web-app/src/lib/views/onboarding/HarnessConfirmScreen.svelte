@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * The confirmation of the enrolled harnesses (`harness.confirm`, `harness.add-confirm`): what is
@@ -12,9 +13,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.harness.confirm.title', { count: 0 })}
-    </h1>
+    <StateHeading {view} fallback="onboard.harness.confirm.title" />
   </div>
   {#if view.field('default')}
     <p class="state-card__summary">

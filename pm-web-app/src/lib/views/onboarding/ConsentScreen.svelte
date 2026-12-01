@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { fromStore } from 'svelte/store';
   import ConsentBox from '../../components/ConsentBox.svelte';
-  import { t } from '../../i18n';
-  import type { ScreenProps } from './screens';
+  import { hasMessage, t } from '../../i18n';
+  import { headingTextsOf, type ScreenProps } from './screens';
 
   /**
    * Every consent state (`<step>.consent`, `<step>.<action>-consent`): what the runtime looks for,
@@ -17,18 +18,38 @@
     if (target) view.onLink(target.id, { remember });
   }
 
-  /** Takes the decline link; a state that offers none keeps its last link as the way out. */
+  /**
+   * Takes the decline link.
+   *
+   * A state that offers no `no`/`decline` link answers with its first link that is not the primary
+   * act, never with the primary one: the refusal must not accept what it declines.
+   */
   function decline(): void {
-    const target = view.linkBy('no', 'decline') ?? view.links[0];
+    const target = view.linkBy('no', 'decline') ?? view.links.find((link) => !link.isPrimary);
     if (target) view.onLink(target.id, { remember: false });
   }
 
   /** The third answer a state may offer: allow the probing, refuse the model's advice. */
   const noAdvice = $derived(view.linkBy('no_advice'));
+
+  /** The active catalogue's translator, so the heading follows a language switch. */
+  const translator = fromStore(t);
+
+  /** The catalogue's heading of the consent state, and the runtime's summary under it. */
+  const heading = $derived(
+    headingTextsOf(
+      view.state,
+      view.field('summary'),
+      'common.consent.yes',
+      translator.current,
+      hasMessage,
+    ),
+  );
 </script>
 
 <ConsentBox
-  title={view.field('summary') ?? $t('common.consent.yes')}
+  title={heading.title}
+  summary={heading.summary ?? undefined}
   looksFor={view.field('looks_for')}
   inDir={view.field('in')}
   runs={view.field('runs')}

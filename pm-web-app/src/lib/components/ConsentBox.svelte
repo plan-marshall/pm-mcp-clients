@@ -10,6 +10,8 @@
    * action), and a consent that is never remembered says so instead of offering the choice.
    */
   export let title: string;
+  /** The runtime's summary, which stands under the catalogue's heading when it says more. */
+  export let summary: string | undefined = undefined;
   export let looksFor: string | undefined = undefined;
   export let inDir: string | undefined = undefined;
   export let runs: string | undefined = undefined;
@@ -33,7 +35,10 @@
 </script>
 
 <section class="consent-box" data-testid="consent-box">
-  <h2 class="consent-box__title">{title}</h2>
+  <h2 class="consent-box__title" tabindex="-1">{title}</h2>
+  {#if summary}
+    <p class="consent-box__summary">{summary}</p>
+  {/if}
 
   <dl class="consent-box__fields">
     {#if looksFor}
@@ -130,6 +135,12 @@
     font-weight: 600;
     margin-bottom: var(--space-4);
     color: var(--color-text-primary);
+  }
+
+  .consent-box__summary {
+    font-size: var(--text-base);
+    color: var(--color-text-secondary);
+    margin-bottom: var(--space-4);
   }
 
   .consent-box__fields {

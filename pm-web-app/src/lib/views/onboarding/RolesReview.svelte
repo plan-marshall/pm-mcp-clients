@@ -44,6 +44,7 @@
   import TextField from '../../components/TextField.svelte';
   import { hasMessage, t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * The role assignment (`roles.review`, `roles.reconfigure`).
@@ -432,9 +433,7 @@
 
 <div class="state-card" data-testid="roles-screen">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.roles.review.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.roles.review.title" />
     {#if view.state?.state === 'roles.review'}
       <p class="state-card__summary">
         {$t('onboard.roles.review.defaults', { count: roles.length })}

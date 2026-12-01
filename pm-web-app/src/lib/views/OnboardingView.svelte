@@ -133,12 +133,14 @@
     }
   }
 
-  /** Leaves a state the app cannot draw: back in the history, or the state read again. */
+  /**
+   * Leaves a state the app cannot draw: the runtime's state is read again.
+   *
+   * The fallback's Back never touches the browser history: `history.length > 1` counts pages that
+   * are not this app at all (a pairing page, another origin), so stepping back could leave the app
+   * or bounce. Re-reading the state keeps the operator on the fallback's own step.
+   */
   function goBack(): void {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      window.history.back();
-      return;
-    }
     void loadOnboardingState();
   }
 

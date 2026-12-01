@@ -97,6 +97,14 @@
   font-size: var(--text-sm);
 }
 
+/*
+ * A row that carries a name and a value and no check: two columns, so the value gets the width
+ * it names and the empty third column of the completed row never stands beside it.
+ */
+.completed-row--pair {
+  grid-template-columns: 1fr 2fr;
+}
+
 .completed-row__check {
   color: var(--color-success);
 }
@@ -204,9 +212,55 @@
   }
 
   .completed-row,
+  .completed-row--pair,
   .detail-row {
     grid-template-columns: 1fr;
     gap: var(--space-1);
+  }
+
+  /*
+   * The result table becomes a list of rows below 768 px (README.adoc, Phone): each row a labelled
+   * pair, the header hidden but kept for a screen reader, and the label drawn from the cell's own
+   * `data-label`. The layout stays usable down to 320 px without sideways scrolling.
+   */
+  .result-table,
+  .result-table thead,
+  .result-table tbody,
+  .result-table tr,
+  .result-table td {
+    display: block;
+  }
+
+  .result-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .result-table tr {
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+  }
+
+  .result-table td {
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-1) 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .result-table td::before {
+    content: attr(data-label);
+    flex: 0 0 8rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
   }
 
   .state-card__actions {
