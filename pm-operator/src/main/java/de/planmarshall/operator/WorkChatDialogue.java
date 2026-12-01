@@ -108,9 +108,21 @@ final class WorkChatDialogue {
         private List<String> starters = List.of();
         private boolean startersActive;
         private @Nullable String knowsSignature;
-        private final List<String> changeLines = new ArrayList<>();
+        private final Map<String, NoticeProgress> noticeProgress = new LinkedHashMap<>();
+        private final Map<String, List<String>> foldedNoticeLines = new LinkedHashMap<>();
         private final Map<String, OpenTarget> statusTargets = new LinkedHashMap<>();
         private @Nullable OpenTarget lastStatusTarget;
+
+        /**
+         * How much of one notice turn the dialogue has printed: the runtime re-emits a turn with
+         * every line so far, so the counts are what makes a re-emission print only its news.
+         */
+        private static final class NoticeProgress {
+
+            private int rendered;
+            private int narrative;
+            private boolean folded;
+        }
 
         private ChatLoopState(boolean endedChat) {
             this.endedChat = endedChat;
@@ -125,6 +137,8 @@ final class WorkChatDialogue {
             reportedLapsedTurnIds.clear();
             overtakenTurnIds.clear();
             statusTurnIds.clear();
+            noticeProgress.clear();
+            foldedNoticeLines.clear();
             startersActive = false;
             starters = List.of();
             before = chat.before();
@@ -154,7 +168,7 @@ final class WorkChatDialogue {
     private @Nullable String subjectRole;
     private @Nullable String lastKnowsItems;
     private @Nullable ChatLoopState activeLoop;
-    private final List<NarrativeLine> earlyNotices = new ArrayList<>();
+    private final Map<String, List<NarrativeLine>> earlyNotices = new LinkedHashMap<>();
     private boolean statusAbove;
 
     private WorkChatDialogue(OperatorContext context, PrintWriter out, String kind, String subjectId,
@@ -292,10 +306,13 @@ final class WorkChatDialogue {
             synchronized (this) {
                 activeLoop = loop;
                 if (!earlyNotices.isEmpty()) {
-                    if (cursorControl()) {
-                        showNoticeNow(List.copyOf(earlyNotices), loop);
-                    } else {
-                        showNotice(List.copyOf(earlyNotices), loop);
+                    for (var entry : earlyNotices.entrySet()) {
+                        var notice = new ChatStreamFollower.NoticeTurn(entry.getKey(), entry.getValue());
+                        if (cursorControl()) {
+                            showNoticeNow(notice, loop);
+                        } else {
+                            showNotice(notice, loop);
+                        }
                     }
                     earlyNotices.clear();
                 }
@@ -598,7 +615,9 @@ final class WorkChatDialogue {
     private void showChanges(ChatLoopState loop) {
         List<String> snapshot;
         synchronized (this) {
-            snapshot = List.copyOf(loop.changeLines);
+            var all = new ArrayList<String>();
+            loop.foldedNoticeLines.values().forEach(all::addAll);
+            snapshot = List.copyOf(all);
         }
         for (var line : snapshot) {
             prompt.raw(line);
@@ -615,7 +634,7 @@ final class WorkChatDialogue {
         var pending = follower.drainNotices();
         for (var notice : pending.notices()) {
             if (chat.id().equals(notice.chatId())) {
-                showNotice(notice.lines(), loop);
+                showNotice(new ChatStreamFollower.NoticeTurn(notice.turnId(), notice.lines()), loop);
             }
         }
         var endedEvent = pending.ended();
@@ -628,64 +647,108 @@ final class WorkChatDialogue {
 
     /**
      * Prints one notice turn: a line per thing that happened, with its time, or the fold of more
-     * than three lines, which {@code changes} prints.
+     * than three lines, which {@code changes} prints. A re-emission of a turn prints only the lines
+     * it has not printed yet, and folds it once.
      */
-    private void showNotice(List<NarrativeLine> lines, ChatLoopState loop) {
-        var rendered = renderNotice(lines);
+    private void showNotice(ChatStreamFollower.NoticeTurn notice, ChatLoopState loop) {
+        var rendered = renderNotice(notice.lines());
         if (rendered.isEmpty()) {
             return;
         }
+        var progress = progressFor(notice.turnId(), loop);
+        var fresh = unprintedText(rendered, progress);
+        var narrative = unprintedNarrative(notice.lines(), progress);
         if (rendered.size() > 3) {
-            loop.changeLines.addAll(rendered);
-            prompt.raw("  \u2013 " + foldedNotice(rendered.size()));
-            showNoticeStatusLines(lines, loop);
-            return;
-        }
-        for (var line : rendered) {
-            prompt.raw("  " + line);
+            foldNotice(notice.turnId(), rendered, progress, loop, false);
+        } else {
+            for (var line : fresh) {
+                prompt.raw("  " + line);
+            }
         }
         statusAbove = false;
-        showNoticeStatusLines(lines, loop);
+        showNoticeStatusLines(narrative, loop);
     }
 
     /**
      * A notice that arrives while no reply is followed is printed above the prompt at once.
      */
-    private void onNotice(List<NarrativeLine> lines) {
+    private void onNotice(ChatStreamFollower.NoticeTurn notice) {
         synchronized (this) {
             var loop = activeLoop;
             if (loop == null) {
-                earlyNotices.addAll(lines);
+                earlyNotices.put(notice.turnId(), notice.lines());
                 return;
             }
-            showNoticeNow(lines, loop);
+            showNoticeNow(notice, loop);
         }
     }
 
-    private void showNoticeNow(List<NarrativeLine> lines, ChatLoopState loop) {
-        var rendered = renderNotice(lines);
+    private void showNoticeNow(ChatStreamFollower.NoticeTurn notice, ChatLoopState loop) {
+        var rendered = renderNotice(notice.lines());
         if (rendered.isEmpty()) {
             return;
         }
-        if (rendered.size() > 3) {
-            loop.changeLines.addAll(rendered);
-            prompt.above("  \u2013 " + foldedNotice(rendered.size()));
-            statusAbove = true;
-            try {
-                showNoticeStatusLines(lines, loop);
-            } finally {
-                statusAbove = false;
-            }
-            return;
-        }
-        for (var line : rendered) {
-            prompt.above("  " + line);
-        }
+        var progress = progressFor(notice.turnId(), loop);
+        var fresh = unprintedText(rendered, progress);
+        var narrative = unprintedNarrative(notice.lines(), progress);
         statusAbove = true;
         try {
-            showNoticeStatusLines(lines, loop);
+            if (rendered.size() > 3) {
+                foldNotice(notice.turnId(), rendered, progress, loop, true);
+            } else {
+                for (var line : fresh) {
+                    prompt.above("  " + line);
+                }
+            }
+            showNoticeStatusLines(narrative, loop);
         } finally {
             statusAbove = false;
+        }
+    }
+
+    private static ChatLoopState.NoticeProgress progressFor(String turnId, ChatLoopState loop) {
+        return loop.noticeProgress.computeIfAbsent(turnId, _ -> new ChatLoopState.NoticeProgress());
+    }
+
+    /**
+     * @param rendered the whole turn as it renders now
+     * @param progress what of the turn was printed already, advanced past this emission
+     * @return the rendered lines this emission adds
+     */
+    private static List<String> unprintedText(List<String> rendered, ChatLoopState.NoticeProgress progress) {
+        var fresh = List.copyOf(rendered.subList(Math.min(progress.rendered, rendered.size()), rendered.size()));
+        progress.rendered = rendered.size();
+        return fresh;
+    }
+
+    /**
+     * @param lines    the whole turn as the stream carries it now
+     * @param progress what of the turn was shown already, advanced past this emission
+     * @return the narrative lines this emission adds, whose references still need their status line
+     */
+    private static List<NarrativeLine> unprintedNarrative(List<NarrativeLine> lines,
+                        ChatLoopState.NoticeProgress progress) {
+        var fresh = List.copyOf(lines.subList(Math.min(progress.narrative, lines.size()), lines.size()));
+        progress.narrative = lines.size();
+        return fresh;
+    }
+
+    /**
+     * Folds a notice turn of more than three lines: the design's one fold line, printed once however
+     * often the runtime re-emits the turn, and the lines {@code changes} prints, kept current.
+     */
+    private void foldNotice(String turnId, List<String> rendered, ChatLoopState.NoticeProgress progress,
+                        ChatLoopState loop, boolean above) {
+        loop.foldedNoticeLines.put(turnId, List.copyOf(rendered));
+        if (progress.folded) {
+            return;
+        }
+        progress.folded = true;
+        var line = "  \u2013 " + foldedNotice(rendered.size());
+        if (above) {
+            prompt.above(line);
+        } else {
+            prompt.raw(line);
         }
     }
 

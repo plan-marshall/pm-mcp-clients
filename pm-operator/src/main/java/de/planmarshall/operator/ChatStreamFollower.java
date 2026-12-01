@@ -93,6 +93,16 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
+     * One notice turn as the stream carried it: the runtime re-emits the same turn id with every
+     * line so far, so the turn id is what tells a re-emission from a new notice.
+     *
+     * @param turnId the notice turn's id
+     * @param lines  the notice's lines, as many as the runtime has written for it so far
+     */
+    record NoticeTurn(String turnId, List<NarrativeLine> lines) {
+    }
+
+    /**
      * What the stream carried that the dialogue prints between its prompts: the notices written
      * while no reply was followed, and a chat that ended meanwhile.
      *
@@ -107,7 +117,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final String subjectId;
     private final String locale;
     private final Consumer<ChatContext> replyContext;
-    private final Consumer<List<NarrativeLine>> noticePrinter;
+    private final Consumer<NoticeTurn> noticePrinter;
     private final boolean immediateNotices;
     private final @Nullable HttpExchange exchange;
     private final BlockingQueue<StreamItem> queue = new LinkedBlockingQueue<>();
@@ -128,7 +138,7 @@ final class ChatStreamFollower implements AutoCloseable {
      *                         next prompt (a terminal without cursor control)
      */
     private record Presentation(String locale, Consumer<ChatContext> replyContext,
-    Consumer<List<NarrativeLine>> noticePrinter, boolean immediateNotices) {
+    Consumer<NoticeTurn> noticePrinter, boolean immediateNotices) {
     }
 
     private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId,
@@ -165,7 +175,7 @@ final class ChatStreamFollower implements AutoCloseable {
      * @return the follower
      */
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale,
-                        Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter,
+                        Consumer<ChatContext> replyContext, Consumer<NoticeTurn> noticePrinter,
                         boolean immediateNotices) {
         HttpExchange opened = null;
         var presentation = new Presentation(locale, replyContext, noticePrinter, immediateNotices);
@@ -574,7 +584,7 @@ final class ChatStreamFollower implements AutoCloseable {
         if (immediateNotices && EVENT_COMPLETED.equals(name) && !following) {
             var completed = completedNotice(parsed);
             if (completed != null) {
-                noticePrinter.accept(completed.lines());
+                noticePrinter.accept(new NoticeTurn(completed.turnId(), completed.lines()));
                 return;
             }
         }
