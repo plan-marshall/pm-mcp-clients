@@ -515,6 +515,45 @@ describe('chat store and follow lifecycle', () => {
       expect(sentPayloads[1].client_turn_id).toBe(clientTurnId);
     });
 
+    it('does not move a stored Not-sent turn into a replacement chat when the operator typed first', async () => {
+      localStorage.setItem(
+        storageKeyForDraft(planTarget),
+        JSON.stringify({ chatId: 'chat-old', text: 'Old text', clientTurnId: 'ct-old' }),
+      );
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat({ id: 'chat-2' }));
+
+      const store = createChatStore(planTarget);
+      store.setDraft('Typed before the read');
+      await store.connect();
+
+      expect(get(store).turns).toHaveLength(0);
+      expect(get(store).draft).toBe('Typed before the read');
+    });
+
+    it('keeps the Not-sent id when the draft returns to its text', async () => {
+      const sentPayloads = mockFirstPostFails();
+      const store = createChatStore(planTarget);
+      await store.connect();
+      store.setDraft('Keep this draft safe');
+      await store.send();
+      const failed = get(store).turns.find((turn) => turn.delivery === 'not_sent');
+      const clientTurnId = failed!.client_turn_id;
+
+      store.setDraft('Keep this draft safety');
+      store.setDraft('Keep this draft safe');
+
+      const raw = localStorage.getItem(storageKeyForDraft(planTarget));
+      expect(JSON.parse(raw!) as { clientTurnId?: string }).toMatchObject({ clientTurnId });
+
+      const reloaded = createChatStore(planTarget);
+      await reloaded.connect();
+      expect(get(reloaded).turns.filter((turn) => turn.delivery === 'not_sent')).toHaveLength(1);
+      await reloaded.send();
+      expect(sentPayloads).toHaveLength(2);
+      expect(sentPayloads[1].client_turn_id).toBe(clientTurnId);
+    });
+
     it('keeps a Not-sent turn and the draft when a reset brings a snapshot of another chat', async () => {
       let emitEvent: (event: string, data: unknown) => void = () => {};
       vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
@@ -590,6 +629,44 @@ describe('chat store and follow lifecycle', () => {
       expect(notSent[0].client_turn_id).toBe(inFlight!.client_turn_id);
       expect(get(store).draft).toBe('Keep me');
       expect(localStorage.getItem(storageKeyForDraft(planTarget))).toContain('Keep me');
+    });
+
+    it('does not show a send accepted after a chat change in the new chat', async () => {
+      let emitEvent: (event: string, data: unknown) => void = () => {};
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+        emitEvent = onEvent;
+        return () => {};
+      });
+      const reads: ChatResource[] = [makeChat(), makeChat({ id: 'chat-2' })];
+      let resolveSend!: (value: { turn_id: string }) => void;
+      vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+        if (method === 'GET' && path === '/api/v1/plans/fix-relay/chat') {
+          return reads.shift() ?? makeChat();
+        }
+        if (method === 'POST' && path === turnsPath) {
+          return new Promise<{ turn_id: string }>((resolve) => {
+            resolveSend = resolve;
+          });
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+      });
+
+      const store = createChatStore(planTarget);
+      await store.connect();
+      store.setDraft('Sent before the change');
+      const sending = store.send();
+      await vi.waitFor(() => expect(resolveSend).toBeTypeOf('function'));
+      const clientTurnId = get(store).turns.find((turn) => turn.delivery === 'sending')?.client_turn_id;
+
+      emitEvent('reset', {});
+      await vi.waitFor(() => expect(get(store).chat?.id).toBe('chat-2'));
+
+      resolveSend({ turn_id: 't-accepted-elsewhere' });
+      await sending;
+
+      const turns = get(store).turns;
+      expect(turns.some((turn) => turn.client_turn_id === clientTurnId)).toBe(false);
+      expect(turns.some((turn) => turn.turn_id === 't-accepted-elsewhere')).toBe(false);
     });
   });
 
@@ -874,6 +951,136 @@ describe('chat store and follow lifecycle', () => {
       });
     },
   );
+
+  it('keeps an act failure that lands while a snapshot read is in flight', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const proposal = {
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'revision' as const,
+      summary: 'A revision',
+      applies: null,
+      before: null,
+      after: null,
+      state: 'open' as const,
+      finding: null,
+    };
+    let reads = 0;
+    let resolveReset!: (resource: ChatResource) => void;
+    vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+      if (path === '/api/v1/plans/fix-relay/process') {
+        return { instance_version: 1 };
+      }
+      if (path.endsWith('/proposal/accept')) {
+        throw new Error('network_offline');
+      }
+      if (method === 'GET' && path === '/api/v1/plans/fix-relay/chat') {
+        reads += 1;
+        if (reads === 1) {
+          return makeChat({ proposal });
+        }
+        return new Promise<ChatResource>((resolve) => {
+          resolveReset = resolve;
+        });
+      }
+      throw new Error(`Unexpected ${method} ${path}`);
+    });
+
+    const store = createChatStore(planTarget);
+    await store.connect();
+    onEvent?.('reset', {});
+    await vi.waitFor(() => expect(resolveReset).toBeTypeOf('function'));
+
+    await store.acceptProposal('t-prop');
+    expect(get(store).failure?.act).toBe('accept');
+
+    resolveReset(
+      makeChat({
+        proposal,
+        turns: [
+          {
+            turn_id: 't-after-reset',
+            kind: 'message',
+            author: 'planner',
+            status: 'complete',
+            format: 'plain',
+            untrusted: false,
+            model: 'sonnet',
+            text: 'After the reset',
+            steps: [],
+            refs: [],
+            at: '2026-11-27T10:00:00Z',
+            reason: null,
+            lines: [],
+          },
+        ],
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(get(store).turns.some((turn) => turn.turn_id === 't-after-reset')).toBe(true),
+    );
+    expect(get(store).failure?.act).toBe('accept');
+  });
+
+  it('does not clear a Reject failure when a queued clearance resolves', async () => {
+    let onEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      onEvent = callback;
+      return () => {};
+    });
+    const proposal = {
+      turn_id: 't-prop',
+      reply_turn_id: 't-1',
+      kind: 'revision' as const,
+      summary: 'A revision',
+      applies: null,
+      before: null,
+      after: null,
+      state: 'open' as const,
+      finding: null,
+    };
+    let resolveClearance!: (value: { instance_version: number }) => void;
+    let versionReads = 0;
+    vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+      if (path === '/api/v1/plans/fix-relay/process') {
+        versionReads += 1;
+        if (versionReads <= 2) {
+          return { instance_version: 1, queued_revision: { chat_id: 'c', turn_id: 't' } };
+        }
+        return new Promise<{ instance_version: number }>((resolve) => {
+          resolveClearance = resolve;
+        });
+      }
+      if (path.endsWith('/proposal/accept')) {
+        const error = new Error('conflict') as Error & { status?: number; detail?: string };
+        error.status = 409;
+        error.detail = 'chat.finding.already_queued';
+        throw error;
+      }
+      if (path.endsWith('/proposal/reject')) {
+        throw new Error('network_offline');
+      }
+      return makeChat({ proposal });
+    });
+
+    const store = createChatStore(planTarget);
+    await store.connect();
+    await store.acceptProposal('t-prop');
+    expect(get(store).failure?.act).toBe('accept');
+
+    onEvent?.('plan.revision_queued', { plan_id: 'fix-relay', queued_revision: null });
+    await vi.waitFor(() => expect(resolveClearance).toBeTypeOf('function'));
+    await store.rejectProposal('t-prop');
+    expect(get(store).failure?.act).toBe('reject');
+
+    resolveClearance({ instance_version: 1 });
+    await vi.waitFor(() => expect(get(store).chat?.proposal?.finding ?? null).toBeNull());
+    expect(get(store).failure?.act).toBe('reject');
+  });
 
   it('lapses an open proposal when the runtime announces it lapsed', async () => {
     let onEvent: ((event: string, data: unknown) => void) | undefined;
