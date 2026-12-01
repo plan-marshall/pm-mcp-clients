@@ -929,7 +929,7 @@ export function createChatStore(
     if (archive || state.sending) return;
     const targetTurn = state.turns.find((turn) => turn.client_turn_id === clientTurnId);
     // Only a turn whose POST failed is retried: a delivered turn is not re-posted.
-    if (!targetTurn || targetTurn.delivery !== 'not_sent') return;
+    if (targetTurn?.delivery !== 'not_sent') return;
     const sendingTurn: LocalChatTurn = {
       ...targetTurn,
       status: 'streaming',
