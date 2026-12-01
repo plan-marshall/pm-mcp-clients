@@ -230,7 +230,7 @@ What lies above what is stated once, as tokens of `tokens.css`, and no component
 |`Dialog`, `ConfirmDialog`, the command palette; as native `<dialog>` elements opened with `showModal()` they lie in the browser's top layer, above every layer of this table, so the token holds only for a modal still drawn by hand
 |===
 
-The modals that are still drawn by hand on layers of their own — `PlanSettingsModal`, `GitSourceIntakeModal` and `LessonSourceModal` (`50`), the view of the project explorer (`110`), and `SideColumn` (`60`) — take design tokens when they move onto `Dialog` and the template vocabulary.
+The modals that are still drawn by hand on layers of their own — `PlanSettingsModal`, `GitSourceIntakeModal` and `LessonSourceModal` (`50`), the view of the project explorer, and `SideColumn` (`60`) — take design tokens when they move onto `Dialog` and the template vocabulary.
 
 [#link]
 === Link

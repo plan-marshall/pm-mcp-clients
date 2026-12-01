@@ -378,8 +378,9 @@ describe('ProjectOnboardingView component', () => {
 
     render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
 
+    // A mouse click does not focus the button in every browser (Safari leaves the focus on the
+    // body), so this is the path that passes the opener as `returnFocusElement`.
     const opener = await screen.findByTestId('project-chat-open');
-    opener.focus();
     await fireEvent.click(opener);
     const dialog = await screen.findByTestId('project-chat-drawer');
 
@@ -396,8 +397,8 @@ describe('ProjectOnboardingView component', () => {
 
     const opener = await screen.findByTestId('project-chat-open');
     await fireEvent.click(opener);
-    await screen.findByTestId('project-chat-drawer');
-    const backdrop = document.querySelector('.dialog-backdrop');
+    const dialog = await screen.findByTestId('project-chat-drawer');
+    const backdrop = dialog.parentElement;
     expect(backdrop).not.toBeNull();
 
     await fireEvent.click(backdrop as HTMLElement);

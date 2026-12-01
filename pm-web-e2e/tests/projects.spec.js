@@ -36,7 +36,7 @@ const LABELS = { en: 'Your question', de: 'Deine Frage' };
 const CHAT_RUN = {
   project_id: 'plan-marshall',
   onboarding_id: 'onb-plan-marshall',
-  checkout_path: '/Users/oliver/git/plan-marshall',
+  checkout_path: '~/git/plan-marshall',
   step: 3,
   total_steps: 10,
   state: 'project.enrolment',
