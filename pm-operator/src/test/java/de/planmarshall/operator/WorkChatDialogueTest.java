@@ -2498,10 +2498,10 @@ class WorkChatDialogueTest {
                 });
                 assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
                 term.type("older\n");
-                assertTrue(term.awaitOutput("earlier turns could not be read", 1, 5000), term.rawOutput());
                 term.type("q\n");
                 term.endOfInput();
                 runner.join(5000);
+                assertTrue(out.toString().contains("earlier turns could not be read"), out.toString());
                 assertFalse(runner.isAlive(), "the chat goes on after the page could not be read");
             }
         }

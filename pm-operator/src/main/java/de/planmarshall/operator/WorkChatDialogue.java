@@ -620,7 +620,14 @@ final class WorkChatDialogue {
             prompt.line("operator.actions.chat.no_older", Map.of());
             return;
         }
-        var page = client.chatPage(kind, subjectId, loop.before);
+        ChatResource page;
+        try {
+            page = client.chatPage(kind, subjectId, loop.before);
+        } catch (IOException _) {
+            // An unreadable page is not the end of the chat: the operator can ask again.
+            prompt.line("operator.actions.chat.older_unreadable", Map.of());
+            return;
+        }
         for (var turn : page.turns()) {
             showTurn(turn);
             if (turn.status() != TurnStatus.STREAMING) {
