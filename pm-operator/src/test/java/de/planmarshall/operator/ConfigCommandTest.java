@@ -419,8 +419,12 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(3, code, text),
-                            () -> assertTrue(text.contains("Changed meanwhile: it is now 30"), text),
-                            () -> assertTrue(text.contains("--no-input stops here."), text));
+                            () -> assertEquals(List.of(
+                                                "Changed meanwhile: it is now 30. Yours was not applied.",
+                                                "Changed meanwhile: it is now 30; --no-input stops here."),
+                                                text.lines().toList(),
+                                                "the conflict line, then the --no-input line, both on stdout"),
+                            () -> assertEquals("", err.toString(), "no refusal line on stderr"));
     }
 
     @Test

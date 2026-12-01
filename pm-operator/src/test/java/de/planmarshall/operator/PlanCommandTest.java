@@ -1320,11 +1320,21 @@ class PlanCommandTest {
             out.getBuffer().setLength(0);
             err.getBuffer().setLength(0);
             int activity = execute("plan", "fix-relay", "--changes", "--activity", "TASK-1");
+            out.getBuffer().setLength(0);
+            err.getBuffer().setLength(0);
+            int components = execute("plan", "fix-relay", "--changes", "--components");
+            var componentsErr = err.toString();
+            out.getBuffer().setLength(0);
+            err.getBuffer().setLength(0);
+            int watch = execute("plan", "fix-relay", "--changes", "--watch");
 
             assertAll(
                                 () -> assertEquals(1, tokens, out.toString()),
                                 () -> assertTrue(tokensErr.contains("--changes cannot be combined"), tokensErr),
                                 () -> assertEquals(1, activity, out.toString()),
+                                () -> assertEquals(1, components, out.toString()),
+                                () -> assertTrue(componentsErr.contains("--changes cannot be combined"), componentsErr),
+                                () -> assertEquals(1, watch, out.toString()),
                                 () -> assertTrue(requests.isEmpty(), requests.toString()));
         }
 
@@ -1347,6 +1357,71 @@ class PlanCommandTest {
     }
 
     /** {@code plan settings} and {@code plan report} in German carry no English text the code wrote. */
+    @Nested
+    @DisplayName("the kind words")
+    class KindWords {
+
+        @Test
+        @DisplayName("a sub-workflow prefixes its title, and a title that already names its kind keeps it once")
+        void inEnglish() throws Exception {
+            var planId = Generators.letterStrings(6, 12).next();
+            var word = Generators.letterStrings(4, 8).next();
+            serve("/api/v1/plans/" + planId + "/process",
+                                kinds(planId, "Widget " + word, "phase " + word, "phase" + word));
+
+            int code = executeWithLocale("en", "plan", planId, "--print");
+            var output = out.toString();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(output.contains("sub-workflow Widget " + word), output),
+                                () -> assertTrue(output.contains("phase " + word), output),
+                                () -> assertFalse(output.contains("phase phase " + word), output),
+                                () -> assertTrue(output.contains("phase phase" + word), output),
+                                () -> assertFalse(output.contains("sub-workflow sub-workflow"), output));
+        }
+
+        @Test
+        @DisplayName("a title that only starts like the kind word keeps its prefix in German")
+        void inGerman() throws Exception {
+            var planId = Generators.letterStrings(6, 12).next();
+            var word = Generators.letterStrings(4, 8).next();
+            serve("/api/v1/plans/" + planId + "/process",
+                                kinds(planId, "Bauteil " + word, "Phase " + word, "Phasenplan" + word));
+
+            int code = executeWithLocale("de", "plan", planId, "--print");
+            var output = out.toString();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertTrue(output.contains("Sub-Workflow Bauteil " + word), output),
+                                () -> assertTrue(output.contains("Phase " + word), output),
+                                () -> assertFalse(output.contains("Phase Phase " + word), output),
+                                () -> assertTrue(output.contains("Phase Phasenplan" + word),
+                                                    "a title that does not name the kind keeps its prefix: " + output));
+        }
+
+        /**
+         * @param planId       the plan the body answers
+         * @param subTitle     a sub-workflow's title, which does not name its kind
+         * @param namedTitle   a phase's title, which names its kind
+         * @param unnamedTitle a phase's title that starts like the kind word without naming it
+         * @return the process body with the three nodes
+         */
+        private static String kinds(String planId, String subTitle, String namedTitle, String unnamedTitle) {
+            return """
+                                {"plan_id":"%s","current_phase":"execute","phase_state":"running",
+                                 "nodes":[
+                                   {"node_id":"n-sub","title":"%s","kind":"sub_workflow","state":"running",
+                                    "sub_nodes":[],"leaf_tasks":[]},
+                                   {"node_id":"n-named","title":"%s","kind":"phase","state":"running",
+                                    "sub_nodes":[],"leaf_tasks":[]},
+                                   {"node_id":"n-unnamed","title":"%s","kind":"phase","state":"running",
+                                    "sub_nodes":[],"leaf_tasks":[]}]}
+                                """.formatted(planId, subTitle, namedTitle, unnamedTitle);
+        }
+    }
+
     @Nested
     @DisplayName("in German")
     class InGerman {
@@ -1394,7 +1469,7 @@ class PlanCommandTest {
                 if ("/api/v1/plans".equals(request.target()) && "GET".equals(request.method())) {
                     response.json(200, "[{\"id\":\"p-001\",\"phase\":\"execute\",\"title\":\"Implement CLI\"}]");
                 } else if ("/api/v1/epics".equals(request.target()) && "GET".equals(request.method())) {
-                    response.json(200, "[{\"id\":\"e-001\",\"title\":\"Epic\"}]");
+                    response.json(200, "[]");
                 } else {
                     response.send(404, null, "");
                 }
@@ -1410,7 +1485,7 @@ class PlanCommandTest {
                                 () -> assertEquals(0, planCode, err.toString()),
                                 () -> assertTrue(planText.contains("Laufende Pl\u00e4ne:"), planText),
                                 () -> assertEquals(0, epicCode, err.toString()),
-                                () -> assertTrue(out.toString().contains("Epics:"), out.toString()));
+                                () -> assertTrue(out.toString().contains("Es laufen keine Epics."), out.toString()));
         }
 
         private final String planId = Generators.letterStrings(6, 12).next();

@@ -238,6 +238,18 @@ class ExitCodesTest {
         }
     }
 
+    /**
+     * The success rows that call their verb with no argument, each with the reason it carries none.
+     * Three of the verbs answer with their own usage, because the shared setup does not serve the
+     * installation layout or answer shape their sub-verbs need; {@code drain} takes no argument at
+     * all, its runtime being the one the record names.
+     */
+    private static final Map<String, String> NO_ARGUMENT_ROWS = Map.of(
+                        "drain", "the verb takes no argument: the runtime it signals is the one the record names",
+                        "credentials", "its sub-verbs act on a credential store the shared setup does not serve",
+                        "recipe", "its sub-verbs need a recipe corpus this checkout does not install",
+                        "roles", "its sub-verbs read the role set this machine does not install");
+
     private static Map<String, VerbCases> registry() {
         var all = List.of(
                             new Cases("status")
@@ -663,9 +675,26 @@ class ExitCodesTest {
 
             assertEquals(0, code, label + " did not exit 0." + streams());
             assertEquals(List.of(), errLinesAfterNotice(), label + " printed on stderr." + streams());
-            if (!row.args().isEmpty()) {
-                // A row that names an argument must reach the verb's work, never stop at its parent help.
-                assertFalse(out.toString().contains("Usage: pm-operator " + verb),
+            var printed = out.toString();
+            var usage = "Usage: pm-operator " + verb;
+            if ("web".equals(verb) && row.args().equals(List.of("devices"))) {
+                // web devices stays the one row it was: it is exempt from the parent-help rule, and its
+                // default output is the devices listing instead.
+                assertTrue(printed.contains("No paired devices."),
+                                    label + " did not print the devices listing." + streams());
+            } else if (row.args().isEmpty()) {
+                // A row without an argument reaches the verb's work too, never stops at its parent help;
+                // the rows that cannot are the recorded ones, each with the reason it carries no argument.
+                var reason = NO_ARGUMENT_ROWS.get(verb);
+                if (reason != null) {
+                    assertFalse(reason.isBlank(), verb + " is listed with no reason");
+                    assertFalse(printed.isBlank(), label + " printed nothing." + streams());
+                } else {
+                    assertFalse(printed.contains(usage),
+                                        label + " printed the parent help instead of doing its work." + streams());
+                }
+            } else {
+                assertFalse(printed.contains(usage),
                                     label + " printed the parent help instead of doing its work." + streams());
             }
         }
