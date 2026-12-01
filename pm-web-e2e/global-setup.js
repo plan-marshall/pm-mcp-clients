@@ -79,7 +79,7 @@ export default async function globalSetup() {
     fs.rmSync(path.resolve(rootDir, 'pm-api/target/classes'), { recursive: true, force: true });
     try {
       execSync(
-        `./mvnw compile dependency:build-classpath -Dmdep.outputFile=${tmpClasspathFile} -pl pm-mock-runtime -am`,
+        `./mvnw compile dependency:build-classpath -Dmdep.outputFile='${tmpClasspathFile}' -pl pm-mock-runtime -am`,
         { cwd: rootDir, stdio: 'inherit' },
       );
     } catch (err) {

@@ -49,8 +49,8 @@ function ageTree(dir, seconds) {
 }
 
 /**
- * Builds a fresh-looking repository root: every mock input exists and is exactly as old as the
- * build stamp.
+ * Builds a fresh-looking repository root: every mock input exists and is older than the build
+ * stamp, which is the state the rule must not rebuild.
  *
  * @param t the test context, which removes the root afterwards
  * @returns the fixture root
@@ -61,7 +61,7 @@ function mockFixture(t) {
   write(root, 'pm-mock-runtime/target/classes/de/planmarshall/mock/MockRuntimeCli.class');
   write(root, 'pm-api/target/classes/de/planmarshall/api/MockRuntime.class');
   write(root, 'pm-mock-runtime/target/classpath.txt', '/repo/pm-api/target/classes');
-  write(root, 'pm-mock-runtime/target/.build-stamp');
+  const stamp = write(root, 'pm-mock-runtime/target/.build-stamp');
   write(root, 'pm-mock-runtime/src/main/java/de/planmarshall/mock/MockRuntimeCli.java');
   write(root, 'pm-mock-runtime/src/main/resources/scenarios/web-pairing.json', '{}');
   write(root, 'pm-api/src/main/java/de/planmarshall/api/MockRuntime.java');
@@ -70,6 +70,8 @@ function mockFixture(t) {
   write(root, 'pm-api/pom.xml', '<project/>');
   write(root, 'pom.xml', '<project/>');
   ageTree(root, STAMP_SECONDS);
+  // The stamp is newer than every input, so "older" is a real ordering rather than a tie.
+  fs.utimesSync(stamp, STAMP_SECONDS + 10, STAMP_SECONDS + 10);
   return root;
 }
 
