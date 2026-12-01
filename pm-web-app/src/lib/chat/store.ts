@@ -473,7 +473,7 @@ export function createChatStore(
     }
 
     const restoredTurn = takeRestoredTurn(resource.id, prevChatId);
-    if (restoredTurn && state.draft === restoredTurn.text) {
+    if (restoredTurn?.text === state.draft) {
       // An edit before the first read cleared the stored id; the restored turn still owns the text.
       writeStoredDraft(
         draftKey,
