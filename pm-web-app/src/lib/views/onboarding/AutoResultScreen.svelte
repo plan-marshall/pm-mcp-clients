@@ -88,16 +88,21 @@
       {#each results as result}
         {@const aspect = $t(aspectKey(result.aspect))}
         <tr>
-          <td data-label={$t('onboard.auto.result.aspect')}>{aspect}</td>
-          <td data-label={$t('onboard.auto.result.value')}>{result.value}</td>
-          <td data-label={$t('onboard.auto.result.reason')}>{reasonLabel(result.reason)}</td>
-          <td
-            class="result-table__act"
-            data-label={hasChangeLink(result.aspect)
-              ? $t('onboard.auto.result.action_label')
-              : undefined}
-          >
+          <td>
+            <span class="result-table__label">{$t('onboard.auto.result.aspect')}</span>
+            {aspect}
+          </td>
+          <td>
+            <span class="result-table__label">{$t('onboard.auto.result.value')}</span>
+            {result.value}
+          </td>
+          <td>
+            <span class="result-table__label">{$t('onboard.auto.result.reason')}</span>
+            {reasonLabel(result.reason)}
+          </td>
+          <td class="result-table__act" data-empty={!hasChangeLink(result.aspect)}>
             {#if hasChangeLink(result.aspect)}
+              <span class="result-table__label">{$t('onboard.auto.result.action_label')}</span>
               <Button
                 variant="secondary"
                 loading={view.busy}

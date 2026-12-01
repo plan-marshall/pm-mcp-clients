@@ -2718,17 +2718,17 @@ describe('rows and the result table (D3)', () => {
 
     const table = screen.getByTestId('auto-result');
     const rows = table.querySelectorAll('tbody tr');
-    const labelled = rows[0].querySelectorAll('td');
-    expect(labelled[0]).toHaveAttribute('data-label', 'Aspect');
-    expect(labelled[1]).toHaveAttribute('data-label', 'Value');
-    expect(labelled[2]).toHaveAttribute('data-label', 'Why');
-    // The action column's label stands only where the cell carries an act: an empty cell must not
-    // print "Change this aspect" with nothing under it.
-    expect(labelled[3]).toHaveAttribute('data-label', 'Change this aspect');
-    expect(rows[1].querySelectorAll('td')[3]).not.toHaveAttribute('data-label');
+    const labels = [...rows[0].querySelectorAll('.result-table__label')].map((label) =>
+      label.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Aspect', 'Value', 'Why', 'Change this aspect']);
+    // The action cell's label stands only where the cell carries an act: no empty labelled row.
+    expect(rows[1].querySelectorAll('.result-table__label')).toHaveLength(3);
+    expect(rows[1].querySelector('.result-table__act')).toHaveAttribute('data-empty', 'true');
 
     const phone = blockOf(screensCss, '@media (max-width: 768px)');
-    expect(ruleOf(phone, '.result-table td::before')).toMatch(/content:\s*attr\(data-label\)/);
+    expect(ruleOf(phone, '.result-table__label')).toMatch(/display:\s*block\s*;/);
+    expect(ruleOf(phone, '.result-table td[data-empty=\'true\']')).toMatch(/display:\s*none\s*;/);
   });
 });
 

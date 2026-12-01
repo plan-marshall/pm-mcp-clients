@@ -188,6 +188,11 @@
   background-color: var(--color-bg-subtle);
 }
 
+/* The per-cell label exists for the phone layout only; the header carries it from 768 px up. */
+.result-table__label {
+  display: none;
+}
+
 .badge-success {
   display: inline-flex;
   align-items: center;
@@ -249,18 +254,26 @@
   }
 
   .result-table td {
-    display: flex;
-    gap: var(--space-3);
+    display: block;
     padding: var(--space-1) 0;
     border-bottom: 0;
     overflow-wrap: anywhere;
   }
 
-  .result-table td::before {
-    content: attr(data-label);
-    flex: 0 0 8rem;
+  /*
+   * The label is real text, never `::before` content: CSS generated content is not reliably
+   * announced, so the pair would exist visually only.
+   */
+  .result-table__label {
+    display: block;
+    font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-text-secondary);
+  }
+
+  /* A cell with no act prints no empty labelled row. */
+  .result-table td[data-empty='true'] {
+    display: none;
   }
 
   .state-card__actions {
