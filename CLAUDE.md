@@ -42,7 +42,14 @@ holds only what is specific to this repository.
   10:20 min: about 1 min for `pm-web-app`, 8 min for `pm-operator`). The full verify and the quality gate stay
   mandatory before a pull request.
 - Playwright suite: runs only with `-Pe2e` (`./mvnw verify -Pe2e -pl pm-web-e2e -am`, about 7 min); the default
-  build runs lint and the ports guard of `pm-web-e2e` only. Run it locally when `pm-web-app` or `pm-web-e2e` changed.
+  build runs lint, the ports guard and the setup-check tests of `pm-web-e2e` only. Run it locally when `pm-web-app`
+  or `pm-web-e2e` changed. Before the suite starts it stops with "run `npm ci` in `pm-web-app`" when the installed
+  lock metadata (`pm-web-app/node_modules/.package-lock.json`) does not match `pm-web-app/package-lock.json` — it
+  compares those two lockfiles and never installs — and the global setup rebuilds `pm-api` and `pm-mock-runtime` when
+  their sources, scenarios or POMs are newer than the last mock build (the rule of `pm-mock-runtime/start.sh`,
+  applied at millisecond precision). A mock already answering on the default port is reused, not rebuilt; an
+  assigned `PM_MOCK_WEB_PORT` whose port is taken stops the run. Stop your own mock to get the rebuild, and never
+  stop one you did not start.
 - Coverage: `./mvnw verify -Pcoverage` (minimum 80% instruction and branch coverage per module)
 - Integration tests: `./mvnw verify -Pintegration-tests`
 - Native binaries and their integration tests: `./mvnw verify -Pnative,integration-tests` with `GRAALVM_HOME` and
@@ -110,8 +117,8 @@ hard rules:
   condition the code produces — an awaited event, a `waitFor` or fake timers.
 - The npm scripts `lint`, `format`, `test`, `test:ci-strict` and `quality` stay in every web `package.json`. `quality`
   is the module's local full check (`lint` plus `format:check` in `pm-web-e2e`, `lint` plus `test:ci` in `pm-web-app`);
-  the Maven build runs `lint` and the tests that need no browser (`test:ci` in `pm-web-app`, `test:ports-guard` in
-  `pm-web-e2e`).
+  the Maven build runs `lint` and the tests that need no browser (`test:ci` in `pm-web-app`, `test:ports-guard` and
+  `test:setup` in `pm-web-e2e`).
 - The Svelte and SvelteKit layout under `src/` is this project's own structure and stands in for the standard project
   types of `pm-dev-frontend-cui:cui-javascript-project` (no `src/main/resources/static/js/`, `src/main/webapp/js/` or
   `src/main/js/`).

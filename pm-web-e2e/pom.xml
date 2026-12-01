@@ -83,6 +83,16 @@
                             <arguments>run test:ports-guard</arguments>
                         </configuration>
                     </execution>
+                    <execution>
+                        <id>npm-setup-test</id>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <phase>test</phase>
+                        <configuration>
+                            <arguments>run test:setup</arguments>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
 
