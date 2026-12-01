@@ -738,7 +738,7 @@
    */
   let fallbackNodeId = $state<string | null>(null);
   const selectedNodeId = $derived(
-    nodeIdOfPath(plan?.nodes ?? [], $runtimeStore.phaseNode) ?? fallbackNodeId,
+    nodeIdOfPath(plan?.nodes ?? [], $runtimeStore.phaseNode ?? null) ?? fallbackNodeId,
   );
   const selectedNode = $derived(findNode(plan?.nodes ?? [], selectedNodeId));
   let taskActivity = $state<TaskActivity | null>(null);
