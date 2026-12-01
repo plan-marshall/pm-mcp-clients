@@ -220,12 +220,12 @@ class ChangesLevelTest {
         }
 
         @Test
-        @DisplayName("the scrollback section is the file's row and its hunks, never the whole list")
-        void openFileRows() throws Exception {
+        @DisplayName("the printed section is the file's row and its hunks, never the whole list")
+        void openFilePrintableRows() throws Exception {
             var level = level();
             level.showFile(PlanChangeFile.fromJson(FILE), level.answer());
 
-            var rows = level.openFileRows("en");
+            var rows = level.openFilePrintableRows("en");
 
             assertAll(
                                 () -> assertEquals(5, rows.size()),

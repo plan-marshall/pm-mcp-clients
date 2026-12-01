@@ -55,7 +55,7 @@ public final class ChangesLevel {
     private static final String REMOVED = "\u2212";
     private static final String ADDED = "+";
     private static final String CONTEXT = " ";
-    /** The marker of a printed removed line: an ASCII {@code -}, so that the output feeds patch. */
+    /** The marker of a printed removed line: an ASCII {@code -}, not the full-screen view's. */
     private static final String PIPED_REMOVED = "-";
     private static final String MARK_ADDED = "A";
     private static final String MARK_MODIFIED = "M";
@@ -223,19 +223,6 @@ public final class ChangesLevel {
     /**
      * @param path   the file's path
      * @param locale the interface locale
-     * @return the row the list serves for the path, or {@code null} when it names none
-     */
-    public @Nullable TuiRow fileRowOf(String path, String locale) {
-        if (!(answer instanceof PlanChangesCaptured captured)) {
-            return null;
-        }
-        var row = rowOf(captured, path);
-        return row != null ? fileRow(row, locale) : null;
-    }
-
-    /**
-     * @param path   the file's path
-     * @param locale the interface locale
      * @return the printed row the list serves for the path, or {@code null} when it names none
      */
     public @Nullable TuiRow printableFileRowOf(String path, String locale) {
@@ -329,29 +316,9 @@ public final class ChangesLevel {
     }
 
     /**
-     * The section the scrollback prints for one file: its row and its hunks, never the whole list
-     * ({@code plan <id> --changes --file <path>}).
-     *
-     * @param locale the interface locale
-     * @return the open file's row and hunks, or an empty list when no file is open
-     */
-    public List<TuiRow> openFileRows(String locale) {
-        if (openPath == null || openFile == null || !(answer instanceof PlanChangesCaptured captured)) {
-            return List.of();
-        }
-        var rows = new ArrayList<TuiRow>();
-        captured.files().stream()
-                            .filter(file -> file.path().equals(openPath))
-                            .findFirst()
-                            .ifPresent(file -> rows.add(fileRow(file, locale)));
-        appendHunkRows(rows, openFile, locale);
-        return List.copyOf(rows);
-    }
-
-    /**
      * The section the scrollback prints for one file in its printed form: the file's full path and
-     * its hunks with their own text, one ASCII marker and no indent, so that the output feeds
-     * {@code patch} ({@code plan <id> --changes --file <path>}).
+     * its hunks with their own text, one ASCII marker and no indent ({@code plan <id> --changes
+     * --file <path>}).
      *
      * @param locale the interface locale
      * @return the open file's row and hunks in their printed form, or an empty list when none is open

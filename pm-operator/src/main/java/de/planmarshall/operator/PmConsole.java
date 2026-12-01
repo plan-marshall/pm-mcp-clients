@@ -665,8 +665,9 @@ public final class PmConsole {
     }
 
     /**
-     * Prints a line of text wrapped at its words, so that a terminal narrower than the line never
-     * cuts a word at the edge ({@code doc/design/terminal-client/04-console.adoc#prompt}).
+     * Prints a line of text wrapped at its words to the width of the help lines, so that an
+     * 80-column terminal prints it without cutting a word at the edge
+     * ({@code doc/design/terminal-client/04-console.adoc#prompt}).
      *
      * @param out  the console's writer
      * @param text the line to print

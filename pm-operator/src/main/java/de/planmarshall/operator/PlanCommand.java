@@ -651,10 +651,10 @@ public final class PlanCommand implements Callable<Integer> {
      */
     private static String kindPrefix(@Nullable String kind, String locale) {
         if (PHASE.equals(kind)) {
-            return MessageCatalogue.format(locale, "operator.plan.tree.kind.phase", Map.of());
+            return MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of());
         }
         if ("sub_workflow".equals(kind)) {
-            return MessageCatalogue.format(locale, "operator.plan.tree.kind.sub_workflow", Map.of());
+            return MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of());
         }
         return "";
     }
@@ -667,8 +667,8 @@ public final class PlanCommand implements Callable<Integer> {
      *         ({@code Phasenplan}) names no kind
      */
     private static boolean titleNamesItsKind(String title, String locale) {
-        var phase = MessageCatalogue.format(locale, "operator.plan.tree.kind.phase", Map.of());
-        var subWorkflow = MessageCatalogue.format(locale, "operator.plan.tree.kind.sub_workflow", Map.of());
+        var phase = MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of());
+        var subWorkflow = MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of());
         return startsWithKindWord(title, "phase") || startsWithKindWord(title, "sub-workflow")
                             || (!phase.isBlank() && startsWithKindWord(title, phase))
                             || (!subWorkflow.isBlank() && startsWithKindWord(title, subWorkflow));
