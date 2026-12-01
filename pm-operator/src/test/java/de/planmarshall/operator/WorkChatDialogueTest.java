@@ -2456,10 +2456,63 @@ class WorkChatDialogueTest {
         }
 
         @Test
+        @Timeout(30)
+        @DisplayName("a notice of another chat on the same stream is not printed")
+        void noticeOfAnotherChatIsNotPrinted() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var otherChat = "C-" + Generators.integers(10, 99).next();
+            var armed = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(armed.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticeMerged(otherChat, "T-8", 214)));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticeMerged(chatId, "T-9", 215)));
+                        pump();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                armed.countDown();
+                assertTrue(term.awaitOutput("#215 merged", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                var all = term.rawOutput() + "\n" + out;
+                assertFalse(all.contains("#214 merged"), all);
+            }
+        }
+
+        private Map<String, Object> noticeMerged(String chatId, String turnId, int number) {
+            var line = Map.of("key", "chat.line.pr_merged", "args", Map.of("number", number),
+                                "refs", List.of(), "at", "2026-10-16T10:00:20Z");
+            return Map.of("chat_id", chatId, "turn_id", turnId, "kind", "notice", "status", "complete",
+                                "untrusted", false, "text", "", "refs", List.of(), "lines", List.of(line));
+        }
+
+        @Test
         @Timeout(20)
         @DisplayName("two threads asking for the reader build one line reader")
-        void readerIsBuiltOnce() throws Exception {
-            var created = new AtomicInteger();
+        void readerIsBuiltOnce() throws Exception {            var created = new AtomicInteger();
             var building = new CountDownLatch(1);
             var release = new CountDownLatch(1);
             try (var term = VirtualScreenTerminal.create(160, 40)) {
