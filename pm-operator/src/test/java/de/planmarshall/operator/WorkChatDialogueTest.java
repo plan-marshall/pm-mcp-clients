@@ -2566,22 +2566,7 @@ class WorkChatDialogueTest {
          */
         private static void awaitWritingPrompt(VirtualScreenTerminal term, int expected)
                             throws InterruptedException {
-            var needle = "the reply goes on";
-            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (System.nanoTime() < deadline) {
-                if (occurrences(term.rawOutput(), needle) >= expected) {
-                    return;
-                }
-                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
-                if (Thread.interrupted()) {
-                    throw new InterruptedException();
-                }
-            }
-            assertTrue(occurrences(term.rawOutput(), needle) >= expected, term.rawOutput());
-        }
-
-        private static int occurrences(String haystack, String needle) {
-            return haystack.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+            assertTrue(term.awaitOutput("the reply goes on", expected, 5000), term.rawOutput());
         }
 
         @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")
