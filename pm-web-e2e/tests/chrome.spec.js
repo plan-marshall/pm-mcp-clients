@@ -85,8 +85,9 @@ test.describe('Web chrome, navigation and action advisories', () => {
     await openAnyPlan(page);
 
     const jump = page.getByTestId('jump-btn');
+    await expect(jump).toHaveAttribute('aria-label', 'Jump to now');
     await expect(jump).toHaveAttribute('title', /position that runs now/);
-    await expect(jump).not.toHaveAttribute('title', /^to where it is$/i);
+    await expect(jump).not.toHaveAttribute('title', /^jump to now$/i);
     await expect(page.getByTestId('back-btn')).toHaveCount(0);
   });
 
