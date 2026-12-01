@@ -35,8 +35,9 @@
   </a>
 {:else}
   <!-- An address with no URL of its own draws its name as text: a link to nowhere is no target
-       (`components.adoc`, States). It restates no `title`, because the name is already shown. -->
-  <span class="up-link up-link--text" data-testid="up-link" aria-label={accessibleName}>
+       (`components.adoc`, States). It carries no name of its own — a generic element is not
+       announced with one — and restates nothing as a `title`, because the name is already shown. -->
+  <span class="up-link up-link--text" data-testid="up-link">
     <KindMark {kind} wordHidden />
     <span class="up-link__title">{title}</span>
   </span>

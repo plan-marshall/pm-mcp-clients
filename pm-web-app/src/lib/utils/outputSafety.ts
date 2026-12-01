@@ -5,11 +5,13 @@
  * carriage return that lay a line out, the Unicode line and paragraph separators, the bidirectional
  * controls that reorder what a reader sees, and a byte-order mark.
  *
- * An OSC (`ESC ] … BEL` or `ESC \`) and a DCS (`ESC P … ESC \`) are removed as one unit, payload and
- * all, and so are their 8-bit forms (`0x9D` and `0x90`, terminated by `0x9C` or BEL): the text they
- * carry is a command to the terminal, never a word of the answer. A zero-width space (U+200B), a
- * soft hyphen (U+00AD), the word joiners U+2060–U+2064 and the tag block are kept, and so are the
- * joiners U+200C and U+200D: some scripts need them to shape a word, and they reorder nothing.
+ * A terminated OSC (`ESC ] … BEL` or `ESC \`) and DCS (`ESC P … ESC \`) are removed as one unit,
+ * payload and all, and so are their 8-bit forms (`0x9D` and `0x90`, terminated by `0x9C` or BEL):
+ * the text they carry is a command to the terminal, never a word of the answer. A sequence with no
+ * terminator has no end to trust, so only its introducer is taken and the rest stays as text. A
+ * zero-width space (U+200B), a soft hyphen (U+00AD), the word joiners U+2060–U+2064 and the tag
+ * block are kept, and so are the joiners U+200C and U+200D: some scripts need them to shape a
+ * word, and they reorder nothing.
  *
  * A path or a diff line comes from the project, so what is stripped here is removed before the text
  * reaches a text sink (`plan-view.adoc`, The Changes: "shown as plain text after removing every

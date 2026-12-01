@@ -732,7 +732,7 @@
   );
 
   /**
-   * The part the tree inspects. `phaseNode` is the node the address names; a plain load names none,
+   * The part the tree inspects. `phaseNode` is the path the address names; a plain load names none,
    * and the fallback stands in so the narrative never opens at "select something" while the tree
    * shows an item (`plan-view-interaction.adoc#defaults`).
    */
@@ -936,7 +936,7 @@
 
       // A load whose address names a node the tree shows opens on that node, ahead of the default
       // order (`plan-view-interaction.adoc#addresses`).
-      const addressed = first && res.nodes ? addressedNode(res.nodes) : null;
+      const addressed = first && res.nodes ? namedNodeIn(res.nodes) : null;
       if (addressed !== null) {
         fallbackNodeId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
@@ -1168,14 +1168,6 @@
     if (!nodeId) return false;
     const node = findNode(nodes, nodeId);
     return node !== null && node.state !== 'not_in_plan';
-  }
-
-  /**
-   * @param nodes the process tree
-   * @returns the node the address names (`node=`), when this tree shows it, or `null`
-   */
-  function addressedNode(nodes: ProcessNode[]): string | null {
-    return nodeIdOfPath(nodes, $runtimeStore.phaseNode ?? null);
   }
 
   /**
@@ -1557,11 +1549,10 @@
 
   /**
    * @param taskId the task a row stands for
-   * @returns the task's own address, which the row carries as its link
+   * @returns the task's own address, or `null` when the plan names none
    */
-  function taskAddress(taskId: string): string {
-    // The row is drawn inside a loaded plan, so both ids are present; the fallback never renders.
-    return pathForRoute('task', { planId, taskId }) ?? '#';
+  function taskAddress(taskId: string): string | null {
+    return pathForRoute('task', { planId, taskId });
   }
 
   /**
@@ -1735,9 +1726,10 @@
             {#if node.leaf_tasks && node.leaf_tasks.length > 0}
               <div class="tasks-list">
                 {#each node.leaf_tasks as task (task.task_id)}
+                  {@const taskHref = taskAddress(task.task_id)}
                   <a
                     class="task-row {taskLevelTaskId === task.task_id ? 'task-row--selected' : ''}"
-                    href={taskAddress(task.task_id)}
+                    href={taskHref ?? undefined}
                     onclick={(event) => activateTask(event, task.task_id)}
                     aria-current={taskLevelTaskId === task.task_id ? 'page' : undefined}
                     data-testid="task-{task.task_id}"

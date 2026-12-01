@@ -2087,6 +2087,7 @@ describe('the node of the plan’s process in the address', () => {
   });
 
   it('writes the path of ids from the plan down, and no follow=on', () => {
+    window.history.replaceState({}, '', '/plans/fix-relay?follow=on');
     runtimeStore.update((s) => ({
       ...s,
       lensFollow: true,
@@ -2144,7 +2145,6 @@ describe('the node of the plan’s process in the address', () => {
     expect(new URLSearchParams(window.location.search).has('follow')).toBe(false);
     expect(get(runtimeStore).phaseNode).toBe('execute/land');
   });
-
   it('records the node without leaving the tab it is asked to keep', () => {
     window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
     const replace = vi.spyOn(window.history, 'replaceState');

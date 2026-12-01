@@ -73,10 +73,10 @@
 
   /**
    * @param taskId the task a row stands for
-   * @returns the task's own address, which the row carries as its link
+   * @returns the task's own address, or `null` when the plan names none
    */
-  function taskAddress(taskId: string): string {
-    return pathForRoute('task', { planId: plan.plan_id, taskId }) ?? '#';
+  function taskAddress(taskId: string): string | null {
+    return pathForRoute('task', { planId: plan.plan_id, taskId });
   }
 
   /**
@@ -157,11 +157,11 @@
       <h4 class="node-narrative__section-title">{$t('plan.node.child_tasks')}</h4>
       <div class="node-narrative__tasks">
         {#each childTasks as task (task.task_id)}
+          {@const taskHref = taskAddress(task.task_id)}
           <a
             class="child-task"
-            href={taskAddress(task.task_id)}
+            href={taskHref ?? undefined}
             onclick={(event) => activateChildTask(event, task.task_id)}
-            aria-current={$runtimeStore.selectedTaskId === task.task_id ? 'page' : undefined}
             data-testid="node-child-task-{task.task_id}"
           >
             <span class="child-task__glyph" aria-hidden="true"
@@ -374,7 +374,11 @@
   .child-task__model,
   .child-task__attempt,
   .child-task__duration,
-  .child-task__tokens,
+  .child-task__tokens {
+    color: var(--color-text-muted);
+  }
+
+  /* The kind is an icon, named by its word and drawn beside the title. */
   .child-node__kind {
     display: inline-flex;
     align-items: center;
