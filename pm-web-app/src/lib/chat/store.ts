@@ -473,6 +473,15 @@ export function createChatStore(
     }
 
     const restoredTurn = takeRestoredTurn(resource.id, prevChatId);
+    if (restoredTurn && state.draft === restoredTurn.text) {
+      // An edit before the first read cleared the stored id; the restored turn still owns the text.
+      writeStoredDraft(
+        draftKey,
+        resource.id,
+        restoredTurn.text,
+        restoredTurn.client_turn_id ?? null,
+      );
+    }
     const previousTurns = sameChat ? state.turns : pendingOperatorTurns(state.turns);
     const turns = mergeServerAndPending(
       resource.turns,
@@ -1042,6 +1051,9 @@ export function createChatStore(
         },
         failure: ownsClearance ? { act: 'accept', finding } : state.failure,
       });
+      if (ownsClearance) {
+        failureSeq = streamSeq;
+      }
     } else {
       patch({
         chat: { ...state.chat!, proposal: { ...proposal, finding: null } },
