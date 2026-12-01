@@ -34,6 +34,8 @@
   let isSubmitting = false;
   let selectedStep: number | null = null;
   let loadFailed = false;
+  /** The newest state read, so an older answer never replaces a newer screen with the error card. */
+  let readSeq = 0;
 
   onMount(async () => {
     // Pull the state the runtime reports; a machine that is not paired keeps the local one.
@@ -142,7 +144,10 @@
    * would otherwise leave the focus on the page.
    */
   async function readAgain(): Promise<void> {
+    const seq = ++readSeq;
     const state = await loadOnboardingState();
+    // A newer read has answered since this one started: its screen wins, so this answer is dropped.
+    if (seq !== readSeq) return;
     loadFailed = state === null && $runtimeStore.isPaired;
     if (loadFailed) return;
     await tick();

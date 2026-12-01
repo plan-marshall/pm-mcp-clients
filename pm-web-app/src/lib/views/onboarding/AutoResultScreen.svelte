@@ -28,6 +28,13 @@
 
   const results = $derived(view.arrayField<AspectResult>('results'));
 
+  /**
+   * The list role, restored through a spread: `list-style: none` drops the implicit list semantics
+   * in Safari/VoiceOver, and the role is what keeps the grouping announced. It is spread rather
+   * than written as an attribute because the compiler rejects a role it reads as redundant.
+   */
+  const listRole: Record<string, string> = { role: 'list' };
+
   /** @param aspect the reported aspect @returns the catalogue key of the line's name */
   function aspectKey(aspect: string | undefined): string {
     return `onboard.auto.aspect.${aspect ?? ''}`;
@@ -113,7 +120,7 @@
     The phone layout draws the same result as a list of labelled pairs: the table stays a table at
     every width, and `display: none` keeps exactly one of the two out of the accessibility tree.
   -->
-  <ul class="result-list" data-testid="auto-result-list">
+  <ul class="result-list" data-testid="auto-result-list" {...listRole}>
     {#each results as result}
       {@const aspect = $t(aspectKey(result.aspect))}
       <li class="result-list__item">
