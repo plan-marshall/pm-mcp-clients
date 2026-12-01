@@ -2457,6 +2457,48 @@ class WorkChatDialogueTest {
 
         @Test
         @Timeout(30)
+        @DisplayName("a chat that ends at an idle prompt says so at once")
+        void endedAtIdlePromptIsShownAtOnce() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var armed = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(armed.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.ended", eventData("chat.ended", SUBJECT,
+                                            Map.of("chat_id", chatId, "ended_by", "operator")));
+                        pump();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                armed.countDown();
+                assertTrue(term.awaitOutput("The earlier chat is kept with", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+            }
+        }
+
+        @Test
+        @Timeout(30)
         @DisplayName("a notice of another chat on the same stream is not printed")
         void noticeOfAnotherChatIsNotPrinted() throws Exception {
             var chatId = "C-" + Generators.integers(2, 9).next();
