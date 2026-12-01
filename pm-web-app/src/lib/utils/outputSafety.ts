@@ -25,11 +25,12 @@ export function stripControlSequences(input?: string | null): string {
   return input
     // OSC and DCS as one unit, in their ESC-introduced and 8-bit forms, each rule simple enough to
     // read on its own, and all of them before the single-byte rule takes an introducer and leaves
-    // its payload as text.
-    .replace(/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\)/g, '')
-    .replace(/\x9D[^\x07\x1B\x9C]*(?:\x07|\x1B\\|\x9C)/g, '')
-    .replace(/\x1BP[^\x1B\x9C]*(?:\x1B\\|\x9C)/g, '')
-    .replace(/\x90[^\x07\x1B\x9C]*(?:\x1B\\|\x9C|\x07)/g, '')
+    // its payload as text. A payload stops at the next introducer and at either string terminator,
+    // so an unterminated sequence keeps its text without a scan to the end of the answer.
+    .replace(/\x1B\][^\x07\x1B\x9C\x90\x9D]*(?:\x07|\x1B\\|\x9C)/g, '')
+    .replace(/\x9D[^\x07\x1B\x9C\x90\x9D]*(?:\x07|\x1B\\|\x9C)/g, '')
+    .replace(/\x1BP[^\x07\x1B\x9C\x90\x9D]*(?:\x1B\\|\x9C)/g, '')
+    .replace(/\x90[^\x07\x1B\x9C\x90\x9D]*(?:\x1B\\|\x9C|\x07)/g, '')
     .replace(/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g, '')
     .replace(
       // C0 and DEL, C1, U+2028 and U+2029, the bidi marks, embeddings, overrides and isolates

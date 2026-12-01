@@ -743,6 +743,10 @@
   const selectedNode = $derived(findNode(plan?.nodes ?? [], selectedNodeId));
   let taskActivity = $state<TaskActivity | null>(null);
   let isLoadingActivity = $state(false);
+  /** Set by a failed activity read, so the next accepted read of the plan reads it again. */
+  let activityReadFailed = $state(false);
+  /** Bumped when a failed activity read is to be retried; the effect below depends on it. */
+  let activityRetryToken = $state(0);
 
   let expandedNodes = $state<Record<string, boolean>>({});
 
@@ -853,9 +857,13 @@
     // view does not show.
     const loadedPlanId = shownPlanId;
     if (taskLevelTaskId && planId && loadedPlanId === planId) {
+      // A failed read is retried once the plan's next read is accepted; a refresh alone leaves the
+      // stream alone (`plan-view-interaction.adoc#addresses`).
+      void activityRetryToken;
       void loadTaskActivity(planId, taskLevelTaskId);
     } else {
       activityLoadGeneration += 1;
+      activityReadFailed = false;
       taskActivity = null;
       if (unsubscribeActivity) {
         unsubscribeActivity();
@@ -911,6 +919,12 @@
         queuedRevision = queuedRevisionOf(res.queued_revision);
       }
       runtimeStore.update((s) => ({ ...s, currentProcessTree: res }));
+      // An activity read that failed is tried again once this read is accepted: the effect below
+      // depends on the token, so only a failure (never a plain refresh) reopens the stream.
+      if (activityReadFailed && taskLevelTaskId !== null && res.plan_id === currentId) {
+        activityReadFailed = false;
+        activityRetryToken += 1;
+      }
       if (previousPlanId !== null && previousPlanId !== res.plan_id) {
         // Another plan is open: the size the last capture announced belonged to the old one, and
         // the part the view had chosen is no part of this plan.
@@ -1272,9 +1286,13 @@
           };
         }
       });
+      activityReadFailed = false;
     } catch {
       if (generation === activityLoadGeneration) {
         taskActivity = null;
+        // A failed read is retried on the next accepted read of the plan, so a transient failure
+        // never leaves the column empty until the operator navigates away and back.
+        activityReadFailed = true;
       }
     } finally {
       if (generation === activityLoadGeneration) {
