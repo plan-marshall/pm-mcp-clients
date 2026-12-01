@@ -12,7 +12,9 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -23,6 +25,7 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -41,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
+import org.jline.reader.LineReader;
 
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatSubject;
@@ -2451,6 +2455,46 @@ class WorkChatDialogueTest {
             return text.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
         }
 
+        @Test
+        @Timeout(20)
+        @DisplayName("two threads asking for the reader build one line reader")
+        void readerIsBuiltOnce() throws Exception {
+            var created = new AtomicInteger();
+            var building = new CountDownLatch(1);
+            var release = new CountDownLatch(1);
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                OperatorContext.TerminalProvider provider = () -> {
+                    if (created.incrementAndGet() == 1) {
+                        building.countDown();
+                        try {
+                            assertTrue(release.await(5, TimeUnit.SECONDS));
+                        } catch (InterruptedException _) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
+                    return term.terminal();
+                };
+                var env = new HashMap<>(fixture.environment());
+                env.put("LANG", "en_US.UTF-8");
+                var context = new OperatorContext(env, fixture.base().getParent(), true,
+                                    ClientEnvironment.capture(env),
+                                    new OperatorContext.Seams(provider, null, Clock.systemUTC(),
+                                                        Duration.ofSeconds(5)));
+                var prompt = new StartPrompt(context, new PrintWriter(new StringWriter()), "en_US.UTF-8", false);
+                var first = new AtomicReference<LineReader>();
+                var second = new AtomicReference<LineReader>();
+                var one = Thread.ofPlatform().start(() -> first.set(prompt.reader()));
+                assertTrue(building.await(5, TimeUnit.SECONDS), "the first reader is being built");
+                var two = Thread.ofPlatform().start(() -> second.set(prompt.reader()));
+                release.countDown();
+                one.join(5000);
+                two.join(5000);
+                assertAll(
+                                    () -> assertEquals(1, created.get()),
+                                    () -> assertSame(first.get(), second.get()));
+            }
+        }
+
         /**
          * A notice the stream carries is printed at once with cursor control, and at the next prompt
          * without it. Without cursor control the notice is sent only after the turn is posted, so it
@@ -2696,8 +2740,7 @@ class WorkChatDialogueTest {
             return noticePayload("C-1", "T-9", lines);
         }
 
-        private Map<String, Object> noticePayload(String chatId, String turnId, int lines) {
-            var narrative = new ArrayList<Map<String, Object>>();
+        private Map<String, Object> noticePayload(String chatId, String turnId, int lines) {            var narrative = new ArrayList<Map<String, Object>>();
             var keys = List.of("task_ended", "phase_changed", "decision_opened", "pr_merged", "version_changed");
             for (int index = 0; index < lines; index++) {
                 var key = keys.get(index);
