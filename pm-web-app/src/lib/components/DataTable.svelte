@@ -149,7 +149,7 @@
      by a keyboard (WCAG 2.1.1, axe's scrollable-region-focusable), so it takes the focus ring the
      rest of the design system gives every control. */
   .data-table__scroll:focus-visible {
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 

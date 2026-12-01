@@ -589,6 +589,77 @@ describe('the machine settings panels of the one settings view', () => {
     });
   });
 
+  it('aims the write after a withdrawal at the revision the withdrawal left behind', async () => {
+    const updateSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
+      applied: true,
+      conflict: false,
+      revision: 5,
+    });
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce(settings)
+      .mockResolvedValueOnce({ ...settings, revision: 5, consents: [] })
+      .mockResolvedValue({ ...settings, revision: 6, consents: [] });
+
+    render(SettingsView);
+    await openTab('Consents');
+    await waitFor(() => {
+      expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument();
+    });
+    await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
+    });
+
+    // Act: the next write of the page goes out after the withdrawal moved the record's revision.
+    await openTab('Setup');
+    await fireEvent.click(screen.getByLabelText('Move'));
+    await fireEvent.click(screen.getByTestId('save-documents'));
+
+    // Assert: the withdrawal's answer raised the revision, so the write is not a spurious conflict.
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenLastCalledWith('documents_mode', 'move', 5);
+    });
+  });
+
+  it('keeps the old revision when a refresh moves a record the page has not read', async () => {
+    const updateSpy = vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
+      applied: true,
+      conflict: false,
+      revision: 5,
+    });
+    vi.spyOn(apiClient, 'getMachineSettings')
+      .mockResolvedValueOnce(settings)
+      .mockResolvedValueOnce({
+        ...settings,
+        revision: 5,
+        cleanup_durations: { ...settings.cleanup_durations, plans_after_days: 60 },
+        consents: [],
+      })
+      .mockResolvedValue({ ...settings, revision: 6, consents: [] });
+
+    render(SettingsView);
+    await openTab('Consents');
+    await waitFor(() => {
+      expect(screen.getByTestId('withdraw-scan_harnesses')).toBeInTheDocument();
+    });
+    await fireEvent.click(screen.getByTestId('withdraw-scan_harnesses'));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith('consent:scan_harnesses', null, 4);
+    });
+
+    // Act: the page saves the cleanup record it read, while the withdrawal's reload carried
+    // another client's newer record that the page has not read.
+    await openTab('Retention');
+    await fireEvent.input(screen.getByTestId('cleanup-days'), { target: { value: '45' } });
+    await fireEvent.click(screen.getByTestId('save-cleanup'));
+
+    // Assert: the write still aims at the revision the page read, so the runtime reports the
+    // conflict instead of accepting a record built from values the page never saw.
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenLastCalledWith('cleanup_durations', expect.any(String), 4);
+    });
+  });
+
   it('sends the reminder interval beside the days on the retention tab', async () => {
     let recorded: MachineSettingsRecord = settings;
     const updateSpy = vi
