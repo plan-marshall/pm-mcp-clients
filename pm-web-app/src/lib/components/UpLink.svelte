@@ -13,7 +13,7 @@
 
   let { kind, title, address }: Props = $props();
 
-  const href = $derived(formatAddress(address) ?? '#');
+  const href = $derived(formatAddress(address));
   const accessibleName = $derived(
     $t('web.nav.up', {
       kind: $t(KIND_WORD_KEYS[kind]),
@@ -28,17 +28,19 @@
   }
 </script>
 
-<a
-  class="up-link"
-  data-testid="up-link"
-  {href}
-  aria-label={accessibleName}
-  title={accessibleName}
-  onclick={handleClick}
->
-  <KindMark {kind} wordHidden />
-  <span class="up-link__title">{title}</span>
-</a>
+{#if href}
+  <a class="up-link" data-testid="up-link" {href} aria-label={accessibleName} onclick={handleClick}>
+    <KindMark {kind} wordHidden />
+    <span class="up-link__title">{title}</span>
+  </a>
+{:else}
+  <!-- An address with no URL of its own draws its name as text: a link to nowhere is no target
+       (`components.adoc`, States). It restates no `title`, because the name is already shown. -->
+  <span class="up-link up-link--text" data-testid="up-link" aria-label={accessibleName}>
+    <KindMark {kind} wordHidden />
+    <span class="up-link__title">{title}</span>
+  </span>
+{/if}
 
 <style>
   .up-link {
@@ -54,6 +56,14 @@
   .up-link:hover {
     color: var(--color-text-primary);
     text-decoration: underline;
+  }
+
+  /* An address with no URL has no hover: the name stands as text. */
+  .up-link--text,
+  .up-link--text:hover {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    cursor: default;
   }
 
   .up-link__title {

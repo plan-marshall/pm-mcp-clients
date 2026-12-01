@@ -1521,7 +1521,7 @@ describe('PlanView component', () => {
         'true',
       );
       expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.envelope');
-      expect(get(runtimeStore).phaseNode).toBe('execute.envelope');
+      expect(get(runtimeStore).phaseNode).toBe('execute/execute.envelope');
       // The row that was selected is the row that scrolls into view.
       await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
       expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute.envelope'));

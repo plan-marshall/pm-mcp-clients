@@ -737,7 +737,9 @@
    * shows an item (`plan-view-interaction.adoc#defaults`).
    */
   let fallbackNodeId = $state<string | null>(null);
-  const selectedNodeId = $derived($runtimeStore.phaseNode ?? fallbackNodeId);
+  const selectedNodeId = $derived(
+    nodeIdOfPath(plan?.nodes ?? [], $runtimeStore.phaseNode) ?? fallbackNodeId,
+  );
   const selectedNode = $derived(findNode(plan?.nodes ?? [], selectedNodeId));
   let taskActivity = $state<TaskActivity | null>(null);
   let isLoadingActivity = $state(false);
@@ -939,7 +941,7 @@
         fallbackNodeId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
         selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
-      } else if (taskLevelTaskId === null && res.nodes && !isNodeShown(res.nodes, selectedNodeId)) {
+      } else if (taskLevelTaskId === null && res.nodes && !isNodeShown(res.nodes, namedNodeIn(res.nodes))) {
         // Keep the inspected part while it still exists; otherwise fall back deliberately, so a
         // refresh never leaves the narrative on an item the tree no longer shows. At the task level
         // nothing falls back: the return to the plan picks the part the process is at then, never a
@@ -1137,6 +1139,28 @@
 
   /**
    * @param nodes the process tree
+   * @param path the address's `node=`, the ids from the plan down joined by `/`
+   * @returns the id of the node the path names when the tree shows it, or `null`
+   */
+  function nodeIdOfPath(nodes: ProcessNode[], path: string | null): string | null {
+    if (!path) return null;
+    const segments = path.split('/').filter((segment) => segment.length > 0);
+    if (segments.length === 0) return null;
+    let level = nodes;
+    let node: ProcessNode | null = null;
+    for (const segment of segments) {
+      node =
+        level.find(
+          (candidate) => candidate.state !== 'not_in_plan' && candidate.node_id === segment,
+        ) ?? null;
+      if (node === null) return null;
+      level = node.sub_nodes ?? [];
+    }
+    return node?.node_id ?? null;
+  }
+
+  /**
+   * @param nodes the process tree
    * @param nodeId the node to look for, or `null`
    * @returns whether the tree shows that node
    */
@@ -1148,11 +1172,18 @@
 
   /**
    * @param nodes the process tree
-   * @returns the node the address names (`node=`), when the tree shows it, or `null`
+   * @returns the node the address names (`node=`), when this tree shows it, or `null`
    */
   function addressedNode(nodes: ProcessNode[]): string | null {
-    const named = $runtimeStore.phaseNode ?? null;
-    return findNode(nodes, named) !== null ? named : null;
+    return nodeIdOfPath(nodes, $runtimeStore.phaseNode ?? null);
+  }
+
+  /**
+   * @param nodes the process tree the read just delivered
+   * @returns the node the address names, resolved against that tree, or `null`
+   */
+  function namedNodeIn(nodes: ProcessNode[]): string | null {
+    return nodeIdOfPath(nodes, $runtimeStore.phaseNode ?? null);
   }
 
   /**
@@ -1168,7 +1199,9 @@
    */
   function syncStaleNode(nodes: ProcessNode[], nextNodeId: string | null): void {
     const named = [$runtimeStore.phaseNode ?? null, $runtimeStore.rememberedNode?.nodeId ?? null];
-    const stale = named.some((nodeId) => nodeId !== null && findNode(nodes, nodeId) === null);
+    const stale = named.some(
+      (nodePath) => nodePath !== null && nodeIdOfPath(nodes, nodePath) === null,
+    );
     if (!stale) return;
     selectPlanNode(nextNodeId, { keepTab: activeTab !== 'process' });
   }

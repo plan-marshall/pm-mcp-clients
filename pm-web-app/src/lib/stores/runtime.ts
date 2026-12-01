@@ -165,13 +165,17 @@ export interface RuntimeState {
   currentProcessTree?: ProcessTree | null;
   /** The resource of the currently loaded epic, for the navigation chain and Up. */
   currentEpicResource?: EpicResource | null;
-  /** The node of the plan's phase tree and the file of its changes, as the address names them. */
+  /**
+   * The node of the plan's phase tree and the file of its changes, as the address names them. The
+   * node is the path of ids from the plan down, joined by `/`, exactly as `node=` carries it.
+   */
   phaseNode?: string | null;
   changeFile?: string | null;
   /**
    * The process node last selected in the open plan, kept apart from `phaseNode` because a push
    * clears that field: a return to Process writes it back as `node=`. It names its plan, so a node
-   * of another plan is never written into this plan's address.
+   * of another plan is never written into this plan's address. The node is the same path
+   * `phaseNode` carries.
    */
   rememberedNode?: { planId: string; nodeId: string } | null;
   /** Whether the chat stands as a side column, and the turn it scrolls to. */
@@ -2288,8 +2292,9 @@ export function openPlanView(planId: string, taskId?: string | null): void {
   runtimeStore.update((s) => ({
     ...s,
     selectedPlanEnded: null,
-    // Another plan's node is no node of this plan.
-    rememberedNode: s.rememberedNode?.planId === planId ? s.rememberedNode : null,
+    // A fresh open starts on the part the process is at then: only a tab return writes the memory
+    // back (`plan-view-interaction.adoc#defaults`).
+    rememberedNode: null,
   }));
   // The plan the operator selected is the object the remembered place keeps.
   writeRememberedPlace({ ...readRememberedPlace(), planId, epicId: null });
@@ -2444,12 +2449,33 @@ function rememberedNodeOf(address: Address): string | null {
 }
 
 /**
+ * @param nodes the process tree
+ * @param nodeId the node's own id
+ * @returns the ids from the plan's first level down to that node, joined by `/`, or `null` when the
+ *   tree does not show it
+ */
+function nodePathIn(nodes: ProcessNode[], nodeId: string): string | null {
+  for (const node of nodes) {
+    if (node.state === 'not_in_plan') continue;
+    if (node.node_id === nodeId) return node.node_id;
+    const below = nodePathIn(node.sub_nodes ?? [], nodeId);
+    if (below !== null) return `${node.node_id}/${below}`;
+  }
+  return null;
+}
+
+/**
  * Selects a node of the plan's process, or drops the node when a caller passes `null`, and writes
  * it into the address on the Process tab.
  *
  * A node is a selection inside the tab, so it replaces the entry rather than pushing one: Back
  * leaves the plan rather than walking through its nodes (`navigation.adoc#url`). The node is also
  * remembered for the open plan, so a return to Process from Intent or Changes writes it back.
+ *
+ * The address names the node by its path — the ids from the plan down, joined by `/`
+ * (`navigation.adoc#addr-node`) — which the store keeps as the same value, so the layout's own
+ * rewrite of the address never shortens it back to the bare id. Selecting a node also ends the
+ * follow mode in the address, never only in the store.
  *
  * A node belongs to the plan, whichever level of that plan is shown: the memory is kept from the
  * task level too, where the caller pushes the plan's own address with the node it selected.
@@ -2465,10 +2491,15 @@ export function selectPlanNode(nodeId: string | null, options: { keepTab?: boole
   const current = currentAddress();
   const planId =
     current?.route === 'plan' || current?.route === 'task' ? (current.planId ?? null) : null;
+  const state = get(runtimeStore);
+  const path =
+    nodeId === null
+      ? null
+      : (nodePathIn(state.currentProcessTree?.nodes ?? [], nodeId) ?? nodeId);
   runtimeStore.update((s) => ({
     ...s,
-    phaseNode: nodeId,
-    rememberedNode: nodeId && planId ? { planId, nodeId } : null,
+    phaseNode: path,
+    rememberedNode: path && planId ? { planId, nodeId: path } : null,
     // Selecting a part of the tree ends the follow mode: the selection is the operator's own
     // (`navigation.adoc#url`).
     lensFollow: nodeId ? false : s.lensFollow,
@@ -2477,8 +2508,11 @@ export function selectPlanNode(nodeId: string | null, options: { keepTab?: boole
     return;
   }
   const address: Address = switchTab(current, 'process');
-  if (nodeId) {
-    address.node = nodeId;
+  // The selection is the operator's own, so the address stops following the running task even
+  // where `switchTab` would have kept the key.
+  delete address.follow;
+  if (path) {
+    address.node = path;
   }
   writeAddress(address, 'replace');
 }
