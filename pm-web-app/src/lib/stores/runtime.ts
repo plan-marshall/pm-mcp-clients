@@ -976,12 +976,16 @@ export async function initRuntime(keepLive = false): Promise<void> {
  * follows settles whether the machine is reachable again.
  */
 export function retryEventStream(): void {
-  // The offline flag stays until the status request settles: it is what keeps the indicator — and
-  // its Try again — on screen while the retried read is in flight.
+  // A retry that is already in flight owns the indicator: a second click while its status read is
+  // pending must not write `connecting` over the live state the first retry keeps.
+  if (retryInFlight) return;
   // A stream the store still reports connected is kept: it is the one Try again revives, and a
-  // second stream would lose the events in between (UA-045).
+  // second stream would lose the events in between (UA-045). Only a stream that is gone needs the
+  // indicator to say it is connecting again.
   const keepLive = get(runtimeStore).streamState === 'connected';
-  runtimeStore.update((s) => ({ ...s, streamState: 'connecting' }));
+  if (!keepLive) {
+    runtimeStore.update((s) => ({ ...s, streamState: 'connecting' }));
+  }
   apiClient.retryEventStream();
   // Through the guarded retry, never the initialization directly: a click while a retry of the
   // initialization is already in flight starts no second one.

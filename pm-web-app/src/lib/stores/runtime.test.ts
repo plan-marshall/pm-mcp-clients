@@ -2422,7 +2422,8 @@ describe('the shared stream and the counts', () => {
     await vi.waitFor(() => expect(needs).toHaveBeenCalledTimes(2));
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(unsubscribe).not.toHaveBeenCalled();
-    expect(get(runtimeStore).streamState).not.toBe('offline');
+    // A live stream keeps the indicator on Live: Try again has nothing to reconnect.
+    expect(get(runtimeStore).streamState).toBe('connected');
     expect(get(runtimeStore).isOffline).toBe(false);
   });
 
@@ -2444,6 +2445,8 @@ describe('the shared stream and the counts', () => {
 
     // Assert: one initialization
     await vi.waitFor(() => expect(status).toHaveBeenCalledTimes(1));
+    // And the second click changed no indicator: the stream is still the live one.
+    expect(get(runtimeStore).streamState).toBe('connected');
     release(PAIRED_STATUS);
   });
 
