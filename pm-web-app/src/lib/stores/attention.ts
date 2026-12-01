@@ -439,7 +439,8 @@ export async function loadAttention(page = 1): Promise<void> {
     if (generation !== readGeneration) {
       return;
     }
-    // A read that failed answers no request: the next change reads the page again.
+    // A read that failed answers no request: the person sees the failure and asks Show more again,
+    // and the next change reads the pages the list stands on.
     if (askedPage !== null && page >= askedPage) {
       askedPage = null;
     }
@@ -499,10 +500,10 @@ function departureIdentityOf(item: AttentionItem): string {
  * @param items the items the read served
  * @returns the kind of the first item that left the list, or `null` when none did
  *
- * A departure this client made itself is not announced: when the decision was answered here, the
- * runtime's `needs_operator.changed` reports the same departure another client's answer would, and
- * the mark `answerDecision` left tells them apart. The comparison counts occurrences, so two items
- * that differ only in what the row keeps apart are still told apart.
+ * A departure this client made itself is not announced: when the decision was answered or
+ * withdrawn here, the runtime's `needs_operator.changed` reports the same departure another
+ * client's act would, and the mark the client left tells them apart. The comparison counts
+ * occurrences, so two items that differ only in what the row keeps apart are still told apart.
  */
 function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | null {
   if (!state.loaded) {
@@ -613,7 +614,8 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
     if (generation !== readGeneration) {
       return;
     }
-    // A re-read that failed answers no request either: the mark stays until a read shows the page.
+    // A re-read that failed answers no request either: the person asks Show more again, and the
+    // next change reads the pages the list stands on.
     if (askedPage !== null && pages >= askedPage) {
       askedPage = null;
     }

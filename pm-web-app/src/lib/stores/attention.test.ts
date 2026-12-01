@@ -411,6 +411,30 @@ describe('the attention store', () => {
     expect(get(attentionStore).leftNotice).toBeNull();
   });
 
+  it('keeps two items of one kind that differ only in their since, across pages too', async () => {
+    const heldSinceYesterday = itemOf('held', {
+      plan: { id: 'a', title: 'A' },
+      since: '2026-01-01T00:00:00Z',
+      blocks: 'plan',
+    });
+    const heldSinceToday = itemOf('held', {
+      plan: { id: 'a', title: 'A' },
+      since: '2026-01-02T00:00:00Z',
+      blocks: 'plan',
+    });
+    servePages(
+      pageOf([heldSinceYesterday], { has_older: true, total: 2 }),
+      pageOf([heldSinceToday], { page: 2, has_older: false, total: 2 }),
+    );
+
+    await loadAttention();
+    await loadMoreAttention();
+
+    // Two rows the runtime serves, not one row read twice: the later page's row keeps its place.
+    expect(get(attentionStore).items).toHaveLength(2);
+    expect(get(attentionStore).total).toBe(2);
+  });
+
   it('keeps the page a Show more asked for when a change arrives while it is in flight', async () => {
     // Arrange: page 1, then a page 2 the person asked for and that has not answered yet
     let answerSecond!: () => void;
