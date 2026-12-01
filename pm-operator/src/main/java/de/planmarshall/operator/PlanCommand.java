@@ -663,14 +663,25 @@ public final class PlanCommand implements Callable<Integer> {
      * @param title the node's title
      * @param locale the interface locale
      * @return {@code true} when the title already names its own kind, in the interface's word or in
-     *         the runtime's own English one
+     *         the runtime's own English one; a title that merely starts with the kind's letters
+     *         ({@code Phasenplan}) names no kind
      */
     private static boolean titleNamesItsKind(String title, String locale) {
         var phase = MessageCatalogue.format(locale, "operator.plan.tree.kind.phase", Map.of());
         var subWorkflow = MessageCatalogue.format(locale, "operator.plan.tree.kind.sub_workflow", Map.of());
-        return title.startsWith("phase ") || title.startsWith("sub-workflow ")
-                            || (!phase.isBlank() && title.startsWith(phase))
-                            || (!subWorkflow.isBlank() && title.startsWith(subWorkflow));
+        return startsWithKindWord(title, "phase") || startsWithKindWord(title, "sub-workflow")
+                            || (!phase.isBlank() && startsWithKindWord(title, phase))
+                            || (!subWorkflow.isBlank() && startsWithKindWord(title, subWorkflow));
+    }
+
+    /**
+     * @param title the node's title
+     * @param word  the kind's word
+     * @return {@code true} when the title is that word or starts with it as a word of its own,
+     *         never when it only starts with its letters
+     */
+    private static boolean startsWithKindWord(String title, String word) {
+        return title.equals(word) || title.startsWith(word + " ");
     }
 
     private void renderNode(PrintWriter out, ProcessNode node, int level, int maxDepth) {
