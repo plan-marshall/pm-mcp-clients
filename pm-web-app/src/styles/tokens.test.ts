@@ -1235,6 +1235,7 @@ describe('forced colours: the focus mark survives', () => {
     // mark is an outline at a negative offset, which forced colours repaint in the system colour.
     expect(ruleOf(css, '.designer__editor')).not.toMatch(REMOVED_OUTLINE);
     const focus = ruleOf(css, '.designer__editor:focus-visible');
+    expect(focus).not.toMatch(REMOVED_OUTLINE);
     expect(focus).toContain('outline:');
     const offset = /outline-offset:\s*(-?\d+(?:\.\d+)?)px/.exec(focus);
     expect(offset, 'the mark is inset or drawn at a negative offset').not.toBeNull();

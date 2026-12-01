@@ -698,6 +698,37 @@
   }
 
   /**
+   * @param a one cleanup record
+   * @param b another cleanup record
+   * @returns whether both hold the same categories and days
+   */
+  function sameDurations(
+    a: CleanupDurationsRecord | undefined,
+    b: CleanupDurationsRecord | undefined,
+  ): boolean {
+    if (!a || !b) return a === b;
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const key of keys) {
+      if (a[key] !== b[key]) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Adopts the revision the runtime recorded, but only while the records the runtime holds are the
+   * ones this page read. When another client has moved a record meanwhile, the old revision stays,
+   * so the next save is a conflict instead of an overwrite built from values the page never saw.
+   */
+  function adoptReadRevision(): void {
+    const loaded = $runtimeStore.machineSettings;
+    if (!loaded) return;
+    const sameDocuments = (loaded.documents_mode || 'ask') === readDocuments;
+    if (sameDocuments && sameDurations(loaded.cleanup_durations, readDurations)) {
+      readRevision = loaded.revision;
+    }
+  }
+
+  /**
    * Applies one setting, and opens the conflict dialogue instead of overwriting a value that
    * changed in another client.
    *
@@ -747,7 +778,7 @@
     const applied = await applySetting('documents_mode', submitted);
     if (applied) {
       readDocuments = submitted;
-      readRevision = $runtimeStore.machineSettings?.revision ?? readRevision;
+      adoptReadRevision();
     }
     documentsSaved = applied;
   }
@@ -816,7 +847,7 @@
     if (applied) {
       // The page's read is now the record it saved.
       readDurations = { ...durations };
-      readRevision = $runtimeStore.machineSettings?.revision ?? readRevision;
+      adoptReadRevision();
     }
     cleanupSaved = applied;
   }
@@ -938,9 +969,9 @@
       return;
     }
     notice = $t('web.settings.consents.withdrawn');
-    // The withdrawal moved the record's revision: the next write of the page must aim at the one the
-    // runtime now holds, or a conflict that is not the operator's own change would be reported.
-    readRevision = $runtimeStore.machineSettings?.revision ?? readRevision;
+    // The withdrawal moved the record's revision: the next write aims at the one the runtime now
+    // holds, unless another client moved a record this page has not read (then it stays a conflict).
+    adoptReadRevision();
   }
 
   function startRotate(credential: MachineCredentialStatus, mode: 'rotate' | 'replace'): void {
@@ -973,8 +1004,8 @@
       rotatingSecret = '';
       rotating = null;
       // A stored credential re-reads the record, revision included: a later write that kept the old
-      // revision would be a spurious conflict.
-      readRevision = $runtimeStore.machineSettings?.revision ?? readRevision;
+      // revision would be a spurious conflict, unless another client moved a record meanwhile.
+      adoptReadRevision();
       if (result.kindFailed || result.refreshFailed) {
         tokenError = $t('web.settings.update_failed');
       }
