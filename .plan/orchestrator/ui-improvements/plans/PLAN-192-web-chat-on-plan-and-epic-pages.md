@@ -180,6 +180,18 @@ Written before the emit, against `origin/main` `5b56c508`. Re-read each line it 
 On the operator's answers of 2026-11-30 (epic.md, Decisions 2026-11-30 "OPEN QUESTIONS 1 TO 10 ANSWERED"). **This section binds over the body where they differ.**
 - **Re-read against `788039b6`:** #644 changed `ObjectPage.svelte` (a new `notice` slot), `EpicView.svelte` and `PlanView.svelte`.
 
+## Amendment 2026-12-01 (PLAN-202's landing: this plan is where `Chat` first reaches an operator)
+
+Written by the orchestrator from `landings/PLAN-202.md` (#658 `f1a08d42`, #662 `76782551`). **This section binds over the body where they differ.**
+- **The fact.** `Chat.svelte` and its store (`createChatStore`, `chat/store.ts`) are mounted only by the dev fixture (`lib/dev/ChatFixture.svelte:5`, an inert store). The chat an operator sees is `ChatPanel` (`WorkControlPanel`, `EpicView`, `StartView`, `DecisionView`), with no Not-sent turn, no stored draft and no Try again. PLAN-202's three deliverables (send once across a reload and a chat change, Try again on a lost reply, every failed act named) are therefore unreachable until a view hosts `Chat`. This plan hosts it on the plan and epic pages.
+- **The owed browser check moves here.** PLAN-202 D2's browser Done-when was not met, because the surface was not hosted. After this plan hosts `Chat`, the e2e of Deliverable 2 and the Playwright MCP check also cover:
+  - a failed send (the mock's `POST /mock/inject`, `ChatRegistry.java:751-793`) leaves the turn Not sent; after a reload the same turn shows Not sent with Try again, and Try again delivers it once;
+  - Try again on a lost reply asks again and adds one operator turn;
+  - a failed accept, reject, stop or end shows its own failure line, with `hasOlder` false and true;
+  - de and en, dark and light, 1440 × 900 and 390 × 844.
+- **Two defects to meet on the way** (`landings/PLAN-202.md`, L3-1 and L3-3): `openNew` clears the stored draft and id before the snapshot (`store.ts:1242-1246`, `:426-431`), so a Not-sent turn does not survive New chat or a reload after it; a failed act's line stays after a stream event settles the proposal (`store.ts:664-687`). Fix them here only if the browser check shows them; otherwise they stay Open Defects.
+- **Other places.** PLAN-137 (parked) hosts `Chat` on the start and decision pages and carries the same owed check when it runs.
+
 ## Hand-Off Command
 
 Lane: `runbook`.
