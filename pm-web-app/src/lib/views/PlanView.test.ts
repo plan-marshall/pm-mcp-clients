@@ -3882,8 +3882,34 @@ describe('PlanView on a task’s level', () => {
     expect(apiClient.getTaskActivity).not.toHaveBeenCalled();
   });
 
-  it('keeps the task’s feed across a refresh of any plan', async () => {
+  it('retries a failed activity read on the next accepted refresh', async () => {
     let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onRuntimeEvent = handler;
+      return () => {};
+    });
+    const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(() => {});
+    const getActivity = vi
+      .spyOn(apiClient, 'getTaskActivity')
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue(mockTaskActivityForLevel);
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('task-column');
+    await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(1));
+    expect(subscribe).not.toHaveBeenCalled();
+
+    // The next accepted read of the plan retries the read, so a transient failure never leaves the
+    // column empty until the operator navigates away and back.
+    onRuntimeEvent?.('phase.changed', {});
+    await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('activity-feed')).toHaveTextContent('Reading the relay');
+  });
+
+  it('keeps the task’s feed across a refresh of any plan', async () => {    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
       onRuntimeEvent = handler;
       return () => {};

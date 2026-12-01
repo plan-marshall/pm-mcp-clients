@@ -38,4 +38,15 @@ describe('outputSafety', () => {
     expect(stripControlSequences('a\u009D0;window title\u009Cb')).toBe('ab');
     expect(stripControlSequences('a\u0090q\u009Cb')).toBe('ab');
   });
+
+  it('ends an ESC-introduced OSC at the 8-bit string terminator', () => {
+    // The 8-bit ST (U+009C) ends an OSC as the BEL does, so the payload stays text.
+    expect(stripControlSequences('a\u001B]0;title\u009Cvisible\u0007b')).toBe('avisibleb');
+  });
+
+  it('stops an unterminated payload at the next introducer, never rescanning to the end', () => {
+    // Each introducer starts its own scan, so an unterminated one keeps its payload and the next,
+    // terminated one is removed whole.
+    expect(stripControlSequences('a\u009Dx\u009Dy\u0007b')).toBe('axb');
+  });
 });
