@@ -1409,27 +1409,27 @@ function handleLifecycleEvent(event: string, data: unknown): void {
   }
 }
 
-const REPORT_EVENTS: readonly string[] = ['report.sent', 'report.read'];
-const DECISION_EVENTS: readonly string[] = [
+const REPORT_EVENTS: ReadonlySet<string> = new Set(['report.sent', 'report.read']);
+const DECISION_EVENTS: ReadonlySet<string> = new Set([
   'decision.opened',
   'decision.answered',
   'decision.closed',
-];
-const LIFECYCLE_EVENTS: readonly string[] = [
+]);
+const LIFECYCLE_EVENTS: ReadonlySet<string> = new Set([
   'runtime.draining',
   'runtime.drain_withdrawn',
   'runtime.stopping',
-];
+]);
 /** The stream-control events the store follows: a listener change, and the stream's own end. */
-const STREAM_EVENTS: readonly string[] = ['stream.closed', 'listener.changed'];
+const STREAM_EVENTS: ReadonlySet<string> = new Set(['stream.closed', 'listener.changed']);
 /** The onboarding and settings notices the store re-reads on. */
-const RECORD_EVENTS: readonly string[] = [
+const RECORD_EVENTS: ReadonlySet<string> = new Set([
   'onboarding.step_completed',
   'machine.settings_changed',
-];
+]);
 
 /** The cleanup events the store follows: who decided the deletion, and when it is done. */
-const CLEANUP_EVENTS: readonly string[] = ['cleanup.decided', 'cleanup.done'];
+const CLEANUP_EVENTS: ReadonlySet<string> = new Set(['cleanup.decided', 'cleanup.done']);
 
 /**
  * The one checked set of every event name this store follows (watch W-12).
@@ -1670,13 +1670,13 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     }
   } else if (event === 'listener.changed') {
     handleListenerChanged(data);
-  } else if (REPORT_EVENTS.includes(event)) {
+  } else if (REPORT_EVENTS.has(event)) {
     handleReportEvent(event, data);
-  } else if (DECISION_EVENTS.includes(event)) {
+  } else if (DECISION_EVENTS.has(event)) {
     handleDecisionEvent(event, data);
-  } else if (LIFECYCLE_EVENTS.includes(event)) {
+  } else if (LIFECYCLE_EVENTS.has(event)) {
     handleLifecycleEvent(event, data);
-  } else if (CLEANUP_EVENTS.includes(event)) {
+  } else if (CLEANUP_EVENTS.has(event)) {
     handleCleanupEvent(event, data);
   } else if (refreshesProjectView(event)) {
     runtimeStore.update((s) => ({ ...s, projectEventNotice: `${event}_${Date.now()}` }));
