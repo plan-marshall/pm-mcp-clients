@@ -328,6 +328,10 @@ describe('OnboardingView component', () => {
 
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
       expect(read).toHaveBeenCalledTimes(2);
+      // The recovered step's heading takes the focus, so Retry is never a silent screen swap.
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
+      );
     });
   });
 

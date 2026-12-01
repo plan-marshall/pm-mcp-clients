@@ -1249,9 +1249,10 @@ describe('OnboardingView against the mock runtime states', () => {
     render(OnboardingView);
 
     // The row's act and the orphan link's act are told apart by the aspect each opens.
-    expect(screen.getByRole('button', { name: 'Change Language' })).toBeInTheDocument();
+    const table = within(screen.getByTestId('auto-result'));
+    expect(table.getByRole('button', { name: 'Change Language' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change Roles' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^change /i })).toHaveLength(2);
+    expect(table.getAllByRole('button', { name: /^change /i })).toHaveLength(1);
   });
 
   it('keeps a state the runtime reported while a step was still in flight', async () => {
@@ -1336,8 +1337,10 @@ describe('OnboardingView against the mock runtime states', () => {
     render(OnboardingView);
 
     // One Change per line the state can run again, named after that line; the credentials line
-    // offers none because the state carries no link for it.
-    const changes = screen.getAllByRole('button', { name: /^change /i });
+    // offers none because the state carries no link for it. The phone list repeats the same acts.
+    const changes = within(screen.getByTestId('auto-result')).getAllByRole('button', {
+      name: /^change /i,
+    });
     expect(changes).toHaveLength(2);
     expect(changes[0]).toHaveAccessibleName('Change Language');
     expect(changes[1]).toHaveAccessibleName('Change Harnesses');
@@ -1382,7 +1385,9 @@ describe('OnboardingView against the mock runtime states', () => {
     // Let the mount's first read land before the step captures its revision.
     await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Change Language' }));
+    await fireEvent.click(
+      within(screen.getByTestId('auto-result')).getByRole('button', { name: 'Change Language' }),
+    );
 
     // The aspect's own later run is what the Change opens; no state stands between it and the result.
     await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(1, 'change:language', {}));
@@ -2525,7 +2530,7 @@ describe('the focus of a new step (D1)', () => {
 });
 
 /**
- * The heading is the catalogue's (D2). Each screen of the registry shows the state's own title in
+ * The heading is the catalogue's (D2). Each screen of D2's list shows the state's own title in
  * `de`, with the runtime's English summary as the sentence beneath it.
  */
 describe('the heading is the catalogue’s (D2)', () => {
@@ -2716,19 +2721,18 @@ describe('rows and the result table (D3)', () => {
 
     render(OnboardingView);
 
-    const table = screen.getByTestId('auto-result');
-    const rows = table.querySelectorAll('tbody tr');
-    const labels = [...rows[0].querySelectorAll('.result-table__label')].map((label) =>
+    const list = screen.getByTestId('auto-result-list');
+    const items = list.querySelectorAll('li');
+    const labels = [...items[0].querySelectorAll('.result-list__label')].map((label) =>
       label.textContent?.trim(),
     );
     expect(labels).toEqual(['Aspect', 'Value', 'Why', 'Change this aspect']);
-    // The action cell's label stands only where the cell carries an act: no empty labelled row.
-    expect(rows[1].querySelectorAll('.result-table__label')).toHaveLength(3);
-    expect(rows[1].querySelector('.result-table__act')).toHaveAttribute('data-empty', 'true');
+    // The action pair stands only where the row carries an act: no empty labelled pair.
+    expect(items[1].querySelectorAll('.result-list__label')).toHaveLength(3);
 
     const phone = blockOf(screensCss, '@media (max-width: 768px)');
-    expect(ruleOf(phone, '.result-table__label')).toMatch(/display:\s*block\s*;/);
-    expect(ruleOf(phone, '.result-table td[data-empty=\'true\']')).toMatch(/display:\s*none\s*;/);
+    expect(ruleOf(phone, '.result-table')).toMatch(/display:\s*none\s*;/);
+    expect(ruleOf(phone, '.result-list')).toMatch(/display:\s*flex\s*;/);
   });
 });
 
@@ -2782,7 +2786,7 @@ describe('the PLAN-64 residue still on main (D0c)', () => {
     window.history.pushState({}, '', '/settings');
 
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await waitFor(() => expect(read.mock.calls.length).toBe(before + 1));
+    await waitFor(() => expect(read.mock.calls).toHaveLength(before + 1));
 
     expect(back).not.toHaveBeenCalled();
   });

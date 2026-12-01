@@ -188,8 +188,8 @@
   background-color: var(--color-bg-subtle);
 }
 
-/* The per-cell label exists for the phone layout only; the header carries it from 768 px up. */
-.result-table__label {
+/* The phone's labelled list exists for the phone layout only; the table carries the result above it. */
+.result-list {
   display: none;
 }
 
@@ -224,56 +224,47 @@
   }
 
   /*
-   * The result table becomes a list of rows below 768 px (README.adoc, Phone): each row a labelled
-   * pair, the header hidden but kept for a screen reader, and the label drawn from the cell's own
-   * `data-label`. The layout stays usable down to 320 px without sideways scrolling.
+   * The result becomes a list of labelled pairs below 768 px (README.adoc, Phone), and the table
+   * keeps its native semantics above it. Exactly one of the two is in the accessibility tree, so
+   * the layout stays usable down to 320 px without sideways scrolling.
    */
-  .result-table,
-  .result-table thead,
-  .result-table tbody,
-  .result-table tr,
-  .result-table td {
-    display: block;
+  .result-table {
+    display: none;
   }
 
-  .result-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+  .result-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
     padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    list-style: none;
   }
 
-  .result-table tr {
-    margin-bottom: var(--space-3);
+  .result-list__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
   }
 
-  .result-table td {
-    display: block;
-    padding: var(--space-1) 0;
-    border-bottom: 0;
+  .result-list__pair {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
     overflow-wrap: anywhere;
   }
 
-  /*
-   * The label is real text, never `::before` content: CSS generated content is not reliably
-   * announced, so the pair would exist visually only.
-   */
-  .result-table__label {
-    display: block;
+  .result-list__label {
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-text-secondary);
   }
 
-  /* A cell with no act prints no empty labelled row. */
-  .result-table td[data-empty='true'] {
-    display: none;
+  .result-list__value {
+    text-align: right;
   }
 
   .state-card__actions {

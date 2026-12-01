@@ -88,21 +88,11 @@
       {#each results as result}
         {@const aspect = $t(aspectKey(result.aspect))}
         <tr>
-          <td>
-            <span class="result-table__label">{$t('onboard.auto.result.aspect')}</span>
-            {aspect}
-          </td>
-          <td>
-            <span class="result-table__label">{$t('onboard.auto.result.value')}</span>
-            {result.value}
-          </td>
-          <td>
-            <span class="result-table__label">{$t('onboard.auto.result.reason')}</span>
-            {reasonLabel(result.reason)}
-          </td>
-          <td class="result-table__act" data-empty={!hasChangeLink(result.aspect)}>
+          <td>{aspect}</td>
+          <td>{result.value}</td>
+          <td>{reasonLabel(result.reason)}</td>
+          <td class="result-table__act">
             {#if hasChangeLink(result.aspect)}
-              <span class="result-table__label">{$t('onboard.auto.result.action_label')}</span>
               <Button
                 variant="secondary"
                 loading={view.busy}
@@ -118,6 +108,44 @@
       {/each}
     </tbody>
   </table>
+
+  <!--
+    The phone layout draws the same result as a list of labelled pairs: the table stays a table at
+    every width, and `display: none` keeps exactly one of the two out of the accessibility tree.
+  -->
+  <ul class="result-list" data-testid="auto-result-list">
+    {#each results as result}
+      {@const aspect = $t(aspectKey(result.aspect))}
+      <li class="result-list__item">
+        <span class="result-list__pair">
+          <span class="result-list__label">{$t('onboard.auto.result.aspect')}</span>
+          <span class="result-list__value">{aspect}</span>
+        </span>
+        <span class="result-list__pair">
+          <span class="result-list__label">{$t('onboard.auto.result.value')}</span>
+          <span class="result-list__value">{result.value}</span>
+        </span>
+        <span class="result-list__pair">
+          <span class="result-list__label">{$t('onboard.auto.result.reason')}</span>
+          <span class="result-list__value">{reasonLabel(result.reason)}</span>
+        </span>
+        {#if hasChangeLink(result.aspect)}
+          <span class="result-list__pair">
+            <span class="result-list__label">{$t('onboard.auto.result.action_label')}</span>
+            <Button
+              variant="secondary"
+              loading={view.busy}
+              aria-label={$t('onboard.auto.result.change_label', { aspect })}
+              onclick={() => view.onLink(changeLinkId(result.aspect))}
+              data-testid={`auto-result-row-change-${result.aspect}`}
+            >
+              {$t('onboard.link.change')}
+            </Button>
+          </span>
+        {/if}
+      </li>
+    {/each}
+  </ul>
   <div class="state-card__actions">
     {#each footerLinks as { id, isPrimary }}
       {@const aspect = id.startsWith('change:') ? id.slice('change:'.length) : null}
