@@ -2,6 +2,7 @@
   import LanguageChoice from '../../components/LanguageChoice.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /** The language choice (`language.choose`, `language.reconfigure`). */
   let { view }: ScreenProps = $props();
@@ -19,9 +20,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.language.choose.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.language.choose.title" />
     <p class="state-card__summary">{$t('onboard.language.choose.intro')}</p>
   </div>
   <LanguageChoice
