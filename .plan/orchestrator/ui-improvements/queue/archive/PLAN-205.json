@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-205",
+  "slug": "web-focus-ring-forced-colours",
+  "workstream": "WS-02",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-205-web-focus-ring-forced-colours",
+  "pr": "659",
+  "landing": "landings/PLAN-205.md",
+  "seq": 205
+}
