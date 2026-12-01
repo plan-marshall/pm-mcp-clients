@@ -1572,9 +1572,47 @@ describe('ApiClient', () => {
       off();
     });
 
+    it('clears the last id on an empty id field, as the SSE rule says', async () => {
+      // Arrange: the stream sees an id, then the empty id that resets its position
+      vi.useFakeTimers();
+      const encoder = new TextEncoder();
+      let call = 0;
+      const fetchMock = vi.fn().mockImplementation(() => {
+        call += 1;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (call === 1) {
+              controller.enqueue(
+                encoder.encode('id: 7\nevent: a\ndata: {"n":1}\n\nid:\n\nevent: b\ndata: {}\n\n'),
+              );
+              controller.close();
+            }
+          },
+        });
+        return Promise.resolve({ ok: true, status: 200, body });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      // Act
+      const off = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      // Assert: the empty id is a position of its own, so no Last-Event-ID is sent
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const retryHeaders = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<
+        string,
+        string
+      >;
+      expect(retryHeaders['Last-Event-ID']).toBeUndefined();
+      off();
+    });
+
     it.each([
       ['in one chunk', ['event: x\r\ndata: {"a":1}\r\n\r\n']],
       ['split across two chunks', ['event: x\r\ndata: {"a":1}\r\n\r', '\n']],
+      ['with a CRLF blank line after an LF', ['event: x\ndata: {"a":1}\n\r\n']],
+      ['with bare CR line endings', ['event: x\rdata: {"a":1}\r\r']],
     ])('reads one CRLF-framed message %s as one event', async (_name, chunks) => {
       // Arrange
       const encoder = new TextEncoder();

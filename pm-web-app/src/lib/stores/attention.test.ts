@@ -367,6 +367,31 @@ describe('the attention store', () => {
     expect(get(attentionStore).leftSeq).toBe(0);
   });
 
+  it('keeps the mark of a failed answer from hiding another client’s resolution', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/decisions/Q-9',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/answer')) {
+        return Promise.resolve({ ok: false, status: 500, json: async () => ({ error: 'failed' }) });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    // The answer fails; the decision really was resolved elsewhere.
+    await expect(apiClient.answerDecision('Q-9', { option: '1' })).rejects.toThrow();
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    expect(get(attentionStore).leftNotice).toBe('decision');
+  });
+
   it('appends a later page without repeating an item the list already shows', async () => {
     servePages(
       pageOf([itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' })], {
@@ -409,6 +434,32 @@ describe('the attention store', () => {
     expect(get(attentionStore).items).toHaveLength(2);
     expect(get(attentionStore).total).toBe(2);
     expect(get(attentionStore).leftNotice).toBeNull();
+  });
+
+  it('drops a read that was in flight when the list was reset', async () => {
+    // Arrange: a read whose answer arrives after the list was reset
+    let answerRead!: () => void;
+    globalThis.fetch = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerRead = () =>
+            resolve({
+              ok: true,
+              status: 200,
+              json: async () => pageOf([itemOf('cleanup_due')]),
+            });
+        }),
+    );
+
+    // Act
+    const pending = loadAttention();
+    resetAttention();
+    answerRead();
+    await pending;
+
+    // Assert: the revoked list keeps nothing from the read it superseded
+    expect(get(attentionStore).items).toHaveLength(0);
+    expect(get(attentionStore).loaded).toBe(false);
   });
 
   it('keeps two items of one kind that differ only in their since, across pages too', async () => {

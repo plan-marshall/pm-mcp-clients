@@ -28,9 +28,11 @@ test.describe('The event stream resumes after a drop', () => {
     page,
     request,
   }) => {
-    // Arrange: the first answer carries an id and ends, the second is dropped, and the third is
-    // held until the decision below exists. A route a page registers cannot abort a response that
-    // is already streaming, so the drop is a refused request, not a cut live connection.
+    // Arrange: the first answer carries an id no buffered event follows and ends, the second is
+    // dropped, and the third is held until the decision below exists. The high id keeps the runtime
+    // from replaying the event to the resumed connection, so only the reconnect's own read can show
+    // it. A route a page registers cannot abort a response that is already streaming, so the drop is
+    // a refused request, not a cut live connection.
     const streamHeaders = [];
     let streamCount = 0;
     let releaseResume;
@@ -44,7 +46,7 @@ test.describe('The event stream resumes after a drop', () => {
         await route.fulfill({
           status: 200,
           contentType: 'text/event-stream',
-          body: 'id: 7\nevent: ping\ndata: {"n":1}\n\n',
+          body: 'id: 999999\nevent: ping\ndata: {"n":1}\n\n',
         });
         return;
       }
@@ -62,7 +64,7 @@ test.describe('The event stream resumes after a drop', () => {
 
     // Assert: the first connect sent no id, and the connect after the drop resumed from it
     expect(streamHeaders[0]['last-event-id']).toBeUndefined();
-    expect(streamHeaders[2]['last-event-id']).toBe('7');
+    expect(streamHeaders[2]['last-event-id']).toBe('999999');
 
     // Act: a decision opens on the runtime while the client is still away, and only then does the
     // stream come back — so nothing but the reconnect's own read can show it.

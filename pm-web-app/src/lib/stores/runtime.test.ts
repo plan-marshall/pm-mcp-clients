@@ -2377,6 +2377,34 @@ describe('the shared stream and the counts', () => {
     expect(get(runtimeStore).openDecisionsCount).toBe(3);
   });
 
+  it('applies only the newest count read, never an older answer that arrives late', async () => {
+    // Arrange: the first read answers after the second one
+    let answerFirst!: (page: ReportsPage) => void;
+    const reports = vi
+      .spyOn(apiClient, 'getReports')
+      .mockImplementationOnce(
+        () =>
+          new Promise<ReportsPage>((resolve) => {
+            answerFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({ ...EMPTY_REPORTS, unread_count: 9 });
+    runtimeStore.set(makeRuntimeState({ unreadReportsCount: 2 }));
+
+    // Act: two bursts, the second while the first read is still in flight
+    handleRuntimeEvent('report.sent', { subject: 'a' });
+    await Promise.resolve();
+    handleRuntimeEvent('report.sent', { subject: 'b' });
+    await vi.waitFor(() => expect(get(runtimeStore).unreadReportsCount).toBe(9));
+
+    // Assert: the older answer that lands last changes nothing
+    answerFirst({ ...EMPTY_REPORTS, unread_count: 3 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(get(runtimeStore).unreadReportsCount).toBe(9);
+    expect(reports).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves a live stream in place on Try again, instead of opening a second one', async () => {
     // Arrange
     serveRuntime();
