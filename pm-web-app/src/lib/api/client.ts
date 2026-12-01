@@ -2970,7 +2970,8 @@ export class ApiClient {
   private streamState: EventStreamState = 'connecting';
 
   /**
-   * The decisions this client answered and has not yet seen leave the list of what waits.
+   * The decisions this client answered or withdrew and has not yet seen leave the list of what
+   * waits.
    *
    * The list follows the runtime's `needs_operator.changed`, so it learns of the departure the same
    * way it learns of another client's: the mark is what tells the two apart, so this client's own
@@ -3965,18 +3966,34 @@ export class ApiClient {
       ? `/api/v1/plans/${encodeURIComponent(plan)}/decisions/${safeQid}/answer`
       : `/api/v1/decisions/${safeQid}/answer`;
     const answer = await this.request<Record<string, unknown>>('POST', path, payload);
-    this.answeredDecisions.add(id);
+    this.rememberLocalAnswer(id);
     return answer;
   }
 
   /**
-   * Consumes the mark of a decision this client answered.
+   * Consumes the mark of a decision this client answered or withdrew.
    *
    * @param id the decision's id
-   * @returns whether this client answered it and the mark was still unread
+   * @returns whether this client made it leave and the mark was still unread
    */
   public takeLocalAnswer(id: string): boolean {
     return this.answeredDecisions.delete(id);
+  }
+
+  /**
+   * Marks a decision this client answered or withdrew, so the list that follows it knows the
+   * departure is its own. The set is capped: an answer for a decision the list never shows would
+   * otherwise be kept for the whole session.
+   *
+   * @param id the decision's id
+   */
+  private rememberLocalAnswer(id: string): void {
+    this.answeredDecisions.add(id);
+    while (this.answeredDecisions.size > LOCAL_ANSWER_LIMIT) {
+      const oldest = this.answeredDecisions.values().next().value;
+      if (oldest === undefined) break;
+      this.answeredDecisions.delete(oldest);
+    }
   }
 
   public async interpretDecision(id: string, words: string): Promise<DecisionInterpretation> {
@@ -3994,7 +4011,7 @@ export class ApiClient {
       {},
     );
     // A withdrawal is this client's own act too: the list must not announce it as another client's.
-    this.answeredDecisions.add(id);
+    this.rememberLocalAnswer(id);
     return withdrawn;
   }
 
@@ -5192,6 +5209,14 @@ const CONNECT_TIMEOUT_MS = 10_000;
 
 /** The attempts after which the stream reports `offline` and waits for `Try again`. */
 const STREAM_RETRY_LIMIT = 10;
+
+/**
+ * How many decisions this client marks as its own answers.
+ *
+ * The mark only has to live until the next `needs_operator.changed` reports the departure; a cap
+ * keeps a decision the list never shows from holding a place for the whole session.
+ */
+const LOCAL_ANSWER_LIMIT = 64;
 
 /**
  * The blank line that ends one SSE message.

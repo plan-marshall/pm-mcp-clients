@@ -341,6 +341,32 @@ describe('the attention store', () => {
     expect(get(attentionStore).leftSeq).toBe(0);
   });
 
+  it('announces no departure for the decision this client withdrew', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/decisions/Q-8',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/withdraw')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'withdrawn' }) });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    // The operator withdraws it in this client.
+    await apiClient.withdrawDecision('Q-8');
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    expect(get(attentionStore).leftNotice).toBeNull();
+    expect(get(attentionStore).leftSeq).toBe(0);
+  });
+
   it('appends a later page without repeating an item the list already shows', async () => {
     servePages(
       pageOf([itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' })], {
@@ -363,27 +389,26 @@ describe('the attention store', () => {
     expect(get(attentionStore).total).toBe(2);
   });
 
-  it('keeps two items of one kind that differ only in their since', async () => {
-    servePages(
-      pageOf([
-        itemOf('held', {
-          plan: { id: 'a', title: 'A' },
-          since: '2026-01-01T00:00:00Z',
-          blocks: 'plan',
-        }),
-        itemOf('held', {
-          plan: { id: 'a', title: 'A' },
-          since: '2026-01-02T00:00:00Z',
-          blocks: 'plan',
-        }),
-      ]),
-    );
+  it('keeps two items of one kind that differ only in their since, through a change as well', async () => {
+    const heldSinceYesterday = itemOf('held', {
+      plan: { id: 'a', title: 'A' },
+      since: '2026-01-01T00:00:00Z',
+      blocks: 'plan',
+    });
+    const heldSinceToday = itemOf('held', {
+      plan: { id: 'a', title: 'A' },
+      since: '2026-01-02T00:00:00Z',
+      blocks: 'plan',
+    });
+    servePages(pageOf([heldSinceYesterday, heldSinceToday]), pageOf([heldSinceYesterday, heldSinceToday]));
 
     await loadAttention();
+    await handleNeedsOperatorChanged();
 
-    // They are two rows the runtime serves, not one row read twice.
+    // They are two rows the runtime serves, not one row read twice, and a change keeps both.
     expect(get(attentionStore).items).toHaveLength(2);
     expect(get(attentionStore).total).toBe(2);
+    expect(get(attentionStore).leftNotice).toBeNull();
   });
 
   it('keeps the page a Show more asked for when a change arrives while it is in flight', async () => {

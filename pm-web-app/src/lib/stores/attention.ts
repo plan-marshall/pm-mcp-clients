@@ -393,6 +393,7 @@ function dedupeByAttentionIdentity(pages: AttentionItem[][]): AttentionItem[] {
  */
 export async function loadAttention(page = 1): Promise<void> {
   if (!apiClient.isPaired()) {
+    askedPage = null;
     return;
   }
   const generation = (readGeneration += 1);
@@ -419,8 +420,8 @@ export async function loadAttention(page = 1): Promise<void> {
           }
         : {
             ...state,
-            // A later page is appended once: a runtime that repeats an item it already served must
-            // not show the row twice (PLAN-49 L3-5).
+            // A later page is appended once: an exact repeat of an item the list already serves
+            // must not show the row twice (PLAN-49 L3-5).
             items: [...state.items, ...itemsNotAlreadyShown(state.items, items)],
             total,
             page,
@@ -437,6 +438,10 @@ export async function loadAttention(page = 1): Promise<void> {
   } catch (error: unknown) {
     if (generation !== readGeneration) {
       return;
+    }
+    // A read that failed answers no request: the next change reads the page again.
+    if (askedPage !== null && page >= askedPage) {
+      askedPage = null;
     }
     attentionStore.update((state) => ({
       ...state,
@@ -513,9 +518,6 @@ function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | 
     const count = remaining.get(identity) ?? 0;
     if (count > 0) {
       remaining.set(identity, count - 1);
-      // A decision this client answered that is still served needs no mark any more.
-      const kept = decisionOf(item);
-      if (kept !== null) apiClient.takeLocalAnswer(kept);
       continue;
     }
     const decision = decisionOf(item);
@@ -610,6 +612,10 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
   } catch (error: unknown) {
     if (generation !== readGeneration) {
       return;
+    }
+    // A re-read that failed answers no request either: the mark stays until a read shows the page.
+    if (askedPage !== null && pages >= askedPage) {
+      askedPage = null;
     }
     attentionStore.update((current) => ({
       ...current,
