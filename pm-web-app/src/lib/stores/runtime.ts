@@ -1409,27 +1409,27 @@ function handleLifecycleEvent(event: string, data: unknown): void {
   }
 }
 
-const REPORT_EVENTS: ReadonlyArray<string> = ['report.sent', 'report.read'];
-const DECISION_EVENTS: ReadonlyArray<string> = [
+const REPORT_EVENTS: readonly string[] = ['report.sent', 'report.read'];
+const DECISION_EVENTS: readonly string[] = [
   'decision.opened',
   'decision.answered',
   'decision.closed',
 ];
-const LIFECYCLE_EVENTS: ReadonlyArray<string> = [
+const LIFECYCLE_EVENTS: readonly string[] = [
   'runtime.draining',
   'runtime.drain_withdrawn',
   'runtime.stopping',
 ];
 /** The stream-control events the store follows: a listener change, and the stream's own end. */
-const STREAM_EVENTS: ReadonlyArray<string> = ['stream.closed', 'listener.changed'];
+const STREAM_EVENTS: readonly string[] = ['stream.closed', 'listener.changed'];
 /** The onboarding and settings notices the store re-reads on. */
-const RECORD_EVENTS: ReadonlyArray<string> = [
+const RECORD_EVENTS: readonly string[] = [
   'onboarding.step_completed',
   'machine.settings_changed',
 ];
 
 /** The cleanup events the store follows: who decided the deletion, and when it is done. */
-const CLEANUP_EVENTS: ReadonlyArray<string> = ['cleanup.decided', 'cleanup.done'];
+const CLEANUP_EVENTS: readonly string[] = ['cleanup.decided', 'cleanup.done'];
 
 /**
  * The one checked set of every event name this store follows (watch W-12).
@@ -1439,7 +1439,7 @@ const CLEANUP_EVENTS: ReadonlyArray<string> = ['cleanup.decided', 'cleanup.done'
  * `runtime.test.ts` checks every member against `EventName.java`, the way the refresh sets of
  * `refreshEvents.test.ts` are checked.
  */
-export const RUNTIME_EVENT_NAMES: ReadonlyArray<string> = Object.freeze([
+export const RUNTIME_EVENT_NAMES: readonly string[] = Object.freeze([
   ...STREAM_EVENTS,
   ...REPORT_EVENTS,
   ...DECISION_EVENTS,
@@ -1461,7 +1461,7 @@ export const RUNTIME_EVENT_NAMES: ReadonlyArray<string> = Object.freeze([
  * catalogue, so they cannot pass its check; this list makes that gap explicit, and the test fails
  * as soon as the catalogue gains one of them, so the carve-out is removed rather than forgotten.
  */
-export const RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE: ReadonlyArray<string> = Object.freeze([
+export const RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE: readonly string[] = Object.freeze([
   'onboarding.step_completed',
   'machine.settings_changed',
 ]);
