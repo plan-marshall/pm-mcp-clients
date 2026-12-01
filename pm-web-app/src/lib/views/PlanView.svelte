@@ -827,12 +827,24 @@
     }
   });
 
+  /**
+   * The id of the plan whose process the view has accepted and shows.
+   *
+   * The effect below depends on this id, never on the `plan` object: a refresh reassigns that object
+   * on every read, and an effect keyed on it would close and reopen the task's stream each time
+   * (`plan-view-interaction.adoc#addresses`).
+   */
+  const shownPlanId = $derived(plan?.plan_id ?? null);
+
   $effect(() => {
     // The task's own level holds the live stream: leaving it ends the read and closes its
     // subscription, so a hidden stream never keeps appending to a column nobody sees
-    // (`plan-view-interaction.adoc#addresses`). The stream waits for the process the column renders:
-    // a failed first read shows its error and no column, and the retry starts the feed.
-    if (taskLevelTaskId && planId && plan !== null) {
+    // (`plan-view-interaction.adoc#addresses`). The stream waits for the read of *its* plan to be
+    // accepted: a failed read shows its error and no column, and the retry starts the feed, while a
+    // switch to another plan closes the old stream at once instead of opening one for a process the
+    // view does not show.
+    const loadedPlanId = shownPlanId;
+    if (taskLevelTaskId && planId && loadedPlanId === planId) {
       void loadTaskActivity(planId, taskLevelTaskId);
     } else {
       activityLoadGeneration += 1;
@@ -921,9 +933,11 @@
         fallbackNodeId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
         selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
-      } else if (res.nodes && !isNodeShown(res.nodes, selectedNodeId)) {
+      } else if (taskLevelTaskId === null && res.nodes && !isNodeShown(res.nodes, selectedNodeId)) {
         // Keep the inspected part while it still exists; otherwise fall back deliberately, so a
-        // refresh never leaves the narrative on an item the tree no longer shows.
+        // refresh never leaves the narrative on an item the tree no longer shows. At the task level
+        // nothing falls back: the return to the plan picks the part the process is at then, never a
+        // part this refresh held only in the view (`plan-view-interaction.adoc#defaults`).
         const next = defaultNodeSelection(res.nodes);
         fallbackNodeId = next;
         syncStaleNode(res.nodes, next);

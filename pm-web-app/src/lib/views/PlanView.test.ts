@@ -3772,7 +3772,7 @@ describe('PlanView on a task’s level', () => {
     // The old plan’s stream ends at once, and the failed read starts none.
     await waitFor(() => expect(unsubscribe).toHaveBeenCalled());
     expect(subscribe).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('activity-feed')).toBeNull();
+    expect(screen.queryAllByTestId('activity-entry')).toHaveLength(0);
   });
 
   it('returns to the part the process is at after a refresh at the task level', async () => {
