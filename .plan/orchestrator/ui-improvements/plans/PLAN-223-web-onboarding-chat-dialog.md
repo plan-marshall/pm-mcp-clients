@@ -134,13 +134,13 @@ The design already names `Dialog` for every modal (`components.adoc:128-131,301`
 - OBSERVED: the chat is offered only with a project id — read at `ProjectOnboardingView.svelte:103,106`; sent through `applyStep('chat')` at `:578-587`
   - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: chatOffered at :106 needs activeProjectId (:103); sendChat guards on activeProjectId and calls applyStep('chat', {text}) at :577-587.
 - OBSERVED: `Dialog` takes the focus in, wraps Tab, closes on Escape and returns the focus, and sets `aria-modal` but no `inert` — read at `pm-web-app/src/lib/components/Dialog.svelte:70-103,120-173,190-224`; tests `Dialog.test.ts:45-122`
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Dialog.svelte: focus in :70-103, Escape and Tab wrap :120-173, aria-modal at :197; no inert anywhere in the file; Dialog.test.ts covers Escape, focus in, Tab/Shift-Tab wrap at :45-122.
+  - verdict: corroborated | checked_at: 76782551 | by: ui-improvements/next | rescoped: n/a | evidence: Dialog.svelte at 76782551: focus in, Tab wrap, Escape unchanged; aria-modal at :197, no inert; PLAN-205 only changed :253 (.dialog:focus-visible now outline: 2px solid transparent).
 - OBSERVED: the design puts every modal on `Dialog`, never closes one on an outside click, and lists the onboarding among the hand-drawn modals — read at `doc/design/web-app/components.adoc:128-131,233,301`; ghost for _Close_ at `:315`
   - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: components.adoc:128-131 Modal row uses Dialog/ConfirmDialog; :233 lists project explorer and onboarding views among hand-drawn modals; :301 click outside never closes; ghost for Close/Cancel is now at :318 (cited :315).
 - OBSERVED: the z-index allowlist names the view — read at `pm-web-app/src/styles/tokens.test.ts:44-51` (`:48`); the scan at `:879-…`
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.test.ts:44-51 ALLOWLISTED_Z_INDEX_FILES names lib/views/ProjectOnboardingView.svelte at :48 (PLAN-59); z-index scan test at :879.
+  - verdict: corroborated | checked_at: 76782551 | by: ui-improvements/next | rescoped: n/a | evidence: tokens.test.ts at 76782551: ALLOWLISTED_Z_INDEX_FILES :45-51, the view at :49 (moved +1 by PLAN-205's import); the no-numeric-z-index scan is now :884 (cited :879).
 - OBSERVED: the vocabulary baseline counts two raw inputs in the view — read at `pm-web-app/scripts/vocabulary-baseline.json:43-45`
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: scripts/vocabulary-baseline.json:43-45 ProjectOnboardingView.svelte input: 2 (raw inputs at svelte :702 and :979).
+  - verdict: corroborated | checked_at: 76782551 | by: ui-improvements/next | rescoped: n/a | evidence: vocabulary-baseline.json at 76782551: ProjectOnboardingView.svelte input: 2 at :39-40 (moved by PLAN-205 dropping the outline: none entries); count unchanged.
 - OBSERVED: `project.chat.placeholder` has one user — `git grep` at `ae80c281` (`ProjectOnboardingView.svelte:982`); keys at `pm-api/src/main/resources/messages/projects.{en,de}.properties:221-232`
   - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: git grep: project.chat.placeholder used only at ProjectOnboardingView.svelte:982; keys at projects.en/de.properties:226 inside 221-232.
 - OBSERVED: the existing chat test opens the drawer by test id and reads its turns — read at `pm-web-app/src/lib/views/ProjectOnboardingView.test.ts:281-319`
@@ -154,7 +154,7 @@ The design already names `Dialog` for every modal (`components.adoc:128-131,301`
 - OBSERVED: `projects-and-start`'s `plan-marshall` is not ready, for setup — read at `pm-web-e2e/tests/projects.spec.js:128-135`
   - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: projects.spec.js:127-135 asserts add-plan-plan-marshall aria-disabled with title matching 'plan-marshall is not ready: setup'.
 - OBSERVED: PLAN-206 keeps this view untouched, and `OnboardingView` only hosts it — read at `plans/PLAN-206-web-onboarding-step-heading-and-focus.md:117`; `pm-web-app/src/lib/views/OnboardingView.svelte:302-306`
-  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Half checked: OnboardingView.svelte:302-306 only hosts ProjectOnboardingView as claimed. The PLAN-206 line 117 lives under .plan/ and was not opened (S1); the orchestrator must check it.
+  - verdict: corroborated | checked_at: 76782551 | by: ui-improvements/next | rescoped: n/a | evidence: PLAN-206 spec :116 keeps ProjectOnboardingView.svelte untouched (held by PLAN-193/137); OnboardingView.svelte:302-306 only hosts it.
 - HYPOTHESIS: `plan-marshall`'s row in `projects-and-start` offers _Continue the setup_ (readiness `setup_needs`) — confirm at the start; else take another project of that readiness from a scenario; if none offers it, stop and report (no mock change)
   - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: By reading: projects-and-start.json:65-69 and :128-132 give plan-marshall readiness setup_needs; byState.ts:478-483 offers continue_setup for setup_needs. Only a browser run would show the rendered row.
 - HYPOTHESIS: `TextField` binds its value (`bind:value`) — confirm in `TextField.svelte`; else pass `value` and `oninput`
@@ -189,6 +189,19 @@ The design already names `Dialog` for every modal (`components.adoc:128-131,301`
 - **Not in this plan:**
 - DQ-01 (`Dialog` on `<dialog>.showModal()`, which brings `inert` behind it) and DQ-02 (light dismiss): the later `web-dialog-native` plan and the design session.
 - The rail part of UA-021: PLAN-209.
+
+## Re-Grounding 2026-12-01 (next, at `76782551`)
+
+Binds over the body where they differ. PLAN-205 (#659) is the only landing since `ae80c281` that touched a file this plan names; PLAN-202, 203, 220 touched none.
+
+- **Line numbers moved.**
+  - `tokens.test.ts`: the allowlist entry for the view is at `:49` (not `:48`); the numeric z-index scan is `:884` (not `:879`).
+  - `vocabulary-baseline.json`: `ProjectOnboardingView.svelte` `input: 2` is at `:39-40`; the count is unchanged, and the shrink to 1 still follows the vitest ratchet.
+  - `Dialog.svelte`: unchanged except `:253`, where `.dialog:focus-visible` now draws `outline: 2px solid transparent` (PLAN-205). Focus in, Tab wrap, Escape and `aria-modal` (`:197`) are as read.
+- **PLAN-205's focus-ring guard applies.** `tokens.test.ts` fails any rule that has `var(--focus-ring)` without `outline: 2px solid transparent` and any `outline: none` beside it. The drawer CSS goes, so nothing of this plan draws a ring itself; if a rule is added for the field or the footer, it follows the guard.
+- **Overlaps, updated.** PLAN-205 and PLAN-203 are shipped, not staged. PLAN-206 (running) touches `OnboardingView.svelte`, which only hosts this view (`:302-306`), and leaves `ProjectOnboardingView.svelte` untouched (`PLAN-206:116`). PLAN-208 (running) edits `vocabulary-baseline.json` (`PlanView`); a JSON merge on different keys, whichever merges second keeps both.
+- **The e2e of Deliverable 3.** PLAN-203's D0c gives a run opened by its project the project id in its address, but a reload landing on the run is not shown by reading: keep reaching the chat by clicks, never by `goto`. PLAN-222 (running) owns a valid `-Pe2e` run on a fresh checkout; until it lands, run `cd pm-web-app && npm ci` and `./mvnw -q compile -pl pm-mock-runtime -am` before the e2e command above.
+- Claims 3, 5, 6 and 13 are re-stamped corroborated at `76782551`.
 
 ## Hand-Off Command
 

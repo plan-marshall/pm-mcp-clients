@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-202",
+  "slug": "web-chat-send-once-across-reloads-and-chats",
+  "workstream": "WS-07",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-202-web-chat-send-once-across-reloads-and-chats",
+  "pr": "658",
+  "landing": "landings/PLAN-202.md",
+  "seq": 202
+}
