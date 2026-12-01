@@ -988,10 +988,21 @@ export function retryEventStream(): void {
   void retryRuntime(keepLive);
 }
 
+/**
+ * The newest read of each count.
+ *
+ * Two bursts can issue two reads, and the older answer can arrive last; only the newest read writes
+ * the store, so a late answer never restores a count a newer read already replaced.
+ */
+let reportsCountGeneration = 0;
+let decisionsCountGeneration = 0;
+
 export async function refreshReportsCount(): Promise<void> {
   if (!apiClient.isPaired()) return;
+  const generation = (reportsCountGeneration += 1);
   try {
     const page = await apiClient.getReports();
+    if (generation !== reportsCountGeneration) return;
     runtimeStore.update((s) => ({
       ...s,
       unreadReportsCount: page.unread_count,
@@ -1003,8 +1014,10 @@ export async function refreshReportsCount(): Promise<void> {
 
 export async function refreshDecisionsCount(): Promise<void> {
   if (!apiClient.isPaired()) return;
+  const generation = (decisionsCountGeneration += 1);
   try {
     const decisions = await apiClient.getDecisions();
+    if (generation !== decisionsCountGeneration) return;
     runtimeStore.update((s) => ({
       ...s,
       openDecisionsCount: decisions.length,

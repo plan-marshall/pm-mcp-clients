@@ -58,8 +58,11 @@
    * pulled back to the system view by the timer of a view that is gone (UA-050).
    */
   let leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Whether this view was destroyed, so a request that answers later schedules nothing. */
+  let isDestroyed = false;
 
   onDestroy(() => {
+    isDestroyed = true;
     if (leaveTimer !== null) {
       clearTimeout(leaveTimer);
       leaveTimer = null;
@@ -68,6 +71,10 @@
 
   /** Leaves the system view after the success sentence had its moment. */
   function leaveForSystem(): void {
+    // A decision that answers after the view is gone must not move the person anywhere else.
+    if (isDestroyed) return;
+    // A second click replaces the timer, never leaving an untracked one behind.
+    if (leaveTimer !== null) clearTimeout(leaveTimer);
     leaveTimer = setTimeout(() => navigateTo('system'), 1500);
   }
 

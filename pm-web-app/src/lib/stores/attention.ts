@@ -117,6 +117,10 @@ export const attentionStore = writable<AttentionState>({ ...initialState });
 
 /** @returns the store's state to its start, so a later list starts clean */
 export function resetAttention(): void {
+  // A read that is still in flight belongs to the list that is gone: its answer must not refill it,
+  // and a Show more it asked for must not outlive the reset.
+  readGeneration += 1;
+  askedPage = null;
   attentionStore.set({ ...initialState });
 }
 

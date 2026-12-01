@@ -3965,9 +3965,16 @@ export class ApiClient {
     const path = plan
       ? `/api/v1/plans/${encodeURIComponent(plan)}/decisions/${safeQid}/answer`
       : `/api/v1/decisions/${safeQid}/answer`;
-    const answer = await this.request<Record<string, unknown>>('POST', path, payload);
+    // The mark is taken before the request is sent: the runtime may report the departure while the
+    // answer is still in flight, and the list must know that departure is this client's own.
     this.rememberLocalAnswer(id);
-    return answer;
+    try {
+      return await this.request<Record<string, unknown>>('POST', path, payload);
+    } catch (error) {
+      // A failed answer changed nothing, so its mark must not hide another client's resolution.
+      this.answeredDecisions.delete(id);
+      throw error;
+    }
   }
 
   /**
@@ -4005,14 +4012,18 @@ export class ApiClient {
 
   public async withdrawDecision(id: string): Promise<Record<string, unknown>> {
     const safeQid = encodeURIComponent(id);
-    const withdrawn = await this.request<Record<string, unknown>>(
-      'POST',
-      `/api/v1/decisions/${safeQid}/withdraw`,
-      {},
-    );
-    // A withdrawal is this client's own act too: the list must not announce it as another client's.
+    // As with an answer, the mark exists before the request: the departure may be reported first.
     this.rememberLocalAnswer(id);
-    return withdrawn;
+    try {
+      return await this.request<Record<string, unknown>>(
+        'POST',
+        `/api/v1/decisions/${safeQid}/withdraw`,
+        {},
+      );
+    } catch (error) {
+      this.answeredDecisions.delete(id);
+      throw error;
+    }
   }
 
   public async getSystemSnapshot(window?: SystemWindow, project?: string): Promise<SystemSnapshot> {
@@ -5127,7 +5138,7 @@ export class ApiClient {
 
       try {
         const headers: Record<string, string> = { Authorization: `Bearer ${secret}` };
-        if (lastEventId !== null) {
+        if (lastEventId !== null && lastEventId !== '') {
           headers['Last-Event-ID'] = lastEventId;
         }
         const res = await fetch(`${this.baseUrl}${path}`, {
@@ -5168,10 +5179,10 @@ export class ApiClient {
           // A stream that is accepted and ends again without data stays on its way to `offline`.
           failures = 0;
           buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split(SSE_FRAME_BREAK);
-          buffer = parts.pop() || '';
+          const { frames, rest } = splitSseFrames(buffer);
+          buffer = rest;
 
-          if (dispatchMessages(parts)) {
+          if (dispatchMessages(frames)) {
             abortAll();
             onState?.('offline');
             return;
@@ -5211,21 +5222,51 @@ const CONNECT_TIMEOUT_MS = 10_000;
 const STREAM_RETRY_LIMIT = 10;
 
 /**
+ * Splits the buffered text of a stream into its complete messages.
+ *
+ * A line ends with CRLF, LF or CR, and an empty line ends a message. The split is walked by hand
+ * because a regex cannot tell a CRLF pair from two endings without backtracking: a `(?:\r\n|\r|\n)`
+ * group repeats by matching `\r` and then `\n` separately, which cut every CRLF-framed message
+ * between its `event:` and `data:` lines (UA-046).
+ *
+ * @param buffer the text received so far, not yet split
+ * @returns the complete frames and the incomplete rest that stays buffered
+ */
+function splitSseFrames(buffer: string): { frames: string[]; rest: string } {
+  const frames: string[] = [];
+  let start = 0;
+  let index = 0;
+
+  while (index < buffer.length) {
+    const char = buffer[index];
+    if (char !== '\n' && char !== '\r') {
+      index += 1;
+      continue;
+    }
+    // One line ending: a CRLF pair counts once.
+    const afterFirst = char === '\r' && buffer[index + 1] === '\n' ? index + 2 : index + 1;
+    const next = buffer[afterFirst];
+    if (next === '\n' || next === '\r') {
+      // A second ending follows at once: this is the blank line that ends a message.
+      const end = next === '\r' && buffer[afterFirst + 1] === '\n' ? afterFirst + 2 : afterFirst + 1;
+      frames.push(buffer.slice(start, index));
+      start = end;
+      index = end;
+      continue;
+    }
+    index = afterFirst;
+  }
+
+  return { frames, rest: buffer.slice(start) };
+}
+
+/**
  * How many decisions this client marks as its own answers.
  *
  * The mark only has to live until the next `needs_operator.changed` reports the departure; a cap
  * keeps a decision the list never shows from holding a place for the whole session.
  */
 const LOCAL_ANSWER_LIMIT = 64;
-
-/**
- * The blank line that ends one SSE message.
- *
- * A line ends with CRLF, LF or CR, and a blank line is two of them in a row; the split must never
- * cut between two lines of one message, which a backtracking `(?:\r\n|\r|\n){2}` did for every
- * CRLF-framed event.
- */
-const SSE_FRAME_BREAK = /\r\n\r\n|\n\n|\r\r/;
 
 function parseSseChunk(chunk: string): {
   eventType: string;
@@ -5243,9 +5284,9 @@ function parseSseChunk(chunk: string): {
     } else if (line.startsWith('data:')) {
       eventData += line.slice(5).trim();
     } else if (line.startsWith('id:')) {
-      const value = line.slice(3).trim();
-      // An empty id is the SSE rule's own reset: the stream has no position to send back.
-      id = value === '' ? null : value;
+      // An empty value is the SSE rule's own reset: the stream has no position to send back. It is
+      // kept as the empty string, which is different from the field's absence.
+      id = line.slice(3).trim();
     }
   }
 
