@@ -407,7 +407,7 @@ public final class ChangesLevel {
     private TuiRow printableFileRow(PlanChangedFile file, String locale) {
         var line = new StringBuilder();
         line.append(mark(file)).append(MARK_SEPARATOR);
-        line.append(inColumn(TuiLayout.sanitizeCell(file.path()))).append(COUNT_SEPARATOR);
+        line.append(TuiLayout.sanitizeCell(file.path())).append(COUNT_SEPARATOR);
         appendCounts(line, file, locale);
         var renamedFrom = file.renamedFrom();
         if (renamedFrom != null) {
