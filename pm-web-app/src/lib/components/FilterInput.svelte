@@ -140,7 +140,7 @@
   }
 
   .filter__input:focus {
-    outline: none;
+    outline: 2px solid transparent;
     border-color: var(--color-primary);
     box-shadow: var(--focus-ring);
   }

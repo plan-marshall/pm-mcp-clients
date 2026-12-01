@@ -1891,13 +1891,19 @@
     height: 100%;
     padding: var(--space-3);
     border: none;
-    outline: none;
     resize: none;
     font-family: var(--font-mono, monospace);
     font-size: var(--text-sm);
     line-height: 1.6;
     background-color: var(--color-bg-inset);
     color: var(--color-text-primary);
+  }
+
+  /* The wrapper clips every mark outside the box, so the focus is drawn inside the textarea: an
+     outline at a negative offset, whose colour forced colours repaint in the system colour. */
+  .designer__editor:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -2px;
   }
 
   .designer__structure {
