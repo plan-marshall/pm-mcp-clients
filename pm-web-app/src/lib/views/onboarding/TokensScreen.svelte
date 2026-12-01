@@ -3,6 +3,7 @@
   import { harnessUsageText, type HarnessTokenInfo } from '../../display/harnessUsage';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /** One harness as the token states report it. */
   interface Harness extends HarnessTokenInfo {
@@ -19,13 +20,11 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.harness.choose.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.harness.choose.title" />
   </div>
   <ul class="completed-list" data-testid="token-reporting">
     {#each view.arrayField<Harness>('harnesses') as harness, idx (harness.harness_id ?? harness.name ?? idx)}
-      <li class="completed-row">
+      <li class="completed-row completed-row--pair">
         <span class="completed-row__name">{harness.name ?? harness.harness_id ?? ''}</span>
         <span class="completed-row__value">
           {harnessUsageText($t, harness)}

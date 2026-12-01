@@ -3,6 +3,7 @@
   import CredentialEntry from '../../components/CredentialEntry.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * A provider whose check failed (`providers.failed`): the provider, the cause and the fix, and
@@ -31,9 +32,7 @@
 
 <div class="state-card" data-testid="providers-failed">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.providers.failed.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.providers.failed.title" />
   </div>
   <dl class="detail-list">
     {#if provider}

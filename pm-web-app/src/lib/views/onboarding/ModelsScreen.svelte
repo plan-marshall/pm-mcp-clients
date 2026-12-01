@@ -1,7 +1,7 @@
 <script lang="ts">
   import ModelsChoice, { type ModelHarnessInfo, type ModelRow } from '../../components/ModelsChoice.svelte';
-  import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /** The models a plan may use (`catalogue.select`, `catalogue.reconfigure`). */
   let { view }: ScreenProps = $props();
@@ -32,9 +32,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.catalogue.select.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.catalogue.select.title" />
   </div>
   <ModelsChoice
     models={view.arrayField<ModelRow>('models')}

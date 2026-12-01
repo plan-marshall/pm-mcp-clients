@@ -3,6 +3,7 @@
   import Spinner from '../../components/Spinner.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * A state the runtime is working in: what it does, the tokens it expects where the runtime states
@@ -13,9 +14,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.state.details')}
-    </h1>
+    <StateHeading {view} />
   </div>
   <div class="model-working">
     <Spinner size="2rem" />

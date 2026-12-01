@@ -97,6 +97,14 @@
   font-size: var(--text-sm);
 }
 
+/*
+ * A row that carries a name and a value and no check: two columns, so the value gets the width
+ * it names and the empty third column of the completed row never stands beside it.
+ */
+.completed-row--pair {
+  grid-template-columns: 1fr 2fr;
+}
+
 .completed-row__check {
   color: var(--color-success);
 }
@@ -180,6 +188,11 @@
   background-color: var(--color-bg-subtle);
 }
 
+/* The phone's labelled list exists for the phone layout only; the table carries the result above it. */
+.result-list {
+  display: none;
+}
+
 .badge-success {
   display: inline-flex;
   align-items: center;
@@ -204,9 +217,54 @@
   }
 
   .completed-row,
+  .completed-row--pair,
   .detail-row {
     grid-template-columns: 1fr;
     gap: var(--space-1);
+  }
+
+  /*
+   * The result becomes a list of labelled pairs below 768 px (README.adoc, Phone), and the table
+   * keeps its native semantics above it. Exactly one of the two is in the accessibility tree, so
+   * the layout stays usable down to 320 px without sideways scrolling.
+   */
+  .result-table {
+    display: none;
+  }
+
+  .result-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .result-list__item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+  }
+
+  .result-list__pair {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    overflow-wrap: anywhere;
+  }
+
+  .result-list__label {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+  }
+
+  .result-list__value {
+    text-align: right;
   }
 
   .state-card__actions {

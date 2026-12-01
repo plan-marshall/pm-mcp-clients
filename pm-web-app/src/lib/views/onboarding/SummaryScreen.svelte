@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /** One recorded aspect of the setup, as the runtime reports it. */
   interface Aspect {
@@ -19,11 +20,11 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">{view.field('summary') || $t('onboard.settings.title')}</h1>
+    <StateHeading {view} fallback="onboard.settings.title" />
   </div>
   <ul class="completed-list" data-testid="setup-summary">
     {#each view.arrayField<Aspect>('aspects') as aspect}
-      <li class="completed-row">
+      <li class="completed-row completed-row--pair">
         <span class="completed-row__name">
           {$t(`onboard.step.${view.stepKey(aspect.step ?? 0)}`)}
         </span>

@@ -12,6 +12,7 @@ import {
   t,
   initI18n,
   adoptRecordedLocale,
+  adoptRecordedLocaleBeforeStep,
   adoptRecordedLocaleNow,
   forgetVisitChoice,
   humanizeKey,
@@ -782,6 +783,29 @@ describe('the recorded language of the machine', () => {
 
     // Assert: the screen keeps its language instead of spinning forever.
     expect(get(currentLocale)).toBe('en');
+  });
+
+  it('bounds the record step’s wait when the machine never answers', async () => {
+    // Arrange: the record button must not spin on a runtime that stopped answering.
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue({ version: '1.0.0' } as never);
+    let settle: ((settings: never) => void) | undefined;
+    vi.spyOn(apiClient, 'getMachineSettings').mockReturnValue(
+      new Promise<never>((resolve) => {
+        settle = resolve;
+      }) as never,
+    );
+
+    // Act: advancing the bound settles the step's own promise while the read is still out.
+    const step = adoptRecordedLocaleBeforeStep();
+    const settled = await Promise.race([
+      step.then(() => 'bounded'),
+      vi.advanceTimersByTimeAsync(2000).then(() => 'still-pending'),
+    ]);
+
+    // Assert: the bound, not the lost read, ends the wait.
+    expect(settled).toBe('bounded');
+    settle?.({ language_interface: 'de' } as never);
   });
 });
 

@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /** A harness that cannot be used as it stands (`harness.blocked`): cause, fix and the acts. */
   let { view }: ScreenProps = $props();
@@ -9,9 +10,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.harness.blocked.title', { name: '' })}
-    </h1>
+    <StateHeading {view} fallback="onboard.harness.blocked.title" />
   </div>
   <dl class="detail-list">
     {#if view.field('cause')}

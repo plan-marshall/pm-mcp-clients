@@ -7,7 +7,7 @@
   /**
    * The fallback for a state no screen of the web app claims (UX-P-08 error pattern; PLAN-64
    * deliverable 2): it says the screen is not available here, names the terminal command that
-   * shows the state, and offers a way back. It never prints the state's id as content.
+   * shows the state, and offers to read the state again. It never prints the state's id as content.
    */
   let { view }: ScreenProps = $props();
 </script>
@@ -23,7 +23,7 @@
     </p>
   </div>
   <p class="missing-screen__command">
-    <code>$ {$t('onboard.missing_screen.command')}</code>
+    <code>{$t('onboard.missing_screen.command')}</code>
   </p>
   <div class="state-card__actions">
     <Button variant="secondary" on:click={view.onBack}>

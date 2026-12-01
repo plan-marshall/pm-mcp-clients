@@ -100,7 +100,10 @@ describe('OnboardingView component', () => {
 
     render(OnboardingView);
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Checking harnesses');
+    // The state carries no `count` for the title's placeholder, so the screen's own key stands and
+    // the runtime's summary is the sentence under it.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Details');
+    expect(screen.getByText('Checking harnesses')).toBeInTheDocument();
     // A probe states no role, harness or model, so the screen names none (the model sentence
     // belongs to the states that do state them, as `catalogue.advise` does).
     expect(screen.queryByText(/steward is working/i)).not.toBeInTheDocument();
@@ -325,6 +328,10 @@ describe('OnboardingView component', () => {
 
       await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
       expect(read).toHaveBeenCalledTimes(2);
+      // The recovered step's heading takes the focus, so Retry is never a silent screen swap.
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })),
+      );
     });
   });
 

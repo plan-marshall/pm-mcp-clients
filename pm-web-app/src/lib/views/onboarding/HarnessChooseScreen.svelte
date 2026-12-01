@@ -1,7 +1,7 @@
 <script lang="ts">
   import HarnessChoice from '../../components/HarnessChoice.svelte';
-  import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * The harness choice screen (`harness.choose`, its not-logged-in and all-failed variants, and
@@ -12,9 +12,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.harness.choose.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.harness.choose.title" />
   </div>
   <HarnessChoice
     harnesses={view.arrayField('harnesses')}

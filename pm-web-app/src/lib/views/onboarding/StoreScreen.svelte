@@ -3,6 +3,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /** Where the machine keeps its tokens (`store.choose`, `store.reconfigure`). */
   let { view }: ScreenProps = $props();
@@ -28,9 +29,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.store.choose.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.store.choose.title" />
   </div>
   {#if stores.length > 0}
     <AspectChoice
