@@ -343,27 +343,42 @@ function countOf(value: number | null | undefined, fallback: number): number {
 }
 
 /**
- * @param items the items already in the list
- * @param item an item a later page served
- * @returns whether that identity is already shown
+ * @param existing the items the list already shows
+ * @param page the items a later page serves
+ * @returns the page's items without the occurrences the list already holds
+ *
+ * Only as many occurrences are dropped as the list already holds, so a page that legitimately
+ * serves two items of one row identity keeps both when the list holds none.
  */
-function hasIdentity(items: AttentionItem[], item: AttentionItem): boolean {
-  const identity = identityOf(item);
-  return items.some((shown) => identityOf(shown) === identity);
+function itemsNotAlreadyShown(existing: AttentionItem[], page: AttentionItem[]): AttentionItem[] {
+  const held = new Map<string, number>();
+  for (const item of existing) {
+    const identity = identityOf(item);
+    held.set(identity, (held.get(identity) ?? 0) + 1);
+  }
+  const kept: AttentionItem[] = [];
+  for (const item of page) {
+    const identity = identityOf(item);
+    const count = held.get(identity) ?? 0;
+    if (count > 0) {
+      held.set(identity, count - 1);
+      continue;
+    }
+    kept.push(item);
+  }
+  return kept;
 }
 
 /**
- * @param items the items of several pages, in the order served
- * @returns the same items with a repeated identity kept once, at its first place
+ * @param pages the items of the pages a re-read served, in the order served
+ * @returns them with an item an earlier page already served kept once, at its first place
  */
-function dedupeByAttentionIdentity(items: AttentionItem[]): AttentionItem[] {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    const identity = identityOf(item);
-    if (seen.has(identity)) return false;
-    seen.add(identity);
-    return true;
-  });
+function dedupeByAttentionIdentity(pages: AttentionItem[][]): AttentionItem[] {
+  let kept: AttentionItem[] = [];
+  for (const page of pages) {
+    kept = [...kept, ...itemsNotAlreadyShown(kept, page)];
+  }
+  return kept;
 }
 
 /**
@@ -406,7 +421,7 @@ export async function loadAttention(page = 1): Promise<void> {
             ...state,
             // A later page is appended once: a runtime that repeats an item it already served must
             // not show the row twice (PLAN-49 L3-5).
-            items: [...state.items, ...items.filter((item) => !hasIdentity(state.items, item))],
+            items: [...state.items, ...itemsNotAlreadyShown(state.items, items)],
             total,
             page,
             hasOlder: answer.has_older === true,
@@ -415,6 +430,10 @@ export async function loadAttention(page = 1): Promise<void> {
             loadError: null,
           },
     );
+    if (askedPage !== null && page >= askedPage) {
+      // The page a Show more asked for is shown, so the request is answered.
+      askedPage = null;
+    }
   } catch (error: unknown) {
     if (generation !== readGeneration) {
       return;
@@ -440,27 +459,32 @@ export async function loadMoreAttention(): Promise<void> {
     return;
   }
   const page = state.page + 1;
+  // The request survives the read that supersedes it: {@link handleNeedsOperatorChanged} reads this
+  // page too, and only the read that actually shows it clears the mark.
   askedPage = page;
-  try {
-    await loadAttention(page);
-  } finally {
-    // The answer, or the change that superseded it, ends the request either way.
-    if (askedPage === page) {
-      askedPage = null;
-    }
-  }
+  await loadAttention(page);
 }
 
 /**
  * @param item one item of the list
- * @returns the identity its row keeps — its kind, its link and the objects it belongs to — so a
- *   neighbour never takes the key of the item that left
- *
- * `since` is not part of it: an item the runtime re-serves with a later `since` is still the same
- * item, and keying on it made every moved timestamp look like a resolution (PLAN-49 L3-1). Two
- * items of one kind without a link stay apart because {@link leftOf} counts occurrences.
+ * @returns the identity its row keeps — its kind, its link, the objects it belongs to and its since
+ *   — so a neighbour never takes the key of the item that left, and two items of one kind without a
+ *   link stay apart
  */
 export function identityOf(item: AttentionItem): string {
+  const where = [item.project?.id ?? '', item.epic?.id ?? '', item.plan?.id ?? ''].join('\u0000');
+  return `${item.kind}\u0000${item.link ?? ''}\u0000${where}\u0000${item.since ?? ''}`;
+}
+
+/**
+ * @param item one item of the list
+ * @returns the identity a departure is judged by: the row's own identity without its `since`
+ *
+ * The runtime re-serves an item with a later `since` when it is re-raised, and that is still the
+ * same item: keying the departure on `since` made every moved timestamp look like a resolution in
+ * another client (PLAN-49 L3-1).
+ */
+function departureIdentityOf(item: AttentionItem): string {
   const where = [item.project?.id ?? '', item.epic?.id ?? '', item.plan?.id ?? ''].join('\u0000');
   return `${item.kind}\u0000${item.link ?? ''}\u0000${where}`;
 }
@@ -472,7 +496,8 @@ export function identityOf(item: AttentionItem): string {
  *
  * A departure this client made itself is not announced: when the decision was answered here, the
  * runtime's `needs_operator.changed` reports the same departure another client's answer would, and
- * the mark `answerDecision` left tells them apart.
+ * the mark `answerDecision` left tells them apart. The comparison counts occurrences, so two items
+ * that differ only in what the row keeps apart are still told apart.
  */
 function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | null {
   if (!state.loaded) {
@@ -480,14 +505,17 @@ function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | 
   }
   const remaining = new Map<string, number>();
   for (const item of items) {
-    const identity = identityOf(item);
+    const identity = departureIdentityOf(item);
     remaining.set(identity, (remaining.get(identity) ?? 0) + 1);
   }
   for (const item of state.items) {
-    const identity = identityOf(item);
+    const identity = departureIdentityOf(item);
     const count = remaining.get(identity) ?? 0;
     if (count > 0) {
       remaining.set(identity, count - 1);
+      // A decision this client answered that is still served needs no mark any more.
+      const kept = decisionOf(item);
+      if (kept !== null) apiClient.takeLocalAnswer(kept);
       continue;
     }
     const decision = decisionOf(item);
@@ -546,7 +574,6 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
   // Every page the person already opened is read again, and so is a page a Show more asked for
   // while its read was in flight: that request must not vanish with the read it superseded.
   const pages = Math.max(1, state.page, askedPage ?? 0);
-  askedPage = null;
   if (!apiClient.isPaired()) {
     return;
   }
@@ -563,7 +590,7 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
     if (last === undefined) {
       return;
     }
-    const items = dedupeByAttentionIdentity(answers.flatMap((answer) => itemsOf(answer.items)));
+    const items = dedupeByAttentionIdentity(answers.map((answer) => itemsOf(answer.items)));
     const total = countOf(last.total, items.length);
     attentionStore.update((current) => ({
       ...current,
@@ -576,6 +603,10 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
       loadError: null,
       ...departureOf(state, items, total, last.has_older !== true),
     }));
+    if (askedPage !== null && pages >= askedPage) {
+      // The re-read served the page a Show more asked for, so the request is answered.
+      askedPage = null;
+    }
   } catch (error: unknown) {
     if (generation !== readGeneration) {
       return;

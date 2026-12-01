@@ -1538,6 +1538,40 @@ describe('ApiClient', () => {
       off();
     });
 
+    it('sends no Last-Event-ID on a reconnect whose messages carried no id', async () => {
+      // Arrange: two answers, both without an `id:` line, so the stream has no position
+      vi.useFakeTimers();
+      const encoder = new TextEncoder();
+      let call = 0;
+      const fetchMock = vi.fn().mockImplementation(() => {
+        call += 1;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (call === 1) {
+              controller.enqueue(encoder.encode('event: a\ndata: {"n":1}\n\n'));
+              controller.close();
+            }
+          },
+        });
+        return Promise.resolve({ ok: true, status: 200, body });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      // Act
+      const off = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      // Assert
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const retryHeaders = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<
+        string,
+        string
+      >;
+      expect(retryHeaders['Last-Event-ID']).toBeUndefined();
+      off();
+    });
+
     it.each([
       ['in one chunk', ['event: x\r\ndata: {"a":1}\r\n\r\n']],
       ['split across two chunks', ['event: x\r\ndata: {"a":1}\r\n\r', '\n']],

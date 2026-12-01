@@ -3988,11 +3988,14 @@ export class ApiClient {
 
   public async withdrawDecision(id: string): Promise<Record<string, unknown>> {
     const safeQid = encodeURIComponent(id);
-    return this.request<Record<string, unknown>>(
+    const withdrawn = await this.request<Record<string, unknown>>(
       'POST',
       `/api/v1/decisions/${safeQid}/withdraw`,
       {},
     );
+    // A withdrawal is this client's own act too: the list must not announce it as another client's.
+    this.answeredDecisions.add(id);
+    return withdrawn;
   }
 
   public async getSystemSnapshot(window?: SystemWindow, project?: string): Promise<SystemSnapshot> {

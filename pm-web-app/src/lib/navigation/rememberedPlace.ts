@@ -66,13 +66,13 @@ export interface StoredObject {
  */
 export function readRememberedPlace(storage?: Storage): RememberedPlace {
   const place: RememberedPlace = {};
+  // The default is resolved once, inside the guard: a browser that refuses site data throws on the
+  // `localStorage` getter itself, which a default parameter would evaluate outside every `try`.
+  const target = storage ?? browserStorage();
+  // No storage is no place at all: a start rule that reads a grouping would otherwise open on a
+  // memory this browser never kept.
+  if (!target) return {};
   try {
-    // The default is resolved inside the guard: a browser that refuses site data throws on the
-    // `localStorage` getter itself, which a default parameter would evaluate outside every `try`.
-    const target = storage ?? browserStorage();
-    // No storage is no place at all: a start rule that reads a grouping would otherwise open on a
-    // memory this browser never kept.
-    if (!target) return {};
     const project = target.getItem(PLACE_KEYS.project);
     if (project) place.project = project;
     const group = target.getItem(PLACE_KEYS.group);
@@ -82,7 +82,7 @@ export function readRememberedPlace(storage?: Storage): RememberedPlace {
     return {};
   }
   try {
-    const object = (storage ?? browserStorage())?.getItem(PLACE_KEYS.object);
+    const object = target.getItem(PLACE_KEYS.object);
     if (object) {
       const stored = JSON.parse(object) as StoredObject;
       if (stored.planId) place.planId = stored.planId;

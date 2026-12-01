@@ -127,6 +127,7 @@ describe('CleanupView component', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     useCatalogue('en');
   });
 
@@ -308,17 +309,21 @@ describe('CleanupView component', () => {
     expect(ignoreSpy).toHaveBeenCalledWith('cln-0007');
   });
 
-  it('clears its timers when the view is destroyed, so no late navigation pulls the operator', async () => {
+  it.each([
+    ['Remind me later', /Ask me again/i],
+    ['Ignore', /^Ignore$/],
+  ])('clears its timers when the view is destroyed, so a late %s does not navigate', async (_label, name) => {
     // Arrange: a due job, and the view mounted on the cleanup route
     vi.useFakeTimers();
     vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
     vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
     vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue();
+    vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();
     const { unmount } = render(CleanupView);
     await vi.waitFor(() => expect(screen.getByRole('button', { name: /Ask me again/i })).toBeTruthy());
 
-    // Act: Remind me later, then leave the view before its 1.5 s
-    await fireEvent.click(screen.getByRole('button', { name: /Ask me again/i }));
+    // Act: the decision, then leaving the view before its 1.5 s
+    await fireEvent.click(screen.getByRole('button', { name }));
     unmount();
     await vi.advanceTimersByTimeAsync(2000);
 

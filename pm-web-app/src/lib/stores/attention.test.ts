@@ -363,6 +363,29 @@ describe('the attention store', () => {
     expect(get(attentionStore).total).toBe(2);
   });
 
+  it('keeps two items of one kind that differ only in their since', async () => {
+    servePages(
+      pageOf([
+        itemOf('held', {
+          plan: { id: 'a', title: 'A' },
+          since: '2026-01-01T00:00:00Z',
+          blocks: 'plan',
+        }),
+        itemOf('held', {
+          plan: { id: 'a', title: 'A' },
+          since: '2026-01-02T00:00:00Z',
+          blocks: 'plan',
+        }),
+      ]),
+    );
+
+    await loadAttention();
+
+    // They are two rows the runtime serves, not one row read twice.
+    expect(get(attentionStore).items).toHaveLength(2);
+    expect(get(attentionStore).total).toBe(2);
+  });
+
   it('keeps the page a Show more asked for when a change arrives while it is in flight', async () => {
     // Arrange: page 1, then a page 2 the person asked for and that has not answered yet
     let answerSecond!: () => void;

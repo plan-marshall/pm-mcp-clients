@@ -2383,6 +2383,7 @@ describe('the shared stream and the counts', () => {
     const needs = vi.spyOn(apiClient, 'getNeedsOperator');
     const subscribe = vi.spyOn(apiClient, 'subscribeEvents');
     await initRuntime();
+    onState?.('connected');
     const retry = vi.spyOn(apiClient, 'retryEventStream').mockImplementation(() => {});
 
     // Act
@@ -2393,8 +2394,8 @@ describe('the shared stream and the counts', () => {
     await vi.waitFor(() => expect(needs).toHaveBeenCalledTimes(2));
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(unsubscribe).not.toHaveBeenCalled();
-    expect(get(runtimeStore).isOffline).toBe(false);
     expect(get(runtimeStore).streamState).not.toBe('offline');
+    expect(get(runtimeStore).isOffline).toBe(false);
   });
 
   it('starts no second initialization while a retry of it is in flight', async () => {
