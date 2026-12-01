@@ -3724,4 +3724,100 @@ describe('PlanView on a task’s level', () => {
     expect(apiClient.subscribeTaskActivity).not.toHaveBeenCalled();
     expect(apiClient.getTaskActivity).not.toHaveBeenCalled();
   });
+
+  it('keeps the task’s feed across a refresh of any plan', async () => {
+    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onRuntimeEvent = handler;
+      return () => {};
+    });
+    const unsubscribe = vi.fn();
+    const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
+    const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+    expect(subscribe).toHaveBeenCalledTimes(1);
+
+    // A read of the same plan is the refresh the event asked for: it must leave the feed alone, so
+    // a phase change elsewhere never closes and reopens the stream (`plan-view-interaction.adoc#addresses`).
+    onRuntimeEvent?.('phase.changed', { plan: 'another-plan' });
+    await waitFor(() => expect(getProcess).toHaveBeenCalledTimes(2));
+
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId('activity-entry')).toHaveLength(4);
+  });
+
+  it('closes one plan’s stream when another plan’s task opens and its read fails', async () => {
+    const unsubscribe = vi.fn();
+    const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
+    const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+    expect(subscribe).toHaveBeenCalledTimes(1);
+
+    getProcess.mockRejectedValue(new Error('scope_not_found'));
+    runtimeStore.update((state) => ({
+      ...state,
+      selectedPlanId: 'other-plan',
+      selectedTaskId: 'TASK-009',
+    }));
+
+    // The old plan’s stream ends at once, and the failed read starts none.
+    await waitFor(() => expect(unsubscribe).toHaveBeenCalled());
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('activity-feed')).toBeNull();
+  });
+
+  it('returns to the part the process is at after a refresh at the task level', async () => {
+    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onRuntimeEvent = handler;
+      return () => {};
+    });
+    const movedPlan: ProcessTree = {
+      ...mockPlanForTask,
+      current_position_path: ['finalize', 'TASK-004'],
+      nodes: [
+        { ...mockPlanForTask.nodes[0]!, state: 'done', leaf_tasks: [] },
+        {
+          node_id: 'finalize',
+          title: 'finalize',
+          kind: 'phase',
+          state: 'running',
+          run_count: 1,
+          current_run: 1,
+          duration_seconds: 30,
+          sub_nodes: [],
+          leaf_tasks: [],
+        },
+      ],
+    };
+    const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('task-column');
+
+    // One refresh keeps the part the process was at; the next reports it has moved on. Neither may
+    // leave a fall-back behind, so the return picks the part the process is at then
+    // (`plan-view-interaction.adoc#defaults`).
+    onRuntimeEvent?.('phase.changed', {});
+    await waitFor(() => expect(getProcess).toHaveBeenCalledTimes(2));
+    getProcess.mockResolvedValue(movedPlan);
+    onRuntimeEvent?.('phase.changed', {});
+    await waitFor(() => expect(getProcess).toHaveBeenCalledTimes(3));
+
+    await fireEvent.click(await screen.findByTestId('plan-head'));
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('plan'));
+    expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('finalize');
+    expect(get(runtimeStore).phaseNode).toBeNull();
+  });
 });
