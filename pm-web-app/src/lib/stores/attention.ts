@@ -103,11 +103,24 @@ const initialState: AttentionState = {
 /** The newest attention read; an answer an older read superseded never writes the store. */
 let readGeneration = 0;
 
+/**
+ * The page a Show more asked for and has not shown yet.
+ *
+ * A `needs_operator.changed` that arrives while that read is in flight supersedes it, so without
+ * this the re-read would cover only the pages already shown and the person's request would be lost
+ * (UA-047).
+ */
+let askedPage: number | null = null;
+
 /** The one store of the list of what waits. */
 export const attentionStore = writable<AttentionState>({ ...initialState });
 
 /** @returns the store's state to its start, so a later list starts clean */
 export function resetAttention(): void {
+  // A read that is still in flight belongs to the list that is gone: its answer must not refill it,
+  // and a Show more it asked for must not outlive the reset.
+  readGeneration += 1;
+  askedPage = null;
   attentionStore.set({ ...initialState });
 }
 
@@ -334,6 +347,45 @@ function countOf(value: number | null | undefined, fallback: number): number {
 }
 
 /**
+ * @param existing the items the list already shows
+ * @param page the items a later page serves
+ * @returns the page's items without the occurrences the list already holds
+ *
+ * Only as many occurrences are dropped as the list already holds, so a page that legitimately
+ * serves two items of one row identity keeps both when the list holds none.
+ */
+function itemsNotAlreadyShown(existing: AttentionItem[], page: AttentionItem[]): AttentionItem[] {
+  const held = new Map<string, number>();
+  for (const item of existing) {
+    const identity = identityOf(item);
+    held.set(identity, (held.get(identity) ?? 0) + 1);
+  }
+  const kept: AttentionItem[] = [];
+  for (const item of page) {
+    const identity = identityOf(item);
+    const count = held.get(identity) ?? 0;
+    if (count > 0) {
+      held.set(identity, count - 1);
+      continue;
+    }
+    kept.push(item);
+  }
+  return kept;
+}
+
+/**
+ * @param pages the items of the pages a re-read served, in the order served
+ * @returns them with an item an earlier page already served kept once, at its first place
+ */
+function dedupeByAttentionIdentity(pages: AttentionItem[][]): AttentionItem[] {
+  let kept: AttentionItem[] = [];
+  for (const page of pages) {
+    kept = [...kept, ...itemsNotAlreadyShown(kept, page)];
+  }
+  return kept;
+}
+
+/**
  * Reads one page of the list.
  *
  * Page 1 replaces the list; a later page is read by {@link loadMoreAttention}. A failed read
@@ -345,6 +397,7 @@ function countOf(value: number | null | undefined, fallback: number): number {
  */
 export async function loadAttention(page = 1): Promise<void> {
   if (!apiClient.isPaired()) {
+    askedPage = null;
     return;
   }
   const generation = (readGeneration += 1);
@@ -371,7 +424,9 @@ export async function loadAttention(page = 1): Promise<void> {
           }
         : {
             ...state,
-            items: [...state.items, ...items],
+            // A later page is appended once: an exact repeat of an item the list already serves
+            // must not show the row twice (PLAN-49 L3-5).
+            items: [...state.items, ...itemsNotAlreadyShown(state.items, items)],
             total,
             page,
             hasOlder: answer.has_older === true,
@@ -380,9 +435,18 @@ export async function loadAttention(page = 1): Promise<void> {
             loadError: null,
           },
     );
+    if (askedPage !== null && page >= askedPage) {
+      // The page a Show more asked for is shown, so the request is answered.
+      askedPage = null;
+    }
   } catch (error: unknown) {
     if (generation !== readGeneration) {
       return;
+    }
+    // A read that failed answers no request: the person sees the failure and asks Show more again,
+    // and the next change reads the pages the list stands on.
+    if (askedPage !== null && page >= askedPage) {
+      askedPage = null;
     }
     attentionStore.update((state) => ({
       ...state,
@@ -404,7 +468,11 @@ export async function loadMoreAttention(): Promise<void> {
   if (!state.hasOlder || state.isLoading) {
     return;
   }
-  await loadAttention(state.page + 1);
+  const page = state.page + 1;
+  // The request survives the read that supersedes it: {@link handleNeedsOperatorChanged} reads this
+  // page too, and only the read that actually shows it clears the mark.
+  askedPage = page;
+  await loadAttention(page);
 }
 
 /**
@@ -419,17 +487,51 @@ export function identityOf(item: AttentionItem): string {
 }
 
 /**
+ * @param item one item of the list
+ * @returns the identity a departure is judged by: the row's own identity without its `since`
+ *
+ * The runtime re-serves an item with a later `since` when it is re-raised, and that is still the
+ * same item: keying the departure on `since` made every moved timestamp look like a resolution in
+ * another client (PLAN-49 L3-1).
+ */
+function departureIdentityOf(item: AttentionItem): string {
+  const where = [item.project?.id ?? '', item.epic?.id ?? '', item.plan?.id ?? ''].join('\u0000');
+  return `${item.kind}\u0000${item.link ?? ''}\u0000${where}`;
+}
+
+/**
  * @param state the state before the read
  * @param items the items the read served
  * @returns the kind of the first item that left the list, or `null` when none did
+ *
+ * A departure this client made itself is not announced: when the decision was answered or
+ * withdrawn here, the runtime's `needs_operator.changed` reports the same departure another
+ * client's act would, and the mark the client left tells them apart. The comparison counts
+ * occurrences, so two items that differ only in what the row keeps apart are still told apart.
  */
 function leftOf(state: AttentionState, items: AttentionItem[]): AttentionKind | null {
   if (!state.loaded) {
     return null;
   }
-  const kept = new Set(items.map(identityOf));
-  const gone = state.items.find((item) => !kept.has(identityOf(item)));
-  return gone?.kind ?? null;
+  const remaining = new Map<string, number>();
+  for (const item of items) {
+    const identity = departureIdentityOf(item);
+    remaining.set(identity, (remaining.get(identity) ?? 0) + 1);
+  }
+  for (const item of state.items) {
+    const identity = departureIdentityOf(item);
+    const count = remaining.get(identity) ?? 0;
+    if (count > 0) {
+      remaining.set(identity, count - 1);
+      continue;
+    }
+    const decision = decisionOf(item);
+    if (decision !== null && apiClient.takeLocalAnswer(decision)) {
+      continue;
+    }
+    return item.kind;
+  }
+  return null;
 }
 
 /**
@@ -476,7 +578,9 @@ function departureOf(
  */
 export async function handleNeedsOperatorChanged(): Promise<void> {
   const state = get(attentionStore);
-  const pages = Math.max(1, state.page);
+  // Every page the person already opened is read again, and so is a page a Show more asked for
+  // while its read was in flight: that request must not vanish with the read it superseded.
+  const pages = Math.max(1, state.page, askedPage ?? 0);
   if (!apiClient.isPaired()) {
     return;
   }
@@ -493,22 +597,31 @@ export async function handleNeedsOperatorChanged(): Promise<void> {
     if (last === undefined) {
       return;
     }
-    const items = answers.flatMap((answer) => itemsOf(answer.items));
+    const items = dedupeByAttentionIdentity(answers.map((answer) => itemsOf(answer.items)));
     const total = countOf(last.total, items.length);
     attentionStore.update((current) => ({
       ...current,
       items,
       total,
-      page: Math.max(1, countOf(last.page, 1)),
+      page: Math.max(pages, countOf(last.page, 1)),
       hasOlder: last.has_older === true,
       loaded: true,
       isLoading: false,
       loadError: null,
       ...departureOf(state, items, total, last.has_older !== true),
     }));
+    if (askedPage !== null && pages >= askedPage) {
+      // The re-read served the page a Show more asked for, so the request is answered.
+      askedPage = null;
+    }
   } catch (error: unknown) {
     if (generation !== readGeneration) {
       return;
+    }
+    // A re-read that failed answers no request either: the person asks Show more again, and the
+    // next change reads the pages the list stands on.
+    if (askedPage !== null && pages >= askedPage) {
+      askedPage = null;
     }
     attentionStore.update((current) => ({
       ...current,

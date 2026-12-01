@@ -48,8 +48,8 @@ import {
 import { formatTime } from '../display/format';
 import { actFailureReason, errorCodeOf } from '../api/errors';
 import { isLoopbackSession } from '../utils/loopback';
-import { refreshesProjectView } from './refreshEvents';
-import { handleNeedsOperatorChanged, loadAttention } from './attention';
+import { refreshesProjectView, PROJECT_REFRESH_EVENTS } from './refreshEvents';
+import { handleNeedsOperatorChanged, loadAttention, resetAttention } from './attention';
 
 export type { AppRoute, RouteParams };
 export type { StartPath } from '../routes';
@@ -325,12 +325,15 @@ export function isRuntimeRecovering(): boolean {
 /**
  * Runs the initialization again, unless a retry is already in flight. The store's own timer and
  * the page of the unreachable runtime both retry through it, so they never run two side by side.
+ *
+ * @param keepLive whether this retry is `Try again` on a stream the store still reports connected,
+ *   which keeps that subscription instead of tearing it down and opening a second one (UA-045)
  */
-export async function retryRuntime(): Promise<void> {
+export async function retryRuntime(keepLive = false): Promise<void> {
   if (retryInFlight) return;
   retryInFlight = true;
   try {
-    await initRuntime();
+    await initRuntime(keepLive);
   } finally {
     retryInFlight = false;
   }
@@ -414,16 +417,41 @@ function navigatedSince(mark: RouteMark): boolean {
   return now.path !== mark.path || now.route !== mark.route;
 }
 
-function subscribeToEvents(): void {
-  if (eventsUnsubscribe) {
-    eventsUnsubscribe();
-    eventsUnsubscribe = null;
+/**
+ * Opens the one shared subscription of the store, or keeps the live one on a retry.
+ *
+ * `Try again` and the recovery timer re-read the runtime through {@link retryRuntime}, whose
+ * `keepLive` is what keeps a stream that is still open. Every other start — the shell's first one,
+ * a new pairing after a revocation — opens the subscription again, so a stream the client aborted
+ * under the store is always replaced.
+ *
+ * @param keepLive whether the caller is a retry, which keeps a stream that is still open
+ */
+function subscribeToEvents(keepLive = false): void {
+  if (eventsUnsubscribe && keepLive) {
+    // A start or a reload finds decisions it never announced: the set is primed silently, never
+    // re-announced (`decisions.adoc#announce`).
+    void primeDecisionAnnouncer();
+    return;
   }
+  eventsUnsubscribe?.();
+  eventsUnsubscribe = null;
   eventsUnsubscribe = apiClient.subscribeEvents((event, data) => {
     handleRuntimeEvent(event, data);
   });
-  // A start or a reload finds decisions it never announced: the set is primed silently, never
-  // re-announced (`decisions.adoc#announce`).
+  void primeDecisionAnnouncer();
+}
+
+/**
+ * Reads again what the stream may have missed, instead of announcing it.
+ *
+ * Every read that a reconnect owes (`UA-043`), and every read a `reset` owes: the runtime says its
+ * history is gone and the client reads the scope's resources again (`06-event-catalogue.adoc`).
+ */
+function readAfterTheStreamCameBack(): void {
+  void refreshReportsCount();
+  void refreshDecisionsCount();
+  void handleNeedsOperatorChanged();
   void primeDecisionAnnouncer();
 }
 
@@ -763,7 +791,12 @@ function drainInfoOf(
   };
 }
 
-export async function initRuntime(): Promise<void> {
+/**
+ * Starts the runtime: the pairing probe, the status read, the route and the shared stream.
+ *
+ * @param keepLive whether this start is a retry, which keeps a stream that is still open
+ */
+export async function initRuntime(keepLive = false): Promise<void> {
   // Whether the app was opened from outside is read before anything writes: dropping a pairing
   // fragment is a write of this load, and it must not make the load look app-created.
   const fromOutside = openedFromOutside();
@@ -787,6 +820,8 @@ export async function initRuntime(): Promise<void> {
       revokedInfo: revokedObj,
       currentRoute: 'revoked',
     }));
+    // The revoked page keeps no list of what a lost pairing waits for.
+    resetAttention();
   });
 
   apiClient.setOnOffline(() => {
@@ -813,7 +848,7 @@ export async function initRuntime(): Promise<void> {
     }
     // The stream came back: what it missed while it was away is read, not announced.
     if (state === 'connected' && (previous === 'reconnecting' || previous === 'offline')) {
-      void primeDecisionAnnouncer();
+      readAfterTheStreamCameBack();
     }
   });
 
@@ -896,7 +931,7 @@ export async function initRuntime(): Promise<void> {
 
     // The runtime's state is loaded: no retry is owed any longer.
     stopRuntimeRecovery();
-    subscribeToEvents();
+    subscribeToEvents(keepLive);
     void refreshReportsCount();
     void refreshDecisionsCount();
     void loadAttention();
@@ -941,17 +976,37 @@ export async function initRuntime(): Promise<void> {
  * follows settles whether the machine is reachable again.
  */
 export function retryEventStream(): void {
-  // The offline flag stays until the status request settles: it is what keeps the indicator — and
-  // its Try again — on screen while the retried read is in flight.
-  runtimeStore.update((s) => ({ ...s, streamState: 'connecting' }));
+  // A retry that is already in flight owns the indicator: a second click while its status read is
+  // pending must not write `connecting` over the live state the first retry keeps.
+  if (retryInFlight) return;
+  // A stream the store still reports connected is kept: it is the one Try again revives, and a
+  // second stream would lose the events in between (UA-045). Only a stream that is gone needs the
+  // indicator to say it is connecting again.
+  const keepLive = get(runtimeStore).streamState === 'connected';
+  if (!keepLive) {
+    runtimeStore.update((s) => ({ ...s, streamState: 'connecting' }));
+  }
   apiClient.retryEventStream();
-  void initRuntime();
+  // Through the guarded retry, never the initialization directly: a click while a retry of the
+  // initialization is already in flight starts no second one.
+  void retryRuntime(keepLive);
 }
+
+/**
+ * The newest read of each count.
+ *
+ * Two bursts can issue two reads, and the older answer can arrive last; only the newest read writes
+ * the store, so a late answer never restores a count a newer read already replaced.
+ */
+let reportsCountGeneration = 0;
+let decisionsCountGeneration = 0;
 
 export async function refreshReportsCount(): Promise<void> {
   if (!apiClient.isPaired()) return;
+  const generation = (reportsCountGeneration += 1);
   try {
     const page = await apiClient.getReports();
+    if (generation !== reportsCountGeneration) return;
     runtimeStore.update((s) => ({
       ...s,
       unreadReportsCount: page.unread_count,
@@ -963,8 +1018,10 @@ export async function refreshReportsCount(): Promise<void> {
 
 export async function refreshDecisionsCount(): Promise<void> {
   if (!apiClient.isPaired()) return;
+  const generation = (decisionsCountGeneration += 1);
   try {
     const decisions = await apiClient.getDecisions();
+    if (generation !== decisionsCountGeneration) return;
     runtimeStore.update((s) => ({
       ...s,
       openDecisionsCount: decisions.length,
@@ -1019,23 +1076,48 @@ export function announceNavigation(text: string): void {
   runtimeStore.update((s) => ({ ...s, quietNavigationNotice: text }));
 }
 
-/** A new or read report: the unread count, and the quiet notice of an arrival. */
+/**
+ * Schedules the one re-read of the unread count a burst of report events owes.
+ *
+ * A count is never moved by ±1 on the strength of an event: two events for one report, or a
+ * decision answered and closed, would each move it again. The coalesced read takes the runtime's
+ * own figure instead (UA-044).
+ */
+let reportsCountReadQueued = false;
+
+function scheduleReportsCountRead(): void {
+  if (reportsCountReadQueued) return;
+  reportsCountReadQueued = true;
+  queueMicrotask(() => {
+    reportsCountReadQueued = false;
+    void refreshReportsCount();
+  });
+}
+
+/** The same coalesced re-read for the open decisions, whose events arrive in pairs. */
+let decisionsCountReadQueued = false;
+
+function scheduleDecisionsCountRead(): void {
+  if (decisionsCountReadQueued) return;
+  decisionsCountReadQueued = true;
+  queueMicrotask(() => {
+    decisionsCountReadQueued = false;
+    void refreshDecisionsCount();
+  });
+}
+
+/** A new or read report: the quiet notice of an arrival and one re-read of the unread count. */
 function handleReportEvent(event: string, data: unknown): void {
   if (event === 'report.sent') {
     const payload = (data || {}) as { report?: { subject?: string }; subject?: string };
     const reportData = payload.report ?? payload;
     runtimeStore.update((s) => ({
       ...s,
-      unreadReportsCount: s.unreadReportsCount + 1,
       quietReportNotice:
         reportData.subject || translate(get(currentLocale), 'report.arrival.quiet'),
     }));
-  } else {
-    runtimeStore.update((s) => ({
-      ...s,
-      unreadReportsCount: Math.max(0, s.unreadReportsCount - 1),
-    }));
   }
+  scheduleReportsCountRead();
 }
 
 /** The storage key of the notification permission the operator gave once. */
@@ -1244,7 +1326,7 @@ function announcedDecisionOf(data: unknown): AnnouncedDecision | null {
     : null;
 }
 
-/** A new or closed decision: the open count, the announcement, and the quiet notice of an arrival. */
+/** A new or closed decision: one re-read of the open count, the announcement and the arrival notice. */
 function handleDecisionEvent(event: string, data: unknown): void {
   if (event === 'decision.opened') {
     const dec = (data || {}) as { title?: string; question?: string };
@@ -1256,7 +1338,6 @@ function handleDecisionEvent(event: string, data: unknown): void {
     }
     runtimeStore.update((s) => ({
       ...s,
-      openDecisionsCount: s.openDecisionsCount + 1,
       quietDecisionNotice: notice,
     }));
   } else {
@@ -1264,11 +1345,10 @@ function handleDecisionEvent(event: string, data: unknown): void {
     if (closed) {
       decisionAnnouncer.decisionClosed(closed.id);
     }
-    runtimeStore.update((s) => ({
-      ...s,
-      openDecisionsCount: Math.max(0, s.openDecisionsCount - 1),
-    }));
   }
+  // The count comes from the read, never from ±1: `decision.answered` and `decision.closed` both
+  // arrive for one closed decision (UA-044).
+  scheduleDecisionsCountRead();
 }
 
 /**
@@ -1346,16 +1426,62 @@ function handleLifecycleEvent(event: string, data: unknown): void {
   }
 }
 
-const REPORT_EVENTS = new Set(['report.sent', 'report.read']);
-const DECISION_EVENTS = new Set(['decision.opened', 'decision.answered', 'decision.closed']);
-const LIFECYCLE_EVENTS = new Set([
+const REPORT_EVENTS: ReadonlySet<string> = new Set(['report.sent', 'report.read']);
+const DECISION_EVENTS: ReadonlySet<string> = new Set([
+  'decision.opened',
+  'decision.answered',
+  'decision.closed',
+]);
+const LIFECYCLE_EVENTS: ReadonlySet<string> = new Set([
   'runtime.draining',
   'runtime.drain_withdrawn',
   'runtime.stopping',
 ]);
+/** The stream-control events the store follows: a listener change, and the stream's own end. */
+const STREAM_EVENTS: ReadonlySet<string> = new Set(['stream.closed', 'listener.changed']);
+/** The onboarding and settings notices the store re-reads on. */
+const RECORD_EVENTS: ReadonlySet<string> = new Set([
+  'onboarding.step_completed',
+  'machine.settings_changed',
+]);
 
 /** The cleanup events the store follows: who decided the deletion, and when it is done. */
-const CLEANUP_EVENTS = new Set(['cleanup.decided', 'cleanup.done']);
+const CLEANUP_EVENTS: ReadonlySet<string> = new Set(['cleanup.decided', 'cleanup.done']);
+
+/**
+ * The one checked set of every event name this store follows (watch W-12).
+ *
+ * A name the store matches but `pm-api`'s closed `EventName` catalogue does not hold is a stale
+ * member: a rename in the catalogue would silently stop the store from following it.
+ * `runtime.test.ts` checks every member against `EventName.java`, the way the refresh sets of
+ * `refreshEvents.test.ts` are checked.
+ */
+export const RUNTIME_EVENT_NAMES: readonly string[] = Object.freeze([
+  ...STREAM_EVENTS,
+  ...REPORT_EVENTS,
+  ...DECISION_EVENTS,
+  ...LIFECYCLE_EVENTS,
+  ...CLEANUP_EVENTS,
+  ...PROJECT_REFRESH_EVENTS,
+  ...RECORD_EVENTS,
+  'needs_operator.changed',
+  // The stream-control event that says the client's position is gone: the store reads again.
+  'reset',
+]);
+
+/**
+ * The names the runtime sends that `EventName` does not hold, pinned so the carve-out retires.
+ *
+ * `onboarding.step_completed` and `machine.settings_changed` are the `EVENT_NAME` constants of
+ * `pm-api`'s `OnboardingStepCompletedEvent` and `MachineSettingsChangedEvent`, and the mock runtime
+ * broadcasts both (`MockRuntimeEngine.java`). They are not members of the closed `EventName`
+ * catalogue, so they cannot pass its check; this list makes that gap explicit, and the test fails
+ * as soon as the catalogue gains one of them, so the carve-out is removed rather than forgotten.
+ */
+export const RUNTIME_EVENT_NAMES_OUTSIDE_CATALOGUE: readonly string[] = Object.freeze([
+  'onboarding.step_completed',
+  'machine.settings_changed',
+]);
 
 /**
  * The deletion a cleanup announced: its job, who decided it and when.
@@ -1579,6 +1705,10 @@ export function handleRuntimeEvent(event: string, data: unknown): void {
     // The list of what waits is the shell's count and the start page's rows: it follows every
     // change the runtime announces, whoever resolved the item.
     void handleNeedsOperatorChanged();
+  } else if (event === 'reset') {
+    // The runtime no longer holds the events after the client's position: the scope's resources are
+    // read again (`06-event-catalogue.adoc`, `reset`).
+    readAfterTheStreamCameBack();
   }
 }
 
@@ -1704,10 +1834,11 @@ export function routeParamsOf(state: RuntimeState): RouteParams {
         ? (requestedOnboardingStepFromUrl() ?? state.onboardingStep ?? undefined)
         : undefined,
     // A project's onboarding run keeps its own id in the address, so a reload lands on the same run
-    // instead of the bare route that asks for a checkout.
+    // instead of the bare route that asks for a checkout. A run opened by its project has no run id
+    // of its own, so the project it was opened for is the id the address carries (PLAN-182 L3-7).
     onboardingId:
       state.currentRoute === 'project-onboarding'
-        ? (state.selectedOnboardingId ?? undefined)
+        ? (state.selectedOnboardingId ?? state.selectedProjectId ?? undefined)
         : undefined,
   };
 }

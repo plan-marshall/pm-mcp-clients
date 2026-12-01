@@ -31,6 +31,26 @@ describe('the remembered place', () => {
     window.localStorage.clear();
   });
 
+  it('reads no place at all when the browser refuses its storage getter', () => {
+    // Arrange: the getter throws before any method of the storage is called
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('site data blocked', 'SecurityError');
+      },
+    });
+
+    try {
+      // Act & Assert
+      expect(() => readRememberedPlace()).not.toThrow();
+      expect(readRememberedPlace()).toEqual({});
+      expect(() => writeRememberedPlace(PLACE)).not.toThrow();
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
+    }
+  });
+
   it('keeps the project, the grouping and the selected object under the existing keys', () => {
     writeRememberedPlace(PLACE);
 
