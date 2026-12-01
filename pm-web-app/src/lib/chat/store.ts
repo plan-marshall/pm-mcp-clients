@@ -390,10 +390,13 @@ export function createChatStore(
 
   /**
    * @param text the composer text
-   * @returns the id of the pending operator turn that holds it, or null
+   * @returns the id of the Not-sent operator turn that holds it, or null
    */
   function storedIdForDraftText(text: string): string | null {
-    return pendingOperatorTurns(state.turns).find((turn) => turn.text === text)?.client_turn_id ?? null;
+    return (
+      state.turns.find((turn) => turn.delivery === 'not_sent' && turn.text === text)?.client_turn_id ??
+      null
+    );
   }
 
   /**
