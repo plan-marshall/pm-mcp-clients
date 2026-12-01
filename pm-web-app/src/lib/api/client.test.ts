@@ -1462,6 +1462,236 @@ describe('ApiClient', () => {
       // Assert
       expect(onEvent).not.toHaveBeenCalled();
     });
+
+    it('reconnects with the last id it saw, and sends none before the stream saw one', async () => {
+      // Arrange: the first answer carries an id and ends; the second stays open
+      vi.useFakeTimers();
+      const encoder = new TextEncoder();
+      let call = 0;
+      const fetchMock = vi.fn().mockImplementation(() => {
+        call += 1;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (call === 1) {
+              controller.enqueue(encoder.encode('id: 7\nevent: a\ndata: {"n":1}\n\n'));
+              controller.close();
+            }
+          },
+        });
+        return Promise.resolve({ ok: true, status: 200, body });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      const listener = vi.fn();
+
+      // Act: the first connect, its end, and the retry
+      const off = client.subscribeEvents(listener);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      // Assert
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const firstHeaders = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<
+        string,
+        string
+      >;
+      const retryHeaders = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<
+        string,
+        string
+      >;
+      expect(firstHeaders['Last-Event-ID']).toBeUndefined();
+      expect(retryHeaders['Last-Event-ID']).toBe('7');
+      expect(retryHeaders.Authorization).toBe('Bearer pmw_stored_secret');
+      off();
+    });
+
+    it('moves the last id on a message without data, as the SSE rule says', async () => {
+      // Arrange: the only message is a bare `id:`, which carries no data and is still an id
+      vi.useFakeTimers();
+      const encoder = new TextEncoder();
+      let call = 0;
+      const fetchMock = vi.fn().mockImplementation(() => {
+        call += 1;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (call === 1) {
+              controller.enqueue(encoder.encode('id: 9\n\n'));
+              controller.close();
+            }
+          },
+        });
+        return Promise.resolve({ ok: true, status: 200, body });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      // Act
+      const off = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      // Assert
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(
+        ((fetchMock.mock.calls[1][1] as RequestInit).headers as Record<string, string>)[
+          'Last-Event-ID'
+        ],
+      ).toBe('9');
+      off();
+    });
+
+    it('sends no Last-Event-ID on a reconnect whose messages carried no id', async () => {
+      // Arrange: two answers, both without an `id:` line, so the stream has no position
+      vi.useFakeTimers();
+      const encoder = new TextEncoder();
+      let call = 0;
+      const fetchMock = vi.fn().mockImplementation(() => {
+        call += 1;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (call === 1) {
+              controller.enqueue(encoder.encode('event: a\ndata: {"n":1}\n\n'));
+              controller.close();
+            }
+          },
+        });
+        return Promise.resolve({ ok: true, status: 200, body });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      // Act
+      const off = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      // Assert
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const retryHeaders = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<
+        string,
+        string
+      >;
+      expect(retryHeaders['Last-Event-ID']).toBeUndefined();
+      off();
+    });
+
+    it('clears the last id on an empty id field, as the SSE rule says', async () => {
+      // Arrange: the stream sees an id, then the empty id that resets its position
+      vi.useFakeTimers();
+      const encoder = new TextEncoder();
+      let call = 0;
+      const fetchMock = vi.fn().mockImplementation(() => {
+        call += 1;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            if (call === 1) {
+              controller.enqueue(
+                encoder.encode('id: 7\nevent: a\ndata: {"n":1}\n\nid:\n\nevent: b\ndata: {}\n\n'),
+              );
+              controller.close();
+            }
+          },
+        });
+        return Promise.resolve({ ok: true, status: 200, body });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      // Act
+      const off = client.subscribeEvents(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      // Assert: the empty id is a position of its own, so no Last-Event-ID is sent
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const retryHeaders = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<
+        string,
+        string
+      >;
+      expect(retryHeaders['Last-Event-ID']).toBeUndefined();
+      off();
+    });
+
+    it.each([
+      ['in one chunk', ['event: x\r\ndata: {"a":1}\r\n\r\n']],
+      ['split across two chunks', ['event: x\r\ndata: {"a":1}\r\n\r', '\n']],
+      ['with a CRLF blank line after an LF', ['event: x\ndata: {"a":1}\n\r\n']],
+      ['with bare CR line endings', ['event: x\rdata: {"a":1}\r\r']],
+    ])('reads one CRLF-framed message %s as one event', async (_name, chunks) => {
+      // Arrange
+      const encoder = new TextEncoder();
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+          },
+        }),
+      }) as unknown as typeof fetch;
+      const listener = vi.fn();
+
+      // Act
+      const off = client.subscribeEvents(listener);
+
+      // Assert
+      await vi.waitFor(() => expect(listener).toHaveBeenCalled());
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith('x', { a: 1 });
+      off();
+    });
+
+    it('calls a throwing path-stream listener exactly once per message, never with the raw text', async () => {
+      // Arrange
+      const listener = vi.fn(() => {
+        throw new Error('listener failed');
+      });
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: sseBody('event: activity.entry\ndata: {"kind":"tool"}\n\n'),
+      }) as unknown as typeof fetch;
+
+      // Act
+      const off = client.subscribePathEvents('/api/v1/plans/p-1/events', listener);
+      await vi.waitFor(() => expect(listener).toHaveBeenCalled());
+
+      // Assert
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith('activity.entry', { kind: 'tool' });
+      off();
+    });
+
+    it('reconnects the task activity stream and clears the pairing on a 401', async () => {
+      // Arrange: the first answer ends at once, the retry is refused
+      vi.useFakeTimers();
+      const encoder = new TextEncoder();
+      let call = 0;
+      const fetchMock = vi.fn().mockImplementation(() => {
+        call += 1;
+        if (call === 1) {
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode('event: activity.entry\ndata: {"kind":"tool"}\n\n'),
+              );
+              controller.close();
+            },
+          });
+          return Promise.resolve({ ok: true, status: 200, body });
+        }
+        return Promise.resolve({ ok: false, status: 401 });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      const onEvent = vi.fn();
+
+      // Act
+      const off = client.subscribeTaskActivity('plan-1', 'task-1', onEvent);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(2000);
+
+      // Assert
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(onEvent).toHaveBeenCalledWith('activity.entry', { kind: 'tool' });
+      expect(client.isPaired()).toBe(false);
+      off();
+    });
   });
 
   it('reads the runtime figures of the system snapshot under their wire names', async () => {
@@ -2975,6 +3205,63 @@ describe('ApiClient intent and outline records', () => {
       plans: [],
     });
     await expect(client.getEpicIntent('relay-hardening')).rejects.toThrow(/invalid_response/);
+  });
+});
+
+/**
+ * A browser that blocks site data answers the `localStorage` getter itself with a `SecurityError`,
+ * so the property must not be read outside a guard.
+ */
+describe('ApiClient with a storage that cannot be read', () => {
+  let restore: () => void;
+
+  beforeEach(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('site data blocked', 'SecurityError');
+      },
+    });
+    restore = () => {
+      if (descriptor) {
+        Object.defineProperty(globalThis, 'localStorage', descriptor);
+      }
+    };
+  });
+
+  afterEach(() => {
+    restore();
+  });
+
+  it('answers "not paired" instead of throwing', () => {
+    // Arrange
+    const client = new ApiClient('http://localhost:7420');
+
+    // Act & Assert
+    expect(() => client.isPaired()).not.toThrow();
+    expect(client.isPaired()).toBe(false);
+    expect(client.getSecret()).toBeNull();
+    expect(client.getDeviceId()).toBeNull();
+    expect(client.getLabel()).toBeNull();
+    expect(() => client.clearAuth()).not.toThrow();
+  });
+
+  it('refuses a pairing it cannot keep instead of reporting one', async () => {
+    // Arrange: the runtime accepts the code, the browser cannot keep the secret
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        device_secret: 'pmw_secret_123',
+        device_id: 'mock-device-1',
+        label: 'Test Browser',
+      }),
+    }) as unknown as typeof fetch;
+    const client = new ApiClient('http://localhost:7420');
+
+    // Act & Assert
+    await expect(client.pair('KXQB-MRTN')).rejects.toThrow(/storage/);
   });
 });
 

@@ -127,6 +127,7 @@ describe('CleanupView component', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     useCatalogue('en');
   });
 
@@ -306,6 +307,55 @@ describe('CleanupView component', () => {
     const ignoreBtn = screen.getByRole('button', { name: 'Ignore' });
     await fireEvent.click(ignoreBtn);
     expect(ignoreSpy).toHaveBeenCalledWith('cln-0007');
+  });
+
+  it.each([
+    ['Remind me later', /Ask me again/i],
+    ['Ignore', /^Ignore$/],
+  ])('clears its timers when the view is destroyed, so a late %s does not navigate', async (_label, name) => {
+    // Arrange: a due job, and the view mounted on the cleanup route
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    vi.spyOn(apiClient, 'remindCleanup').mockResolvedValue();
+    vi.spyOn(apiClient, 'ignoreCleanup').mockResolvedValue();
+    const { unmount } = render(CleanupView);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: /Ask me again/i })).toBeTruthy());
+
+    // Act: the decision, then leaving the view before its 1.5 s
+    await fireEvent.click(screen.getByRole('button', { name }));
+    unmount();
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // Assert: the operator is not pulled back to the system view
+    expect(get(runtimeStore).currentRoute).toBe('cleanup');
+    vi.useRealTimers();
+  });
+
+  it('schedules no navigation when the view is destroyed while the decision is in flight', async () => {
+    // Arrange: a due job, and a Remind request that answers after the view is gone
+    vi.useFakeTimers();
+    vi.spyOn(apiClient, 'getCleanupJob').mockResolvedValue(mockJob);
+    vi.spyOn(apiClient, 'getKeptCleanup').mockResolvedValue({ items: mockKeptItems });
+    let answerRemind!: () => void;
+    vi.spyOn(apiClient, 'remindCleanup').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          answerRemind = resolve;
+        }),
+    );
+    const { unmount } = render(CleanupView);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: /Ask me again/i })).toBeTruthy());
+
+    // Act: the click, the teardown, and only then the answer
+    await fireEvent.click(screen.getByRole('button', { name: /Ask me again/i }));
+    unmount();
+    answerRemind();
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // Assert: the view that is gone schedules nothing
+    expect(get(runtimeStore).currentRoute).toBe('cleanup');
+    vi.useRealTimers();
   });
 
   it('opens an item read-only and returns with the checks kept', async () => {

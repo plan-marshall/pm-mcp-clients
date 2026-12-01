@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
   import Button from '../components/Button.svelte';
@@ -50,6 +50,33 @@
   onMount(() => {
     void loadData();
   });
+
+  /**
+   * The timer that leaves the cleanup after a decision.
+   *
+   * It is kept so the view can clear it: a person who leaves within the 1.5 s would otherwise be
+   * pulled back to the system view by the timer of a view that is gone (UA-050).
+   */
+  let leaveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Whether this view was destroyed, so a request that answers later schedules nothing. */
+  let isDestroyed = false;
+
+  onDestroy(() => {
+    isDestroyed = true;
+    if (leaveTimer !== null) {
+      clearTimeout(leaveTimer);
+      leaveTimer = null;
+    }
+  });
+
+  /** Leaves the system view after the success sentence had its moment. */
+  function leaveForSystem(): void {
+    // A decision that answers after the view is gone must not move the person anywhere else.
+    if (isDestroyed) return;
+    // A second click replaces the timer, never leaving an untracked one behind.
+    if (leaveTimer !== null) clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => navigateTo('system'), 1500);
+  }
 
   /**
    * Keeps the selection on the runtime store, so a preview or another view returns to it.
@@ -209,7 +236,7 @@
       await apiClient.remindCleanup(job.job_id);
       clearRememberedSelection();
       actionSuccess = $t('system.cleanup.reminded', { date: 'in 3 days' });
-      setTimeout(() => navigateTo('system'), 1500);
+      leaveForSystem();
     } catch (err: unknown) {
       actionError = actFailureText(err, $t('system.cleanup.postpone_failed'));
     }
@@ -221,7 +248,7 @@
       await apiClient.ignoreCleanup(job.job_id);
       clearRememberedSelection();
       actionSuccess = $t('system.cleanup.ignored', { count: allItems.length });
-      setTimeout(() => navigateTo('system'), 1500);
+      leaveForSystem();
     } catch (err: unknown) {
       actionError = actFailureText(err, $t('system.cleanup.ignore_failed'));
     }

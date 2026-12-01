@@ -17,6 +17,7 @@ import {
   type AttentionKind,
 } from './attention';
 import type { NeedsOperatorItem, NeedsOperatorPage } from '../api/client';
+import { apiClient } from '../api/client';
 
 /**
  * The attention store (shared/needs-and-find.adoc, The List of What Waits): the runtime's list as
@@ -296,5 +297,228 @@ describe('the attention store', () => {
 
     expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
     expect(get(attentionStore).loadError).not.toBeNull();
+  });
+
+  it('never calls an item with a moved since a departure: it is still the same item', async () => {
+    servePages(
+      pageOf([itemOf('cleanup_due', { since: '2026-01-01T00:00:00Z' })]),
+      pageOf([itemOf('cleanup_due', { since: '2026-01-02T00:00:00Z' })]),
+    );
+
+    await loadAttention();
+    await handleNeedsOperatorChanged();
+
+    // The item is still served; only its since moved, which is no resolution anywhere.
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    expect(get(attentionStore).leftNotice).toBeNull();
+    expect(get(attentionStore).leftSeq).toBe(0);
+  });
+
+  it('announces no departure for the decision this client answered', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/decisions/Q-7',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/answer')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'answered' }) });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    // The operator answers it in this client.
+    await apiClient.answerDecision('Q-7', { option: '1' });
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    // The departure is this client's own answer, never another client's resolution.
+    expect(get(attentionStore).leftNotice).toBeNull();
+    expect(get(attentionStore).leftSeq).toBe(0);
+  });
+
+  it('announces no departure for the decision this client withdrew', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/decisions/Q-8',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/withdraw')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ status: 'withdrawn' }) });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    // The operator withdraws it in this client.
+    await apiClient.withdrawDecision('Q-8');
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    expect(get(attentionStore).leftNotice).toBeNull();
+    expect(get(attentionStore).leftSeq).toBe(0);
+  });
+
+  it('keeps the mark of a failed answer from hiding another client’s resolution', async () => {
+    const decision = itemOf('decision', {
+      link: '/api/v1/decisions/Q-9',
+      blocks: 'nothing',
+    });
+    const pages = [pageOf([decision, itemOf('cleanup_due')]), pageOf([itemOf('cleanup_due')])];
+    let read = 0;
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes('/answer')) {
+        return Promise.resolve({ ok: false, status: 500, json: async () => ({ error: 'failed' }) });
+      }
+      const page = pages[Math.min(read, pages.length - 1)];
+      read += 1;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    // The answer fails; the decision really was resolved elsewhere.
+    await expect(apiClient.answerDecision('Q-9', { option: '1' })).rejects.toThrow();
+    await handleNeedsOperatorChanged();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['cleanup_due']);
+    expect(get(attentionStore).leftNotice).toBe('decision');
+  });
+
+  it('appends a later page without repeating an item the list already shows', async () => {
+    servePages(
+      pageOf([itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' })], {
+        has_older: true,
+        total: 2,
+      }),
+      pageOf(
+        [
+          itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' }),
+          itemOf('cleanup_due'),
+        ],
+        { page: 2, has_older: false, total: 2 },
+      ),
+    );
+
+    await loadAttention();
+    await loadMoreAttention();
+
+    expect(get(attentionStore).items.map((item) => item.kind)).toEqual(['decision', 'cleanup_due']);
+    expect(get(attentionStore).total).toBe(2);
+  });
+
+  it('keeps two items of one kind that differ only in their since, through a change as well', async () => {
+    const heldSinceYesterday = itemOf('held', {
+      plan: { id: 'a', title: 'A' },
+      since: '2026-01-01T00:00:00Z',
+      blocks: 'plan',
+    });
+    const heldSinceToday = itemOf('held', {
+      plan: { id: 'a', title: 'A' },
+      since: '2026-01-02T00:00:00Z',
+      blocks: 'plan',
+    });
+    servePages(pageOf([heldSinceYesterday, heldSinceToday]), pageOf([heldSinceYesterday, heldSinceToday]));
+
+    await loadAttention();
+    await handleNeedsOperatorChanged();
+
+    // They are two rows the runtime serves, not one row read twice, and a change keeps both.
+    expect(get(attentionStore).items).toHaveLength(2);
+    expect(get(attentionStore).total).toBe(2);
+    expect(get(attentionStore).leftNotice).toBeNull();
+  });
+
+  it('drops a read that was in flight when the list was reset', async () => {
+    // Arrange: a read whose answer arrives after the list was reset
+    let answerRead!: () => void;
+    globalThis.fetch = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerRead = () =>
+            resolve({
+              ok: true,
+              status: 200,
+              json: async () => pageOf([itemOf('cleanup_due')]),
+            });
+        }),
+    );
+
+    // Act
+    const pending = loadAttention();
+    resetAttention();
+    answerRead();
+    await pending;
+
+    // Assert: the revoked list keeps nothing from the read it superseded
+    expect(get(attentionStore).items).toHaveLength(0);
+    expect(get(attentionStore).loaded).toBe(false);
+  });
+
+  it('keeps two items of one kind that differ only in their since, across pages too', async () => {
+    const heldSinceYesterday = itemOf('held', {
+      plan: { id: 'a', title: 'A' },
+      since: '2026-01-01T00:00:00Z',
+      blocks: 'plan',
+    });
+    const heldSinceToday = itemOf('held', {
+      plan: { id: 'a', title: 'A' },
+      since: '2026-01-02T00:00:00Z',
+      blocks: 'plan',
+    });
+    servePages(
+      pageOf([heldSinceYesterday], { has_older: true, total: 2 }),
+      pageOf([heldSinceToday], { page: 2, has_older: false, total: 2 }),
+    );
+
+    await loadAttention();
+    await loadMoreAttention();
+
+    // Two rows the runtime serves, not one row read twice: the later page's row keeps its place.
+    expect(get(attentionStore).items).toHaveLength(2);
+    expect(get(attentionStore).total).toBe(2);
+  });
+
+  it('keeps the page a Show more asked for when a change arrives while it is in flight', async () => {
+    // Arrange: page 1, then a page 2 the person asked for and that has not answered yet
+    let answerSecond!: () => void;
+    let call = 0;
+    const first = pageOf([itemOf('decision', { plan: { id: 'a', title: 'A' }, blocks: 'plan' })], {
+      has_older: true,
+      total: 2,
+    });
+    const second = pageOf([itemOf('credential')], { page: 2, has_older: false, total: 2 });
+    globalThis.fetch = vi.fn().mockImplementation(() => {
+      call += 1;
+      if (call === 1) return Promise.resolve({ ok: true, status: 200, json: async () => first });
+      if (call === 2) {
+        return new Promise((resolve) => {
+          answerSecond = () =>
+            resolve({ ok: true, status: 200, json: async () => second });
+        });
+      }
+      const page = call === 3 ? first : second;
+      return Promise.resolve({ ok: true, status: 200, json: async () => page });
+    });
+    await loadAttention();
+
+    // Act: the person asks for page 2, and a change arrives before it answers
+    const more = loadMoreAttention();
+    await handleNeedsOperatorChanged();
+    answerSecond!();
+    await more;
+
+    // Assert: the requested page is in the list, and the list stands on page 2
+    const state = get(attentionStore);
+    expect(state.page).toBe(2);
+    expect(state.items.map((item) => item.kind)).toEqual(['decision', 'credential']);
+    expect(state.total).toBe(2);
   });
 });
