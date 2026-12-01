@@ -1,7 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
   import { readPlanSnapshot } from '../chat/client';
-  import { createChatStore, type ChatStore, type ChatStoreState } from '../chat/store';
+  import { translateChatMessage } from '../chat/messages';
+  import {
+    createChatStore,
+    type ChatAct,
+    type ChatStore,
+    type ChatStoreState,
+  } from '../chat/store';
   import type { ChatScopeKind, ChatSubject, ChatTarget, MessageText, TurnRef } from '../chat/types';
   import { formatTime } from '../display/format';
   import { currentLocale, t } from '../i18n';
@@ -58,6 +64,8 @@
       sending: false,
       proposalBusy: false,
       error: null,
+      olderError: null,
+      failure: null,
       draft: '',
       endedBy: null,
       streamState: 'connecting',
@@ -167,6 +175,22 @@
   let roleModel = $derived(chatState.chat?.role.model ?? '');
   let subjectTitle = $derived(subject.title ?? subject.id);
   let chatSubject = $derived(chatState.chat?.subject ?? toChatSubject(subject));
+
+  const ACT_FAILURE_KEYS: Record<ChatAct, string> = {
+    accept: 'control.chat.failed.accept',
+    reject: 'control.chat.failed.reject',
+    stop: 'control.chat.failed.stop',
+    end: 'control.chat.failed.end',
+  };
+
+  /** The failed act's line: the refusal's finding when it names one, else the act's generic text. */
+  let failureText = $derived(
+    chatState.failure
+      ? chatState.failure.finding
+        ? translateChatMessage($t, chatState.failure.finding)
+        : $t(ACT_FAILURE_KEYS[chatState.failure.act])
+      : '',
+  );
 
   let streamingTurn = $derived(
     [...chatState.turns]
@@ -368,8 +392,9 @@
   }
 
   /**
-   * Re-sends the operator message that produced a lost reply, the same turn where the client still
-   * holds its id (the runtime de-duplicates it) and a fresh one otherwise.
+   * Asks again for a lost reply: the operator's message is sent as a new turn, so the second message
+   * is visible. A delivered turn is never re-posted under its old id; only a Not-sent turn keeps its
+   * id, so it is never delivered twice.
    *
    * @param turnId the lost role turn
    */
@@ -379,10 +404,6 @@
     for (let cursor = index - 1; cursor >= 0; cursor--) {
       const previous = chatState.turns[cursor];
       if (previous.author !== 'operator') continue;
-      if (previous.client_turn_id) {
-        void activeStore.retryTurn(previous.client_turn_id);
-        return;
-      }
       if (previous.text.trim()) {
         void activeStore.send(previous.text);
         return;
@@ -559,7 +580,12 @@
   </header>
 
   <div class="chat__body">
-    {#if chatState.error && chatState.hasOlder}
+    {#if failureText}
+      <div class="chat__act-error" role="status" data-testid="chat-act-failure">
+        <span>{failureText}</span>
+      </div>
+    {/if}
+    {#if chatState.olderError && chatState.hasOlder}
       <div class="chat__older-error" role="status">
         <span>{$t('web.chat.older_failed')}</span>
         <Button variant="ghost" size="sm" onclick={() => void activeStore.loadOlder()}>
@@ -807,6 +833,12 @@
     gap: var(--space-2);
     padding: var(--space-1) var(--space-3);
     font-size: var(--text-xs);
+    color: var(--color-danger-text);
+  }
+
+  .chat__act-error {
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-sm);
     color: var(--color-danger-text);
   }
 
