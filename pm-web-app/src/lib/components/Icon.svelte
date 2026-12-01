@@ -50,4 +50,12 @@
     mask-size: contain;
     vertical-align: -0.125em;
   }
+
+  /* The mask paints `currentColor`, which forced colours replace on the background; the opt-out
+     keeps that colour, so an icon-only control draws its glyph in the host's system colour. */
+  @media (forced-colors: active) {
+    .ui-icon {
+      forced-color-adjust: none;
+    }
+  }
 </style>

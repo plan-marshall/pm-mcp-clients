@@ -34,6 +34,14 @@ import {
   type ProposalState,
 } from './types';
 
+export type ChatAct = 'accept' | 'reject' | 'stop' | 'end';
+
+/** What an act failure line states: the act, and the refusal's finding when it names one. */
+export interface ChatActFailure {
+  act: ChatAct;
+  finding: MessageText | null;
+}
+
 export interface ChatStoreState {
   target: ChatTarget;
   archive: boolean;
@@ -46,6 +54,10 @@ export interface ChatStoreState {
   sending: boolean;
   proposalBusy: boolean;
   error: unknown;
+  /** A failed page read only, so the older-turns retry never speaks for another act. */
+  olderError: unknown;
+  /** The failure line of the last Accept, Reject, Stop or End, cleared by the next act. */
+  failure: ChatActFailure | null;
   draft: string;
   endedBy: ChatEndedPayload | null;
   streamState: EventStreamState;
@@ -71,6 +83,7 @@ export interface ChatStore extends Readable<ChatStoreState> {
 interface StoredDraft {
   chatId: string | null;
   text: string;
+  clientTurnId: string | null;
 }
 
 const MAX_BUFFERED_STREAM_EVENTS = 500;
@@ -78,27 +91,36 @@ const MAX_BUFFERED_STREAM_EVENTS = 500;
 function readStoredDraft(key: string): StoredDraft {
   try {
     const raw = localStorage.getItem(key);
-    if (!raw) return { chatId: null, text: '' };
+    if (!raw) return { chatId: null, text: '', clientTurnId: null };
     const parsed = JSON.parse(raw) as Partial<StoredDraft>;
     if (typeof parsed.text === 'string') {
       return {
         chatId: typeof parsed.chatId === 'string' ? parsed.chatId : null,
         text: parsed.text,
+        clientTurnId: typeof parsed.clientTurnId === 'string' ? parsed.clientTurnId : null,
       };
     }
-    return { chatId: null, text: raw };
+    return { chatId: null, text: raw, clientTurnId: null };
   } catch {
-    return { chatId: null, text: '' };
+    return { chatId: null, text: '', clientTurnId: null };
   }
 }
 
-function writeStoredDraft(key: string, chatId: string | null, text: string): void {
+function writeStoredDraft(
+  key: string,
+  chatId: string | null,
+  text: string,
+  clientTurnId: string | null = null,
+): void {
   try {
     if (!text) {
       localStorage.removeItem(key);
       return;
     }
-    localStorage.setItem(key, JSON.stringify({ chatId, text }));
+    localStorage.setItem(
+      key,
+      JSON.stringify(clientTurnId ? { chatId, text, clientTurnId } : { chatId, text }),
+    );
   } catch {
     // Ignore storage failures so sending stays unaffected.
   }
@@ -110,6 +132,43 @@ function clearStoredDraft(key: string): void {
   } catch {
     // Ignore storage failures.
   }
+}
+
+/**
+ * @param clientTurnId the id the failed POST carried
+ * @param text the turn's text
+ * @param at when the turn was restored
+ * @returns the Not-sent operator turn a stored draft stands for
+ */
+function notSentOperatorTurn(clientTurnId: string, text: string, at: string): LocalChatTurn {
+  return {
+    turn_id: clientTurnId,
+    client_turn_id: clientTurnId,
+    kind: 'message',
+    author: 'operator',
+    status: 'failed',
+    delivery: 'not_sent',
+    format: 'plain',
+    untrusted: false,
+    model: null,
+    text,
+    steps: [],
+    refs: [],
+    at,
+    reason: null,
+    lines: [],
+  };
+}
+
+/**
+ * @param turns every loaded turn
+ * @returns the operator turns whose POST is in flight or whose POST failed
+ */
+function pendingOperatorTurns(turns: LocalChatTurn[]): LocalChatTurn[] {
+  return turns.filter(
+    (turn) =>
+      turn.author === 'operator' && (turn.delivery === 'not_sent' || turn.delivery === 'sending'),
+  );
 }
 
 function collectIdsAfter(seqMap: ReadonlyMap<string, number>, baseline: number): Set<string> {
@@ -242,10 +301,23 @@ export function createChatStore(
   const archive = Boolean(options.archive);
   const draftKey = storageKeyForDraft(target);
   let pendingStoredDraft: StoredDraft | null = readStoredDraft(draftKey);
+  // A draft that a failed send wrote carries the Not-sent turn's id, so a reload restores the turn.
+  // The chat it belonged to is kept beside the turn: the composer may change before the first read.
+  const restoredChatId = pendingStoredDraft.chatId;
+  let restoredNotSentTurn: LocalChatTurn | null =
+    pendingStoredDraft.clientTurnId && pendingStoredDraft.text
+      ? notSentOperatorTurn(
+          pendingStoredDraft.clientTurnId,
+          pendingStoredDraft.text,
+          new Date().toISOString(),
+        )
+      : null;
   // Pre-open drafts with no bound chatId remain immediately visible until connect() resolves chat.id.
   const preOpenText = pendingStoredDraft.chatId === null ? pendingStoredDraft.text : '';
   let draftTouched = false;
   let draftVersion = 0;
+  /** The stream position of the latest act failure, so a snapshot that started before it cannot clear it. */
+  let failureSeq = -1;
 
   let state: ChatStoreState = {
     target,
@@ -259,6 +331,8 @@ export function createChatStore(
     sending: false,
     proposalBusy: false,
     error: null,
+    olderError: null,
+    failure: null,
     draft: preOpenText,
     endedBy: null,
     streamState: 'connecting',
@@ -301,6 +375,46 @@ export function createChatStore(
     return target.id;
   }
 
+  /**
+   * Records an act failure on the stream clock, so a snapshot read that started earlier cannot clear it.
+   *
+   * @param act the act that failed
+   * @param error the failure the act caught
+   * @param finding the refusal's finding, or null when it names none
+   */
+  function recordActFailure(act: ChatAct, error: unknown, finding: MessageText | null): void {
+    streamSeq += 1;
+    failureSeq = streamSeq;
+    patch({ error, failure: { act, finding } });
+  }
+
+  /**
+   * @param text the composer text
+   * @returns the id of the Not-sent operator turn that holds it, or null
+   */
+  function storedIdForDraftText(text: string): string | null {
+    return (
+      state.turns.find((turn) => turn.delivery === 'not_sent' && turn.text === text)?.client_turn_id ??
+      null
+    );
+  }
+
+  /**
+   * @param resourceId the chat the snapshot opens
+   * @param prevChatId the chat the store held before, or null on the first snapshot
+   * @returns the Not-sent turn a stored draft stood for, once, when it belongs to this chat
+   */
+  function takeRestoredTurn(resourceId: string, prevChatId: string | null): LocalChatTurn | null {
+    if (!restoredNotSentTurn || prevChatId !== null) return null;
+    if (restoredChatId !== null && restoredChatId !== resourceId) {
+      restoredNotSentTurn = null;
+      return null;
+    }
+    const turn = restoredNotSentTurn;
+    restoredNotSentTurn = null;
+    return turn;
+  }
+
   function resolveSnapshotDraft(
     resourceId: string,
     prevChatId: string | null,
@@ -309,6 +423,12 @@ export function createChatStore(
     if (prevChatId !== null) {
       pendingStoredDraft = null;
       draftTouched = false;
+      const owner = pendingOperatorTurns(state.turns).find((turn) => turn.text === state.draft);
+      if (state.sending || owner) {
+        // A send in flight or a Not-sent turn still owns the text: the chat change keeps it.
+        writeStoredDraft(draftKey, resourceId, state.draft, owner?.client_turn_id ?? null);
+        return { endedBy: null };
+      }
       clearStoredDraft(draftKey);
       draftVersion += 1;
       return { draft: '', endedBy: null };
@@ -317,7 +437,7 @@ export function createChatStore(
     pendingStoredDraft = null;
     if (!stored) return {};
     if (draftTouched) {
-      writeStoredDraft(draftKey, resourceId, state.draft);
+      writeStoredDraft(draftKey, resourceId, state.draft, storedIdForDraftText(state.draft));
       return {};
     }
     if (stored.chatId !== null && stored.chatId !== resourceId) {
@@ -328,7 +448,7 @@ export function createChatStore(
       return { draft: '' };
     }
     if (stored.text && stored.chatId === null) {
-      writeStoredDraft(draftKey, resourceId, stored.text);
+      writeStoredDraft(draftKey, resourceId, stored.text, stored.clientTurnId);
     }
     if (state.draft === stored.text) return {};
     draftVersion += 1;
@@ -355,9 +475,20 @@ export function createChatStore(
       chatMetaTouchedSeq = 0;
     }
 
+    const restoredTurn = takeRestoredTurn(resource.id, prevChatId);
+    if (restoredTurn?.text === state.draft) {
+      // An edit before the first read cleared the stored id; the restored turn still owns the text.
+      writeStoredDraft(
+        draftKey,
+        resource.id,
+        restoredTurn.text,
+        restoredTurn.client_turn_id ?? null,
+      );
+    }
+    const previousTurns = sameChat ? state.turns : pendingOperatorTurns(state.turns);
     const turns = mergeServerAndPending(
       resource.turns,
-      sameChat ? state.turns : [],
+      restoredTurn ? [...previousTurns, restoredTurn] : previousTurns,
       contentTouchedTurns,
       progressTouchedTurns,
       retainedAcceptedTurns,
@@ -381,6 +512,8 @@ export function createChatStore(
       oldestTurnId,
       loading: false,
       error: null,
+      olderError: null,
+      failure: failureSeq > baselineStreamSeq ? state.failure : null,
       ...draftPatch,
     });
   }
@@ -682,6 +815,7 @@ export function createChatStore(
         hasOlder: hasMore,
         oldestTurnId: hasMore ? nextCursor : null,
         loadingOlder: false,
+        olderError: null,
       });
       return hasMore;
     } catch (error) {
@@ -690,7 +824,7 @@ export function createChatStore(
         pageSeq === olderReqSeq &&
         (expectedChatId === null || state.chat?.id === expectedChatId)
       ) {
-        patch({ loadingOlder: false, error });
+        patch({ loadingOlder: false, error, olderError: error });
       }
       return false;
     }
@@ -785,6 +919,8 @@ export function createChatStore(
     let draftOwner = ownedDraftVersion;
     try {
       await ensureChatOpen(pendingTurn);
+      // The chat this POST targets: a later chat change must not take the accepted turn into itself.
+      const targetChatId = state.chat?.id ?? null;
       // A replacement chat clears the composer and bumps the draft version. The turn still owns
       // the text it was given, so carry the ownership across — unless the operator typed since,
       // which the emptied draft would not show.
@@ -792,7 +928,10 @@ export function createChatStore(
         draftOwner = draftVersion;
       }
       const accepted = await sendChatTurn(target, text, clientTurnId);
-      const nextTurns = reconcileAcceptedTurn(clientTurnId, accepted.turn_id);
+      const nextTurns =
+        (state.chat?.id ?? null) === targetChatId
+          ? reconcileAcceptedTurn(clientTurnId, accepted.turn_id)
+          : state.turns.filter((turn) => turn.client_turn_id !== clientTurnId);
       const shouldClearDraft = draftOwner !== null && draftOwner === draftVersion;
       if (shouldClearDraft) {
         clearStoredDraft(draftKey);
@@ -807,7 +946,7 @@ export function createChatStore(
     } catch (error) {
       const shouldRestoreDraft = draftOwner !== null && draftOwner === draftVersion;
       if (shouldRestoreDraft) {
-        writeStoredDraft(draftKey, state.chat?.id ?? null, text);
+        writeStoredDraft(draftKey, state.chat?.id ?? null, text, clientTurnId);
       }
       const nextTurns = state.turns.map((turn) =>
         turn.client_turn_id === clientTurnId
@@ -828,9 +967,10 @@ export function createChatStore(
   }
 
   async function retryByClientTurnId(clientTurnId: string): Promise<void> {
-    if (archive) return;
+    if (archive || state.sending) return;
     const targetTurn = state.turns.find((turn) => turn.client_turn_id === clientTurnId);
-    if (!targetTurn) return;
+    // Only a turn whose POST failed is retried: a delivered turn is not re-posted.
+    if (targetTurn?.delivery !== 'not_sent') return;
     const sendingTurn: LocalChatTurn = {
       ...targetTurn,
       status: 'streaming',
@@ -895,21 +1035,33 @@ export function createChatStore(
     acceptedBaseVersion = null;
     streamSeq += 1;
     chatMetaTouchedSeq = streamSeq;
+    // The clearance belongs to the Accept attempt that queued it: another act's failure stays.
+    const ownsClearance =
+      state.failure?.act === 'accept' &&
+      state.failure.finding?.key === 'chat.finding.already_queued';
     if (snapshot.version > base) {
+      const finding: MessageText = {
+        key: 'chat.finding.changed_since',
+        args: { plan: findingPlanId(), version: snapshot.version },
+      };
       patch({
         chat: {
           ...state.chat!,
           proposal: {
             ...proposal,
-            finding: {
-              key: 'chat.finding.changed_since',
-              args: { plan: findingPlanId(), version: snapshot.version },
-            },
+            finding,
           },
         },
+        failure: ownsClearance ? { act: 'accept', finding } : state.failure,
       });
+      if (ownsClearance) {
+        failureSeq = streamSeq;
+      }
     } else {
-      patch({ chat: { ...state.chat!, proposal: { ...proposal, finding: null } } });
+      patch({
+        chat: { ...state.chat!, proposal: { ...proposal, finding: null } },
+        failure: ownsClearance ? null : state.failure,
+      });
     }
   }
 
@@ -984,7 +1136,7 @@ export function createChatStore(
   ): Promise<void> {
     const finding = refusedFinding(error);
     if (!finding) {
-      patch({ error });
+      recordActFailure('accept', error, null);
       return;
     }
     const planId = findingPlanId();
@@ -1003,14 +1155,18 @@ export function createChatStore(
     if (current?.turn_id === turnId && current.state === 'open') {
       streamSeq += 1;
       chatMetaTouchedSeq = streamSeq;
+      failureSeq = streamSeq;
       patch({
         chat: { ...state.chat!, proposal: { ...current, finding } },
         error: null,
+        failure: { act: 'accept', finding },
       });
       if (finding.key === 'chat.finding.already_queued') {
         const request = ++clearanceRequest;
         void reconcileQueuedState(turnId, request);
       }
+    } else {
+      recordActFailure('accept', error, finding);
     }
   }
 
@@ -1027,7 +1183,7 @@ export function createChatStore(
       olderReqSeq += 1;
       const seq = ++readSeq;
       const baseline = streamSeq;
-      patch({ loading: true, loadingOlder: false, error: null });
+      patch({ loading: true, loadingOlder: false, error: null, olderError: null, failure: null });
 
       // Follow rule: open the subject stream strictly before reading the chat.
       unsubscribeStream = subscribeTargetEvents(
@@ -1073,7 +1229,7 @@ export function createChatStore(
     async openNew(): Promise<ChatResource | null> {
       if (archive) return null;
       olderReqSeq += 1;
-      patch({ loading: true, loadingOlder: false, error: null });
+      patch({ loading: true, loadingOlder: false, error: null, olderError: null, failure: null });
       try {
         if (state.chat && !isChatEndedState(state.chat.state)) {
           const endBaseline = streamSeq;
@@ -1086,7 +1242,8 @@ export function createChatStore(
         clearStoredDraft(draftKey);
         draftTouched = false;
         draftVersion += 1;
-        patch({ turns: [], endedBy: null, draft: '' });
+        // A Not-sent or sending operator turn stays visible as the new chat opens.
+        patch({ endedBy: null, draft: '' });
         applySnapshot(opened, openBaseline);
         settled = true;
         return opened;
@@ -1119,6 +1276,7 @@ export function createChatStore(
           hasOlder: oldestTurnId !== null && page.turns.length > 0,
           oldestTurnId: page.turns.length > 0 ? oldestTurnId : null,
           loadingOlder: false,
+          olderError: null,
         });
       } catch (error) {
         if (
@@ -1126,7 +1284,7 @@ export function createChatStore(
           pageSeq === olderReqSeq &&
           (expectedChatId === null || state.chat?.id === expectedChatId)
         ) {
-          patch({ loadingOlder: false, error });
+          patch({ loadingOlder: false, error, olderError: error });
         }
       }
     },
@@ -1139,12 +1297,12 @@ export function createChatStore(
       draftTouched = true;
       draftVersion += 1;
       pendingStoredDraft = null;
-      writeStoredDraft(draftKey, state.chat?.id ?? null, text);
+      writeStoredDraft(draftKey, state.chat?.id ?? null, text, storedIdForDraftText(text));
       patch({ draft: text });
     },
 
     async send(overrideText?: string): Promise<void> {
-      if (archive) return;
+      if (archive || state.sending) return;
       const text = overrideText ?? state.draft;
       if (!text.trim()) return;
       const notSentTurn = [...state.turns]
@@ -1223,14 +1381,14 @@ export function createChatStore(
         const updated = await stopChatTurn(target, active);
         applySnapshot(updated, baseline);
       } catch (error) {
-        patch({ error });
+        recordActFailure('stop', error, refusedFinding(error));
       }
     },
 
     async acceptProposal(turnId: string): Promise<void> {
       if (archive || state.proposalBusy) return;
       const baseline = streamSeq;
-      patch({ proposalBusy: true, error: null });
+      patch({ proposalBusy: true, error: null, failure: null });
       let attemptBase: number | null = null;
       try {
         // The baseline is read before the attempt: a revision that applies while the request waits
@@ -1248,12 +1406,12 @@ export function createChatStore(
     async rejectProposal(turnId: string): Promise<void> {
       if (archive || state.proposalBusy) return;
       const baseline = streamSeq;
-      patch({ proposalBusy: true, error: null });
+      patch({ proposalBusy: true, error: null, failure: null });
       try {
         const updated = await rejectChatProposal(target, turnId);
         applySnapshot(updated, baseline);
       } catch (error) {
-        patch({ error });
+        recordActFailure('reject', error, refusedFinding(error));
       } finally {
         patch({ proposalBusy: false });
       }
@@ -1266,7 +1424,7 @@ export function createChatStore(
         const closed = await endChat(target);
         applySnapshot(closed, baseline);
       } catch (error) {
-        patch({ error });
+        recordActFailure('end', error, refusedFinding(error));
       }
     },
   };

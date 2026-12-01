@@ -384,6 +384,13 @@ import { currentLocale, setLocale, t } from '../i18n';
     font-weight: 600;
   }
 
+  /* The radio itself is clipped to a pixel; its label carries the mark, and the transparent outline
+     is what a forced-colours user sees where the box-shadow ring is dropped. */
+  .sheet-theme__input:focus-visible + .sheet-theme__option {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
+  }
+
   @media (max-width: 767px) {
     .bottom-bar {
       position: sticky;
