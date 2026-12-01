@@ -259,7 +259,7 @@ test('appDependencyMismatches: an absent optional entry is no mismatch', (t) => 
   assert.deepEqual(mismatches, []);
 });
 
-test('appDependencyMismatchMessage: names the remedy and the first five entries', (t) => {
+test('appDependencyMismatchMessage: names the remedy and the first five entries', () => {
   const mismatches = ['a: absent', 'b: absent', 'c: absent', 'd: absent', 'e: absent', 'f: absent'];
 
   const message = appDependencyMismatchMessage(mismatches);
