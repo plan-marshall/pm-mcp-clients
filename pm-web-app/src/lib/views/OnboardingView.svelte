@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { humanizeKey, t } from '../i18n';
   import Button from '../components/Button.svelte';
   import BrandMark from '../components/BrandMark.svelte';
@@ -34,11 +34,15 @@
   let isSubmitting = false;
   let selectedStep: number | null = null;
   let loadFailed = false;
+  /** The newest state read, so an older answer never replaces a newer screen with the error card. */
+  let readSeq = 0;
 
   onMount(async () => {
     // Pull the state the runtime reports; a machine that is not paired keeps the local one.
+    const seq = ++readSeq;
     const state = await loadOnboardingState();
-    loadFailed = state === null && $runtimeStore.isPaired;
+    // A Back or Retry that answered first owns the screen: this older mount read must not hide it.
+    if (seq === readSeq) loadFailed = state === null && $runtimeStore.isPaired;
     // A `Change` on the machine settings names the aspect's step; a reload repeats it from the
     // address bar, so both open the onboarding at the same aspect.
     const requested = requestedOnboardingStep(STEP_KEYS.length);
@@ -133,13 +137,39 @@
     }
   }
 
-  /** Leaves a state the app cannot draw: back in the history, or the state read again. */
+  /**
+   * Reads the state again and moves the focus to the step it recovers.
+   *
+   * Used by the fallback's Back and by the error card's Retry. A read that fails keeps the error
+   * card, so a failed read is never silent. A read that succeeds focuses the recovered step's
+   * heading: the screen host that mounts here has never seen a state, so its own first-render rule
+   * would otherwise leave the focus on the page.
+   */
+  async function readAgain(): Promise<void> {
+    const seq = ++readSeq;
+    const state = await loadOnboardingState();
+    // A newer read has answered since this one started: its screen wins, so this answer is dropped.
+    if (seq !== readSeq) return;
+    loadFailed = state === null && $runtimeStore.isPaired;
+    if (loadFailed) return;
+    await tick();
+    const heading = document.querySelector<HTMLElement>(
+      '.onboarding__container h1, .onboarding__container h2',
+    );
+    if (!heading) return;
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading.focus();
+  }
+
+  /**
+   * Leaves a state the app cannot draw: the runtime's state is read again.
+   *
+   * The fallback's Back never touches the browser history: `history.length > 1` counts pages that
+   * are not this app at all (a pairing page, another origin), so stepping back could leave the app
+   * or bounce. Re-reading the state keeps the operator on the fallback's own step.
+   */
   function goBack(): void {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      window.history.back();
-      return;
-    }
-    void loadOnboardingState();
+    void readAgain();
   }
 
   /** The summaries of the done steps, as the runtime reports them per aspect. */
@@ -329,13 +359,7 @@
           <div class="state-card" role="alert">
             <h1 class="state-card__title">{$t('onboard.error.no_state')}</h1>
             <div class="state-card__actions">
-              <Button
-                variant="secondary"
-                on:click={async () => {
-                  const state = await loadOnboardingState();
-                  loadFailed = state === null && $runtimeStore.isPaired;
-                }}
-              >
+              <Button variant="secondary" on:click={readAgain}>
                 {$t('onboard.error.retry')}
               </Button>
             </div>

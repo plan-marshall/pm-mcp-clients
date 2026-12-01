@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * Adding a harness the machine does not know (`harness.add`, `harness.unknown`): the executable
@@ -12,9 +13,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.harness.add.title')}
-    </h1>
+    <StateHeading {view} fallback="onboard.harness.add.title" />
   </div>
   <dl class="detail-list">
     {#if view.field('name')}

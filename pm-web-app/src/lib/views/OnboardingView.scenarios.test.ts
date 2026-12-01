@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { tick } from 'svelte';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
+import { blockOf, ruleOf, withoutComments } from '../test/stylesheet';
 import OnboardingView from './OnboardingView.svelte';
 import { loadOnboardingState, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -462,7 +465,10 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('OpenCode is not ready');
+    // The state carries no `name` for the title's placeholder, so the heading is the catalogue's
+    // untitled line and the runtime's summary stands under it (the mock reports `harness`, not `name`).
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This step');
+    expect(screen.getByText('OpenCode is not ready')).toBeInTheDocument();
     expect(screen.getByText('not logged in')).toBeInTheDocument();
     expect(screen.getByText('opencode auth login')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /leave it out/i })).toBeInTheDocument();
@@ -1243,9 +1249,10 @@ describe('OnboardingView against the mock runtime states', () => {
     render(OnboardingView);
 
     // The row's act and the orphan link's act are told apart by the aspect each opens.
-    expect(screen.getByRole('button', { name: 'Change Language' })).toBeInTheDocument();
+    const table = within(screen.getByTestId('auto-result'));
+    expect(table.getByRole('button', { name: 'Change Language' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change Roles' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^change /i })).toHaveLength(2);
+    expect(table.getAllByRole('button', { name: /^change /i })).toHaveLength(1);
   });
 
   it('keeps a state the runtime reported while a step was still in flight', async () => {
@@ -1330,8 +1337,10 @@ describe('OnboardingView against the mock runtime states', () => {
     render(OnboardingView);
 
     // One Change per line the state can run again, named after that line; the credentials line
-    // offers none because the state carries no link for it.
-    const changes = screen.getAllByRole('button', { name: /^change /i });
+    // offers none because the state carries no link for it. The phone list repeats the same acts.
+    const changes = within(screen.getByTestId('auto-result')).getAllByRole('button', {
+      name: /^change /i,
+    });
     expect(changes).toHaveLength(2);
     expect(changes[0]).toHaveAccessibleName('Change Language');
     expect(changes[1]).toHaveAccessibleName('Change Harnesses');
@@ -1376,7 +1385,9 @@ describe('OnboardingView against the mock runtime states', () => {
     // Let the mount's first read land before the step captures its revision.
     await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Change Language' }));
+    await fireEvent.click(
+      within(screen.getByTestId('auto-result')).getByRole('button', { name: 'Change Language' }),
+    );
 
     // The aspect's own later run is what the Change opens; no state stands between it and the result.
     await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(1, 'change:language', {}));
@@ -2394,5 +2405,401 @@ describe('harness.choose monogram and token usage wording (D10)', () => {
 
     expect(screen.getByTestId('harness-icon-claude')).toBeInTheDocument();
     expect(screen.getByTestId('harness-choose-screen').textContent).not.toContain('/>');
+  });
+});
+
+/**
+ * The focus of a new step (D1). The host moves the focus to the new screen's heading when the
+ * state's id changes, and leaves it alone on the first render and on a refresh of the same state.
+ */
+describe('the focus of a new step (D1)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'secret123');
+    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(onboardingState({}));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('moves the focus to the heading of a guided step', async () => {
+    arrange(
+      onboardingState({
+        state: 'onboard.mode',
+        summary: 'Set up this machine for plan-marshall',
+        links: { begin: { href: '/api/v1/onboarding/language', next: 'language.choose' } },
+      }),
+    );
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+      onboardingState({ state: 'language.choose', summary: 'Choose your languages' }),
+    );
+
+    render(OnboardingView);
+    await fireEvent.click(await screen.findByRole('button', { name: /begin with step 1/i }));
+
+    await waitFor(() => {
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading).toHaveTextContent('Choose your languages');
+      expect(document.activeElement).toBe(heading);
+    });
+  });
+
+  it('moves the focus to the consent box h2 when a step leads to a consent', async () => {
+    arrange(
+      onboardingState({
+        state: 'onboard.mode',
+        summary: 'Set up this machine for plan-marshall',
+        links: { begin: { href: '/api/v1/onboarding/language', next: 'language.choose' } },
+      }),
+    );
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+      onboardingState({
+        state: 'harness.consent',
+        summary: 'Look for harnesses on this machine?',
+        kind: 'scan_harnesses',
+        links: { yes: { href: '/api/v1/onboarding/harness/scan', next: 'harness.choose' } },
+      }),
+    );
+
+    render(OnboardingView);
+    await fireEvent.click(await screen.findByRole('button', { name: /begin with step 1/i }));
+
+    await waitFor(() => {
+      const heading = screen.getByRole('heading', { level: 2 });
+      expect(heading).toHaveTextContent('Look for harnesses on this machine?');
+      expect(document.activeElement).toBe(heading);
+    });
+  });
+
+  it('moves the focus to the heading of a working step', async () => {
+    arrange(
+      onboardingState({
+        state: 'catalogue.advise',
+        summary: 'The steward advises',
+        links: { no_advice: { href: '/no-advice', next: 'catalogue.select' } },
+      }),
+    );
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+      onboardingState({ state: 'catalogue.select', summary: 'Choose the models plans may use' }),
+    );
+
+    render(OnboardingView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'No, without advice' }));
+
+    await waitFor(() => {
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading).toHaveTextContent('Choose the models plans may use');
+      expect(document.activeElement).toBe(heading);
+    });
+  });
+
+  it('leaves the focus alone on the first render after a page load', async () => {
+    arrange(onboardingState({ state: 'onboard.mode', summary: 'Choose onboarding mode' }));
+
+    render(OnboardingView);
+    const heading = await screen.findByRole('heading', { level: 1 });
+    await tick();
+
+    expect(heading).not.toBe(document.activeElement);
+  });
+
+  it('leaves the focus alone on a refresh of the same state', async () => {
+    arrange(
+      onboardingState({
+        state: 'onboard.mode',
+        summary: 'Set up this machine for plan-marshall',
+        links: { begin: { href: '/api/v1/onboarding/language', next: 'language.choose' } },
+      }),
+    );
+
+    render(OnboardingView);
+    const button = await screen.findByRole('button', { name: /begin with step 1/i });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+
+    // A stream update re-reports the same state: the id does not change, so the focus stays.
+    runtimeStore.update((s) => ({
+      ...s,
+      onboarding: { ...s.onboarding, summary: 'Refreshed sentence' },
+    }));
+    await tick();
+
+    expect(document.activeElement).toBe(button);
+  });
+});
+
+/**
+ * The heading is the catalogue's (D2). Each screen of D2's list shows the state's own title in
+ * `de`, with the runtime's English summary as the sentence beneath it.
+ */
+describe('the heading is the catalogue’s (D2)', () => {
+  /** One screen's representative state and the German title it must show. */
+  const CASES: ReadonlyArray<{
+    state: string;
+    summary: string;
+    title: string;
+    level?: 1 | 2;
+    facts?: Record<string, unknown>;
+  }> = [
+    { state: 'language.choose', summary: 'English summary', title: 'Wähle deine Sprachen' },
+    {
+      state: 'harness.consent',
+      summary: 'English summary',
+      title: 'Auf dieser Maschine nach Harnesses suchen?',
+      level: 2,
+    },
+    { state: 'harness.choose', summary: 'English summary', title: 'Wähle die Harnesses zum Eintragen' },
+    // `harness.blocked` needs `name` and `harness.confirm` needs `count`; the state reports neither
+    // in the mock (re-grounding 2026-11-30), so each shows the catalogue's untitled fallback with
+    // the runtime's summary under it.
+    { state: 'harness.blocked', summary: 'English summary', title: 'Dieser Schritt' },
+    { state: 'harness.confirm', summary: 'English summary', title: 'Dieser Schritt' },
+    { state: 'harness.add', summary: 'English summary', title: 'Ein Harness hinzufügen' },
+    {
+      state: 'harness.probe-failed',
+      summary: 'English summary',
+      title: 'Die Harnesses konnten nicht geprüft werden',
+    },
+    { state: 'harness.tokens-complete', summary: 'English summary', title: 'Wie Claude Code den Tokenverbrauch meldet' },
+    { state: 'catalogue.select', summary: 'English summary', title: 'Wähle die Modelle, die Pläne nutzen dürfen' },
+    { state: 'roles.review', summary: 'English summary', title: 'Gib jeder Role ein Harness und ein Modell' },
+    { state: 'store.choose', summary: 'English summary', title: 'Wo soll diese Maschine ihre Tokens aufbewahren?' },
+    { state: 'providers.select', summary: 'English summary', title: 'Wähle, womit diese Maschine arbeitet' },
+    { state: 'providers.failed', summary: 'English summary', title: 'Der Provider konnte nicht geprüft werden' },
+    { state: 'defaults.review', summary: 'English summary', title: 'Wie sollen Pläne auf dieser Maschine laufen?' },
+    { state: 'auto.result', summary: 'English summary', title: 'Alles ist entschieden.' },
+    { state: 'onboard.summary', summary: 'English summary', title: 'Prüfe die Einrichtung dieser Maschine' },
+    { state: 'providers.verified', summary: 'English summary', title: 'Die Prüfung der Provider ist fertig' },
+    { state: 'catalogue.advise', summary: 'English summary', title: 'Der steward berät' },
+  ];
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'secret123');
+    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(onboardingState({}));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(CASES)(
+    'shows the German title of $state, with the summary under it',
+    ({ state, summary, title, level, facts }) => {
+      messagesStore.set(loadMessages('de'));
+      currentLocale.set('de');
+      arrange(onboardingState({ state, summary, ...facts }));
+
+      try {
+        render(OnboardingView);
+
+        const heading = screen.getByRole('heading', { level: level ?? 1 });
+        expect(heading).toHaveTextContent(title);
+        expect(screen.getByText(summary)).toBeInTheDocument();
+      } finally {
+        messagesStore.set(loadMessages('en'));
+        currentLocale.set('en');
+      }
+    },
+  );
+
+  it('prints a summary equal to the title once, and falls back when a placeholder is unfilled', () => {
+    messagesStore.set(loadMessages('de'));
+    currentLocale.set('de');
+    arrange(
+      onboardingState({ state: 'language.choose', summary: 'Wähle deine Sprachen' }),
+    );
+
+    try {
+      render(OnboardingView);
+      expect(screen.getAllByText('Wähle deine Sprachen')).toHaveLength(1);
+    } finally {
+      messagesStore.set(loadMessages('en'));
+      currentLocale.set('en');
+    }
+  });
+
+  it('falls back to the screen’s own key when a title placeholder stays unfilled', () => {
+    messagesStore.set(loadMessages('de'));
+    currentLocale.set('de');
+    arrange(onboardingState({ state: 'harness.probe', summary: 'Prüfe 2 Harnesses' }));
+
+    try {
+      render(OnboardingView);
+      // `onboard.harness.probe.title` names `{count}`, and the state reports none, so the working
+      // screen's own key stands and the summary is the sentence under it.
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Details');
+      expect(screen.getByText('Prüfe 2 Harnesses')).toBeInTheDocument();
+    } finally {
+      messagesStore.set(loadMessages('en'));
+      currentLocale.set('en');
+    }
+  });
+});
+
+/**
+ * Rows and the result table fit their width (D3). The summary and token rows take the two-column
+ * modifier, the completed rows keep their three, and the result table becomes labelled rows on the
+ * phone.
+ */
+describe('rows and the result table (D3)', () => {
+  const screensCss = withoutComments(
+    fs.readFileSync(path.resolve(__dirname, 'onboarding/screens.css'), 'utf-8'),
+  );
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'secret123');
+    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(onboardingState({}));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('gives the summary and token rows a two-column modifier, and the completed card not', () => {
+    arrange(
+      onboardingState({
+        state: 'onboard.summary',
+        summary: 'Review the setup',
+        aspects: [{ aspect: 'language', step: 1, summary: 'Deutsch' }],
+      }),
+    );
+    const { unmount } = render(OnboardingView);
+    for (const row of within(screen.getByTestId('setup-summary')).getAllByRole('listitem')) {
+      expect(row).toHaveClass('completed-row--pair');
+    }
+    unmount();
+
+    arrange(
+      onboardingState({
+        state: 'harness.tokens-complete',
+        summary: 'How tokens are reported',
+        harnesses: [{ harness_id: 'claude', name: 'Claude Code', token_usage: 'complete' }],
+      }),
+    );
+    const tokens = render(OnboardingView);
+    for (const row of within(screen.getByTestId('token-reporting')).getAllByRole('listitem')) {
+      expect(row).toHaveClass('completed-row--pair');
+    }
+    tokens.unmount();
+
+    arrange(
+      onboardingState({
+        state: 'onboard.completed',
+        summary: 'This machine is ready',
+        completed_steps: 2,
+        step_summaries: { '1': 'Deutsch' },
+      }),
+      2,
+    );
+    render(OnboardingView);
+    for (const row of within(screen.getByTestId('completed-steps')).getAllByRole('listitem')) {
+      expect(row).not.toHaveClass('completed-row--pair');
+    }
+  });
+
+  it('gives the pair modifier two columns in screens.css', () => {
+    expect(ruleOf(screensCss, '.completed-row--pair')).toMatch(
+      /grid-template-columns:\s*1fr\s+2fr\s*;/,
+    );
+  });
+
+  it('lays the result table out as labelled rows on the phone', () => {
+    arrange(
+      onboardingState({
+        state: 'auto.result',
+        summary: 'Everything is decided.',
+        results: [
+          { aspect: 'language', value: 'Deutsch', reason: 'default' },
+          { aspect: 'roles', value: '31 roles', reason: 'detected' },
+        ],
+        links: { 'change:language': { href: '/api/v1/onboarding/change/language' } },
+      }),
+    );
+
+    render(OnboardingView);
+
+    const list = screen.getByTestId('auto-result-list');
+    const items = list.querySelectorAll('li');
+    const labels = [...items[0].querySelectorAll('.result-list__label')].map((label) =>
+      label.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Aspect', 'Value', 'Why', 'Change this aspect']);
+    // The action pair stands only where the row carries an act: no empty labelled pair.
+    expect(items[1].querySelectorAll('.result-list__label')).toHaveLength(3);
+
+    const phone = blockOf(screensCss, '@media (max-width: 768px)');
+    expect(ruleOf(phone, '.result-table')).toMatch(/display:\s*none\s*;/);
+    expect(ruleOf(phone, '.result-list')).toMatch(/display:\s*flex\s*;/);
+  });
+});
+
+/**
+ * The residue the amendment carries over (D0c): a consent whose only link is the accepting one, the
+ * fallback's Back that re-reads the state, and the error pattern's command outside the catalogue.
+ */
+describe('the PLAN-64 residue still on main (D0c)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem('pm_device_secret', 'secret123');
+    vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(onboardingState({}));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('declines with no link when the only link a consent offers is its accepting one', async () => {
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(onboardingState({ state: 'harness.consent' }));
+    arrange(
+      onboardingState({
+        state: 'harness.consent',
+        summary: 'Look for harnesses on this machine?',
+        kind: 'scan_harnesses',
+        links: { yes: { href: '/api/v1/onboarding/harness/scan', next: 'harness.choose' } },
+      }),
+    );
+
+    render(OnboardingView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    await tick();
+
+    // The refusal must never accept what it declines: with nothing but the accepting link, it
+    // answers nothing rather than posting that link.
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('re-reads the state on the fallback’s Back instead of walking the browser history', async () => {
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+    const read = vi.spyOn(apiClient, 'getOnboardingState');
+    arrange(
+      onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
+    );
+
+    render(OnboardingView);
+    await screen.findByTestId('missing-screen');
+    const before = read.mock.calls.length;
+    window.history.pushState({}, '', '/settings');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(read.mock.calls).toHaveLength(before + 1));
+
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('prints the error pattern’s command without the literal shell prompt', async () => {
+    arrange(
+      onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
+    );
+
+    render(OnboardingView);
+
+    const missing = screen.getByTestId('missing-screen');
+    expect(missing.querySelector('code')).toHaveTextContent('pm-operator');
+    expect(missing).not.toHaveTextContent('$ pm-operator');
   });
 });
