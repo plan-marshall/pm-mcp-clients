@@ -578,6 +578,39 @@ describe('chat store and follow lifecycle', () => {
       expect(get(reloaded).turns.filter((turn) => turn.delivery === 'not_sent')).toHaveLength(1);
     });
 
+    it('does not persist the id of a turn still sending when the draft returns to its text', async () => {
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      let resolveSend!: (value: { turn_id: string }) => void;
+      vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+        if (method === 'GET' && path === '/api/v1/plans/fix-relay/chat') {
+          return makeChat();
+        }
+        if (method === 'POST' && path === turnsPath) {
+          return new Promise<{ turn_id: string }>((resolve) => {
+            resolveSend = resolve;
+          });
+        }
+        throw new Error(`Unexpected ${method} ${path}`);
+      });
+
+      const store = createChatStore(planTarget);
+      await store.connect();
+      store.setDraft('Sent once');
+      const sending = store.send();
+      await vi.waitFor(() => expect(resolveSend).toBeTypeOf('function'));
+
+      store.setDraft('Sent twice');
+      store.setDraft('Sent once');
+      resolveSend({ turn_id: 't-sent-once' });
+      await sending;
+
+      const raw = localStorage.getItem(storageKeyForDraft(planTarget)) ?? '';
+      expect(raw).not.toContain('clientTurnId');
+      const reloaded = createChatStore(planTarget);
+      await reloaded.connect();
+      expect(get(reloaded).turns.filter((turn) => turn.delivery === 'not_sent')).toHaveLength(0);
+    });
+
     it('keeps a Not-sent turn and the draft when a reset brings a snapshot of another chat', async () => {
       let emitEvent: (event: string, data: unknown) => void = () => {};
       vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
