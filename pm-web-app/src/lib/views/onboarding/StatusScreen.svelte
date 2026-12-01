@@ -2,19 +2,18 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
-   * A read-only state of the onboarding: what the runtime reported as the title, the cause and the
-   * fix where it names them, and the links the state offers. It never prints the state's id.
+   * A read-only state of the onboarding: the catalogue's title of the state, the cause and the fix
+   * where the runtime names them, and the links the state offers. It never prints the state's id.
    */
   let { view }: ScreenProps = $props();
 </script>
 
 <div class="state-card">
   <div class="state-card__header">
-    <h1 class="state-card__title">
-      {view.field('summary') || $t('onboard.state.details')}
-    </h1>
+    <StateHeading {view} />
   </div>
   <dl class="detail-list">
     {#if view.field('provider')}

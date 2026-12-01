@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-230",
+  "slug": "e2e-theme-readability-ci-only",
+  "workstream": "WS-02",
+  "status": "superseded",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "",
+  "pr": "",
+  "landing": "",
+  "seq": 230
+}
