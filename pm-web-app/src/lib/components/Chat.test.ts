@@ -873,4 +873,99 @@ describe('Chat', () => {
     expect(field.value).toBe('Retry me');
     expect(field).toHaveFocus();
   });
+
+  it('asks again under a new id when Try again retries a lost reply whose operator turn holds one', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const sentPayloads: Array<{ text: string; client_turn_id: string }> = [];
+    const turns: LocalChatTurn[] = [
+      {
+        turn_id: 't-op',
+        client_turn_id: 'ct-op',
+        kind: 'message',
+        author: 'operator',
+        status: 'complete',
+        format: 'plain',
+        untrusted: false,
+        model: null,
+        text: 'Send this once',
+        steps: [],
+        refs: [],
+        at: '2026-11-27T10:00:00Z',
+        reason: null,
+        lines: [],
+      },
+      {
+        turn_id: 't-lost',
+        kind: 'message',
+        author: 'planner',
+        status: 'failed',
+        format: 'markdown',
+        untrusted: false,
+        model: 'sonnet',
+        text: '',
+        steps: [],
+        refs: [],
+        at: '2026-11-27T10:01:00Z',
+        reason: { key: 'chat.reason.lost', args: { reason: 'timeout' } },
+        lines: [],
+      },
+    ];
+    vi.spyOn(apiClient, 'request').mockImplementation(async (method, path, body) => {
+      if (method === 'GET') {
+        return makeChat({ turns });
+      }
+      if (method === 'POST' && path.endsWith('/turns')) {
+        sentPayloads.push(body as { text: string; client_turn_id: string });
+        return { turn_id: 't-new' };
+      }
+      return makeChat();
+    });
+
+    render(Chat, { props: { subject, scope: 'plan' } });
+
+    await screen.findByText('Send this once');
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await vi.waitFor(() => expect(sentPayloads).toHaveLength(1));
+    expect(sentPayloads[0].text).toBe('Send this once');
+    expect(sentPayloads[0].client_turn_id).toBeTruthy();
+    expect(sentPayloads[0].client_turn_id).not.toBe('ct-op');
+    await vi.waitFor(() => expect(screen.getAllByText('Send this once')).toHaveLength(2));
+  });
+
+  it.each([false, true])(
+    'shows the failed act line after an accept refusal and not the older-turns error (hasOlder=%s)',
+    async (hasOlder) => {
+      vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+      const proposal = {
+        turn_id: 't-prop',
+        reply_turn_id: 't-1',
+        kind: 'revision' as const,
+        summary: 'A revision',
+        applies: null,
+        before: null,
+        after: null,
+        state: 'open' as const,
+        finding: null,
+      };
+      vi.spyOn(apiClient, 'request').mockImplementation(async (method, path) => {
+        if (method === 'POST' && path.endsWith('/proposal/accept')) {
+          throw new Error('network_offline');
+        }
+        return makeChat({
+          before: hasOlder ? 't-0' : null,
+          proposal,
+          turns: [{ ...oneTurn(), turn_id: 't-prop' }],
+        });
+      });
+
+      render(Chat, { props: { subject, scope: 'plan' } });
+
+      await screen.findByText('Fix Relay Transport');
+      await fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+
+      expect(await screen.findByText('Could not accept the proposal.')).toBeInTheDocument();
+      expect(screen.queryByText('Could not load the earlier turns.')).toBeNull();
+    },
+  );
 });
