@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/svelte';
+import path from 'node:path';
 import PlanView from './PlanView.svelte';
 import {
   apiClient,
@@ -18,6 +19,7 @@ import { workflowIconUrl } from '../icons/workflowIcons';
 import { formatTime } from '../display/format';
 import { runtimeStore, openPlanView } from '../stores/runtime';
 import { PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { makeRuntimeState } from '../test/runtimeState';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
@@ -3503,6 +3505,68 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     await waitFor(() => expect(get(runtimeStore).objectTab).toBe('process'));
     expect(window.location.search).not.toContain('tab=access');
     expect(screen.queryByTestId('plan-changes')).toBeNull();
+  });
+
+  describe('the tree’s rows', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
+
+    it('names each toggle after the node it opens', async () => {
+      render(PlanView);
+
+      const toggle = await screen.findByTestId('toggle-node-execute');
+      expect(toggle).toHaveAccessibleName(/execute/);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('draws a task row as a link to the task', async () => {
+      render(PlanView);
+
+      const row = await screen.findByTestId('task-TASK-003');
+      expect(row.tagName).toBe('A');
+      expect(row).toHaveAttribute('href', '/plans/fix-relay/tasks/TASK-003');
+    });
+
+    it('pushes the task level on a plain click and leaves a modified one to the browser', async () => {
+      render(PlanView);
+
+      const row = await screen.findByTestId('task-TASK-003');
+      // A ctrl-click opens the address in a new tab, so the default must not be prevented.
+      expect(await fireEvent.click(row, { ctrlKey: true })).toBe(true);
+      expect(get(runtimeStore).currentRoute).toBe('plan');
+
+      await fireEvent.click(row);
+      expect(get(runtimeStore).currentRoute).toBe('task');
+    });
+
+    it('sizes the toggle to its minimum and the phone control height', () => {
+      expect(ruleOf(stylesheet, '.node-row')).toMatch(/--toggle-size:\s*24px;/);
+      const toggle = ruleOf(stylesheet, '.toggle-btn');
+      expect(toggle).toMatch(/min-inline-size:\s*var\(--toggle-size\)/);
+      expect(toggle).toMatch(/min-block-size:\s*var\(--control-height\)/);
+    });
+
+    it('gives the leaf spacer the toggle’s width', () => {
+      expect(ruleOf(stylesheet, '.toggle-spacer')).toMatch(/inline-size:\s*var\(--toggle-size\)/);
+    });
+
+    it('gives the node row the control height', () => {
+      expect(ruleOf(stylesheet, '.node-row')).toMatch(/min-block-size:\s*var\(--control-height\)/);
+    });
+
+    it('hovers the node selection with the subtle ground, never the raised one', () => {
+      expect(ruleOf(stylesheet, '.node-select:hover')).toMatch(
+        /background-color:\s*var\(--color-bg-subtle\);/,
+      );
+      expect(ruleOf(stylesheet, '.node-select:hover')).not.toContain('--color-bg-subtle-hover');
+    });
+
+    it('keeps a task’s id whole', () => {
+      expect(ruleOf(stylesheet, '.task-id')).toMatch(/white-space:\s*nowrap;/);
+    });
+
+    it('clips no row content and no focus ring', () => {
+      expect(ruleOf(stylesheet, '.node-item')).not.toMatch(/overflow:\s*hidden/);
+    });
   });
 });
 

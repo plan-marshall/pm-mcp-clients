@@ -208,6 +208,24 @@ describe('NodeNarrative component', () => {
     expect(onSelectTask).toHaveBeenCalledWith('TASK-002');
   });
 
+  it('draws a child task as a link to the task and selects it on a plain click', async () => {
+    const onSelectTask = vi.fn();
+    render(NodeNarrative, {
+      props: { node: execute, plan, onSelectTask, onSelectNode: vi.fn() },
+    });
+
+    const row = screen.getByTestId('node-child-task-TASK-001');
+    expect(row.tagName).toBe('A');
+    expect(row).toHaveAttribute('href', '/plans/session-log/tasks/TASK-001');
+
+    // A ctrl-click opens the address in a new tab, so the default must not be prevented.
+    expect(await fireEvent.click(row, { ctrlKey: true })).toBe(true);
+    expect(onSelectTask).not.toHaveBeenCalled();
+
+    await fireEvent.click(row);
+    expect(onSelectTask).toHaveBeenCalledWith('TASK-001');
+  });
+
   it('selects a sub-node from the compact outline', async () => {
     const onSelectNode = vi.fn();
     render(NodeNarrative, {
