@@ -77,14 +77,45 @@ class PmConsoleTest {
      * @return the words of the line that names the verbs of {@code help}, tokenized so a missing one
      *         cannot hide inside another
      */
-    private static List<String> helpVerbs(String output) {
-        var line = output.lines()
-                            .filter(candidate -> candidate.contains("without the program name"))
-                            .findFirst()
-                            .orElseThrow(() -> new AssertionError("no help verb line in: " + output));
+    /**
+     * @param output the console's whole output
+     * @param opener the words that begin the sentence naming the verbs
+     * @param closer the words that end it
+     * @return the words of that sentence, tokenized so a missing one cannot hide inside another;
+     *         the sentence may be wrapped over several lines
+     */
+    private static List<String> helpVerbs(String output, String opener, String closer) {
+        var lines = output.lines().toList();
+        var start = -1;
+        var end = -1;
+        for (int index = 0; index < lines.size(); index++) {
+            if (start < 0 && lines.get(index).contains(opener)) {
+                start = index;
+            }
+            if (start >= 0 && lines.get(index).contains(closer)) {
+                end = index;
+                break;
+            }
+        }
+        if (start < 0 || end < 0) {
+            throw new AssertionError("no help verb line in: " + output);
+        }
+        return words(String.join(" ", lines.subList(start, end + 1)));
+    }
+
+    private static List<String> words(String line) {
         return Arrays.stream(line.split("[^a-z-]+"))
                             .filter(word -> !word.isBlank())
                             .toList();
+    }
+
+    /**
+     * @param text   the console's whole output
+     * @param needle the text to count
+     * @return the number of lines that carry the text
+     */
+    private static long occurrences(String text, String needle) {
+        return text.lines().filter(line -> line.contains(needle)).count();
     }
 
     @Test
@@ -115,6 +146,82 @@ class PmConsoleTest {
         int exitCode = new PmConsole(context).run();
 
         assertEquals(0, exitCode);
+    }
+
+    /**
+     * @param locale   the console's language
+     * @param commands the lines typed at its prompt, the last one leaving the console
+     * @return the console's whole output
+     */
+    private String executeConsole(String locale, String... commands) throws Exception {
+        fixture.start((request, response) -> {
+            var target = request.target();
+            if ("/api/v1/status".equals(target)) {
+                response.json(200, """
+                                    {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":false,"port":7420}}
+                                    """);
+            } else if ("/api/v1/web/devices".equals(target)) {
+                response.json(200, "[]");
+            } else if ("/api/v1/reports".equals(target)) {
+                response.json(200, "{\"unread_count\":0,\"items\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var input = new ByteArrayInputStream((String.join("\n", commands) + "\n")
+                            .getBytes(StandardCharsets.UTF_8));
+        var rendered = new ByteArrayOutputStream();
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            new ClientEnvironment(locale, false, List.of(), Map.of()),
+                            () -> new DumbTerminal(input, rendered), null);
+
+        assertEquals(0, new PmConsole(context).run());
+
+        return rendered.toString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @DisplayName("help names the design's verbs, the designer line once, and one verb's own usage")
+    void helpFollowsTheDesign() throws Exception {
+        var output = executeConsole("en_US.UTF-8", "help", "help plan", "help nosuch", "exit");
+
+        assertAll(
+                            () -> assertEquals(1,
+                                                occurrences(output,
+                                                                    "Design a plan's process in the web app (web shows the ways in)."),
+                                                "the designer line is printed once: " + output),
+                            () -> assertTrue(helpVerbs(output, "without the program name", "help <verb> shows")
+                                                .containsAll(OperatorVerbs.registered()),
+                                                "help names every registered verb, got: "
+                                                                    + helpVerbs(output, "without the program name",
+                                                                                        "help <verb> shows")),
+                            () -> assertTrue(output.contains("tui"), output),
+                            () -> assertTrue(output.contains("! is the alias"), output),
+                            () -> assertTrue(output.contains("Usage: pm-operator plan"), output),
+                            () -> assertTrue(output.contains("--changes"), output),
+                            () -> assertFalse(output.contains("Help for plan"), output),
+                            () -> assertTrue(output.contains("nosuch is not a command here; help lists them."), output));
+    }
+
+    @Test
+    @DisplayName("help prints a verb's own usage in German, and the designer line once")
+    void helpFollowsTheDesignInGerman() throws Exception {
+        var output = executeConsole("de_DE.UTF-8", "help", "help plan", "help nosuch", "exit");
+
+        assertAll(
+                            () -> assertEquals(1,
+                                                occurrences(output,
+                                                                    "Entwirf den Prozess eines Plans in der Web-App (web zeigt die Wege hinein)."),
+                                                "the designer line is printed once: " + output),
+                            () -> assertTrue(helpVerbs(output, "ohne den Programmnamen", "help <verb> zeigt")
+                                                .containsAll(OperatorVerbs.registered()),
+                                                "help names every registered verb, got: "
+                                                                    + helpVerbs(output, "ohne den Programmnamen",
+                                                                                        "help <verb> zeigt")),
+                            () -> assertTrue(output.contains("Verwendung: pm-operator plan"), output),
+                            () -> assertTrue(output.contains("--changes"), output),
+                            () -> assertFalse(output.contains("Hilfe zu plan"), output),
+                            () -> assertTrue(output.contains("nosuch ist hier kein Befehl; help listet sie."), output));
     }
 
     @Test
@@ -181,9 +288,12 @@ class PmConsoleTest {
         assertAll(
                             () -> assertEquals(0, exitCode),
                             () -> assertTrue(output.contains("Commands:"), "Should show help list"),
-                            () -> assertTrue(helpVerbs(output).containsAll(OperatorVerbs.registered()),
-                                                "help names every registered verb, got: " + helpVerbs(output)),
-                            () -> assertTrue(output.contains("Help for status:"), "Should show help for status"),
+                            () -> assertTrue(helpVerbs(output, "without the program name", "help <verb> shows")
+                                                .containsAll(OperatorVerbs.registered()),
+                                                "help names every registered verb, got: "
+                                                                    + helpVerbs(output, "without the program name",
+                                                                                        "help <verb> shows")),
+                            () -> assertTrue(output.contains("Usage: pm-operator status"), "Should show help for status"),
                             () -> assertTrue(output.contains("plan fix-relay (running)"), "Should list running plan"),
                             () -> assertTrue(output.contains("fix-relay · execute · running"), "Should show plan details"),
                             () -> assertTrue(output.contains("\"id\":\"storage-v2\""), "Should show epic details"),
