@@ -318,6 +318,115 @@ describe('ProjectOnboardingView component', () => {
     expect(screen.getByTestId('project-chat-drawer')).toHaveTextContent('untrusted');
   });
 
+  it('opens the chat in the Dialog, taking the focus in and naming itself from its title', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const opener = await screen.findByTestId('project-chat-open');
+    opener.focus();
+    await fireEvent.click(opener);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Questions about this step' });
+    expect(dialog).toHaveAttribute('data-testid', 'project-chat-drawer');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('keeps Tab inside the chat, wrapping from its last control to its first', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const opener = await screen.findByTestId('project-chat-open');
+    opener.focus();
+    await fireEvent.click(opener);
+    const dialog = await screen.findByTestId('project-chat-drawer');
+    const input = within(dialog).getByTestId('project-chat-input');
+    const close = within(dialog).getByTestId('project-chat-close');
+
+    // An empty draft leaves the input and Close as the two focusables; Send is disabled.
+    close.focus();
+    await fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(input);
+    expect(document.activeElement).not.toBe(opener);
+
+    input.focus();
+    await fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(close);
+    expect(document.activeElement).not.toBe(opener);
+  });
+
+  it('closes the chat on Escape and returns the focus to the opener', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const opener = await screen.findByTestId('project-chat-open');
+    opener.focus();
+    await fireEvent.click(opener);
+    await screen.findByTestId('project-chat-drawer');
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(screen.queryByTestId('project-chat-drawer')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('closes the chat from Close and returns the focus to the opener', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const opener = await screen.findByTestId('project-chat-open');
+    opener.focus();
+    await fireEvent.click(opener);
+    const dialog = await screen.findByTestId('project-chat-drawer');
+
+    await fireEvent.click(within(dialog).getByTestId('project-chat-close'));
+
+    expect(screen.queryByTestId('project-chat-drawer')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('keeps the chat open on a click on the backdrop', async () => {
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const opener = await screen.findByTestId('project-chat-open');
+    await fireEvent.click(opener);
+    await screen.findByTestId('project-chat-drawer');
+    const backdrop = document.querySelector('.dialog-backdrop');
+    expect(backdrop).not.toBeNull();
+
+    await fireEvent.click(backdrop as HTMLElement);
+
+    expect(screen.getByTestId('project-chat-drawer')).toBeInTheDocument();
+  });
+
+  it('labels the chat field and sends the typed question', async () => {
+    const stepSpy = vi.spyOn(apiClient, 'stepProjectOnboarding').mockResolvedValue(RUN);
+    vi.spyOn(apiClient, 'getProjectOnboarding').mockResolvedValue(RUN);
+
+    render(ProjectOnboardingView, { projectId: 'pm-mcp-clients' });
+
+    const opener = await screen.findByTestId('project-chat-open');
+    await fireEvent.click(opener);
+
+    const field = screen.getByRole('textbox', { name: 'Your question' });
+    expect(field).not.toHaveAttribute('placeholder');
+
+    await fireEvent.input(field, { target: { value: 'What is this step?' } });
+    await fireEvent.click(screen.getByTestId('project-chat-send'));
+
+    await waitFor(() =>
+      expect(stepSpy).toHaveBeenCalledWith('pm-mcp-clients', 'chat', {
+        text: 'What is this step?',
+      }),
+    );
+  });
+
   it('shows the step a pre-enrolment run waits at, from the explorer report', async () => {
     vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(BEING_ADDED);
 
