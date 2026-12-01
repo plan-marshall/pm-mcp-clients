@@ -162,6 +162,8 @@
     sending: false,
     proposalBusy: false,
     error: null,
+    olderError: null,
+    failure: null,
     draft: '',
     endedBy: null,
     streamState: 'connected',
