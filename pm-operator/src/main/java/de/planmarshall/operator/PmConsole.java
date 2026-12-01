@@ -71,6 +71,9 @@ public final class PmConsole {
     /** The notice kind of a question, named once for the switch labels and the badge-text scan. */
     private static final String KIND_QUESTION = "question";
 
+    /** The columns a help line keeps clear, so a terminal of 80 columns never cuts a word. */
+    private static final int HELP_WIDTH = 78;
+
     /** The kinds that only report or withdraw something: nothing is put in front of the operator. */
     private static final Set<String> UNNOTIFIED_KINDS = Set.of("report", "answered_elsewhere", "paired",
                         "fresh_code");
@@ -216,7 +219,7 @@ public final class PmConsole {
         var locale = locale();
         while (running.get()) {
             var line = readCommand(reader, out, locale);
-            if (line == null || "exit".equalsIgnoreCase(line) || "quit".equalsIgnoreCase(line)) {
+            if (line == null || "exit".equalsIgnoreCase(line)) {
                 break;
             }
             if (line.isEmpty()) {
@@ -634,12 +637,55 @@ public final class PmConsole {
     private void printHelp(PrintWriter out, String[] parts) {
         var locale = locale();
         if (parts.length >= 2) {
-            out.println(MessageCatalogue.format(locale, "operator.console.help.for", Map.of("verb", parts[1])));
+            printVerbUsage(out, parts[1]);
             return;
         }
         out.println(MessageCatalogue.format(locale, "operator.console.help.title", Map.of()));
         out.println(MessageCatalogue.format(locale, "operator.console.help.body", Map.of()));
-        out.println(OperatorVerbs.helpMore(locale));
+        printWrapped(out, OperatorVerbs.helpMore(locale));
+        out.println(MessageCatalogue.format(locale, "operator.help.designer", Map.of()));
+    }
+
+    /**
+     * Prints one verb's own usage, the text {@code pm-operator <verb> --help} prints: the registered
+     * subcommand with the operator's texts, never a sentence about a {@code --help} the verb has no
+     * option for ({@code doc/design/terminal-client/01-commands.adoc:141}). A word the program does
+     * not register is answered with the console's own refusal.
+     *
+     * @param out  the console's writer
+     * @param verb the word the operator typed after {@code help}
+     */
+    private void printVerbUsage(PrintWriter out, String verb) {
+        var locale = locale();
+        if (!OperatorVerbs.registered().contains(verb)) {
+            out.println(MessageCatalogue.format(locale, "operator.console.not_a_command", Map.of("input", verb)));
+            return;
+        }
+        PmOperator.rootCommandLine(context, out, out).getSubcommands().get(verb).usage(out);
+    }
+
+    /**
+     * Prints a line of text wrapped at its words, so that a terminal narrower than the line never
+     * cuts a word at the edge ({@code doc/design/terminal-client/04-console.adoc#prompt}).
+     *
+     * @param out  the console's writer
+     * @param text the line to print
+     */
+    private static void printWrapped(PrintWriter out, String text) {
+        var line = new StringBuilder();
+        for (var word : text.split(" ")) {
+            if (!line.isEmpty() && line.length() + 1 + word.length() > HELP_WIDTH) {
+                out.println(line);
+                line.setLength(0);
+            }
+            if (!line.isEmpty()) {
+                line.append(' ');
+            }
+            line.append(word);
+        }
+        if (!line.isEmpty()) {
+            out.println(line);
+        }
     }
 
     /**

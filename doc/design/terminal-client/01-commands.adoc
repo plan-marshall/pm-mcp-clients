@@ -63,7 +63,7 @@ pm-operator plan resolve <plan_id> ...                    [op]  resolve what hol
 pm-operator plan settings <plan_id> ...                   [op]  read or change a plan's own settings (UC-CTL-5)
 pm-operator plan report <plan_id> [--tokens [--components]]
                                                                  an ended plan's completion report (24-reports)
-pm-operator epic next <epic_id> [--raise-scope]
+pm-operator epic next <epic_id> [--raise-scope|--no-raise]
 pm-operator epic auto <epic_id> on|off | --common-files <n>
 pm-operator epic decompose <epic_id> [--instruction <text>]
 pm-operator epic archive|findings|watches|chat <epic_id>
