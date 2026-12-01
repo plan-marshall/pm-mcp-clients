@@ -1324,7 +1324,7 @@ describe('PlanView component', () => {
     expect(select.tagName).toBe('BUTTON');
     expect(select).toHaveAccessibleName(/execute/);
     expect(select.querySelector('button')).toBeNull();
-    expect(toggle).toHaveAccessibleName('Toggle node');
+    expect(toggle).toHaveAccessibleName('Toggle execute');
 
     await fireEvent.click(select);
 
@@ -1592,7 +1592,7 @@ describe('PlanView component', () => {
 
       await fireEvent.click(screen.getByTestId('jump-btn'));
 
-      expect(await screen.findByTestId('task-TASK-003')).toHaveAttribute('aria-current', 'true');
+      expect(await screen.findByTestId('task-TASK-003')).toHaveAttribute('aria-current', 'page');
       await waitFor(() =>
         expect(scrolled).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' }),
       );

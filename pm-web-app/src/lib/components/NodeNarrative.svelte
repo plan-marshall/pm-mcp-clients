@@ -13,7 +13,7 @@
   import Icon from './Icon.svelte';
   import Link from './Link.svelte';
   import WorkflowIcon from './WorkflowIcon.svelte';
-  import { formatAddress } from '../routes';
+  import { formatAddress, pathForRoute } from '../routes';
   import { switchTab } from '../navigation/history';
   import { addressOfState, runtimeStore, selectObjectTab } from '../stores/runtime';
 
@@ -70,6 +70,29 @@
 
   let childTasks = $derived(collectLeafTasks(node));
   let subNodes = $derived((node.sub_nodes ?? []).filter((child) => child.state !== 'not_in_plan'));
+
+  /**
+   * @param taskId the task a row stands for
+   * @returns the task's own address, which the row carries as its link
+   */
+  function taskAddress(taskId: string): string {
+    return pathForRoute('task', { planId: plan.plan_id, taskId }) ?? '#';
+  }
+
+  /**
+   * Opens a child task from its row, taking over only the plain left click the app itself serves:
+   * a modified click keeps the browser's own opening of the address, as `UpLink` does.
+   *
+   * @param event the click on the row's link
+   * @param taskId the task the row opens
+   */
+  function activateChildTask(event: MouseEvent, taskId: string): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    onSelectTask(taskId);
+  }
 </script>
 
 <div class="node-narrative" data-testid="node-narrative" data-plan-id={plan.plan_id}>
@@ -134,10 +157,11 @@
       <h4 class="node-narrative__section-title">{$t('plan.node.child_tasks')}</h4>
       <div class="node-narrative__tasks">
         {#each childTasks as task (task.task_id)}
-          <button
-            type="button"
+          <a
             class="child-task"
-            onclick={() => onSelectTask(task.task_id)}
+            href={taskAddress(task.task_id)}
+            onclick={(event) => activateChildTask(event, task.task_id)}
+            aria-current={$runtimeStore.selectedTaskId === task.task_id ? 'page' : undefined}
             data-testid="node-child-task-{task.task_id}"
           >
             <span class="child-task__glyph" aria-hidden="true"
@@ -173,7 +197,7 @@
             >
               {task.activity_link ? $t('plan.node.has_activity') : $t('plan.node.no_activity_link')}
             </span>
-          </button>
+          </a>
         {/each}
       </div>
     </section>
@@ -319,6 +343,7 @@
     font-size: var(--text-xs);
     font-family: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
     transition: background-color 0.15s ease;
   }

@@ -68,7 +68,13 @@
   } from '../utils/processNode';
   import { displayPruneReason, displayState, displayError, formatChangeSize } from '../display';
   import { buildChain, upOf } from '../navigation/chain';
-  import { formatAddress, PLAN_TABS, type Address, type PlanTab } from '../routes';
+  import {
+    formatAddress,
+    pathForRoute,
+    PLAN_TABS,
+    type Address,
+    type PlanTab,
+  } from '../routes';
   import { writeAddress } from '../navigation/history';
   import CompletionReportView from './CompletionReportView.svelte';
   import DecisionView from './DecisionView.svelte';
@@ -1508,6 +1514,31 @@
   }
 
   /**
+   * @param taskId the task a row stands for
+   * @returns the task's own address, which the row carries as its link
+   */
+  function taskAddress(taskId: string): string {
+    // The row is drawn inside a loaded plan, so both ids are present; the fallback never renders.
+    return pathForRoute('task', { planId, taskId }) ?? '#';
+  }
+
+  /**
+   * Opens a task from its row, taking over only the plain left click the app itself serves: a
+   * modified click keeps the browser's own opening of the address, as `UpLink` does
+   * (`plan-view-interaction.adoc#addresses`).
+   *
+   * @param event the click on the row's link
+   * @param taskId the task the row opens
+   */
+  function activateTask(event: MouseEvent, taskId: string): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    selectTask(taskId);
+  }
+
+  /**
    * Inspects a part of the tree and writes it into the address as `node=`; from the task level the
    * selection also closes the task, so the plan is the object column again with that part selected
    * (`plan-view-interaction.adoc#addresses`).
@@ -1602,8 +1633,8 @@
               class="toggle-btn"
               onclick={() => toggleNode(node.node_id)}
               aria-label={level === 'root'
-                ? $t('plan.view.toggle_node')
-                : $t('plan.view.toggle_sub_node')}
+                ? $t('plan.view.toggle_node', { name: getNodeDisplayName(node, $t) })
+                : $t('plan.view.toggle_sub_node', { name: getNodeDisplayName(node, $t) })}
               data-advisory={level === 'root'
                 ? $t('plan.view.toggle_node.title')
                 : $t('plan.view.toggle_sub_node.title')}
@@ -1662,10 +1693,11 @@
             {#if node.leaf_tasks && node.leaf_tasks.length > 0}
               <div class="tasks-list">
                 {#each node.leaf_tasks as task (task.task_id)}
-                  <button
+                  <a
                     class="task-row {taskLevelTaskId === task.task_id ? 'task-row--selected' : ''}"
-                    onclick={() => selectTask(task.task_id)}
-                    aria-current={taskLevelTaskId === task.task_id ? 'true' : undefined}
+                    href={taskAddress(task.task_id)}
+                    onclick={(event) => activateTask(event, task.task_id)}
+                    aria-current={taskLevelTaskId === task.task_id ? 'page' : undefined}
                     data-testid="task-{task.task_id}"
                     data-advisory={$t('plan.view.select_task.title')}
                   >
@@ -1688,7 +1720,7 @@
                         })}
                       </span>
                     {/if}
-                  </button>
+                  </a>
                 {/each}
               </div>
             {/if}
@@ -2603,7 +2635,6 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background-color: var(--color-bg-surface);
-    overflow: hidden;
   }
 
   .node-item--running {
@@ -2615,8 +2646,11 @@
   }
 
   .node-row {
+    /* The toggle's width, which the leaf spacer takes so the state icons line up. */
+    --toggle-size: 24px;
     display: flex;
     align-items: center;
+    min-block-size: var(--control-height);
     padding: var(--space-2) var(--space-3);
     gap: var(--space-2);
     border-radius: var(--radius-sm);
@@ -2639,13 +2673,16 @@
   }
 
   .node-select:hover {
-    background-color: var(--color-bg-subtle-hover);
+    background-color: var(--color-bg-subtle);
   }
 
   .toggle-btn {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
+    min-inline-size: var(--toggle-size);
+    min-block-size: var(--control-height);
     background: none;
     border: none;
     cursor: pointer;
@@ -2665,10 +2702,10 @@
     color: var(--color-text-muted);
   }
 
-  /* A leaf has no toggle; the spacer keeps its state icon in line with its siblings'. */
+  /* A leaf has no toggle; the spacer takes its width, so the state icons line up. */
   .toggle-spacer {
     display: inline-block;
-    width: 0.8rem;
+    inline-size: var(--toggle-size);
   }
 
   /* A step the process did not take stays readable, muted, with its state word kept. */
@@ -2738,6 +2775,8 @@
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     background-color: var(--color-bg-subtle);
+    color: inherit;
+    text-decoration: none;
     cursor: pointer;
     text-align: left;
     font-size: var(--text-xs);
@@ -2762,6 +2801,7 @@
 
   .task-id {
     font-family: monospace;
+    white-space: nowrap;
   }
 
   .task-role {
