@@ -33,9 +33,10 @@ export function getNodeKindIcon(node: ProcessNode): WorkflowIconId {
  * The name a row shows for a node: its title without a leading kind word.
  *
  * The kind is drawn as an icon beside the name, so "phase execute" reads "execute". The word is
- * stripped whether the title carries the raw kind token or its localized word, in any case, as
- * long as more text follows it; a title that is the kind word alone keeps it, so a name is never
- * empty.
+ * stripped whether the title carries the raw kind token or its localized word, in any case, and
+ * only where what follows it is the node's own id: a title that says more than the id is the node's
+ * own name and keeps its words, so "Phase overview of tasks" stays whole. A title that is the kind
+ * word alone keeps it, so a name is never empty.
  *
  * @param node the process node
  * @param t the catalogue look-up
@@ -52,6 +53,7 @@ export function getNodeDisplayName(node: ProcessNode, t: Translate): string {
   const kindWords = [node.kind ?? '', localizedKindWord]
     .map((candidate) => candidate.trim().toLowerCase())
     .filter((candidate) => candidate.length > 0);
+  const ownId = (node.node_id ?? '').trim().toLowerCase();
   for (const kindWord of kindWords) {
     // `sub_workflow`, `Sub workflow` and `sub-workflow` name the same kind: the parts of the word
     // may be joined by a space, an underscore or a hyphen.
@@ -64,7 +66,8 @@ export function getNodeDisplayName(node: ProcessNode, t: Translate): string {
       continue;
     }
     const rest = title.slice(match[0].length);
-    if (rest.length > 0) {
+    // Only the node's own id may follow the kind word: a title that says more is its own name.
+    if (rest.length > 0 && rest.trim().toLowerCase() === ownId) {
       return rest;
     }
   }

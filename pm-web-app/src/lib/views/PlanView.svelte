@@ -1345,8 +1345,17 @@
       // head is the place the jump brings into view.
       (taskLevelTaskId !== null ? document.querySelector('[data-testid="task-column"]') : null);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // A person who asked for reduced motion gets the jump without the slide: CSS cannot reach
+      // `scrollIntoView`, so the behaviour is read from the same media query (`TriagePage` does).
+      el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
     }
+  }
+
+  /**
+   * @returns whether the person asked for reduced motion
+   */
+  function reducedMotion(): boolean {
+    return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   }
 
   function formatCoverage(tokens: ProcessTokens): string {

@@ -213,14 +213,19 @@
               type="button"
               class="child-node"
               onclick={() => onSelectNode(subNode.node_id)}
-              aria-label={`${getNodeDisplayName(subNode, $t)} — ${$t('plan.node.select')}`}
               data-testid="node-child-node-{subNode.node_id}"
             >
               <span class="child-node__glyph" aria-hidden="true"
                 ><Icon name={getNodeStateIcon(subNode.state)} size={16} /></span
               >
               <span class="child-node__title">{getNodeDisplayName(subNode, $t)}</span>
-              <span class="child-node__kind">{displayState('node_kind', subNode.kind, $t)}</span>
+              <span class="child-node__kind" data-testid="child-node-kind-{subNode.node_id}"
+                ><WorkflowIcon
+                  id={getNodeKindIcon(subNode)}
+                  size={16}
+                  label={displayState('node_kind', subNode.kind, $t)}
+                /></span
+              >
               <span class="child-node__state">{getNodeStateText(subNode, $t)}</span>
             </button>
           </li>
@@ -371,6 +376,8 @@
   .child-task__duration,
   .child-task__tokens,
   .child-node__kind {
+    display: inline-flex;
+    align-items: center;
     color: var(--color-text-muted);
   }
 
