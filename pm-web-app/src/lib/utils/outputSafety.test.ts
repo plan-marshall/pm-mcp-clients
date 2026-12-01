@@ -49,4 +49,15 @@ describe('outputSafety', () => {
     // terminated one is removed whole.
     expect(stripControlSequences('a\u009Dx\u009Dy\u0007b')).toBe('axb');
   });
+
+  it('keeps a BEL inside a DCS payload, which only its string terminator ends', () => {
+    expect(stripControlSequences('a\u001BPq\u0007zz\u001B\\b')).toBe('ab');
+    expect(stripControlSequences('a\u0090q\u0007zz\u009Cb')).toBe('ab');
+  });
+
+  it('never lets one removal create a match for the next', () => {
+    // The DCS was unterminated when the OSC began, so its introducer is taken and its text stays,
+    // even though removing the OSC would otherwise leave a joinable `ESC P … ESC \`.
+    expect(stripControlSequences('a\u001BPx\u001B]y\u0007z\u001B\\b')).toBe('axzb');
+  });
 });
