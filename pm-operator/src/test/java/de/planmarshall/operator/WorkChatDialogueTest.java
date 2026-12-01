@@ -2473,6 +2473,48 @@ class WorkChatDialogueTest {
 
         @Test
         @Timeout(30)
+        @DisplayName("a page that cannot be read says so and the chat goes on")
+        void unreadableOlderPageKeepsTheChat() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.contains("?before=")) {
+                    response.send(500, null, "");
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chatWithBefore(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("older\n");
+                assertTrue(term.awaitOutput("earlier turns could not be read", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                assertFalse(runner.isAlive(), "the chat goes on after the page could not be read");
+            }
+        }
+
+        private String chatWithBefore(String chatId) {
+            return "{\"id\":\"" + chatId + "\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + SUBJECT
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"before\":\"T-0\",\"context\":{\"knows\":[],"
+                                + "\"as_of\":\"2026-10-16T10:00:00Z\"},\"turns\":[]}";
+        }
+
+        @Test
+        @Timeout(30)
         @DisplayName("a chat that ends at an idle prompt says so at once")
         void endedAtIdlePromptIsShownAtOnce() throws Exception {
             var chatId = "C-" + Generators.integers(2, 9).next();
