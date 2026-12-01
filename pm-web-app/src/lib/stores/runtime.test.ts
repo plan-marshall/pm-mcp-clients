@@ -10,6 +10,7 @@ import {
   type ReportItem,
   type ReportsPage,
   type StatusResponse,
+  type EventStreamState,
 } from '../api/client';
 import { actFailureReason, ClientError } from '../api/errors';
 import {
@@ -2256,9 +2257,9 @@ describe('the task level', () => {
  * again never opens a second stream.
  */
 describe('the shared stream and the counts', () => {
-  let onState: ((state: string) => void) | undefined;
+  let onState: ((state: EventStreamState) => void) | undefined;
   let onEvent: ((event: string, data: unknown) => void) | undefined;
-  let unsubscribe: ReturnType<typeof vi.fn>;
+  let unsubscribe: () => void;
 
   const ONE_ITEM = {
     page: 1,
@@ -2274,7 +2275,7 @@ describe('the shared stream and the counts', () => {
     vi.spyOn(apiClient, 'getReports').mockResolvedValue(EMPTY_REPORTS);
     vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
     vi.spyOn(apiClient, 'getNeedsOperator').mockResolvedValue(ONE_ITEM as never);
-    unsubscribe = vi.fn();
+    unsubscribe = vi.fn(() => {});
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
       onEvent = handler;
       return unsubscribe;
@@ -2316,7 +2317,6 @@ describe('the shared stream and the counts', () => {
     // Act: the dropped stream is back
     onState?.('reconnecting');
     onState?.('connected');
-
     // Assert: what it missed is read, not announced
     await vi.waitFor(() => expect(reports).toHaveBeenCalled());
     expect(decisions).toHaveBeenCalled();
