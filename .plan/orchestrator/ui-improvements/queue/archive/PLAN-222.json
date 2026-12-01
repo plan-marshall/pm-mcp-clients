@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-222",
+  "slug": "e2e-fresh-mock-and-deps",
+  "workstream": "WS-02",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-222-e2e-fresh-mock-and-deps",
+  "pr": "660",
+  "landing": "landings/PLAN-222.md",
+  "seq": 221
+}
