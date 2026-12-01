@@ -39,8 +39,10 @@
 
   onMount(async () => {
     // Pull the state the runtime reports; a machine that is not paired keeps the local one.
+    const seq = ++readSeq;
     const state = await loadOnboardingState();
-    loadFailed = state === null && $runtimeStore.isPaired;
+    // A Back or Retry that answered first owns the screen: this older mount read must not hide it.
+    if (seq === readSeq) loadFailed = state === null && $runtimeStore.isPaired;
     // A `Change` on the machine settings names the aspect's step; a reload repeats it from the
     // address bar, so both open the onboarding at the same aspect.
     const requested = requestedOnboardingStep(STEP_KEYS.length);
