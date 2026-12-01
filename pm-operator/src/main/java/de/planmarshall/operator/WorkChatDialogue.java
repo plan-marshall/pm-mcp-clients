@@ -94,6 +94,7 @@ final class WorkChatDialogue {
     private static final class ChatLoopState {
 
         private final boolean endedChat;
+        private final String chatId;
         private final Set<String> printedTurnIds = new HashSet<>();
         private final Set<String> partialTurnIds = new HashSet<>();
         private final Set<String> readBackTurnIds = new HashSet<>();
@@ -124,7 +125,8 @@ final class WorkChatDialogue {
             private boolean folded;
         }
 
-        private ChatLoopState(boolean endedChat) {
+        private ChatLoopState(String chatId, boolean endedChat) {
+            this.chatId = chatId;
             this.endedChat = endedChat;
         }
 
@@ -168,7 +170,7 @@ final class WorkChatDialogue {
     private @Nullable String subjectRole;
     private @Nullable String lastKnowsItems;
     private @Nullable ChatLoopState activeLoop;
-    private final Map<String, List<NarrativeLine>> earlyNotices = new LinkedHashMap<>();
+    private final Map<String, ChatStreamFollower.NoticeTurn> earlyNotices = new LinkedHashMap<>();
     private boolean statusAbove;
 
     private WorkChatDialogue(OperatorContext context, PrintWriter out, String kind, String subjectId,
@@ -268,7 +270,7 @@ final class WorkChatDialogue {
         var dialogue = new WorkChatDialogue(context, out, chat.subject().kind().wireValue(), chat.subject().id(),
                             false, true);
         boolean endedChat = chat.scope() == ChatScopeKind.ARCHIVE;
-        dialogue.showTranscript(chat, new ChatLoopState(endedChat));
+        dialogue.showTranscript(chat, new ChatLoopState(chat.id(), endedChat));
         var proposal = chat.proposal();
         if (proposal != null && chat.hasProposal()) {
             out.println(MessageCatalogue.format(dialogue.prompt.locale(), endedChat
@@ -302,12 +304,14 @@ final class WorkChatDialogue {
                                  cursorControl() ? this::onNotice : lines -> {
                                  }, cursorControl())) {
             var chat = client.openChat(kind, subjectId);
-            var loop = new ChatLoopState(ended || chat.scope() == ChatScopeKind.ARCHIVE);
+            var loop = new ChatLoopState(chat.id(), ended || chat.scope() == ChatScopeKind.ARCHIVE);
             synchronized (this) {
                 activeLoop = loop;
                 if (!earlyNotices.isEmpty()) {
-                    for (var entry : earlyNotices.entrySet()) {
-                        var notice = new ChatStreamFollower.NoticeTurn(entry.getKey(), entry.getValue());
+                    for (var notice : earlyNotices.values()) {
+                        if (!loop.chatId.equals(notice.chatId())) {
+                            continue;
+                        }
                         if (cursorControl()) {
                             showNoticeNow(notice, loop);
                         } else {
@@ -634,7 +638,8 @@ final class WorkChatDialogue {
         var pending = follower.drainNotices();
         for (var notice : pending.notices()) {
             if (chat.id().equals(notice.chatId())) {
-                showNotice(new ChatStreamFollower.NoticeTurn(notice.turnId(), notice.lines()), loop);
+                showNotice(new ChatStreamFollower.NoticeTurn(notice.chatId(), notice.turnId(),
+                                    notice.lines()), loop);
             }
         }
         var endedEvent = pending.ended();
@@ -676,7 +681,10 @@ final class WorkChatDialogue {
         synchronized (this) {
             var loop = activeLoop;
             if (loop == null) {
-                earlyNotices.put(notice.turnId(), notice.lines());
+                earlyNotices.put(notice.turnId(), notice);
+                return;
+            }
+            if (!loop.chatId.equals(notice.chatId())) {
                 return;
             }
             showNoticeNow(notice, loop);

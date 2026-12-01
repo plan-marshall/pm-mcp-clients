@@ -96,10 +96,11 @@ final class ChatStreamFollower implements AutoCloseable {
      * One notice turn as the stream carried it: the runtime re-emits the same turn id with every
      * line so far, so the turn id is what tells a re-emission from a new notice.
      *
+     * @param chatId the chat the notice belongs to, which the open chat must match
      * @param turnId the notice turn's id
      * @param lines  the notice's lines, as many as the runtime has written for it so far
      */
-    record NoticeTurn(String turnId, List<NarrativeLine> lines) {
+    record NoticeTurn(String chatId, String turnId, List<NarrativeLine> lines) {
     }
 
     /**
@@ -584,7 +585,8 @@ final class ChatStreamFollower implements AutoCloseable {
         if (immediateNotices && EVENT_COMPLETED.equals(name) && !following) {
             var completed = completedNotice(parsed);
             if (completed != null) {
-                noticePrinter.accept(new NoticeTurn(completed.turnId(), completed.lines()));
+                noticePrinter.accept(new NoticeTurn(completed.chatId(), completed.turnId(),
+                                    completed.lines()));
                 return;
             }
         }
