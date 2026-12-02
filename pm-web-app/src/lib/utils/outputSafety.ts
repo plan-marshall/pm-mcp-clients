@@ -76,13 +76,13 @@ function csiLengthAt(input: string, index: number): number {
     return 0;
   }
   let cursor = index + 2;
-  while (cursor < input.length && isInRange(input.charCodeAt(cursor), 0x30, 0x3f)) {
+  while (cursor < input.length && isInRange(codeAt(input, cursor), 0x30, 0x3f)) {
     cursor += 1;
   }
-  while (cursor < input.length && isInRange(input.charCodeAt(cursor), 0x20, 0x2f)) {
+  while (cursor < input.length && isInRange(codeAt(input, cursor), 0x20, 0x2f)) {
     cursor += 1;
   }
-  return isInRange(input.charCodeAt(cursor), 0x40, 0x7e) ? cursor + 1 - index : 0;
+  return isInRange(codeAt(input, cursor), 0x40, 0x7e) ? cursor + 1 - index : 0;
 }
 
 /**
@@ -94,13 +94,48 @@ function escapesTwoByteAt(input: string, index: number): number {
   if (input[index] !== '\x1B') {
     return 0;
   }
-  const next = input.charCodeAt(index + 1);
+  const next = codeAt(input, index + 1);
   // The ESC-introduced two-byte sequences of the classic set: ESC with a byte in @-Z or \-_.
   return isInRange(next, 0x40, 0x5a) || isInRange(next, 0x5c, 0x5f) ? 2 : 0;
 }
 
 /**
- * @param value a UTF-16 code unit
+ * The length of the sequence that starts at `index`: a control string, a two-byte escape, a CSI, or
+ * the lone ESC of a sequence that never completes.
+ *
+ * @param input the text
+ * @param index a position
+ * @returns the number of characters to take, or `0` when no sequence starts there
+ */
+function sequenceLengthAt(input: string, index: number): number {
+  const introducer = introducerLengthAt(input, index);
+  if (introducer > 0) {
+    // A terminated string is taken whole; one with no terminator loses only its introducer, so its
+    // payload stays as text.
+    return controlStringLength(input, index) || introducer;
+  }
+  if (input[index] !== '\x1B') {
+    return 0;
+  }
+  const csi = csiLengthAt(input, index);
+  if (csi > 0) {
+    return csi;
+  }
+  const twoByte = escapesTwoByteAt(input, index);
+  return twoByte > 0 ? twoByte : 1;
+}
+
+/**
+ * @param input the text
+ * @param index a position
+ * @returns the code point there, or -1 at the end of the text
+ */
+function codeAt(input: string, index: number): number {
+  return input.codePointAt(index) ?? -1;
+}
+
+/**
+ * @param value a code point
  * @param low the lowest accepted value
  * @param high the highest accepted value
  * @returns whether the value lies in the range, its end included
@@ -112,29 +147,17 @@ function isInRange(value: number, low: number, high: number): boolean {
 /* eslint-disable no-control-regex */
 export function stripControlSequences(input?: string | null): string {
   if (!input) return '';
-  // Every sequence — a control string, a two-byte escape or a CSI — is weighed against the ORIGINAL
-  // text in one pass, so a removal never joins two halves into a sequence that was never there.
+  // Every sequence is weighed against the ORIGINAL text in one pass, so a removal never joins two
+  // halves into a sequence that was never there.
   let text = '';
   let index = 0;
   while (index < input.length) {
-    const introducerLength = introducerLengthAt(input, index);
-    if (introducerLength > 0) {
-      const length = controlStringLength(input, index);
-      // A terminated string is removed whole; one with no terminator loses only its introducer, so
-      // its payload stays as text.
-      index += length > 0 ? length : introducerLength;
+    const length = sequenceLengthAt(input, index);
+    if (length > 0) {
+      index += length;
       continue;
     }
-    const char = input.charAt(index);
-    if (char === '\x1B') {
-      const csi = csiLengthAt(input, index);
-      const twoByte = escapesTwoByteAt(input, index);
-      // A sequence decided here is removed; an ESC that starts nothing complete loses itself alone,
-      // and its follower stays as text.
-      index += csi > 0 ? csi : twoByte > 0 ? twoByte : 1;
-      continue;
-    }
-    text += char;
+    text += input.charAt(index);
     index += 1;
   }
   return text.replace(
