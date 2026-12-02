@@ -2473,6 +2473,42 @@ class WorkChatDialogueTest {
 
         @Test
         @Timeout(30)
+        @DisplayName("o with a word that names no status line is the operator's message")
+        void oWithAWordThatNamesNoTargetIsAMessage() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var posted = new CopyOnWriteArrayList<String>();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/chat/turns")) {
+                    posted.add(request.bodyText());
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("o ok\n\n");
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                assertTrue(posted.stream().anyMatch(body -> body.contains("o ok")), posted.toString());
+            }
+        }
+
+        @Test
+        @Timeout(30)
         @DisplayName("a page that cannot be read says so and the chat goes on")
         void unreadableOlderPageKeepsTheChat() throws Exception {
             var chatId = "C-" + Generators.integers(2, 9).next();
