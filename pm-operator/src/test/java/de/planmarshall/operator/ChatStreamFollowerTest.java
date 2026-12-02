@@ -11,9 +11,9 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -28,8 +28,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 
+import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.actions.WorkActionsClient;
@@ -85,6 +87,90 @@ class ChatStreamFollowerTest {
     }
 
     @Test
+    @DisplayName("an end the listener does not show stays in the queue")
+    void endTheListenerRefusesStaysQueued() throws Exception {
+        var chatId = "C-" + Generators.integers(2, 9).next();
+        var refused = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if (request.target().endsWith("/events")) {
+                try (var stream = response.events(200)) {
+                    stream.send("chat.ended",
+                                        eventData("chat.ended", Map.of("chat_id", chatId, "ended_by", "operator")));
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (var follower = open(true, new ChatStreamFollower.Listener() {
+
+                 @Override
+                 public void notice(ChatStreamFollower.NoticeTurn notice) {
+                     // this test only carries the end
+                 }
+
+                 @Override
+                 public boolean ended(ChatEndedEvent ended) {
+                     refused.incrementAndGet();
+                     return false;
+                 }
+             })) {
+            awaitStreamEnd(follower);
+            var pending = follower.drainNotices();
+            assertEquals(1, pending.ends().size(), pending.toString());
+            assertEquals(1, refused.get());
+        }
+    }
+
+    @Test
+    @DisplayName("both drains keep the first end the stream carried")
+    void bothDrainsKeepTheFirstEnd() throws Exception {
+        var chatId = "C-" + Generators.integers(2, 9).next();
+        fixture.start((request, response) -> {
+            if (request.target().endsWith("/events")) {
+                try (var stream = response.events(200)) {
+                    stream.send("chat.ended",
+                                        eventData("chat.ended", Map.of("chat_id", chatId, "ended_by", "operator")));
+                    stream.send("chat.ended", eventData("chat.ended",
+                                        Map.of("chat_id", chatId, "ended_by", "subject_ended")));
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (var follower = open()) {
+            awaitStreamEnd(follower);
+            follower.drainQueuedEvents();
+            var taken = follower.takePendingEnded(chatId);
+            assertNotNull(taken);
+            assertEquals(ChatEndedEvent.EndedBy.OPERATOR, taken.endedBy());
+        }
+    }
+
+    @Test
+    @DisplayName("draining the notices keeps the first end the stream carried")
+    void drainNoticesKeepsTheFirstEnd() throws Exception {
+        var chatId = "C-" + Generators.integers(2, 9).next();
+        fixture.start((request, response) -> {
+            if (request.target().endsWith("/events")) {
+                try (var stream = response.events(200)) {
+                    stream.send("chat.ended",
+                                        eventData("chat.ended", Map.of("chat_id", chatId, "ended_by", "operator")));
+                    stream.send("chat.ended", eventData("chat.ended",
+                                        Map.of("chat_id", chatId, "ended_by", "subject_ended")));
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        try (var follower = open()) {
+            awaitStreamEnd(follower);
+            var pending = follower.drainNotices();
+            assertEquals(1, pending.ends().size(), pending.toString());
+            assertEquals(ChatEndedEvent.EndedBy.OPERATOR, pending.ends().getFirst().endedBy());
+        }
+    }
+
+    @Test
     @DisplayName("a notice and an end queued before the next prompt are taken from the queue")
     void queuedEventsWaitForTheNextPrompt() throws Exception {
         fixture.start((request, response) -> {
@@ -103,8 +189,8 @@ class ChatStreamFollowerTest {
             follower.drainQueuedEvents();
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
-            assertNotNull(pending.ended());
-            assertEquals("C-1", pending.ended().chatId());
+            assertEquals(1, pending.ends().size(), pending.toString());
+            assertEquals("C-1", pending.ends().getFirst().chatId());
         }
     }
 
@@ -126,7 +212,7 @@ class ChatStreamFollowerTest {
             awaitStreamEnd(follower);
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
-            assertNotNull(pending.ended());
+            assertEquals(1, pending.ends().size(), pending.toString());
         }
     }
 
@@ -149,7 +235,7 @@ class ChatStreamFollowerTest {
             awaitStreamEnd(follower);
             var pending = follower.drainNotices();
             assertTrue(pending.notices().isEmpty(), pending.toString());
-            assertNull(pending.ended());
+            assertTrue(pending.ends().isEmpty(), pending.toString());
         }
     }
 
@@ -177,14 +263,33 @@ class ChatStreamFollowerTest {
             assertTrue(outcome.completedViaStream());
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
-            assertNull(pending.ended());
+            assertTrue(pending.ends().isEmpty(), pending.toString());
         }
     }
 
     private ChatStreamFollower open() {
+        return open(false, noopListener());
+    }
+
+    private ChatStreamFollower open(boolean immediateNotices, ChatStreamFollower.Listener listener) {
         return ChatStreamFollower.open(client, "plan", SUBJECT, "en_US.UTF-8", ignored -> {
-        }, ignored -> {
-        }, false);
+        }, listener, immediateNotices);
+    }
+
+    private static ChatStreamFollower.Listener noopListener() {
+        return new ChatStreamFollower.Listener() {
+
+            @Override
+            public void notice(ChatStreamFollower.NoticeTurn notice) {
+                // this follower test reads the queue, not the printed notices
+            }
+
+            @Override
+            public boolean ended(ChatEndedEvent ended) {
+                // this follower test reads the queue, not the printed end
+                return false;
+            }
+        };
     }
 
     private static void awaitStreamEnd(ChatStreamFollower follower) {

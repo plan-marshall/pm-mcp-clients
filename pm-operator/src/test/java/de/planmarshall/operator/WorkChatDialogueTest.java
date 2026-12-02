@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -23,6 +24,7 @@ import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -32,6 +34,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -39,8 +42,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Pattern;
+import org.jline.reader.LineReader;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.chat.ChatSubjectKind;
@@ -88,6 +94,22 @@ class WorkChatDialogueTest {
     private RuntimeFixture fixture;
     private VirtualScreenTerminal virtual;
     private OperatorContext context;
+
+    private static ChatStreamFollower.Listener noopListener() {
+        return new ChatStreamFollower.Listener() {
+
+            @Override
+            public void notice(ChatStreamFollower.NoticeTurn notice) {
+                // a follower opened without a dialogue prints nothing
+            }
+
+            @Override
+            public boolean ended(ChatEndedEvent ended) {
+                // a follower opened without a dialogue prints nothing
+                return false;
+            }
+        };
+    }
 
     @BeforeEach
     void setUp() throws IOException {
@@ -516,7 +538,7 @@ class WorkChatDialogueTest {
                         stream.send("chat.turn.delta",
                                             eventData("chat.turn.delta", subject,
                                                                 Map.of("chat_id", "C-1", "turn_id", "T-2",
-                                                                                    "text", " two \u001b[31mred\u001b[0m\n")));
+                                                                                    "text", " two \u001b[31mred\u001b[0m\u001b]0;pwned-delta\u0007\n")));
                         stream.send("chat.turn.completed",
                                             eventData("chat.turn.completed", subject,
                                                                 Map.of("chat_id", "C-1", "turn_id", "T-2",
@@ -566,6 +588,10 @@ class WorkChatDialogueTest {
                                 () -> assertTrue(combined.contains("reads the outline"), combined),
                                 () -> assertTrue(screen.contains("Part two red"), screen),
                                 () -> assertFalse(screen.contains("\u001b["), screen),
+                                () -> assertFalse(virtual.rawOutput().contains("pwned-delta"),
+                                                    virtual.rawOutput()),
+                                () -> assertFalse(virtual.rawOutput().contains("\u001b[31m"),
+                                                    virtual.rawOutput()),
                                 () -> assertTrue(screen.contains("\""), "untrusted turn must be quoted: " + screen),
                                 () -> assertTrue(combined.contains("Left the chat; it stays with " + subject + "."),
                                                     combined));
@@ -2368,14 +2394,537 @@ class WorkChatDialogueTest {
         @DisplayName("changes prints the lines a folded notice kept")
         void changesPrintsTheFoldedLines() throws Exception {
             var combined = runIdleNotice(4, true, true).combined();
-            assertTrue(combined.indexOf("4 changes to " + SUBJECT) < combined.lastIndexOf("TASK-4 done"), combined);
+            assertAll(
+                                () -> assertTrue(combined.contains("4 changes to " + SUBJECT), combined),
+                                () -> assertTrue(combined.indexOf("4 changes to " + SUBJECT)
+                                                    < combined.lastIndexOf("TASK-4 done"), combined));
         }
 
         @Test
         @DisplayName("without cursor control the notice prints between the lines at the next prompt")
         void noticeWithoutCursorControl() throws Exception {
             var result = runIdleNotice(2, false, false);
-            assertTrue(result.combined().contains("TASK-4 done"), result.combined());
+            assertAll(
+                                () -> assertTrue(result.text().contains("TASK-4 done"), result.combined()),
+                                () -> assertFalse(result.screen().contains("TASK-4 done"),
+                                                    "a dumb terminal prints the notice between the lines: "
+                                                                        + result.combined()));
+        }
+
+        @Test
+        @DisplayName("a re-emitted notice turn prints only the lines it has not printed yet")
+        void reEmittedNoticePrintsOnlyNewLines() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var turnId = "T-" + Generators.integers(2, 9).next();
+            var events = new ArrayBlockingQueue<Integer>(4);
+            var done = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        for (int lines = 1; lines <= 4; lines++) {
+                            if (events.poll(5, TimeUnit.SECONDS) == null) {
+                                return;
+                            }
+                            stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                                noticePayload(chatId, turnId, lines)));
+                        }
+                        assertTrue(done.await(10, TimeUnit.SECONDS), "the stream stays open until the test is done");
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                var marks = new ArrayList<String>();
+                var seen = term.rawOutput().length();
+                for (int lines = 1; lines <= 4; lines++) {
+                    events.put(lines);
+                    var added = switch (lines) {
+                        case 1 -> "TASK-4 done";
+                        case 2 -> "phase execute";
+                        case 3 -> "Q-009 opened";
+                        default -> "4 changes to " + SUBJECT;
+                    };
+                    assertTrue(term.awaitOutput(added, 1, 5000), term.rawOutput());
+                    var raw = term.rawOutput();
+                    marks.add(raw.substring(Math.min(seen, raw.length())));
+                    seen = raw.length();
+                }
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                done.countDown();
+                var all = term.rawOutput() + "\n" + out;
+                assertAll(
+                                    () -> assertEquals(1, countIn(all, "TASK-4 done"), all),
+                                    () -> assertEquals(1, countIn(all, "phase execute"), all),
+                                    () -> assertEquals(1, countIn(all, "Q-009 opened"), all),
+                                    () -> assertEquals(1, countIn(all, "4 changes to " + SUBJECT), all),
+                                    () -> assertFalse(marks.get(1).contains("TASK-4"), marks.get(1)),
+                                    () -> assertFalse(marks.get(2).contains("TASK-4"), marks.get(2)),
+                                    () -> assertFalse(marks.get(2).contains("phase execute"), marks.get(2)));
+            }
+        }
+
+        private static int countIn(String text, String needle) {
+            return text.split(Pattern.quote(needle), -1).length - 1;
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("control sequences of a completion and a notice never reach the output")
+        void controlSequencesNeverReachTheOutput() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var firstPosted = new CountDownLatch(1);
+            var done = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        if (!firstPosted.await(5, TimeUnit.SECONDS)) {
+                            return;
+                        }
+                        stream.send("chat.turn.started", eventData("chat.turn.started", SUBJECT, Map.of(
+                                            "chat_id", chatId, "turn_id", "T-2", "kind", "message",
+                                            "author", "replan", "format", "plain", "untrusted", false,
+                                            "model", "sonnet",
+                                            "context", Map.of("knows", List.of(), "as_of", "2026-10-16T10:00:00Z"))));
+                        var noticeLine = Map.of("key", "chat.line.row_started",
+                                            "args", Map.of("plan", "\u001b]0;pwned-notice\u0007fix-relay"),
+                                            "refs", List.of(), "at", "2026-10-16T10:00:20Z");
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT, Map.of(
+                                            "chat_id", chatId, "turn_id", "T-9", "kind", "notice", "status", "complete",
+                                            "untrusted", false, "text", "", "refs", List.of(),
+                                            "lines", List.of(noticeLine))));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT, Map.of(
+                                            "chat_id", chatId, "turn_id", "T-2", "kind", "message",
+                                            "status", "complete", "untrusted", false,
+                                            "text", "\u001b]0;pwned-complete\u0007visible answer",
+                                            "refs", List.of(), "lines", List.of())));
+                        assertTrue(done.await(10, TimeUnit.SECONDS), "the stream stays open until the test is done");
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    firstPosted.countDown();
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("hi\n\n");
+                assertTrue(term.awaitOutput("visible answer", 1, 5000), term.rawOutput());
+                // The second chat prompt proves the reply ended and the notices were flushed.
+                assertTrue(term.awaitOutput("you", 2, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                done.countDown();
+                var all = term.rawOutput() + "\n" + out;
+                assertAll(
+                                    () -> assertFalse(all.contains("pwned"), all),
+                                    () -> assertTrue(all.contains("visible answer"), all),
+                                    () -> assertTrue(out.toString().contains("fix-relay started"), all));
+            }
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("a new chat takes the new chat's notices and forgets the old status lines")
+        void newChatForgetsTheStatusLines() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var newChatId = "C-" + Generators.integers(10, 99).next();
+            var decisionId = "Q-" + Generators.integers(100, 999).next();
+            var chats = new AtomicInteger();
+            var armed = new CountDownLatch(1);
+            var done = new CountDownLatch(1);
+            var posted = new CopyOnWriteArrayList<String>();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        if (!armed.await(5, TimeUnit.SECONDS)) {
+                            return;
+                        }
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticeMerged(newChatId, "T-9", 216)));
+                        assertTrue(done.await(10, TimeUnit.SECONDS), "the stream stays open until the test is done");
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/end")) {
+                    response.json(200, emptyChat(chatId));
+                } else if (path.endsWith("/chat/turns")) {
+                    posted.add(request.bodyText());
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (path.endsWith("/chat")) {
+                    chats.incrementAndGet();
+                    var ref = "{\"kind\":\"decision\",\"id\":\"" + decisionId + "\"}";
+                    if (chats.get() == 1) {
+                        response.json(200, chatJson(chatId, "plan", "plan", "outline",
+                                            turnJson("T-1", "operator", "hi", "") + ","
+                                                                + turnJson("T-2", "replan", "answer", ref)));
+                    } else {
+                        response.json(200, emptyChat(newChatId));
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            var outcome = new AtomicReference<WorkChatDialogue.Outcome>();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        outcome.set(WorkChatDialogue.runDetailed(fixed, writer, "plan", SUBJECT, false, false));
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("new\n");
+                term.type("y\n");
+                // The second prompt proves the reset ran and the new chat's id is installed.
+                assertTrue(term.awaitOutput("you", 2, 5000), term.rawOutput());
+                armed.countDown();
+                assertTrue(term.awaitOutput("#216 merged", 1, 5000), term.rawOutput());
+                term.type("o " + decisionId + "\n\n");
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                done.countDown();
+                var target = outcome.get() == null ? null : outcome.get().openTarget();
+                assertNull(target);
+                assertTrue(posted.stream().anyMatch(body -> body.contains("o " + decisionId)), posted.toString());
+            }
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("an end of another chat is not shown")
+        void endOfAnotherChatIsNotShown() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var otherChat = "C-" + Generators.integers(10, 99).next();
+            var armed = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(armed.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.ended", eventData("chat.ended", SUBJECT,
+                                            Map.of("chat_id", otherChat, "ended_by", "subject_ended")));
+                        stream.send("chat.ended", eventData("chat.ended", SUBJECT,
+                                            Map.of("chat_id", chatId, "ended_by", "operator")));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                armed.countDown();
+                assertTrue(term.awaitOutput("The earlier chat is kept with", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                var all = term.rawOutput() + "\n" + out;
+                assertFalse(all.contains("has ended; the chat has ended with it"), all);
+            }
+        }
+
+        @Test
+        @DisplayName("a notice turn in the transcript prints its lines, not an empty reply line")
+        void noticeTurnPrintsNoEmptyReplyLine() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var turns = turnJson("T-1", "operator", "hi", "") + "," + noticeTurnJson("T-9");
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/chat")) {
+                    response.json(200, chatJson(chatId, "plan", "plan", "outline", turns));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                assertAll(
+                                    () -> assertTrue(out.toString().contains("TASK-4 done"), out.toString()),
+                                    () -> assertFalse(out.toString().lines()
+                                                        .anyMatch(line -> "replan".equals(line.strip())), out.toString()));
+            }
+        }
+
+        private static String noticeTurnJson(String turnId) {
+            var line = "{\"key\":\"chat.line.task_ended\",\"args\":{\"task_id\":\"TASK-4\",\"outcome\":\"done\"},"
+                                + "\"refs\":[],\"at\":\"2026-10-16T10:00:20Z\"}";
+            return "{\"turn_id\":\"" + turnId + "\",\"kind\":\"notice\",\"author\":\"replan\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,\"text\":\"\","
+                                + "\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:20Z\",\"lines\":[" + line + "]}";
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("o with a word that names no status line is the operator's message")
+        void oWithAWordThatNamesNoTargetIsAMessage() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var posted = new CopyOnWriteArrayList<String>();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/chat/turns")) {
+                    posted.add(request.bodyText());
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("o ok\n\n");
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                assertTrue(posted.stream().anyMatch(body -> body.contains("o ok")), posted.toString());
+            }
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("a page that cannot be read says so and the chat goes on")
+        void unreadableOlderPageKeepsTheChat() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.contains("?before=")) {
+                    response.send(500, null, "");
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, chatWithBefore(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("older\n");
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                assertTrue(out.toString().contains("earlier turns could not be read"), out.toString());
+                assertFalse(runner.isAlive(), "the chat goes on after the page could not be read");
+            }
+        }
+
+        private String chatWithBefore(String chatId) {
+            return "{\"id\":\"" + chatId + "\",\"subject\":{\"kind\":\"plan\",\"id\":\"" + SUBJECT
+                                + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"plan\","
+                                + "\"state\":\"chat.turn\",\"before\":\"T-0\",\"context\":{\"knows\":[],"
+                                + "\"as_of\":\"2026-10-16T10:00:00Z\"},\"turns\":[]}";
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("a chat that ends at an idle prompt says so at once")
+        void endedAtIdlePromptIsShownAtOnce() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var armed = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(armed.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.ended", eventData("chat.ended", SUBJECT,
+                                            Map.of("chat_id", chatId, "ended_by", "operator")));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                armed.countDown();
+                assertTrue(term.awaitOutput("The earlier chat is kept with", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+            }
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("a notice of another chat on the same stream is not printed")
+        void noticeOfAnotherChatIsNotPrinted() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var otherChat = "C-" + Generators.integers(10, 99).next();
+            var armed = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(armed.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticeMerged(otherChat, "T-8", 214)));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticeMerged(chatId, "T-9", 215)));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                armed.countDown();
+                assertTrue(term.awaitOutput("#215 merged", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                var all = term.rawOutput() + "\n" + out;
+                assertFalse(all.contains("#214 merged"), all);
+            }
+        }
+
+        private Map<String, Object> noticeMerged(String chatId, String turnId, int number) {
+            var line = Map.of("key", "chat.line.pr_merged", "args", Map.of("number", number),
+                                "refs", List.of(), "at", "2026-10-16T10:00:20Z");
+            return Map.of("chat_id", chatId, "turn_id", turnId, "kind", "notice", "status", "complete",
+                                "untrusted", false, "text", "", "refs", List.of(), "lines", List.of(line));
+        }
+
+        @Test
+        @Timeout(20)
+        @DisplayName("two threads asking for the reader build one line reader")
+        void readerIsBuiltOnce() throws Exception {
+            var created = new AtomicInteger();
+            var building = new CountDownLatch(1);
+            var release = new CountDownLatch(1);
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                OperatorContext.TerminalProvider provider = () -> {
+                    if (created.incrementAndGet() == 1) {
+                        building.countDown();
+                        try {
+                            assertTrue(release.await(5, TimeUnit.SECONDS));
+                        } catch (InterruptedException _) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
+                    return term.terminal();
+                };
+                var env = new HashMap<>(fixture.environment());
+                env.put("LANG", "en_US.UTF-8");
+                var chatContext = new OperatorContext(env, fixture.base().getParent(), true,
+                                    ClientEnvironment.capture(env),
+                                    new OperatorContext.Seams(provider, null, Clock.systemUTC(),
+                                                        Duration.ofSeconds(5)));
+                var prompt = new StartPrompt(chatContext, new PrintWriter(new StringWriter()), "en_US.UTF-8", false);
+                var first = new AtomicReference<LineReader>();
+                var second = new AtomicReference<LineReader>();
+                var one = Thread.ofPlatform().start(() -> first.set(prompt.reader()));
+                assertTrue(building.await(5, TimeUnit.SECONDS), "the first reader is being built");
+                var two = Thread.ofPlatform().start(() -> second.set(prompt.reader()));
+                release.countDown();
+                one.join(5000);
+                two.join(5000);
+                assertAll(
+                                    () -> assertEquals(1, created.get()),
+                                    () -> assertSame(first.get(), second.get()));
+            }
         }
 
         /**
@@ -2537,24 +3086,35 @@ class WorkChatDialogueTest {
             try (var term = VirtualScreenTerminal.create(160, 40);
                  var follower = ChatStreamFollower.open(client, "plan", SUBJECT, "en_US.UTF-8",
                                      ignoredContext -> {
-                                     }, ignoredLines -> {
-                                     }, false)) {
+                                     }, noopListener(), false)) {
                 var prompt = new StartPrompt(fixedContext(term), new PrintWriter(new StringWriter()),
                                     "en_US.UTF-8", false);
                 var runner = Thread.ofPlatform().start(() -> outcomeRef.set(follower.followReply(
                                     prompt.reader(), "C-1", "T-1", "replan", new HashSet<>())));
                 assertTrue(started.await(5, TimeUnit.SECONDS));
-                for (var held : List.of("alpha", "beta", "gamma")) {
-                    term.type(held + "\n");
-                    pump();
-                }
-                pump();
-                pump();
+                // Each readLine re-draws the writing prompt: the next one appearing proves the
+                // previous line was consumed, so the completion cannot overtake a held line.
+                awaitWritingPrompt(term, 1);
+                term.type("alpha\n");
+                awaitWritingPrompt(term, 2);
+                term.type("beta\n");
+                awaitWritingPrompt(term, 3);
+                term.type("gamma\n");
+                awaitWritingPrompt(term, 4);
                 linesTyped.countDown();
                 runner.join(5000);
                 follower.close();
             }
             assertEquals(List.of("alpha", "beta", "gamma"), outcomeRef.get().heldLines());
+        }
+
+        /**
+         * Waits until the writing prompt has been drawn {@code expected} times: one draw per line the
+         * input loop has read and handed over.
+         */
+        private static void awaitWritingPrompt(VirtualScreenTerminal term, int expected)
+                            throws InterruptedException {
+            assertTrue(term.awaitOutput("the reply goes on", expected, 5000), term.rawOutput());
         }
 
         @ParameterizedTest(name = "phase {0}, scope {1}, kind {2} -> no-proposal printed {3}")
@@ -2608,6 +3168,10 @@ class WorkChatDialogueTest {
         }
 
         private Map<String, Object> noticePayload(int lines) {
+            return noticePayload("C-1", "T-9", lines);
+        }
+
+        private Map<String, Object> noticePayload(String chatId, String turnId, int lines) {
             var narrative = new ArrayList<Map<String, Object>>();
             var keys = List.of("task_ended", "phase_changed", "decision_opened", "pr_merged", "version_changed");
             for (int index = 0; index < lines; index++) {
@@ -2622,16 +3186,24 @@ class WorkChatDialogueTest {
                 narrative.add(Map.of("key", "chat.line." + key, "args", args, "refs", List.of(),
                                     "at", "2026-10-16T10:00:20Z"));
             }
-            return Map.of("chat_id", "C-1", "turn_id", "T-9", "kind", "notice", "status", "complete",
+            return Map.of("chat_id", chatId, "turn_id", turnId, "kind", "notice", "status", "complete",
                                 "untrusted", false, "text", "", "refs", List.of(), "lines", narrative);
         }
 
         private String emptyChat() {
-            return chatJson("plan", "plan", "outline", "");
+            return emptyChat("C-1");
+        }
+
+        private String emptyChat(String chatId) {
+            return chatJson(chatId, "plan", "plan", "outline", "");
         }
 
         private String chatJson(String kind, String scope, String phase, String turns) {
-            return "{\"id\":\"C-1\",\"subject\":{\"kind\":\"" + kind + "\",\"id\":\"" + SUBJECT
+            return chatJson("C-1", kind, scope, phase, turns);
+        }
+
+        private String chatJson(String chatId, String kind, String scope, String phase, String turns) {
+            return "{\"id\":\"" + chatId + "\",\"subject\":{\"kind\":\"" + kind + "\",\"id\":\"" + SUBJECT
                                 + "\"},\"role\":{\"name\":\"replan\",\"model\":\"sonnet\"},\"scope\":\"" + scope
                                 + "\",\"state\":\"chat.turn\",\"context\":{\"knows\":[{\"key\":\"chat.knows.phase\","
                                 + "\"args\":{\"phase\":\"" + phase + "\"}}],\"as_of\":\"2026-10-16T10:00:00Z\"},"
@@ -2670,15 +3242,12 @@ class WorkChatDialogueTest {
 
         /**
          * The environment decides the notice path: the immediate one needs terminal cursor control,
-         * the deferred one runs without it. CI clears TERM, so both are set here explicitly.
+         * the deferred one runs on a dumb terminal. CI clears TERM, so both are set here explicitly.
          */
         private OperatorContext contextWithCursorControl(VirtualScreenTerminal term, boolean cursorControl) {
             var env = new HashMap<>(fixture.environment());
             env.put("LANG", "en_US.UTF-8");
-            env.remove("TERM");
-            if (cursorControl) {
-                env.put("TERM", "xterm-256color");
-            }
+            env.put("TERM", cursorControl ? "xterm-256color" : "dumb");
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
                                 Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
