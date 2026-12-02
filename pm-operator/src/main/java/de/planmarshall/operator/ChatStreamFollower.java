@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -144,7 +145,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean streamEnded = new AtomicBoolean();
     private final List<ChatTurnCompletedEvent> pendingNotices = new ArrayList<>();
-    private final Map<String, ChatEndedEvent> idleEnds = new LinkedHashMap<>();
+    private final Map<String, ChatEndedEvent> idleEnds = new ConcurrentHashMap<>();
     private volatile boolean following;
     private final @Nullable Thread sseThread;
 
@@ -261,10 +262,8 @@ final class ChatStreamFollower implements AutoCloseable {
     private void keepEnd(@Nullable Map<String, Object> payload) {
         var ended = endedEvent(payload);
         if (ended != null) {
-            synchronized (this) {
-                // One end per chat: another chat's end never displaces this chat's first end.
-                idleEnds.putIfAbsent(ended.chatId(), ended);
-            }
+            // One end per chat: another chat's end never displaces this chat's first end.
+            idleEnds.putIfAbsent(ended.chatId(), ended);
         }
     }
 
@@ -279,7 +278,7 @@ final class ChatStreamFollower implements AutoCloseable {
      * @param chatId the chat whose end is taken
      * @return the end, or {@code null}
      */
-    synchronized @Nullable ChatEndedEvent takePendingEnded(String chatId) {
+    @Nullable ChatEndedEvent takePendingEnded(String chatId) {
         return idleEnds.remove(chatId);
     }
 
