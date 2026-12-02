@@ -46,7 +46,6 @@ const ALLOWLISTED_Z_INDEX_FILES: Record<string, string> = {
   [path.normalize('lib/components/PlanSettingsModal.svelte')]: 'PLAN-55',
   [path.normalize('lib/components/GitSourceIntakeModal.svelte')]: 'PLAN-53',
   [path.normalize('lib/components/LessonSourceModal.svelte')]: 'PLAN-53',
-  [path.normalize('lib/views/ProjectOnboardingView.svelte')]: 'PLAN-59',
   [path.normalize('lib/views/ProjectExplorerView.svelte')]: 'PLAN-59',
   [path.normalize('lib/templates/SideColumn.svelte')]: 'the V parts',
 };
@@ -880,6 +879,12 @@ describe('tokens.css: static scans over the source tree', () => {
     }
     return result;
   }
+
+  it('no longer allowlists the onboarding view for a numeric z-index', () => {
+    expect(ALLOWLISTED_Z_INDEX_FILES).not.toHaveProperty(
+      path.normalize('lib/views/ProjectOnboardingView.svelte'),
+    );
+  });
 
   it('ensures no numeric z-index exists outside the allowlist', () => {
     const srcDir = path.resolve(__dirname, '..');

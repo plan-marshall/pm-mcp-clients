@@ -9,6 +9,7 @@
   import TextField from '../components/TextField.svelte';
   import CheckField from '../components/CheckField.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import Dialog from '../components/Dialog.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import { apiClient } from '../api/client';
   import type {
@@ -83,6 +84,12 @@
   let chatOpen = $state(false);
   let chatDraft = $state('');
   let isChatting = $state(false);
+  /**
+   * The element the focus returns to when the chat closes. The view passes the opener itself when
+   * `document.activeElement` is not it — a mouse click in Safari leaves the focus on the body — so
+   * the focus still goes back to _Ask about this step_.
+   */
+  let chatReturnFocus = $state<HTMLElement | null>(null);
   let confirmAbandon = $state(false);
 
   /** The identity the operator edits on step 2, and the run it was proposed from. */
@@ -574,6 +581,18 @@
     }
   }
 
+  /**
+   * Opens the chat, remembering the act that opened it when the browser did not focus that act
+   * itself (a mouse click in Safari), so the focus goes back there when the dialog closes.
+   *
+   * @param event the click on _Ask about this step_
+   */
+  function openChat(event: MouseEvent): void {
+    const opener = event.currentTarget as HTMLElement | null;
+    chatReturnFocus = opener !== null && document.activeElement !== opener ? opener : null;
+    chatOpen = true;
+  }
+
   /** Sends the operator's question to the setup's role. */
   async function sendChat(): Promise<void> {
     if (!chatDraft.trim() || isChatting || !activeProjectId) return;
@@ -887,7 +906,7 @@
           <Button
             variant="ghost"
             disabled={!chatOffered}
-            on:click={() => (chatOpen = true)}
+            on:click={openChat}
             data-testid="project-chat-open"
           >
             {$t('project.onboarding.open_chat')}
@@ -935,69 +954,54 @@
 </div>
 
 {#if chatOpen}
-  <div
-    class="drawer-backdrop"
-    role="presentation"
-    onclick={(event) => {
-      if (event.target === event.currentTarget) chatOpen = false;
-    }}
+  <Dialog
+    open={chatOpen}
+    title={$t('project.chat.title')}
+    onClose={() => (chatOpen = false)}
+    testid="project-chat-drawer"
+    returnFocusElement={chatReturnFocus}
   >
-    <div
-      class="chat-drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-label={$t('project.chat.title')}
-      data-testid="project-chat-drawer"
-    >
-      <header class="chat-drawer__header">
-        <h2 class="chat-drawer__title">{$t('project.chat.title')}</h2>
-        <Button
-          variant="ghost"
-          on:click={() => (chatOpen = false)}
-          data-testid="project-chat-close"
-        >
-          {$t('project.chat.close')}
-        </Button>
-      </header>
-
-      <div class="chat-drawer__turns">
-        {#if !run?.chat?.length}
-          <p class="chat-drawer__empty">{$t('project.chat.no_turns')}</p>
-        {/if}
-        {#each run?.chat ?? [] as turn}
-          <article class="chat-turn" class:chat-turn--untrusted={turn.untrusted}>
-            <p class="chat-turn__role">{turn.role}</p>
-            <p class="chat-turn__text">{turn.text}</p>
-            {#if turn.untrusted}
-              <p class="chat-turn__untrusted">{$t('project.chat.untrusted')}</p>
-            {/if}
-          </article>
-        {/each}
-      </div>
-
-      <div class="chat-drawer__compose">
-        <input
-          type="text"
-          class="field-input"
-          placeholder={$t('project.chat.placeholder')}
-          bind:value={chatDraft}
-          data-testid="project-chat-input"
-        />
-        <Button
-          variant="primary"
-          loading={isChatting}
-          disabled={!chatDraft.trim() || !activeProjectId}
-          on:click={sendChat}
-          data-testid="project-chat-send"
-        >
-          {$t('project.chat.send')}
-        </Button>
-      </div>
-      {#if isChatting}
-        <p class="chat-drawer__waiting">{$t('project.chat.waiting')}</p>
+    <div class="chat-drawer__turns">
+      {#if !run?.chat?.length}
+        <p class="chat-drawer__empty">{$t('project.chat.no_turns')}</p>
       {/if}
+      {#each run?.chat ?? [] as turn}
+        <article class="chat-turn" class:chat-turn--untrusted={turn.untrusted}>
+          <p class="chat-turn__role">{turn.role}</p>
+          <p class="chat-turn__text">{turn.text}</p>
+          {#if turn.untrusted}
+            <p class="chat-turn__untrusted">{$t('project.chat.untrusted')}</p>
+          {/if}
+        </article>
+      {/each}
     </div>
-  </div>
+
+    <div class="chat-drawer__compose">
+      <TextField
+        label={$t('project.chat.question')}
+        bind:value={chatDraft}
+        testid="project-chat-input"
+      />
+      <Button
+        variant="primary"
+        loading={isChatting}
+        disabled={!chatDraft.trim() || !activeProjectId}
+        on:click={sendChat}
+        data-testid="project-chat-send"
+      >
+        {$t('project.chat.send')}
+      </Button>
+    </div>
+    {#if isChatting}
+      <p class="chat-drawer__waiting">{$t('project.chat.waiting')}</p>
+    {/if}
+
+    <svelte:fragment slot="footer">
+      <Button variant="ghost" on:click={() => (chatOpen = false)} data-testid="project-chat-close">
+        {$t('project.chat.close')}
+      </Button>
+    </svelte:fragment>
+  </Dialog>
 {/if}
 
 {#if confirmAbandon && beingAdded}
@@ -1338,39 +1342,6 @@
     margin-bottom: var(--space-3);
   }
 
-  .drawer-backdrop {
-    position: fixed;
-    inset: 0;
-    background-color: var(--color-overlay);
-    display: flex;
-    justify-content: flex-end;
-    z-index: 100;
-  }
-
-  .chat-drawer {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    width: min(28rem, 100%);
-    height: 100%;
-    padding: var(--space-5);
-    background-color: var(--color-bg-surface);
-    border-left: 1px solid var(--color-border);
-  }
-
-  .chat-drawer__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .chat-drawer__title {
-    font-size: var(--text-lg);
-    font-weight: 600;
-    color: var(--color-text-primary);
-  }
-
   .chat-drawer__turns {
     flex: 1;
     overflow-y: auto;
@@ -1417,7 +1388,7 @@
   .chat-drawer__compose {
     display: flex;
     gap: var(--space-2);
-    align-items: center;
+    align-items: flex-end;
   }
 
   .chat-drawer__waiting {
