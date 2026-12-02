@@ -94,7 +94,6 @@ final class WorkChatDialogue {
     private static final class ChatLoopState {
 
         private final boolean endedChat;
-        private String chatId;
         private final Set<String> printedTurnIds = new HashSet<>();
         private final Set<String> partialTurnIds = new HashSet<>();
         private final Set<String> readBackTurnIds = new HashSet<>();
@@ -125,13 +124,11 @@ final class WorkChatDialogue {
             private boolean folded;
         }
 
-        private ChatLoopState(String chatId, boolean endedChat) {
-            this.chatId = chatId;
+        private ChatLoopState(boolean endedChat) {
             this.endedChat = endedChat;
         }
 
         private void reset(ChatResource chat) {
-            chatId = chat.id();
             printedTurnIds.clear();
             partialTurnIds.clear();
             readBackTurnIds.clear();
@@ -173,6 +170,7 @@ final class WorkChatDialogue {
     private @Nullable String subjectRole;
     private @Nullable String lastKnowsItems;
     private @Nullable ChatLoopState activeLoop;
+    private @Nullable String openChatId;
     private final Map<String, ChatStreamFollower.NoticeTurn> earlyNotices = new LinkedHashMap<>();
     private volatile boolean endedWhileIdle;
     private @Nullable ChatEndedEvent endedWhileIdleEvent;
@@ -288,7 +286,7 @@ final class WorkChatDialogue {
         var dialogue = new WorkChatDialogue(context, out, chat.subject().kind().wireValue(), chat.subject().id(),
                             false, true);
         boolean endedChat = chat.scope() == ChatScopeKind.ARCHIVE;
-        dialogue.showTranscript(chat, new ChatLoopState(chat.id(), endedChat));
+        dialogue.showTranscript(chat, new ChatLoopState(endedChat));
         var proposal = chat.proposal();
         if (proposal != null && chat.hasProposal()) {
             out.println(MessageCatalogue.format(dialogue.prompt.locale(), endedChat
@@ -320,12 +318,13 @@ final class WorkChatDialogue {
         try (var follower = ChatStreamFollower.open(client, kind, subjectId, prompt.locale(),
                                  this::reprintKnows, streamListener, cursorControl())) {
             var chat = client.openChat(kind, subjectId);
-            var loop = new ChatLoopState(chat.id(), ended || chat.scope() == ChatScopeKind.ARCHIVE);
+            var loop = new ChatLoopState(ended || chat.scope() == ChatScopeKind.ARCHIVE);
             synchronized (this) {
+                openChatId = chat.id();
                 activeLoop = loop;
                 if (!earlyNotices.isEmpty()) {
                     for (var notice : earlyNotices.values()) {
-                        if (!loop.chatId.equals(notice.chatId())) {
+                        if (!openChatId.equals(notice.chatId())) {
                             continue;
                         }
                         if (cursorControl()) {
@@ -342,9 +341,11 @@ final class WorkChatDialogue {
             while (true) {
                 if (chatReset) {
                     chatReset = false;
-                    endedWhileIdle = false;
-                    endedWhileIdleEvent = null;
-                    endedCausePrinted = false;
+                    synchronized (this) {
+                        endedWhileIdle = false;
+                        endedWhileIdleEvent = null;
+                        endedCausePrinted = false;
+                    }
                     loop.reset(chat);
                     if (chat.turns().isEmpty()) {
                         showStarters(chat, loop);
@@ -408,9 +409,11 @@ final class WorkChatDialogue {
 
     private @Nullable TurnSubmission sendTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
                         Set<String> printedTurnIds) throws IOException {
-        var endedBeforePosting = endedWhileIdleEvent;
-        if (endedWhileIdle && endedBeforePosting != null) {
-            // The end arrived after the message was read: post nothing, the cause is already shown.
+        @Nullable ChatEndedEvent endedBeforePosting;
+        synchronized (this) {
+            endedBeforePosting = endedWhileIdle ? endedWhileIdleEvent : null;
+        }
+        if (endedBeforePosting != null) {            // The end arrived after the message was read: post nothing, the cause is already shown.
             return new TurnSubmission(currentChat, List.of(), endedBeforePosting, List.of(), null);
         }
         var clientTurnId = UUID.randomUUID().toString();
@@ -709,6 +712,7 @@ final class WorkChatDialogue {
             return;
         }
         var progress = progressFor(notice.turnId(), loop);
+        loop.printedTurnIds.add(notice.turnId());
         var fresh = unprintedText(rendered, progress);
         var narrative = unprintedNarrative(notice.lines(), progress);
         if (rendered.size() > 3) {
@@ -732,7 +736,7 @@ final class WorkChatDialogue {
                 earlyNotices.put(notice.turnId(), notice);
                 return;
             }
-            if (!loop.chatId.equals(notice.chatId())) {
+            if (!notice.chatId().equals(openChatId)) {
                 return;
             }
             showNoticeNow(notice, loop);
@@ -748,8 +752,7 @@ final class WorkChatDialogue {
      */
     private boolean onEndedWhileIdle(ChatEndedEvent ended) {
         synchronized (this) {
-            var loop = activeLoop;
-            if (loop == null || !loop.chatId.equals(ended.chatId())) {
+            if (activeLoop == null || !ended.chatId().equals(openChatId)) {
                 return false;
             }
             endedWhileIdle = true;
@@ -765,6 +768,7 @@ final class WorkChatDialogue {
             return;
         }
         var progress = progressFor(notice.turnId(), loop);
+        loop.printedTurnIds.add(notice.turnId());
         var fresh = unprintedText(rendered, progress);
         var narrative = unprintedNarrative(notice.lines(), progress);
         statusAbove = true;
@@ -893,7 +897,7 @@ final class WorkChatDialogue {
     /**
      * Prints the cause once per chat, however the end reached the dialogue.
      */
-    private void showEndedCauseOnce(ChatEndedEvent ended, boolean above) {
+    private synchronized void showEndedCauseOnce(ChatEndedEvent ended, boolean above) {
         if (endedCausePrinted) {
             return;
         }
@@ -948,6 +952,9 @@ final class WorkChatDialogue {
             if (Answers.isYes(answer)) {
                 client.endChat(kind, subjectId);
                 var reopened = client.openChat(kind, subjectId);
+                synchronized (this) {
+                    openChatId = reopened.id();
+                }
                 prompt.line("control.chat.ended",
                                     Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(subjectId)));
                 chatReset = true;

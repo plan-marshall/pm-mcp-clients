@@ -104,9 +104,8 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
-     * What the dialogue hears from the stream while it follows no reply: a notice to print at
-     * once, and the chat's end, which the dialogue shows where it stands instead of at the next
-     * prompt.
+     * What the dialogue hears from the stream while it follows no reply: a notice to print at once,
+     * and the chat's end, which it may show at once or leave to the next prompt.
      */
     interface Listener {
 
@@ -192,8 +191,9 @@ final class ChatStreamFollower implements AutoCloseable {
      * @param locale          the interface locale
      * @param replyContext    what a reply started with
      * @param listener        where a notice and the chat's end go while no reply is followed
-     * @param immediateNotices whether the notice is printed at once, {@code false} to print it at the
-     *                        next prompt (a terminal without cursor control)
+     * @param immediateNotices whether a notice, and the chat's end, go to the listener at once,
+     *                        {@code false} to print them at the next prompt (a terminal without
+     *                        cursor control)
      * @return the follower
      */
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale,

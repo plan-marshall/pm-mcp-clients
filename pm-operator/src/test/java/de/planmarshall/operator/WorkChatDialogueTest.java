@@ -2747,7 +2747,6 @@ class WorkChatDialogueTest {
                         assertTrue(armed.await(5, TimeUnit.SECONDS));
                         stream.send("chat.ended", eventData("chat.ended", SUBJECT,
                                             Map.of("chat_id", chatId, "ended_by", "operator")));
-                        pump();
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -2792,7 +2791,6 @@ class WorkChatDialogueTest {
                                             noticeMerged(otherChat, "T-8", 214)));
                         stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                             noticeMerged(chatId, "T-9", 215)));
-                        pump();
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
