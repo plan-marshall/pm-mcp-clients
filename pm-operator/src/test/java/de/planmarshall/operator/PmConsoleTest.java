@@ -74,11 +74,6 @@ class PmConsoleTest {
 
     /**
      * @param output the console's whole output
-     * @return the words of the line that names the verbs of {@code help}, tokenized so a missing one
-     *         cannot hide inside another
-     */
-    /**
-     * @param output the console's whole output
      * @param opener the words that begin the sentence naming the verbs
      * @param closer the words that end it
      * @return the words of that sentence, tokenized so a missing one cannot hide inside another;

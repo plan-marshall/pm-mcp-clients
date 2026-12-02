@@ -1306,10 +1306,8 @@ class PlanCommandTest {
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(lines.stream().anyMatch(line -> "-\tconst x = 1;".equals(line)),
-                                                    out.toString()),
-                                () -> assertTrue(lines.stream().anyMatch(line -> "+\tconst x = 2;".equals(line)),
-                                                    out.toString()),
+                                () -> assertTrue(lines.contains("-\tconst x = 1;"), out.toString()),
+                                () -> assertTrue(lines.contains("+\tconst x = 2;"), out.toString()),
                                 () -> assertFalse(lines.stream().anyMatch(line -> line.startsWith("  ")),
                                                     "no indent before a hunk line: " + out));
         }
@@ -1482,10 +1480,10 @@ class PlanCommandTest {
         @Test
         @DisplayName("the tree names every part in German, never in the runtime's English")
         void treeIsGerman() throws Exception {
-            var planId = Generators.letterStrings(6, 12).next();
+            var generatedPlanId = Generators.letterStrings(6, 12).next();
             var phase = "setup" + Generators.letterStrings(3, 6).next().toLowerCase(Locale.ROOT);
             var task = "TASK-" + Generators.integers(1, 99).next();
-            serve("/api/v1/plans/" + planId + "/process", """
+            serve("/api/v1/plans/" + generatedPlanId + "/process", """
                                 {"plan_id":"%s","current_phase":"execute","phase_state":"running",
                                  "pull_request_number":214,
                                  "nodes":[{"node_id":"execute","title":"%s","kind":"phase","state":"running",
@@ -1497,9 +1495,9 @@ class PlanCommandTest {
                                       "attempt":1,"status":"executing",
                                       "off_track":{"signal":"repeating","action":"show","value":5,"threshold":5}}],
                                    "leaf_job":{"kind":"build","status":"queued","waits_slot":true}}]}
-                                """.formatted(planId, phase, task, task));
+                                """.formatted(generatedPlanId, phase, task, task));
 
-            int code = executeWithLocale("de", "plan", planId, "--print");
+            int code = executeWithLocale("de", "plan", generatedPlanId, "--print");
             var output = out.toString();
 
             assertAll(

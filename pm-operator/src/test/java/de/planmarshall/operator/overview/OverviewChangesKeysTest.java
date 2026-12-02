@@ -330,8 +330,8 @@ class OverviewChangesKeysTest {
                     throw new IllegalStateException("the view holds no changes level for " + PLAN);
                 }
                 try {
-                    level.update(PlanChangesAnswer.fromJson(list(freshHead, added, 1)),
-                                        PlanChangeSizes.Probe.NOT_LANDED);
+                    var fresh = PlanChangesAnswer.fromJson(list(freshHead, added, 1));
+                    level.update(fresh, PlanChangeSizes.Probe.NOT_LANDED);
                 } catch (IOException e) {
                     throw new IllegalStateException("the capture's list is unreadable", e);
                 }

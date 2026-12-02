@@ -111,6 +111,7 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String KEY_OUTPUT = "output";
     private static final String KEY_COUNT = "count";
     private static final String KEY_RUN = "run";
+    private static final String KEY_SIGNAL = "signal";
     private static final String KEY_STATE_ROW = "state";
     private static final String KEY_ASPECT = "aspect";
     private static final String PHASE = "phase";
@@ -561,9 +562,9 @@ public final class PlanCommand implements Callable<Integer> {
                             ? "operator.plan.activity.off_track_banner"
                             : "operator.plan.activity.off_track_plain";
         var args = bounded
-                            ? Map.<String, Object>of("signal", sig, KEY_VALUE, offTrack.value(),
+                            ? Map.<String, Object>of(KEY_SIGNAL, sig, KEY_VALUE, offTrack.value(),
                             "threshold", offTrack.threshold(), "action", action)
-                            : Map.<String, Object>of("signal", sig, "action", action);
+                            : Map.<String, Object>of(KEY_SIGNAL, sig, "action", action);
         out.println("  " + MessageCatalogue.format(locale, key, args));
     }
 
@@ -669,7 +670,7 @@ public final class PlanCommand implements Callable<Integer> {
     private static boolean titleNamesItsKind(String title, String locale) {
         var phase = MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of());
         var subWorkflow = MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of());
-        return startsWithKindWord(title, "phase") || startsWithKindWord(title, "sub-workflow")
+        return startsWithKindWord(title, PHASE) || startsWithKindWord(title, "sub-workflow")
                             || (!phase.isBlank() && startsWithKindWord(title, phase))
                             || (!subWorkflow.isBlank() && startsWithKindWord(title, subWorkflow));
     }
@@ -775,7 +776,7 @@ public final class PlanCommand implements Callable<Integer> {
             }
             if (task.offTrack() != null) {
                 taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
-                                    Map.of("signal", OutputSafety.stripControlSequences(task.offTrack().signal()))));
+                                    Map.of(KEY_SIGNAL, OutputSafety.stripControlSequences(task.offTrack().signal()))));
             }
             printRow(out, taskIndent, taskGlyph, taskStateCol, taskDesc, String.join(" · ", taskInfoParts));
         }
