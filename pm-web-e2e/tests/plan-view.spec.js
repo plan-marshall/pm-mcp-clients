@@ -67,6 +67,11 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(taskRow).toContainText('TASK-003');
     await expect(taskRow).toContainText('implement');
 
+    // A node's row shows its own name: the kind is the icon beside it, never a word of the title.
+    await expect(page.locator('[data-testid="select-node-execute"] .node-title')).toHaveText(
+      'execute',
+    );
+
     // The plan's own page carries its tabs and the narrative, never the worker's activity: a task
     // is a level of its own (`plan-view-interaction.adoc#layout`).
     await expect(page.getByRole('tab', { name: 'Process' })).toBeVisible();
@@ -74,13 +79,21 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     await expect(page.locator('[data-testid="activity-feed"]')).toHaveCount(0);
 
     // Jump to now is an icon button named by the catalogue; it opens the running task as the next
-    // level and brings its own row in the list column into view.
-    const jumpBtn = page.getByRole('button', { name: 'to where it is' });
+    // level and brings its own row in the list column into view. The row is put out of the tree's
+    // view first, so the check sees the scroll the jump makes and not one the page already had.
+    const jumpBtn = page.getByRole('button', { name: 'Jump to now' });
     await expect(jumpBtn).toHaveAttribute('data-testid', 'jump-btn');
+    await page.setViewportSize({ width: 1440, height: 200 });
+    await page.getByTestId('process-tree').evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await expect(taskRow).not.toBeInViewport();
+
     await jumpBtn.click();
     await expect(page).toHaveURL(/\/plans\/fix-relay\/tasks\/TASK-003$/);
     await expect(page.getByTestId('task-column').getByTestId('task-title')).toHaveText('TASK-003');
     await expect(page.getByTestId('plan-list-column').getByTestId('task-TASK-003')).toBeInViewport();
+    await page.setViewportSize({ width: 1440, height: 900 });
   });
 
   test('opens a task as the plan’s next level and returns through the head and Up', async ({

@@ -131,13 +131,13 @@ describe('getNodeDisplayName', () => {
   it('drops the localized kind word in front of the name, in either language', () => {
     expect(
       getNodeDisplayName(
-        nodeIn('done', { kind: 'sub_workflow', title: 'Sub workflow land' }),
+        nodeIn('done', { node_id: 'land', kind: 'sub_workflow', title: 'Sub workflow land' }),
         useCatalogue('en'),
       ),
     ).toBe('land');
     expect(
       getNodeDisplayName(
-        nodeIn('done', { kind: 'sub_workflow', title: 'Teilablauf land' }),
+        nodeIn('done', { node_id: 'land', kind: 'sub_workflow', title: 'Teilablauf land' }),
         useCatalogue('de'),
       ),
     ).toBe('land');
@@ -146,29 +146,49 @@ describe('getNodeDisplayName', () => {
   it('drops the kind word whatever joins its parts: space, underscore or hyphen', () => {
     for (const title of ['sub-workflow land', 'sub_workflow land', 'Sub-Workflow land']) {
       expect(
-        getNodeDisplayName(nodeIn('done', { kind: 'sub_workflow', title }), useCatalogue('en')),
+        getNodeDisplayName(
+          nodeIn('done', { node_id: 'land', kind: 'sub_workflow', title }),
+          useCatalogue('en'),
+        ),
       ).toBe('land');
     }
+  });
+
+  it('drops a leading kind word only where the rest is the node’s own id', () => {
+    const english = useCatalogue('en');
+    expect(
+      getNodeDisplayName(
+        nodeIn('done', { node_id: 'execute', kind: 'phase', title: 'phase execute' }),
+        english,
+      ),
+    ).toBe('execute');
+    // The title says more than the id: it is the node's own name, and the kind word stays.
+    expect(
+      getNodeDisplayName(
+        nodeIn('done', { node_id: 'overview', kind: 'phase', title: 'Phase overview of tasks' }),
+        english,
+      ),
+    ).toBe('Phase overview of tasks');
   });
 
   it('does not read the unknown word as the kind prefix of a kind the catalogue does not name', () => {
     // The localized word of an unnamed kind is the unknown word, which names no kind.
     expect(
       getNodeDisplayName(
-        nodeIn('done', { kind: 'mystery', title: 'unknown failure' }),
+        nodeIn('done', { node_id: 'failure', kind: 'mystery', title: 'unknown failure' }),
         useCatalogue('en'),
       ),
     ).toBe('unknown failure');
     expect(
       getNodeDisplayName(
-        nodeIn('done', { kind: 'mystery', title: 'unbekannt failure' }),
+        nodeIn('done', { node_id: 'failure', kind: 'mystery', title: 'unbekannt failure' }),
         useCatalogue('de'),
       ),
     ).toBe('unbekannt failure');
     // The raw kind of that node still counts as its prefix.
     expect(
       getNodeDisplayName(
-        nodeIn('done', { kind: 'mystery', title: 'mystery failure' }),
+        nodeIn('done', { node_id: 'failure', kind: 'mystery', title: 'mystery failure' }),
         useCatalogue('en'),
       ),
     ).toBe('failure');

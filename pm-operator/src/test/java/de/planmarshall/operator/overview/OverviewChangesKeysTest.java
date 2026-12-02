@@ -404,7 +404,7 @@ class OverviewChangesKeysTest {
                                 () -> assertFalse(rowsText().contains("@@"),
                                                     "no stale hunks are shown: " + rowsText()),
                                 () -> assertTrue(statusText().contains(
-                                                    "The list changed while the file was read; open the file again."),
+                                                                        "The list changed while the file was read; open the file again."),
                                                     statusText()));
         }
 

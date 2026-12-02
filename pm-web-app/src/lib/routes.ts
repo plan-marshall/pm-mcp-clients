@@ -152,7 +152,7 @@ export interface Address extends RouteParams {
   tab?: ObjectTab;
   /** `?open={kind}:{id}`, an object opened in place. */
   open?: InPlaceObject;
-  /** `?node={path}`, a node of the plan's phase tree, written only with the Process tab. */
+  /** `?node={path}`, the ids from the plan down to a node of its phase tree, joined by `/`. */
   node?: string;
   /** `?file={path}`, a file of the plan's changes, written only with the Changes tab. */
   file?: string;
@@ -595,8 +595,9 @@ export function parseAddress(url: string): Address | null {
 
 /** Reads the query keys that belong to the tab of the object column. */
 function applyTabKeys(address: Address, query: URLSearchParams, tab: ObjectTab | undefined): void {
-  const processShown = tab === undefined || tab === 'process';
-  if (address.route === 'plan' && processShown) {
+  // A node is part of the plan, whatever tab the address shows: a load records it without leaving
+  // that tab, so the return to Process has it (`plan-view-interaction.adoc#addresses`).
+  if (address.route === 'plan') {
     const node = valueOf(query, 'node');
     if (node) address.node = node;
   }

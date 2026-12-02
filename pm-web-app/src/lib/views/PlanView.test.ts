@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/svelte';
+import path from 'node:path';
 import PlanView from './PlanView.svelte';
 import {
   apiClient,
@@ -16,8 +17,9 @@ import { ClientError } from '../api/errors';
 import { reportBox } from '../test/resizeObserver';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { formatTime } from '../display/format';
-import { runtimeStore, openPlanView } from '../stores/runtime';
+import { runtimeStore, openPlanView, adoptRouteFromLocation } from '../stores/runtime';
 import { PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { makeRuntimeState } from '../test/runtimeState';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
@@ -1322,7 +1324,7 @@ describe('PlanView component', () => {
     expect(select.tagName).toBe('BUTTON');
     expect(select).toHaveAccessibleName(/execute/);
     expect(select.querySelector('button')).toBeNull();
-    expect(toggle).toHaveAccessibleName('Toggle node');
+    expect(toggle).toHaveAccessibleName('Toggle execute');
 
     await fireEvent.click(select);
 
@@ -1446,17 +1448,22 @@ describe('PlanView component', () => {
 
   describe('the jump to the current position', () => {
     let scrolled: ReturnType<typeof vi.fn>;
+    const originalMatchMedia = window.matchMedia;
 
     beforeEach(() => {
       scrolled = vi.fn();
       Element.prototype.scrollIntoView = scrolled as unknown as Element['scrollIntoView'];
     });
 
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
     it('is an icon button named by the catalogue, with no visible label', async () => {
       render(PlanView);
       await screen.findByTestId('plan-title');
 
-      const jump = screen.getByRole('button', { name: 'to where it is' });
+      const jump = screen.getByRole('button', { name: 'Jump to now' });
       expect(jump).toHaveAttribute('data-testid', 'jump-btn');
       expect(jump).toHaveClass('icon-btn');
       expect(jump.querySelector('[data-icon="nav.running"]')).toBeInTheDocument();
@@ -1519,7 +1526,7 @@ describe('PlanView component', () => {
         'true',
       );
       expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute.envelope');
-      expect(get(runtimeStore).phaseNode).toBe('execute.envelope');
+      expect(get(runtimeStore).phaseNode).toBe('execute/execute.envelope');
       // The row that was selected is the row that scrolls into view.
       await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
       expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute.envelope'));
@@ -1590,10 +1597,51 @@ describe('PlanView component', () => {
 
       await fireEvent.click(screen.getByTestId('jump-btn'));
 
-      expect(await screen.findByTestId('task-TASK-003')).toHaveAttribute('aria-current', 'true');
+      expect(await screen.findByTestId('task-TASK-003')).toHaveAttribute('aria-current', 'page');
       await waitFor(() =>
         expect(scrolled).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' }),
       );
+      // The task's own row is the element scrolled to, not a header or a column.
+      expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('task-TASK-003'));
+    });
+
+    it('scrolls without motion when the person asked for reduced motion', async () => {
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      })) as unknown as typeof window.matchMedia;
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(screen.getByTestId('jump-btn'));
+
+      await waitFor(() =>
+        expect(scrolled).toHaveBeenCalledWith({ behavior: 'auto', block: 'center' }),
+      );
+    });
+
+    it('scrolls to the running node where the position names none', async () => {
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...mockPlan,
+        current_position_path: [],
+        nodes: mockPlan.nodes.map((node) => ({
+          ...node,
+          leaf_tasks: node.leaf_tasks.map((task) => ({ ...task, status: 'done' })),
+        })),
+      });
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      await fireEvent.click(screen.getByTestId('jump-btn'));
+
+      await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+      expect(scrolled.mock.contexts[0]).toBe(screen.getByTestId('node-execute'));
     });
 
     it('selects the running node where no task runs', async () => {
@@ -1893,6 +1941,53 @@ describe('PlanView’s Changes tab', () => {
 
       expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('execute');
       expect(screen.getByTestId('select-node-execute')).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('opens on the sub-node a path names', async () => {
+      const pathPlan: ProcessTree = {
+        ...capturedPlan,
+        nodes: [
+          {
+            ...capturedPlan.nodes[0]!,
+            sub_nodes: [
+              {
+                node_id: 'land',
+                title: 'land',
+                kind: 'sub_workflow',
+                state: 'done',
+                run_count: 1,
+                current_run: 1,
+                duration_seconds: 30,
+                sub_nodes: [],
+                leaf_tasks: [],
+              },
+            ],
+          },
+        ],
+      };
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(pathPlan);
+      window.history.replaceState({}, '', '/plans/fix-relay?node=execute/land');
+      adoptRouteFromLocation();
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      expect(screen.getByTestId('node-narrative-title')).toHaveTextContent('land');
+    });
+
+    it('keeps the Intent tab a load names and selects its node on the return to Process', async () => {
+      window.history.replaceState({}, '', '/plans/fix-relay?tab=intent&node=execute');
+      adoptRouteFromLocation();
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      expect(get(runtimeStore).objectTab).toBe('intent');
+
+      await fireEvent.click(screen.getAllByRole('tab')[0]);
+
+      expect(get(runtimeStore).objectTab).toBe('process');
+      expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('execute');
+      expect(new URLSearchParams(window.location.search).get('node')).toBe('execute');
     });
 
     it('falls back to the part the process is at when node= names no node the tree shows', async () => {
@@ -3504,6 +3599,68 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(window.location.search).not.toContain('tab=access');
     expect(screen.queryByTestId('plan-changes')).toBeNull();
   });
+
+  describe('the tree’s rows', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'PlanView.svelte'));
+
+    it('names each toggle after the node it opens', async () => {
+      render(PlanView);
+
+      const toggle = await screen.findByTestId('toggle-node-execute');
+      expect(toggle).toHaveAccessibleName(/execute/);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('draws a task row as a link to the task', async () => {
+      render(PlanView);
+
+      const row = await screen.findByTestId('task-TASK-003');
+      expect(row.tagName).toBe('A');
+      expect(row).toHaveAttribute('href', '/plans/fix-relay/tasks/TASK-003');
+    });
+
+    it('pushes the task level on a plain click and leaves a modified one to the browser', async () => {
+      render(PlanView);
+
+      const row = await screen.findByTestId('task-TASK-003');
+      // A ctrl-click opens the address in a new tab, so the default must not be prevented.
+      expect(await fireEvent.click(row, { ctrlKey: true })).toBe(true);
+      expect(get(runtimeStore).currentRoute).toBe('plan');
+
+      await fireEvent.click(row);
+      expect(get(runtimeStore).currentRoute).toBe('task');
+    });
+
+    it('sizes the toggle to its minimum and the phone control height', () => {
+      expect(ruleOf(stylesheet, '.node-row')).toMatch(/--toggle-size:\s*24px;/);
+      const toggle = ruleOf(stylesheet, '.toggle-btn');
+      expect(toggle).toMatch(/min-inline-size:\s*var\(--toggle-size\)/);
+      expect(toggle).toMatch(/min-block-size:\s*var\(--control-height\)/);
+    });
+
+    it('gives the leaf spacer the toggle’s width', () => {
+      expect(ruleOf(stylesheet, '.toggle-spacer')).toMatch(/inline-size:\s*var\(--toggle-size\)/);
+    });
+
+    it('gives the node row the control height', () => {
+      expect(ruleOf(stylesheet, '.node-row')).toMatch(/min-block-size:\s*var\(--control-height\)/);
+    });
+
+    it('hovers the node selection with the subtle ground, never the raised one', () => {
+      expect(ruleOf(stylesheet, '.node-select:hover')).toMatch(
+        /background-color:\s*var\(--color-bg-subtle\);/,
+      );
+      expect(ruleOf(stylesheet, '.node-select:hover')).not.toContain('--color-bg-subtle-hover');
+    });
+
+    it('keeps a task’s id whole', () => {
+      expect(ruleOf(stylesheet, '.task-id')).toMatch(/white-space:\s*nowrap;/);
+    });
+
+    it('clips no row content and no focus ring', () => {
+      expect(ruleOf(stylesheet, '.node-item')).not.toMatch(/overflow:\s*hidden/);
+    });
+  });
 });
 
 /**
@@ -3723,5 +3880,127 @@ describe('PlanView on a task’s level', () => {
     expect(screen.queryByTestId('task-column')).toBeNull();
     expect(apiClient.subscribeTaskActivity).not.toHaveBeenCalled();
     expect(apiClient.getTaskActivity).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed activity read on the next accepted refresh', async () => {
+    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onRuntimeEvent = handler;
+      return () => {};
+    });
+    const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(() => {});
+    const getActivity = vi
+      .spyOn(apiClient, 'getTaskActivity')
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue(mockTaskActivityForLevel);
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('task-column');
+    await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(1));
+    expect(subscribe).not.toHaveBeenCalled();
+
+    // The next accepted read of the plan retries the read, so a transient failure never leaves the
+    // column empty until the operator navigates away and back.
+    onRuntimeEvent?.('phase.changed', {});
+    await waitFor(() => expect(getActivity).toHaveBeenCalledTimes(2));
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('activity-feed')).toHaveTextContent('Reading the relay');
+  });
+
+  it('keeps the task’s feed across a refresh of any plan', async () => {    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onRuntimeEvent = handler;
+      return () => {};
+    });
+    const unsubscribe = vi.fn();
+    const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
+    const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+    expect(subscribe).toHaveBeenCalledTimes(1);
+
+    // A read of the same plan is the refresh the event asked for: it must leave the feed alone, so
+    // a phase change elsewhere never closes and reopens the stream (`plan-view-interaction.adoc#addresses`).
+    onRuntimeEvent?.('phase.changed', { plan: 'another-plan' });
+    await waitFor(() => expect(getProcess).toHaveBeenCalledTimes(2));
+
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId('activity-entry')).toHaveLength(4);
+  });
+
+  it('closes one plan’s stream when another plan’s task opens and its read fails', async () => {
+    const unsubscribe = vi.fn();
+    const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
+    const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('activity-feed');
+    expect(subscribe).toHaveBeenCalledTimes(1);
+
+    getProcess.mockRejectedValue(new Error('scope_not_found'));
+    runtimeStore.update((state) => ({
+      ...state,
+      selectedPlanId: 'other-plan',
+      selectedTaskId: 'TASK-009',
+    }));
+
+    // The old plan’s stream ends at once, and the failed read starts none.
+    await waitFor(() => expect(unsubscribe).toHaveBeenCalled());
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(screen.queryAllByTestId('activity-entry')).toHaveLength(0);
+  });
+
+  it('returns to the part the process is at after a refresh at the task level', async () => {
+    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+      onRuntimeEvent = handler;
+      return () => {};
+    });
+    const movedPlan: ProcessTree = {
+      ...mockPlanForTask,
+      current_position_path: ['finalize', 'TASK-004'],
+      nodes: [
+        { ...mockPlanForTask.nodes[0]!, state: 'done', leaf_tasks: [] },
+        {
+          node_id: 'finalize',
+          title: 'finalize',
+          kind: 'phase',
+          state: 'running',
+          run_count: 1,
+          current_run: 1,
+          duration_seconds: 30,
+          sub_nodes: [],
+          leaf_tasks: [],
+        },
+      ],
+    };
+    const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
+    window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+
+    render(PlanView);
+    await screen.findByTestId('task-column');
+
+    // One refresh keeps the part the process was at; the next reports it has moved on. Neither may
+    // leave a fall-back behind, so the return picks the part the process is at then
+    // (`plan-view-interaction.adoc#defaults`).
+    onRuntimeEvent?.('phase.changed', {});
+    await waitFor(() => expect(getProcess).toHaveBeenCalledTimes(2));
+    getProcess.mockResolvedValue(movedPlan);
+    onRuntimeEvent?.('phase.changed', {});
+    await waitFor(() => expect(getProcess).toHaveBeenCalledTimes(3));
+
+    await fireEvent.click(await screen.findByTestId('plan-head'));
+    await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('plan'));
+    expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('finalize');
+    expect(get(runtimeStore).phaseNode).toBeNull();
   });
 });

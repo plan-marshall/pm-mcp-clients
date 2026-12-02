@@ -29,6 +29,7 @@ const ALLOWLISTED_LOCAL_TOKENS = new Set([
   '--triage-inset', // Component-local page inset the column engine measures and binds
   '--wizard-inset', // Component-local page inset the wizard measures and binds
   '--side-width', // Component-local width the side column template computes and binds
+  '--toggle-size', // Component-local width the tree's toggle hands its leaf spacer
 ]);
 
 /**
