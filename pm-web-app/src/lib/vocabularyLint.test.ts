@@ -287,6 +287,24 @@ describe('vocabularyLint', () => {
     expect(findings.map((f) => f.line)).toEqual([2]);
   });
 
+  it('reads a numeric zero and a quoted static expression in a style directive', () => {
+    // Arrange
+    const svelte = [
+      '<div style:outline-width={0}>A</div>',
+      `<div style:outline="{'0'}">B</div>`,
+      '<div style:outline-width={w}>C</div>',
+    ].join('\n');
+
+    // Act
+    const findings = parseFindings(
+      lintSvelteSource(svelte, 'src/lib/views/DirectiveValueView.svelte'),
+    );
+
+    // Assert
+    expect(findings.map((f) => f.rule)).toEqual(['outline: none', 'outline: none']);
+    expect(findings.map((f) => f.line)).toEqual([1, 2]);
+  });
+
   it('does not fire inside src/lib/components/', () => {
     const svelte = '<button>Click</button><style>.btn { outline: none; }</style>';
     const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/components/CustomButton.svelte'));
