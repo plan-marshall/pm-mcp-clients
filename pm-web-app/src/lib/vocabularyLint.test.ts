@@ -204,6 +204,40 @@ describe('vocabularyLint', () => {
     expect(insideComponents).toHaveLength(0);
   });
 
+  it('flags every form that removes the outline and leaves a non-zero width alone', () => {
+    // Arrange
+    const svelte = `
+      <style>
+        .a:focus-visible { outline: 0px; }
+        .b:focus-visible { outline: 0 none; }
+        .c:focus-visible { outline-style: none; }
+        .d:focus-visible { outline-width: 0; }
+        .e:focus-visible { outline: 0rem !important; }
+        .f:focus-visible { outline: 2px solid transparent; }
+        .g:focus-visible { outline: 0.5px solid; }
+      </style>
+      <div>Hello</div>
+    `;
+
+    // Act
+    const svelteFindings = parseFindings(
+      lintSvelteSource(svelte, 'src/lib/views/OutlineView.svelte'),
+    ).filter((f) => f.rule === 'outline: none');
+
+    // Assert
+    expect(svelteFindings.map((f) => f.line)).toEqual([3, 4, 5, 6, 7]);
+
+    const css = `
+      .a:focus-visible { outline: 0 none; }
+      .b:focus-visible { outline-width: 0.0em; }
+      .c:focus-visible { outline: 2px solid transparent; }
+    `;
+    const cssFindings = parseFindings(lintCssSource(css, 'src/styles/outline.css')).filter(
+      (f) => f.rule === 'outline: none',
+    );
+    expect(cssFindings.map((f) => f.line)).toEqual([2, 3]);
+  });
+
   it('does not fire inside src/lib/components/', () => {
     const svelte = '<button>Click</button><style>.btn { outline: none; }</style>';
     const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/components/CustomButton.svelte'));
