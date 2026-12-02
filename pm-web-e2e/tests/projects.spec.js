@@ -1,5 +1,215 @@
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { pair, switchScenario } from './helpers/pairing.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * The screenshots of the chat dialog: the branch base (the drawer) and the head, so the pair can be
+ * compared. The stage is `after` by default; the run that restores the drawer sets `before`.
+ */
+const STAGE = process.env.PM_E2E_CHAT_DIALOG_STAGE === 'before' ? 'before' : 'after';
+
+/** The directory the chat-dialog screenshots are written to (`test-results` is not committed). */
+const SHOT_DIR = path.resolve(__dirname, '../../.plan/temp/playwright-mcp');
+
+/** The two interface locales and the two themes the dialog is read in. */
+const LOCALES = ['en', 'de'];
+const THEMES = ['light', 'dark'];
+
+/** The desktop and the phone width the dialog is read at. */
+const WIDTHS = [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+];
+
+/** The dialog's title and its field label per locale, read from the catalogue. */
+const TITLES = { en: 'Questions about this step', de: 'Fragen zu diesem Schritt' };
+const LABELS = { en: 'Your question', de: 'Deine Frage' };
+
+/**
+ * A setup run addressed by its project id, with one turn. The mock serves no project setup with a
+ * project id, so the run is answered here through `page.route`, as `decomposition.spec.js` does.
+ */
+const CHAT_RUN = {
+  project_id: 'plan-marshall',
+  onboarding_id: 'onb-plan-marshall',
+  checkout_path: '~/git/plan-marshall',
+  step: 3,
+  total_steps: 10,
+  state: 'project.enrolment',
+  summary: 'Enrol plan-marshall with these settings?',
+  chat_available: true,
+  chat: [
+    {
+      role: 'steward',
+      text: 'The step asks for the Sonar credential.',
+      at: '2026-11-30T09:00:00Z',
+      untrusted: true,
+    },
+  ],
+  links: { enrol: { href: '/api/v1/projects/plan-marshall/onboarding/step' } },
+};
+
+/**
+ * @param {{ width: number, locale: string, theme: string }} combination one captured combination
+ * @returns the path of the screenshot file
+ */
+function shotPath({ width, locale, theme }) {
+  return path.join(SHOT_DIR, `223-chat-dialog-${width}-${locale}-${theme}-${STAGE}.png`);
+}
+
+/**
+ * Opens the setup of the project that needs it, through its row act _Continue the setup_, never by
+ * `goto`: the address loses the project id on reload.
+ *
+ * @param {import('@playwright/test').Page} page the paired page
+ * @returns the locator of _Ask about this step_
+ */
+async function openSetup(page) {
+  await page.goto('/projects');
+  await expect(page.getByTestId('project-explorer-view')).toBeVisible({ timeout: 20000 });
+  await page.getByTestId('section-recent').getByTestId('row-menu-plan-marshall').click();
+  await page.getByTestId('action-continue_setup').click();
+  await expect(page).toHaveURL(/\/projects\/onboarding\/plan-marshall$/);
+  const opener = page.getByTestId('project-chat-open');
+  await expect(opener).toBeEnabled({ timeout: 20000 });
+  return opener;
+}
+
+test.describe('The setup chat is a modal dialog (UA-002, UA-021 input)', () => {
+  test.beforeEach(async ({ page, request }) => {
+    await page.setViewportSize(WIDTHS[0]);
+    await switchScenario(request, 'projects-and-start');
+    await pair(page, request);
+    await page.route('**/api/v1/projects/plan-marshall/onboarding', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(CHAT_RUN),
+      });
+    });
+  });
+
+  test('keeps the focus and the keyboard inside the chat dialog', async ({ page }) => {
+    const opener = await openSetup(page);
+    await opener.focus();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.getByTestId('project-chat-drawer');
+    await expect(dialog).toBeVisible();
+
+    const focusInside = () =>
+      page.evaluate(() => {
+        const box = document.querySelector('[data-testid="project-chat-drawer"]');
+        const active = document.activeElement;
+        return box !== null && active !== null && box.contains(active);
+      });
+
+    expect(await focusInside(), 'the focus did not move into the dialog').toBe(true);
+
+    for (let press = 1; press <= 8; press++) {
+      await page.keyboard.press('Tab');
+      expect(await focusInside(), `Tab ${press} left the dialog`).toBe(true);
+      const onOpener = await page.evaluate(
+        () => document.activeElement === document.querySelector('[data-testid="project-chat-open"]'),
+      );
+      expect(onOpener, `Tab ${press} reached the opener behind the dialog`).toBe(false);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
+  test('fits the viewport in both widths, languages and themes, and writes the screenshots', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    fs.mkdirSync(SHOT_DIR, { recursive: true });
+    const readings = [];
+
+    for (const { width, height } of WIDTHS) {
+      for (const locale of LOCALES) {
+        for (const theme of THEMES) {
+          await page.setViewportSize({ width, height });
+          await page.evaluate(
+            ({ activeLocale, activeTheme }) => {
+              localStorage.setItem('pm_locale', activeLocale);
+              localStorage.setItem('pm_theme', activeTheme);
+            },
+            { activeLocale: locale, activeTheme: theme },
+          );
+
+          const opener = await openSetup(page);
+          await opener.click();
+          const dialog = page.getByTestId('project-chat-drawer');
+          await expect(dialog).toBeVisible();
+          await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+          const box = await dialog.boundingBox();
+          const noSidewaysScroll = await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          );
+          const titleVisible = await dialog
+            .getByRole('heading', { name: TITLES[locale] })
+            .isVisible();
+          const fieldVisible = await dialog
+            .getByRole('textbox', { name: LABELS[locale] })
+            .isVisible();
+          const file = shotPath({ width, locale, theme });
+          await page.screenshot({ path: file });
+
+          readings.push({
+            width,
+            height,
+            locale,
+            theme,
+            box,
+            noSidewaysScroll,
+            titleVisible,
+            fieldVisible,
+            file,
+          });
+        }
+      }
+    }
+
+    // The assertions run after every capture, so a run against the drawer still writes every
+    // "before" screenshot before the head-only checks fail.
+    for (const reading of readings) {
+      const where = `${reading.width} ${reading.locale} ${reading.theme}`;
+      expect(fs.existsSync(reading.file), `${where}: ${reading.file} was not written`).toBe(true);
+      expect(fs.statSync(reading.file).size, `${where}: the screenshot is empty`).toBeGreaterThan(0);
+      expect(reading.box, `${where}: the dialog has no box`).not.toBeNull();
+      expect(
+        reading.box.x,
+        `${where}: the dialog starts left of the viewport`,
+      ).toBeGreaterThanOrEqual(-0.5);
+      expect(
+        reading.box.y,
+        `${where}: the dialog starts above the viewport`,
+      ).toBeGreaterThanOrEqual(-0.5);
+      expect(
+        reading.box.x + reading.box.width,
+        `${where}: the dialog passes the right edge`,
+      ).toBeLessThanOrEqual(reading.width + 0.5);
+      expect(
+        reading.box.y + reading.box.height,
+        `${where}: the dialog passes the bottom`,
+      ).toBeLessThanOrEqual(reading.height + 0.5);
+      expect(reading.noSidewaysScroll, `${where}: the page scrolls sideways`).toBe(true);
+      expect(reading.titleVisible, `${where}: the title is not the locale's`).toBe(true);
+      expect(reading.fieldVisible, `${where}: the field has no locale label`).toBe(true);
+    }
+  });
+});
 
 /**
  * The Projects lens of the web app (PLAN-59 D1, D4): the list of project rows and the one project
