@@ -1521,8 +1521,9 @@ final class WorkChatDialogue {
     }
 
     private void showTurn(ChatTurn turn) {
-        if (turn.kind() == TurnKind.PROPOSAL) {
-            // The proposal is the read-back block's; a transcript line for it would say it twice.
+        if (turn.kind() == TurnKind.PROPOSAL || turn.kind() == TurnKind.NOTICE) {
+            // The proposal is the read-back block's, and a notice's lines are shown when they
+            // arrive: a transcript line for either would say it twice, or say nothing.
             return;
         }
         var role = ROLE_OPERATOR.equals(turn.author())
