@@ -127,9 +127,9 @@ final class ChatStreamFollower implements AutoCloseable {
      * while no reply was followed, and a chat that ended meanwhile.
      *
      * @param notices the notice turns, in arrival order
-     * @param ended   the chat's end, or {@code null}
+     * @param ends    the chats that ended meanwhile, one per chat, in arrival order
      */
-    record PendingNotices(List<ChatTurnCompletedEvent> notices, @Nullable ChatEndedEvent ended) {
+    record PendingNotices(List<ChatTurnCompletedEvent> notices, List<ChatEndedEvent> ends) {
     }
 
     private final WorkActionsClient client;
@@ -144,7 +144,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean streamEnded = new AtomicBoolean();
     private final List<ChatTurnCompletedEvent> pendingNotices = new ArrayList<>();
-    private @Nullable ChatEndedEvent idleEnded;
+    private final Map<String, ChatEndedEvent> idleEnds = new LinkedHashMap<>();
     private volatile boolean following;
     private final @Nullable Thread sseThread;
 
@@ -262,9 +262,8 @@ final class ChatStreamFollower implements AutoCloseable {
         var ended = endedEvent(payload);
         if (ended != null) {
             synchronized (this) {
-                if (idleEnded == null) {
-                    idleEnded = ended;
-                }
+                // One end per chat: another chat's end never displaces this chat's first end.
+                idleEnds.putIfAbsent(ended.chatId(), ended);
             }
         }
     }
@@ -274,24 +273,30 @@ final class ChatStreamFollower implements AutoCloseable {
      *
      * @return the end, or {@code null}
      */
-    synchronized @Nullable ChatEndedEvent takePendingEnded() {
-        var ended = idleEnded;
-        idleEnded = null;
-        return ended;
+    /**
+     * Takes the end of one chat that arrived while no reply was followed, clearing it.
+     *
+     * @param chatId the chat whose end is taken
+     * @return the end, or {@code null}
+     */
+    synchronized @Nullable ChatEndedEvent takePendingEnded(String chatId) {
+        var found = idleEnds.getOrDefault(chatId, null);
+        idleEnds.remove(chatId);
+        return found;
     }
 
     /**
      * Takes what the stream carried while no reply was followed: the notices to print between two
-     * prompts, and a chat that ended meanwhile. Events of a reply that is not followed belong to
-     * nobody and are dropped.
+     * prompts, and the chats that ended meanwhile. Events of a reply that is not followed belong
+     * to nobody and are dropped.
      *
-     * @return the notices and the end, if any
+     * @return the notices and the ends, in arrival order
      */
     synchronized PendingNotices drainNotices() {
         var notices = new ArrayList<>(pendingNotices);
         pendingNotices.clear();
-        ChatEndedEvent ended = idleEnded;
-        idleEnded = null;
+        var ends = new ArrayList<>(idleEnds.values());
+        idleEnds.clear();
         while (true) {
             var item = queue.peek();
             if (item == null || item.signal() != StreamSignal.EVENT) {
@@ -303,11 +308,22 @@ final class ChatStreamFollower implements AutoCloseable {
                 if (completed != null) {
                     notices.add(completed);
                 }
-            } else if (EVENT_ENDED.equals(item.eventName()) && ended == null) {
-                ended = endedEvent(item.payload());
+            } else if (EVENT_ENDED.equals(item.eventName())) {
+                var ended = endedEvent(item.payload());
+                if (ended != null) {
+                    addEnd(ends, ended);
+                }
             }
         }
-        return new PendingNotices(List.copyOf(notices), ended);
+        return new PendingNotices(List.copyOf(notices), List.copyOf(ends));
+    }
+
+    /** Adds an end unless the list already holds the first end of that chat. */
+    private static void addEnd(List<ChatEndedEvent> ends, ChatEndedEvent ended) {
+        boolean known = ends.stream().anyMatch(other -> other.chatId().equals(ended.chatId()));
+        if (!known) {
+            ends.add(ended);
+        }
     }
 
     private static @Nullable ChatTurnCompletedEvent completedNotice(@Nullable Map<String, Object> payload) {

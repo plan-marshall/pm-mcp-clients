@@ -117,7 +117,7 @@ class ChatStreamFollowerTest {
              })) {
             awaitStreamEnd(follower);
             var pending = follower.drainNotices();
-            assertNotNull(pending.ended());
+            assertEquals(1, pending.ends().size(), pending.toString());
             assertEquals(1, refused.get());
         }
     }
@@ -141,7 +141,7 @@ class ChatStreamFollowerTest {
         try (var follower = open()) {
             awaitStreamEnd(follower);
             follower.drainQueuedEvents();
-            var taken = follower.takePendingEnded();
+            var taken = follower.takePendingEnded(chatId);
             assertNotNull(taken);
             assertEquals(ChatEndedEvent.EndedBy.OPERATOR, taken.endedBy());
         }
@@ -166,8 +166,8 @@ class ChatStreamFollowerTest {
         try (var follower = open()) {
             awaitStreamEnd(follower);
             var pending = follower.drainNotices();
-            assertNotNull(pending.ended());
-            assertEquals(ChatEndedEvent.EndedBy.OPERATOR, pending.ended().endedBy());
+            assertEquals(1, pending.ends().size(), pending.toString());
+            assertEquals(ChatEndedEvent.EndedBy.OPERATOR, pending.ends().getFirst().endedBy());
         }
     }
 
@@ -190,9 +190,8 @@ class ChatStreamFollowerTest {
             follower.drainQueuedEvents();
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
-            assertNotNull(pending.ended());
-            assertEquals("C-1", pending.ended().chatId());
-        }
+            assertEquals(1, pending.ends().size(), pending.toString());
+            assertEquals("C-1", pending.ends().getFirst().chatId());        }
     }
 
     @Test
@@ -213,7 +212,7 @@ class ChatStreamFollowerTest {
             awaitStreamEnd(follower);
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
-            assertNotNull(pending.ended());
+            assertEquals(1, pending.ends().size(), pending.toString());
         }
     }
 
@@ -236,7 +235,7 @@ class ChatStreamFollowerTest {
             awaitStreamEnd(follower);
             var pending = follower.drainNotices();
             assertTrue(pending.notices().isEmpty(), pending.toString());
-            assertNull(pending.ended());
+            assertTrue(pending.ends().isEmpty(), pending.toString());
         }
     }
 
@@ -264,7 +263,7 @@ class ChatStreamFollowerTest {
             assertTrue(outcome.completedViaStream());
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
-            assertNull(pending.ended());
+            assertTrue(pending.ends().isEmpty(), pending.toString());
         }
     }
 

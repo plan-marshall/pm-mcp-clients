@@ -189,7 +189,7 @@ final class WorkChatDialogue {
                 if (!notice.chatId().equals(openChatId)) {
                     return;
                 }
-                showNoticeNow(notice, loop);
+                showNoticeNow(notice.turnId(), notice.lines(), loop);
             }
         }
 
@@ -346,9 +346,9 @@ final class WorkChatDialogue {
                             continue;
                         }
                         if (cursorControl()) {
-                            showNoticeNow(notice, loop);
+                            showNoticeNow(notice.turnId(), notice.lines(), loop);
                         } else {
-                            showNotice(notice, loop);
+                            showNotice(notice.turnId(), notice.lines(), loop);
                         }
                     }
                     earlyNotices.clear();
@@ -371,13 +371,8 @@ final class WorkChatDialogue {
         }
     }
 
-    /** Takes the fresh chat a {@code new} opened: its state, and its starters when it is empty. */
+    /** Takes the fresh chat a {@code new} opened: its starters when it is empty. */
     private void applyChatReset(ChatResource chat, ChatLoopState loop) {
-        synchronized (this) {
-            endedWhileIdle = false;
-            endedWhileIdleEvent = null;
-            endedCausePrinted = false;
-        }
         loop.reset(chat);
         if (chat.turns().isEmpty()) {
             showStarters(chat, loop);
@@ -469,7 +464,7 @@ final class WorkChatDialogue {
     private TurnSubmission followActiveTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
                         Set<String> printedTurnIds, String clientTurnId) throws IOException {
         follower.drainQueuedEvents();
-        var endedMeanwhile = follower.takePendingEnded();
+        var endedMeanwhile = follower.takePendingEnded(currentChat.id());
         if (endedMeanwhile != null && currentChat.id().equals(endedMeanwhile.chatId())) {
             // The chat ended while the message was typed: show the cause, post nothing.
             return new TurnSubmission(currentChat, List.of(), endedMeanwhile, List.of(), null);
@@ -719,16 +714,19 @@ final class WorkChatDialogue {
      */
     private boolean flushNotices(ChatStreamFollower follower, ChatResource chat, ChatLoopState loop) {
         var pending = follower.drainNotices();
-        for (var notice : pending.notices()) {
-            if (chat.id().equals(notice.chatId())) {
-                showNotice(new ChatStreamFollower.NoticeTurn(notice.chatId(), notice.turnId(),
-                                    notice.lines()), loop);
+        var ends = pending.ends();
+        synchronized (this) {
+            for (var notice : pending.notices()) {
+                if (chat.id().equals(notice.chatId())) {
+                    showNotice(notice.turnId(), notice.lines(), loop);
+                }
             }
         }
-        var endedEvent = pending.ended();
-        if (endedEvent != null && chat.id().equals(endedEvent.chatId())) {
-            showEndedCauseOnce(endedEvent, false);
-            return true;
+        for (var endedEvent : ends) {
+            if (chat.id().equals(endedEvent.chatId())) {
+                showEndedCauseOnce(endedEvent, false);
+                return true;
+            }
         }
         return false;
     }
@@ -738,17 +736,17 @@ final class WorkChatDialogue {
      * than three lines, which {@code changes} prints. A re-emission of a turn prints only the lines
      * it has not printed yet, and folds it once.
      */
-    private void showNotice(ChatStreamFollower.NoticeTurn notice, ChatLoopState loop) {
-        var rendered = renderNotice(notice.lines());
+    private void showNotice(String turnId, List<NarrativeLine> lines, ChatLoopState loop) {
+        var rendered = renderNotice(lines);
         if (rendered.isEmpty()) {
             return;
         }
-        var progress = progressFor(notice.turnId(), loop);
-        loop.printedTurnIds.add(notice.turnId());
+        var progress = progressFor(turnId, loop);
+        loop.printedTurnIds.add(turnId);
         var fresh = unprintedText(rendered, progress);
-        var narrative = unprintedNarrative(notice.lines(), progress);
+        var narrative = unprintedNarrative(lines, progress);
         if (rendered.size() > 3) {
-            foldNotice(notice.turnId(), rendered, progress, loop, false);
+            foldNotice(turnId, rendered, progress, loop, false);
         } else {
             for (var line : fresh) {
                 prompt.raw("  " + line);
@@ -758,19 +756,19 @@ final class WorkChatDialogue {
         showNoticeStatusLines(narrative, loop);
     }
 
-    private void showNoticeNow(ChatStreamFollower.NoticeTurn notice, ChatLoopState loop) {
-        var rendered = renderNotice(notice.lines());
+    private void showNoticeNow(String turnId, List<NarrativeLine> lines, ChatLoopState loop) {
+        var rendered = renderNotice(lines);
         if (rendered.isEmpty()) {
             return;
         }
-        var progress = progressFor(notice.turnId(), loop);
-        loop.printedTurnIds.add(notice.turnId());
+        var progress = progressFor(turnId, loop);
+        loop.printedTurnIds.add(turnId);
         var fresh = unprintedText(rendered, progress);
-        var narrative = unprintedNarrative(notice.lines(), progress);
+        var narrative = unprintedNarrative(lines, progress);
         statusAbove = true;
         try {
             if (rendered.size() > 3) {
-                foldNotice(notice.turnId(), rendered, progress, loop, true);
+                foldNotice(turnId, rendered, progress, loop, true);
             } else {
                 for (var line : fresh) {
                     prompt.above("  " + line);
@@ -949,6 +947,11 @@ final class WorkChatDialogue {
                 client.endChat(kind, subjectId);
                 var reopened = client.openChat(kind, subjectId);
                 synchronized (this) {
+                    // The new chat's state is cleared before its id is published, so an end that
+                    // arrives for it is neither cleared again nor read against the old id.
+                    endedWhileIdle = false;
+                    endedWhileIdleEvent = null;
+                    endedCausePrinted = false;
                     openChatId = reopened.id();
                 }
                 prompt.line("control.chat.ended",
@@ -1532,6 +1535,10 @@ final class WorkChatDialogue {
                 if (loop.partialTurnIds.add(turn.turnId())) {
                     showTurn(turn, loop);
                 }
+            } else if (turn.kind() == TurnKind.NOTICE) {
+                // A notice grows under its turn id: the per-turn renderer prints only its news,
+                // however often the read-back carries the whole turn.
+                showTurn(turn, loop);
             } else {
                 if (loop.printedTurnIds.add(turn.turnId())) {
                     loop.partialTurnIds.remove(turn.turnId());
@@ -1560,16 +1567,9 @@ final class WorkChatDialogue {
             return;
         }
         if (turn.kind() == TurnKind.NOTICE) {
-            // A notice turn has no reply text: its narrative lines are what it says. Showing them
-            // from the transcript counts as printed, so a later re-emission adds only its news.
-            var rendered = renderNotice(turn.lines());
-            var progress = progressFor(turn.turnId(), loop);
-            progress.rendered = rendered.size();
-            progress.narrative = turn.lines().size();
-            loop.printedTurnIds.add(turn.turnId());
-            for (var line : rendered) {
-                prompt.raw("  " + line);
-            }
+            // A notice turn has no reply text: its narrative lines are what it says, printed by the
+            // per-turn renderer, which records what it showed and whose references get their line.
+            showNotice(turn.turnId(), turn.lines(), loop);
             return;
         }
         var role = ROLE_OPERATOR.equals(turn.author())
