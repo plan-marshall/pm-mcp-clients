@@ -56,6 +56,7 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import picocli.CommandLine.Command;
@@ -787,28 +788,77 @@ class PmOperatorTest {
             assertEquals("runtime   draining", out.toString().strip());
         }
 
-        @Test
-        @DisplayName("stop with --now posts now flag")
-        void stopNow() throws Exception {
-            var server = runtime((request, response) -> response.send(200, null, ""));
-
-            assertEquals(0, run("runtime", "stop", "--now"));
-            var req = server.awaitRequest(Duration.ofSeconds(1));
-            assertTrue(req.bodyText().contains("\"now\":true"));
-            assertEquals("runtime   stopping", out.toString().strip());
+        private String runtimeEndpoint(RuntimeActDialogue.Act act) {
+            return act == RuntimeActDialogue.Act.UPGRADE
+                                ? "/api/v1/operator/runtime/upgrade"
+                                : "/api/v1/operator/runtime/stop";
         }
 
-        @Test
-        @DisplayName("stop with --when-done answers the choice of when for scripts")
-        void stopWhenDone() throws Exception {
-            var server = runtime((request, response) -> response.send(202, null, ""));
+        private String[] runtimeArgs(RuntimeActDialogue.Act act, String flag) {
+            return act == RuntimeActDialogue.Act.UPGRADE && "--now".equals(flag)
+                                ? new String[]{"runtime", act.value(), "1.5.0", flag}
+                                : new String[]{"runtime", act.value(), flag};
+        }
 
-            assertEquals(0, run("runtime", "stop", "--when-done"));
+        @ParameterizedTest(name = "{0} with --now")
+        @EnumSource(RuntimeActDialogue.Act.class)
+        @DisplayName("runtime stop|restart|upgrade with --now answers the choice of when")
+        void runtimeActNow(RuntimeActDialogue.Act act) throws Exception {
+            var endpoint = runtimeEndpoint(act);
+            var server = runtime((request, response) -> {
+                if (endpoint.equals(request.target()) && "POST".equals(request.method())) {
+                    response.send(200, null, "");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+
+            assertEquals(0, run(runtimeArgs(act, "--now")));
+            var req = server.awaitRequest(Duration.ofSeconds(1));
+            assertTrue(req.bodyText().contains("\"now\":true"), req.bodyText());
+            assertTrue(req.bodyText().contains("\"when\":\"now\""), req.bodyText());
+            if (act == RuntimeActDialogue.Act.STOP) {
+                assertEquals("runtime   stopping", out.toString().strip());
+            }
+        }
+
+        @ParameterizedTest(name = "{0} with --when-done")
+        @EnumSource(RuntimeActDialogue.Act.class)
+        @DisplayName("runtime stop|restart|upgrade with --when-done answers the choice of when for scripts")
+        void runtimeActWhenDone(RuntimeActDialogue.Act act) throws Exception {
+            var endpoint = runtimeEndpoint(act);
+            var server = runtime((request, response) -> {
+                if (endpoint.equals(request.target()) && "POST".equals(request.method())) {
+                    response.send(202, null, "");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+
+            assertEquals(0, run("runtime", act.value(), "--when-done"));
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertTrue(req.bodyText().contains("\"drain\":true"), req.bodyText());
             assertTrue(req.bodyText().contains("\"when\":\"drain\""), req.bodyText());
             assertFalse(req.bodyText().contains("\"now\":true"), req.bodyText());
-            assertEquals("runtime   draining", out.toString().strip());
+            if (act == RuntimeActDialogue.Act.STOP) {
+                assertEquals("runtime   draining", out.toString().strip());
+            }
+        }
+
+        @ParameterizedTest(name = "{0} --no-input without an answer")
+        @EnumSource(RuntimeActDialogue.Act.class)
+        @DisplayName("runtime stop|restart|upgrade --no-input without an answer stops at the choice with exit 3")
+        void runtimeActNoInputStopsAtTheChoice(RuntimeActDialogue.Act act) throws Exception {
+            var server = runtime((request, response) -> response.send(404, null, ""));
+
+            assertEquals(StartDialogue.EXIT_MISSING_INPUT, run("runtime", act.value(), "--no-input"));
+            assertTrue(out.toString().contains(
+                                                    "runtime " + act.value() + " needs the choice of when; answer it with --when-done or --now."),
+                                out.toString());
+            assertTrue(server.requests().stream()
+                                                    .noneMatch(recorded -> recorded.target().endsWith("/runtime/stop")
+                                                                        || recorded.target().endsWith("/runtime/upgrade")),
+                                "no runtime act request before the missing-input guidance");
         }
 
         @Test
@@ -819,20 +869,6 @@ class PmOperatorTest {
             assertEquals(0, run("runtime", "stop", "--when-done", "--no-input"));
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertTrue(req.bodyText().contains("\"when\":\"drain\""), req.bodyText());
-        }
-
-        @Test
-        @DisplayName("stop --no-input without an answer stops at the choice with exit 3")
-        void stopNoInputStopsAtTheChoice() throws Exception {
-            var server = runtime((request, response) -> response.send(404, null, ""));
-
-            assertEquals(StartDialogue.EXIT_MISSING_INPUT, run("runtime", "stop", "--no-input"));
-            assertTrue(out.toString().contains(
-                                                    "runtime stop needs the choice of when; answer it with --when-done or --now."),
-                                out.toString());
-            assertTrue(server.requests().stream()
-                                                    .noneMatch(recorded -> recorded.target().endsWith("/runtime/stop")),
-                                "no stop request before the missing-input guidance");
         }
 
         @Test
@@ -958,53 +994,6 @@ class PmOperatorTest {
         }
 
         @Test
-        @DisplayName("restart with --now answers the choice of when")
-        void restartNow() throws Exception {
-            var server = runtime((request, response) -> {
-                if ("/api/v1/operator/runtime/stop".equals(request.target()) && "POST".equals(request.method())) {
-                    response.send(202, null, "");
-                } else {
-                    response.send(404, null, "");
-                }
-            });
-
-            assertEquals(0, run("runtime", "restart", "--now"));
-            var req = server.awaitRequest(Duration.ofSeconds(1));
-            assertTrue(req.bodyText().contains("\"now\":true"), req.bodyText());
-            assertTrue(req.bodyText().contains("\"when\":\"now\""), req.bodyText());
-        }
-
-        @Test
-        @DisplayName("restart with --when-done answers the choice of when for scripts")
-        void restartWhenDone() throws Exception {
-            var server = runtime((request, response) -> {
-                if ("/api/v1/operator/runtime/stop".equals(request.target()) && "POST".equals(request.method())) {
-                    response.send(202, null, "");
-                } else {
-                    response.send(404, null, "");
-                }
-            });
-
-            assertEquals(0, run("runtime", "restart", "--when-done"));
-            var req = server.awaitRequest(Duration.ofSeconds(1));
-            assertTrue(req.bodyText().contains("\"drain\":true"), req.bodyText());
-            assertTrue(req.bodyText().contains("\"when\":\"drain\""), req.bodyText());
-            assertFalse(req.bodyText().contains("\"now\":true"), req.bodyText());
-        }
-
-        @Test
-        @DisplayName("restart --no-input without an answer stops at the choice with exit 3")
-        void restartNoInputStopsAtTheChoice() throws Exception {
-            var server = runtime((request, response) -> response.send(404, null, ""));
-
-            assertEquals(StartDialogue.EXIT_MISSING_INPUT, run("runtime", "restart", "--no-input"));
-            assertTrue(out.toString().contains(
-                                                    "runtime restart needs the choice of when; answer it with --when-done or --now."),
-                                out.toString());
-            assertTrue(server.requests().isEmpty(), "no request before the missing-input guidance");
-        }
-
-        @Test
         @DisplayName("upgrade posts upgrade request")
         void upgrade() throws Exception {
             var server = runtime((request, response) -> {
@@ -1020,50 +1009,6 @@ class PmOperatorTest {
             var req = server.awaitRequest(Duration.ofSeconds(1));
             assertTrue(req.bodyText().contains("\"version\":\"1.5.0\""));
             assertTrue(req.bodyText().contains("\"drain\":true"));
-        }
-
-        @Test
-        @DisplayName("upgrade with --now answers the choice of when")
-        void upgradeNow() throws Exception {
-            var server = runtime((request, response) -> {
-                if ("/api/v1/operator/runtime/upgrade".equals(request.target()) && "POST".equals(request.method())) {
-                    response.send(200, null, "");
-                } else {
-                    response.send(404, null, "");
-                }
-            });
-
-            assertEquals(0, run("runtime", "upgrade", "1.5.0", "--now"));
-            var req = server.awaitRequest(Duration.ofSeconds(1));
-            assertTrue(req.bodyText().contains("\"now\":true"), req.bodyText());
-            assertTrue(req.bodyText().contains("\"when\":\"now\""), req.bodyText());
-        }
-
-        @Test
-        @DisplayName("upgrade with --when-done answers the choice of when for scripts")
-        void upgradeWhenDone() throws Exception {
-            var server = runtime((request, response) -> {
-                if ("/api/v1/operator/runtime/upgrade".equals(request.target()) && "POST".equals(request.method())) {
-                    response.send(200, null, "");
-                } else {
-                    response.send(404, null, "");
-                }
-            });
-
-            assertEquals(0, run("runtime", "upgrade", "--when-done"));
-            var req = server.awaitRequest(Duration.ofSeconds(1));
-            assertTrue(req.bodyText().contains("\"drain\":true"), req.bodyText());
-            assertTrue(req.bodyText().contains("\"when\":\"drain\""), req.bodyText());
-            assertFalse(req.bodyText().contains("\"now\":true"), req.bodyText());
-        }
-
-        @Test
-        @DisplayName("upgrade --no-input without an answer stops at the choice with exit 3")
-        void upgradeNoInputStopsAtTheChoice() {
-            assertEquals(StartDialogue.EXIT_MISSING_INPUT, run("runtime", "upgrade", "--no-input"));
-            assertTrue(out.toString().contains(
-                                                    "runtime upgrade needs the choice of when; answer it with --when-done or --now."),
-                                out.toString());
         }
 
         @Test
