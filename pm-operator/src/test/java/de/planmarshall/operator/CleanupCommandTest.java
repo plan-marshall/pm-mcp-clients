@@ -1248,6 +1248,39 @@ class CleanupCommandTest {
         );
     }
 
+    @ParameterizedTest(name = "in {0}: prompt ''{2}'' appears once without a duplicate ''{1}'' line")
+    @CsvSource(delimiter = '|', value = {
+                        "en | Delete? | Delete? y) yes   n) no, back",
+                        "de | Löschen? | Löschen? j) ja   n) nein, zurück"})
+    @DisplayName("the delete confirmation asks the question once in English and German")
+    void deleteConfirmationAsksOnce(String locale, String question, String promptLine) throws Exception {
+        var job = sampleJob();
+        var answers = new ArrayDeque<>(List.of("d\n", "n\n", "q\n"));
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            new ClientEnvironment(locale, false, List.of(), Map.of()));
+        var command = new CleanupCommand(
+                            context,
+                            (state, leave, writer) -> new ChoicePrompt(
+                                                new BufferedReader(new StringReader(answers.peek() == null ? "q\n" : answers.poll())),
+                                                writer, locale, state).leaveLabel(leave),
+                            (q, state, writer) -> "");
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> response.json(200, JsonTree.write(job.toMap())));
+
+        assertThrows(StartPrompt.StartLeftException.class,
+                            () -> command.decide(new PrintWriter(out), new PrintWriter(err), job));
+
+        var output = out.toString();
+        var occurrences = output.split("\\R").length > 0
+                            ? java.util.Arrays.stream(output.split("\\R"))
+                                                .filter(line -> line.startsWith(question))
+                                                .count()
+                            : 0;
+        assertAll(
+                            () -> assertEquals(1, occurrences, "expected one '" + question + "' line:\n" + output),
+                            () -> assertTrue(output.contains(promptLine), output));
+    }
+
     @Test
     @DisplayName("n at the confirmation sends no delete")
     void dialogNoSendsNoDelete() throws Exception {
