@@ -165,7 +165,6 @@ final class WorkChatDialogue {
     private final String subjectId;
     private final boolean ended;
     private final Clock clock;
-    private boolean chatReset;
     private @Nullable OpenTarget openRequest;
     private @Nullable String subjectRole;
     private @Nullable String lastKnowsItems;
@@ -345,10 +344,6 @@ final class WorkChatDialogue {
             showTranscript(chat, loop);
             seedAcceptedProposal(chat, loop.acceptedProposalTurnIds);
             while (true) {
-                if (chatReset) {
-                    chatReset = false;
-                    applyChatReset(chat, loop);
-                }
                 reportProposalStateUpdates(chat, loop);
                 var next = runSingleStep(chat, follower, loop);
                 if (next == null) {
@@ -374,14 +369,6 @@ final class WorkChatDialogue {
         earlyNotices.clear();
     }
 
-    /** Takes the fresh chat a {@code new} opened: its starters when it is empty. */
-    private void applyChatReset(ChatResource chat, ChatLoopState loop) {
-        loop.reset(chat);
-        if (chat.turns().isEmpty()) {
-            showStarters(chat, loop);
-        }
-    }
-
     private @Nullable ChatResource runSingleStep(ChatResource chat, ChatStreamFollower follower,
                         ChatLoopState loop) throws IOException {
         if (flushNotices(follower, chat, loop) || endedWhileIdle) {
@@ -400,7 +387,7 @@ final class WorkChatDialogue {
             return null;
         }
         if (message == null) {
-            var reset = confirmAndStartNew(null);
+            var reset = confirmAndStartNew(null, loop);
             return reset != null ? reset : chat;
         }
         var submission = sendTurn(message, follower, chat, loop.printedTurnIds);
@@ -436,18 +423,24 @@ final class WorkChatDialogue {
         return updated;
     }
 
+    /**
+     * @return the end the listener accepted for the open chat, if any, read under the monitor
+     */
+    private @Nullable ChatEndedEvent idleEnd() {
+        synchronized (this) {
+            return endedWhileIdle ? endedWhileIdleEvent : null;
+        }
+    }
+
     private @Nullable TurnSubmission sendTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
                         Set<String> printedTurnIds) throws IOException {
-        @Nullable ChatEndedEvent endedBeforePosting;
-        synchronized (this) {
-            endedBeforePosting = endedWhileIdle ? endedWhileIdleEvent : null;
-        }
-        if (endedBeforePosting != null) {
-            // The end arrived after the message was read: post nothing, the cause is already shown.
-            return new TurnSubmission(currentChat, List.of(), endedBeforePosting, List.of(), null);
-        }
         var clientTurnId = UUID.randomUUID().toString();
         while (true) {
+            var endedBeforePosting = idleEnd();
+            if (endedBeforePosting != null) {
+                // The end arrived after the message was read, or while a retry was asked: post nothing.
+                return new TurnSubmission(currentChat, List.of(), endedBeforePosting, List.of(), null);
+            }
             try {
                 if (follower.isActive()) {
                     return followActiveTurn(message, follower, currentChat, printedTurnIds, clientTurnId);
@@ -468,6 +461,10 @@ final class WorkChatDialogue {
                         Set<String> printedTurnIds, String clientTurnId) throws IOException {
         follower.drainQueuedEvents();
         var endedMeanwhile = follower.takePendingEnded(currentChat.id());
+        if (endedMeanwhile == null) {
+            // The listener may have taken the end while the queue was drained: re-check the flag.
+            endedMeanwhile = idleEnd();
+        }
         if (endedMeanwhile != null && currentChat.id().equals(endedMeanwhile.chatId())) {
             // The chat ended while the message was typed: show the cause, post nothing.
             return new TurnSubmission(currentChat, List.of(), endedMeanwhile, List.of(), null);
@@ -739,7 +736,7 @@ final class WorkChatDialogue {
      * than three lines, which {@code changes} prints. A re-emission of a turn prints only the lines
      * it has not printed yet, and folds it once.
      */
-    private void showNotice(String turnId, List<NarrativeLine> lines, ChatLoopState loop) {
+    private synchronized void showNotice(String turnId, List<NarrativeLine> lines, ChatLoopState loop) {
         var rendered = renderNotice(lines);
         if (rendered.isEmpty()) {
             return;
@@ -759,7 +756,7 @@ final class WorkChatDialogue {
         showNoticeStatusLines(narrative, loop);
     }
 
-    private void showNoticeNow(String turnId, List<NarrativeLine> lines, ChatLoopState loop) {
+    private synchronized void showNoticeNow(String turnId, List<NarrativeLine> lines, ChatLoopState loop) {
         var rendered = renderNotice(lines);
         if (rendered.isEmpty()) {
             return;
@@ -934,7 +931,8 @@ final class WorkChatDialogue {
         return MessageCatalogue.format(prompt.locale(), KEY_CHAT_NEW_COMMAND, Map.of());
     }
 
-    private @Nullable ChatResource confirmAndStartNew(@Nullable ChatProposal openProposal) throws IOException {
+    private @Nullable ChatResource confirmAndStartNew(@Nullable ChatProposal openProposal, ChatLoopState loop)
+                        throws IOException {
         if (openProposal != null && openProposal.isOpen()) {
             var kindText = MessageCatalogue.format(prompt.locale(), "control.chat.proposal.kind",
                                 Map.of("kind", openProposal.kind().wireValue()));
@@ -950,16 +948,17 @@ final class WorkChatDialogue {
                 client.endChat(kind, subjectId);
                 var reopened = client.openChat(kind, subjectId);
                 synchronized (this) {
-                    // The new chat's state is cleared before its id is published, so an end that
-                    // arrives for it is neither cleared again nor read against the old id.
+                    // The loop and the end state are reset before the id is published, so a notice or
+                    // an end of the new chat is neither read against the old id nor cleared again.
                     endedWhileIdle = false;
                     endedWhileIdleEvent = null;
                     endedCausePrinted = false;
+                    loop.reset(reopened);
                     openChatId = reopened.id();
                 }
                 prompt.line("control.chat.ended",
                                     Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(subjectId)));
-                chatReset = true;
+                showStarters(reopened, loop);
                 return reopened;
             }
             if (answer.isEmpty() || Answers.isNo(answer)) {
@@ -1053,8 +1052,12 @@ final class WorkChatDialogue {
             return handleRejectOnlyProposal(chat, proposal, loop);
         }
         var decision = askProposal(loop.endedChat);
+        if (endedWhileIdle) {
+            // The chat ended while the proposal was asked: submit nothing.
+            return null;
+        }
         if (decision == ProposalDecision.NEW) {
-            var reset = confirmAndStartNew(proposal);
+            var reset = confirmAndStartNew(proposal, loop);
             return reset != null ? reset : chat;
         }
         if (decision == ProposalDecision.ACCEPT) {
@@ -1192,8 +1195,12 @@ final class WorkChatDialogue {
     private @Nullable ChatResource handleRejectOnlyProposal(ChatResource chat, ChatProposal proposal,
                         ChatLoopState loop) throws IOException {
         var decision = askRejectOnly(loop.endedChat);
+        if (endedWhileIdle) {
+            // The chat ended while the rejection was asked: submit nothing.
+            return null;
+        }
         if (decision == ProposalDecision.NEW) {
-            var reset = confirmAndStartNew(proposal);
+            var reset = confirmAndStartNew(proposal, loop);
             return reset != null ? reset : chat;
         }
         var rejectedChat = client.chatProposal(kind, subjectId, proposal.turnId(), false);
@@ -1540,8 +1547,10 @@ final class WorkChatDialogue {
                 }
             } else if (turn.kind() == TurnKind.NOTICE) {
                 // A notice grows under its turn id: the per-turn renderer prints only its news,
-                // however often the read-back carries the whole turn.
+                // however often the read-back carries the whole turn; its top-level references
+                // still need their status line.
                 showTurn(turn, loop);
+                renderStatusOnce(turn, loop);
             } else {
                 if (loop.printedTurnIds.add(turn.turnId())) {
                     loop.partialTurnIds.remove(turn.turnId());

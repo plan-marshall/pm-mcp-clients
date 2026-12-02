@@ -146,6 +146,7 @@ final class ChatStreamFollower implements AutoCloseable {
     private final AtomicBoolean streamEnded = new AtomicBoolean();
     private final List<ChatTurnCompletedEvent> pendingNotices = new ArrayList<>();
     private final Map<String, ChatEndedEvent> idleEnds = new ConcurrentHashMap<>();
+    private final Set<String> endSeen = ConcurrentHashMap.newKeySet();
     private volatile boolean following;
     private final @Nullable Thread sseThread;
 
@@ -279,7 +280,8 @@ final class ChatStreamFollower implements AutoCloseable {
      * @return the end, or {@code null}
      */
     @SuppressWarnings("java:S8491")
-    @Nullable ChatEndedEvent takePendingEnded(String chatId) {
+    @Nullable
+    ChatEndedEvent takePendingEnded(String chatId) {
         // One end per chat, taken once: the map holds what arrived while no reply was followed.
         return idleEnds.remove(chatId);
     }
@@ -635,9 +637,30 @@ final class ChatStreamFollower implements AutoCloseable {
             return;
         }
         var name = eventName(event, parsed);
-        if (name != null && ROUTED_EVENTS.contains(name) && !deliveredNow(name, parsed)) {
+        if (name == null || !ROUTED_EVENTS.contains(name)) {
+            return;
+        }
+        if (EVENT_ENDED.equals(name)) {
+            routeEnd(parsed);
+        } else if (!deliveredNow(name, parsed)) {
             enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
         }
+    }
+
+    /**
+     * Routes one chat's end: the FIRST end of a chat is shown at once when the dialogue can, every
+     * later end of that chat waits in the queue, where the drain keeps the first. So an end that
+     * arrived earlier is never displaced by a later delivery of a different path.
+     */
+    private void routeEnd(Map<String, Object> parsed) {
+        var ended = endedEvent(parsed);
+        if (ended == null) {
+            return;
+        }
+        if (endSeen.add(ended.chatId()) && immediateNotices && !following && listener.ended(ended)) {
+            return;
+        }
+        enqueue(new StreamItem(StreamSignal.EVENT, EVENT_ENDED, parsed));
     }
 
     private static @Nullable String eventName(SseEvent event, Map<String, Object> parsed) {
@@ -662,10 +685,6 @@ final class ChatStreamFollower implements AutoCloseable {
             }
             listener.notice(new NoticeTurn(completed.chatId(), completed.turnId(), completed.lines()));
             return true;
-        }
-        if (EVENT_ENDED.equals(name)) {
-            var ended = endedEvent(parsed);
-            return ended != null && listener.ended(ended);
         }
         return false;
     }
