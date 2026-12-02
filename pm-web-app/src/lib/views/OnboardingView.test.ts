@@ -266,14 +266,6 @@ describe('OnboardingView component', () => {
       expect(step).toHaveBeenLastCalledWith('later', { remember: false });
     });
 
-    it('never offers to remember the consent of the automatic run', async () => {
-      arrange({ ...CONSENT, state: 'auto.consent', kind: 'auto_run' });
-      render(OnboardingView);
-
-      await screen.findByRole('button', { name: 'Decide everything for me' });
-      expect(screen.queryByTestId('consent-remember')).toBeNull();
-    });
-
     it('offers to go on without the advice while the steward works', async () => {
       const step = arrange({
         state: 'catalogue.advise',

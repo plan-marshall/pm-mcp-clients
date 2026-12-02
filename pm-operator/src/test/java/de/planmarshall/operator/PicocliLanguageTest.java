@@ -31,6 +31,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
 /**
  * Tests for Picocli in the operator's language and custom exception handling (D3).
@@ -38,6 +40,7 @@ import org.junit.jupiter.api.condition.OS;
 @DisplayName("Picocli in the operator's language (D3)")
 @EnabledOnOs({OS.MAC, OS.LINUX})
 @EnableGeneratorController
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 class PicocliLanguageTest {
 
     private RuntimeFixture fixture;

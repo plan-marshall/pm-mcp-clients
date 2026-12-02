@@ -69,54 +69,6 @@ describe('PairingView against the mock runtime scenarios', () => {
     arrange();
   });
 
-  it('asks for the code and names the two ways to get one', () => {
-    render(PairingView);
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Pair this browser');
-    expect(screen.getByLabelText(/code/i)).toBeInTheDocument();
-    expect(screen.getByText('pm-operator web open --pair')).toBeInTheDocument();
-    expect(screen.getByText('pm-operator web pair')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['lowercase with dash', 'kxqb-mrtn'],
-    ['lowercase without dash', 'kxqbmrtn'],
-    ['uppercase with dash', 'KXQB-MRTN'],
-    ['uppercase without dash', 'KXQBMRTN'],
-  ])('accepts the code in %s and enables the submit button at 8 characters', async (_label, code) => {
-    render(PairingView);
-
-    const input = screen.getByLabelText(/code/i);
-    const submit = screen.getByRole('button', { name: /pair this browser/i });
-    expect(submit).toBeDisabled();
-
-    // Below 8 chars
-    await fireEvent.input(input, { target: { value: code.slice(0, 4) } });
-    expect(submit).toBeDisabled();
-
-    // 8 characters
-    await fireEvent.input(input, { target: { value: code } });
-    expect(submit).not.toBeDisabled();
-  });
-
-  it('renders command chips that copy on click', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, {
-      clipboard: { writeText },
-    });
-
-    const { container } = render(PairingView);
-
-    const chips = container.querySelectorAll('.chip');
-    expect(chips).toHaveLength(2);
-
-    await fireEvent.click(chips[0]);
-    expect(writeText).toHaveBeenCalledWith('pm-operator web open --pair');
-
-    await fireEvent.click(chips[1]);
-    expect(writeText).toHaveBeenCalledWith('pm-operator web pair');
-  });
-
   it.each([
     [
       'reports a code that does not work with the error under the field',

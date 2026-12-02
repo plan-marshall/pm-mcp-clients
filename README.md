@@ -1,5 +1,9 @@
 # pm-mcp-clients
 
+[![Theme Readability Audit](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/theme-readability.yml/badge.svg?branch=main)](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/theme-readability.yml)
+
+The Theme Readability Audit guards WCAG 2.1 contrast, axe-core accessibility, declared view coverage and interface-text parity across all 23 views; it runs on every merge to `main` (never blocking a merge) and locally from `pm-web-e2e` with `npm run test:theme`.
+
 The client contract of [plan-marshall-mcp](https://github.com/plan-marshall/plan-marshall-mcp) and everything that runs outside the daemon: the contract of the daemon's API, the job launcher, the relay, the terminal client, the mock runtime and the web app with its browser tests. The modules, what each holds and what it may depend on are listed only in the [Module Structure Specification](../plan-marshall-documentation/doc/specification/module-structure.adoc#modules) of `plan-marshall-documentation` (the repositories checked out beside each other).
 
 The modules are proprietary software; see [LICENSE.md](LICENSE.md). They are deployed as `SNAPSHOT` versions to the GitHub Packages registry of the organisation `plan-marshall` on every merge to `main` and are never released; the product consumes them from there.

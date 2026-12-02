@@ -34,6 +34,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -47,6 +49,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("a refusal of a one-shot verb goes to stderr")
 @EnabledOnOs({OS.MAC, OS.LINUX})
 @EnableGeneratorController
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 class RefusalStreamTest {
 
     @TempDir

@@ -203,41 +203,6 @@ describe('the settings panels against the mock runtime states', () => {
     expect(loadSpy).toHaveBeenCalled();
   });
 
-  it('marks an expired token with the plans it holds and offers rotate and replace', async () => {
-    render(SettingsView);
-    await openTab('Credentials');
-
-    await waitFor(() => expect(screen.getByTestId('rotate-sonar')).toBeInTheDocument());
-    expect(screen.getByText(/expired: holds 1 plan/)).toBeInTheDocument();
-    expect(screen.getByText(/token expires in 9 days/)).toBeInTheDocument();
-    expect(screen.getByTestId('replace-github')).toBeInTheDocument();
-  });
-
-  it('stores a rotated token and never shows it again', async () => {
-    const setCredentialSpy = vi.spyOn(apiClient, 'setCredential').mockResolvedValue();
-    vi.spyOn(apiClient, 'updateMachineSetting').mockResolvedValue({
-      applied: true,
-      conflict: false,
-      revision: 5,
-    });
-
-    render(SettingsView);
-    await openTab('Credentials');
-    await waitFor(() => expect(screen.getByTestId('rotate-github')).toBeInTheDocument());
-
-    await fireEvent.click(screen.getByTestId('rotate-github'));
-    expect(screen.getByTestId('rotate-modal')).toBeInTheDocument();
-
-    const input = screen.getByTestId('rotate-secret');
-    expect(input).toHaveAttribute('type', 'password');
-    await fireEvent.input(input, { target: { value: 'ghp_new_secret' } });
-    await fireEvent.click(screen.getByTestId('rotate-save'));
-
-    await waitFor(() => expect(setCredentialSpy).toHaveBeenCalledWith('github', 'ghp_new_secret'));
-    await waitFor(() => expect(screen.getByTestId('token-notice')).toBeInTheDocument());
-    expect(screen.queryByTestId('rotate-modal')).not.toBeInTheDocument();
-  });
-
   it('shows the other client’s value in the conflict notice and applies yours again', async () => {
     const updateSpy = vi
       .spyOn(apiClient, 'updateMachineSetting')

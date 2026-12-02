@@ -20,8 +20,10 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
@@ -34,6 +36,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import picocli.CommandLine.Command;
 
 @EnableGeneratorController
 @DisplayName("ClientCommand and DrainCommand")
@@ -128,57 +133,47 @@ class ClientCommandTest {
         );
     }
 
-    @Test
-    @DisplayName("client install installs client bundle")
-    void clientInstall() throws Exception {
+    static Stream<String> harnessActionSubcommands() {
+        return Arrays.stream(ClientCommand.class.getAnnotation(Command.class).subcommands())
+                            .filter(sub -> !ClientCommand.StatusCommand.class.equals(sub))
+                            .map(sub -> sub.getAnnotation(Command.class).name());
+    }
+
+    @ParameterizedTest(name = "client {0} completes harness bundle action")
+    @MethodSource("harnessActionSubcommands")
+    @DisplayName("client install|update|remove completes client bundle action")
+    void harnessActionExecutes(String action) throws Exception {
+        var status = switch (action) {
+            case "install" -> 201;
+            case "update" -> 200;
+            case "remove" -> 204;
+            default -> throw new IllegalArgumentException("Unexpected harness action: " + action);
+        };
+        var expectedOutput = switch (action) {
+            case "install" -> "✓ Client bundle installation completed";
+            case "update" -> "✓ Client bundle update completed";
+            case "remove" -> "✓ Client bundle removal completed";
+            default -> throw new IllegalArgumentException("Unexpected harness action: " + action);
+        };
+        var expectedPath = "/api/v1/client/" + action;
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> {
-            if ("/api/v1/client/install".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(201, "{\"ok\":true}");
+            if (expectedPath.equals(request.target()) && "POST".equals(request.method())) {
+                if (status == 204) {
+                    response.send(status, null, "");
+                } else {
+                    response.json(status, "{\"ok\":true}");
+                }
             } else {
                 response.send(404, null, "");
             }
         });
 
-        int code = execute("client", "install", "codex");
+        int code = execute("client", action, "codex");
         assertAll(
                             () -> assertEquals(0, code),
-                            () -> assertTrue(out.toString().contains("✓ Client bundle installation completed"))
+                            () -> assertTrue(out.toString().contains(expectedOutput), out.toString())
         );
-    }
-
-    @Test
-    @DisplayName("client update updates client bundle")
-    void clientUpdate() throws Exception {
-        PmOperatorTest.writeLiveRecord(fixture);
-        fixture.start((request, response) -> {
-            if ("/api/v1/client/update".equals(request.target()) && "POST".equals(request.method())) {
-                response.json(200, "{\"ok\":true}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("client", "update", "codex");
-        assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ Client bundle update completed"));
-    }
-
-    @Test
-    @DisplayName("client remove removes client bundle")
-    void clientRemove() throws Exception {
-        PmOperatorTest.writeLiveRecord(fixture);
-        fixture.start((request, response) -> {
-            if ("/api/v1/client/remove".equals(request.target()) && "POST".equals(request.method())) {
-                response.send(204, null, "");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-
-        int code = execute("client", "remove", "codex");
-        assertEquals(0, code);
-        assertTrue(out.toString().contains("✓ Client bundle removal completed"));
     }
 
     @ParameterizedTest(name = "a German client {0} prints its success line in German")
