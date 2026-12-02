@@ -44,6 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jline.terminal.Terminal;
@@ -118,6 +119,7 @@ class ExitCodesTest {
     private static final String GLYPH_FIX = "→ ";
     private static final Duration INTERRUPT_TIMEOUT = Duration.ofSeconds(20);
     private static final Duration POLL = Duration.ofMillis(20);
+    private static final Setup REFUSE_EVERYTHING = ExitCodesTest::refuseEverything;
 
     /** The cases of every verb, keyed by verb name. */
     private static final Map<String, VerbCases> REGISTRY = registry();
@@ -223,7 +225,7 @@ class ExitCodesTest {
         }
 
         Cases refusal(String... args) {
-            refusal.add(new Row(label(args), ExitCodesTest::refuseEverything, List.of(args), null));
+            refusal.add(new Row(label(args), REFUSE_EVERYTHING, List.of(args), null));
             return this;
         }
 
@@ -379,6 +381,25 @@ class ExitCodesTest {
 
     static Stream<Arguments> usageRows() {
         return rows(VerbCases::usage);
+    }
+
+    /**
+     * Normalized argument lists ({@link #ID} replaced by {@code idPlaceholder}) for every refusal
+     * case in {@link #REGISTRY} that exercises runtime HTTP {@code 500}.
+     */
+    static Set<List<String>> http500RefusalCommandForms(String idPlaceholder) {
+        return REGISTRY.entrySet().stream()
+                            .flatMap(entry -> entry.getValue().refusal().stream()
+                                                .filter(row -> row.setup() == REFUSE_EVERYTHING)
+                                                .map(row -> {
+                                                    var full = new ArrayList<String>(1 + row.args().size());
+                                                    full.add(entry.getKey());
+                                                    for (var arg : row.args()) {
+                                                        full.add(ID.equals(arg) ? idPlaceholder : arg);
+                                                    }
+                                                    return List.copyOf(full);
+                                                }))
+                            .collect(Collectors.toUnmodifiableSet());
     }
 
     private static Row row(String verb, int index, Function<VerbCases, List<Row>> kind) {

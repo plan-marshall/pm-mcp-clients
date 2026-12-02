@@ -26,19 +26,18 @@ Follow `AGENTS.md` (Ports) and `pm-web-app/README.md` (and inspect `pm-web-e2e/p
 
 1. Ensure web dependencies match their lockfile if stale (`pm-web-e2e/global-setup.js` rebuilds `pm-api` and `pm-mock-runtime` automatically when needed):
    ```bash
-   cd pm-web-app && npm ci
+   (cd pm-web-app && npm ci)
    ```
 2. Run a single matching test from `pm-web-e2e` using an unassigned port pair (leave `7420`/`5173` alone if already in use):
    ```bash
-   cd pm-web-e2e
-   PM_MOCK_WEB_PORT=29900 PM_WEB_PORT=29901 npm run test:theme -- -g "<view or test title substring>"
+   (cd pm-web-e2e && PM_MOCK_WEB_PORT=29900 PM_WEB_PORT=29901 npm run test:theme -- -g "<view or test title substring>")
    ```
    Playwright's `pm-web-e2e/global-setup.js` starts `pm-mock-runtime` and the `pm-web-app` dev server automatically when those ports are free.
 3. To run the complete 192-test audit locally:
    ```bash
-   cd pm-web-e2e && npm run test:theme
+   (cd pm-web-e2e && npm run test:theme)
    ```
-   Or via Maven with an explicit project override:
+   Or via Maven with an explicit project override (from the repository root):
    ```bash
    ./mvnw verify -Pe2e -pl pm-web-e2e -am -Dplaywright.project=theme-readability
    ```

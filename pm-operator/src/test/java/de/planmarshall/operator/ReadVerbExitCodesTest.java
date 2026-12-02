@@ -48,21 +48,6 @@ class ReadVerbExitCodesTest {
 
     private static final List<Integer> REFUSALS = List.of(500, 401, 404);
     private static final List<Integer> FALLBACK_AND_AUTH_REFUSALS = List.of(401, 404);
-    /**
-     * Read verbs whose exact arguments already run under HTTP {@code 500} in
-     * {@link ExitCodesTest.Refusals#refusalRendersThreeLines}; only {@code 401} and {@code 404} are
-     * needed here for them, while the three extra flag/subcommand forms keep all three statuses.
-     */
-    private static final List<List<String>> EXIT_CODES_COVERED_500 = List.of(
-                        List.of("status"), List.of("system"), List.of("reports"), List.of("projects"),
-                        List.of("project", PLAN_ID), List.of("questions"), List.of("roles", "list"),
-                        List.of("roles", "show", "planner"), List.of("config"), List.of("config", "show"),
-                        List.of("client", "status"), List.of("cleanup"), List.of("cleanup", "--kept"),
-                        List.of("plan", PLAN_ID), List.of("plans"), List.of("find", PLAN_ID),
-                        List.of("lesson", "check", PLAN_ID), List.of("epic", PLAN_ID),
-                        List.of("epic", "findings", PLAN_ID), List.of("epic", "watches", PLAN_ID),
-                        List.of("plan", "findings", PLAN_ID), List.of("plan", "watches", PLAN_ID),
-                        List.of("plan", "settings", PLAN_ID));
 
     @TempDir
     Path tempDir;
@@ -103,7 +88,7 @@ class ReadVerbExitCodesTest {
                             Arguments.of("project", new String[]{"project", PLAN_ID}),
                             Arguments.of("questions", new String[]{"questions"}),
                             Arguments.of("roles list", new String[]{"roles", "list"}),
-                            Arguments.of("roles show", new String[]{"roles", "show", "planner"}),
+                            Arguments.of("roles show", new String[]{"roles", "show", PLAN_ID}),
                             Arguments.of("config", new String[]{"config"}),
                             Arguments.of("config show", new String[]{"config", "show"}),
                             Arguments.of("client status", new String[]{"client", "status"}),
@@ -121,9 +106,10 @@ class ReadVerbExitCodesTest {
                             Arguments.of("plan findings", new String[]{"plan", "findings", PLAN_ID}),
                             Arguments.of("plan watches", new String[]{"plan", "watches", PLAN_ID}),
                             Arguments.of("plan settings", new String[]{"plan", "settings", PLAN_ID}));
+        var covered500 = ExitCodesTest.http500RefusalCommandForms(PLAN_ID);
         return reads.stream().flatMap(read -> {
             var args = (String[]) read.get()[1];
-            var statuses = EXIT_CODES_COVERED_500.contains(List.of(args))
+            var statuses = covered500.contains(List.of(args))
                                 ? FALLBACK_AND_AUTH_REFUSALS
                                 : REFUSALS;
             return statuses.stream()
