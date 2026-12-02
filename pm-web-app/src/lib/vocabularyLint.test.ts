@@ -177,6 +177,33 @@ describe('vocabularyLint', () => {
     expect(cssFindings[1].rule).toBe('outline: none');
   });
 
+  it('flags a svelte:element whose literal or conditional tag names a raw element', () => {
+    // Arrange
+    const svelte = [
+      '<svelte:element this="button">Click</svelte:element>',
+      `<svelte:element this={'a'} href="/x">Link</svelte:element>`,
+      `<svelte:element this={href ? 'a' : 'span'}>Conditional</svelte:element>`,
+      '<svelte:element this={`textarea`}>Plain template</svelte:element>',
+      '<svelte:element this={`h${level}`}>Heading</svelte:element>',
+      '<svelte:element this={tag}>Dynamic</svelte:element>',
+    ].join('\n');
+
+    // Act
+    const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/views/ElementView.svelte'));
+
+    // Assert
+    expect(findings.map((f) => f.rule)).toEqual(['button', 'a', 'a', 'textarea']);
+    expect(findings.map((f) => f.line)).toEqual([1, 2, 3, 4]);
+    expect(findings[0].component).toBe('Button');
+    expect(findings[1].component).toBe('Link');
+    expect(findings[3].component).toBe('TextArea');
+
+    const insideComponents = parseFindings(
+      lintSvelteSource(svelte, 'src/lib/components/RawElement.svelte'),
+    );
+    expect(insideComponents).toHaveLength(0);
+  });
+
   it('does not fire inside src/lib/components/', () => {
     const svelte = '<button>Click</button><style>.btn { outline: none; }</style>';
     const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/components/CustomButton.svelte'));
