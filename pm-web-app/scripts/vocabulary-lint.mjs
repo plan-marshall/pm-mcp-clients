@@ -131,9 +131,31 @@ function literalTagNames(expression) {
 }
 
 /**
+ * Returns the static text an expression evaluates to, or null when it is dynamic. A string or a
+ * number literal (`{0}`, `{'0'}`) is static; Svelte serialises either into CSS text. A template
+ * literal without expressions is static. Any other expression names nothing here.
+ *
+ * @param {object} expression
+ * @returns {string|null}
+ */
+function staticTextOfExpression(expression) {
+  if (
+    expression?.type === 'Literal' &&
+    (typeof expression.value === 'string' || typeof expression.value === 'number')
+  ) {
+    return String(expression.value);
+  }
+  if (expression?.type === 'TemplateLiteral' && expression.expressions?.length === 0) {
+    return expression.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join('');
+  }
+  return null;
+}
+
+/**
  * Returns the static text of an attribute value, or null when any part of it is dynamic.
- * `style="outline: none"` is `[Text]`; `style={'none'}` is one `ExpressionTag` around a literal;
- * `style={expr}` and a value-less `Attribute` (true) are dynamic.
+ * `style="outline: none"` is `[Text]`; `style={'none'}` is one `ExpressionTag` around a literal,
+ * and a quoted value holding one expression (`style:outline="{'0'}"`) is an `ExpressionTag` in the
+ * array. `style={expr}` and a value-less `Attribute` (true) are dynamic.
  *
  * @param {true|object|Array<object>} value the attribute or directive value
  * @returns {string|null}
@@ -142,20 +164,19 @@ function staticTextOfValue(value) {
   if (Array.isArray(value)) {
     let text = '';
     for (const part of value) {
-      if (part.type !== 'Text') return null;
-      text += part.data;
+      if (part.type === 'Text') {
+        text += part.data;
+        continue;
+      }
+      const partText =
+        part.type === 'ExpressionTag' ? staticTextOfExpression(part.expression) : null;
+      if (partText === null) return null;
+      text += partText;
     }
     return text;
   }
   if (!value || typeof value !== 'object' || value.type !== 'ExpressionTag') return null;
-  const expression = value.expression;
-  if (expression?.type === 'Literal' && typeof expression.value === 'string') {
-    return expression.value;
-  }
-  if (expression?.type === 'TemplateLiteral' && expression.expressions?.length === 0) {
-    return expression.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join('');
-  }
-  return null;
+  return staticTextOfExpression(value.expression);
 }
 
 /**
