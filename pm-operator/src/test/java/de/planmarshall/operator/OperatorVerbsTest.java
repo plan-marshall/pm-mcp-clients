@@ -59,7 +59,8 @@ class OperatorVerbsTest {
         var completer = OperatorVerbs.completer();
 
         assertTrue(completer.containsAll(OperatorVerbs.registered()), completer.toString());
-        assertTrue(completer.containsAll(List.of("exit", "quit", "help", "tui")), completer.toString());
+        assertTrue(completer.containsAll(List.of("exit", "help", "tui")), completer.toString());
+        assertFalse(completer.contains("quit"), "quit is not the design's word: " + completer);
         assertEquals(Set.copyOf(completer).size(), completer.size(), "a word appears twice: " + completer);
     }
 

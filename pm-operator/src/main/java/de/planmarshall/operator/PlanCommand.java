@@ -27,6 +27,7 @@ import de.planmarshall.api.changes.PlanChangeFile;
 import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.changes.PlanChangesCaptured;
 import de.planmarshall.api.changes.PlanChangesRoutes;
+import de.planmarshall.api.changes.PlanChangesUnavailable;
 import de.planmarshall.api.control.HoldResolutionResult;
 import de.planmarshall.api.control.PausePoint;
 import de.planmarshall.api.control.PlanSettingsRecord;
@@ -109,6 +110,8 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String KEY_INPUT = "input";
     private static final String KEY_OUTPUT = "output";
     private static final String KEY_COUNT = "count";
+    private static final String KEY_RUN = "run";
+    private static final String KEY_SIGNAL = "signal";
     private static final String KEY_STATE_ROW = "state";
     private static final String KEY_ASPECT = "aspect";
     private static final String PHASE = "phase";
@@ -123,39 +126,46 @@ public final class PlanCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1", description = "Plan ID")
+    @Parameters(index = "0", arity = "0..1", descriptionKey = "plan.parameter.plan_id",
+                        description = "Plan ID")
     @Nullable
     String planId;
 
-    @Option(names = "--all", description = "Show all details")
+    @Option(names = "--all", descriptionKey = "plan.option.all", description = "Show all details")
     boolean all;
 
     @Option(names = "--depth", paramLabel = "<n>", converter = DepthConverter.class,
+                        descriptionKey = "plan.option.depth",
                         description = "Opens n levels of the process tree (default 3).")
     @Nullable
     Integer depth;
 
-    @Option(names = {"--task", "--activity"}, description = "Task ID for worker activity")
+    @Option(names = {"--task", "--activity"}, descriptionKey = "plan.option.activity",
+                        description = "Task ID for worker activity")
     @Nullable
     String activity;
 
-    @Option(names = "--tokens", description = "Show tokens so far")
+    @Option(names = "--tokens", descriptionKey = "plan.option.tokens", description = "Show tokens so far")
     boolean tokens;
 
-    @Option(names = "--components", description = "Show raw token components")
+    @Option(names = "--components", descriptionKey = "plan.option.components",
+                        description = "Show raw token components")
     boolean components;
 
-    @Option(names = "--watch", description = "Watch updates")
+    @Option(names = "--watch", descriptionKey = "plan.option.watch", description = "Watch updates")
     boolean watch;
 
-    @Option(names = "--changes", description = "Print the plan's changes into the scrollback")
+    @Option(names = "--changes", descriptionKey = "plan.option.changes",
+                        description = "Print the plan's changes into the scrollback")
     boolean changes;
 
-    @Option(names = "--file", paramLabel = "<path>", description = "With --changes: print one file's hunks")
+    @Option(names = "--file", paramLabel = "<path>", descriptionKey = "plan.option.file",
+                        description = "With --changes: print one file's hunks")
     @Nullable
     String changesFile;
 
-    @Option(names = "--print", description = "Prints the plan into the scrollback instead of opening the full-screen view.")
+    @Option(names = "--print", descriptionKey = "plan.option.print",
+                        description = "Prints the plan into the scrollback instead of opening the full-screen view.")
     boolean print;
 
     PlanCommand(OperatorContext context) {
@@ -181,10 +191,51 @@ public final class PlanCommand implements Callable<Integer> {
         return refusal.exitCode();
     }
 
+    /**
+     * @return the flag {@code --changes} cannot be combined with, or {@code null} when the verb
+     *         combines nothing
+     */
+    private @Nullable String conflictingChangesFlag() {
+        if (!changes && changesFile == null) {
+            return null;
+        }
+        if (activity != null) {
+            return "--activity";
+        }
+        if (tokens) {
+            return "--tokens";
+        }
+        if (components) {
+            return "--components";
+        }
+        return watch ? "--watch" : null;
+    }
+
+    /**
+     * Prints a local refusal of a verb run as one shell command on stderr, where every refusal goes
+     * ({@code 03-dialogues.adoc#refusals}), so stdout carries none of it.
+     *
+     * @param err  the verb's error output
+     * @param line the refusal's text in the operator's locale
+     * @return the exit code of a refusal
+     */
+    private static int refuse(PrintWriter err, String line) {
+        err.println(line);
+        err.flush();
+        return PmOperator.EXIT_FAILURE;
+    }
+
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
+        var locale = context.clientEnvironment().locale();
+        if (conflictingChangesFlag() != null) {
+            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
+        }
+        if (changesFile != null && changesFile.isBlank()) {
+            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
+        }
         var fullScreen = runFullScreen(out);
         if (fullScreen != null) {
             return fullScreen;
@@ -352,11 +403,16 @@ public final class PlanCommand implements Callable<Integer> {
             throw new OperatorRefusedException("plan changes " + planId, response);
         }
         var answer = PlanChangesAnswer.fromJson(response.bodyText());
+        if (answer instanceof PlanChangesUnavailable) {
+            // A state the runtime reports is a refusal of the request: exit 1, the text on stderr.
+            return refuse(spec.commandLine().getErr(),
+                                MessageCatalogue.format(locale, "plan.changes.unavailable", Map.of()));
+        }
         var level = new ChangesLevel(planId, answer, PlanChangeSizes.sizeOf(runtime, planId));
         out.println(level.breadcrumb(locale));
-        if (changesFile == null || changesFile.isBlank() || !(answer instanceof PlanChangesCaptured captured)) {
+        if (changesFile == null || !(answer instanceof PlanChangesCaptured captured)) {
             // The whole list, or the refusal's own text: a plan without a capture holds no file.
-            printRows(out, level.rows(locale));
+            printRows(out, level.printableRows(locale));
             return 0;
         }
         return printOneFile(out, runtime, planId, locale, level, captured);
@@ -376,8 +432,9 @@ public final class PlanCommand implements Callable<Integer> {
      * @throws IOException when the runtime cannot be read
      */
     private int printOneFile(PrintWriter out, RuntimeClient runtime, String planId, String locale,
-                        ChangesLevel level, PlanChangesCaptured captured) throws IOException {
-        var binaryRow = level.fileRowOf(changesFile, locale);
+                        ChangesLevel level, PlanChangesCaptured captured)
+                        throws IOException {
+        var binaryRow = level.printableFileRowOf(changesFile, locale);
         if (binaryRow != null && isBinary(captured, changesFile)) {
             // A binary file answers no lines: its row is the whole answer.
             printRows(out, List.of(binaryRow));
@@ -390,11 +447,12 @@ public final class PlanCommand implements Callable<Integer> {
         if (fileResponse.status() != 200) {
             throw new OperatorRefusedException("plan changes " + planId + " " + changesFile, fileResponse);
         }
-        if (!level.showFile(PlanChangeFile.fromJson(fileResponse.bodyText()))) {
-            // The list moved between the two reads: the file it answered is no longer one of its rows.
+        if (!level.showFile(PlanChangeFile.fromJson(fileResponse.bodyText()), level.answer())) {
+            // The answer is this call's own list, so the identity check cannot fire here: the file the
+            // runtime answered is simply not one of the list's rows.
             return noSuchFile(locale);
         }
-        printRows(out, level.openFileRows(locale));
+        printRows(out, level.openFilePrintableRows(locale));
         return 0;
     }
 
@@ -408,7 +466,8 @@ public final class PlanCommand implements Callable<Integer> {
 
     private static void printRows(PrintWriter out, List<TuiRow> rows) {
         for (var row : rows) {
-            out.println("  " + row.line());
+            // The printed form carries no indent: a piped hunk line begins with its own marker.
+            out.println(row.line());
         }
         out.flush();
     }
@@ -511,9 +570,9 @@ public final class PlanCommand implements Callable<Integer> {
                             ? "operator.plan.activity.off_track_banner"
                             : "operator.plan.activity.off_track_plain";
         var args = bounded
-                            ? Map.<String, Object>of("signal", sig, KEY_VALUE, offTrack.value(),
+                            ? Map.<String, Object>of(KEY_SIGNAL, sig, KEY_VALUE, offTrack.value(),
                             "threshold", offTrack.threshold(), "action", action)
-                            : Map.<String, Object>of("signal", sig, "action", action);
+                            : Map.<String, Object>of(KEY_SIGNAL, sig, "action", action);
         out.println("  " + MessageCatalogue.format(locale, key, args));
     }
 
@@ -594,18 +653,44 @@ public final class PlanCommand implements Callable<Integer> {
     }
 
     /**
-     * @param kind the kind of a tree node
-     * @return the word that precedes the node's title: {@code "phase "} for a phase,
-     *         {@code "sub-workflow "} for a sub-workflow, nothing for any other kind
+     * @param kind   the kind of a tree node
+     * @param locale the interface locale
+     * @return the word that precedes the node's title: the phase word for a phase, the
+     *         sub-workflow word for a sub-workflow, nothing for any other kind
      */
-    private static String kindPrefix(@Nullable String kind) {
+    private static String kindPrefix(@Nullable String kind, String locale) {
         if (PHASE.equals(kind)) {
-            return "phase ";
+            return MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of());
         }
         if ("sub_workflow".equals(kind)) {
-            return "sub-workflow ";
+            return MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of());
         }
         return "";
+    }
+
+    /**
+     * @param title the node's title
+     * @param locale the interface locale
+     * @return {@code true} when the title already names its own kind, in the interface's word or in
+     *         the runtime's own English one; a title that merely starts with the kind's letters
+     *         ({@code Phasenplan}) names no kind
+     */
+    private static boolean titleNamesItsKind(String title, String locale) {
+        var phase = MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of());
+        var subWorkflow = MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of());
+        return startsWithKindWord(title, PHASE) || startsWithKindWord(title, "sub-workflow")
+                            || (!phase.isBlank() && startsWithKindWord(title, phase))
+                            || (!subWorkflow.isBlank() && startsWithKindWord(title, subWorkflow));
+    }
+
+    /**
+     * @param title the node's title
+     * @param word  the kind's word
+     * @return {@code true} when the title is that word or starts with it as a word of its own,
+     *         never when it only starts with its letters
+     */
+    private static boolean startsWithKindWord(String title, String word) {
+        return title.equals(word) || title.startsWith(word + " ");
     }
 
     private void renderNode(PrintWriter out, ProcessNode node, int level, int maxDepth) {
@@ -623,12 +708,12 @@ public final class PlanCommand implements Callable<Integer> {
         var runStr = node.runCount() > 1 && stateEnum == NodeState.DONE ? " ×" + node.runCount() : "";
         var stateCol = String.format("%-9s", stateName + runStr);
 
-        var kindPrefix = kindPrefix(node.kind());
+        var kindPrefix = kindPrefix(node.kind(), locale);
         var title = OutputSafety.stripControlSequences(node.title());
-        if (title.startsWith("phase ") || title.startsWith("sub-workflow ")) {
+        if (titleNamesItsKind(title, locale)) {
             kindPrefix = "";
         }
-        var titleCol = kindPrefix + title;
+        var titleCol = kindPrefix.isEmpty() ? title : kindPrefix + " " + title;
 
         printRow(out, indent, glyph, stateCol, titleCol, nodeInfo(node, stateEnum, locale));
 
@@ -662,7 +747,9 @@ public final class PlanCommand implements Callable<Integer> {
      */
     private static String nodeInfo(ProcessNode node, NodeState state, String locale) {
         var infoParts = new ArrayList<String>();
-        var currentRunStr = node.currentRun() > 1 && state == NodeState.RUNNING ? "run " + node.currentRun() : "";
+        var currentRunStr = node.currentRun() > 1 && state == NodeState.RUNNING
+                            ? MessageCatalogue.format(locale, "operator.plan.tree.run", Map.of(KEY_RUN, node.currentRun()))
+                            : "";
         var durationStr = node.durationSeconds() > 0 ? Display.duration(locale, node.durationSeconds()) : "";
         if (!currentRunStr.isEmpty()) {
             infoParts.add(currentRunStr);
@@ -675,10 +762,12 @@ public final class PlanCommand implements Callable<Integer> {
                                 .filter(task -> "done".equalsIgnoreCase(task.status())
                                                     || "submitted".equalsIgnoreCase(task.status()))
                                 .count();
-            infoParts.add(String.format("tasks: %d of %d done", doneCount, node.leafTasks().size()));
+            infoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.tasks",
+                                Map.of("done", doneCount, KEY_TOTAL, node.leafTasks().size())));
         }
         if (node.waitsFor() != null && !node.waitsFor().isBlank()) {
-            infoParts.add("waits: " + OutputSafety.stripControlSequences(node.waitsFor()));
+            infoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits",
+                                Map.of("target", OutputSafety.stripControlSequences(node.waitsFor()))));
         }
         return String.join(" · ", infoParts);
     }
@@ -694,7 +783,8 @@ public final class PlanCommand implements Callable<Integer> {
                 taskInfoParts.add(Display.duration(locale, task.durationSeconds()));
             }
             if (task.offTrack() != null) {
-                taskInfoParts.add("off-track: " + OutputSafety.stripControlSequences(task.offTrack().signal()));
+                taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
+                                    Map.of(KEY_SIGNAL, OutputSafety.stripControlSequences(task.offTrack().signal()))));
             }
             printRow(out, taskIndent, taskGlyph, taskStateCol, taskDesc, String.join(" · ", taskInfoParts));
         }
@@ -710,7 +800,7 @@ public final class PlanCommand implements Callable<Integer> {
             jobInfoParts.add(Display.duration(locale, job.durationSeconds()));
         }
         if (job.waitsSlot()) {
-            jobInfoParts.add("waits slot");
+            jobInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits_slot", Map.of()));
         }
         if (job.outcome() != null && !job.outcome().isBlank()) {
             jobInfoParts.add(OutputSafety.stripControlSequences(job.outcome()));

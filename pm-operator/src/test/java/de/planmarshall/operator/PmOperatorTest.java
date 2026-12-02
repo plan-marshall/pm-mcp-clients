@@ -214,7 +214,7 @@ class PmOperatorTest {
         }
 
         @ParameterizedTest(name = "{0}")
-        @ValueSource(strings = {"start", "onboard", "abort", "unenrol", "enrol", "settings", "git-source"})
+        @ValueSource(strings = {"start", "onboard", "abort", "unenrol", "enrol", "settings", "git-source", "help"})
         @DisplayName("reports a folded verb as an unknown verb with the usage exit code")
         void foldedVerbIsUnknown(String verb) {
             var code = run(verb);

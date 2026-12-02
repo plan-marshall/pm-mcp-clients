@@ -1,0 +1,24 @@
+# Screen captures for PLAN-224: help as the design says it (D5)
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | expected-exit
+#
+# Three screens, each at both documented sizes and in both languages. The console captures leave the
+# command field empty (the console opens, the screen is captured at its prompt), then type the verb
+# and capture its answer in the `.after` screen:
+# 1. the console's `help`, the verbs and console commands with the designer line;
+# 2. the console's `help plan`, the plan verb's own usage with its `--changes` option line;
+# 3. `pm-operator --help`, the program's own usage, which prints and exits.
+
+help-console-120-en | fully-onboarded | - |  | exit\n | 120x30 | en_US.UTF-8 | - | help\n
+help-console-120-de | fully-onboarded | - |  | exit\n | 120x30 | de_DE.UTF-8 | - | help\n
+help-console-80-en | fully-onboarded | - |  | exit\n | 80x24 | en_US.UTF-8 | - | help\n
+help-console-80-de | fully-onboarded | - |  | exit\n | 80x24 | de_DE.UTF-8 | - | help\n
+
+help-plan-120-en | fully-onboarded | - |  | exit\n | 120x30 | en_US.UTF-8 | - | help plan\n
+help-plan-120-de | fully-onboarded | - |  | exit\n | 120x30 | de_DE.UTF-8 | - | help plan\n
+help-plan-80-en | fully-onboarded | - |  | exit\n | 80x24 | en_US.UTF-8 | - | help plan\n
+help-plan-80-de | fully-onboarded | - |  | exit\n | 80x24 | de_DE.UTF-8 | - | help plan\n
+
+shell-help-120-en | fully-onboarded | - | --help | - | 120x30 | en_US.UTF-8 | -
+shell-help-120-de | fully-onboarded | - | --help | - | 120x30 | de_DE.UTF-8 | -
+shell-help-80-en | fully-onboarded | - | --help | - | 80x24 | en_US.UTF-8 | -
+shell-help-80-de | fully-onboarded | - | --help | - | 80x24 | de_DE.UTF-8 | -

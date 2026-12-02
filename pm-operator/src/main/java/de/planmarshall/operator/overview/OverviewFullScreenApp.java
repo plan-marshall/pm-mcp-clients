@@ -125,6 +125,9 @@ public final class OverviewFullScreenApp {
     private static final String PROJECTS_LEVEL = "projects";
     private static final String PROJECT_LEVEL = "project";
     private static final String PLAN_LEVEL = "plan";
+
+    /** How often a changes file read is started again when a capture overtakes it. */
+    private static final int CHANGES_READ_ATTEMPTS = 2;
     private static final String EXPLORER_LEVEL = "explorer";
     // The runtime menu's entries name the action they hand to the runtime verb, both as the
     // entry's action and as the verb's argument.
@@ -1546,6 +1549,15 @@ public final class OverviewFullScreenApp {
                             || STRUCTURAL_EVENTS.contains(kind);
     }
 
+    /**
+     * @param planId the plan
+     * @return the changes level this view holds for the plan, or {@code null} when it holds none
+     */
+    @Nullable
+    ChangesLevel changesLevel(String planId) {
+        return changesLevels.get(planId);
+    }
+
     void refreshActiveLevels() {
         if (interrupted.get()) {
             // The program is leaving with the interrupt status: a read of an unresponsive runtime
@@ -1835,7 +1847,7 @@ public final class OverviewFullScreenApp {
             synchronized (this) {
                 // The capture and the operator's own choice must both still be the ones asked about.
                 if (changes.answer() == fresh && openPath.equals(changes.openFilePath())) {
-                    changes.showFile(content);
+                    changes.showFile(content, fresh);
                 }
             }
         } catch (IOException | IllegalArgumentException _) {
@@ -2136,9 +2148,47 @@ public final class OverviewFullScreenApp {
 
         @Override
         public boolean handle(TuiKeyAction action) {
+            if (action == TuiKeyAction.OPEN && changesFileSelected()) {
+                // The changes level's file read is a blocking request: it runs outside the monitor so
+                // that a capture can land between the read and the apply (16-plan-view.adoc#live).
+                final String selectedId;
+                synchronized (OverviewFullScreenApp.this) {
+                    statusMessage = null;
+                    var row = stack.selected();
+                    selectedId = row != null ? row.id() : null;
+                }
+                changesOpenSelected(selectedId);
+                return true;
+            }
             synchronized (OverviewFullScreenApp.this) {
                 statusMessage = null;
                 return handleLocked(action);
+            }
+        }
+
+        /**
+         * @return whether {@code OPEN} acts on a changes file, the one action whose read must not
+         *         run under the application monitor
+         */
+        private boolean changesFileSelected() {
+            synchronized (OverviewFullScreenApp.this) {
+                var changes = currentChanges.get();
+                var level = stack.level();
+                if (changes == null || level == null || level.kind() != TuiLevel.Kind.PLAN_CHANGES) {
+                    return false;
+                }
+                var row = stack.selected();
+                return row != null && changes.fileOf(row.id()) != null;
+            }
+        }
+
+        /**
+         * @param line the status line to show, set under the application monitor because the read
+         *             that produced it runs outside it
+         */
+        private void setStatus(String line) {
+            synchronized (OverviewFullScreenApp.this) {
+                statusMessage = line;
             }
         }
 
@@ -2928,36 +2978,67 @@ public final class OverviewFullScreenApp {
             return true;
         }
 
-        private void changesOpenSelected(String selectedId) {
-            var changes = currentChanges.get();
-            if (changes == null) {
-                return;
-            }
-            var path = changes.fileOf(selectedId);
-            if (path == null) {
-                return;
-            }
-            try {
-                var response = context.runtime(true)
-                                    .send(HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).file(path)));
-                if (response.status() == 404) {
-                    // A file the held list does not name: the status line must say which file.
-                    statusMessage = MessageCatalogue.format(locale, "plan.changes.file_not_found",
-                                        Map.of("path", OutputSafety.stripControlSequences(path)));
+        /**
+         * Opens the selected changes file. The blocking read runs OUTSIDE the application monitor,
+         * which a capture needs to replace the list ({@code 16-plan-view.adoc#live}): the list the
+         * read was started against is captured under the monitor, the request runs without it, and
+         * the answer is applied under it again. A capture that landed meanwhile makes the read stale,
+         * so the read is started again against the newer list, a bounded number of times; when every
+         * attempt is overtaken the status line says so, and the operator sees that nothing landed.
+         *
+         * @param selectedId the selected row, taken under the monitor by the caller
+         */
+        private void changesOpenSelected(@Nullable String selectedId) {
+            final ChangesLevel changes;
+            final String path;
+            synchronized (OverviewFullScreenApp.this) {
+                changes = currentChanges.get();
+                if (changes == null) {
                     return;
                 }
-                if (response.status() != 200) {
-                    statusMessage = refusalOf(response);
+                path = changes.fileOf(selectedId);
+                if (path == null) {
                     return;
                 }
+            }
+            for (var attempt = 0; attempt < CHANGES_READ_ATTEMPTS; attempt++) {
+                final PlanChangesAnswer answerReadAgainst;
                 synchronized (OverviewFullScreenApp.this) {
-                    if (changes.showFile(PlanChangeFile.fromJson(response.bodyText()))) {
-                        stack.refresh(changes.rows(locale));
-                    }
+                    answerReadAgainst = changes.answer();
                 }
-            } catch (IOException _) {
-                statusMessage = LoadRefusal.unreachable(locale, PLAN_LEVEL).line();
+                try {
+                    var response = context.runtime(true)
+                                        .send(HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).file(path)));
+                    if (response.status() == 404) {
+                        // A file the held list does not name: the status line must say which file.
+                        setStatus(MessageCatalogue.format(locale, "plan.changes.file_not_found",
+                                            Map.of("path", OutputSafety.stripControlSequences(path))));
+                        return;
+                    }
+                    if (response.status() != 200) {
+                        setStatus(refusalOf(response));
+                        return;
+                    }
+                    var file = PlanChangeFile.fromJson(response.bodyText());
+                    final boolean applied;
+                    final boolean moved;
+                    synchronized (OverviewFullScreenApp.this) {
+                        applied = changes.showFile(file, answerReadAgainst);
+                        moved = changes.answer() != answerReadAgainst;
+                        if (applied) {
+                            stack.refresh(changes.rows(locale));
+                        }
+                    }
+                    if (applied || !moved) {
+                        // Applied, or the list did not move and the file is simply not one of its rows.
+                        return;
+                    }
+                } catch (IOException _) {
+                    setStatus(LoadRefusal.unreachable(locale, PLAN_LEVEL).line());
+                    return;
+                }
             }
+            setStatus(MessageCatalogue.format(locale, "plan.changes.overtaken", Map.of()));
         }
 
         /**
