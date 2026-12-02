@@ -481,6 +481,10 @@ final class WorkChatDialogue {
             throw new StartPrompt.StartLeftException();
         }
         var reserved = reservedLine(first);
+        if (reserved == ReservedLine.OPEN_ID && !namesStatusTarget(first, loop)) {
+            // `o <word>` that names no status line is the message it is, never a swallowed act.
+            reserved = null;
+        }
         if (reserved != null && handleReserved(reserved, first, loop)) {
             return askMessageOrNew(loop);
         }
@@ -556,8 +560,17 @@ final class WorkChatDialogue {
         return null;
     }
 
-    private String escapedMessage(String first) {
-        if (first.startsWith(" ") && reservedLine(first.substring(1)) != null) {
+    /**
+     * @param line the line the operator typed
+     * @param loop the active chat loop state
+     * @return whether an {@code o <id>} line names a target an {@code o} can open
+     */
+    private boolean namesStatusTarget(String line, ChatLoopState loop) {
+        var id = line.substring(openKey().length() + 1).trim();
+        return loop.statusTargets.containsKey(id);
+    }
+
+    private String escapedMessage(String first) {        if (first.startsWith(" ") && reservedLine(first.substring(1)) != null) {
             return first.substring(1);
         }
         return first;
