@@ -2472,6 +2472,44 @@ class WorkChatDialogueTest {
         }
 
         @Test
+        @DisplayName("a notice turn in the transcript prints no empty reply line")
+        void noticeTurnPrintsNoEmptyReplyLine() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var turns = turnJson("T-1", "operator", "hi", "") + "," + noticeTurnJson("T-9");
+            fixture.start((request, response) -> {
+                if (request.target().endsWith("/chat")) {
+                    response.json(200, chatJson(chatId, "plan", "plan", "outline", turns));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                assertFalse(out.toString().lines().anyMatch(line -> line.strip().equals("replan")), out.toString());
+            }
+        }
+
+        private static String noticeTurnJson(String turnId) {
+            var line = "{\"key\":\"chat.line.task_ended\",\"args\":{\"task_id\":\"TASK-4\",\"outcome\":\"done\"},"
+                                + "\"refs\":[],\"at\":\"2026-10-16T10:00:20Z\"}";
+            return "{\"turn_id\":\"" + turnId + "\",\"kind\":\"notice\",\"author\":\"replan\","
+                                + "\"status\":\"complete\",\"format\":\"plain\",\"untrusted\":false,\"text\":\"\","
+                                + "\"steps\":[],\"refs\":[],\"at\":\"2026-10-16T10:00:20Z\",\"lines\":[" + line + "]}";
+        }
+
+        @Test
         @Timeout(30)
         @DisplayName("o with a word that names no status line is the operator's message")
         void oWithAWordThatNamesNoTargetIsAMessage() throws Exception {
