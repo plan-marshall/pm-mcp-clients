@@ -159,15 +159,64 @@ function staticTextOfValue(value) {
 }
 
 /**
+ * Splits the static text of a `style` attribute into declarations the way CSS does: a `;` inside
+ * a quoted string or a comment does not separate declarations, and a comment is discarded rather
+ * than becoming part of a value.
+ *
+ * @param {string} text
+ * @returns {string[]} the declarations, in source order
+ */
+function splitCssDeclarations(text) {
+  const declarations = [];
+  let current = '';
+  let quote = null;
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index];
+    if (quote) {
+      current += char;
+      if (char === '\\' && index + 1 < text.length) {
+        current += text[index + 1];
+        index += 2;
+        continue;
+      }
+      if (char === quote) quote = null;
+      index += 1;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+      index += 1;
+      continue;
+    }
+    if (char === '/' && text[index + 1] === '*') {
+      const end = text.indexOf('*/', index + 2);
+      index = end < 0 ? text.length : end + 2;
+      continue;
+    }
+    if (char === ';') {
+      declarations.push(current);
+      current = '';
+      index += 1;
+      continue;
+    }
+    current += char;
+    index += 1;
+  }
+  declarations.push(current);
+  return declarations;
+}
+
+/**
  * Checks whether the static text of a `style` attribute holds a declaration that removes the
- * outline. A declaration is `property: value`, split on `;`; an empty or colon-less part is
- * ignored.
+ * outline. A declaration is `property: value`; a part without a colon is ignored.
  *
  * @param {string} text
  * @returns {boolean}
  */
 function styleTextRemovesOutline(text) {
-  return text.split(';').some((declaration) => {
+  return splitCssDeclarations(text).some((declaration) => {
     const colon = declaration.indexOf(':');
     if (colon < 0) return false;
     return isOutlineNone(declaration.slice(0, colon), declaration.slice(colon + 1));
