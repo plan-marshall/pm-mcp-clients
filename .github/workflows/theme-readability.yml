@@ -1,0 +1,28 @@
+# Runs only the Playwright theme-readability contrast & accessibility audit after a merge to
+# main (or on manual dispatch), so it never runs on PRs or the merge queue.
+# Do not add this workflow's checks to any ruleset.
+name: Theme Readability Audit
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  theme-readability:
+    uses: cuioss/cuioss-organization/.github/workflows/reusable-maven-integration-tests.yml@62f33838540c8f837a66de6c3d0dd644c0f3d5da # v0.47.0
+    with:
+      report-name: theme-readability
+      install-playwright: true
+      playwright-browsers: chromium
+      skip-upstream-checks: true
+      skip-on-docs-only: false
+      maven-args-input: |
+        verify -Pe2e -pl pm-web-e2e -am -Dplaywright.project=theme-readability
+      reports-folder: |
+        pm-web-e2e/playwright-report
+        pm-web-e2e/test-results
+      deploy-reports: false
