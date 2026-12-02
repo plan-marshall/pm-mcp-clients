@@ -53,6 +53,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -61,6 +63,7 @@ import picocli.CommandLine.Command;
 @DisplayName("pm-operator command line")
 @EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 class PmOperatorTest {
 
     static final String STATUS = "{\"version\":\"0.1\",\"pid\":42,\"listener\":\"unix\",\"socket_path\":\"/s\","

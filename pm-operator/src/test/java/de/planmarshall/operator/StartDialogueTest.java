@@ -47,6 +47,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 /**
  * The terminal starting dialogue against the contract's mock runtime: the direct verbs with their
@@ -55,6 +56,7 @@ import org.junit.jupiter.api.Test;
  */
 @DisplayName("starting dialogue")
 @EnableGeneratorController
+@ResourceLock("system.in")
 class StartDialogueTest {
 
     private static final String PROJECT = "pm-mcp-clients";

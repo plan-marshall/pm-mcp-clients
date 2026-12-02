@@ -69,6 +69,8 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -97,6 +99,7 @@ import picocli.CommandLine.Command;
 @EnableGeneratorController
 @DisplayName("Exit codes of operator verbs")
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@ResourceLock(Resources.SYSTEM_PROPERTIES)
 class ExitCodesTest {
 
     /** The placeholder of an argument that takes the test's generated id. */
