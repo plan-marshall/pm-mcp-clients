@@ -13,9 +13,9 @@ import { parse, parseCss } from 'svelte/compiler';
  *
  *   - in <style> blocks and .css files: `outline` whose every part is `none` or a zero length,
  *     `outline-style: none`, and `outline-width` with a zero length, with or without !important;
- *   - inline on an element: a `style` attribute whose static text removes the outline, and a
- *     `style:outline`, `style:outline-style` or `style:outline-width` directive with a static
- *     value that does.
+ *   - inline on an element or a component: a `style` attribute whose static text removes the
+ *     outline, and a `style:outline`, `style:outline-style` or `style:outline-width` directive
+ *     with a static value that does.
  *
  * The printed format:
  *

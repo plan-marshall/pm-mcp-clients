@@ -230,12 +230,14 @@ describe('vocabularyLint', () => {
     const css = `
       .a:focus-visible { outline: 0 none; }
       .b:focus-visible { outline-width: 0.0em; }
-      .c:focus-visible { outline: 2px solid transparent; }
+      .c:focus-visible { outline: 0px; }
+      .d:focus-visible { outline-style: none; }
+      .e:focus-visible { outline: 2px solid transparent; }
     `;
     const cssFindings = parseFindings(lintCssSource(css, 'src/styles/outline.css')).filter(
       (f) => f.rule === 'outline: none',
     );
-    expect(cssFindings.map((f) => f.line)).toEqual([2, 3]);
+    expect(cssFindings.map((f) => f.line)).toEqual([2, 3, 4, 5]);
   });
 
   it('flags an inline style attribute or style directive that removes the outline', () => {
@@ -245,9 +247,10 @@ describe('vocabularyLint', () => {
       '<div style:outline="0">B</div>',
       '<div style:outline-style="none">C</div>',
       '<div style="color: inherit; outline:0">D</div>',
-      '<div style="max-width: 1200px">E</div>',
-      '<div style:inline-size={w}>F</div>',
-      '<div style={expr}>G</div>',
+      `<div style:outline={'0'}>E</div>`,
+      '<div style="max-width: 1200px">F</div>',
+      '<div style:inline-size={w}>G</div>',
+      '<div style={expr}>H</div>',
     ].join('\n');
 
     // Act
@@ -259,8 +262,9 @@ describe('vocabularyLint', () => {
       'outline: none',
       'outline: none',
       'outline: none',
+      'outline: none',
     ]);
-    expect(findings.map((f) => f.line)).toEqual([1, 2, 3, 4]);
+    expect(findings.map((f) => f.line)).toEqual([1, 2, 3, 4, 5]);
 
     const insideComponents = parseFindings(
       lintSvelteSource(svelte, 'src/lib/components/StyledElement.svelte'),
