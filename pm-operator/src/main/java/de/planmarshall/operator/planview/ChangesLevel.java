@@ -409,17 +409,7 @@ public final class ChangesLevel {
         var line = new StringBuilder();
         line.append(mark(file)).append(MARK_SEPARATOR);
         line.append(inColumn(pathCell(file))).append(COUNT_SEPARATOR);
-        if (file.binary()) {
-            line.append(MessageCatalogue.format(locale, "plan.changes.binary", Map.of()));
-        } else {
-            line.append(ADDED).append(file.added());
-            if (file.removed() > 0) {
-                line.append(' ').append(REMOVED).append(file.removed());
-            }
-        }
-        if (file.unplanned()) {
-            line.append(MARK_SEPARATOR).append(MessageCatalogue.format(locale, "plan.changes.unplanned", Map.of()));
-        }
+        appendCounts(line, file, locale);
         var row = TuiRow.openable(FILE_PREFIX + file.path(), line.toString(), null);
         return file.binary() ? TuiRow.leaf(FILE_PREFIX + file.path(), line.toString()) : row;
     }
