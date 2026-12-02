@@ -46,11 +46,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("SystemFullScreenTest (VirtualScreenTerminal)")
 @EnabledOnOs({OS.MAC, OS.LINUX})
+@Isolated
 class SystemFullScreenTest {
 
     private static final String STATUS_JSON = """

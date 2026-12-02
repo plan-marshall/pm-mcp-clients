@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Pattern;
 
 
 import org.junit.jupiter.api.BeforeEach;
@@ -176,45 +177,52 @@ class StartStopScriptsTest {
         stopScriptA.toFile().setExecutable(true);
         stopScriptB.toFile().setExecutable(true);
 
-        // Find an open port for worktree A's mock
-        int portA;
-        try (var s = new ServerSocket(0)) {
-            portA = s.getLocalPort();
-        }
-
-        // Start a mock runtime process simulating worktree A, on the classpath this test runs with:
-        // it holds the module, pm-api and every dependency without a classpath file of start.sh.
+        // Start a mock runtime process simulating worktree A, letting the OS pick an ephemeral port
+        // inside the process so another concurrent test cannot grab a pre-probed port in between.
+        var logA = worktreeA.resolve("target/pm-mock-runtime.log");
         var cp = System.getProperty("java.class.path");
         var pbA = new ProcessBuilder(
                 "java", "-cp", cp,
                 "de.planmarshall.mock.cli.MockRuntimeCli",
                 "--scenario", "status-only",
-                "--web-port", String.valueOf(portA)
+                "--web-port", "0"
         );
         pbA.directory(worktreeA.toFile());
+        pbA.redirectErrorStream(true);
+        pbA.redirectOutput(logA.toFile());
         var processA = pbA.start();
         try {
-            // Write worktree A's PID file and log file
             Files.writeString(worktreeA.resolve("target/pm-mock-runtime.pid"), String.valueOf(processA.pid()));
-            Files.writeString(worktreeA.resolve("target/pm-mock-runtime.log"), "Loopback Web Port:  " + portA + "\n");
 
-            // Wait until processA is alive and listening
-            long deadline = System.currentTimeMillis() + 3000;
+            // Wait until processA prints its bound port and is listening
+            var portPattern = Pattern.compile("Loopback Web Port:\\s+(\\d+)");
+            int portA = -1;
+            boolean connected = false;
+            long deadline = System.currentTimeMillis() + 10_000;
             while (System.currentTimeMillis() < deadline && processA.isAlive()) {
-                try {
-                    new Socket("127.0.0.1", portA).close();
-                    break;
-                } catch (Exception _) {
-                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(100));
+                var logText = Files.exists(logA) ? Files.readString(logA, StandardCharsets.UTF_8) : "";
+                var matcher = portPattern.matcher(logText);
+                if (matcher.find()) {
+                    portA = Integer.parseInt(matcher.group(1));
+                    try (var probe = new Socket("127.0.0.1", portA)) {
+                        if (probe.isConnected()) {
+                            connected = true;
+                            break;
+                        }
+                    } catch (IOException _) {
+                        // Listener may still be finishing startup
+                    }
                 }
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(100));
             }
-            if (!processA.isAlive()) {
-                var errOutput = new String(processA.getErrorStream().readAllBytes(), StandardCharsets.UTF_8);
-                var stdOutput = new String(processA.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-                throw new AssertionError("processA exited early (code " + processA.exitValue() + "):\nSTDOUT: " + stdOutput + "\nSTDERR: " + errOutput);
+            if (!processA.isAlive() || portA <= 0 || !connected) {
+                var logOutput = Files.exists(logA) ? Files.readString(logA, StandardCharsets.UTF_8) : "";
+                throw new AssertionError("processA failed to start (alive=" + processA.isAlive()
+                        + (processA.isAlive() ? "" : ", code=" + processA.exitValue())
+                        + ", port=" + portA + ", connected=" + connected + "):\n" + logOutput);
             }
 
-            // In worktree B, log points to portA or 7420, but worktree B has NO PID file (or its own PID)
+            // In worktree B, log points to portA, but worktree B has NO PID file (or its own PID)
             Files.writeString(worktreeB.resolve("target/pm-mock-runtime.log"), "Loopback Web Port:  " + portA + "\n");
 
             // Execute stop.sh in worktree B
