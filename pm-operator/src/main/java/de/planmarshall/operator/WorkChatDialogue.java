@@ -572,7 +572,8 @@ final class WorkChatDialogue {
         return loop.statusTargets.containsKey(id);
     }
 
-    private String escapedMessage(String first) {        if (first.startsWith(" ") && reservedLine(first.substring(1)) != null) {
+    private String escapedMessage(String first) {
+        if (first.startsWith(" ") && reservedLine(first.substring(1)) != null) {
             return first.substring(1);
         }
         return first;
@@ -713,7 +714,8 @@ final class WorkChatDialogue {
     /**
      * A notice that arrives while no reply is followed is printed above the prompt at once.
      */
-    private void onNotice(ChatStreamFollower.NoticeTurn notice) {        synchronized (this) {
+    private void onNotice(ChatStreamFollower.NoticeTurn notice) {
+        synchronized (this) {
             var loop = activeLoop;
             if (loop == null) {
                 earlyNotices.put(notice.turnId(), notice);
@@ -857,7 +859,7 @@ final class WorkChatDialogue {
         var cleanSubject = OutputSafety.stripControlSequences(subjectId);
         switch (ended.endedBy()) {
             case OPERATOR -> printEnded(ended.device() != null || ended.channel() != null
-                                                ? "control.chat.ended_elsewhere" : "control.chat.ended",
+                                                    ? "control.chat.ended_elsewhere" : "control.chat.ended",
                                 Map.of(KEY_SUBJECT, cleanSubject,
                                                     "channel", OutputSafety.stripControlSequences(
                                                                         Objects.requireNonNullElse(ended.channel(), "")),

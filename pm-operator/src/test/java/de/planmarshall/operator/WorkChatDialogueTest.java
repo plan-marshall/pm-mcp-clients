@@ -12,7 +12,6 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,8 +42,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
-import org.jspecify.annotations.Nullable;
+import java.util.regex.Pattern;
 import org.jline.reader.LineReader;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.chat.ChatResource;
@@ -2468,7 +2468,7 @@ class WorkChatDialogueTest {
         }
 
         private static int countIn(String text, String needle) {
-            return text.split(java.util.regex.Pattern.quote(needle), -1).length - 1;
+            return text.split(Pattern.quote(needle), -1).length - 1;
         }
 
         @Test
@@ -2491,8 +2491,8 @@ class WorkChatDialogueTest {
                     var ref = "{\"kind\":\"decision\",\"id\":\"" + decisionId + "\"}";
                     response.json(200, chats.get() == 1
                                         ? chatJson(chatId, "plan", "plan", "outline",
-                                                            turnJson("T-1", "operator", "hi", "") + ","
-                                                                                + turnJson("T-2", "replan", "answer", ref))
+                                        turnJson("T-1", "operator", "hi", "") + ","
+                                                            + turnJson("T-2", "replan", "answer", ref))
                                         : emptyChat(chatId));
                 } else {
                     response.send(404, null, "");
@@ -2548,7 +2548,7 @@ class WorkChatDialogueTest {
                 term.type("q\n");
                 term.endOfInput();
                 runner.join(5000);
-                assertFalse(out.toString().lines().anyMatch(line -> line.strip().equals("replan")), out.toString());
+                assertFalse(out.toString().lines().anyMatch(line -> "replan".equals(line.strip())), out.toString());
             }
         }
 
@@ -2737,7 +2737,8 @@ class WorkChatDialogueTest {
         @Test
         @Timeout(20)
         @DisplayName("two threads asking for the reader build one line reader")
-        void readerIsBuiltOnce() throws Exception {            var created = new AtomicInteger();
+        void readerIsBuiltOnce() throws Exception {
+            var created = new AtomicInteger();
             var building = new CountDownLatch(1);
             var release = new CountDownLatch(1);
             try (var term = VirtualScreenTerminal.create(160, 40)) {
@@ -3017,7 +3018,8 @@ class WorkChatDialogueTest {
             return noticePayload("C-1", "T-9", lines);
         }
 
-        private Map<String, Object> noticePayload(String chatId, String turnId, int lines) {            var narrative = new ArrayList<Map<String, Object>>();
+        private Map<String, Object> noticePayload(String chatId, String turnId, int lines) {
+            var narrative = new ArrayList<Map<String, Object>>();
             var keys = List.of("task_ended", "phase_changed", "decision_opened", "pr_merged", "version_changed");
             for (int index = 0; index < lines; index++) {
                 var key = keys.get(index);
