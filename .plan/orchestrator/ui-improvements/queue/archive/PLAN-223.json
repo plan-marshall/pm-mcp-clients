@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-223",
+  "slug": "web-onboarding-chat-dialog",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-223-web-onboarding-chat-dialog",
+  "pr": "673",
+  "landing": "landings/PLAN-223.md",
+  "seq": 224
+}
