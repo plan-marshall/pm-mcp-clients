@@ -2542,6 +2542,8 @@ class WorkChatDialogueTest {
                 assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
                 term.type("hi\n\n");
                 assertTrue(term.awaitOutput("visible answer", 1, 5000), term.rawOutput());
+                // The second chat prompt proves the reply ended and the notices were flushed.
+                assertTrue(term.awaitOutput("you", 2, 5000), term.rawOutput());
                 term.type("q\n");
                 term.endOfInput();
                 runner.join(5000);
@@ -2550,7 +2552,7 @@ class WorkChatDialogueTest {
                 assertAll(
                                     () -> assertFalse(all.contains("pwned"), all),
                                     () -> assertTrue(all.contains("visible answer"), all),
-                                    () -> assertTrue(out.toString().contains("fix-relay started"), out.toString()));
+                                    () -> assertTrue(out.toString().contains("fix-relay started"), all));
             }
         }
 
@@ -2562,17 +2564,19 @@ class WorkChatDialogueTest {
             var newChatId = "C-" + Generators.integers(10, 99).next();
             var decisionId = "Q-" + Generators.integers(100, 999).next();
             var chats = new AtomicInteger();
-            var reopened = new CountDownLatch(1);
+            var armed = new CountDownLatch(1);
+            var done = new CountDownLatch(1);
             var posted = new CopyOnWriteArrayList<String>();
             fixture.start((request, response) -> {
                 var path = request.target();
                 if (path.endsWith("/events")) {
                     try (var stream = response.events(200)) {
-                        if (!reopened.await(5, TimeUnit.SECONDS)) {
+                        if (!armed.await(5, TimeUnit.SECONDS)) {
                             return;
                         }
                         stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                             noticeMerged(newChatId, "T-9", 216)));
+                        assertTrue(done.await(10, TimeUnit.SECONDS), "the stream stays open until the test is done");
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -2590,7 +2594,6 @@ class WorkChatDialogueTest {
                                                                 + turnJson("T-2", "replan", "answer", ref)));
                     } else {
                         response.json(200, emptyChat(newChatId));
-                        reopened.countDown();
                     }
                 } else {
                     response.send(404, null, "");
@@ -2610,11 +2613,15 @@ class WorkChatDialogueTest {
                 assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
                 term.type("new\n");
                 term.type("y\n");
+                // The second prompt proves the reset ran and the new chat's id is installed.
+                assertTrue(term.awaitOutput("you", 2, 5000), term.rawOutput());
+                armed.countDown();
                 assertTrue(term.awaitOutput("#216 merged", 1, 5000), term.rawOutput());
                 term.type("o " + decisionId + "\n\n");
                 term.type("q\n");
                 term.endOfInput();
                 runner.join(5000);
+                done.countDown();
                 var target = outcome.get() == null ? null : outcome.get().openTarget();
                 assertNull(target);
                 assertTrue(posted.stream().anyMatch(body -> body.contains("o " + decisionId)), posted.toString());
