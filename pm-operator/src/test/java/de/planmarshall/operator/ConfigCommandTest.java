@@ -333,9 +333,10 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(0, code, text),
-                            () -> assertTrue(text.contains(
-                                                "Changed meanwhile: it is now 30. Yours was not applied."), text),
-                            () -> assertFalse(text.contains("HTTP 409"), text),
+                            () -> assertTrue(err.toString().contains(
+                                                "Changed meanwhile: it is now 30. Yours was not applied."), err.toString()),
+                            () -> assertFalse(err.toString().contains("HTTP 409"), err.toString()),
+                            () -> assertFalse(text.contains("Changed meanwhile"), text),
                             () -> assertEquals(2, bodies.size(), bodies.toString()),
                             () -> assertTrue(bodies.get(1).contains("\"revision\":5"), bodies.get(1)));
     }
@@ -388,12 +389,14 @@ class ConfigCommandTest {
 
         int code = executeWithTyped("\n\n", "config", "set", key, "60");
         var text = out.toString();
+        var errors = err.toString();
 
         assertAll(
                             () -> assertEquals(0, code, text),
-                            () -> assertTrue(text.contains("Changed meanwhile: it is now 30. Yours was not applied."), text),
-                            () -> assertTrue(text.contains("Changed meanwhile: it is now 45. Yours was not applied."), text),
-                            () -> assertFalse(text.contains("HTTP 409"), text),
+                            () -> assertFalse(text.contains("Changed meanwhile"), text),
+                            () -> assertTrue(errors.contains("Changed meanwhile: it is now 30. Yours was not applied."), errors),
+                            () -> assertTrue(errors.contains("Changed meanwhile: it is now 45. Yours was not applied."), errors),
+                            () -> assertFalse(errors.contains("HTTP 409"), errors),
                             () -> assertEquals(3, bodies.size(), bodies.toString()),
                             () -> assertTrue(bodies.get(2).contains("\"revision\":6"), bodies.get(2)));
     }
@@ -416,8 +419,12 @@ class ConfigCommandTest {
 
         assertAll(
                             () -> assertEquals(3, code, text),
-                            () -> assertTrue(text.contains("Changed meanwhile: it is now 30"), text),
-                            () -> assertTrue(text.contains("--no-input stops here."), text));
+                            () -> assertEquals(List.of(
+                                                                    "Changed meanwhile: it is now 30. Yours was not applied.",
+                                                                    "Changed meanwhile: it is now 30; --no-input stops here."),
+                                                text.lines().toList(),
+                                                "the conflict line, then the --no-input line, both on stdout"),
+                            () -> assertEquals("", err.toString(), "no refusal line on stderr"));
     }
 
     @Test
@@ -695,6 +702,25 @@ class ConfigCommandTest {
                             () -> assertEquals(1, code),
                             () -> assertFalse(steps.isEmpty(), "the refused request must be a step POST: " + steps),
                             () -> assertTrue(err.toString().contains("The runtime refused"), err.toString()));
+    }
+
+    @Test
+    @DisplayName("a config aspect renders the refusal of the initial state read")
+    void configAspectReportsARefusedStateRead() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var requests = new ArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            response.send(409, null, "{\"error\":\"onboarding_incomplete\"}");
+        });
+
+        int code = execute("config", "language", "--interface", "de");
+
+        assertAll(
+                            () -> assertEquals(1, code, out.toString() + err),
+                            () -> assertTrue(requests.contains("GET /api/v1/onboarding/state"), requests.toString()),
+                            () -> assertTrue(err.toString().contains("A setup step is still missing"), err.toString()),
+                            () -> assertFalse(out.toString().contains("A setup step is still missing"), out.toString()));
     }
 
     @Test

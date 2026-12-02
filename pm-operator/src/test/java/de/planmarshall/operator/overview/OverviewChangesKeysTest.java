@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -22,19 +24,24 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.changes.PlanChangesAnswer;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OverviewStateStore;
+import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
@@ -54,6 +61,7 @@ import org.junit.jupiter.api.io.TempDir;
  * ({@code doc/design/terminal-client/16-plan-view.adoc#changes}).
  */
 @DisplayName("The changes level's keys and its live read")
+@EnableGeneratorController
 class OverviewChangesKeysTest {
 
     private static final String PLAN = "fix-relay";
@@ -68,7 +76,9 @@ class OverviewChangesKeysTest {
     private RuntimeFixture fixture;
     private final Map<String, String> bodies = new LinkedHashMap<>();
     private final Map<String, String> refusals = new LinkedHashMap<>();
-    private final List<String> reads = new ArrayList<>();
+    private final List<String> reads = new CopyOnWriteArrayList<>();
+    private Runnable onFileRead = () -> {
+    };
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
     private OverviewFullScreenApp app;
     private TuiScreenDriver.KeyHandler keys;
@@ -133,6 +143,10 @@ class OverviewChangesKeysTest {
         if (body == null) {
             response.send(404, null, "{\"error\":\"target_not_found\"}");
             return;
+        }
+        if (FILE_PATH.equals(path)) {
+            // A capture can land between the file read and the key that applies it.
+            onFileRead.run();
         }
         response.json(200, body);
     }
@@ -301,6 +315,97 @@ class OverviewChangesKeysTest {
                                                     reads.toString()),
                                 () -> assertTrue(rowsText().contains(" y"), rowsText()),
                                 () -> assertTrue(rowsText().contains("+5"), rowsText()));
+        }
+
+        @Test
+        @DisplayName("a capture that lands between the file read and the apply keeps the stale hunks out")
+        void aCaptureOvertakesTheFileRead() throws Exception {
+            open();
+            keys.handle(TuiKeyAction.CHANGES);
+            var freshHead = Generators.letterStrings(4, 6).next().toLowerCase(Locale.ROOT) + "0123456789";
+            var added = Generators.integers(3, 9).next();
+            // The capture replaces the list while the key's read is in flight: the read was started
+            // against the older one, and the capture's update is the one the live refresh applies.
+            onFileRead = () -> {
+                var level = app.changesLevel(PLAN);
+                if (level == null) {
+                    throw new IllegalStateException("the view holds no changes level for " + PLAN);
+                }
+                try {
+                    var fresh = PlanChangesAnswer.fromJson(list(freshHead, added, 1));
+                    level.update(fresh, PlanChangeSizes.Probe.NOT_LANDED);
+                } catch (IOException e) {
+                    throw new IllegalStateException("the capture's list is unreadable", e);
+                }
+            };
+            selectNaming("a/B.java");
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(
+                                () -> assertTrue(reads.contains("GET " + FILE_PATH), reads.toString()),
+                                () -> assertTrue(header().contains(freshHead.substring(0, 7)), header()),
+                                () -> assertFalse(rowsText().contains("@@"),
+                                                    "the hunks of the older list are not applied: " + rowsText()),
+                                () -> assertFalse(rowsText().contains(" x"),
+                                                    "no stale line is shown: " + rowsText()));
+        }
+
+        @Test
+        @DisplayName("a capture that overtakes the first read is read again against the new list")
+        void aCaptureOvertakenOnceIsReadAgain() throws Exception {
+            open();
+            keys.handle(TuiKeyAction.CHANGES);
+            var freshHead = Generators.letterStrings(4, 6).next().toLowerCase(Locale.ROOT) + "0123456789";
+            var overtaken = new AtomicBoolean();
+            onFileRead = () -> {
+                if (overtaken.compareAndSet(false, true)) {
+                    try {
+                        app.changesLevel(PLAN).update(PlanChangesAnswer.fromJson(list(freshHead, 5, 1)),
+                                            PlanChangeSizes.Probe.NOT_LANDED);
+                    } catch (IOException e) {
+                        throw new IllegalStateException("the capture's list is unreadable", e);
+                    }
+                }
+            };
+            selectNaming("a/B.java");
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(
+                                () -> assertTrue(overtaken.get(), "the capture landed during the first read"),
+                                () -> assertTrue(header().contains(freshHead.substring(0, 7)), header()),
+                                () -> assertTrue(rowsText().contains("@@"),
+                                                    "the read started again against the new list: " + rowsText()));
+        }
+
+        @Test
+        @DisplayName("a capture that overtakes every attempt says so on the status line")
+        void aCaptureOvertakesEveryAttempt() throws Exception {
+            open();
+            keys.handle(TuiKeyAction.CHANGES);
+            var attempts = new AtomicInteger();
+            onFileRead = () -> {
+                var attempt = attempts.incrementAndGet();
+                try {
+                    app.changesLevel(PLAN).update(
+                                        PlanChangesAnswer.fromJson(list("a" + attempt + "b2c3d4e5f6", 2 + attempt, 1)),
+                                        PlanChangeSizes.Probe.NOT_LANDED);
+                } catch (IOException e) {
+                    throw new IllegalStateException("the capture's list is unreadable", e);
+                }
+            };
+            selectNaming("a/B.java");
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(
+                                () -> assertEquals(2, attempts.get(), "the bounded retry reads twice"),
+                                () -> assertFalse(rowsText().contains("@@"),
+                                                    "no stale hunks are shown: " + rowsText()),
+                                () -> assertTrue(statusText().contains(
+                                                    "The list changed while the file was read; open the file again."),
+                                                    statusText()));
         }
 
         @Test

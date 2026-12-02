@@ -31,7 +31,7 @@ import picocli.CommandLine.Command;
 final class OperatorVerbs {
 
     /** The commands only the console offers, beside the verbs of the command tree. */
-    private static final List<String> CONSOLE_ONLY = List.of("exit", "quit", "help", "tui");
+    private static final List<String> CONSOLE_ONLY = List.of("exit", "help", "tui");
 
     private OperatorVerbs() {
     }
