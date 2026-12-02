@@ -537,7 +537,7 @@ class WorkChatDialogueTest {
                         stream.send("chat.turn.delta",
                                             eventData("chat.turn.delta", subject,
                                                                 Map.of("chat_id", "C-1", "turn_id", "T-2",
-                                                                                    "text", " two \u001b[31mred\u001b[0m\n")));
+                                                                                    "text", " two \u001b[31mred\u001b[0m\u001b]0;pwned-delta\u0007\n")));
                         stream.send("chat.turn.completed",
                                             eventData("chat.turn.completed", subject,
                                                                 Map.of("chat_id", "C-1", "turn_id", "T-2",
@@ -587,6 +587,8 @@ class WorkChatDialogueTest {
                                 () -> assertTrue(combined.contains("reads the outline"), combined),
                                 () -> assertTrue(screen.contains("Part two red"), screen),
                                 () -> assertFalse(screen.contains("\u001b["), screen),
+                                () -> assertFalse(virtual.rawOutput().contains("pwned-delta"),
+                                                    virtual.rawOutput()),
                                 () -> assertTrue(screen.contains("\""), "untrusted turn must be quoted: " + screen),
                                 () -> assertTrue(combined.contains("Left the chat; it stays with " + subject + "."),
                                                     combined));
@@ -2469,6 +2471,73 @@ class WorkChatDialogueTest {
 
         private static int countIn(String text, String needle) {
             return text.split(Pattern.quote(needle), -1).length - 1;
+        }
+
+        @Test
+        @Timeout(30)
+        @DisplayName("control sequences of a completion and a notice never reach the output")
+        void controlSequencesNeverReachTheOutput() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var firstPosted = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        if (!firstPosted.await(5, TimeUnit.SECONDS)) {
+                            return;
+                        }
+                        stream.send("chat.turn.started", eventData("chat.turn.started", SUBJECT, Map.of(
+                                            "chat_id", chatId, "turn_id", "T-2", "kind", "message",
+                                            "author", "replan", "format", "plain", "untrusted", false,
+                                            "model", "sonnet",
+                                            "context", Map.of("knows", List.of(), "as_of", "2026-10-16T10:00:00Z"))));
+                        var noticeLine = Map.of("key", "chat.line.version_changed",
+                                            "args", Map.of("version", 8, "cause", "\u001b]0;pwned-notice\u0007chat"),
+                                            "refs", List.of(), "at", "2026-10-16T10:00:20Z");
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT, Map.of(
+                                            "chat_id", chatId, "turn_id", "T-9", "kind", "notice", "status", "complete",
+                                            "untrusted", false, "text", "", "refs", List.of(),
+                                            "lines", List.of(noticeLine))));
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT, Map.of(
+                                            "chat_id", chatId, "turn_id", "T-2", "kind", "message",
+                                            "status", "complete", "untrusted", false,
+                                            "text", "\u001b]0;pwned-complete\u0007visible answer",
+                                            "refs", List.of(), "lines", List.of())));
+                        pump();
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/turns")) {
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                    firstPosted.countDown();
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("hi\n\n");
+                assertTrue(term.awaitOutput("visible answer", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                var all = term.rawOutput() + "\n" + out;
+                assertAll(
+                                    () -> assertFalse(all.contains("pwned"), all),
+                                    () -> assertTrue(all.contains("visible answer"), all),
+                                    () -> assertTrue(out.toString().contains("version 8"), out.toString()));
+            }
         }
 
         @Test
