@@ -493,6 +493,10 @@ final class WorkChatDialogue {
             if (turn.status() == TurnStatus.STREAMING) {
                 loop.partialTurnIds.add(turn.turnId());
                 showTurn(turn, loop);
+            } else if (turn.kind() == TurnKind.NOTICE) {
+                // A notice is cumulative: the per-turn renderer shows its news and its references,
+                // even when the live listener already printed an earlier emission of the turn.
+                showTurn(turn, loop);
             } else if (loop.printedTurnIds.add(turn.turnId())) {
                 renderStatusOnce(turn, loop);
                 showTurn(turn, loop);
