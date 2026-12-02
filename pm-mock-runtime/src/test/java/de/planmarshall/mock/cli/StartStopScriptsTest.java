@@ -197,6 +197,7 @@ class StartStopScriptsTest {
             // Wait until processA prints its bound port and is listening
             var portPattern = Pattern.compile("Loopback Web Port:\\s+(\\d+)");
             int portA = -1;
+            boolean connected = false;
             long deadline = System.currentTimeMillis() + 10_000;
             while (System.currentTimeMillis() < deadline && processA.isAlive()) {
                 var logText = Files.exists(logA) ? Files.readString(logA, StandardCharsets.UTF_8) : "";
@@ -205,6 +206,7 @@ class StartStopScriptsTest {
                     portA = Integer.parseInt(matcher.group(1));
                     try (var probe = new Socket("127.0.0.1", portA)) {
                         if (probe.isConnected()) {
+                            connected = true;
                             break;
                         }
                     } catch (IOException _) {
@@ -213,11 +215,11 @@ class StartStopScriptsTest {
                 }
                 LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(100));
             }
-            if (!processA.isAlive() || portA <= 0) {
+            if (!processA.isAlive() || portA <= 0 || !connected) {
                 var logOutput = Files.exists(logA) ? Files.readString(logA, StandardCharsets.UTF_8) : "";
                 throw new AssertionError("processA failed to start (alive=" + processA.isAlive()
                         + (processA.isAlive() ? "" : ", code=" + processA.exitValue())
-                        + ", port=" + portA + "):\n" + logOutput);
+                        + ", port=" + portA + ", connected=" + connected + "):\n" + logOutput);
             }
 
             // In worktree B, log points to portA, but worktree B has NO PID file (or its own PID)

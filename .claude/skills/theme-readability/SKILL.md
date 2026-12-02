@@ -37,7 +37,7 @@ Follow `AGENTS.md` (Ports) and `pm-web-app/README.md` (and inspect `pm-web-e2e/p
    ```bash
    (cd pm-web-e2e && npm run test:theme)
    ```
-   Or via Maven with an explicit project override (from the repository root):
+   Or via Maven with an explicit project override from the repository root (stop any self-started mock on the default port with `./pm-mock-runtime/stop.sh` first so `-Pe2e` does not reuse a stale mock):
    ```bash
    ./mvnw verify -Pe2e -pl pm-web-e2e -am -Dplaywright.project=theme-readability
    ```
@@ -47,7 +47,7 @@ Follow `AGENTS.md` (Ports) and `pm-web-app/README.md` (and inspect `pm-web-e2e/p
 - Fix the underlying token, CSS rule, markup contrast, or ARIA label in the design system (`pm-web-app/src/styles/tokens.css`, `pm-web-app/src/styles/base.css`) or component, guided by `doc/design/web-app/theme-readability.adoc`.
 - Also verify token parity and contrast invariants in `pm-web-app/src/styles/tokens.test.ts` (`npm run test:ci` inside `pm-web-app`).
 - Never silence a red check by deleting/skipping tests or adding an unreasoned exception:
-  - Every `CONTRAST_ALLOWLIST` entry in `pm-web-e2e/tests/theme-readability.spec.js:642` must name both `selector` and `reason` (enforced by a guard test in the same spec).
+  - Every `CONTRAST_ALLOWLIST` entry in `pm-web-e2e/tests/theme-readability.spec.js:589` must name both `selector` and `reason` (enforced by the guard test at `pm-web-e2e/tests/theme-readability.spec.js:642`).
   - Do not add entries to `pm-web-e2e/tests/text-guard-baseline.json` to mask newly introduced untranslated or guard-violating strings.
 - Re-run both the targeted `-g` reproduction and the full `npm run test:theme` in `pm-web-e2e` before committing.
 
