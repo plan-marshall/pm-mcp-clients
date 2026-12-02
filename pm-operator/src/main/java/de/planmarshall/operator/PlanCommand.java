@@ -620,7 +620,7 @@ public final class PlanCommand implements Callable<Integer> {
                 out.printf("  %s \u00b7 %s %-20s %s%n",
                                     MessageCatalogue.format(locale, "operator.plan.tree.context",
                                                         Map.of(KEY_PROJECT, projectStr)),
-                                    MessageCatalogue.format(locale, "overview.kind.epic", Map.of()),
+                                    MessageCatalogue.format(locale, "common.kind.epic", Map.of()),
                                     epicStr,
                                     MessageCatalogue.format(locale, "operator.plan.tree.hint_project_epic",
                                                         Map.of(KEY_PROJECT, projectStr, "epic", epicStr)));

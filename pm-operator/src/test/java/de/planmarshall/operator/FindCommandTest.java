@@ -589,6 +589,15 @@ class FindCommandTest {
             }
         }
 
+        @Test
+        @DisplayName("falls back to the wire kind value when no common.kind catalogue key exists")
+        void kindOfFallsBackToWireWhenCatalogueKeyIsAbsent() {
+            var missingWire = "missing-" + Generators.letterStrings(5, 10).next().toLowerCase(java.util.Locale.ROOT);
+            for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
+                assertEquals(missingWire, FindCommand.kindOf(missingWire, locale));
+            }
+        }
+
         private String renderedPageOfEveryKind(String locale) throws IOException {
             var out = new StringWriter();
             new FindCommand(context(Map.of(), false, ""))

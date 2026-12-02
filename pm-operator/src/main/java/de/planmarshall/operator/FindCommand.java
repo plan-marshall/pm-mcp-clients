@@ -108,9 +108,7 @@ public final class FindCommand implements Callable<Integer> {
 
     private static final String TITLE_LINE = "  %-3s %-12s %s%n";
 
-    /** The catalogue area that carries the shared kind words, and their key prefix. */
-    private static final String KIND_AREA = "common";
-
+    /** The key prefix for the shared kind words in the catalogue. */
     private static final String KIND_KEY_PREFIX = "common.kind.";
 
     private final OperatorContext context;
@@ -218,8 +216,13 @@ public final class FindCommand implements Callable<Integer> {
      * @return the word, or the wire value where the catalogue carries none
      */
     static String kindOf(FindKind kind, String locale) {
-        return MessageCatalogue.getMessages(locale, KIND_AREA)
-                            .getOrDefault(KIND_KEY_PREFIX + kind.value(), kind.value());
+        return kindOf(kind.value(), locale);
+    }
+
+    static String kindOf(String wire, String locale) {
+        var key = KIND_KEY_PREFIX + wire;
+        var text = MessageCatalogue.format(locale, key, Map.of());
+        return key.equals(text) ? wire : text;
     }
 
     /**
