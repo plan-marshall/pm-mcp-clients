@@ -204,7 +204,9 @@ class StartStopScriptsTest {
                 if (matcher.find()) {
                     portA = Integer.parseInt(matcher.group(1));
                     try (var probe = new Socket("127.0.0.1", portA)) {
-                        break;
+                        if (probe.isConnected()) {
+                            break;
+                        }
                     } catch (IOException _) {
                         // Listener may still be finishing startup
                     }
