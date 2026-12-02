@@ -59,5 +59,8 @@ describe('outputSafety', () => {
     // The DCS was unterminated when the OSC began, so its introducer is taken and its text stays,
     // even though removing the OSC would otherwise leave a joinable `ESC P … ESC \`.
     expect(stripControlSequences('a\u001BPx\u001B]y\u0007z\u001B\\b')).toBe('axzb');
+    // The CSI is judged on the original text: removing the OSC between `ESC [3` and `1m` must not
+    // assemble a sequence that was never there.
+    expect(stripControlSequences('a\u001B[3\u001B]x\u00071mb')).toBe('a[31mb');
   });
 });
