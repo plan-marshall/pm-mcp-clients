@@ -4,6 +4,29 @@ import { appDependencyMismatches, appDependencyMismatchMessage } from './scripts
 import { BASE_URL, WEB_PORT } from './tests/helpers/ports.js';
 
 const customPortsPassed = Boolean(process.env.PM_WEB_PORT || process.env.PM_MOCK_WEB_PORT);
+const includeThemeReadability =
+  process.env.PM_E2E_INCLUDE_THEME === '1' ||
+  process.argv.some((arg) => arg === '--project=theme-readability' || arg === 'theme-readability');
+
+if (includeThemeReadability) {
+  process.env.PM_E2E_INCLUDE_THEME = '1';
+}
+
+const projects = [
+  {
+    name: 'chromium',
+    testIgnore: /theme-readability\.spec\.js/,
+    use: { ...devices['Desktop Chrome'] },
+  },
+];
+
+if (includeThemeReadability) {
+  projects.push({
+    name: 'theme-readability',
+    testMatch: /theme-readability\.spec\.js/,
+    use: { ...devices['Desktop Chrome'] },
+  });
+}
 
 // Playwright starts the webServer before the global setup runs, so the tree Vite is started from
 // is checked here: a pm-web-app/node_modules that does not match its lock stops the run before
@@ -33,10 +56,5 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI && !customPortsPassed,
     timeout: 30000,
   },
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-  ],
+  projects,
 });

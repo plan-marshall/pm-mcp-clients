@@ -176,8 +176,9 @@ test.describe('The recorded interface language', () => {
     await page.locator('input[name="interface-language"][value="de"]').check();
     await page.locator('input[name="model-language"][value="de"]').check();
     await page.getByTestId('language-record').click();
+    // The consent screen comes up in the language just recorded, as the previous case asserts.
     await expect(
-      page.getByRole('heading', { name: 'Look for harnesses on this machine?' }),
+      page.getByRole('heading', { name: 'Auf dieser Maschine nach Harnesses suchen?' }),
     ).toBeVisible();
 
     // Act: a fresh browser — empty storage — pairs with the same machine.

@@ -340,14 +340,16 @@ public final class StartPrompt {
      * @return the reader over the terminal this dialogue draws on
      */
     public LineReader reader() {
-        if (reader == null) {
-            try {
-                reader = LineReaderBuilder.builder().terminal(context.createTerminal()).build();
-            } catch (IOException e) {
-                throw new IllegalStateException("cannot open the terminal: " + e.getMessage(), e);
+        synchronized (this) {
+            if (reader == null) {
+                try {
+                    reader = LineReaderBuilder.builder().terminal(context.createTerminal()).build();
+                } catch (IOException e) {
+                    throw new IllegalStateException("cannot open the terminal: " + e.getMessage(), e);
+                }
             }
+            return reader;
         }
-        return reader;
     }
 
     /**

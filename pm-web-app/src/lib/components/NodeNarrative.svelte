@@ -13,7 +13,7 @@
   import Icon from './Icon.svelte';
   import Link from './Link.svelte';
   import WorkflowIcon from './WorkflowIcon.svelte';
-  import { formatAddress } from '../routes';
+  import { formatAddress, pathForRoute } from '../routes';
   import { switchTab } from '../navigation/history';
   import { addressOfState, runtimeStore, selectObjectTab } from '../stores/runtime';
 
@@ -70,6 +70,29 @@
 
   let childTasks = $derived(collectLeafTasks(node));
   let subNodes = $derived((node.sub_nodes ?? []).filter((child) => child.state !== 'not_in_plan'));
+
+  /**
+   * @param taskId the task a row stands for
+   * @returns the task's own address, or `null` when the plan names none
+   */
+  function taskAddress(taskId: string): string | null {
+    return pathForRoute('task', { planId: plan.plan_id, taskId });
+  }
+
+  /**
+   * Opens a child task from its row, taking over only the plain left click the app itself serves:
+   * a modified click keeps the browser's own opening of the address, as `UpLink` does.
+   *
+   * @param event the click on the row's link
+   * @param taskId the task the row opens
+   */
+  function activateChildTask(event: MouseEvent, taskId: string): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    onSelectTask(taskId);
+  }
 </script>
 
 <div class="node-narrative" data-testid="node-narrative" data-plan-id={plan.plan_id}>
@@ -134,10 +157,11 @@
       <h4 class="node-narrative__section-title">{$t('plan.node.child_tasks')}</h4>
       <div class="node-narrative__tasks">
         {#each childTasks as task (task.task_id)}
-          <button
-            type="button"
+          {@const taskHref = taskAddress(task.task_id)}
+          <a
             class="child-task"
-            onclick={() => onSelectTask(task.task_id)}
+            href={taskHref ?? undefined}
+            onclick={(event) => activateChildTask(event, task.task_id)}
             data-testid="node-child-task-{task.task_id}"
           >
             <span class="child-task__glyph" aria-hidden="true"
@@ -173,7 +197,7 @@
             >
               {task.activity_link ? $t('plan.node.has_activity') : $t('plan.node.no_activity_link')}
             </span>
-          </button>
+          </a>
         {/each}
       </div>
     </section>
@@ -189,14 +213,19 @@
               type="button"
               class="child-node"
               onclick={() => onSelectNode(subNode.node_id)}
-              aria-label={`${getNodeDisplayName(subNode, $t)} — ${$t('plan.node.select')}`}
               data-testid="node-child-node-{subNode.node_id}"
             >
               <span class="child-node__glyph" aria-hidden="true"
                 ><Icon name={getNodeStateIcon(subNode.state)} size={16} /></span
               >
               <span class="child-node__title">{getNodeDisplayName(subNode, $t)}</span>
-              <span class="child-node__kind">{displayState('node_kind', subNode.kind, $t)}</span>
+              <span class="child-node__kind" data-testid="child-node-kind-{subNode.node_id}"
+                ><WorkflowIcon
+                  id={getNodeKindIcon(subNode)}
+                  size={16}
+                  label={displayState('node_kind', subNode.kind, $t)}
+                /></span
+              >
               <span class="child-node__state">{getNodeStateText(subNode, $t)}</span>
             </button>
           </li>
@@ -319,6 +348,7 @@
     font-size: var(--text-xs);
     font-family: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
     transition: background-color 0.15s ease;
   }
@@ -344,8 +374,14 @@
   .child-task__model,
   .child-task__attempt,
   .child-task__duration,
-  .child-task__tokens,
+  .child-task__tokens {
+    color: var(--color-text-muted);
+  }
+
+  /* The kind is an icon, named by its word and drawn beside the title. */
   .child-node__kind {
+    display: inline-flex;
+    align-items: center;
     color: var(--color-text-muted);
   }
 

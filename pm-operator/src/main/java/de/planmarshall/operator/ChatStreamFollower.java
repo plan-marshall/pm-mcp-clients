@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -93,13 +94,43 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
+     * One notice turn as the stream carried it: the runtime re-emits the same turn id with every
+     * line so far, so the turn id is what tells a re-emission from a new notice.
+     *
+     * @param chatId the chat the notice belongs to, which the open chat must match
+     * @param turnId the notice turn's id
+     * @param lines  the notice's lines, as many as the runtime has written for it so far
+     */
+    record NoticeTurn(String chatId, String turnId, List<NarrativeLine> lines) {
+    }
+
+    /**
+     * What the dialogue hears from the stream while it follows no reply: a notice to print at once,
+     * and the chat's end, which it may show at once or leave to the next prompt.
+     */
+    interface Listener {
+
+        /**
+         * @param notice the notice turn the stream carried
+         */
+        void notice(NoticeTurn notice);
+
+        /**
+         * @param ended the chat's end
+         * @return whether the dialogue showed it; {@code false} leaves it in the queue for the next
+         *         prompt, so an end that arrives where the dialogue cannot show it is never lost
+         */
+        boolean ended(ChatEndedEvent ended);
+    }
+
+    /**
      * What the stream carried that the dialogue prints between its prompts: the notices written
      * while no reply was followed, and a chat that ended meanwhile.
      *
      * @param notices the notice turns, in arrival order
-     * @param ended   the chat's end, or {@code null}
+     * @param ends    the chats that ended meanwhile, one per chat, in arrival order
      */
-    record PendingNotices(List<ChatTurnCompletedEvent> notices, @Nullable ChatEndedEvent ended) {
+    record PendingNotices(List<ChatTurnCompletedEvent> notices, List<ChatEndedEvent> ends) {
     }
 
     private final WorkActionsClient client;
@@ -107,14 +138,15 @@ final class ChatStreamFollower implements AutoCloseable {
     private final String subjectId;
     private final String locale;
     private final Consumer<ChatContext> replyContext;
-    private final Consumer<List<NarrativeLine>> noticePrinter;
+    private final Listener listener;
     private final boolean immediateNotices;
     private final @Nullable HttpExchange exchange;
     private final BlockingQueue<StreamItem> queue = new LinkedBlockingQueue<>();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean streamEnded = new AtomicBoolean();
     private final List<ChatTurnCompletedEvent> pendingNotices = new ArrayList<>();
-    private @Nullable ChatEndedEvent idleEnded;
+    private final Map<String, ChatEndedEvent> idleEnds = new ConcurrentHashMap<>();
+    private final Set<String> endSeen = ConcurrentHashMap.newKeySet();
     private volatile boolean following;
     private final @Nullable Thread sseThread;
 
@@ -123,12 +155,13 @@ final class ChatStreamFollower implements AutoCloseable {
      *
      * @param locale           the interface locale
      * @param replyContext     what a reply started with
-     * @param noticePrinter    where a notice goes that arrives while no reply is followed
-     * @param immediateNotices whether a notice is printed at once, {@code false} to print it at the
-     *                         next prompt (a terminal without cursor control)
+     * @param listener         where a notice and the chat's end go while no reply is followed
+     * @param immediateNotices whether a notice, and the chat's end, go to the listener at once,
+     *                         {@code false} to print them at the next prompt (a terminal without
+     *                         cursor control)
      */
     private record Presentation(String locale, Consumer<ChatContext> replyContext,
-    Consumer<List<NarrativeLine>> noticePrinter, boolean immediateNotices) {
+    Listener listener, boolean immediateNotices) {
     }
 
     private ChatStreamFollower(WorkActionsClient client, String kind, String subjectId,
@@ -138,7 +171,7 @@ final class ChatStreamFollower implements AutoCloseable {
         this.subjectId = subjectId;
         this.locale = presentation.locale();
         this.replyContext = presentation.replyContext();
-        this.noticePrinter = presentation.noticePrinter();
+        this.listener = presentation.listener();
         this.immediateNotices = presentation.immediateNotices();
         this.exchange = exchange;
         if (exchange != null) {
@@ -159,16 +192,17 @@ final class ChatStreamFollower implements AutoCloseable {
      * @param subjectId       the subject id
      * @param locale          the interface locale
      * @param replyContext    what a reply started with
-     * @param noticePrinter   where a notice goes that arrives while no reply is followed
-     * @param immediateNotices whether the notice is printed at once, {@code false} to print it at the
-     *                        next prompt (a terminal without cursor control)
+     * @param listener        where a notice and the chat's end go while no reply is followed
+     * @param immediateNotices whether a notice, and the chat's end, go to the listener at once,
+     *                        {@code false} to print them at the next prompt (a terminal without
+     *                        cursor control)
      * @return the follower
      */
     static ChatStreamFollower open(WorkActionsClient client, String kind, String subjectId, String locale,
-                        Consumer<ChatContext> replyContext, Consumer<List<NarrativeLine>> noticePrinter,
+                        Consumer<ChatContext> replyContext, Listener listener,
                         boolean immediateNotices) {
         HttpExchange opened = null;
-        var presentation = new Presentation(locale, replyContext, noticePrinter, immediateNotices);
+        var presentation = new Presentation(locale, replyContext, listener, immediateNotices);
         try {
             opened = client.openEvents(kind, subjectId);
             if (opened.status() == 200) {
@@ -189,30 +223,48 @@ final class ChatStreamFollower implements AutoCloseable {
 
     /**
      * Takes the events of a reply that was not followed out of the queue, keeping the subject's
-     * notices: they belong to no reply and are printed between the prompts.
+     * notices: they belong to no reply and are printed between the prompts. The first end the
+     * stream carried is the chat's end, as in {@link #drainNotices()}.
      */
     void drainQueuedEvents() {
-        while (true) {
-            var next = queue.peek();
-            if (next == null || next.signal() != StreamSignal.EVENT) {
-                return;
+        while (takeQueuedEvent()) {
+            // takeQueuedEvent takes one event, until a signal or an empty queue stops it
+        }
+    }
+
+    /**
+     * Takes one queued event, keeping a notice or the first end it carries.
+     *
+     * @return whether an event was taken
+     */
+    private boolean takeQueuedEvent() {
+        var next = queue.peek();
+        if (next == null || next.signal() != StreamSignal.EVENT) {
+            return false;
+        }
+        queue.poll();
+        if (EVENT_COMPLETED.equals(next.eventName())) {
+            keepNotice(next.payload());
+        } else if (EVENT_ENDED.equals(next.eventName())) {
+            keepEnd(next.payload());
+        }
+        return true;
+    }
+
+    private void keepNotice(@Nullable Map<String, Object> payload) {
+        var completed = completedNotice(payload);
+        if (completed != null) {
+            synchronized (this) {
+                pendingNotices.add(completed);
             }
-            queue.poll();
-            if (EVENT_COMPLETED.equals(next.eventName())) {
-                var completed = completedNotice(next.payload());
-                if (completed != null) {
-                    synchronized (this) {
-                        pendingNotices.add(completed);
-                    }
-                }
-            } else if (EVENT_ENDED.equals(next.eventName())) {
-                var ended = endedEvent(next.payload());
-                if (ended != null) {
-                    synchronized (this) {
-                        idleEnded = ended;
-                    }
-                }
-            }
+        }
+    }
+
+    private void keepEnd(@Nullable Map<String, Object> payload) {
+        var ended = endedEvent(payload);
+        if (ended != null) {
+            // One end per chat: another chat's end never displaces this chat's first end.
+            idleEnds.putIfAbsent(ended.chatId(), ended);
         }
     }
 
@@ -221,24 +273,31 @@ final class ChatStreamFollower implements AutoCloseable {
      *
      * @return the end, or {@code null}
      */
-    synchronized @Nullable ChatEndedEvent takePendingEnded() {
-        var ended = idleEnded;
-        idleEnded = null;
-        return ended;
+    /**
+     * Takes the end of one chat that arrived while no reply was followed, clearing it.
+     *
+     * @param chatId the chat whose end is taken
+     * @return the end, or {@code null}
+     */
+    @SuppressWarnings("java:S8491")
+    @Nullable
+    ChatEndedEvent takePendingEnded(String chatId) {
+        // One end per chat, taken once: the map holds what arrived while no reply was followed.
+        return idleEnds.remove(chatId);
     }
 
     /**
      * Takes what the stream carried while no reply was followed: the notices to print between two
-     * prompts, and a chat that ended meanwhile. Events of a reply that is not followed belong to
-     * nobody and are dropped.
+     * prompts, and the chats that ended meanwhile. Events of a reply that is not followed belong
+     * to nobody and are dropped.
      *
-     * @return the notices and the end, if any
+     * @return the notices and the ends, in arrival order
      */
     synchronized PendingNotices drainNotices() {
         var notices = new ArrayList<>(pendingNotices);
         pendingNotices.clear();
-        ChatEndedEvent ended = idleEnded;
-        idleEnded = null;
+        var ends = new ArrayList<>(idleEnds.values());
+        idleEnds.clear();
         while (true) {
             var item = queue.peek();
             if (item == null || item.signal() != StreamSignal.EVENT) {
@@ -250,11 +309,22 @@ final class ChatStreamFollower implements AutoCloseable {
                 if (completed != null) {
                     notices.add(completed);
                 }
-            } else if (EVENT_ENDED.equals(item.eventName()) && ended == null) {
-                ended = endedEvent(item.payload());
+            } else if (EVENT_ENDED.equals(item.eventName())) {
+                var ended = endedEvent(item.payload());
+                if (ended != null) {
+                    addEnd(ends, ended);
+                }
             }
         }
-        return new PendingNotices(List.copyOf(notices), ended);
+        return new PendingNotices(List.copyOf(notices), List.copyOf(ends));
+    }
+
+    /** Adds an end unless the list already holds the first end of that chat. */
+    private static void addEnd(List<ChatEndedEvent> ends, ChatEndedEvent ended) {
+        boolean known = ends.stream().anyMatch(other -> other.chatId().equals(ended.chatId()));
+        if (!known) {
+            ends.add(ended);
+        }
     }
 
     private static @Nullable ChatTurnCompletedEvent completedNotice(@Nullable Map<String, Object> payload) {
@@ -557,28 +627,66 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
-     * Routes one stream event: an idle notice goes straight to the printer, every other routed
-     * event waits in the queue for the dialogue.
+     * Routes one stream event: an idle notice goes straight to the listener, and so does the chat's
+     * end while the dialogue can show it; everything else, and an end the listener refused, waits in
+     * the queue for the dialogue.
      */
     private void route(SseEvent event) {
         var parsed = parseMap(event.data());
         if (parsed == null) {
             return;
         }
-        var name = event.event() != null && !event.event().isBlank()
-                            ? event.event()
-                            : stringMember(parsed, EventEnvelope.FIELD_EVENT);
+        var name = eventName(event, parsed);
         if (name == null || !ROUTED_EVENTS.contains(name)) {
             return;
         }
-        if (immediateNotices && EVENT_COMPLETED.equals(name) && !following) {
-            var completed = completedNotice(parsed);
-            if (completed != null) {
-                noticePrinter.accept(completed.lines());
-                return;
-            }
+        if (EVENT_ENDED.equals(name)) {
+            routeEnd(parsed);
+        } else if (!deliveredNow(name, parsed)) {
+            enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
         }
-        enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
+    }
+
+    /**
+     * Routes one chat's end: the FIRST end of a chat is shown at once when the dialogue can, every
+     * later end of that chat waits in the queue, where the drain keeps the first. So an end that
+     * arrived earlier is never displaced by a later delivery of a different path.
+     */
+    private void routeEnd(Map<String, Object> parsed) {
+        var ended = endedEvent(parsed);
+        if (ended == null) {
+            return;
+        }
+        if (endSeen.add(ended.chatId()) && immediateNotices && !following && listener.ended(ended)) {
+            return;
+        }
+        enqueue(new StreamItem(StreamSignal.EVENT, EVENT_ENDED, parsed));
+    }
+
+    private static @Nullable String eventName(SseEvent event, Map<String, Object> parsed) {
+        return event.event() != null && !event.event().isBlank()
+                            ? event.event()
+                            : stringMember(parsed, EventEnvelope.FIELD_EVENT);
+    }
+
+    /**
+     * @param name   the routed event's name
+     * @param parsed the event's payload
+     * @return whether the listener took the event now, so it needs no queue entry
+     */
+    private boolean deliveredNow(String name, Map<String, Object> parsed) {
+        if (!immediateNotices || following) {
+            return false;
+        }
+        if (EVENT_COMPLETED.equals(name)) {
+            var completed = completedNotice(parsed);
+            if (completed == null) {
+                return false;
+            }
+            listener.notice(new NoticeTurn(completed.chatId(), completed.turnId(), completed.lines()));
+            return true;
+        }
+        return false;
     }
 
     private void enqueue(StreamItem item) {

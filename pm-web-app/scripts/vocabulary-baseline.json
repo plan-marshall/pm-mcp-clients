@@ -24,7 +24,8 @@
     "button": 6
   },
   "src/lib/views/PlanView.svelte": {
-    "button": 5
+    "a": 1,
+    "button": 4
   },
   "src/lib/views/ProcessDesigner.svelte": {
     "button": 3,
