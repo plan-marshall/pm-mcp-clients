@@ -2901,11 +2901,11 @@ class WorkChatDialogueTest {
                 };
                 var env = new HashMap<>(fixture.environment());
                 env.put("LANG", "en_US.UTF-8");
-                var context = new OperatorContext(env, fixture.base().getParent(), true,
+                var chatContext = new OperatorContext(env, fixture.base().getParent(), true,
                                     ClientEnvironment.capture(env),
                                     new OperatorContext.Seams(provider, null, Clock.systemUTC(),
                                                         Duration.ofSeconds(5)));
-                var prompt = new StartPrompt(context, new PrintWriter(new StringWriter()), "en_US.UTF-8", false);
+                var prompt = new StartPrompt(chatContext, new PrintWriter(new StringWriter()), "en_US.UTF-8", false);
                 var first = new AtomicReference<LineReader>();
                 var second = new AtomicReference<LineReader>();
                 var one = Thread.ofPlatform().start(() -> first.set(prompt.reader()));

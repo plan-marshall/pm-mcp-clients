@@ -180,12 +180,30 @@ final class WorkChatDialogue {
 
         @Override
         public void notice(ChatStreamFollower.NoticeTurn notice) {
-            onNotice(notice);
+            synchronized (WorkChatDialogue.this) {
+                var loop = activeLoop;
+                if (loop == null) {
+                    earlyNotices.put(notice.turnId(), notice);
+                    return;
+                }
+                if (!notice.chatId().equals(openChatId)) {
+                    return;
+                }
+                showNoticeNow(notice, loop);
+            }
         }
 
         @Override
         public boolean ended(ChatEndedEvent ended) {
-            return onEndedWhileIdle(ended);
+            synchronized (WorkChatDialogue.this) {
+                if (activeLoop == null || !ended.chatId().equals(openChatId)) {
+                    return false;
+                }
+                endedWhileIdle = true;
+                endedWhileIdleEvent = ended;
+                showEndedCauseOnce(ended, true);
+                return true;
+            }
         }
     };
 
@@ -341,15 +359,7 @@ final class WorkChatDialogue {
             while (true) {
                 if (chatReset) {
                     chatReset = false;
-                    synchronized (this) {
-                        endedWhileIdle = false;
-                        endedWhileIdleEvent = null;
-                        endedCausePrinted = false;
-                    }
-                    loop.reset(chat);
-                    if (chat.turns().isEmpty()) {
-                        showStarters(chat, loop);
-                    }
+                    applyChatReset(chat, loop);
                 }
                 reportProposalStateUpdates(chat, loop);
                 var next = runSingleStep(chat, follower, loop);
@@ -361,13 +371,22 @@ final class WorkChatDialogue {
         }
     }
 
+    /** Takes the fresh chat a {@code new} opened: its state, and its starters when it is empty. */
+    private void applyChatReset(ChatResource chat, ChatLoopState loop) {
+        synchronized (this) {
+            endedWhileIdle = false;
+            endedWhileIdleEvent = null;
+            endedCausePrinted = false;
+        }
+        loop.reset(chat);
+        if (chat.turns().isEmpty()) {
+            showStarters(chat, loop);
+        }
+    }
+
     private @Nullable ChatResource runSingleStep(ChatResource chat, ChatStreamFollower follower,
                         ChatLoopState loop) throws IOException {
-        if (flushNotices(follower, chat, loop)) {
-            return null;
-        }
-        if (endedWhileIdle) {
-            // The chat ended while the last prompt stood: never offer its acts again.
+        if (flushNotices(follower, chat, loop) || endedWhileIdle) {
             return null;
         }
         var proposal = chat.proposal();
@@ -387,20 +406,28 @@ final class WorkChatDialogue {
             return reset != null ? reset : chat;
         }
         var submission = sendTurn(message, follower, chat, loop.printedTurnIds);
-        if (submission == null) {
-            return chat;
-        }
+        return submission == null ? chat : applySubmission(submission, chat, loop);
+    }
+
+    /**
+     * Takes what the runtime answered to a message: the held lines, the status lines, the turns the
+     * read-back did not carry, the chat's end if it ended meanwhile, and the no-proposal notice.
+     *
+     * @return the chat after the submission, or {@code null} when it ended
+     */
+    private @Nullable ChatResource applySubmission(TurnSubmission submission, ChatResource chat,
+                        ChatLoopState loop) {
         loop.heldLines.addAll(submission.heldLines());
-        if (submission.replyTurnId() != null && !submission.completedRefs().isEmpty()
-                            && loop.statusTurnIds.add(submission.replyTurnId())) {
+        var replyTurnId = submission.replyTurnId();
+        if (replyTurnId != null && !submission.completedRefs().isEmpty() && loop.statusTurnIds.add(replyTurnId)) {
             // The completion carries the references; the read-back may not. Render them once, here.
             showStatusLines(submission.completedRefs(), loop);
         }
-        ChatResource updated = chat;
-        var submissionChat = submission.updatedChat();
-        if (submissionChat != null) {
-            updated = submissionChat;
-            showUnprintedTurns(submissionChat, loop);
+        var updated = submission.updatedChat();
+        if (updated != null) {
+            showUnprintedTurns(updated, loop);
+        } else {
+            updated = chat;
         }
         var endedEvent = submission.ended();
         if (endedEvent != null) {
@@ -417,7 +444,8 @@ final class WorkChatDialogue {
         synchronized (this) {
             endedBeforePosting = endedWhileIdle ? endedWhileIdleEvent : null;
         }
-        if (endedBeforePosting != null) {            // The end arrived after the message was read: post nothing, the cause is already shown.
+        if (endedBeforePosting != null) {
+            // The end arrived after the message was read: post nothing, the cause is already shown.
             return new TurnSubmission(currentChat, List.of(), endedBeforePosting, List.of(), null);
         }
         var clientTurnId = UUID.randomUUID().toString();
@@ -728,42 +756,6 @@ final class WorkChatDialogue {
         }
         statusAbove = false;
         showNoticeStatusLines(narrative, loop);
-    }
-
-    /**
-     * A notice that arrives while no reply is followed is printed above the prompt at once.
-     */
-    private void onNotice(ChatStreamFollower.NoticeTurn notice) {
-        synchronized (this) {
-            var loop = activeLoop;
-            if (loop == null) {
-                earlyNotices.put(notice.turnId(), notice);
-                return;
-            }
-            if (!notice.chatId().equals(openChatId)) {
-                return;
-            }
-            showNoticeNow(notice, loop);
-        }
-    }
-
-    /**
-     * A chat that ends while the operator sits at the prompt says so at once, above that prompt:
-     * waiting for the next line would let the operator write into a chat that is over. An end that
-     * arrives where nothing can be shown stays in the queue for the next prompt.
-     *
-     * @return whether the cause was shown
-     */
-    private boolean onEndedWhileIdle(ChatEndedEvent ended) {
-        synchronized (this) {
-            if (activeLoop == null || !ended.chatId().equals(openChatId)) {
-                return false;
-            }
-            endedWhileIdle = true;
-            endedWhileIdleEvent = ended;
-            showEndedCauseOnce(ended, true);
-            return true;
-        }
     }
 
     private void showNoticeNow(ChatStreamFollower.NoticeTurn notice, ChatLoopState loop) {

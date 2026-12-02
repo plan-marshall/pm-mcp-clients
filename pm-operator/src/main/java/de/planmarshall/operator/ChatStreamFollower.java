@@ -225,27 +225,45 @@ final class ChatStreamFollower implements AutoCloseable {
      * stream carried is the chat's end, as in {@link #drainNotices()}.
      */
     void drainQueuedEvents() {
-        while (true) {
-            var next = queue.peek();
-            if (next == null || next.signal() != StreamSignal.EVENT) {
-                return;
+        while (takeQueuedEvent()) {
+            // takeQueuedEvent takes one event, until a signal or an empty queue stops it
+        }
+    }
+
+    /**
+     * Takes one queued event, keeping a notice or the first end it carries.
+     *
+     * @return whether an event was taken
+     */
+    private boolean takeQueuedEvent() {
+        var next = queue.peek();
+        if (next == null || next.signal() != StreamSignal.EVENT) {
+            return false;
+        }
+        queue.poll();
+        if (EVENT_COMPLETED.equals(next.eventName())) {
+            keepNotice(next.payload());
+        } else if (EVENT_ENDED.equals(next.eventName())) {
+            keepEnd(next.payload());
+        }
+        return true;
+    }
+
+    private void keepNotice(@Nullable Map<String, Object> payload) {
+        var completed = completedNotice(payload);
+        if (completed != null) {
+            synchronized (this) {
+                pendingNotices.add(completed);
             }
-            queue.poll();
-            if (EVENT_COMPLETED.equals(next.eventName())) {
-                var completed = completedNotice(next.payload());
-                if (completed != null) {
-                    synchronized (this) {
-                        pendingNotices.add(completed);
-                    }
-                }
-            } else if (EVENT_ENDED.equals(next.eventName())) {
-                var ended = endedEvent(next.payload());
-                if (ended != null) {
-                    synchronized (this) {
-                        if (idleEnded == null) {
-                            idleEnded = ended;
-                        }
-                    }
+        }
+    }
+
+    private void keepEnd(@Nullable Map<String, Object> payload) {
+        var ended = endedEvent(payload);
+        if (ended != null) {
+            synchronized (this) {
+                if (idleEnded == null) {
+                    idleEnded = ended;
                 }
             }
         }
@@ -601,27 +619,40 @@ final class ChatStreamFollower implements AutoCloseable {
         if (parsed == null) {
             return;
         }
-        var name = event.event() != null && !event.event().isBlank()
+        var name = eventName(event, parsed);
+        if (name != null && ROUTED_EVENTS.contains(name) && !deliveredNow(name, parsed)) {
+            enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
+        }
+    }
+
+    private static @Nullable String eventName(SseEvent event, Map<String, Object> parsed) {
+        return event.event() != null && !event.event().isBlank()
                             ? event.event()
                             : stringMember(parsed, EventEnvelope.FIELD_EVENT);
-        if (name == null || !ROUTED_EVENTS.contains(name)) {
-            return;
+    }
+
+    /**
+     * @param name   the routed event's name
+     * @param parsed the event's payload
+     * @return whether the listener took the event now, so it needs no queue entry
+     */
+    private boolean deliveredNow(String name, Map<String, Object> parsed) {
+        if (!immediateNotices || following) {
+            return false;
         }
-        if (immediateNotices && !following) {
-            if (EVENT_COMPLETED.equals(name)) {
-                var completed = completedNotice(parsed);
-                if (completed != null) {
-                    listener.notice(new NoticeTurn(completed.chatId(), completed.turnId(), completed.lines()));
-                    return;
-                }
-            } else if (EVENT_ENDED.equals(name)) {
-                var ended = endedEvent(parsed);
-                if (ended != null && listener.ended(ended)) {
-                    return;
-                }
+        if (EVENT_COMPLETED.equals(name)) {
+            var completed = completedNotice(parsed);
+            if (completed == null) {
+                return false;
             }
+            listener.notice(new NoticeTurn(completed.chatId(), completed.turnId(), completed.lines()));
+            return true;
         }
-        enqueue(new StreamItem(StreamSignal.EVENT, name, parsed));
+        if (EVENT_ENDED.equals(name)) {
+            var ended = endedEvent(parsed);
+            return ended != null && listener.ended(ended);
+        }
+        return false;
     }
 
     private void enqueue(StreamItem item) {
