@@ -68,17 +68,34 @@ export function normalizePath(filePath, appDir) {
 }
 
 /**
- * Checks whether a declaration specifies outline: none or outline: 0.
+ * A zero length in any unit: `0`, `0px`, `0rem`, `0.0em`, `.0%`. A non-zero length such as `0.5px`
+ * does not match.
+ */
+const ZERO_LENGTH = /^[+-]?(?:0+(?:\.0*)?|\.0+)(?:[a-z%]*)$/i;
+
+/**
+ * Checks whether a declaration removes the outline: `outline` whose every part is `none` or a
+ * zero length, `outline-style: none`, or `outline-width` with a zero length. A non-zero width
+ * (`outline: 0.5px solid`, `outline: 2px solid transparent`) is not an outline removal.
  *
  * @param {string} property
  * @param {string} value
  * @returns {boolean}
  */
 function isOutlineNone(property, value) {
-  if (!property || property.toLowerCase() !== 'outline') return false;
+  const name = property?.trim().toLowerCase();
+  if (name !== 'outline' && name !== 'outline-style' && name !== 'outline-width') return false;
   if (!value) return false;
-  const val = value.trim().replace(/!important/i, '').trim().toLowerCase();
-  return val === 'none' || val === '0';
+  const val = value.replace(/!\s*important/gi, '').trim().toLowerCase();
+  if (!val) return false;
+  const parts = val.split(/\s+/);
+  if (name === 'outline-style') {
+    return parts.every((part) => part === 'none');
+  }
+  if (name === 'outline-width') {
+    return parts.every((part) => ZERO_LENGTH.test(part));
+  }
+  return parts.every((part) => part === 'none' || ZERO_LENGTH.test(part));
 }
 
 /**
