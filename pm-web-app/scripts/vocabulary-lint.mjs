@@ -82,6 +82,31 @@ function isOutlineNone(property, value) {
 }
 
 /**
+ * Returns the element names a `<svelte:element this={…}>` tag can statically be: the literal
+ * itself, either arm of a conditional, or a template literal without expressions. An expression
+ * that resolves at runtime (`this={tag}`, `` this={`h${level}`} ``) names nothing here.
+ *
+ * @param {object} expression the element's `tag` expression
+ * @returns {string[]} the literal names, in source order
+ */
+function literalTagNames(expression) {
+  if (!expression || typeof expression !== 'object') return [];
+  if (expression.type === 'Literal' && typeof expression.value === 'string') {
+    return [expression.value];
+  }
+  if (expression.type === 'TemplateLiteral') {
+    if (!expression.expressions || expression.expressions.length === 0) {
+      return [expression.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join('')];
+    }
+    return [];
+  }
+  if (expression.type === 'ConditionalExpression') {
+    return [...literalTagNames(expression.consequent), ...literalTagNames(expression.alternate)];
+  }
+  return [];
+}
+
+/**
  * Traverses a Svelte CSS AST looking for outline: none / 0.
  *
  * @param {object} cssAst
@@ -163,19 +188,36 @@ export function lintSvelteSource(source, relPath = 'anonymous.svelte') {
     ];
   }
 
+  function elementLine(node) {
+    return node.name_loc ? node.name_loc.start.line : getLineNumber(source, node.start);
+  }
+
+  function reportRawElement(name, line) {
+    findings.push({
+      file: normalized,
+      line,
+      rule: name,
+      component: RULES[name].component,
+    });
+  }
+
   function walkTemplate(node) {
     if (!node || typeof node !== 'object') return;
 
     if (node.type === 'RegularElement') {
       const name = node.name?.toLowerCase();
       if (name && RAW_ELEMENTS.has(name)) {
-        const line = node.name_loc ? node.name_loc.start.line : getLineNumber(source, node.start);
-        findings.push({
-          file: normalized,
-          line,
-          rule: name,
-          component: RULES[name].component,
-        });
+        reportRawElement(name, elementLine(node));
+      }
+    }
+
+    if (node.type === 'SvelteElement') {
+      const line = elementLine(node);
+      for (const tag of literalTagNames(node.tag)) {
+        const name = tag.toLowerCase();
+        if (RAW_ELEMENTS.has(name)) {
+          reportRawElement(name, line);
+        }
       }
     }
 
