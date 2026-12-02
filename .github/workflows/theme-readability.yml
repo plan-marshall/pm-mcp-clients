@@ -21,6 +21,7 @@ jobs:
       skip-upstream-checks: true
       skip-on-docs-only: false
       maven-args-input: |
+        initialize -pl pm-web-app -am
         verify -Pe2e -pl pm-web-e2e -am -Dplaywright.project=theme-readability
       reports-folder: |
         pm-web-e2e/playwright-report

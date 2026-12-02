@@ -24,9 +24,9 @@ Design authority: `doc/design/web-app/theme-readability.adoc`. Repo rules (`CLAU
 
 Follow `AGENTS.md` (Ports) and `pm-web-app/README.md` (and inspect `pm-web-e2e/package.json`, `pm-web-e2e/playwright.config.js`).
 
-1. Build upstream runtime/app artifacts if stale:
+1. Ensure web dependencies match their lockfile if stale (`pm-web-e2e/global-setup.js` rebuilds `pm-api` and `pm-mock-runtime` automatically when needed):
    ```bash
-   ./mvnw -q compile -pl pm-mock-runtime -am
+   cd pm-web-app && npm ci
    ```
 2. Run a single matching test from `pm-web-e2e` using an unassigned port pair (leave `7420`/`5173` alone if already in use):
    ```bash

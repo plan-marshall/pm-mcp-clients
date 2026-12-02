@@ -855,10 +855,8 @@ class PmOperatorTest {
             assertTrue(out.toString().contains(
                                                     "runtime " + act.value() + " needs the choice of when; answer it with --when-done or --now."),
                                 out.toString());
-            assertTrue(server.requests().stream()
-                                                    .noneMatch(recorded -> recorded.target().endsWith("/runtime/stop")
-                                                                        || recorded.target().endsWith("/runtime/upgrade")),
-                                "no runtime act request before the missing-input guidance");
+            assertTrue(server.requests().isEmpty(),
+                                "no runtime request before the missing-input guidance");
         }
 
         @Test
