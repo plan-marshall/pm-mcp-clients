@@ -394,11 +394,11 @@ public final class ChangesLevel {
     private void appendCounts(StringBuilder line, PlanChangedFile file, String locale) {
         if (file.binary()) {
             line.append(MessageCatalogue.format(locale, "plan.changes.binary", Map.of()));
-            return;
-        }
-        line.append(ADDED).append(file.added());
-        if (file.removed() > 0) {
-            line.append(' ').append(REMOVED).append(file.removed());
+        } else {
+            line.append(ADDED).append(file.added());
+            if (file.removed() > 0) {
+                line.append(' ').append(REMOVED).append(file.removed());
+            }
         }
         if (file.unplanned()) {
             line.append(MARK_SEPARATOR).append(MessageCatalogue.format(locale, "plan.changes.unplanned", Map.of()));

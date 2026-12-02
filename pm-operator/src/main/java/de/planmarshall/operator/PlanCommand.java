@@ -189,7 +189,7 @@ public final class PlanCommand implements Callable<Integer> {
      *         combines nothing
      */
     private @Nullable String conflictingChangesFlag() {
-        if (!changes) {
+        if (!changes && changesFile == null) {
             return null;
         }
         if (activity != null) {

@@ -1029,7 +1029,7 @@ class PlanCommandTest {
                                     () -> assertTrue(text.contains("binary"), text),
                                     () -> assertEquals(2, text.lines()
                                                                             .filter(line -> line.length() > 1
-                                                                                                && "AMDRB".indexOf(line.charAt(0)) >= 0
+                                                                                                && (line.contains("scenarios/running-work.json") || line.contains("pm-web-app/src/lib/plan-changes.ts"))
                                                                                                 && line.contains("unplanned"))
                                                                             .count(),
                                                         "the two files beyond the plan's footprint are marked"),
@@ -1378,6 +1378,11 @@ class PlanCommandTest {
             out.getBuffer().setLength(0);
             err.getBuffer().setLength(0);
             int watch = execute("plan", "fix-relay", "--changes", "--watch");
+            var watchErr = err.toString();
+            out.getBuffer().setLength(0);
+            err.getBuffer().setLength(0);
+            int file = execute("plan", "fix-relay", "--file", "src/A.java", "--tokens");
+            var fileErr = err.toString();
 
             assertAll(
                                 () -> assertEquals(1, tokens, out.toString()),
@@ -1386,6 +1391,9 @@ class PlanCommandTest {
                                 () -> assertEquals(1, components, out.toString()),
                                 () -> assertTrue(componentsErr.contains("--changes cannot be combined"), componentsErr),
                                 () -> assertEquals(1, watch, out.toString()),
+                                () -> assertTrue(watchErr.contains("--changes cannot be combined"), watchErr),
+                                () -> assertEquals(1, file, out.toString()),
+                                () -> assertTrue(fileErr.contains("--changes cannot be combined"), fileErr),
                                 () -> assertTrue(requests.isEmpty(), requests.toString()));
         }
 

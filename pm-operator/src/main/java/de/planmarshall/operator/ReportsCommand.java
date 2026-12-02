@@ -283,7 +283,7 @@ public final class ReportsCommand implements Callable<Integer> {
                 // A body that names its cause words the refusal, as `plan <id>` does; a bare 404 keeps
                 // the report's own line.
                 var refusal = new OperatorRefusedException("reports read", response);
-                if (response.status() == 404 && refusal.rawCode() == null) {
+                if (response.status() == 404 && refusal.rawCode() == null && refusal.serverMessage() == null) {
                     err.println(MessageCatalogue.format(locale, "operator.reports.not_found", Map.of("id", id)));
                     err.flush();
                 } else {
@@ -340,7 +340,7 @@ public final class ReportsCommand implements Callable<Integer> {
             }
             if (response.status() == 404) {
                 var refusal = new OperatorRefusedException("reports open", response);
-                if (refusal.rawCode() != null) {
+                if (refusal.rawCode() != null || refusal.serverMessage() != null) {
                     return PlanCommand.refuseRead(spec.commandLine().getErr(),
                                         context.clientEnvironment().locale(), "reports open", response);
                 }

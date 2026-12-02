@@ -12,6 +12,7 @@ package de.planmarshall.operator.planview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -145,6 +146,17 @@ class ChangesLevelTest {
                                                     rows.get(3).line()),
                                 () -> assertTrue(rows.get(3).line().contains("binary"), rows.get(3).line()),
                                 () -> assertTrue(rows.get(3).line().contains("unplanned"), rows.get(3).line()));
+        }
+
+        @Test
+        @DisplayName("a binary file's printed row keeps its unplanned mark")
+        void printsABinaryUnplannedRow() throws Exception {
+            var row = level().printableFileRowOf("doc/resources/relay.png", "en");
+
+            assertAll(
+                                () -> assertNotNull(row, "the list holds the binary file"),
+                                () -> assertTrue(row.line().contains("binary"), row.line()),
+                                () -> assertTrue(row.line().contains("unplanned"), row.line()));
         }
 
         @Test
