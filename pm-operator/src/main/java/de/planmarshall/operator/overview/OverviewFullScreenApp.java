@@ -2984,7 +2984,7 @@ public final class OverviewFullScreenApp {
          *
          * @param selectedId the selected row, taken under the monitor by the caller
          */
-        private void changesOpenSelected(String selectedId) {
+        private void changesOpenSelected(@Nullable String selectedId) {
             final ChangesLevel changes;
             final String path;
             final PlanChangesAnswer answerReadAgainst;
