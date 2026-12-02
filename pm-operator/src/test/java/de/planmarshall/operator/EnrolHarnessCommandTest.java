@@ -175,7 +175,8 @@ class EnrolHarnessCommandTest {
 
         assertEquals(1, execute("n\n", "enrol-harness", "claude"));
 
-        assertTrue(out.toString().contains("The harness was not enrolled"), out.toString());
+        assertTrue(err.toString().contains("The harness was not enrolled"), err.toString());
+        assertFalse(out.toString().contains("The harness was not enrolled"), out.toString());
         assertNotNull(server.awaitRequest(Duration.ofSeconds(1)), "the recorded values are read");
         assertEquals(1, server.requests().size(), "no enrolment request may be sent");
     }

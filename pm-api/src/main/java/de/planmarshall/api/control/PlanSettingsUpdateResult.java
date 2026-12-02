@@ -80,7 +80,7 @@ public record PlanSettingsUpdateResult(
      * @param json the answer's body
      * @return the conflict or too-late result, or {@code null} when the body is no such result
      */
-    public static PlanSettingsUpdateResult resultOrNull(String json) {
+    public static @Nullable PlanSettingsUpdateResult resultOrNull(String json) {
         try {
             var map = JsonTree.asObject(JsonTree.parse(json));
             if (map == null || map.containsKey(ERROR_KEY)

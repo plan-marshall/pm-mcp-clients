@@ -17,6 +17,8 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 
+import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.StandardScenarios;
 
@@ -96,7 +98,11 @@ class RecipeCommandTest {
     void runRefused() throws Exception {
         var outcome = StartTestSupport.run(StandardScenarios.START_SOURCES, null,
                             "recipe", "run", "missing-recipe", "--project", "pm-mcp-clients", "--no-input");
-        assertEquals(PmOperator.EXIT_FAILURE, outcome.code(), outcome.rendered());
-        assertTrue(outcome.rendered().contains("No recipe with the key missing-recipe"), outcome.rendered());
+        assertAll(
+                            () -> assertEquals(PmOperator.EXIT_FAILURE, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("choose:missing-recipe"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered()
+                                                .contains(ErrorTexts.title("en", ApiErrorCode.ACT_NOT_AVAILABLE)),
+                                                outcome.rendered()));
     }
 }

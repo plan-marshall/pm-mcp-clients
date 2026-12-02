@@ -164,8 +164,13 @@ public final class AnswerCommand implements Callable<Integer> {
             return unreadable(out, locale);
         }
         if (qResponse.status() == 404) {
-            // An unknown decision is a failure of the one-shot verb: its line goes to stderr.
+            // A body that names its cause words the refusal, as `plan <id>` does; a bare 404 keeps
+            // the decision's own line on stderr.
             out.flush();
+            var refusal = new OperatorRefusedException("answer " + questionId, qResponse);
+            if (refusal.rawCode() != null || refusal.serverMessage() != null) {
+                return PlanCommand.refuseRead(spec.commandLine().getErr(), locale, "answer " + questionId, qResponse);
+            }
             var err = spec.commandLine().getErr();
             err.println(MessageCatalogue.format(locale, "operator.decision.not_found", Map.of(ID_KEY, questionId)));
             err.flush();

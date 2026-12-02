@@ -1173,7 +1173,10 @@ class CleanupCommandTest {
                             () -> assertTrue(text.contains("Delete 11 plans, 2 epics, 29 logs, 5 read reports, and 1 unenrolled project?"), text),
                             () -> assertTrue(text.contains("This frees 1.7 GB. It cannot be undone."), text),
                             () -> assertTrue(text.contains("1 unchecked item is kept for good."), text),
-                            () -> assertTrue(CleanupCommand.consentTitle(preview, 1, "en", false).endsWith("Delete?"), text),
+                            () -> assertTrue(CleanupCommand.consentTitle(preview, 1, "en", false)
+                                                .endsWith("1 unchecked item is kept for good."), text),
+                            () -> assertFalse(CleanupCommand.consentTitle(preview, 1, "en", false)
+                                                .contains("Delete?\n"), text),
                             () -> assertTrue(CleanupCommand.consentTitle(preview, 1, "en", true)
                                                 .contains("The delete removes the whole job"), text)
         );

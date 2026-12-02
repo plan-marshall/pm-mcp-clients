@@ -356,8 +356,8 @@ public final class RolesCommand implements Callable<Integer> {
                     return 3;
                 }
                 if (consent == Consent.NO) {
-                    out.println(text(locale, "operator.roles.qualify.declined"));
-                    out.flush();
+                    err.println(text(locale, "operator.roles.qualify.declined"));
+                    err.flush();
                     return 1;
                 }
             }

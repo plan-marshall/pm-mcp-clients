@@ -119,8 +119,8 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
                 return 3;
             }
             if (!confirm(locale)) {
-                out.println(MessageCatalogue.get(locale, "enrolment.harness.declined"));
-                out.flush();
+                err.println(MessageCatalogue.get(locale, "enrolment.harness.declined"));
+                err.flush();
                 return 1;
             }
         }

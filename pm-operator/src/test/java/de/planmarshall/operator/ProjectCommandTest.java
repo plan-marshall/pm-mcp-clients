@@ -1108,7 +1108,7 @@ class ProjectCommandTest {
     @DisplayName("project unenrol reports a missing project")
     void projectUnenrolReportsAMissingProject() throws Exception {
         var project = Generators.letterStrings(4, 12).next().toLowerCase(Locale.ROOT);
-        fixture.start((request, response) -> response.json(404, "{\"error\":\"project_not_found\"}"));
+        fixture.start((request, response) -> response.send(404, null, ""));
 
         int code = execute("project", "unenrol", project, "--yes");
 

@@ -257,8 +257,7 @@ public final class WorkActionsClient {
         }
         if (response.status() == 400) {
             var refusal = new OperatorRefusedException("plan settings", response);
-            var body = JsonTree.asObject(JsonTree.parse(response.bodyText()));
-            var reason = body != null ? JsonTree.string(body, REASON) : null;
+            var reason = refusal.reason();
             return new SettingsAnswer(new PlanSettingsUpdateResult(false, false, (int) revision, null, null),
                                 refusal.code(), reason != null ? reason : "");
         }

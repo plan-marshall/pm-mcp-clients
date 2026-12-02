@@ -200,7 +200,9 @@ class StartApiTest {
         var refused = assertThrows(StartApi.StartActException.class, () -> api.endEntryChat(ENTRY));
 
         assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE, refused.code());
-        assertTrue(refused.getMessage().contains(message), refused.getMessage());
+        assertTrue(refused.getMessage().contains(ErrorTexts.title("en", ApiErrorCode.ACT_NOT_AVAILABLE)),
+                            refused.getMessage());
+        assertFalse(refused.getMessage().contains(message), refused.getMessage());
     }
 
     @Test

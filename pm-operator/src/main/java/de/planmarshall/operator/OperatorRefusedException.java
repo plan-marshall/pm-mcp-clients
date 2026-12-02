@@ -51,13 +51,14 @@ public class OperatorRefusedException extends IOException {
     private static final String KEY_MESSAGE = "message";
     private static final String KEY_ERROR = "error";
     private static final String KEY_CODE = "code";
+    private static final String KEY_REASON = "reason";
 
     /** The catalogue part suffixes of a refusal's three lines. */
     static final String PART_TITLE = ".title";
     static final String PART_CAUSE = ".cause";
     static final String PART_FIX = ".fix";
 
-    private static final Set<String> NON_ARGUMENTS = Set.of(KEY_ERROR, KEY_MESSAGE, KEY_CODE, "reason");
+    private static final Set<String> NON_ARGUMENTS = Set.of(KEY_ERROR, KEY_MESSAGE, KEY_CODE, KEY_REASON);
 
     /** What kind of refusal the exception carries. */
     enum Kind {
@@ -115,6 +116,7 @@ public class OperatorRefusedException extends IOException {
     private final @Nullable ApiErrorCode code;
     private final @Nullable String rawCode;
     private final @Nullable String serverMessage;
+    private final @Nullable String reason;
     private final Kind kind;
     private final transient Map<String, String> arguments;
 
@@ -132,6 +134,7 @@ public class OperatorRefusedException extends IOException {
         this.code = parsed.code();
         this.rawCode = parsed.rawCode();
         this.serverMessage = parsed.serverMessage();
+        this.reason = parsed.reason();
         this.kind = parsed.kind();
         this.arguments = parsed.arguments();
     }
@@ -146,6 +149,7 @@ public class OperatorRefusedException extends IOException {
         this.code = null;
         this.rawCode = null;
         this.serverMessage = TerminalSanitizer.sanitizeLine(message).strip();
+        this.reason = null;
         this.kind = Kind.LOCAL;
         this.arguments = Map.of();
     }
@@ -176,6 +180,7 @@ public class OperatorRefusedException extends IOException {
         this.code = code;
         this.rawCode = code.wire();
         this.serverMessage = serverMessage != null ? TerminalSanitizer.sanitizeLine(serverMessage).strip() : null;
+        this.reason = null;
         this.kind = Kind.RUNTIME;
         this.arguments = Map.of();
     }
@@ -234,11 +239,11 @@ public class OperatorRefusedException extends IOException {
     }
 
     private record ParsedRefusal(@Nullable ApiErrorCode code, @Nullable String rawCode,
-    @Nullable String serverMessage, Map<String, String> arguments, Kind kind) {
+    @Nullable String serverMessage, @Nullable String reason, Map<String, String> arguments, Kind kind) {
     }
 
-    private record ExtractedFields(@Nullable String code, @Nullable String message, Map<String, String> arguments,
-    boolean parsedObject) {
+    private record ExtractedFields(@Nullable String code, @Nullable String message, @Nullable String reason,
+    Map<String, String> arguments, boolean parsedObject) {
     }
 
     /** How a body that is no JSON object reads, which decides whether it may be the message. */
@@ -271,19 +276,20 @@ public class OperatorRefusedException extends IOException {
         if (parsedCode == null && response.status() == 404 && !extracted.parsedObject()) {
             // A route the runtime does not own answers with no name at all; it is never "this entry
             // does not exist".
-            return new ParsedRefusal(null, null, null, Map.of(), Kind.ROUTE_MISSING);
+            return new ParsedRefusal(null, null, null, null, Map.of(), Kind.ROUTE_MISSING);
         }
         var message = parsedMessage != null ? parsedMessage : bodyAsMessage(body, extracted, shape);
         // Every text the body carries is capped like a plain body, a parsed message and each
         // argument alike.
         var cappedMessage = message != null ? cap(message) : null;
-        return new ParsedRefusal(knownCode(parsedCode), parsedCode, cappedMessage, extracted.arguments(),
-                            Kind.RUNTIME);
+        var cappedReason = extracted.reason() != null ? cap(extracted.reason()) : null;
+        return new ParsedRefusal(knownCode(parsedCode), parsedCode, cappedMessage, cappedReason,
+                            extracted.arguments(), Kind.RUNTIME);
     }
 
     /** @return the refusal of a body this client cannot read */
     private static ParsedRefusal unreadable() {
-        return new ParsedRefusal(null, null, null, Map.of(), Kind.UNREADABLE);
+        return new ParsedRefusal(null, null, null, null, Map.of(), Kind.UNREADABLE);
     }
 
     /**
@@ -300,7 +306,7 @@ public class OperatorRefusedException extends IOException {
         if (knownCode == null) {
             return unreadable();
         }
-        return new ParsedRefusal(knownCode, parsedCode, null, arguments, Kind.RUNTIME);
+        return new ParsedRefusal(knownCode, parsedCode, null, null, arguments, Kind.RUNTIME);
     }
 
     /**
@@ -385,7 +391,7 @@ public class OperatorRefusedException extends IOException {
 
     private static ExtractedFields extractFromJson(@Nullable String body) {
         if (body == null || body.isBlank() || !body.trim().startsWith("{")) {
-            return new ExtractedFields(null, null, Map.of(), false);
+            return new ExtractedFields(null, null, null, Map.of(), false);
         }
         try {
             var parsed = JsonTree.parse(body);
@@ -395,7 +401,7 @@ public class OperatorRefusedException extends IOException {
         } catch (IOException _) {
             // Not valid JSON
         }
-        return new ExtractedFields(null, null, Map.of(), false);
+        return new ExtractedFields(null, null, null, Map.of(), false);
     }
 
     private static ExtractedFields extractFromMap(Map<?, ?> map) {
@@ -421,7 +427,8 @@ public class OperatorRefusedException extends IOException {
             // The legacy form's string is its own text, which may be readable.
             parsedMessage = errStr;
         }
-        return new ExtractedFields(parsedCode, parsedMessage, argumentsOf(map), true);
+        var parsedReason = map.get(KEY_REASON) instanceof String reasonStr ? reasonStr : null;
+        return new ExtractedFields(parsedCode, parsedMessage, parsedReason, argumentsOf(map), true);
     }
 
     /**
@@ -466,6 +473,13 @@ public class OperatorRefusedException extends IOException {
      */
     public @Nullable String serverMessage() {
         return serverMessage;
+    }
+
+    /**
+     * @return the sanitized reason carried by the refusal body, or {@code null}
+     */
+    public @Nullable String reason() {
+        return reason;
     }
 
     /**
