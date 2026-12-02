@@ -11,7 +11,6 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -191,7 +190,8 @@ class ChatStreamFollowerTest {
             var pending = follower.drainNotices();
             assertEquals(1, pending.notices().size(), pending.toString());
             assertEquals(1, pending.ends().size(), pending.toString());
-            assertEquals("C-1", pending.ends().getFirst().chatId());        }
+            assertEquals("C-1", pending.ends().getFirst().chatId());
+        }
     }
 
     @Test
