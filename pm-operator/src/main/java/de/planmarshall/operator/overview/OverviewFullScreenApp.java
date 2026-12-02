@@ -125,6 +125,9 @@ public final class OverviewFullScreenApp {
     private static final String PROJECTS_LEVEL = "projects";
     private static final String PROJECT_LEVEL = "project";
     private static final String PLAN_LEVEL = "plan";
+
+    /** How often a changes file read is started again when a capture overtakes it. */
+    private static final int CHANGES_READ_ATTEMPTS = 2;
     private static final String EXPLORER_LEVEL = "explorer";
     // The runtime menu's entries name the action they hand to the runtime verb, both as the
     // entry's action and as the verb's argument.
@@ -2979,15 +2982,15 @@ public final class OverviewFullScreenApp {
          * Opens the selected changes file. The blocking read runs OUTSIDE the application monitor,
          * which a capture needs to replace the list ({@code 16-plan-view.adoc#live}): the list the
          * read was started against is captured under the monitor, the request runs without it, and
-         * the answer is applied under it again, where a capture that landed meanwhile makes the
-         * older read stale.
+         * the answer is applied under it again. A capture that landed meanwhile makes the read stale,
+         * so the read is started again against the newer list, a bounded number of times; when every
+         * attempt is overtaken the status line says so, and the operator sees that nothing landed.
          *
          * @param selectedId the selected row, taken under the monitor by the caller
          */
         private void changesOpenSelected(@Nullable String selectedId) {
             final ChangesLevel changes;
             final String path;
-            final PlanChangesAnswer answerReadAgainst;
             synchronized (OverviewFullScreenApp.this) {
                 changes = currentChanges.get();
                 if (changes == null) {
@@ -2997,30 +3000,45 @@ public final class OverviewFullScreenApp {
                 if (path == null) {
                     return;
                 }
-                answerReadAgainst = changes.answer();
             }
-            try {
-                var response = context.runtime(true)
-                                    .send(HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).file(path)));
-                if (response.status() == 404) {
-                    // A file the held list does not name: the status line must say which file.
-                    setStatus(MessageCatalogue.format(locale, "plan.changes.file_not_found",
-                                        Map.of("path", OutputSafety.stripControlSequences(path))));
-                    return;
-                }
-                if (response.status() != 200) {
-                    setStatus(refusalOf(response));
-                    return;
-                }
-                var file = PlanChangeFile.fromJson(response.bodyText());
+            for (var attempt = 0; attempt < CHANGES_READ_ATTEMPTS; attempt++) {
+                final PlanChangesAnswer answerReadAgainst;
                 synchronized (OverviewFullScreenApp.this) {
-                    if (changes.showFile(file, answerReadAgainst)) {
-                        stack.refresh(changes.rows(locale));
-                    }
+                    answerReadAgainst = changes.answer();
                 }
-            } catch (IOException _) {
-                setStatus(LoadRefusal.unreachable(locale, PLAN_LEVEL).line());
+                try {
+                    var response = context.runtime(true)
+                                        .send(HttpRequest.get(PlanChangesRoutes.plan(changes.planId()).file(path)));
+                    if (response.status() == 404) {
+                        // A file the held list does not name: the status line must say which file.
+                        setStatus(MessageCatalogue.format(locale, "plan.changes.file_not_found",
+                                            Map.of("path", OutputSafety.stripControlSequences(path))));
+                        return;
+                    }
+                    if (response.status() != 200) {
+                        setStatus(refusalOf(response));
+                        return;
+                    }
+                    var file = PlanChangeFile.fromJson(response.bodyText());
+                    final boolean applied;
+                    final boolean moved;
+                    synchronized (OverviewFullScreenApp.this) {
+                        applied = changes.showFile(file, answerReadAgainst);
+                        moved = changes.answer() != answerReadAgainst;
+                        if (applied) {
+                            stack.refresh(changes.rows(locale));
+                        }
+                    }
+                    if (applied || !moved) {
+                        // Applied, or the list did not move and the file is simply not one of its rows.
+                        return;
+                    }
+                } catch (IOException _) {
+                    setStatus(LoadRefusal.unreachable(locale, PLAN_LEVEL).line());
+                    return;
+                }
             }
+            setStatus(MessageCatalogue.format(locale, "plan.changes.overtaken", Map.of()));
         }
 
         /**

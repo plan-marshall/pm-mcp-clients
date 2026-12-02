@@ -126,39 +126,46 @@ public final class PlanCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Parameters(index = "0", arity = "0..1", description = "Plan ID")
+    @Parameters(index = "0", arity = "0..1", descriptionKey = "plan.parameter.plan_id",
+                        description = "Plan ID")
     @Nullable
     String planId;
 
-    @Option(names = "--all", description = "Show all details")
+    @Option(names = "--all", descriptionKey = "plan.option.all", description = "Show all details")
     boolean all;
 
     @Option(names = "--depth", paramLabel = "<n>", converter = DepthConverter.class,
+                        descriptionKey = "plan.option.depth",
                         description = "Opens n levels of the process tree (default 3).")
     @Nullable
     Integer depth;
 
-    @Option(names = {"--task", "--activity"}, description = "Task ID for worker activity")
+    @Option(names = {"--task", "--activity"}, descriptionKey = "plan.option.activity",
+                        description = "Task ID for worker activity")
     @Nullable
     String activity;
 
-    @Option(names = "--tokens", description = "Show tokens so far")
+    @Option(names = "--tokens", descriptionKey = "plan.option.tokens", description = "Show tokens so far")
     boolean tokens;
 
-    @Option(names = "--components", description = "Show raw token components")
+    @Option(names = "--components", descriptionKey = "plan.option.components",
+                        description = "Show raw token components")
     boolean components;
 
-    @Option(names = "--watch", description = "Watch updates")
+    @Option(names = "--watch", descriptionKey = "plan.option.watch", description = "Watch updates")
     boolean watch;
 
-    @Option(names = "--changes", description = "Print the plan's changes into the scrollback")
+    @Option(names = "--changes", descriptionKey = "plan.option.changes",
+                        description = "Print the plan's changes into the scrollback")
     boolean changes;
 
-    @Option(names = "--file", paramLabel = "<path>", description = "With --changes: print one file's hunks")
+    @Option(names = "--file", paramLabel = "<path>", descriptionKey = "plan.option.file",
+                        description = "With --changes: print one file's hunks")
     @Nullable
     String changesFile;
 
-    @Option(names = "--print", description = "Prints the plan into the scrollback instead of opening the full-screen view.")
+    @Option(names = "--print", descriptionKey = "plan.option.print",
+                        description = "Prints the plan into the scrollback instead of opening the full-screen view.")
     boolean print;
 
     PlanCommand(OperatorContext context) {
@@ -408,7 +415,7 @@ public final class PlanCommand implements Callable<Integer> {
             printRows(out, level.printableRows(locale));
             return 0;
         }
-        return printOneFile(out, runtime, planId, locale, level, captured, level.answer());
+        return printOneFile(out, runtime, planId, locale, level, captured);
     }
 
     /**
@@ -425,7 +432,7 @@ public final class PlanCommand implements Callable<Integer> {
      * @throws IOException when the runtime cannot be read
      */
     private int printOneFile(PrintWriter out, RuntimeClient runtime, String planId, String locale,
-                        ChangesLevel level, PlanChangesCaptured captured, PlanChangesAnswer answerReadAgainst)
+                        ChangesLevel level, PlanChangesCaptured captured)
                         throws IOException {
         var binaryRow = level.printableFileRowOf(changesFile, locale);
         if (binaryRow != null && isBinary(captured, changesFile)) {
@@ -440,8 +447,9 @@ public final class PlanCommand implements Callable<Integer> {
         if (fileResponse.status() != 200) {
             throw new OperatorRefusedException("plan changes " + planId + " " + changesFile, fileResponse);
         }
-        if (!level.showFile(PlanChangeFile.fromJson(fileResponse.bodyText()), answerReadAgainst)) {
-            // The list moved between the two reads: the file it answered is no longer one of its rows.
+        if (!level.showFile(PlanChangeFile.fromJson(fileResponse.bodyText()), level.answer())) {
+            // The answer is this call's own list, so the identity check cannot fire here: the file the
+            // runtime answered is simply not one of the list's rows.
             return noSuchFile(locale);
         }
         printRows(out, level.openFilePrintableRows(locale));

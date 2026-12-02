@@ -77,7 +77,8 @@ public final class PmOperator implements Callable<Integer> {
     private final @Nullable OperatorContext context;
 
     /** Launches the full-screen overview instead of the console. */
-    @Option(names = {"--tui"}, description = "Launch the full-screen overview TUI directly")
+    @Option(names = {"--tui"}, descriptionKey = "pm-operator.option.tui",
+                        description = "Launch the full-screen overview TUI directly")
     boolean tui;
 
     /** Supplies the release version to {@code --version}. */

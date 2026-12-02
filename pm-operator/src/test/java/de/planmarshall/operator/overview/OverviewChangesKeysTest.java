@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.changes.PlanChangesAnswer;
@@ -347,6 +349,63 @@ class OverviewChangesKeysTest {
                                                     "the hunks of the older list are not applied: " + rowsText()),
                                 () -> assertFalse(rowsText().contains(" x"),
                                                     "no stale line is shown: " + rowsText()));
+        }
+
+        @Test
+        @DisplayName("a capture that overtakes the first read is read again against the new list")
+        void aCaptureOvertakenOnceIsReadAgain() throws Exception {
+            open();
+            keys.handle(TuiKeyAction.CHANGES);
+            var freshHead = Generators.letterStrings(4, 6).next().toLowerCase(Locale.ROOT) + "0123456789";
+            var overtaken = new AtomicBoolean();
+            onFileRead = () -> {
+                if (overtaken.compareAndSet(false, true)) {
+                    try {
+                        app.changesLevel(PLAN).update(PlanChangesAnswer.fromJson(list(freshHead, 5, 1)),
+                                            PlanChangeSizes.Probe.NOT_LANDED);
+                    } catch (IOException e) {
+                        throw new IllegalStateException("the capture's list is unreadable", e);
+                    }
+                }
+            };
+            selectNaming("a/B.java");
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(
+                                () -> assertTrue(overtaken.get(), "the capture landed during the first read"),
+                                () -> assertTrue(header().contains(freshHead.substring(0, 7)), header()),
+                                () -> assertTrue(rowsText().contains("@@"),
+                                                    "the read started again against the new list: " + rowsText()));
+        }
+
+        @Test
+        @DisplayName("a capture that overtakes every attempt says so on the status line")
+        void aCaptureOvertakesEveryAttempt() throws Exception {
+            open();
+            keys.handle(TuiKeyAction.CHANGES);
+            var reads = new AtomicInteger();
+            onFileRead = () -> {
+                var attempt = reads.incrementAndGet();
+                try {
+                    app.changesLevel(PLAN).update(
+                                        PlanChangesAnswer.fromJson(list("a" + attempt + "b2c3d4e5f6", 2 + attempt, 1)),
+                                        PlanChangeSizes.Probe.NOT_LANDED);
+                } catch (IOException e) {
+                    throw new IllegalStateException("the capture's list is unreadable", e);
+                }
+            };
+            selectNaming("a/B.java");
+
+            keys.handle(TuiKeyAction.OPEN);
+
+            assertAll(
+                                () -> assertEquals(2, reads.get(), "the bounded retry reads twice"),
+                                () -> assertFalse(rowsText().contains("@@"),
+                                                    "no stale hunks are shown: " + rowsText()),
+                                () -> assertTrue(statusText().contains(
+                                                    "The list changed while the file was read; open the file again."),
+                                                    statusText()));
         }
 
         @Test

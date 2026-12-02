@@ -215,6 +215,8 @@ class PmConsoleTest {
                                                                     "help <verb> zeigt")),
                             () -> assertTrue(output.contains("Verwendung: pm-operator plan"), output),
                             () -> assertTrue(output.contains("--changes"), output),
+                            () -> assertTrue(output.contains("Gibt die \u00c4nderungen des Plans in den Scrollback aus"),
+                                                "the option description is German: " + output),
                             () -> assertFalse(output.contains("Hilfe zu plan"), output),
                             () -> assertTrue(output.contains("nosuch ist hier kein Befehl; help listet sie."), output));
     }
