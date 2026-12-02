@@ -43,7 +43,7 @@ public final class ChatRevisionText {
         var onStart = revision.applies().key().endsWith(ON_START);
         args.put("applies", onStart ? ON_START : AFTER_TASK);
         args.put("plan", OutputSafety.stripControlSequences(planId));
-        var unscheduled = !args.containsKey("task_id") && !onStart;
+        var unscheduled = args.get("task_id") == null && !onStart;
         var text = unscheduled
                             ? MessageCatalogue.format(locale, "control.chat.revision_queued_unscheduled", Map.of())
                             : MessageCatalogue.format(locale, "control.chat.revision_queued", args);

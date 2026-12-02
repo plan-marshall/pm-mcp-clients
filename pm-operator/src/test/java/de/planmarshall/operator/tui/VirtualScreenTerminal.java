@@ -17,6 +17,8 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.jline.terminal.Size;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.ExternalTerminal;
@@ -38,7 +40,7 @@ import org.jline.terminal.impl.ExternalTerminal;
 public final class VirtualScreenTerminal implements AutoCloseable {
 
     private final ScriptedInput input = new ScriptedInput();
-    private final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    private final NotifyingOutput output = new NotifyingOutput();
     private final ExternalTerminal terminal;
     private int columns;
     private int rows;
@@ -116,6 +118,34 @@ public final class VirtualScreenTerminal implements AutoCloseable {
     }
 
     /**
+     * Waits until the view has written {@code occurrences} copies of {@code needle}: the condition
+     * the test needs, waited for on the output itself rather than on an interval.
+     *
+     * @param needle      the text whose copies are counted in the raw output
+     * @param occurrences the number of copies that closes the wait
+     * @param timeoutMillis how long the condition may take before the wait gives up
+     * @return {@code true} once the condition held, {@code false} when the timeout expired first
+     * @throws InterruptedException when the calling thread is interrupted while waiting
+     */
+    public boolean awaitOutput(String needle, int occurrences, long timeoutMillis) throws InterruptedException {
+        var deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+        synchronized (output) {
+            while (occurrences(output.toString(StandardCharsets.UTF_8), needle) < occurrences) {
+                var remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    return false;
+                }
+                TimeUnit.NANOSECONDS.timedWait(output, remaining);
+            }
+            return true;
+        }
+    }
+
+    private static int occurrences(String haystack, String needle) {
+        return haystack.split(Pattern.quote(needle), -1).length - 1;
+    }
+
+    /**
      * @return the screen as it stands now
      */
     public AnsiScreen screen() {
@@ -171,6 +201,24 @@ public final class VirtualScreenTerminal implements AutoCloseable {
     public void close() throws IOException {
         closed = true;
         terminal.close();
+    }
+
+    /**
+     * The output the view writes: every write wakes the tests waiting in {@link #awaitOutput}.
+     */
+    private static final class NotifyingOutput extends ByteArrayOutputStream {
+
+        @Override
+        public synchronized void write(int value) {
+            super.write(value);
+            notifyAll();
+        }
+
+        @Override
+        public synchronized void write(byte[] buffer, int offset, int length) {
+            super.write(buffer, offset, length);
+            notifyAll();
+        }
     }
 
     /**

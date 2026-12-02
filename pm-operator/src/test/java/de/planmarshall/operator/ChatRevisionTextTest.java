@@ -13,6 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import de.planmarshall.api.chat.ChatSubject;
@@ -25,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+@EnableGeneratorController
 @DisplayName("ChatRevisionText")
 class ChatRevisionTextTest {
 
@@ -59,6 +63,24 @@ class ChatRevisionTextTest {
                             new QueuedRevision("chat-1", "turn-3",
                                                 new ChatSubject(ChatSubjectKind.PLAN, "fix-relay"), true, applies),
                             "fix-relay");
+        assertAll(
+                            () -> assertTrue(text.contains("Revision from the chat queued"), text),
+                            () -> assertFalse(text.contains("applies after"), text),
+                            () -> assertFalse(text.contains("task_id"), text));
+    }
+
+    @Test
+    @DisplayName("a task id that is present but null keeps the unscheduled wording")
+    void nullTaskId() {
+        var args = new LinkedHashMap<String, Object>();
+        args.put("task_id", null);
+        var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var text = ChatRevisionText.line("en",
+                            new QueuedRevision("chat-" + Generators.integers(1, 99).next(),
+                                                "T-" + Generators.integers(1, 99).next(),
+                                                new ChatSubject(ChatSubjectKind.PLAN, planId), true,
+                                                new MessageText(AFTER_TASK, args)),
+                            planId);
         assertAll(
                             () -> assertTrue(text.contains("Revision from the chat queued"), text),
                             () -> assertFalse(text.contains("applies after"), text),
