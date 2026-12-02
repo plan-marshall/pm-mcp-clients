@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.changes.PlanChangeFile;
@@ -26,6 +27,7 @@ import de.planmarshall.api.changes.PlanChangesNotCaptured;
 import de.planmarshall.api.changes.PlanChangesUnavailable;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ChangeSize;
+import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 
@@ -47,12 +49,15 @@ public final class ChangesLevel {
     private static final String HUNK_PREFIX = "changes:hunk:";
     private static final String LINE_PREFIX = "changes:line:";
     private static final String TRUNCATED_ROW_ID = "changes:truncated";
+    private static final String EMPTY_ROW_ID = "changes:none";
     private static final String HUNK_HEADER = "@@ -";
     private static final String HUNK_MARKER = " @@";
     private static final String RANGE = ",";
     private static final String REMOVED = "\u2212";
     private static final String ADDED = "+";
     private static final String CONTEXT = " ";
+    /** The marker of a printed removed line: an ASCII {@code -}, not the full-screen view's. */
+    private static final String PIPED_REMOVED = "-";
     private static final String MARK_ADDED = "A";
     private static final String MARK_MODIFIED = "M";
     private static final String MARK_DELETED = "D";
@@ -66,7 +71,12 @@ public final class ChangesLevel {
     private static final int SHORT_HEAD = 7;
 
     private final String planId;
-    private PlanChangesAnswer answer;
+    /**
+     * The list the level holds. A capture replaces it on the live refresh's thread while a key's file
+     * read was started against the older one, so {@link #showFile} must see the replacement: the
+     * reference is atomic, and the read and the apply of a key's file read compare it by identity.
+     */
+    private final AtomicReference<PlanChangesAnswer> answer = new AtomicReference<>();
     private @Nullable ChangeSize size;
     private @Nullable String openPath;
     private @Nullable PlanChangeFile openFile;
@@ -79,7 +89,7 @@ public final class ChangesLevel {
      */
     public ChangesLevel(String planId, PlanChangesAnswer answer, @Nullable ChangeSize size) {
         this.planId = Objects.requireNonNull(planId, "planId");
-        this.answer = Objects.requireNonNull(answer, "answer");
+        this.answer.set(Objects.requireNonNull(answer, "answer"));
         this.size = size;
     }
 
@@ -90,7 +100,7 @@ public final class ChangesLevel {
 
     /** @return the answer the runtime served */
     public PlanChangesAnswer answer() {
-        return answer;
+        return answer.get();
     }
 
     /** @return {@code true} while a file's hunks are shown */
@@ -104,7 +114,7 @@ public final class ChangesLevel {
      *         refusal names the plan alone, having no head to name
      */
     public String breadcrumb(String locale) {
-        if (!(answer instanceof PlanChangesCaptured)) {
+        if (!(answer.get() instanceof PlanChangesCaptured)) {
             return PlanViewFormatting.clean(planId);
         }
         return PlanViewFormatting.clean(planId) + PlanViewFormatting.PATH_SEPARATOR + title(locale);
@@ -115,15 +125,14 @@ public final class ChangesLevel {
      * @return the list, a file's hunks below its row when it was opened, or the refusal's text
      */
     public List<TuiRow> rows(String locale) {
-        if (answer instanceof PlanChangesNotCaptured) {
-            return List.of(TuiRow.leaf(REFUSAL_ROW_ID,
-                                MessageCatalogue.format(locale, "plan.changes.not_captured", Map.of())));
+        var state = stateRows(locale);
+        if (state != null) {
+            return state;
         }
-        if (answer instanceof PlanChangesUnavailable) {
-            return List.of(TuiRow.leaf(REFUSAL_ROW_ID,
-                                MessageCatalogue.format(locale, "plan.changes.unavailable", Map.of())));
+        var captured = (PlanChangesCaptured) answer.get();
+        if (captured.files().isEmpty()) {
+            return List.of(emptyRow(locale));
         }
-        var captured = (PlanChangesCaptured) answer;
         var rows = new ArrayList<TuiRow>();
         for (var file : captured.files()) {
             rows.add(fileRow(file, locale));
@@ -132,6 +141,50 @@ public final class ChangesLevel {
             }
         }
         return List.copyOf(rows);
+    }
+
+    /**
+     * The list as {@code plan <id> --changes} prints it: each file's full, sanitised path, so that
+     * the path a reader copies is the one {@code --file} accepts
+     * ({@code doc/design/terminal-client/16-plan-view.adoc#changes}).
+     *
+     * @param locale the interface locale
+     * @return the list in its printed form, or the refusal's text
+     */
+    public List<TuiRow> printableRows(String locale) {
+        var state = stateRows(locale);
+        if (state != null) {
+            return state;
+        }
+        var captured = (PlanChangesCaptured) answer.get();
+        if (captured.files().isEmpty()) {
+            return List.of(emptyRow(locale));
+        }
+        var rows = new ArrayList<TuiRow>();
+        for (var file : captured.files()) {
+            rows.add(printableFileRow(file, locale));
+        }
+        return List.copyOf(rows);
+    }
+
+    /**
+     * @param locale the interface locale
+     * @return the state text of a refusal, or {@code null} when the answer holds a capture
+     */
+    private @Nullable List<TuiRow> stateRows(String locale) {
+        if (answer.get() instanceof PlanChangesNotCaptured) {
+            return List.of(TuiRow.leaf(REFUSAL_ROW_ID,
+                                MessageCatalogue.format(locale, "plan.changes.not_captured", Map.of())));
+        }
+        if (answer.get() instanceof PlanChangesUnavailable) {
+            return List.of(TuiRow.leaf(REFUSAL_ROW_ID,
+                                MessageCatalogue.format(locale, "plan.changes.unavailable", Map.of())));
+        }
+        return null;
+    }
+
+    private static TuiRow emptyRow(String locale) {
+        return TuiRow.leaf(EMPTY_ROW_ID, MessageCatalogue.format(locale, "plan.changes.none", Map.of()));
     }
 
     /**
@@ -147,12 +200,12 @@ public final class ChangesLevel {
     public boolean update(PlanChangesAnswer fresh, PlanChangeSizes.Probe figures) {
         var previousRow = openRow;
         var previousSize = size;
-        this.answer = Objects.requireNonNull(fresh, "fresh");
+        this.answer.set(Objects.requireNonNull(fresh, "fresh"));
         this.size = figures.landed() ? figures.size() : previousSize;
         if (openPath == null) {
             return false;
         }
-        var row = answer instanceof PlanChangesCaptured captured ? rowOf(captured, openPath) : null;
+        var row = answer.get() instanceof PlanChangesCaptured captured ? rowOf(captured, openPath) : null;
         if (row == null) {
             // The file is gone from the list: the row and its hunks go with it.
             openPath = null;
@@ -172,14 +225,14 @@ public final class ChangesLevel {
     /**
      * @param path   the file's path
      * @param locale the interface locale
-     * @return the row the list serves for the path, or {@code null} when it names none
+     * @return the printed row the list serves for the path, or {@code null} when it names none
      */
-    public @Nullable TuiRow fileRowOf(String path, String locale) {
-        if (!(answer instanceof PlanChangesCaptured captured)) {
+    public @Nullable TuiRow printableFileRowOf(String path, String locale) {
+        if (!(answer.get() instanceof PlanChangesCaptured captured)) {
             return null;
         }
         var row = rowOf(captured, path);
-        return row != null ? fileRow(row, locale) : null;
+        return row != null ? printableFileRow(row, locale) : null;
     }
 
     /**
@@ -188,11 +241,11 @@ public final class ChangesLevel {
      *         holds hunks
      */
     public @Nullable String fileOf(@Nullable String rowId) {
-        if (rowId == null || !rowId.startsWith(FILE_PREFIX) || !(answer instanceof PlanChangesCaptured)) {
+        if (rowId == null || !rowId.startsWith(FILE_PREFIX) || !(answer.get() instanceof PlanChangesCaptured)) {
             return null;
         }
         var path = rowId.substring(FILE_PREFIX.length());
-        var file = ((PlanChangesCaptured) answer).files().stream()
+        var file = ((PlanChangesCaptured) answer.get()).files().stream()
                             .filter(candidate -> candidate.path().equals(path))
                             .findFirst().orElse(null);
         // A binary file answers no lines: its row shows `binary` and opens nothing.
@@ -200,15 +253,22 @@ public final class ChangesLevel {
     }
 
     /**
-     * Shows a file's hunks below its row. A file the list does not name is ignored: the level shows
-     * only what its own list holds.
+     * Shows a file's hunks below its row, while the list it was read against is still the one this
+     * level holds. A capture that landed between the read and this call replaces the list, so the
+     * older read is dropped rather than shown under the new rows
+     * ({@code doc/design/terminal-client/16-plan-view.adoc#changes}).
      *
-     * @param file the file the runtime answered
-     * @return {@code true} when the file belongs to the list and is now the open one
+     * @param file              the file the runtime answered
+     * @param answerReadAgainst the list that was held when the read started
+     * @return {@code true} when the list is unchanged, names the file, and the file is now the open one
      */
-    public boolean showFile(PlanChangeFile file) {
+    public boolean showFile(PlanChangeFile file, PlanChangesAnswer answerReadAgainst) {
         Objects.requireNonNull(file, "file");
-        if (!(answer instanceof PlanChangesCaptured captured)) {
+        Objects.requireNonNull(answerReadAgainst, "answerReadAgainst");
+        if (answer.get() != answerReadAgainst) {
+            return false;
+        }
+        if (!(answer.get() instanceof PlanChangesCaptured captured)) {
             return false;
         }
         var row = rowOf(captured, file.path());
@@ -258,22 +318,23 @@ public final class ChangesLevel {
     }
 
     /**
-     * The section the scrollback prints for one file: its row and its hunks, never the whole list
-     * ({@code plan <id> --changes --file <path>}).
+     * The section the scrollback prints for one file in its printed form: the file's full path and
+     * its hunks with their own text, one ASCII marker and no indent ({@code plan <id> --changes
+     * --file <path>}).
      *
      * @param locale the interface locale
-     * @return the open file's row and hunks, or an empty list when no file is open
+     * @return the open file's row and hunks in their printed form, or an empty list when none is open
      */
-    public List<TuiRow> openFileRows(String locale) {
-        if (openPath == null || openFile == null || !(answer instanceof PlanChangesCaptured captured)) {
+    public List<TuiRow> openFilePrintableRows(String locale) {
+        if (openPath == null || openFile == null || !(answer.get() instanceof PlanChangesCaptured captured)) {
             return List.of();
         }
         var rows = new ArrayList<TuiRow>();
         captured.files().stream()
                             .filter(file -> file.path().equals(openPath))
                             .findFirst()
-                            .ifPresent(file -> rows.add(fileRow(file, locale)));
-        appendHunkRows(rows, openFile, locale);
+                            .ifPresent(file -> rows.add(printableFileRow(file, locale)));
+        appendPrintableHunkRows(rows, openFile, locale);
         return List.copyOf(rows);
     }
 
@@ -296,7 +357,7 @@ public final class ChangesLevel {
     }
 
     private String shortHead() {
-        if (!(answer instanceof PlanChangesCaptured captured)) {
+        if (!(answer.get() instanceof PlanChangesCaptured captured)) {
             return "";
         }
         var head = PlanViewFormatting.clean(captured.head());
@@ -307,10 +368,30 @@ public final class ChangesLevel {
         return size != null ? MessageCatalogue.format(locale, "plan.change.size", size.toMap()) : "";
     }
 
-    private TuiRow fileRow(PlanChangedFile file, String locale) {
+    /**
+     * The printed form of a file's row: its full, sanitised path in the column, so that the path a
+     * reader copies is the one {@code --file} accepts. A rename names the full path it came from
+     * after the counts, so that the leading path stays the one the file route takes.
+     *
+     * @param file   the changed file
+     * @param locale the interface locale
+     * @return the row as the one-shot prints it
+     */
+    private TuiRow printableFileRow(PlanChangedFile file, String locale) {
         var line = new StringBuilder();
         line.append(mark(file)).append(MARK_SEPARATOR);
-        line.append(inColumn(pathCell(file))).append(COUNT_SEPARATOR);
+        line.append(TuiLayout.sanitizeCell(file.path())).append(COUNT_SEPARATOR);
+        appendCounts(line, file, locale);
+        var renamedFrom = file.renamedFrom();
+        if (renamedFrom != null) {
+            line.append(MARK_SEPARATOR).append(ARROW).append(TuiLayout.sanitizeCell(renamedFrom));
+        }
+        var text = line.toString();
+        return file.binary() ? TuiRow.leaf(FILE_PREFIX + file.path(), text)
+                            : TuiRow.openable(FILE_PREFIX + file.path(), text, null);
+    }
+
+    private void appendCounts(StringBuilder line, PlanChangedFile file, String locale) {
         if (file.binary()) {
             line.append(MessageCatalogue.format(locale, "plan.changes.binary", Map.of()));
         } else {
@@ -322,6 +403,13 @@ public final class ChangesLevel {
         if (file.unplanned()) {
             line.append(MARK_SEPARATOR).append(MessageCatalogue.format(locale, "plan.changes.unplanned", Map.of()));
         }
+    }
+
+    private TuiRow fileRow(PlanChangedFile file, String locale) {
+        var line = new StringBuilder();
+        line.append(mark(file)).append(MARK_SEPARATOR);
+        line.append(inColumn(pathCell(file))).append(COUNT_SEPARATOR);
+        appendCounts(line, file, locale);
         var row = TuiRow.openable(FILE_PREFIX + file.path(), line.toString(), null);
         return file.binary() ? TuiRow.leaf(FILE_PREFIX + file.path(), line.toString()) : row;
     }
@@ -413,6 +501,40 @@ public final class ChangesLevel {
             rows.add(TuiRow.leaf(TRUNCATED_ROW_ID, MessageCatalogue.format(locale, "plan.changes.truncated",
                                 Map.of("lines", file.linesOmitted()))));
         }
+    }
+
+    private void appendPrintableHunkRows(List<TuiRow> rows, PlanChangeFile file, String locale) {
+        int hunkIndex = 0;
+        for (var hunk : file.hunks()) {
+            rows.add(TuiRow.leaf(HUNK_PREFIX + hunkIndex, hunkHeader(hunk)));
+            int lineIndex = 0;
+            for (var line : hunk.lines()) {
+                rows.add(TuiRow.leaf(LINE_PREFIX + hunkIndex + ":" + lineIndex++,
+                                    printableMarker(line.kind()) + pipedText(line.text())));
+            }
+            hunkIndex++;
+        }
+        if (file.truncated()) {
+            rows.add(TuiRow.leaf(TRUNCATED_ROW_ID, MessageCatalogue.format(locale, "plan.changes.truncated",
+                                Map.of("lines", file.linesOmitted()))));
+        }
+    }
+
+    /**
+     * @param text the line the runtime answered
+     * @return the line's original text, its control sequences removed and its tabs kept, so that the
+     *         printed hunk can be piped
+     */
+    private static String pipedText(String text) {
+        return OutputSafety.stripControlSequences(text);
+    }
+
+    private static String printableMarker(PlanChangeLineKind kind) {
+        return switch (kind) {
+            case ADDED -> ADDED;
+            case REMOVED -> PIPED_REMOVED;
+            case CONTEXT -> CONTEXT;
+        };
     }
 
     private static String hunkHeader(PlanChangeHunk hunk) {

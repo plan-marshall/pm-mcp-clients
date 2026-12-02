@@ -238,16 +238,28 @@ class ExitCodesTest {
         }
     }
 
+    /**
+     * The success rows that call their verb with no argument, each with the reason it carries none.
+     * Three of the verbs answer with their own usage, because the shared setup does not serve the
+     * installation layout or answer shape their sub-verbs need; {@code drain} takes no argument at
+     * all, its runtime being the one the record names.
+     */
+    private static final Map<String, String> NO_ARGUMENT_ROWS = Map.of(
+                        "drain", "the verb takes no argument: the runtime it signals is the one the record names",
+                        "credentials", "its sub-verbs act on a credential store the shared setup does not serve",
+                        "recipe", "its sub-verbs need a recipe corpus this checkout does not install",
+                        "roles", "its sub-verbs read the role set this machine does not install");
+
     private static Map<String, VerbCases> registry() {
         var all = List.of(
                             new Cases("status")
-                                                .success(ExitCodesTest::noRuntime)
+                                                .success(ExitCodesTest::noRuntime, "--json")
                                                 .refusal(),
                             new Cases("plans")
                                                 .success(ExitCodesTest::serveReads, "--json")
                                                 .refusal(),
                             new Cases("web")
-                                                .success(ExitCodesTest::noRuntime)
+                                                .success(ExitCodesTest::serveReads, "devices")
                                                 .refusal("devices"),
                             new Cases("runtime")
                                                 .success(ExitCodesTest::serveReads, "upgrade", "--notes")
@@ -268,13 +280,13 @@ class ExitCodesTest {
                                                                                         Map.of("key", test.id, "reason", test.refusalTitle()))),
                                                                     "status", ID),
                             new Cases("project")
-                                                .success(ExitCodesTest::noRuntime)
+                                                .success(ExitCodesTest::serveReads, "favourite", ID)
                                                 .refusal(ID),
                             new Cases("projects")
                                                 .success(ExitCodesTest::serveReads)
                                                 .refusal(),
                             new Cases("client")
-                                                .success(ExitCodesTest::noRuntime)
+                                                .success(ExitCodesTest::noRuntime, "status")
                                                 .refusal("status"),
                             new Cases("plan")
                                                 .success(ExitCodesTest::serveReads, "watches", ID)
@@ -291,7 +303,7 @@ class ExitCodesTest {
                                                 .success(ExitCodesTest::noRuntime)
                                                 .refusal("run", ID, "--project", ID, "--no-input"),
                             new Cases("lesson")
-                                                .success(ExitCodesTest::noRuntime)
+                                                .success(ExitCodesTest::serveReads, "check", ID, "--project", ID)
                                                 .refusal("check", ID),
                             new Cases("questions")
                                                 .success(ExitCodesTest::serveReads)
@@ -447,6 +459,8 @@ class ExitCodesTest {
                 response.send(200, null, "release notes");
             } else if (target.startsWith("/api/v1/harnesses/") && get) {
                 response.send(404, null, "");
+            } else if (target.endsWith("/premise-check")) {
+                response.json(200, "{\"lesson_id\":\"" + test.id + "\",\"status\":\"holds\"}");
             } else {
                 response.json(200, "{}");
             }
@@ -661,6 +675,28 @@ class ExitCodesTest {
 
             assertEquals(0, code, label + " did not exit 0." + streams());
             assertEquals(List.of(), errLinesAfterNotice(), label + " printed on stderr." + streams());
+            var printed = out.toString();
+            var usage = "Usage: pm-operator " + verb;
+            if ("web".equals(verb) && row.args().equals(List.of("devices"))) {
+                // web devices stays the one row it was: it is exempt from the parent-help rule, and its
+                // default output is the devices listing instead.
+                assertTrue(printed.contains("No paired devices."),
+                                    label + " did not print the devices listing." + streams());
+            } else if (row.args().isEmpty()) {
+                // A row without an argument reaches the verb's work too, never stops at its parent help;
+                // the rows that cannot are the recorded ones, each with the reason it carries no argument.
+                var reason = NO_ARGUMENT_ROWS.get(verb);
+                if (reason != null) {
+                    assertFalse(reason.isBlank(), verb + " is listed with no reason");
+                    assertFalse(printed.isBlank(), label + " printed nothing." + streams());
+                } else {
+                    assertFalse(printed.contains(usage),
+                                        label + " printed the parent help instead of doing its work." + streams());
+                }
+            } else {
+                assertFalse(printed.contains(usage),
+                                    label + " printed the parent help instead of doing its work." + streams());
+            }
         }
 
         @Test

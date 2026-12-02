@@ -111,7 +111,7 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
 [#changes]
 === The Changes
 
-`d` opens the plan's changes as a level of the view, in the form of link:../shared/plan-view.adoc#changes[Plan View, The Changes]; `Enter` on a file opens its hunks below it, `Esc` closes them. `plan <plan_id> --changes` prints the list into the scrollback and `--changes --file <path>` one file's hunks, so that the operator can pipe them; both print after the control sequences are removed (xref:04-console.adoc#output-safety[Output Safety]). Removed and added lines take the terminal's colours only where it has them, and keep their `−` and `+` everywhere, so that the diff reads without colour.
+`d` opens the plan's changes as a level of the view, in the form of link:../shared/plan-view.adoc#changes[Plan View, The Changes]; `Enter` on a file opens its hunks below it, `Esc` closes them. `plan <plan_id> --changes` prints the list into the scrollback with each file's path full and unpadded in its own field, so that the path it prints is the one `--changes --file <path>` accepts; a path that carries a control character is the one that does not round-trip, its control sequences removed. `--changes --file <path>` prints one file's hunks below the breadcrumb and the file's own row, each hunk after its header, each line with its own text — tabs kept, control sequences removed — and one ASCII mark (`-`, `+` or a space), and no `---`/`+++` file header of its own, so the output is the diff's own text. The full-screen row keeps its abbreviated path, and no line of the full-screen view carries a colour or a style of its own: a removed line is marked `−` and an added one `+` there, while the scrollback's marks are the ASCII `-` and `+`.
 
 [#full-screen-keys]
 === Keys
@@ -163,6 +163,8 @@ The keys of the overview hold here too (xref:15-overview.adoc#full-screen-keys[K
 === Live
 
 The tree follows the plan's events; the selection stays on its node. When the plan changes its composition, the view reads the process again and prints `The plan changed: replan` in the header for a moment; when the plan ends, the header says so and the tree stays as it ended.
+
+The changes level follows its own capture: a read that lands while the level is open replaces the list together with its head, an open file's hunks are read again when its row changed, and a file read that a capture overtook is dropped rather than shown under the rows of the newer list.
 
 [#ended]
 === An Ended Plan
