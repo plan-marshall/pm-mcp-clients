@@ -2857,7 +2857,7 @@ class WorkChatDialogueTest {
                 case "operator" -> "The earlier chat is kept with " + SUBJECT + ".";
                 case "proposal_carried" -> "The proposal was carried out; the chat has ended and is kept with "
                                     + SUBJECT + ".";
-                case "answered_elsewhere" -> SUBJECT + " was answered in web (laptop); the chat has ended.";
+                case "answered_elsewhere" -> SUBJECT + " is answered; the chat has ended with it.";
                 case "subject_ended" -> SUBJECT + " has ended; the chat has ended with it.";
                 default -> "The request was abandoned; the chat has ended with it.";
             };
@@ -2875,10 +2875,6 @@ class WorkChatDialogueTest {
                         var ended = new LinkedHashMap<String, Object>();
                         ended.put("chat_id", "C-1");
                         ended.put("ended_by", endedBy);
-                        if ("answered_elsewhere".equals(endedBy)) {
-                            ended.put("channel", "web");
-                            ended.put("device", "laptop");
-                        }
                         stream.send("chat.ended", eventData("chat.ended", SUBJECT, ended));
                         pump();
                     } catch (InterruptedException _) {
