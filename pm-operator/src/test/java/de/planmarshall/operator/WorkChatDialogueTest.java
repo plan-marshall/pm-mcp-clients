@@ -2472,6 +2472,57 @@ class WorkChatDialogueTest {
         }
 
         @Test
+        @Timeout(30)
+        @DisplayName("a new chat forgets the status lines of the old one")
+        void newChatForgetsTheStatusLines() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var decisionId = "Q-" + Generators.integers(100, 999).next();
+            var chats = new AtomicInteger();
+            var posted = new CopyOnWriteArrayList<String>();
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/chat/end")) {
+                    response.json(200, emptyChat(chatId));
+                } else if (path.endsWith("/chat/turns")) {
+                    posted.add(request.bodyText());
+                    response.json(202, "{\"turn_id\":\"T-1\"}");
+                } else if (path.endsWith("/chat")) {
+                    chats.incrementAndGet();
+                    var ref = "{\"kind\":\"decision\",\"id\":\"" + decisionId + "\"}";
+                    response.json(200, chats.get() == 1
+                                        ? chatJson(chatId, "plan", "plan", "outline",
+                                                            turnJson("T-1", "operator", "hi", "") + ","
+                                                                                + turnJson("T-2", "replan", "answer", ref))
+                                        : emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            var outcome = new AtomicReference<WorkChatDialogue.Outcome>();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContext(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        outcome.set(WorkChatDialogue.runDetailed(fixed, writer, "plan", SUBJECT, false, false));
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                term.type("new\n");
+                term.type("y\n");
+                term.type("o " + decisionId + "\n\n");
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                var target = outcome.get() == null ? null : outcome.get().openTarget();
+                assertNull(target);
+                assertTrue(posted.stream().anyMatch(body -> body.contains("o " + decisionId)), posted.toString());
+            }
+        }
+
+        @Test
         @DisplayName("a notice turn in the transcript prints no empty reply line")
         void noticeTurnPrintsNoEmptyReplyLine() throws Exception {
             var chatId = "C-" + Generators.integers(2, 9).next();
