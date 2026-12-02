@@ -141,6 +141,8 @@ final class WorkChatDialogue {
             statusTurnIds.clear();
             noticeProgress.clear();
             foldedNoticeLines.clear();
+            statusTargets.clear();
+            lastStatusTarget = null;
             startersActive = false;
             starters = List.of();
             before = chat.before();
