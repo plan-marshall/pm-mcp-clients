@@ -2391,7 +2391,10 @@ class WorkChatDialogueTest {
         @DisplayName("changes prints the lines a folded notice kept")
         void changesPrintsTheFoldedLines() throws Exception {
             var combined = runIdleNotice(4, true, true).combined();
-            assertTrue(combined.indexOf("4 changes to " + SUBJECT) < combined.lastIndexOf("TASK-4 done"), combined);
+            assertAll(
+                                () -> assertTrue(combined.contains("4 changes to " + SUBJECT), combined),
+                                () -> assertTrue(combined.indexOf("4 changes to " + SUBJECT)
+                                                    < combined.lastIndexOf("TASK-4 done"), combined));
         }
 
         @Test
@@ -3158,15 +3161,12 @@ class WorkChatDialogueTest {
 
         /**
          * The environment decides the notice path: the immediate one needs terminal cursor control,
-         * the deferred one runs without it. CI clears TERM, so both are set here explicitly.
+         * the deferred one runs on a dumb terminal. CI clears TERM, so both are set here explicitly.
          */
         private OperatorContext contextWithCursorControl(VirtualScreenTerminal term, boolean cursorControl) {
             var env = new HashMap<>(fixture.environment());
             env.put("LANG", "en_US.UTF-8");
-            env.remove("TERM");
-            if (cursorControl) {
-                env.put("TERM", "xterm-256color");
-            }
+            env.put("TERM", cursorControl ? "xterm-256color" : "dumb");
             return new OperatorContext(env, fixture.base().getParent(), true,
                                 ClientEnvironment.capture(env), term::terminal, null,
                                 Clock.fixed(Instant.parse("2026-10-16T10:00:30Z"),
