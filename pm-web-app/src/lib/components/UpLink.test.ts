@@ -60,4 +60,32 @@ describe('UpLink component (PLAN-144 D2)', () => {
 
     expect(openAddressSpy).toHaveBeenCalledWith({ route: 'plan', planId: 'fix-relay' });
   });
+
+  it('draws the name as text when the address has no URL of its own', () => {
+    useCatalogue('en');
+
+    // No plan id: the address has no path, so there is nothing to link to.
+    render(UpLink, {
+      props: { kind: 'plan', title: 'Fix Relay Transport', address: { route: 'plan' } },
+    });
+
+    const up = screen.getByTestId('up-link');
+    expect(up).toHaveTextContent('Fix Relay Transport');
+    expect(up.tagName).not.toBe('A');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('never repeats its name as a title', () => {
+    useCatalogue('en');
+
+    render(UpLink, {
+      props: {
+        kind: 'epic',
+        title: 'Relay Hardening',
+        address: { route: 'epic', epicId: 'relay-hardening' },
+      },
+    });
+
+    expect(screen.getByTestId('up-link')).not.toHaveAttribute('title');
+  });
 });

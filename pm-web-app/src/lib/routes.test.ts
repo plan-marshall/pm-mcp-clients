@@ -264,6 +264,15 @@ describe('the address model', () => {
     expect(canonicalAddress('/plans/fix-relay?turn=turn-9')).toBe('/plans/fix-relay');
   });
 
+  it('reads a node the address names beside another tab', () => {
+    expect(parseAddress('/plans/fix-relay?tab=intent&node=execute')).toEqual({
+      route: 'plan',
+      planId: 'fix-relay',
+      tab: 'intent',
+      node: 'execute',
+    });
+  });
+
   it('carries the lens modes on every address of the lens', () => {
     for (const route of ['/overview', '/plans/fix-relay', '/epics/relay-hardening']) {
       expect(canonicalAddress(`${route}?mode=ended`)).toBe(`${route}?mode=ended`);

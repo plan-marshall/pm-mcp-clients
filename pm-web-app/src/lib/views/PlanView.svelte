@@ -68,7 +68,13 @@
   } from '../utils/processNode';
   import { displayPruneReason, displayState, displayError, formatChangeSize } from '../display';
   import { buildChain, upOf } from '../navigation/chain';
-  import { formatAddress, PLAN_TABS, type Address, type PlanTab } from '../routes';
+  import {
+    formatAddress,
+    pathForRoute,
+    PLAN_TABS,
+    type Address,
+    type PlanTab,
+  } from '../routes';
   import { writeAddress } from '../navigation/history';
   import CompletionReportView from './CompletionReportView.svelte';
   import DecisionView from './DecisionView.svelte';
@@ -726,15 +732,21 @@
   );
 
   /**
-   * The part the tree inspects. `phaseNode` is the node the address names; a plain load names none,
+   * The part the tree inspects. `phaseNode` is the path the address names; a plain load names none,
    * and the fallback stands in so the narrative never opens at "select something" while the tree
    * shows an item (`plan-view-interaction.adoc#defaults`).
    */
   let fallbackNodeId = $state<string | null>(null);
-  const selectedNodeId = $derived($runtimeStore.phaseNode ?? fallbackNodeId);
+  const selectedNodeId = $derived(
+    nodeIdOfPath(plan?.nodes ?? [], $runtimeStore.phaseNode ?? null) ?? fallbackNodeId,
+  );
   const selectedNode = $derived(findNode(plan?.nodes ?? [], selectedNodeId));
   let taskActivity = $state<TaskActivity | null>(null);
   let isLoadingActivity = $state(false);
+  /** Set by a failed activity read, so the next accepted read of the plan reads it again. */
+  let activityReadFailed = $state(false);
+  /** Bumped when a failed activity read is to be retried; the effect below depends on it. */
+  let activityRetryToken = $state(0);
 
   let expandedNodes = $state<Record<string, boolean>>({});
 
@@ -827,15 +839,31 @@
     }
   });
 
+  /**
+   * The id of the plan whose process the view has accepted and shows.
+   *
+   * The effect below depends on this id, never on the `plan` object: a refresh reassigns that object
+   * on every read, and an effect keyed on it would close and reopen the task's stream each time
+   * (`plan-view-interaction.adoc#addresses`).
+   */
+  const shownPlanId = $derived(plan?.plan_id ?? null);
+
   $effect(() => {
     // The task's own level holds the live stream: leaving it ends the read and closes its
     // subscription, so a hidden stream never keeps appending to a column nobody sees
-    // (`plan-view-interaction.adoc#addresses`). The stream waits for the process the column renders:
-    // a failed first read shows its error and no column, and the retry starts the feed.
-    if (taskLevelTaskId && planId && plan !== null) {
+    // (`plan-view-interaction.adoc#addresses`). The stream waits for the read of *its* plan to be
+    // accepted: a failed read shows its error and no column, and the retry starts the feed, while a
+    // switch to another plan closes the old stream at once instead of opening one for a process the
+    // view does not show.
+    const loadedPlanId = shownPlanId;
+    if (taskLevelTaskId && planId && loadedPlanId === planId) {
+      // A failed read is retried once the plan's next read is accepted; a refresh alone leaves the
+      // stream alone (`plan-view-interaction.adoc#addresses`).
+      void activityRetryToken;
       void loadTaskActivity(planId, taskLevelTaskId);
     } else {
       activityLoadGeneration += 1;
+      activityReadFailed = false;
       taskActivity = null;
       if (unsubscribeActivity) {
         unsubscribeActivity();
@@ -891,6 +919,12 @@
         queuedRevision = queuedRevisionOf(res.queued_revision);
       }
       runtimeStore.update((s) => ({ ...s, currentProcessTree: res }));
+      // An activity read that failed is tried again once this read is accepted: the effect below
+      // depends on the token, so only a failure (never a plain refresh) reopens the stream.
+      if (activityReadFailed && taskLevelTaskId !== null && res.plan_id === currentId) {
+        activityReadFailed = false;
+        activityRetryToken += 1;
+      }
       if (previousPlanId !== null && previousPlanId !== res.plan_id) {
         // Another plan is open: the size the last capture announced belonged to the old one, and
         // the part the view had chosen is no part of this plan.
@@ -916,14 +950,16 @@
 
       // A load whose address names a node the tree shows opens on that node, ahead of the default
       // order (`plan-view-interaction.adoc#addresses`).
-      const addressed = first && res.nodes ? addressedNode(res.nodes) : null;
+      const addressed = first && res.nodes ? namedNodeIn(res.nodes) : null;
       if (addressed !== null) {
         fallbackNodeId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
         selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
-      } else if (res.nodes && !isNodeShown(res.nodes, selectedNodeId)) {
+      } else if (taskLevelTaskId === null && res.nodes && !isNodeShown(res.nodes, namedNodeIn(res.nodes))) {
         // Keep the inspected part while it still exists; otherwise fall back deliberately, so a
-        // refresh never leaves the narrative on an item the tree no longer shows.
+        // refresh never leaves the narrative on an item the tree no longer shows. At the task level
+        // nothing falls back: the return to the plan picks the part the process is at then, never a
+        // part this refresh held only in the view (`plan-view-interaction.adoc#defaults`).
         const next = defaultNodeSelection(res.nodes);
         fallbackNodeId = next;
         syncStaleNode(res.nodes, next);
@@ -1117,6 +1153,28 @@
 
   /**
    * @param nodes the process tree
+   * @param path the address's `node=`, the ids from the plan down joined by `/`
+   * @returns the id of the node the path names when the tree shows it, or `null`
+   */
+  function nodeIdOfPath(nodes: ProcessNode[], path: string | null): string | null {
+    if (!path) return null;
+    const segments = path.split('/').filter((segment) => segment.length > 0);
+    if (segments.length === 0) return null;
+    let level = nodes;
+    let node: ProcessNode | null = null;
+    for (const segment of segments) {
+      node =
+        level.find(
+          (candidate) => candidate.state !== 'not_in_plan' && candidate.node_id === segment,
+        ) ?? null;
+      if (node === null) return null;
+      level = node.sub_nodes ?? [];
+    }
+    return node?.node_id ?? null;
+  }
+
+  /**
+   * @param nodes the process tree
    * @param nodeId the node to look for, or `null`
    * @returns whether the tree shows that node
    */
@@ -1127,12 +1185,11 @@
   }
 
   /**
-   * @param nodes the process tree
-   * @returns the node the address names (`node=`), when the tree shows it, or `null`
+   * @param nodes the process tree the read just delivered
+   * @returns the node the address names, resolved against that tree, or `null`
    */
-  function addressedNode(nodes: ProcessNode[]): string | null {
-    const named = $runtimeStore.phaseNode ?? null;
-    return findNode(nodes, named) !== null ? named : null;
+  function namedNodeIn(nodes: ProcessNode[]): string | null {
+    return nodeIdOfPath(nodes, $runtimeStore.phaseNode ?? null);
   }
 
   /**
@@ -1148,7 +1205,9 @@
    */
   function syncStaleNode(nodes: ProcessNode[], nextNodeId: string | null): void {
     const named = [$runtimeStore.phaseNode ?? null, $runtimeStore.rememberedNode?.nodeId ?? null];
-    const stale = named.some((nodeId) => nodeId !== null && findNode(nodes, nodeId) === null);
+    const stale = named.some(
+      (nodePath) => nodePath !== null && nodeIdOfPath(nodes, nodePath) === null,
+    );
     if (!stale) return;
     selectPlanNode(nextNodeId, { keepTab: activeTab !== 'process' });
   }
@@ -1227,9 +1286,13 @@
           };
         }
       });
+      activityReadFailed = false;
     } catch {
       if (generation === activityLoadGeneration) {
         taskActivity = null;
+        // A failed read is retried on the next accepted read of the plan, so a transient failure
+        // never leaves the column empty until the operator navigates away and back.
+        activityReadFailed = true;
       }
     } finally {
       if (generation === activityLoadGeneration) {
@@ -1292,8 +1355,17 @@
       // head is the place the jump brings into view.
       (taskLevelTaskId !== null ? document.querySelector('[data-testid="task-column"]') : null);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // A person who asked for reduced motion gets the jump without the slide: CSS cannot reach
+      // `scrollIntoView`, so the behaviour is read from the same media query (`TriagePage` does).
+      el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
     }
+  }
+
+  /**
+   * @returns whether the person asked for reduced motion
+   */
+  function reducedMotion(): boolean {
+    return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   }
 
   function formatCoverage(tokens: ProcessTokens): string {
@@ -1494,6 +1566,30 @@
   }
 
   /**
+   * @param taskId the task a row stands for
+   * @returns the task's own address, or `null` when the plan names none
+   */
+  function taskAddress(taskId: string): string | null {
+    return pathForRoute('task', { planId, taskId });
+  }
+
+  /**
+   * Opens a task from its row, taking over only the plain left click the app itself serves: a
+   * modified click keeps the browser's own opening of the address, as `UpLink` does
+   * (`plan-view-interaction.adoc#addresses`).
+   *
+   * @param event the click on the row's link
+   * @param taskId the task the row opens
+   */
+  function activateTask(event: MouseEvent, taskId: string): void {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    selectTask(taskId);
+  }
+
+  /**
    * Inspects a part of the tree and writes it into the address as `node=`; from the task level the
    * selection also closes the task, so the plan is the object column again with that part selected
    * (`plan-view-interaction.adoc#addresses`).
@@ -1588,8 +1684,8 @@
               class="toggle-btn"
               onclick={() => toggleNode(node.node_id)}
               aria-label={level === 'root'
-                ? $t('plan.view.toggle_node')
-                : $t('plan.view.toggle_sub_node')}
+                ? $t('plan.view.toggle_node', { name: getNodeDisplayName(node, $t) })
+                : $t('plan.view.toggle_sub_node', { name: getNodeDisplayName(node, $t) })}
               data-advisory={level === 'root'
                 ? $t('plan.view.toggle_node.title')
                 : $t('plan.view.toggle_sub_node.title')}
@@ -1648,10 +1744,12 @@
             {#if node.leaf_tasks && node.leaf_tasks.length > 0}
               <div class="tasks-list">
                 {#each node.leaf_tasks as task (task.task_id)}
-                  <button
+                  {@const taskHref = taskAddress(task.task_id)}
+                  <a
                     class="task-row {taskLevelTaskId === task.task_id ? 'task-row--selected' : ''}"
-                    onclick={() => selectTask(task.task_id)}
-                    aria-current={taskLevelTaskId === task.task_id ? 'true' : undefined}
+                    href={taskHref ?? undefined}
+                    onclick={(event) => activateTask(event, task.task_id)}
+                    aria-current={taskLevelTaskId === task.task_id ? 'page' : undefined}
                     data-testid="task-{task.task_id}"
                     data-advisory={$t('plan.view.select_task.title')}
                   >
@@ -1674,7 +1772,7 @@
                         })}
                       </span>
                     {/if}
-                  </button>
+                  </a>
                 {/each}
               </div>
             {/if}
@@ -2589,7 +2687,6 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background-color: var(--color-bg-surface);
-    overflow: hidden;
   }
 
   .node-item--running {
@@ -2601,8 +2698,11 @@
   }
 
   .node-row {
+    /* The toggle's width, which the leaf spacer takes so the state icons line up. */
+    --toggle-size: 24px;
     display: flex;
     align-items: center;
+    min-block-size: var(--control-height);
     padding: var(--space-2) var(--space-3);
     gap: var(--space-2);
     border-radius: var(--radius-sm);
@@ -2625,13 +2725,16 @@
   }
 
   .node-select:hover {
-    background-color: var(--color-bg-subtle-hover);
+    background-color: var(--color-bg-subtle);
   }
 
   .toggle-btn {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
+    min-inline-size: var(--toggle-size);
+    min-block-size: var(--control-height);
     background: none;
     border: none;
     cursor: pointer;
@@ -2651,10 +2754,10 @@
     color: var(--color-text-muted);
   }
 
-  /* A leaf has no toggle; the spacer keeps its state icon in line with its siblings'. */
+  /* A leaf has no toggle; the spacer takes its width, so the state icons line up. */
   .toggle-spacer {
     display: inline-block;
-    width: 0.8rem;
+    inline-size: var(--toggle-size);
   }
 
   /* A step the process did not take stays readable, muted, with its state word kept. */
@@ -2724,6 +2827,8 @@
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     background-color: var(--color-bg-subtle);
+    color: inherit;
+    text-decoration: none;
     cursor: pointer;
     text-align: left;
     font-size: var(--text-xs);
@@ -2748,6 +2853,7 @@
 
   .task-id {
     font-family: monospace;
+    white-space: nowrap;
   }
 
   .task-role {

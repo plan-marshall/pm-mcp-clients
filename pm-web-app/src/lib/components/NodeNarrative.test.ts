@@ -208,6 +208,24 @@ describe('NodeNarrative component', () => {
     expect(onSelectTask).toHaveBeenCalledWith('TASK-002');
   });
 
+  it('draws a child task as a link to the task and selects it on a plain click', async () => {
+    const onSelectTask = vi.fn();
+    render(NodeNarrative, {
+      props: { node: execute, plan, onSelectTask, onSelectNode: vi.fn() },
+    });
+
+    const row = screen.getByTestId('node-child-task-TASK-001');
+    expect(row.tagName).toBe('A');
+    expect(row).toHaveAttribute('href', '/plans/session-log/tasks/TASK-001');
+
+    // A ctrl-click opens the address in a new tab, so the default must not be prevented.
+    expect(await fireEvent.click(row, { ctrlKey: true })).toBe(true);
+    expect(onSelectTask).not.toHaveBeenCalled();
+
+    await fireEvent.click(row);
+    expect(onSelectTask).toHaveBeenCalledWith('TASK-001');
+  });
+
   it('selects a sub-node from the compact outline', async () => {
     const onSelectNode = vi.fn();
     render(NodeNarrative, {
@@ -220,6 +238,20 @@ describe('NodeNarrative component', () => {
 
     await fireEvent.click(subNode);
     expect(onSelectNode).toHaveBeenCalledWith('execute.session-log');
+  });
+
+  it('draws the outline’s kind as an icon and lets the name carry title, kind and state', () => {
+    render(NodeNarrative, {
+      props: { node: execute, plan, onSelectTask: vi.fn(), onSelectNode: vi.fn() },
+    });
+
+    const subNode = screen.getByTestId('node-child-node-execute.session-log');
+    // The kind is drawn as the tree draws it, never printed as a word.
+    expect(subNode.querySelector('.child-node__kind .workflow-icon')).toBeInTheDocument();
+    expect(subNode.querySelector('.child-node__kind')?.textContent?.trim()).toBe('');
+    expect(subNode).toHaveAccessibleName(/execute\.session-log/);
+    expect(subNode).toHaveAccessibleName(/Tasks/);
+    expect(subNode).toHaveAccessibleName(/running/);
   });
 
   it('skips a sub-node the process omitted from the tree', () => {
