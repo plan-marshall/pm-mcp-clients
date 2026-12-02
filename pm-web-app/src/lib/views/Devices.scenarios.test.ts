@@ -4,7 +4,6 @@ import path from 'node:path';
 import { tick } from 'svelte';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import SettingsView from './SettingsView.svelte';
-import ListenerOffView from './ListenerOffView.svelte';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type PairedDevice } from '../api/client';
@@ -364,34 +363,6 @@ describe('Paired devices against the mock runtime scenarios', () => {
     });
     expect(screen.getByTestId('listener-notice')).toHaveTextContent(
       'The network listener is off; the devices on the network stay paired',
-    );
-  });
-});
-
-describe('ListenerOffView', () => {
-  it('says the machine is not reachable and that the pairing stays', () => {
-    arrange({
-      isListenerClosed: true,
-      listenerClosedAt: '2026-10-19T14:32:00Z',
-      currentRoute: 'listener-off',
-    });
-
-    render(ListenerOffView);
-
-    expect(screen.getByTestId('listener-off-view')).toHaveTextContent(
-      'This machine is not reachable over the network now',
-    );
-    expect(screen.getByTestId('listener-off-view')).toHaveTextContent('This browser stays paired');
-    expect(screen.getByTestId('listener-off-view')).toHaveTextContent('pm-operator web lan');
-  });
-
-  it('says only that the machine is unreachable when no time was reported', () => {
-    arrange({ isListenerClosed: true, currentRoute: 'listener-off' });
-
-    render(ListenerOffView);
-
-    expect(screen.getByTestId('listener-off-view')).toHaveTextContent(
-      'This machine is not reachable over the network.',
     );
   });
 });

@@ -28,6 +28,7 @@
              request, with -Pe2e -Dpm.e2e.brandShots=1 (PM_E2E_BRAND_SHOTS=1 in the Playwright run);
              the e2e profile is what starts Playwright at all, the property alone does not. -->
         <pm.e2e.brandShots></pm.e2e.brandShots>
+        <playwright.project>chromium</playwright.project>
     </properties>
 
     <build>
@@ -131,7 +132,8 @@
                                 <argument>--yes</argument>
                                 <argument>playwright</argument>
                                 <argument>test</argument>
-                                <argument>--reporter=list</argument>
+                                <argument>--reporter=list,html</argument>
+                                <argument>--project=${playwright.project}</argument>
                             </arguments>
                             <environmentVariables>
                                 <PLAYWRIGHT_OUTPUT_DIR>${playwright.output.dir}</PLAYWRIGHT_OUTPUT_DIR>

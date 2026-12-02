@@ -41,9 +41,10 @@ holds only what is specific to this repository.
 - Scoped verify while working in one module: `./mvnw verify -pl <module> -am` (measured against the whole tree's
   10:20 min: about 1 min for `pm-web-app`, 8 min for `pm-operator`). The full verify and the quality gate stay
   mandatory before a pull request.
-- Playwright suite: runs only with `-Pe2e` (`./mvnw verify -Pe2e -pl pm-web-e2e -am`, about 7 min); the default
+- Playwright suite: runs only with `-Pe2e` (`./mvnw verify -Pe2e -pl pm-web-e2e -am`, without the theme-readability audit); the default
   build runs lint, the ports guard and the setup-check tests of `pm-web-e2e` only. Run it locally when `pm-web-app`
-  or `pm-web-e2e` changed. Before the suite starts it stops with "run `npm ci` in `pm-web-app`" when the installed
+  or `pm-web-e2e` changed; the theme-readability audit runs on pushes to `main` via `.github/workflows/theme-readability.yml`
+  and locally in `pm-web-e2e` with `npm run test:theme`. Before the suite starts it stops with "run `npm ci` in `pm-web-app`" when the installed
   lock metadata (`pm-web-app/node_modules/.package-lock.json`) does not match `pm-web-app/package-lock.json` — it
   compares those two lockfiles and never installs — and the global setup rebuilds `pm-api` and `pm-mock-runtime` when
   their sources, scenarios or POMs are newer than the last mock build (the rule of `pm-mock-runtime/start.sh`,

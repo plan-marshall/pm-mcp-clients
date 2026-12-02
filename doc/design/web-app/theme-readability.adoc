@@ -212,5 +212,6 @@ The test pyramid enforces theme readability across three automated tiers:
   * Verifies both light and dark themes across desktop (1280×800), mobile (375×667) and narrow (320×568) viewports.
   * Audits every visible element's computed contrast ratio across all 23 `DECLARED_VIEWS`: `OverviewView`, `InboxView`, `PlanView`, `EpicView`, `ReportsView`, `CompletionReportView`, `DecisionView`, `SystemView`, `CleanupView`, `SettingsView`, `ProcessDesigner`, `ProjectExplorerView`, `StartView`, `OnboardingView`, `ProjectOnboardingView`, `PairingView`, `RevokedView`, `ListenerOffView`, `UnreachableView`, `EpicDecompositionView`, `DecompositionReviewView`, `EpicAdoptView`, and `RecipeReadyView`.
   * Captures passing visual evidence and screenshots for both themes.
+  * Runs on pushes to `main` via link:../../../.github/workflows/theme-readability.yml[.github/workflows/theme-readability.yml] (non-blocking) and locally with `npm run test:theme` in link:../../../pm-web-e2e/package.json[pm-web-e2e].
 
 The self-hosted face has its own tier in `pm-web-e2e/tests/fonts.spec.js`: the browser fetches Inter from the app's own origin, requests no font service, and reads the SIL Open Font License beside the file.
