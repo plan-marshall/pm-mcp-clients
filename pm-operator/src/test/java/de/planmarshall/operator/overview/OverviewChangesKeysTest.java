@@ -384,9 +384,9 @@ class OverviewChangesKeysTest {
         void aCaptureOvertakesEveryAttempt() throws Exception {
             open();
             keys.handle(TuiKeyAction.CHANGES);
-            var reads = new AtomicInteger();
+            var attempts = new AtomicInteger();
             onFileRead = () -> {
-                var attempt = reads.incrementAndGet();
+                var attempt = attempts.incrementAndGet();
                 try {
                     app.changesLevel(PLAN).update(
                                         PlanChangesAnswer.fromJson(list("a" + attempt + "b2c3d4e5f6", 2 + attempt, 1)),
@@ -400,7 +400,7 @@ class OverviewChangesKeysTest {
             keys.handle(TuiKeyAction.OPEN);
 
             assertAll(
-                                () -> assertEquals(2, reads.get(), "the bounded retry reads twice"),
+                                () -> assertEquals(2, attempts.get(), "the bounded retry reads twice"),
                                 () -> assertFalse(rowsText().contains("@@"),
                                                     "no stale hunks are shown: " + rowsText()),
                                 () -> assertTrue(statusText().contains(
