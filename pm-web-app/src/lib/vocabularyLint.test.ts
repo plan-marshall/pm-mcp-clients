@@ -272,6 +272,21 @@ describe('vocabularyLint', () => {
     expect(insideComponents).toHaveLength(0);
   });
 
+  it('reads inline style text with quoted semicolons and comments as CSS, not as raw text', () => {
+    // Arrange
+    const svelte = [
+      `<div style="--sample: 'x; outline: none;'; color: red">A</div>`,
+      '<div style="outline: /* reason */ none">B</div>',
+    ].join('\n');
+
+    // Act
+    const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/views/QuotedStyleView.svelte'));
+
+    // Assert
+    expect(findings.map((f) => f.rule)).toEqual(['outline: none']);
+    expect(findings.map((f) => f.line)).toEqual([2]);
+  });
+
   it('does not fire inside src/lib/components/', () => {
     const svelte = '<button>Click</button><style>.btn { outline: none; }</style>';
     const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/components/CustomButton.svelte'));
