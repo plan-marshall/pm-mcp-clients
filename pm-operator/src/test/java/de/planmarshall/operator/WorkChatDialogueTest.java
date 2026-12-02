@@ -2401,7 +2401,11 @@ class WorkChatDialogueTest {
         @DisplayName("without cursor control the notice prints between the lines at the next prompt")
         void noticeWithoutCursorControl() throws Exception {
             var result = runIdleNotice(2, false, false);
-            assertTrue(result.combined().contains("TASK-4 done"), result.combined());
+            assertAll(
+                                () -> assertTrue(result.text().contains("TASK-4 done"), result.combined()),
+                                () -> assertFalse(result.screen().contains("TASK-4 done"),
+                                                    "a dumb terminal prints the notice between the lines: "
+                                                                        + result.combined()));
         }
 
         @Test
