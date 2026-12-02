@@ -366,6 +366,10 @@ final class WorkChatDialogue {
         if (flushNotices(follower, chat, loop)) {
             return null;
         }
+        if (endedWhileIdle) {
+            // The chat ended while the last prompt stood: never offer its acts again.
+            return null;
+        }
         var proposal = chat.proposal();
         if (proposal != null && proposal.isOpen(false)) {
             var proposalOutcome = handleProposal(chat, proposal, loop);
@@ -465,11 +469,11 @@ final class WorkChatDialogue {
         for (var turn : chat.turns()) {
             if (turn.status() == TurnStatus.STREAMING) {
                 loop.partialTurnIds.add(turn.turnId());
-            } else {
-                loop.printedTurnIds.add(turn.turnId());
+                showTurn(turn, loop);
+            } else if (loop.printedTurnIds.add(turn.turnId())) {
                 renderStatusOnce(turn, loop);
+                showTurn(turn, loop);
             }
-            showTurn(turn);
         }
     }
 
@@ -659,7 +663,7 @@ final class WorkChatDialogue {
             return;
         }
         for (var turn : page.turns()) {
-            showTurn(turn);
+            showTurn(turn, loop);
             if (turn.status() != TurnStatus.STREAMING) {
                 renderStatusOnce(turn, loop);
             }
@@ -1534,12 +1538,12 @@ final class WorkChatDialogue {
         for (var turn : chat.turns()) {
             if (turn.status() == TurnStatus.STREAMING) {
                 if (loop.partialTurnIds.add(turn.turnId())) {
-                    showTurn(turn);
+                    showTurn(turn, loop);
                 }
             } else {
                 if (loop.printedTurnIds.add(turn.turnId())) {
                     loop.partialTurnIds.remove(turn.turnId());
-                    showTurn(turn);
+                    showTurn(turn, loop);
                 }
                 // The status line is not part of the text: a streamed reply adds its own id to the
                 // printed turns, and its references still need their line.
@@ -1558,14 +1562,20 @@ final class WorkChatDialogue {
         }
     }
 
-    private void showTurn(ChatTurn turn) {
+    private void showTurn(ChatTurn turn, ChatLoopState loop) {
         if (turn.kind() == TurnKind.PROPOSAL) {
             // The proposal is the read-back block's; a transcript line for it would say it twice.
             return;
         }
         if (turn.kind() == TurnKind.NOTICE) {
-            // A notice turn has no reply text: its narrative lines are what it says.
-            for (var line : renderNotice(turn.lines())) {
+            // A notice turn has no reply text: its narrative lines are what it says. Showing them
+            // from the transcript counts as printed, so a later re-emission adds only its news.
+            var rendered = renderNotice(turn.lines());
+            var progress = progressFor(turn.turnId(), loop);
+            progress.rendered = rendered.size();
+            progress.narrative = turn.lines().size();
+            loop.printedTurnIds.add(turn.turnId());
+            for (var line : rendered) {
                 prompt.raw("  " + line);
             }
             return;

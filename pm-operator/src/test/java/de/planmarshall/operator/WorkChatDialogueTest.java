@@ -2616,6 +2616,52 @@ class WorkChatDialogueTest {
         }
 
         @Test
+        @Timeout(30)
+        @DisplayName("an end of another chat is not shown")
+        void endOfAnotherChatIsNotShown() throws Exception {
+            var chatId = "C-" + Generators.integers(2, 9).next();
+            var otherChat = "C-" + Generators.integers(10, 99).next();
+            var armed = new CountDownLatch(1);
+            fixture.start((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        assertTrue(armed.await(5, TimeUnit.SECONDS));
+                        stream.send("chat.ended", eventData("chat.ended", SUBJECT,
+                                            Map.of("chat_id", otherChat, "ended_by", "subject_ended")));
+                        stream.send("chat.ended", eventData("chat.ended", SUBJECT,
+                                            Map.of("chat_id", chatId, "ended_by", "operator")));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat")) {
+                    response.json(200, emptyChat(chatId));
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var out = new StringWriter();
+            try (var term = VirtualScreenTerminal.create(160, 40)) {
+                var fixed = fixedContextWithCursorControl(term);
+                var runner = Thread.ofPlatform().start(() -> {
+                    try (var writer = new PrintWriter(out)) {
+                        WorkChatDialogue.run(fixed, writer, "plan", SUBJECT, false, false);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+                assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
+                armed.countDown();
+                assertTrue(term.awaitOutput("The earlier chat is kept with", 1, 5000), term.rawOutput());
+                term.type("q\n");
+                term.endOfInput();
+                runner.join(5000);
+                var all = term.rawOutput() + "\n" + out;
+                assertFalse(all.contains("has ended; the chat has ended with it"), all);
+            }
+        }
+
+        @Test
         @DisplayName("a notice turn in the transcript prints its lines, not an empty reply line")
         void noticeTurnPrintsNoEmptyReplyLine() throws Exception {
             var chatId = "C-" + Generators.integers(2, 9).next();
