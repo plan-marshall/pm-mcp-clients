@@ -7,8 +7,15 @@ import { parse, parseCss } from 'svelte/compiler';
  * Vocabulary Lint for Web App (components.adoc § #rules).
  *
  * Scans every .svelte file outside src/lib/components/ for raw HTML elements:
- * <button>, <a>, <input>, <textarea>, <select>, and any `outline: none` or `outline: 0`
- * in <style> blocks or .css files outside src/lib/components/.
+ * <button>, <a>, <input>, <textarea>, <select>, including a `<svelte:element this={…}>` whose
+ * literal (or conditional, or expression-free template literal) tag names one of them, and for
+ * every form that removes the outline outside src/lib/components/:
+ *
+ *   - in <style> blocks and .css files: `outline` whose every part is `none` or a zero length,
+ *     `outline-style: none`, and `outline-width` with a zero length, with or without !important;
+ *   - inline on an element: a `style` attribute whose static text removes the outline, and a
+ *     `style:outline`, `style:outline-style` or `style:outline-width` directive with a static
+ *     value that does.
  *
  * The printed format:
  *
@@ -124,6 +131,72 @@ function literalTagNames(expression) {
 }
 
 /**
+ * Returns the static text of an attribute value, or null when any part of it is dynamic.
+ * `style="outline: none"` is `[Text]`; `style={'none'}` is one `ExpressionTag` around a literal;
+ * `style={expr}` and a value-less `Attribute` (true) are dynamic.
+ *
+ * @param {true|object|Array<object>} value the attribute or directive value
+ * @returns {string|null}
+ */
+function staticTextOfValue(value) {
+  if (Array.isArray(value)) {
+    let text = '';
+    for (const part of value) {
+      if (part.type !== 'Text') return null;
+      text += part.data;
+    }
+    return text;
+  }
+  if (!value || typeof value !== 'object' || value.type !== 'ExpressionTag') return null;
+  const expression = value.expression;
+  if (expression?.type === 'Literal' && typeof expression.value === 'string') {
+    return expression.value;
+  }
+  if (expression?.type === 'TemplateLiteral' && expression.expressions?.length === 0) {
+    return expression.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join('');
+  }
+  return null;
+}
+
+/**
+ * Checks whether the static text of a `style` attribute holds a declaration that removes the
+ * outline. A declaration is `property: value`, split on `;`; an empty or colon-less part is
+ * ignored.
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+function styleTextRemovesOutline(text) {
+  return text.split(';').some((declaration) => {
+    const colon = declaration.indexOf(':');
+    if (colon < 0) return false;
+    return isOutlineNone(declaration.slice(0, colon), declaration.slice(colon + 1));
+  });
+}
+
+/**
+ * Checks whether an element carries an inline style that removes the outline: a `style` attribute
+ * whose static text removes it, or a `style:outline*` directive with a static removal value. A
+ * dynamic value (`style={expr}`, `style:outline={x}`) names nothing here.
+ *
+ * @param {Array<object>} attributes the element's attributes and directives
+ * @returns {boolean}
+ */
+function hasInlineOutlineRemoval(attributes) {
+  return attributes.some((attribute) => {
+    if (attribute.type === 'Attribute' && attribute.name === 'style') {
+      const text = staticTextOfValue(attribute.value);
+      return text !== null && styleTextRemovesOutline(text);
+    }
+    if (attribute.type === 'StyleDirective' && attribute.name.startsWith('outline')) {
+      const text = staticTextOfValue(attribute.value);
+      return text !== null && isOutlineNone(attribute.name, text);
+    }
+    return false;
+  });
+}
+
+/**
  * Traverses a Svelte CSS AST looking for outline: none / 0.
  *
  * @param {object} cssAst
@@ -236,6 +309,15 @@ export function lintSvelteSource(source, relPath = 'anonymous.svelte') {
           reportRawElement(name, line);
         }
       }
+    }
+
+    if (Array.isArray(node.attributes) && hasInlineOutlineRemoval(node.attributes)) {
+      findings.push({
+        file: normalized,
+        line: elementLine(node),
+        rule: 'outline: none',
+        component: RULES['outline: none'].component,
+      });
     }
 
     for (const key of Object.keys(node)) {
