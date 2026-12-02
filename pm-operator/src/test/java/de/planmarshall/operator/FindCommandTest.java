@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -592,7 +593,7 @@ class FindCommandTest {
         @Test
         @DisplayName("falls back to the wire kind value when no common.kind catalogue key exists")
         void kindOfFallsBackToWireWhenCatalogueKeyIsAbsent() {
-            var missingWire = "missing-" + Generators.letterStrings(5, 10).next().toLowerCase(java.util.Locale.ROOT);
+            var missingWire = "missing-" + Generators.letterStrings(5, 10).next().toLowerCase(Locale.ROOT);
             for (var locale : MessageCatalogue.SUPPORTED_LOCALES) {
                 assertEquals(missingWire, FindCommand.kindOf(missingWire, locale));
             }

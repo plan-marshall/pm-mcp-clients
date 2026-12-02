@@ -102,7 +102,7 @@ class RecipeCommandTest {
                             () -> assertEquals(PmOperator.EXIT_FAILURE, outcome.code(), outcome.rendered()),
                             () -> assertTrue(outcome.rendered().contains("choose:missing-recipe"), outcome.rendered()),
                             () -> assertTrue(outcome.rendered()
-                                                .contains(ErrorTexts.title("en", ApiErrorCode.ACT_NOT_AVAILABLE)),
+                                                                    .contains(ErrorTexts.title("en", ApiErrorCode.ACT_NOT_AVAILABLE)),
                                                 outcome.rendered()));
     }
 }

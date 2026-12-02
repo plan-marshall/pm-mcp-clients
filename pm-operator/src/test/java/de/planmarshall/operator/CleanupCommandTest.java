@@ -31,6 +31,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -1275,9 +1276,9 @@ class CleanupCommandTest {
 
         var output = out.toString();
         var occurrences = output.split("\\R").length > 0
-                            ? java.util.Arrays.stream(output.split("\\R"))
-                                                .filter(line -> line.startsWith(question))
-                                                .count()
+                            ? Arrays.stream(output.split("\\R"))
+                            .filter(line -> line.startsWith(question))
+                            .count()
                             : 0;
         assertAll(
                             () -> assertEquals(1, occurrences, "expected one '" + question + "' line:\n" + output),
