@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-229",
+  "slug": "test-run-parallel-and-measured",
+  "workstream": "WS-01",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-229-test-run-parallel-and-measured",
+  "pr": "678",
+  "landing": "landings/PLAN-229.md",
+  "seq": 229
+}
