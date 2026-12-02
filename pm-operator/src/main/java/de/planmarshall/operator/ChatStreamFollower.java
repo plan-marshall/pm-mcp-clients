@@ -278,7 +278,9 @@ final class ChatStreamFollower implements AutoCloseable {
      * @param chatId the chat whose end is taken
      * @return the end, or {@code null}
      */
+    @SuppressWarnings("java:S8491")
     @Nullable ChatEndedEvent takePendingEnded(String chatId) {
+        // One end per chat, taken once: the map holds what arrived while no reply was followed.
         return idleEnds.remove(chatId);
     }
 
