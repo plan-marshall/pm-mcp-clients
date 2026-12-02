@@ -280,9 +280,7 @@ final class ChatStreamFollower implements AutoCloseable {
      * @return the end, or {@code null}
      */
     synchronized @Nullable ChatEndedEvent takePendingEnded(String chatId) {
-        var found = idleEnds.getOrDefault(chatId, null);
-        idleEnds.remove(chatId);
-        return found;
+        return idleEnds.remove(chatId);
     }
 
     /**

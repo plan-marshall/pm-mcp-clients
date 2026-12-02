@@ -340,19 +340,7 @@ final class WorkChatDialogue {
             synchronized (this) {
                 openChatId = chat.id();
                 activeLoop = loop;
-                if (!earlyNotices.isEmpty()) {
-                    for (var notice : earlyNotices.values()) {
-                        if (!openChatId.equals(notice.chatId())) {
-                            continue;
-                        }
-                        if (cursorControl()) {
-                            showNoticeNow(notice.turnId(), notice.lines(), loop);
-                        } else {
-                            showNotice(notice.turnId(), notice.lines(), loop);
-                        }
-                    }
-                    earlyNotices.clear();
-                }
+                showEarlyNotices(loop);
             }
             showTranscript(chat, loop);
             seedAcceptedProposal(chat, loop.acceptedProposalTurnIds);
@@ -369,6 +357,21 @@ final class WorkChatDialogue {
                 chat = next;
             }
         }
+    }
+
+    /** Prints the notices the stream carried before the chat was open, each of this chat's. */
+    private void showEarlyNotices(ChatLoopState loop) {
+        for (var notice : earlyNotices.values()) {
+            if (!openChatId.equals(notice.chatId())) {
+                continue;
+            }
+            if (cursorControl()) {
+                showNoticeNow(notice.turnId(), notice.lines(), loop);
+            } else {
+                showNotice(notice.turnId(), notice.lines(), loop);
+            }
+        }
+        earlyNotices.clear();
     }
 
     /** Takes the fresh chat a {@code new} opened: its starters when it is empty. */
