@@ -77,7 +77,8 @@ public final class PmOperator implements Callable<Integer> {
     private final @Nullable OperatorContext context;
 
     /** Launches the full-screen overview instead of the console. */
-    @Option(names = {"--tui"}, description = "Launch the full-screen overview TUI directly")
+    @Option(names = {"--tui"}, descriptionKey = "pm-operator.option.tui",
+                        description = "Launch the full-screen overview TUI directly")
     boolean tui;
 
     /** Supplies the release version to {@code --version}. */
@@ -175,11 +176,7 @@ public final class PmOperator implements Callable<Integer> {
         if (!selection.proceed()) {
             return selection.exitCode();
         }
-        var commandLine = new CommandLine(new PmOperator(context), new Factory(context));
-        commandLine.setOut(out);
-        commandLine.setErr(err);
-        var bundle = MessageCatalogue.resourceBundle(context.locale());
-        applyResourceBundle(commandLine, bundle);
+        var commandLine = rootCommandLine(context, out, err);
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, command, _) ->
@@ -188,6 +185,20 @@ public final class PmOperator implements Callable<Integer> {
         out.flush();
         err.flush();
         return code;
+    }
+
+    /**
+     * @param context the operator context
+     * @param out     where the usage and the program's own output go
+     * @param err     where a refusal goes
+     * @return the program's command line: every registered verb, each with the operator's texts
+     */
+    static CommandLine rootCommandLine(OperatorContext context, PrintWriter out, PrintWriter err) {
+        var commandLine = new CommandLine(new PmOperator(context), new Factory(context));
+        commandLine.setOut(out);
+        commandLine.setErr(err);
+        applyResourceBundle(commandLine, MessageCatalogue.resourceBundle(context.locale()));
+        return commandLine;
     }
 
     /**
