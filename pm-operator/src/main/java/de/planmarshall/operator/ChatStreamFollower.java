@@ -218,7 +218,8 @@ final class ChatStreamFollower implements AutoCloseable {
 
     /**
      * Takes the events of a reply that was not followed out of the queue, keeping the subject's
-     * notices: they belong to no reply and are printed between the prompts.
+     * notices: they belong to no reply and are printed between the prompts. The first end the
+     * stream carried is the chat's end, as in {@link #drainNotices()}.
      */
     void drainQueuedEvents() {
         while (true) {
@@ -238,7 +239,9 @@ final class ChatStreamFollower implements AutoCloseable {
                 var ended = endedEvent(next.payload());
                 if (ended != null) {
                     synchronized (this) {
-                        idleEnded = ended;
+                        if (idleEnded == null) {
+                            idleEnded = ended;
+                        }
                     }
                 }
             }
