@@ -104,17 +104,17 @@ class ChatStreamFollowerTest {
         });
         try (var follower = open(true, new ChatStreamFollower.Listener() {
 
-            @Override
-            public void notice(ChatStreamFollower.NoticeTurn notice) {
-                // this test only carries the end
-            }
+                 @Override
+                 public void notice(ChatStreamFollower.NoticeTurn notice) {
+                     // this test only carries the end
+                 }
 
-            @Override
-            public boolean ended(ChatEndedEvent ended) {
-                refused.incrementAndGet();
-                return false;
-            }
-        })) {
+                 @Override
+                 public boolean ended(ChatEndedEvent ended) {
+                     refused.incrementAndGet();
+                     return false;
+                 }
+             })) {
             awaitStreamEnd(follower);
             var pending = follower.drainNotices();
             assertNotNull(pending.ended());

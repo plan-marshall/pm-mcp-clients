@@ -13,11 +13,11 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.chat.ChatSubjectKind;
 import de.planmarshall.api.chat.MessageText;
@@ -77,7 +77,7 @@ class ChatRevisionTextTest {
         var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
         var text = ChatRevisionText.line("en",
                             new QueuedRevision("chat-" + Generators.integers(1, 99).next(),
-                                "T-" + Generators.integers(1, 99).next(),
+                                                "T-" + Generators.integers(1, 99).next(),
                                                 new ChatSubject(ChatSubjectKind.PLAN, planId), true,
                                                 new MessageText(AFTER_TASK, args)),
                             planId);

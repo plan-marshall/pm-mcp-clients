@@ -2421,7 +2421,7 @@ class WorkChatDialogueTest {
                 var path = request.target();
                 if (path.endsWith("/events")) {
                     try (var stream = response.events(200)) {
-                    for (int lines = 1; lines <= 4; lines++) {
+                        for (int lines = 1; lines <= 4; lines++) {
                             if (events.poll(5, TimeUnit.SECONDS) == null) {
                                 return;
                             }
