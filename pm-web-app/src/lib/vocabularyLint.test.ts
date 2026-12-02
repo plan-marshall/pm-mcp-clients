@@ -238,6 +238,36 @@ describe('vocabularyLint', () => {
     expect(cssFindings.map((f) => f.line)).toEqual([2, 3]);
   });
 
+  it('flags an inline style attribute or style directive that removes the outline', () => {
+    // Arrange
+    const svelte = [
+      '<div style="outline: none">A</div>',
+      '<div style:outline="0">B</div>',
+      '<div style:outline-style="none">C</div>',
+      '<div style="color: inherit; outline:0">D</div>',
+      '<div style="max-width: 1200px">E</div>',
+      '<div style:inline-size={w}>F</div>',
+      '<div style={expr}>G</div>',
+    ].join('\n');
+
+    // Act
+    const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/views/InlineStyleView.svelte'));
+
+    // Assert
+    expect(findings.map((f) => f.rule)).toEqual([
+      'outline: none',
+      'outline: none',
+      'outline: none',
+      'outline: none',
+    ]);
+    expect(findings.map((f) => f.line)).toEqual([1, 2, 3, 4]);
+
+    const insideComponents = parseFindings(
+      lintSvelteSource(svelte, 'src/lib/components/StyledElement.svelte'),
+    );
+    expect(insideComponents).toHaveLength(0);
+  });
+
   it('does not fire inside src/lib/components/', () => {
     const svelte = '<button>Click</button><style>.btn { outline: none; }</style>';
     const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/components/CustomButton.svelte'));
