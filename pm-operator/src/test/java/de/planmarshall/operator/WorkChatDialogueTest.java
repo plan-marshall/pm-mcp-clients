@@ -2417,6 +2417,7 @@ class WorkChatDialogueTest {
             var chatId = "C-" + Generators.integers(2, 9).next();
             var turnId = "T-" + Generators.integers(2, 9).next();
             var events = new ArrayBlockingQueue<Integer>(4);
+            var done = new CountDownLatch(1);
             fixture.start((request, response) -> {
                 var path = request.target();
                 if (path.endsWith("/events")) {
@@ -2428,6 +2429,7 @@ class WorkChatDialogueTest {
                             stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                                 noticePayload(chatId, turnId, lines)));
                         }
+                        assertTrue(done.await(10, TimeUnit.SECONDS), "the stream stays open until the test is done");
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -2466,6 +2468,7 @@ class WorkChatDialogueTest {
                 term.type("q\n");
                 term.endOfInput();
                 runner.join(5000);
+                done.countDown();
                 var all = term.rawOutput() + "\n" + out;
                 assertAll(
                                     () -> assertEquals(1, countIn(all, "TASK-4 done"), all),
@@ -2488,6 +2491,7 @@ class WorkChatDialogueTest {
         void controlSequencesNeverReachTheOutput() throws Exception {
             var chatId = "C-" + Generators.integers(2, 9).next();
             var firstPosted = new CountDownLatch(1);
+            var done = new CountDownLatch(1);
             fixture.start((request, response) -> {
                 var path = request.target();
                 if (path.endsWith("/events")) {
@@ -2512,6 +2516,7 @@ class WorkChatDialogueTest {
                                             "status", "complete", "untrusted", false,
                                             "text", "\u001b]0;pwned-complete\u0007visible answer",
                                             "refs", List.of(), "lines", List.of())));
+                        assertTrue(done.await(10, TimeUnit.SECONDS), "the stream stays open until the test is done");
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -2540,6 +2545,7 @@ class WorkChatDialogueTest {
                 term.type("q\n");
                 term.endOfInput();
                 runner.join(5000);
+                done.countDown();
                 var all = term.rawOutput() + "\n" + out;
                 assertAll(
                                     () -> assertFalse(all.contains("pwned"), all),
