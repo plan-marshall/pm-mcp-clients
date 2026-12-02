@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -63,10 +64,11 @@ class MockRuntimeCliTest {
         return errBytes.toString(StandardCharsets.UTF_8);
     }
 
-    @Test
-    @DisplayName("--help prints usage and exits with 0")
-    void helpFlag() {
-        var result = MockRuntimeCli.parse(new String[]{"--help"}, out, err);
+    @ParameterizedTest(name = "{0} prints usage and exits with 0")
+    @ValueSource(strings = {"--help", "-h"})
+    @DisplayName("--help and -h print usage and exit with 0")
+    void helpFlagPrintsUsage(String flag) {
+        var result = MockRuntimeCli.parse(new String[]{flag}, out, err);
         assertEquals(0, result.exitCode());
         assertNull(result.config());
         assertFalse(result.isSuccess());
@@ -95,15 +97,6 @@ class MockRuntimeCliTest {
         assertEquals(2, result.exitCode());
         assertNull(result.config());
         assertTrue(stderr().contains("Error: missing argument for " + option), stderr());
-    }
-
-    @Test
-    @DisplayName("-h prints usage and exits with 0")
-    void shortHelpFlag() {
-        var result = MockRuntimeCli.parse(new String[]{"-h"}, out, err);
-        assertEquals(0, result.exitCode());
-        assertNull(result.config());
-        assertTrue(stdout().contains("Usage: pm-mock-runtime"));
     }
 
     @Test
@@ -142,14 +135,6 @@ class MockRuntimeCliTest {
         assertNull(result.config());
         assertTrue(stderr().contains("invalid timing: " + unknown), stderr());
         assertTrue(stderr().contains("realistic, ordered"), stderr());
-    }
-
-    @Test
-    @DisplayName("names --timing in the usage")
-    void timingInUsage() {
-        MockRuntimeCli.parse(new String[]{"--help"}, out, err);
-
-        assertTrue(stdout().contains("--timing <realistic|ordered>"), stdout());
     }
 
     @Test
@@ -237,21 +222,6 @@ class MockRuntimeCliTest {
         assertEquals(Path.of(base), config.getBase());
         assertEquals(port.intValue(), config.getWebPort());
         assertEquals(token, config.effectiveRuntimeToken());
-    }
-
-    @Test
-    @DisplayName("reports error on missing argument for options")
-    void missingOptionArgs() {
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"-s"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"--base"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"-b"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"--web-port"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"-p"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"--token"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"-t"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"--device-secret"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"-d"}, out, err).exitCode());
-        assertEquals(2, MockRuntimeCli.parse(new String[]{"--timing"}, out, err).exitCode());
     }
 
     @Test
