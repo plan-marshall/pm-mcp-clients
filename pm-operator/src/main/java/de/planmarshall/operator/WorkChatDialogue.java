@@ -94,7 +94,7 @@ final class WorkChatDialogue {
     private static final class ChatLoopState {
 
         private final boolean endedChat;
-        private final String chatId;
+        private String chatId;
         private final Set<String> printedTurnIds = new HashSet<>();
         private final Set<String> partialTurnIds = new HashSet<>();
         private final Set<String> readBackTurnIds = new HashSet<>();
@@ -131,6 +131,7 @@ final class WorkChatDialogue {
         }
 
         private void reset(ChatResource chat) {
+            chatId = chat.id();
             printedTurnIds.clear();
             partialTurnIds.clear();
             readBackTurnIds.clear();
@@ -174,6 +175,8 @@ final class WorkChatDialogue {
     private @Nullable ChatLoopState activeLoop;
     private final Map<String, ChatStreamFollower.NoticeTurn> earlyNotices = new LinkedHashMap<>();
     private volatile boolean endedWhileIdle;
+    private @Nullable ChatEndedEvent endedWhileIdleEvent;
+    private boolean endedCausePrinted;
     private boolean statusAbove;
     private final ChatStreamFollower.Listener streamListener = new ChatStreamFollower.Listener() {
 
@@ -183,8 +186,8 @@ final class WorkChatDialogue {
         }
 
         @Override
-        public void ended(ChatEndedEvent ended) {
-            onEndedWhileIdle(ended);
+        public boolean ended(ChatEndedEvent ended) {
+            return onEndedWhileIdle(ended);
         }
     };
 
@@ -339,6 +342,9 @@ final class WorkChatDialogue {
             while (true) {
                 if (chatReset) {
                     chatReset = false;
+                    endedWhileIdle = false;
+                    endedWhileIdleEvent = null;
+                    endedCausePrinted = false;
                     loop.reset(chat);
                     if (chat.turns().isEmpty()) {
                         showStarters(chat, loop);
@@ -393,7 +399,7 @@ final class WorkChatDialogue {
         }
         var endedEvent = submission.ended();
         if (endedEvent != null) {
-            showEndedCause(endedEvent, false);
+            showEndedCauseOnce(endedEvent, false);
             return null;
         }
         loop.saidNoProposal = reportNoProposalOnce(updated, loop.saidNoProposal);
@@ -402,6 +408,11 @@ final class WorkChatDialogue {
 
     private @Nullable TurnSubmission sendTurn(String message, ChatStreamFollower follower, ChatResource currentChat,
                         Set<String> printedTurnIds) throws IOException {
+        var endedBeforePosting = endedWhileIdleEvent;
+        if (endedWhileIdle && endedBeforePosting != null) {
+            // The end arrived after the message was read: post nothing, the cause is already shown.
+            return new TurnSubmission(currentChat, List.of(), endedBeforePosting, List.of(), null);
+        }
         var clientTurnId = UUID.randomUUID().toString();
         while (true) {
             try {
@@ -681,7 +692,7 @@ final class WorkChatDialogue {
         }
         var endedEvent = pending.ended();
         if (endedEvent != null && chat.id().equals(endedEvent.chatId())) {
-            showEndedCause(endedEvent, false);
+            showEndedCauseOnce(endedEvent, false);
             return true;
         }
         return false;
@@ -730,16 +741,21 @@ final class WorkChatDialogue {
 
     /**
      * A chat that ends while the operator sits at the prompt says so at once, above that prompt:
-     * waiting for the next line would let the operator write into a chat that is over.
+     * waiting for the next line would let the operator write into a chat that is over. An end that
+     * arrives where nothing can be shown stays in the queue for the next prompt.
+     *
+     * @return whether the cause was shown
      */
-    private void onEndedWhileIdle(ChatEndedEvent ended) {
+    private boolean onEndedWhileIdle(ChatEndedEvent ended) {
         synchronized (this) {
             var loop = activeLoop;
-            if (endedWhileIdle || loop == null || !loop.chatId.equals(ended.chatId())) {
-                return;
+            if (loop == null || !loop.chatId.equals(ended.chatId())) {
+                return false;
             }
             endedWhileIdle = true;
-            showEndedCause(ended, true);
+            endedWhileIdleEvent = ended;
+            showEndedCauseOnce(ended, true);
+            return true;
         }
     }
 
@@ -872,6 +888,17 @@ final class WorkChatDialogue {
             case SUBJECT_ENDED -> printEnded("control.chat.subject_ended", Map.of(KEY_SUBJECT, cleanSubject), above);
             case ENTRY_CLOSED -> printEnded("control.chat.entry_closed", Map.of("outcome", "other"), above);
         }
+    }
+
+    /**
+     * Prints the cause once per chat, however the end reached the dialogue.
+     */
+    private void showEndedCauseOnce(ChatEndedEvent ended, boolean above) {
+        if (endedCausePrinted) {
+            return;
+        }
+        endedCausePrinted = true;
+        showEndedCause(ended, above);
     }
 
     private void printEnded(String key, Map<String, Object> args, boolean above) {
@@ -1525,9 +1552,15 @@ final class WorkChatDialogue {
     }
 
     private void showTurn(ChatTurn turn) {
-        if (turn.kind() == TurnKind.PROPOSAL || turn.kind() == TurnKind.NOTICE) {
-            // The proposal is the read-back block's, and a notice's lines are shown when they
-            // arrive: a transcript line for either would say it twice, or say nothing.
+        if (turn.kind() == TurnKind.PROPOSAL) {
+            // The proposal is the read-back block's; a transcript line for it would say it twice.
+            return;
+        }
+        if (turn.kind() == TurnKind.NOTICE) {
+            // A notice turn has no reply text: its narrative lines are what it says.
+            for (var line : renderNotice(turn.lines())) {
+                prompt.raw("  " + line);
+            }
             return;
         }
         var role = ROLE_OPERATOR.equals(turn.author())

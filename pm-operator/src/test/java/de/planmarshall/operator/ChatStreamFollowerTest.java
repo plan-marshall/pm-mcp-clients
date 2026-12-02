@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -88,13 +89,14 @@ class ChatStreamFollowerTest {
     @Test
     @DisplayName("both drains keep the first end the stream carried")
     void bothDrainsKeepTheFirstEnd() throws Exception {
+        var chatId = "C-" + Generators.integers(2, 9).next();
         fixture.start((request, response) -> {
             if (request.target().endsWith("/events")) {
                 try (var stream = response.events(200)) {
                     stream.send("chat.ended",
-                                        eventData("chat.ended", Map.of("chat_id", "C-1", "ended_by", "operator")));
+                                        eventData("chat.ended", Map.of("chat_id", chatId, "ended_by", "operator")));
                     stream.send("chat.ended", eventData("chat.ended",
-                                        Map.of("chat_id", "C-1", "ended_by", "subject_ended")));
+                                        Map.of("chat_id", chatId, "ended_by", "subject_ended")));
                 }
             } else {
                 response.send(404, null, "");
@@ -112,13 +114,14 @@ class ChatStreamFollowerTest {
     @Test
     @DisplayName("draining the notices keeps the first end the stream carried")
     void drainNoticesKeepsTheFirstEnd() throws Exception {
+        var chatId = "C-" + Generators.integers(2, 9).next();
         fixture.start((request, response) -> {
             if (request.target().endsWith("/events")) {
                 try (var stream = response.events(200)) {
                     stream.send("chat.ended",
-                                        eventData("chat.ended", Map.of("chat_id", "C-1", "ended_by", "operator")));
+                                        eventData("chat.ended", Map.of("chat_id", chatId, "ended_by", "operator")));
                     stream.send("chat.ended", eventData("chat.ended",
-                                        Map.of("chat_id", "C-1", "ended_by", "subject_ended")));
+                                        Map.of("chat_id", chatId, "ended_by", "subject_ended")));
                 }
             } else {
                 response.send(404, null, "");
@@ -243,8 +246,9 @@ class ChatStreamFollowerTest {
             }
 
             @Override
-            public void ended(ChatEndedEvent ended) {
+            public boolean ended(ChatEndedEvent ended) {
                 // this follower test reads the queue, not the printed end
+                return false;
             }
         };
     }

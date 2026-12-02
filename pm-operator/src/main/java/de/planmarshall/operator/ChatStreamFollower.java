@@ -117,8 +117,10 @@ final class ChatStreamFollower implements AutoCloseable {
 
         /**
          * @param ended the chat's end
+         * @return whether the dialogue showed it; {@code false} leaves it in the queue for the next
+         *         prompt, so an end that arrives where the dialogue cannot show it is never lost
          */
-        void ended(ChatEndedEvent ended);
+        boolean ended(ChatEndedEvent ended);
     }
 
     /**
@@ -153,8 +155,9 @@ final class ChatStreamFollower implements AutoCloseable {
      * @param locale           the interface locale
      * @param replyContext     what a reply started with
      * @param listener         where a notice and the chat's end go while no reply is followed
-     * @param immediateNotices whether a notice is printed at once, {@code false} to print it at the
-     *                         next prompt (a terminal without cursor control)
+     * @param immediateNotices whether a notice, and the chat's end, go to the listener at once,
+     *                         {@code false} to print them at the next prompt (a terminal without
+     *                         cursor control)
      */
     private record Presentation(String locale, Consumer<ChatContext> replyContext,
     Listener listener, boolean immediateNotices) {
@@ -589,8 +592,9 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     /**
-     * Routes one stream event: an idle notice goes straight to the printer, every other routed
-     * event waits in the queue for the dialogue.
+     * Routes one stream event: an idle notice goes straight to the listener, and so does the chat's
+     * end while the dialogue can show it; everything else, and an end the listener refused, waits in
+     * the queue for the dialogue.
      */
     private void route(SseEvent event) {
         var parsed = parseMap(event.data());
@@ -612,8 +616,7 @@ final class ChatStreamFollower implements AutoCloseable {
                 }
             } else if (EVENT_ENDED.equals(name)) {
                 var ended = endedEvent(parsed);
-                if (ended != null) {
-                    listener.ended(ended);
+                if (ended != null && listener.ended(ended)) {
                     return;
                 }
             }

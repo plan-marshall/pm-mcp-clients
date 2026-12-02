@@ -104,8 +104,9 @@ class WorkChatDialogueTest {
             }
 
             @Override
-            public void ended(ChatEndedEvent ended) {
+            public boolean ended(ChatEndedEvent ended) {
                 // a follower opened without a dialogue prints nothing
+                return false;
             }
         };
     }
@@ -588,6 +589,8 @@ class WorkChatDialogueTest {
                                 () -> assertTrue(screen.contains("Part two red"), screen),
                                 () -> assertFalse(screen.contains("\u001b["), screen),
                                 () -> assertFalse(virtual.rawOutput().contains("pwned-delta"),
+                                                    virtual.rawOutput()),
+                                () -> assertFalse(virtual.rawOutput().contains("\u001b[31m"),
                                                     virtual.rawOutput()),
                                 () -> assertTrue(screen.contains("\""), "untrusted turn must be quoted: " + screen),
                                 () -> assertTrue(combined.contains("Left the chat; it stays with " + subject + "."),
@@ -2418,14 +2421,13 @@ class WorkChatDialogueTest {
                 var path = request.target();
                 if (path.endsWith("/events")) {
                     try (var stream = response.events(200)) {
-                        for (int lines = 1; lines <= 4; lines++) {
+                    for (int lines = 1; lines <= 4; lines++) {
                             if (events.poll(5, TimeUnit.SECONDS) == null) {
                                 return;
                             }
                             stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
                                                 noticePayload(chatId, turnId, lines)));
                         }
-                        pump();
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -2498,8 +2500,8 @@ class WorkChatDialogueTest {
                                             "author", "replan", "format", "plain", "untrusted", false,
                                             "model", "sonnet",
                                             "context", Map.of("knows", List.of(), "as_of", "2026-10-16T10:00:00Z"))));
-                        var noticeLine = Map.of("key", "chat.line.version_changed",
-                                            "args", Map.of("version", 8, "cause", "\u001b]0;pwned-notice\u0007chat"),
+                        var noticeLine = Map.of("key", "chat.line.row_started",
+                                            "args", Map.of("plan", "\u001b]0;pwned-notice\u0007fix-relay"),
                                             "refs", List.of(), "at", "2026-10-16T10:00:20Z");
                         stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT, Map.of(
                                             "chat_id", chatId, "turn_id", "T-9", "kind", "notice", "status", "complete",
@@ -2510,7 +2512,6 @@ class WorkChatDialogueTest {
                                             "status", "complete", "untrusted", false,
                                             "text", "\u001b]0;pwned-complete\u0007visible answer",
                                             "refs", List.of(), "lines", List.of())));
-                        pump();
                     } catch (InterruptedException _) {
                         Thread.currentThread().interrupt();
                     }
@@ -2543,21 +2544,33 @@ class WorkChatDialogueTest {
                 assertAll(
                                     () -> assertFalse(all.contains("pwned"), all),
                                     () -> assertTrue(all.contains("visible answer"), all),
-                                    () -> assertTrue(out.toString().contains("version 8"), out.toString()));
+                                    () -> assertTrue(out.toString().contains("fix-relay started"), out.toString()));
             }
         }
 
         @Test
         @Timeout(30)
-        @DisplayName("a new chat forgets the status lines of the old one")
+        @DisplayName("a new chat takes the new chat's notices and forgets the old status lines")
         void newChatForgetsTheStatusLines() throws Exception {
             var chatId = "C-" + Generators.integers(2, 9).next();
+            var newChatId = "C-" + Generators.integers(10, 99).next();
             var decisionId = "Q-" + Generators.integers(100, 999).next();
             var chats = new AtomicInteger();
+            var reopened = new CountDownLatch(1);
             var posted = new CopyOnWriteArrayList<String>();
             fixture.start((request, response) -> {
                 var path = request.target();
-                if (path.endsWith("/chat/end")) {
+                if (path.endsWith("/events")) {
+                    try (var stream = response.events(200)) {
+                        if (!reopened.await(5, TimeUnit.SECONDS)) {
+                            return;
+                        }
+                        stream.send("chat.turn.completed", eventData("chat.turn.completed", SUBJECT,
+                                            noticeMerged(newChatId, "T-9", 216)));
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else if (path.endsWith("/chat/end")) {
                     response.json(200, emptyChat(chatId));
                 } else if (path.endsWith("/chat/turns")) {
                     posted.add(request.bodyText());
@@ -2565,11 +2578,14 @@ class WorkChatDialogueTest {
                 } else if (path.endsWith("/chat")) {
                     chats.incrementAndGet();
                     var ref = "{\"kind\":\"decision\",\"id\":\"" + decisionId + "\"}";
-                    response.json(200, chats.get() == 1
-                                        ? chatJson(chatId, "plan", "plan", "outline",
-                                        turnJson("T-1", "operator", "hi", "") + ","
-                                                            + turnJson("T-2", "replan", "answer", ref))
-                                        : emptyChat(chatId));
+                    if (chats.get() == 1) {
+                        response.json(200, chatJson(chatId, "plan", "plan", "outline",
+                                            turnJson("T-1", "operator", "hi", "") + ","
+                                                                + turnJson("T-2", "replan", "answer", ref)));
+                    } else {
+                        response.json(200, emptyChat(newChatId));
+                        reopened.countDown();
+                    }
                 } else {
                     response.send(404, null, "");
                 }
@@ -2577,7 +2593,7 @@ class WorkChatDialogueTest {
             var out = new StringWriter();
             var outcome = new AtomicReference<WorkChatDialogue.Outcome>();
             try (var term = VirtualScreenTerminal.create(160, 40)) {
-                var fixed = fixedContext(term);
+                var fixed = fixedContextWithCursorControl(term);
                 var runner = Thread.ofPlatform().start(() -> {
                     try (var writer = new PrintWriter(out)) {
                         outcome.set(WorkChatDialogue.runDetailed(fixed, writer, "plan", SUBJECT, false, false));
@@ -2588,6 +2604,7 @@ class WorkChatDialogueTest {
                 assertTrue(term.awaitOutput("you", 1, 5000), term.rawOutput());
                 term.type("new\n");
                 term.type("y\n");
+                assertTrue(term.awaitOutput("#216 merged", 1, 5000), term.rawOutput());
                 term.type("o " + decisionId + "\n\n");
                 term.type("q\n");
                 term.endOfInput();
@@ -2599,7 +2616,7 @@ class WorkChatDialogueTest {
         }
 
         @Test
-        @DisplayName("a notice turn in the transcript prints no empty reply line")
+        @DisplayName("a notice turn in the transcript prints its lines, not an empty reply line")
         void noticeTurnPrintsNoEmptyReplyLine() throws Exception {
             var chatId = "C-" + Generators.integers(2, 9).next();
             var turns = turnJson("T-1", "operator", "hi", "") + "," + noticeTurnJson("T-9");
@@ -2624,7 +2641,10 @@ class WorkChatDialogueTest {
                 term.type("q\n");
                 term.endOfInput();
                 runner.join(5000);
-                assertFalse(out.toString().lines().anyMatch(line -> "replan".equals(line.strip())), out.toString());
+                assertAll(
+                                    () -> assertTrue(out.toString().contains("TASK-4 done"), out.toString()),
+                                    () -> assertFalse(out.toString().lines()
+                                                        .anyMatch(line -> "replan".equals(line.strip())), out.toString()));
             }
         }
 
