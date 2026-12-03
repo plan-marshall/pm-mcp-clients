@@ -6,6 +6,13 @@ workstream: WS-03
 > Staged plan spec — one shippable unit of work, ready for hand-off on the `runbook` lane.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP; all four binding deliverables (the `## Re-Scoped 2026-11-30` section) are open on `main`. PLAN-227 (#682) closed none of them: it only touched `vocabulary-lint.mjs` and its test, which are not in this surface. The superseded sections are dead text now: the Amendment 2026-11-29 (the three gaps are closed; "the baseline count changes once" is refuted: it is unchanged), the `--error` flip (a watch, now 54 findings in 13 files, not "61 in 14"), the D-57 bullets and "part 3 / To PLAN-227" (done). Do NOT fold PLAN-227's residue L3-1 (a mixed static and dynamic `style` attribute is not scanned) into this sweep: it is lint-tool work. Consolidate the spec into one binding text at emit.
+> - Anchors: the alias block is `tokens.css:131-157` (26 aliases), old-name uses are 196 (not 195) in the same 45 files; `tokens.test.ts` `ALIASES` `:165-193`, `!(name in ALIASES)` `:378`, the alias test `:417`, the star pair `:244`; the attention text uses moved (`ProjectOnboardingView:1147,1295,1385`, `SettingsView:1979,1994`, `PlanView:2697`); `vocabulary-lint.mjs` `RULES` is `:35-43`.
+> - Gates: PLAN-205 is shipped (drop it). Still: after PLAN-211 (12 shared files), 207 (7) and 85 (5), in a quiet web window; the chain is 209, 85, 72, 226. Running plans share six files (`WorkControlPanel`, `EpicView`, `PlanView`, `ReportsView`, `EpicDecompositionView`, `OverviewView`): emit only when 192, 204 and 216 have merged. Add the PLAN-229 note (the audit's selectors are no longer in the blocking build).
+> - Not one plan with PLAN-226 (9 deliverables together); the order 72 then 226 is a real dependency. UA-090 font weights (44 places in 24 files) and UA-091 fallbacks (59 in 21 files) are "named as left" with no owner: the operator names a carrier or accepts them as left. Open: should the alias sweep land before 211, 207 and 85 (a mechanical sweep first is the cheaper rebase for the others) or after them as this spec says?
+
 ## Objective
 
 Remove the old token aliases and add a stylelint rule that fails on a raw hex value or an old token name in a view (VD-S-08; stylelint approved by the operator).

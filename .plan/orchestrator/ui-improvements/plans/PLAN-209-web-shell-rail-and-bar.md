@@ -11,6 +11,14 @@ workstream: WS-02
 > - Grounded at `origin/main` `0dad9a66`. Line numbers are at `0dad9a66`.
 > This spec is SELF-SUFFICIENT.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE. Its waits (PLAN-205, 208, 179) are shipped; it is the head of the chain 209, 85, 72, 226 and stays never beside PLAN-85. D1 rail and bar names / counts / labels, D2 destinations as links and D4 the browser check are open and ready. D3 (Up at every width and the PLAN-185 minors L3-2..L3-6) is open and collides with the running PLAN-204 (it rewrites `shownObjectOf` `runtime.ts:1514-1531`, which L3-6 also edits) and PLAN-192 (`PlanView`, `EpicView`).
+> - Orchestrator's default (the operator may overrule): keep D3 inside this plan as the LAST deliverable; it starts only after PLAN-204 has merged (merge main first; PLAN-192's hunks merge main); the browser check D4 trims its Up checks until D3 has run. If 204 has not merged when D3 is reached, the lane reports D3 as owed (not met) and a successor plan carries it.
+> - Re-ground D3: `PlanView` now has three Up sites (`:1851` task column, `:2004`, `:2017` error branch), `EpicView:720`; L3-3 `runtime.ts:1566-1576` (`selectedProjectId ?? lensProject` fallbacks `:1570,:1575` unchecked); L3-4 `PlanView:1995-2001`, `EpicView:716-718`; L3-5 `WorkListColumn.svelte:~90-106` (`upParent` `~:96`); name the second Up site and the error-branch Up.
+> - The e2e blast radius is understated: about 12 specs select the rail or bar by role `button` (`control`, `designer`, `devices`, `epic-view`, `mobile`, `navigation`, `onboarding`, `overview`, `plan-changes`, `plan-view`, `reports`), so D2 touches about 24 files: replace the 4-file hypothesis by the population derived by search at the start. `overview.spec.js` and `mobile.spec.js` are also in the running PLAN-216's surface: accept a merge of main.
+> - Refresh: `NavRail.svelte:284-287,160-168,144,150`, `BottomBar.svelte:136-144,160-167,439-441,126,180,148`; no `CountBadge` in the shell.
+
 ## Objective
 
 The frame's rail and bottom bar name, count and link their destinations in ways the design does not allow. The shell's Up comes and goes:

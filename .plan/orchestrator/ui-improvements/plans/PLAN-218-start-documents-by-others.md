@@ -6,6 +6,12 @@ workstream: WS-03
 > Staged plan spec, one shippable unit of work, for the `runbook` lane. Staged 2026-11-30 on the operator's decision of 2026-11-29 (handle-open, the operator: "1") on the Open Defect "PLAN-53 residue not folded into PLAN-177" (epic.md, its `→ DECIDED 2026-11-29` marker: "the StartView residue becomes D0 of the blurt package `start-documents-by-others`"), from `landings/PLAN-53.md` (D2 Fields, L3-9, L3-11, L3-12). **Split:** the residue plus the package `doc/plans/start-documents-by-others.adoc` exceed five deliverables, so this is part 1 (218a, the residue). The package is PLAN-219 (218b), which runs after it. Grounded at `origin/main` `0dad9a66`.
 > This spec is SELF-SUFFICIENT. **It adds no dependency** and changes no `pm-api` contract. Line numbers are at `0dad9a66`.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP, retitled in this note only (the slug stays): this plan is NOT the "documents by others" behaviour. It is the StartView sources-step RESIDUE (the package's D0): no `by_others`, no contract change. The behaviour (contract, mock, terminal, web) is PLAN-219. "Runs before PLAN-219" is a soft preference only (the StartView regions are disjoint: this plan `:1222-1330`, the marks, `submitIssue`, `isOwnRepository`; 219 `addDocuments :547-557`, `SourceList`, `ConfinedFilePicker`). No running plan shares a file.
+> - Claim 8 is refuted (`TextArea`, `TextField`, `RadioGroup`, `CheckField` do not forward `data-testid`; `RadioGroup` has it on the fieldset only): select options by role and name in the tests, or pass `documents-mode` / `documents-always` through the existing `testid` props, and keep "the field components stay untouched". Drop the PLAN-205 coordination (merged #659).
+> - Open: D1 fields in forms (`StartView` has no `<form>`; raw `<textarea>` `:1226`, radios `chooseDocumentsMode :1306-1318`, checkbox `:1324`), D2 step marks (`stepNumber :212-216` gives 3 to both started and decomposition; marks `:950-968`), D3 own repository (`void resolveProjectRepository(...)` not awaited `:309`; `submitIssue :574-588`; `isOwnRepository :594-599`), D4 touch (`ActMenu.svelte:223-230`; formatting unverifiable by reading).
+
 ## Objective
 
 The start page's sources step still has raw controls and three smaller defects:

@@ -6,6 +6,14 @@ workstream: WS-07
 > Staged plan spec, one shippable unit of work, ready for hand-off on the `runbook` lane. Drafted 2026-11-10 from the AGREED
 > D4 and D5 documents. SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE, stays `parked`; NOT superseded. PLAN-192 and PLAN-193 took over nothing of D1-start or D3. Unpark after PLAN-192 has merged (192 is the first host of `Chat`: it builds the per-subject store host, the `chat=open` reader, the `{#key}` and `openNew` fixes, and the `TriagePage` / `SideColumn` focus return; this plan builds on that pattern, not beside it).
+> - Moved to PLAN-193: D1 setup half -> 193 D1; D2 -> 193 D2; D4 -> 193 D3; D5 -> 193 D4. Moved to PLAN-192: the plan's and epic's chat acts (the header sentence "done by PLAN-135" is contradicted; nothing was). Strike all of it from the body. Superseded by the 2026-11-28 section: "Deleting `ChatPanel` stays this plan's with 192". Claim 0 (`decision.created`) is contradicted (no such event in `pm-web-app`).
+> - LIVE (two deliverables plus residue): D1-start: the start's chat in `WizardPage`'s side column (docked at `StartView.svelte:932-935`, but the content is `ChatPanel` `:909` on a local `chatOpen`; `chat=open` is unread). D3 the decision chat: `TriagePage` side is docked (`DecisionView.svelte:1955-1963`) but holds `ChatPanel` (`:1920`); `isChatting` (`:836-837`) disables the answers the whole time a chat is open (texts exist: `web.chat.answers_wait`, `decisions.en:90-96,152-156`). Residue: the `chatGeneration`/`refreshChat` race (`StartView :123,:371`), `onChat={() => (chatOpen = true)}` (`:1170`: opens the entry chat docked, not a draft chat: decide it here: keep and say so, or hide the button until 193 D2), the UNSEEDED-subject proof (shared with 192).
+> - D3 gains an addressing sub-item: the web calls `/api/v1/decisions/{id}/chat` (`client.ts:4758-4804`, "stays unaddressed") which the mock does not serve (`ChatRegistry.address :2313-2326`). Replace it with `ChatRoutes` decision addresses through `Chat`'s `{kind:'decision', scope}`: feasible now for plan scope (envelope `plan`) and workspace scope (envelope `project`); epic, entry and machine scope cannot be built until the contract names the id (`DecisionEnvelope.java:68-69`): the same question as PLAN-140 Q1.
+> - Shared with running plans: PLAN-213 (`client.ts`, `DecisionView.test.ts`), PLAN-204 (`runtime.ts`); 217 and 218 first, or merge main.
+
 ## Objective
 
 The AGREED design shows the same `Chat` in every place the operator talks to a role: a decision, the start, the decomposition,

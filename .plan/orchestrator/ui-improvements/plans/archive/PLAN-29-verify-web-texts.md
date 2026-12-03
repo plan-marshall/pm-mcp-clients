@@ -6,6 +6,8 @@ workstream: WS-02
 > Staged VERIFICATION plan — it runs checks and records results; it fixes nothing.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **SUPERSEDED 2026-12-03 by PLAN-41** (cleanup, weak merge): this spec is carried verbatim as the "Absorbed plan PLAN-29" section of `PLAN-41-verify-web-design-system.md`, whose cleanup note binds over it. Why: the gates that kept it parked are gone (PLAN-62 #610 and PLAN-136 #618 shipped; PLAN-85 is needed only for the "This browser" clause, recorded `not verified`), so both verification plans run now, CC-V-04 and VD-V-03 are one reload check, and one plan with 12 checks and two result files is reviewable. This file is kept as the audit record and is not deleted.
+
 ## Objective
 
 Run the cross-cutting checks of the web texts plans against the merged code and record the result. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20290`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.

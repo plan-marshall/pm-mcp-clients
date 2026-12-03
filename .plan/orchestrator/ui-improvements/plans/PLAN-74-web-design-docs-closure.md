@@ -6,6 +6,12 @@ workstream: WS-03
 > Staged plan spec — one shippable unit of work, ready for hand-off on the `runbook` lane.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE, stays `parked`. D1 (README structure) is moot (dropped by the 2026-11-06 amendment); D3 and D4 are done on `main` (PLAN-108 #362, `ddcab793`; `components.adoc` holds no plan number). The only open deliverable is D2: mark each of the 43 proposals (ux 12, visual-design 9, cross-cutting 9, use-cases 13; `[#...-P-nn]` anchors) done or dropped in the four `claude_review/*/proposals.adoc` (the design README has a no-plan-ids rule), and set `FINAL` per document only when its package is done and it has no "Texts to add" row (today only `shared/plan-overview.adoc:183`, `overview.needs.integrity_hold`, whose key is not built). Today every design document is `AGREED`.
+> - Drop PLAN-72 and PLAN-73 as hard gates (it still needs the packages it marks done). The routed item "mock states for the three not-verified UC-V-05 clauses" is not in the spec: add it or drop it (the operator's word). Validators (`docs review`, `validate`, `verify-links`) in place of `doc-review`. Docs only: overlap with PLAN-192's `navigation.adoc` / `components.adoc` never blocks.
+> - Open for the operator: close the docs after the UI-audit wave, or now with `FINAL` only where nothing is outstanding. Not merged into PLAN-75 (a closure plan would verify itself).
+
 ## Objective
 
 Close the design documents of the web review: rewrite "Visual Language", update view density and interaction affordances, add `components.adoc`, add the next-action rule to the principles, and mark every proposal done or dropped with a reason (UX-S-13, VD-S-09).
