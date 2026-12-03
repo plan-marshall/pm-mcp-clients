@@ -35,7 +35,7 @@ test.describe('GrantModal (UC-STA-3)', () => {
     // Refusal closes the modal and reports the refusal in the DOM
     await modal.getByTestId('grant-no').click();
     await expect(modal).not.toBeVisible();
-    await expect(page.getByText('not granted')).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('not granted');
 
     // Reopen and close via Escape
     await page.getByTestId('issue-submit').click();

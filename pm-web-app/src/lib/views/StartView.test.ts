@@ -331,6 +331,22 @@ describe('StartView', () => {
       );
       expect(screen.queryByTestId('grant-modal')).toBeNull();
     });
+
+    it('asks for the grant when the project names no remote, even for its own repository name', async () => {
+      arrangeOpen();
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), {
+        target: { value: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212' },
+      });
+      await fireEvent.click(screen.getByTestId('issue-submit'));
+
+      expect(await screen.findByTestId('grant-modal')).toBeInTheDocument();
+      expect(act).not.toHaveBeenCalled();
+    });
   });
 
   describe('the live entry', () => {
@@ -545,6 +561,15 @@ describe('StartView', () => {
       await fireEvent.click(await screen.findByTestId('adopt-relay-hardening'));
       await screen.findByTestId('started-title');
     }
+
+    it('marks the check active at Started (D2)', async () => {
+      await adoptEpic();
+
+      const marks = screen.getByTestId('start-step-trail').querySelectorAll('.start-view__mark');
+      expect(marks[2]).toHaveClass('start-view__mark--active');
+      expect(marks[2]).not.toHaveClass('start-view__mark--done');
+      expect(marks[3]).not.toHaveClass('start-view__mark--active');
+    });
 
     it('shows the check done and the third step active at the decomposition (D2)', async () => {
       await adoptEpic();

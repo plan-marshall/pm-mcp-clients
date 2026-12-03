@@ -138,7 +138,7 @@ describe('start-sources: a plan from a description and from an issue of another 
     ).toBeInTheDocument();
 
     await fireEvent.click(screen.getByTestId('grant-no'));
-    expect(screen.getByText('not granted')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('not granted');
   });
 });
 
