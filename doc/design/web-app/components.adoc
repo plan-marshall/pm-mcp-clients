@@ -230,7 +230,7 @@ What lies above what is stated once, as tokens of `tokens.css`, and no component
 |`Dialog`, `ConfirmDialog`, the command palette; as native `<dialog>` elements opened with `showModal()` they lie in the browser's top layer, above every layer of this table, so the token holds only for a modal still drawn by hand
 |===
 
-The modals that are still drawn by hand on layers of their own — `PlanSettingsModal`, `GitSourceIntakeModal` and `LessonSourceModal` (`50`) — take design tokens when they move onto `Dialog` and the template vocabulary. `SideColumn` on a phone stands on the menu layer (`--layer-menu`, above the bottom bar, below a toast and a dialog) and needs no modal of its own.
+The plan settings, the git-source intake and the lesson source are the design `Dialog` as well: no modal is drawn by hand on a layer of its own any more. `SideColumn` on a phone stands on the menu layer (`--layer-menu`, above the bottom bar, below a toast and a dialog) and needs no modal of its own. The lesson source's modal was dead — nothing opened it — and is gone.
 
 [#link]
 === Link
@@ -309,7 +309,7 @@ Source and surface: `pm-web-app/src/lib/components/Dialog.svelte`, tests in `Dia
 
 The confirmation of an act: the `Dialog` with the act's question as its title, its consequences in a list, and the act's own label on its confirming button. A destructive act's confirmation names the consequences in the danger colour, and its confirming button is the one filled danger control of the screen. Where the act is as wide as a pairing or an enrolment, the operator types the resource's name first. While the act runs, a second confirm is ignored and `Escape` and cancel are held.
 
-Source and surface: `pm-web-app/src/lib/components/ConfirmDialog.svelte`, tests in `ConfirmDialog.test.ts`; the props are `open`, `title`, `consequences`, `actionLabel`, `cancelLabel`, an optional `typedName`, `busy`, `confirmDisabled`, `testid`, `returnFocusElement`, `onConfirm` and `onClose`.
+Source and surface: `pm-web-app/src/lib/components/ConfirmDialog.svelte`, tests in `ConfirmDialog.test.ts`; the props are `open`, `title`, `consequences`, `actionLabel`, `cancelLabel`, an optional `typedName`, `busy`, `confirmDisabled`, an optional `confirmDisabledReason` — the reason its confirming `Button` names while `confirmDisabled` holds — `testid`, `returnFocusElement`, `onConfirm` and `onClose`.
 
 [#hierarchy]
 == Hierarchy
