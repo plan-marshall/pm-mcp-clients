@@ -1,5 +1,7 @@
 {
-  "instructions": ["CLAUDE.md"],
+  "instructions": [
+    "CLAUDE.md"
+  ],
   "mcp": {
     "servers": {
       "playwright": {
@@ -14,5 +16,22 @@
         ]
       }
     }
-  }
+  },
+  "permissions": [
+    {
+      "action": "shell",
+      "resource": "python3 marketplace/targets/sync.py *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "./pw *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "python3 .plan/execute-script.py *",
+      "effect": "allow"
+    }
+  ]
 }

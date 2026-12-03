@@ -165,14 +165,17 @@
         "verification-feedback": "level-3",
         "post-run-review": "level-4"
       },
-      "removed_steps": []
+      "removed_steps": [],
+      "max_wait_iterations": 10
     }
   },
   "orchestrator": {
     "auto_emit": false,
     "effort": {},
     "parallelization_scope": 3,
-    "use_worktree": true
+    "use_worktree": true,
+    "decision_confidence_threshold": 90,
+    "epic_md_warn_bytes": 80000
   },
   "build": {
     "queue": {
@@ -223,7 +226,17 @@
           "build_class": "compile"
         },
         {
+          "glob": "*.mjs",
+          "role": "production",
+          "build_class": "compile"
+        },
+        {
           "glob": "*.spec.js",
+          "role": "test",
+          "build_class": "module-tests"
+        },
+        {
+          "glob": "*.test.js",
           "role": "test",
           "build_class": "module-tests"
         },
@@ -376,7 +389,7 @@
       "plugin_cache_keep_versions": 5,
       "plugin_cache_keep_days": 3
     },
-    "provisioned_version": "0.1.2106",
-    "config_seed_fingerprint": "9aaf980d"
+    "provisioned_version": "0.1.2232",
+    "config_seed_fingerprint": "2ad42b57"
   }
 }
