@@ -1219,14 +1219,14 @@ public final class CleanupCommand implements Callable<Integer> {
      * @param preview   the counts the delete would remove
      * @param unchecked how many items are kept for good
      * @param locale    the interface locale
-     * @return the consent prompt's title: the preview and its own question
+     * @return the consent prompt's title: the preview
      */
     static String consentTitle(DeletePreview preview, int unchecked, String locale, boolean wholeJob) {
         var text = previewText(locale, preview, unchecked);
         if (wholeJob) {
             text = text + "\n  " + MessageCatalogue.format(locale, "operator.cleanup.choose.whole_job", Map.of());
         }
-        return text + "\n" + MessageCatalogue.format(locale, "operator.cleanup.choose.delete_confirm", Map.of());
+        return text;
     }
 
     private int sendDelete(PrintWriter out, PrintWriter err, CleanupJob job, List<String> uncheckedIds,

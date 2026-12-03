@@ -411,6 +411,21 @@ class OperatorRefusedExceptionTest {
 
         assertAll(
                             () -> assertNull(ex.serverMessage()),
+                            () -> assertNull(ex.reason()),
                             () -> assertEquals(ErrorTexts.title((ApiErrorCode) null), ex.getMessage()));
+    }
+
+    @Test
+    @DisplayName("reason() exposes the sanitized reason from the body without treating it as an argument")
+    void reasonIsExposedFromSingleParse() {
+        var reason = Generators.letterStrings(8, 20).next();
+        var json = "{\"error\":\"invalid_arguments\",\"reason\":\"" + reason + "\"}";
+        var resp = new HttpResponse(400, "application/json", json.getBytes(StandardCharsets.UTF_8));
+        var ex = new OperatorRefusedException("plan settings", resp);
+
+        assertAll(
+                            () -> assertEquals(ApiErrorCode.INVALID_ARGUMENTS, ex.code()),
+                            () -> assertEquals(reason, ex.reason()),
+                            () -> assertFalse(ex.arguments().containsKey("reason"), ex.arguments().toString()));
     }
 }

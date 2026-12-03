@@ -19,8 +19,8 @@ o) öffne   v) verlasse
 Das gibt 779 MB frei. Es lässt sich nicht rückgängig machen.
 Branches, Pull Requests, das Remote, der Checkout und das Ledger eines Epics im
   Repository bleiben.
-Löschen?
 Löschen? j) ja   n) nein, zurück   ?   ›
+
 
 
 

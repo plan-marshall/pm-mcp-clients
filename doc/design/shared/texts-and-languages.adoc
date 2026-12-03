@@ -180,7 +180,7 @@ Every object the operator sees has one kind, from a closed set, and one word for
 |`common.kind.machine` |machine |Maschine
 |===
 
-They replace the overview pack's own kind words where no `pm-operator` reader asks for one; the words a `pm-operator` reader still reads stay in the overview pack until the terminal package moves, and the words the find list shows are the shared ones.
+They replace the overview pack's own kind words; both the find list and the `pm-operator` readers use the shared ones.
 
 [#titles]
 == Titles and Ids

@@ -269,14 +269,14 @@ final class DecompositionSupport {
     }
 
     /**
-     * @param out    the verb's writer
+     * @param err    the verb's error writer
      * @param epicId the epic the runtime does not know
      * @return the exit code of an epic not found
      */
-    static int notFound(PrintWriter out, String locale, String epicId) {
-        out.println(MessageCatalogue.format(locale, "decomposition.epic_not_found",
+    static int notFound(PrintWriter err, String locale, String epicId) {
+        err.println(MessageCatalogue.format(locale, "decomposition.epic_not_found",
                             Map.of("epic", OutputSafety.stripControlSequences(epicId))));
-        out.flush();
+        err.flush();
         return 1;
     }
 

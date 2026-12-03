@@ -200,7 +200,9 @@ class StartApiTest {
         var refused = assertThrows(StartApi.StartActException.class, () -> api.endEntryChat(ENTRY));
 
         assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE, refused.code());
-        assertTrue(refused.getMessage().contains(message), refused.getMessage());
+        assertTrue(refused.getMessage().contains(ErrorTexts.title("en", ApiErrorCode.ACT_NOT_AVAILABLE)),
+                            refused.getMessage());
+        assertFalse(refused.getMessage().contains(message), refused.getMessage());
     }
 
     @Test
@@ -211,6 +213,40 @@ class StartApiTest {
         var refused = assertThrows(StartApi.StartActException.class, () -> api.endEntryChat(ENTRY));
 
         assertNull(refused.code());
+    }
+
+    @ParameterizedTest(name = "in {0}: shows catalogue title for act_not_available instead of server message")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("a refused act with a known code shows the catalogue text in the operator's locale before the server message")
+    void actRefusedWithKnownCodeShowsCatalogueTitleFirst(String locale) throws Exception {
+        var serverMessage = Generators.letterStrings(12, 32).next();
+        serve(failure(409, "{\"error\":\"act_not_available\",\"message\":\"" + serverMessage + "\"}"));
+
+        var refused = assertThrows(StartApi.StartActException.class,
+                            () -> api.act(ENTRY, "add_issue", Map.of()));
+
+        var text = refused.message(locale);
+        assertAll(
+                            () -> assertEquals("add_issue: " + ErrorTexts.title(locale, ApiErrorCode.ACT_NOT_AVAILABLE),
+                                                text),
+                            () -> assertFalse(text.contains(serverMessage), text));
+    }
+
+    @ParameterizedTest(name = "in {0}: shows catalogue title when body names known code in top-level code field")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("a refused act whose body carries a top-level code field shows the catalogue text")
+    void actRefusedWithTopLevelCodeFieldShowsCatalogueTitleFirst(String locale) throws Exception {
+        var serverMessage = Generators.letterStrings(12, 32).next();
+        serve(failure(409, "{\"code\":\"scope_not_found\",\"message\":\"" + serverMessage + "\"}"));
+
+        var refused = assertThrows(StartApi.StartActException.class,
+                            () -> api.act(ENTRY, "add_issue", Map.of()));
+
+        var text = refused.message(locale);
+        assertAll(
+                            () -> assertEquals("add_issue: " + ErrorTexts.title(locale, ApiErrorCode.SCOPE_NOT_FOUND),
+                                                text),
+                            () -> assertFalse(text.contains(serverMessage), text));
     }
 
     @Test

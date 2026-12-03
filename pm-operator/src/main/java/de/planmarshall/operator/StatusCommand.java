@@ -326,7 +326,7 @@ final class StatusCommand implements Callable<Integer> {
 
     private void renderEndedItems(PrintWriter out, List<EndedWorkItem> items, String locale) {
         for (var item : items) {
-            var kindKey = "epic".equalsIgnoreCase(item.kind()) ? "overview.kind.epic" : "overview.kind.plan";
+            var kindKey = "epic".equalsIgnoreCase(item.kind()) ? "common.kind.epic" : "common.kind.plan";
             var kind = MessageCatalogue.format(locale, kindKey, Map.of());
             var title = OutputSafety.stripControlSequences(item.title());
             var outcome = "epic".equalsIgnoreCase(item.kind())
@@ -487,7 +487,7 @@ final class StatusCommand implements Callable<Integer> {
         var timeInPhase = Display.duration(locale, plan.phaseEnteredAt(), context.clock());
         var timePart = timeInPhase.isEmpty() ? "" : " \u00b7 " + timeInPhase;
 
-        var planWord = MessageCatalogue.format(locale, "overview.kind.plan", Map.of());
+        var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
         out.printf("%s%s%s  %-30s   %s \u00b7 %s%s%n",
                             baseIndent, marker, planWord, title, phase, state, timePart);
 
@@ -547,7 +547,7 @@ final class StatusCommand implements Callable<Integer> {
                                 RUNNING, epic.runningPlansCount(),
                                 "staged", epic.stagedPlansCount()
             ));
-            var epicWord = MessageCatalogue.format(locale, "overview.kind.epic", Map.of());
+            var epicWord = MessageCatalogue.format(locale, "common.kind.epic", Map.of());
             out.printf("     %s%s  %-30s   %s%n", epicMarker, epicWord, epicTitle, plansCount);
 
             var childPlans = epic.plans();

@@ -155,9 +155,9 @@ Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tes
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-24[PM-WF-24]
 
-Implementation: link:../pm-web-app/[`pm-web-app`], link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`]
+Implementation: link:../pm-web-app/[`pm-web-app`], link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`], link:../pm-operator/src/main/java/de/planmarshall/operator/WorkChatDialogue.java[`WorkChatDialogue`], link:../pm-operator/src/main/java/de/planmarshall/operator/ChatStreamFollower.java[`ChatStreamFollower`]
 
-Verified by: link:../pm-web-app/src/lib/components/ChatPanel.test.ts[`ChatPanel.test.ts`], link:../pm-web-e2e/[`pm-web-e2e`]
+Verified by: link:../pm-web-app/src/lib/components/ChatPanel.test.ts[`ChatPanel.test.ts`], link:../pm-web-e2e/[`pm-web-e2e`], link:../pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java[`WorkChatDialogueTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/transcript/ChatDialogueIT.java[`ChatDialogueIT`]
 
 [#PM-WF-26]
 === PM-WF-26: Machine Onboarding & the Machine Scope

@@ -180,7 +180,7 @@ public final class ProjectWorkLevel {
         var markerText = OverviewFormatting.formatAttentionMarker(locale, epic.needsOperatorKind(), epic.needsOperatorCount());
         var markerCol = formatMarkerColumn(markerText);
 
-        var kindText = OverviewFormatting.EPIC_GLYPH + " " + MessageCatalogue.format(locale, "overview.kind.epic", Map.of());
+        var kindText = OverviewFormatting.EPIC_GLYPH + " " + MessageCatalogue.format(locale, "common.kind.epic", Map.of());
         var title = OverviewFormatting.clean(epic.title());
         var progress = MessageCatalogue.format(locale, "overview.epic.plans",
                             Map.of(RUNNING, epic.runningPlansCount(), "staged", epic.stagedPlansCount()));
@@ -208,7 +208,7 @@ public final class ProjectWorkLevel {
         boolean needs = OverviewFormatting.needsOperator(plan);
         var markerText = OverviewFormatting.formatAttentionMarker(locale, plan.needsOperatorKind(), plan.needsOperatorCount());
 
-        var kind = OverviewFormatting.PLAN_GLYPH + " " + MessageCatalogue.format(locale, "overview.kind.plan", Map.of());
+        var kind = OverviewFormatting.PLAN_GLYPH + " " + MessageCatalogue.format(locale, "common.kind.plan", Map.of());
         var title = OverviewFormatting.clean(plan.title());
         var stateStr = plan.currentPhase() + DOT_SEPARATOR + OverviewFormatting.formatPhaseState(locale, plan.phaseState(), plan.pausingPoint());
 

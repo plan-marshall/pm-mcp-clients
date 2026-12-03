@@ -272,7 +272,7 @@ public final class EpicCommand implements Callable<Integer> {
     private void printTokens(PrintWriter out, String locale, EpicResource epic) {
         out.println("  " + MessageCatalogue.format(locale, KEY_TOKENS, Map.of()));
         for (var plan : epic.tokens().plans()) {
-            var planWord = MessageCatalogue.format(locale, "overview.kind.plan", Map.of());
+            var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
             out.printf("    %-34s %-28s %s %s%n",
                                 OutputSafety.stripControlSequences(plan.planId()),
                                 EpicViewFormatting.tokenFigure(locale, plan.figure()),
@@ -307,7 +307,7 @@ public final class EpicCommand implements Callable<Integer> {
         var stagedCount = epic.stagedPlans().size();
         var counts = MessageCatalogue.format(locale, "overview.epic.plans",
                             Map.of("running", runningCount, STAGED, stagedCount));
-        var epicKind = MessageCatalogue.format(locale, "overview.kind.epic", Map.of());
+        var epicKind = MessageCatalogue.format(locale, "common.kind.epic", Map.of());
         out.printf("%s · %s · %s · %s%n", cleanEpicId, epicKind, state, counts);
 
         out.printf("  %-48s %s%n",

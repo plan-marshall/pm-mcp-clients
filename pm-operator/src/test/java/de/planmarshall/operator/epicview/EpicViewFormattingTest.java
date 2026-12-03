@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
@@ -93,5 +94,20 @@ class EpicViewFormattingTest {
     void rowWithoutAWaitReadsAsCanStart() {
         assertEquals(CAN_START, EpicViewFormatting.waitText("en", row("none"), null, 3));
         assertEquals(CAN_START, EpicViewFormatting.waitText("en", row(null), null, 3));
+    }
+
+    @ParameterizedTest(name = "{0}: {1} -> {2}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | unreadable | waits: its specification cannot be read",
+                        "de | unreadable | wartet: seine Spezifikation ist nicht lesbar",
+                        "en | held       | waits: it is held",
+                        "de | held       | wartet: er ist zurückgehalten"})
+    @DisplayName("waitReasonLine names UNREADABLE and HELD in English and German")
+    void waitReasonLineNamesUnreadableAndHeld(String locale, String waitReason, String expectedSuffix) {
+        var planId = Generators.letterStrings(5, 12).next();
+        var row = new WorkRow(planId, null, "staged", waitReason, null, null,
+                            List.of(), null, null, null, null, List.of(), List.of(), List.of());
+
+        assertEquals(planId + " " + expectedSuffix, EpicViewFormatting.waitReasonLine(locale, row));
     }
 }

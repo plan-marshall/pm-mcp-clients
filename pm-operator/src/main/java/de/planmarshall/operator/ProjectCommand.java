@@ -115,12 +115,9 @@ public final class ProjectCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
 
         if (response.status() == 404) {
-            // A project the runtime does not know is a refusal of the verb: stderr, never stdout.
-            var err = spec.commandLine().getErr();
-            err.println(MessageCatalogue.format(locale, KEY_PROJECT_NOT_FOUND,
-                                Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId))));
-            err.flush();
-            return 1;
+            var safeProjectId = OutputSafety.stripControlSequences(projectId);
+            return refuseNotFound(spec.commandLine().getErr(), locale, "project " + safeProjectId, response,
+                                KEY_PROJECT_NOT_FOUND, Map.of(PARAM_PROJECT, safeProjectId));
         }
 
         if (response.status() == 200) {
@@ -139,6 +136,21 @@ public final class ProjectCommand implements Callable<Integer> {
      */
     private static String text(String locale, String key) {
         return MessageCatalogue.format(locale, key, Map.of());
+    }
+
+    /**
+     * Renders a 404 by its body when the runtime named a code or message, or falls back to the
+     * verb's bare not-found line on an empty 404.
+     */
+    private static int refuseNotFound(PrintWriter err, String locale, String verb, HttpResponse response,
+                        String fallbackKey, Map<String, ?> fallbackArgs) {
+        var refusal = new OperatorRefusedException(verb, response);
+        if (refusal.rawCode() != null || refusal.serverMessage() != null) {
+            return PlanCommand.refuseRead(err, locale, verb, response);
+        }
+        err.println(MessageCatalogue.format(locale, fallbackKey, fallbackArgs));
+        err.flush();
+        return 1;
     }
 
     private static void renderProjectDetail(PrintWriter out, String locale, EnrolledProject project,
@@ -585,10 +597,8 @@ public final class ProjectCommand implements Callable<Integer> {
                 return 0;
             }
             if (response.status() == 404) {
-                err.println(MessageCatalogue.format(locale, KEY_PROJECT_NOT_FOUND,
-                                    Map.of(PARAM_PROJECT, sanitizedId)));
-                err.flush();
-                return 1;
+                return refuseNotFound(err, locale, "release project " + sanitizedId, response,
+                                    KEY_PROJECT_NOT_FOUND, Map.of(PARAM_PROJECT, sanitizedId));
             }
             if (response.status() == 409) {
                 err.println(MessageCatalogue.format(locale, "operator.project.release.pending",
@@ -733,10 +743,8 @@ public final class ProjectCommand implements Callable<Integer> {
                 return 0;
             }
             if (response.status() == 404) {
-                err.println(MessageCatalogue.format(locale, "enrolment.unenrol.not_found",
-                                    Map.of("id", sanitizedId)));
-                err.flush();
-                return 1;
+                return refuseNotFound(err, locale, VERB_UNENROL + " " + sanitizedId, response,
+                                    "enrolment.unenrol.not_found", Map.of("id", sanitizedId));
             }
             if (response.status() == 409) {
                 if (ERR_SCOPE_ACTIVE.equals(refusalReason(response.bodyText()))) {

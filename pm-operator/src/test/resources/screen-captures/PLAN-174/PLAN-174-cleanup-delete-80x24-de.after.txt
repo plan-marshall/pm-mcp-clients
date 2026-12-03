@@ -1,3 +1,4 @@
+✓ Runtime läuft (pm-mcpd 0.9.1)
 ✓ Web-App: http://127.0.0.1:7420   (gekoppelt: Firefox on mbp-oliver)
 ▪ 7 ungelesene Berichte seit 2026-10-13T08:00:00Z · reports zeigt sie
 plans oder tui öffnet die Vollbild-Übersicht.
@@ -20,5 +21,4 @@ rojekt löschen?
 Das gibt 779 MB frei. Es lässt sich nicht rückgängig machen.
 Branches, Pull Requests, das Remote, der Checkout und das Ledger eines Epics im
   Repository bleiben.
-Löschen?
 Löschen? j) ja   n) nein, zurück   ?   ›

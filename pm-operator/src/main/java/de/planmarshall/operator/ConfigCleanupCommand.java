@@ -433,8 +433,9 @@ final class ConfigCleanupCommand implements Callable<Integer> {
                 current = rereadCleanupDurations();
             }
             if (current == null) {
-                out.println(MessageCatalogue.format(locale, ConfigCommand.NO_SETTING, Map.of()));
-                out.flush();
+                var err = spec.commandLine().getErr();
+                err.println(MessageCatalogue.format(locale, ConfigCommand.NO_SETTING, Map.of()));
+                err.flush();
                 return PmOperator.EXIT_FAILURE;
             }
             // Only the durations this run asked for change: a concurrent edit to another one stays.

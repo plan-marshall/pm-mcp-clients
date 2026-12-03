@@ -387,4 +387,4 @@ Keys of the area `report`, shared by both clients (link:texts-and-languages.adoc
 |Löschbar: {what}
 |===
 
-The outcome and the end in `report.subject.plan_ended` and `report.subject.epic_ended` are the texts `overview.ended.outcome` and `overview.ended.epic_end`, the channel in `report.subject.decision_closed_elsewhere` the text `decision.channel.<channel>`, the counts in `report.subject.system_cleanup_due` the text `system.cleanup.summary.what` (link:cleanup-texts.adoc#texts-job[Cleanup, Texts]); the kind of the path's parts uses `overview.kind.*` (link:plan-overview.adoc#texts[Plan Overview, Texts]).
+The outcome and the end in `report.subject.plan_ended` and `report.subject.epic_ended` are the texts `overview.ended.outcome` and `overview.ended.epic_end`, the channel in `report.subject.decision_closed_elsewhere` the text `decision.channel.<channel>`, the counts in `report.subject.system_cleanup_due` the text `system.cleanup.summary.what` (link:cleanup-texts.adoc#texts-job[Cleanup, Texts]); the kind of the path's parts uses `common.kind.*` (link:texts-and-languages.adoc#kinds[Texts and Languages, Kinds]).

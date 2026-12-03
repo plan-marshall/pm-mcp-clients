@@ -33,6 +33,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
@@ -519,7 +521,8 @@ class StartDialogueTest {
         var rendered = outcome.rendered();
         assertAll(
                             () -> assertEquals(0, outcome.code(), rendered),
-                            () -> assertTrue(rendered.contains("Injected failure: invalid_arguments"), rendered),
+                            () -> assertTrue(rendered.contains(ErrorTexts.title("en", ApiErrorCode.INVALID_ARGUMENTS)),
+                                                rendered),
                             () -> assertFalse(rendered.contains("A provider that reads Codeberg issues"), rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
