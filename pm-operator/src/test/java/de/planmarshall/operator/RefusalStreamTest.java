@@ -15,16 +15,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
+import de.planmarshall.api.resource.RoleDetailResource;
+import de.planmarshall.api.resource.RoleQualificationState;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 
 import org.junit.jupiter.api.AfterEach;
@@ -38,6 +49,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -80,6 +92,24 @@ class RefusalStreamTest {
                             true,
                             ClientEnvironment.capture(fixture.environment()),
                             null,
+                            _ -> {
+                            }
+        );
+        return PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true), args);
+    }
+
+    private int executeWithInput(String locale, Map<String, String> extraEnv, String input, String... args) {
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
+        environment.putAll(extraEnv);
+        var context = new OperatorContext(
+                            environment,
+                            tempDir,
+                            true,
+                            ClientEnvironment.capture(environment),
+                            () -> new DumbTerminal(
+                                                new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
+                                                new ByteArrayOutputStream()),
                             _ -> {
                             }
         );
@@ -358,5 +388,121 @@ class RefusalStreamTest {
                             "epic", "decompose", epic);
 
         assertRefusedWithCause(code, "Epic " + epic + ": das Epic der Runtime nennt kein Projekt");
+    }
+
+    @ParameterizedTest(name = "in {0}: {1}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | The harness was not enrolled",
+                        "de | Der Harness wurde nicht eingetragen"})
+    @DisplayName("enrol-harness declined confirmation prints its refusal on stderr in English and German")
+    void enrolHarnessDeclinedIsOnStderr(String locale, String expected) throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var bin = Files.createDirectories(tempDir.resolve("bin"));
+        var claude = bin.resolve("claude");
+        Files.writeString(claude, "#!/bin/sh\nprintf '%s\\n' \"2.4.1 (Claude Code)\"\n");
+        Files.setPosixFilePermissions(claude, PosixFilePermissions.fromString("rwx------"));
+        fixture.start((request, response) -> response.send(404, null, ""));
+
+        int code = executeWithInput(locale, Map.of("PATH", bin.toString()), "n\n", "enrol-harness", "claude");
+
+        assertRefusedWithCause(code, expected);
+    }
+
+    @ParameterizedTest(name = "in {0}: {1}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | No setting changed.",
+                        "de | Keine Einstellung geändert."})
+    @DisplayName("config cleanup unreadable conflict fallback prints its refusal on stderr in English and German")
+    void configCleanupUnreadableConflictIsOnStderr(String locale, String expected) throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var gets = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target()) && "GET".equals(request.method())) {
+                if (gets.getAndIncrement() == 0) {
+                    response.json(200, "{\"revision\":4,\"aspects\":[],\"language_interface\":\"en\","
+                                        + "\"language_model\":\"en\",\"documents_mode\":\"ask\","
+                                        + "\"cleanup_durations\":{\"plans_after_days\":30,\"epics_after_days\":30,"
+                                        + "\"logs_after_days\":30,\"reports_after_days\":30,"
+                                        + "\"unenrolled_after_days\":30,\"remind_after_days\":3},"
+                                        + "\"plan_defaults\":{\"landing\":\"landing.pull-request\","
+                                        + "\"method\":\"method.test-first\",\"asking\":\"ask.key-points\"},"
+                                        + "\"consents\":[],\"credentials\":[]}");
+                } else {
+                    response.send(500, null, "");
+                }
+            } else if ("PUT".equals(request.method())) {
+                response.json(409, "{\"revision\":5,\"current_value\":\"\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = executeWithInput(locale, Map.of(), "\n", "config", "cleanup", "--plans", "10", "--yes");
+
+        assertRefusedWithCause(code, expected);
+    }
+
+    @ParameterizedTest(name = "in {0}: {1}")
+    @CsvSource(delimiter = '|', value = {
+                        "en | Qualification was not run.",
+                        "de | Die Qualifizierung wurde nicht ausgeführt."})
+    @DisplayName("roles qualify declined confirmation prints its refusal on stderr in English and German")
+    void rolesQualifyDeclinedIsOnStderr(String locale, String expected) throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var role = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+        var detail = new RoleDetailResource(role, role, role, List.of("edit"), null,
+                            new RoleDetailResource.Qualification(RoleQualificationState.QUALIFIED, "ok", List.of()),
+                            Map.of()).toJson();
+        fixture.start((request, response) -> response.json(200, detail));
+
+        int code = executeWithInput(locale, Map.of(), "n\n", "roles", "qualify", role);
+
+        assertRefusedWithCause(code, expected);
+    }
+
+    static Stream<Arguments> bodyWorded404Sites() {
+        var id = Generators.letterStrings(5, 10).next().toLowerCase(Locale.ROOT);
+        var reason = Generators.letterStrings(4, 10).next();
+        var verbs = List.of(
+                            Arguments.of("answer", List.of("answer", "Q-" + id)),
+                            Arguments.of("project", List.of("project", id)),
+                            Arguments.of("project release", List.of("project", "release", id, "--yes", "--reason", reason)),
+                            Arguments.of("project unenrol", List.of("project", "unenrol", id, "--yes")));
+        return Stream.of("en", "de").flatMap(locale -> verbs.stream()
+                            .map(args -> Arguments.of(args.get()[0], locale, args.get()[1])));
+    }
+
+    @ParameterizedTest(name = "{0} ({1})")
+    @MethodSource("bodyWorded404Sites")
+    @DisplayName("a 404 carrying an error code in answer and project verbs renders that code on stderr in English and German")
+    void bodyWorded404RendersCode(String site, String locale, List<String> args) throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> response.json(404, "{\"error\":\"project_not_enrolled\"}"));
+        var expected = ErrorTexts.title(locale, ApiErrorCode.PROJECT_NOT_ENROLLED);
+
+        int code = executeWithInput(locale, Map.of(), "", args.toArray(String[]::new));
+
+        assertEquals(1, code, site + " (" + locale + "): " + err);
+        assertTrue(err.toString().contains(expected), site + " (" + locale + "): " + err);
+        assertFalse(err.toString().contains("not found"), site + " (" + locale + "): " + err);
+        assertFalse(err.toString().contains("nicht gefunden"), site + " (" + locale + "): " + err);
+        assertFalse(out.toString().contains(expected), out.toString());
+    }
+
+    @ParameterizedTest(name = "{0} ({1})")
+    @MethodSource("bodyWorded404Sites")
+    @DisplayName("a 404 carrying a message in answer and project verbs renders that message on stderr in English and German")
+    void bodyWorded404RendersMessage(String site, String locale, List<String> args) throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        var message = Generators.letterStrings(8, 20).next();
+        fixture.start((request, response) -> response.json(404, "{\"message\":\"" + message + "\"}"));
+
+        int code = executeWithInput(locale, Map.of(), "", args.toArray(String[]::new));
+
+        assertEquals(1, code, site + " (" + locale + "): " + err);
+        assertTrue(err.toString().contains(message), site + " (" + locale + "): " + err);
+        assertFalse(err.toString().contains("not found"), site + " (" + locale + "): " + err);
+        assertFalse(err.toString().contains("nicht gefunden"), site + " (" + locale + "): " + err);
+        assertFalse(out.toString().contains(message), out.toString());
     }
 }

@@ -1038,7 +1038,7 @@ class ControlDialoguesTest {
     @Test
     @DisplayName("the findings action opens the review")
     void workActionFindings() throws Exception {
-        serve((request, response) -> {
+        var server = fixture.start((request, response) -> {
             var path = request.target();
             if (path.endsWith("/actions")) {
                 response.json(200, EPIC_ACTIONS.replace("{\"action\":\"next\",\"available\":true},",
@@ -1053,6 +1053,8 @@ class ControlDialoguesTest {
         virtual.type("y\n");
         assertEquals(0, WorkActionDialogue.run(context, new PrintWriter(out), "epic", "e", "findings", false,
                             new WorkActionDialogue.ActContext(EpicResource.fromJson(EPIC), null)));
+        assertTrue(server.requests().stream().anyMatch(req -> req.target().contains("register=findings")),
+                            server.requests().toString());
         assertTrue(out.toString().contains("written to the ledger"), out.toString());
     }
 
@@ -1152,120 +1154,6 @@ class ControlDialoguesTest {
         virtual.type("1\n2\n");
         assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
         assertTrue(out.toString().contains("Too late"), out.toString());
-    }
-
-    @Test
-    @DisplayName("a coded 409 ends the settings dialogue with the cause the runtime sent")
-    void settingsCodedConflictEndsTheDialogue() throws Exception {
-        serve((request, response) -> {
-            var path = request.target();
-            if (path.endsWith("/settings") && "GET".equals(request.method())) {
-                response.json(200, SETTINGS);
-            } else if (path.endsWith("/settings")) {
-                response.send(409, "application/json", "{\"error\":\"team_owned\"}");
-            } else {
-                response.send(404, null, "");
-            }
-        });
-        virtual.type("1\n1\nq\n");
-
-        var refusal = assertThrows(OperatorRefusedException.class,
-                            () -> PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
-
-        assertAll(
-                            () -> assertEquals(ApiErrorCode.TEAM_OWNED, refusal.code()),
-                            () -> assertTrue(RefusalRenderer.linesOf("en", refusal).get(0)
-                                                                    .contains("The team owns this value"),
-                                                RefusalRenderer.linesOf("en", refusal).toString()));
-    }
-
-    @Test
-    @DisplayName("a coded 400 shows the catalogue's text instead of the runtime's English, in German")
-    void settingsCodedRefusalShowsTheCatalogueCause() throws Exception {
-        var attempts = new AtomicInteger();
-        serve((request, response) -> {
-            var path = request.target();
-            if (path.endsWith("/settings") && "GET".equals(request.method())) {
-                response.json(200, SETTINGS);
-            } else if (path.endsWith("/settings")) {
-                if (attempts.getAndIncrement() == 0) {
-                    response.json(400, "{\"error\":\"invalid_arguments\","
-                                        + "\"reason\":\"the base branch is protected\"}");
-                } else {
-                    response.json(200, PlanSettingsUpdateResult.applied(8).toJson());
-                }
-            } else {
-                response.send(404, null, "");
-            }
-        });
-        var env = new HashMap<>(fixture.environment());
-        env.put("LANG", "de_DE.UTF-8");
-        var german = new OperatorContext(env, fixture.base().getParent(), true, ClientEnvironment.capture(env),
-                            virtual::terminal, null);
-        virtual.type("1\n1\n2\n1\n");
-
-        assertEquals(0, PlanSettingsDialogue.run(german, new PrintWriter(out), "p", "plan-defaults", false));
-
-        var text = out.toString();
-        assertAll(
-                            () -> assertTrue(text.contains("Die Anfrage wurde nicht angenommen"), text),
-                            () -> assertFalse(text.contains("the base branch is protected"), text));
-    }
-
-    @Test
-    @DisplayName("a conflict applied again writes the value")
-    void settingsConflictApplyAgain() throws Exception {
-        var attempts = new AtomicInteger();
-        serve((request, response) -> {
-            var path = request.target();
-            if (path.endsWith("/settings") && "GET".equals(request.method())) {
-                response.json(200, SETTINGS);
-            } else if (path.endsWith("/settings")) {
-                if (attempts.getAndIncrement() == 0) {
-                    response.json(409, PlanSettingsUpdateResult.conflict(8, "landing.main").toJson());
-                } else {
-                    response.json(200, PlanSettingsUpdateResult.applied(9).toJson());
-                }
-            } else {
-                response.send(404, null, "");
-            }
-        });
-        virtual.type("1\n2\n\n");
-        assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), "p", "plan-defaults", false));
-        assertTrue(out.toString().contains("version becomes 9"), out.toString());
-    }
-
-    @Test
-    @DisplayName("a retry after a conflict that is refused names its cause, in German")
-    void settingsRetryRefusedNamesTheCause() throws Exception {
-        var attempts = new AtomicInteger();
-        serve((request, response) -> {
-            var path = request.target();
-            if (path.endsWith("/settings") && "GET".equals(request.method())) {
-                response.json(200, SETTINGS);
-            } else if (path.endsWith("/settings")) {
-                switch (attempts.getAndIncrement()) {
-                    case 0 -> response.json(409, PlanSettingsUpdateResult.conflict(8, "landing.main").toJson());
-                    case 1 -> response.json(400, "{\"error\":\"invalid_arguments\",\"reason\":\"nope\"}");
-                    default -> response.json(200, PlanSettingsUpdateResult.applied(9).toJson());
-                }
-            } else {
-                response.send(404, null, "");
-            }
-        });
-        var env = new HashMap<>(fixture.environment());
-        env.put("LANG", "de_DE.UTF-8");
-        var german = new OperatorContext(env, fixture.base().getParent(), true, ClientEnvironment.capture(env),
-                            virtual::terminal, null);
-        virtual.type("1\n2\n\n1\n");
-
-        assertEquals(0, PlanSettingsDialogue.run(german, new PrintWriter(out), "p", "plan-defaults", false));
-
-        var text = out.toString();
-        assertAll(
-                            () -> assertTrue(text.contains("Die Anfrage wurde nicht angenommen"), text),
-                            () -> assertFalse(text.contains("nope"), text),
-                            () -> assertTrue(text.contains("die Version des Plans wird 9"), text));
     }
 
     @Test
@@ -1776,6 +1664,146 @@ class ControlDialoguesTest {
             assertTrue(text.contains("from the machine"), text);
             assertFalse(text.contains("integration.github"), text);
             assertFalse(text.contains("provider.speech"), text);
+        }
+
+        @Test
+        @DisplayName("a coded 409 ends the settings dialogue with the cause the runtime sent")
+        void settingsCodedConflictEndsTheDialogue() throws Exception {
+            var planId = Generators.letterStrings(4, 10).next();
+            serve((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/settings") && "GET".equals(request.method())) {
+                    response.json(200, SETTINGS.replace("\"plan_id\":\"p\"", "\"plan_id\":\"" + planId + "\""));
+                } else if (path.endsWith("/settings")) {
+                    response.send(409, "application/json", "{\"error\":\"team_owned\"}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.type("1\n1\nq\n");
+
+            var refusal = assertThrows(OperatorRefusedException.class,
+                                () -> PlanSettingsDialogue.run(context, new PrintWriter(out), planId, "plan-defaults",
+                                                    false));
+
+            assertAll(
+                                () -> assertEquals(ApiErrorCode.TEAM_OWNED, refusal.code()),
+                                () -> assertTrue(RefusalRenderer.linesOf("en", refusal).get(0)
+                                                                        .contains("The team owns this value"),
+                                                    RefusalRenderer.linesOf("en", refusal).toString()));
+        }
+
+        @Test
+        @DisplayName("a coded 400 shows the catalogue's text instead of the runtime's English, in German")
+        void settingsCodedRefusalShowsTheCatalogueCause() throws Exception {
+            var planId = Generators.letterStrings(4, 10).next();
+            var reason = Generators.letterStrings(8, 20).next();
+            var attempts = new AtomicInteger();
+            serve((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/settings") && "GET".equals(request.method())) {
+                    response.json(200, SETTINGS.replace("\"plan_id\":\"p\"", "\"plan_id\":\"" + planId + "\""));
+                } else if (path.endsWith("/settings")) {
+                    if (attempts.getAndIncrement() == 0) {
+                        response.json(400, "{\"error\":\"invalid_arguments\",\"reason\":\"" + reason + "\"}");
+                    } else {
+                        response.json(200, PlanSettingsUpdateResult.applied(8).toJson());
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.type("1\n1\n2\n1\n");
+
+            assertEquals(0, PlanSettingsDialogue.run(german(), new PrintWriter(out), planId, "plan-defaults", false));
+
+            var text = out.toString();
+            assertAll(
+                                () -> assertTrue(text.contains("Die Anfrage wurde nicht angenommen"), text),
+                                () -> assertFalse(text.contains(reason), text));
+        }
+
+        @Test
+        @DisplayName("a codeless 400 shows the reason the runtime's body carries")
+        void settingsCodeless400ShowsTheBodyReason() throws Exception {
+            var planId = Generators.letterStrings(4, 10).next();
+            var reason = Generators.letterStrings(8, 20).next();
+            var attempts = new AtomicInteger();
+            serve((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/settings") && "GET".equals(request.method())) {
+                    response.json(200, SETTINGS.replace("\"plan_id\":\"p\"", "\"plan_id\":\"" + planId + "\""));
+                } else if (path.endsWith("/settings")) {
+                    if (attempts.getAndIncrement() == 0) {
+                        response.json(400, "{\"reason\":\"" + reason + "\"}");
+                    } else {
+                        response.json(200, PlanSettingsUpdateResult.applied(8).toJson());
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.type("1\n1\n2\n1\n");
+
+            assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), planId, "plan-defaults", false));
+
+            var text = out.toString();
+            assertTrue(text.contains(reason), text);
+        }
+
+        @Test
+        @DisplayName("a conflict applied again writes the value")
+        void settingsConflictApplyAgain() throws Exception {
+            var planId = Generators.letterStrings(4, 10).next();
+            var attempts = new AtomicInteger();
+            serve((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/settings") && "GET".equals(request.method())) {
+                    response.json(200, SETTINGS.replace("\"plan_id\":\"p\"", "\"plan_id\":\"" + planId + "\""));
+                } else if (path.endsWith("/settings")) {
+                    if (attempts.getAndIncrement() == 0) {
+                        response.json(409, PlanSettingsUpdateResult.conflict(8, "landing.main").toJson());
+                    } else {
+                        response.json(200, PlanSettingsUpdateResult.applied(9).toJson());
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.type("1\n2\n\n");
+            assertEquals(0, PlanSettingsDialogue.run(context, new PrintWriter(out), planId, "plan-defaults", false));
+            assertTrue(out.toString().contains("version becomes 9"), out.toString());
+        }
+
+        @Test
+        @DisplayName("a retry after a conflict that is refused names its cause, in German")
+        void settingsRetryRefusedNamesTheCause() throws Exception {
+            var planId = Generators.letterStrings(4, 10).next();
+            var reason = Generators.letterStrings(6, 14).next();
+            var attempts = new AtomicInteger();
+            serve((request, response) -> {
+                var path = request.target();
+                if (path.endsWith("/settings") && "GET".equals(request.method())) {
+                    response.json(200, SETTINGS.replace("\"plan_id\":\"p\"", "\"plan_id\":\"" + planId + "\""));
+                } else if (path.endsWith("/settings")) {
+                    switch (attempts.getAndIncrement()) {
+                        case 0 -> response.json(409, PlanSettingsUpdateResult.conflict(8, "landing.main").toJson());
+                        case 1 -> response.json(400, "{\"error\":\"invalid_arguments\",\"reason\":\"" + reason + "\"}");
+                        default -> response.json(200, PlanSettingsUpdateResult.applied(9).toJson());
+                    }
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            virtual.type("1\n2\n\n1\n");
+
+            assertEquals(0, PlanSettingsDialogue.run(german(), new PrintWriter(out), planId, "plan-defaults", false));
+
+            var text = out.toString();
+            assertAll(
+                                () -> assertTrue(text.contains("Die Anfrage wurde nicht angenommen"), text),
+                                () -> assertFalse(text.contains(reason), text),
+                                () -> assertTrue(text.contains("die Version des Plans wird 9"), text));
         }
     }
 

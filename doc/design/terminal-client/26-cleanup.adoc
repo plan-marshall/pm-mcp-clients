@@ -298,10 +298,6 @@ The texts of the job, the kept list, the durations, and the residue are those of
 |Only a plan and an epic open; {item} has no view.
 |Nur ein Plan und ein Epic lassen sich öffnen; {item} hat keine Ansicht.
 
-|`operator.cleanup.choose.delete_confirm`
-|Delete?
-|Löschen?
-
 |`operator.cleanup.choose.whole_job`
 |The delete removes the whole job, not only the project shown.
 |Das Löschen entfernt das ganze Aufräumen, nicht nur das gezeigte Projekt.

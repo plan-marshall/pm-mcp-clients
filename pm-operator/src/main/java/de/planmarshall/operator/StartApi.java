@@ -387,16 +387,19 @@ final class StartApi {
         }
 
         /**
-         * The refusal's one line as a screen shows it: the refused act's link id, then the message the
-         * body names as the refusal's parser checked and capped it, or else the catalogue's text of the
-         * refusal in the operator's locale (the title of its code, of an unreadable body, or what a body
-         * without one is), never a stack trace and never the bare HTTP status.
+         * The refusal's one line as a screen shows it: the refused act's link id, then the
+         * catalogue's text of its error code in the operator's locale when the code is known, or
+         * else the message the body names as the refusal's parser checked and capped it, or else the
+         * refusal's own text, never a stack trace and never the bare HTTP status.
          *
          * @param locale the operator's locale (e.g. {@code "en"} or {@code "de"}), or {@code null} for the
          *               default locale
          * @return the text a screen shows for this refusal
          */
         String message(@Nullable String locale) {
+            if (refusal.code() != null) {
+                return linkId + ": " + refusal.message(locale);
+            }
             return linkId + ": " + (bodyMessage != null ? bodyMessage : refusal.message(locale));
         }
 

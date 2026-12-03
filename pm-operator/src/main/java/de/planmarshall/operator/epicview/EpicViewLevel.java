@@ -362,20 +362,6 @@ public final class EpicViewLevel {
     }
 
     /**
-     * @return the plan a next-work action would start, or {@code null}
-     */
-    public @Nullable String nextLaunchable() {
-        for (var row : rowsById.values()) {
-            var status = EpicViewFormatting.statusKey(row.status());
-            var reason = row.waits();
-            if (STAGED.equals(status) && (reason == null || "none".equals(reason.value()))) {
-                return row.planId();
-            }
-        }
-        return null;
-    }
-
-    /**
      * @param locale the interface locale
      * @return why no plan can start, one line per row that waits
      */

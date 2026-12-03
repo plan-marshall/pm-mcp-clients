@@ -58,7 +58,7 @@ class OverviewCatalogueTest {
     @DisplayName("the find list reads the shared kinds: the overview's own kind and wait copies are gone")
     void shouldNameTheKindsAndTheOneWaitWordOnly() {
         var retired = List.of(
-                "overview.kind.project",
+                "overview.kind.project", "overview.kind.epic", "overview.kind.plan",
                 "overview.find.kind.project", "overview.find.kind.epic", "overview.find.kind.plan",
                 "overview.find.kind.decision", "overview.find.kind.report",
                 "overview.needs.operator_wait");
@@ -71,9 +71,6 @@ class OverviewCatalogueTest {
                 }
             }
             assertTrue(messages.containsKey("overview.needs.waits_for_you"), locale);
-            // The kinds that a pm-operator reader still asks for stay until the terminal moves.
-            assertTrue(messages.containsKey("overview.kind.epic"), locale);
-            assertTrue(messages.containsKey("overview.kind.plan"), locale);
         }
 
         assertTrue(present.isEmpty(), "a retired overview key survives: " + present);

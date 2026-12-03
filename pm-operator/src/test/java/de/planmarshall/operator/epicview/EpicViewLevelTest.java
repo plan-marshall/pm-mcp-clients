@@ -197,7 +197,7 @@ class EpicViewLevelTest {
     }
 
     @Test
-    @DisplayName("Enter names the plan, the register, and the next launchable plan")
+    @DisplayName("Enter names the plan and the register")
     void lookups() throws Exception {
         var view = new EpicViewLevel(CLOCK, epic());
         assertEquals("relay-cursor-order",
@@ -205,7 +205,6 @@ class EpicViewLevelTest {
         assertEquals("findings", view.registerOf(EpicViewLevel.FINDINGS_ID));
         assertEquals("watches", view.registerOf(EpicViewLevel.WATCHES_ID));
         assertNull(view.planIdOf("sources"));
-        assertEquals("relay-reconnect-metrics", view.nextLaunchable());
         assertEquals(2, view.waitReasons("en").size());
         assertTrue(view.waitReasons("en").stream().anyMatch(line -> line.contains("waits for relay-auth-v2")));
     }

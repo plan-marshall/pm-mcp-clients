@@ -275,7 +275,8 @@ class RolesCommandTest {
 
         assertEquals(1, execute("n\n", "roles", "qualify", "implementer"));
 
-        assertTrue(out.toString().contains("Qualification was not run."), out.toString());
+        assertTrue(err.toString().contains("Qualification was not run."), err.toString());
+        assertFalse(out.toString().contains("Qualification was not run."), out.toString());
         assertEquals(1, server.requests().size(), "no qualification request may be sent");
     }
 
@@ -362,7 +363,7 @@ class RolesCommandTest {
         assertAll(
                             () -> assertTrue(out.toString().contains(answer.isEmpty() ? "Type y or n."
                                                 : answer + " is not offered here: y, n, q"), out.toString()),
-                            () -> assertTrue(out.toString().contains("Qualification was not run."), out.toString()),
+                            () -> assertTrue(err.toString().contains("Qualification was not run."), err.toString()),
                             () -> assertEquals(1, server.requests().size(), "no qualification request may be sent")
         );
     }
