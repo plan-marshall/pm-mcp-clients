@@ -116,7 +116,8 @@ export interface NeedsOperatorItem {
    * vocabulary a decision carries (`needs-and-find.adoc`, What It Blocks). The wire may omit it; the
    * view words an absent value as the unknown word.
    */
-  blocks?: string | null;}
+  blocks?: string | null;
+}
 
 /** One page of the list of what waits (`GET /api/v1/machine/needs-operator`). */
 export interface NeedsOperatorPage {
