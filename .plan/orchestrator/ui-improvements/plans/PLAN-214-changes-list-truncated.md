@@ -6,6 +6,12 @@ workstream: WS-01
 > Staged plan spec, one shippable unit of work, for the `runbook` lane. Staged 2026-11-29 on the operator's decision of the handle-open run ("1"), recorded in epic.md at the Open Defect "PLAN-164 landed (2026-11-18, #477 `744755b5`)" (`→ DECIDED 2026-11-29`: "a small runbook contract plan `changes-list-truncated` (`pm-api` record, mock, the `PlanChanges` notice, a design line) … its grounding re-reads the engine passage first"). Its source is `landings/PLAN-164.md` L3-12 and the stack-wide contract gap (`:67`, `:111`). Grounded at `pm-mcp-clients` `origin/main` `0dad9a66`, `pm-mcp-core` `origin/main` `3315b8a7` and `plan-marshall-documentation` `origin/main` `3ab308b`.
 > This spec is SELF-SUFFICIENT. **It adds no dependency.** Line numbers are at those commits.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP; all four deliverables open, no dependency; ready (the free-slot gate was the only wait). Overlaps with the running PLAN-212 (`MockRuntimeEngine.java`: 212 edits the control routes `:6302-6511`, this plan the changes sites `:1588,:1780,:9021-9175`) and PLAN-213 (`client.ts`: 213 `:118,:1200,:3946`, this plan `:544`) are different hunks: merge main, do not wait.
+> - Re-ground the anchors: `MockRuntimeEngine` `:9021/:9080/:9175`, `client.ts` `PlanChangesAnswer :544`, `ChangesLevel` `TRUNCATED_ROW_ID :51`, rows `:501,:518`; `ScenarioLoader.validateOnePlansChanges :714-745`. Delete the PLAN-179, 203 and 205 overlap lines (all merged).
+> - State in D1 that the wire name `files_omitted` is the CLIENT'S choice: the engine (`timeouts/02-runtime-leases-operator-web.adoc:385,389`) says "either answer carries `truncated` with the count left out" and names no member; no engine implementation exists. `briefs/engine-contract-questions.md:62` still lists it. Open for the operator: is the client-chosen name acceptable until the engine names one? Does the terminal half (`ChangesLevel`) get its own plan (it is reported open today)?
+
 ## Objective
 
 **The engine states the bound** (re-read first, as the decision asks):

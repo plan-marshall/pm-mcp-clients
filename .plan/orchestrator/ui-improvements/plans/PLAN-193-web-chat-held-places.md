@@ -8,6 +8,13 @@ workstream: WS-07
 > cleanup of 2026-11-25 found blocked. **Unparked per deliverable when its block is gone; re-ground then.** This spec is
 > SELF-SUFFICIENT. **It adds no dependency.**
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP, stays `parked` per deliverable; no deliverable is done or contradicted. Unpark order: D1 first (after PLAN-192 and PLAN-137; the only one without a contract block), D3 and D2 when their contract items land, D4 strictly last.
+> - D1 text is stale: PLAN-223 (#673) put the setup chat into a `Dialog` (`ProjectOnboardingView.svelte:956-1004`, hand-drawn turns `:964-976`, `applyStep('chat')` `:603`); the design wants `Chat` in a `WizardPage` side column (`chat.adoc:34,40`, `navigation.adoc:279`), the Dialog is an interim. The block is now "the setup step is on no template", not "no side column". Open: does the onboarding run carry the setup question's id (`ChatRoutes.workspaceDecision(projectId, questionId)`)? If D1 lands PLAN-223 L3-1 (the dialog scrolls as a whole) is moot.
+> - D2: no address (`ChatRoutes.java:27-28`, runtime-model `:179`). D3: contract open (`StartRegistry.openFollowUp` is boolean `:689`) AND `Chat`'s archive mode refuses send, accept, reject and end (`store.ts:970,1305,1358,1372,1389,1407,1421`): add "`Chat` archive mode must send and accept" (or take it from PLAN-192's note). D4: also remove `getDecisionChat` and siblings (`client.ts:4758-4804`) once 137 replaces them; keep `start.chat.subject/waits/proposed/stored`.
+> - Shared with running plans: PLAN-192 (`WorkControlPanel`, `EpicView`), PLAN-204 (`EpicView`, `EpicDecompositionView`), 213 (`client.ts`), 216 (`workspace.spec.js`); D4 touches the lines 192 changes. Open for the operator: is the setup Dialog interim or final? May D1 be unparked as its own small plan after 192?
+
 ## Objective
 
 Every chat place of the web app uses `Chat`, and `ChatPanel` with the old chat client goes. Blocks at staging: the project setup step has no

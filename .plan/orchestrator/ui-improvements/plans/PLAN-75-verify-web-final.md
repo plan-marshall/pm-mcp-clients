@@ -6,6 +6,12 @@ workstream: WS-03
 > Staged VERIFICATION plan — it runs checks and records results; it fixes nothing.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE, stays `parked`: the last of the chain (after 72, 226, 73 and 74, none shipped).
+> - Dependency corrections: VD-V-09 needs stylelint, which is PLAN-226 (after PLAN-72), not PLAN-72; UX-V-13 needs PLAN-74 D2; CC-V-01 failing mode needs PLAN-73. VD-V-07 needs `visual.spec.js` (absent): state the exception to "no change to tests" explicitly or reduce VD-V-07 to "by eye". VD-V-10 (an eye review) and the T1-T5 task test with a second person cannot be run by an agent: record them `not verified (operator)` unless the operator answers. Reword the `-Pe2e` clauses to `npm run test:theme`; hand-off to the runbook lane; validators in place of `doc-review`.
+> - Shares `pm-web-e2e/tests/mobile.spec.js` with the running PLAN-216 (1 file).
+
 ## Objective
 
 Run the closing checks of the web review: the guard in failing mode, the visual checks over all views, the design documents, and the key tasks with a person who has not seen the app. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20750`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.

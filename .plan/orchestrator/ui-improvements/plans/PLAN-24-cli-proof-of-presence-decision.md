@@ -6,6 +6,12 @@ workstream: WS-05
 > Staged plan spec — one shippable unit of work, ready for hand-off on the `runbook` lane.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP, stays `parked`: the operator's hold of 2026-11-16 and 2026-11-18 stands. In the documentation repository `later-improvements.adoc` still lists L-1 as deferred and no roadmap item schedules it. Re-ground only when the operator plans an L-1 milestone or records a decision on L-1.
+> - Still all open: D1 the ADR (clients `doc/adr/` holds 001 and 002, so this is 003), D2 the requirement edit (cross-repository), D3 `doc/plans/proof-of-presence.adoc` (absent). The spec's three options differ from L-1's own list in the documentation (operator passphrase with PBKDF2, OS presence, device roles / step-up): the ADR needs one reconciled option set.
+> - PLAN-63's check CLI-CC-V-08 ("the decision exists") stays `not verified` while this is parked. No overlap with a running plan.
+
 ## Objective
 
 Write the decision record for replacing the operator gate with a proof of presence a model cannot produce (three options, cheapest first), let the operator decide, change `PM-SEC-3` and `L-1`, and plan the runtime and client work as a work package (CLI-CC-S-06; CLI-CC-P-05 "later").
