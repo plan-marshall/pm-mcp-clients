@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
@@ -576,7 +577,7 @@ describe('ActMenu component', () => {
       return `#${r}${g}${b}`;
     };
 
-    const themes = parseThemes(path.resolve(__dirname, '../../styles/tokens.css'));
+    const themes = parseThemes(fs.readFileSync(path.resolve(__dirname, '../../styles/tokens.css'), 'utf-8'));
     for (const mode of ['light', 'dark'] as const) {
       const tokens = themes[mode];
       const brand = tokenOf(tokens, '--color-brand');
