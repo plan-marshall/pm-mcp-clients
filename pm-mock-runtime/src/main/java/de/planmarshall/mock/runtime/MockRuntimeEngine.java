@@ -6462,6 +6462,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (!rowEnded(epicId, planId)) {
                     setRowStatus(epicId, planId, STATUS_CANCELLED);
                 }
+                clearHoldsOf(planId).forEach(cleared ->
+                        transitions.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
                 continue;
             }
             controlPlanStates.put(planId, STATE_ENDED);

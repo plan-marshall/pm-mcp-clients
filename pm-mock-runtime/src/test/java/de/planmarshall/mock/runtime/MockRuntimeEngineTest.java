@@ -1320,8 +1320,8 @@ class MockRuntimeEngineTest {
             var nextAction = workActions.action("next");
             assertNotNull(nextAction, "next action should be listed");
             assertFalse(nextAction.available(), "next should be disabled when epic has no resource");
-            assertNotNull(nextAction.reason(), "disabled next action should state a reason");
-            assertFalse(nextAction.reason().isBlank(), "disabled next reason should not be blank");
+            assertEquals("the epic lists no row", nextAction.reason(),
+                    "disabled next action should state the no-row reason");
 
             var postNext = send(target, "POST", "/api/v1/epics/" + epicId + "/actions/next", auth,
                     "{}".getBytes(StandardCharsets.UTF_8), false);

@@ -463,15 +463,9 @@ class ControlScenarioTest {
                             JsonTree.write(Map.of("reason", epicReason, "with_plans", true)));
                     assertEquals(200, epicCancel.status());
 
-                    var sentinel = "test.sentinel." + Generators.letterStrings(4, 8).next().toLowerCase();
-                    runtime.engine().broadcast(sentinel, Map.of("plan_id", "relay-cursor-order"));
-                    var cancelledEvents = new ArrayList<SseEvent>();
-                    SseEvent event;
-                    while ((event = stream.events().next()) != null && !sentinel.equals(event.event())) {
-                        if (PlanControlEvent.EVENT_CANCELLED.equals(event.event())) {
-                            cancelledEvents.add(event);
-                        }
-                    }
+                    var cancelledEvents = drainPlanEvents(runtime, stream, "relay-cursor-order").stream()
+                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .toList();
 
                     var epicResource = epic(runtime, "relay-hardening");
                     var statuses = rowStatuses(epicResource);
