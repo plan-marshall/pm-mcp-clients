@@ -650,6 +650,8 @@
     detailRequestGeneration += 1;
     endedRequestGeneration += 1;
     selectedProjectId = projectId;
+    // The pin belongs to the project that left the list; a listed project replaces it.
+    pinnedProject = null;
     showEnded = false;
     endedPage = null;
     endedError = null;
@@ -1364,12 +1366,13 @@
           {/snippet}
 
           <div class="cards-container">
-            {#if detail.plans.length === 0 && detail.epics.length === 0 && runningQuery.trim() === ''}
+            {#if detail.plans.length === 0 && detail.epics.length === 0 && (detail.alongside_landings?.length ?? 0) === 0 && runningQuery.trim() === ''}
               <p class="empty-text" data-testid="running-none-active">
                 {$t('overview.projects.none_active')}
               </p>
             {:else}
-              {#if (viewMode === 'plan' ? detail.plans.length : detail.epics.length + detail.plans.length) > 0}
+              {#if detail.plans.length > 0 || detail.epics.length > 0}
+                {#if (viewMode === 'plan' ? detail.plans.length : detail.epics.length + detail.plans.length) > 0}
                 <FilterInput
                   value={runningQuery}
                   label={$t('common.filter.label', { what: $t('overview.running.title') })}
@@ -1464,6 +1467,8 @@
                     {/if}
                   </div>
                 {/if}
+              {/if}
+
               {/if}
 
               <!-- Alongside Section -->

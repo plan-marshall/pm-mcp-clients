@@ -394,13 +394,34 @@
    * Runs one act as the bar's own entry would, loading the subject's acts first when the panel was
    * just mounted for it. A row menu hands its entries here, so an act has one runner in the view.
    *
+   * The subject identity is captured first: if another row is chosen while the load is in flight,
+   * the act chosen for the old row never reaches the new row's action runner. An act the server
+   * marks unavailable is refused with its reason here, since the row does not carry the offered
+   * list the bar reads.
+   *
    * @param id the chosen act
    */
   export async function runAct(id: string): Promise<void> {
+    const subject = subjectIdentity();
     if (actions === null) {
       await load();
     }
+    if (subjectIdentity() !== subject) return;
+    const offered = actions?.actions?.find((entry) => entry.action === id);
+    if (offered && offered.available === false) {
+      failure = $t('control.action.failed', {
+        reason: offered.reason ?? $t('state.unknown'),
+      });
+      return;
+    }
     chooseAct(id);
+  }
+
+  /**
+   * @returns the identity of the subject this panel runs acts for
+   */
+  function subjectIdentity(): string {
+    return `${subjectKind}:${subjectId}:${ended}`;
   }
 
   /** @param id the chosen act of an epic */

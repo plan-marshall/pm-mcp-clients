@@ -1137,6 +1137,60 @@ describe('OverviewView component', () => {
     await waitFor(() => expect(ended).toHaveBeenCalledWith('pm-mcp-clients', 2));
   });
 
+  it('clears the pinned row when a listed project is chosen again', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    render(OverviewView);
+    await screen.findByText('Console history of answers');
+
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+      ...mockProjects,
+      projects: mockProjects.projects.filter((p) => p.project_id !== 'pm-mcp-clients'),
+    });
+    onEvent?.('project.changed');
+    await screen.findByTestId('pinned-project');
+
+    await fireEvent.click(screen.getByRole('link', { name: /pm-mcp-core/ }));
+
+    await waitFor(() => expect(screen.queryByTestId('pinned-project')).toBeNull());
+  });
+
+  it('keeps alongside work visible in a project with no plans or epics', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [],
+      epics: [],
+      alongside_landings: mockDetailClients.alongside_landings,
+    });
+    render(OverviewView);
+
+    await waitFor(() => expect(screen.getByTestId('alongside-section')).toBeInTheDocument());
+    expect(screen.queryByTestId('running-none-active')).toBeNull();
+  });
+
+  it('refuses an act the server marks unavailable, with its reason', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      subject_id: 'pln-console-history',
+      subject_kind: 'plan',
+      state: 'running',
+      actions: [{ action: 'pause', available: false, reason: 'not now' }],
+    });
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
+
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+    const row = screen.getAllByTestId('plan-card')[0];
+    await fireEvent.click(within(row).getByRole('button', { name: /Console history of answers/ }));
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Pause' }));
+
+    expect(await screen.findByTestId('control-failure')).toHaveTextContent('not now');
+    expect(screen.queryByTestId('control-dialog-pause')).toBeNull();
+  });
+
   it('shows a second overview address changing the view', async () => {
     render(OverviewView);
     await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
