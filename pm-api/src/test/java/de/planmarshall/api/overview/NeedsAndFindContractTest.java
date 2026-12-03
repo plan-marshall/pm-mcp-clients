@@ -152,7 +152,7 @@ class NeedsAndFindContractTest {
 
         @Test
         @DisplayName("reads an item without blocks, and one with a blank blocks, as other, never as one that blocks nothing")
-        void absentBlocksIsOther() throws Exception {
+        void absentBlocksIsOther() {
             var link = "/api/v1/credentials/" + Generators.nonBlankStrings().next();
             var project = new WorkLocation(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next());
 
