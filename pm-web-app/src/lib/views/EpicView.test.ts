@@ -333,7 +333,7 @@ describe('EpicView component', () => {
     );
   });
 
-  it('names an unreadable wait and a held wait, never reading either as can start', async () => {
+  it('names an unreadable wait, a held wait, and echoes an unknown reason', async () => {
     // A wait reason the epic's resource names, so the row must show it rather than "can start".
     const resource: EpicResource = {
       ...mockResource,
@@ -355,9 +355,9 @@ describe('EpicView component', () => {
               wait_reason: 'held',
             },
             {
-              // The retired reason: the client knows no case for it, so it draws no wait at all.
-              plan_id: 'relay-stale-docs',
-              title: 'Stale docs',
+              // A reason the client knows no case for: it echoes the reason, never dropping the wait.
+              plan_id: 'relay-odd-docs',
+              title: 'Odd docs',
               status: 'staged',
               wait_reason: 'stale',
               wait_since: '2026-10-16T09:48:00Z',
@@ -375,12 +375,13 @@ describe('EpicView component', () => {
     expect(screen.getByTestId('wait-relay-held-docs')).toHaveTextContent(
       'relay-held-docs waits: held',
     );
+    expect(screen.getByTestId('wait-relay-odd-docs')).toHaveTextContent(
+      'relay-odd-docs waits: stale',
+    );
     expect(screen.getByTestId('wait-relay-spec-docs')).not.toHaveTextContent('can start');
     expect(screen.getByTestId('wait-relay-held-docs')).not.toHaveTextContent('can start');
-    // No `stale` case is left: the retired reason draws no wait, not even the old fresh-cut line.
-    expect(await screen.findByTestId('epic-row-relay-stale-docs')).toBeInTheDocument();
-    expect(screen.queryByTestId('wait-relay-stale-docs')).not.toBeInTheDocument();
-    expect(screen.queryByText(/waits for a fresh cut/)).not.toBeInTheDocument();
+    // The known `none` reason still draws no wait: a row that waits for nothing says nothing.
+    expect(screen.queryByTestId('wait-relay-reconnect-metrics')).not.toBeInTheDocument();
   });
 
   it('counts the landings from the shipped rows it lists, not from the served figure', async () => {
@@ -994,6 +995,33 @@ describe('EpicView component', () => {
     expect(await screen.findByTestId('epic-destination')).toHaveTextContent(
       'destination of relay-v2',
     );
+  });
+
+  it('clears a failed read’s error when the route switches to another epic', async () => {
+    // Arrange: A's reads fail, so its error pattern stands before the switch.
+    let releaseB: ((value: EpicProcess) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicProcess').mockImplementation((id: string) =>
+      id === 'relay-v2'
+        ? new Promise<EpicProcess>((resolve) => (releaseB = resolve))
+        : Promise.reject(new ClientError('network_offline')),
+    );
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(new ClientError('network_offline'));
+
+    render(EpicView);
+    expect(await screen.findByTestId('epic-error')).toHaveTextContent(
+      'The machine is not reachable',
+    );
+
+    // Act: the route switches to B while B's read is still pending.
+    runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-v2' }));
+
+    // Assert: B's skeleton stands and A's error is gone, not carried over A's busy retry.
+    expect(await screen.findByTestId('epic-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('epic-error')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('epic-resource-error')).not.toBeInTheDocument();
+
+    releaseB?.({ ...mockEpic, epic_id: 'relay-v2', title: 'relay-v2' });
+    expect(await screen.findByTestId('epic-title')).toHaveTextContent('relay-v2');
   });
 
   it('lets the older of two overlapping reads finish last without replacing the newer one', async () => {
