@@ -28,7 +28,10 @@
         } catch (error) {
           prefersDark = false;
         }
-        var theme = choice === 'light' || choice === 'dark' ? choice : prefersDark ? 'dark' : 'light';
+        var theme = prefersDark ? 'dark' : 'light';
+        if (choice === 'light' || choice === 'dark') {
+          theme = choice;
+        }
         document.documentElement.dataset.theme = theme;
         document.documentElement.style.colorScheme = theme;
       })();
