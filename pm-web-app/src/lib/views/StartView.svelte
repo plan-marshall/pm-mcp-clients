@@ -91,6 +91,8 @@
   let actionError = '';
 
   let projectRemote: RemoteInfo | null = null;
+  /** The project's forge read, which an issue submission waits for before it compares. */
+  let projectRemoteRead: Promise<void> | null = null;
 
   let descriptionText = '';
   let addDescriptionOpen = false;
@@ -332,8 +334,11 @@
         }
       }
       // The page is drawn now: the project's forge reference is read beside it, so a slow explorer
-      // read never keeps the gate's spinner on screen.
-      void resolveProjectRepository(generation, state?.entry?.project_id ?? projectId ?? '');
+      // read never keeps the gate's spinner on screen. An issue submission waits for this read.
+      projectRemoteRead = resolveProjectRepository(
+        generation,
+        state?.entry?.project_id ?? projectId ?? '',
+      );
     } catch (e) {
       if (generation === entryGeneration) {
         loadError = errorCodeOf(e);
@@ -599,8 +604,11 @@
     );
   }
 
-  function submitIssue(): void {
+  async function submitIssue(): Promise<void> {
     issueError = '';
+    // The comparison needs the project's own repository, so a read still in flight is awaited
+    // rather than guessed from the project id.
+    await (projectRemoteRead ?? Promise.resolve());
     const parsed = referenceOf(issueReference);
     if (!parsed) {
       issueError = $t('start.cause.unknown_forge');
@@ -612,18 +620,16 @@
       grantOpen = true;
       return;
     }
-    void addIssue(parsed.url);
+    await addIssue(parsed.url);
   }
 
   /**
    * @param repository the `owner/repo` of a reference
-   * @returns whether it is the project's own repository
+   * @returns whether it is the project's own repository; where the project names no remote it is
+   *   not known to be, so the design's grant question is asked
    */
   function isOwnRepository(repository: string): boolean {
-    if (projectRemote?.repository) {
-      return repository === projectRemote.repository;
-    }
-    return repository.split('/').pop() === currentProject;
+    return projectRemote !== null && repository === projectRemote.repository;
   }
 
   async function addIssue(reference: string): Promise<void> {
