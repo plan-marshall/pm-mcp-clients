@@ -2,6 +2,7 @@
   import { t } from '../i18n';
   import type { PlanSettingsRecord } from '../api/client';
   import { displaySettingAspect, displaySettingChoice } from '../display';
+  import Dialog from './Dialog.svelte';
   import SelectField from './SelectField.svelte';
   import Button from './Button.svelte';
   import FormStatus from './FormStatus.svelte';
@@ -86,6 +87,15 @@
         .filter((aspect) => (chosen[aspect] ?? '') !== (seeded[aspect] ?? ''))
     : ([] as string[]);
 
+  /** Why Save cannot run, or `undefined` while it can (a running Save shows `loading`). */
+  $: saveReason = busy
+    ? undefined
+    : conflict !== null
+      ? $t('control.settings.reason.conflict')
+      : changedList.length === 0
+        ? $t('control.settings.reason.nothing_changed')
+        : undefined;
+
   /** Drops the plan's own value, so the field reads the inherited one again. */
   function inherit(aspect: string): void {
     chosen = { ...chosen, [aspect]: '' };
@@ -162,192 +172,167 @@
   }
 </script>
 
-{#if open}
-  <div class="settings-modal" data-testid="settings-modal" role="dialog" aria-modal="true">
-    <div class="settings-modal__panel">
-      <h2 class="settings-modal__title" data-testid="settings-title">
-        {$t('control.settings.title', { plan: planId })}
-      </h2>
+<Dialog
+  {open}
+  title={$t('control.settings.title', { plan: planId })}
+  onClose={onClose}
+  testid="settings-modal"
+  size="wide"
+>
+  {#if notice}
+    <p class="settings-modal__notice" data-testid="settings-notice" role="status">{notice}</p>
+  {/if}
 
-      {#if notice}
-        <p class="settings-modal__notice" data-testid="settings-notice" role="status">{notice}</p>
-      {/if}
-
-      {#if conflict}
-        <div class="settings-modal__conflict" data-testid="settings-conflict" role="alert">
-          <h3 class="settings-modal__conflict-title">
-            {$t('control.settings.conflict_title')}
-          </h3>
-          <p>
-            {$t('control.settings.conflict', {
-              value: displaySettingChoice(conflict.currentValue, $t),
-            })}
-          </p>
-          <dl class="settings-modal__conflict-facts">
-            <dt>{$t('control.settings.yours')}</dt>
-            <dd data-testid="settings-conflict-yours">
-              {displaySettingChoice(conflict.wantedValue, $t)}
-            </dd>
-            <dt>{$t('control.settings.origin', { origin: 'plan' })}</dt>
-            <dd data-testid="settings-conflict-current">
-              {displaySettingChoice(conflict.currentValue, $t)}
-            </dd>
-          </dl>
-          <div class="settings-modal__conflict-actions">
-            <Button
-              variant="secondary"
-              disabled={busy}
-              data-testid="settings-conflict-keep"
-              onclick={() => keep()}
-            >
-              {$t('control.settings.keep_current')}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={busy}
-              data-testid="settings-conflict-apply-again"
-              onclick={() =>
-                onApplyAgain({
-                  aspect: conflict.aspect,
-                  value: conflict.wantedValue === '' ? null : conflict.wantedValue,
-                  revision: conflict.revision,
-                })}
-            >
-              {$t('control.settings.apply_again')}
-            </Button>
-          </div>
-        </div>
-      {/if}
-
-      {#if settings}
-        <form
-          class="settings-modal__form"
-          on:submit|preventDefault={() => void save()}
+  {#if conflict}
+    <div class="settings-modal__conflict" data-testid="settings-conflict" role="alert">
+      <h3 class="settings-modal__conflict-title">
+        {$t('control.settings.conflict_title')}
+      </h3>
+      <p>
+        {$t('control.settings.conflict', {
+          value: displaySettingChoice(conflict.currentValue, $t),
+        })}
+      </p>
+      <dl class="settings-modal__conflict-facts">
+        <dt>{$t('control.settings.yours')}</dt>
+        <dd data-testid="settings-conflict-yours">
+          {displaySettingChoice(conflict.wantedValue, $t)}
+        </dd>
+        <dt>{$t('control.settings.origin', { origin: 'plan' })}</dt>
+        <dd data-testid="settings-conflict-current">
+          {displaySettingChoice(conflict.currentValue, $t)}
+        </dd>
+      </dl>
+      <div class="settings-modal__conflict-actions">
+        <Button
+          variant="secondary"
+          disabled={busy}
+          data-testid="settings-conflict-keep"
+          onclick={() => keep()}
         >
-          {#each groups() as group (group)}
-            <section class="settings-modal__group" data-testid={`settings-group-${group}`}>
-              <h3>{$t('control.settings.group', { group })}</h3>
-              {#each settings.values.filter((entry) => groupFor(entry.aspect) === group) as entry (entry.aspect)}
-                <div class="settings-modal__row" data-testid={`settings-aspect-${entry.aspect}`}>
-                  <div class="settings-modal__field">
-                    {#if entry.choices && entry.choices.length > 0}
-                      <SelectField
-                        id={`settings-value-${entry.aspect}`}
-                        label={displaySettingAspect(entry.aspect, $t)}
-                        value={chosen[entry.aspect] ?? ''}
-                        options={[
-                          ...(entry.origin === 'plan'
-                            ? [{ value: '', label: $t('control.settings.drop_own') }]
-                            : []),
-                          ...entry.choices.map((choice) => ({
-                            value: choice,
-                            label: displaySettingChoice(choice, $t),
-                          })),
-                        ]}
-                        testid={`settings-value-${entry.aspect}`}
-                        disabled={busy}
-                        onchange={(value) => {
-                          chosen = { ...chosen, [entry.aspect]: value };
-                          markEdited(entry.aspect);
-                        }}
-                      />
-                    {:else}
-                      <span class="settings-modal__aspect"
-                        >{displaySettingAspect(entry.aspect, $t)}</span
-                      >
-                      <span class="settings-modal__value mono" data-testid={`settings-value-${entry.aspect}`}
-                        >{displaySettingChoice(chosen[entry.aspect], $t)}</span
-                      >
-                    {/if}
-                  </div>
-
-                  <span class="settings-modal__origin" data-testid={`settings-origin-${entry.aspect}`}>
-                    {$t('control.settings.origin', { origin: entry.origin })}
-                  </span>
-
-                  {#if changedList.includes(entry.aspect)}
-                    <span class="settings-modal__changed" data-testid={`settings-changed-${entry.aspect}`}>
-                      {$t('control.settings.changed')}
-                    </span>
-                  {/if}
-
-                  {#if entry.origin === 'plan' && chosen[entry.aspect] !== ''}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onclick={() => inherit(entry.aspect)}
-                      data-testid={`settings-inherit-${entry.aspect}`}
-                    >
-                      {$t('control.settings.drop_own')}
-                    </Button>
-                  {/if}
-                </div>
-              {/each}
-            </section>
-          {/each}
-
-          <div class="settings-modal__footer">
-            <FormStatus
-              message={saved ? $t('control.settings.saved') : ''}
-              tone="success"
-              id="settings-saved"
-            />
-            <div class="settings-modal__actions">
-              <Button
-                variant="ghost"
-                data-testid="settings-close-button"
-                onclick={() => onClose()}
-              >
-                {$t('control.settings.close')}
-              </Button>
-              <Button
-                variant="primary"
-                type="submit"
-                disabled={busy || conflict !== null || changedList.length === 0}
-                data-testid="settings-save"
-              >
-                {$t('common.action.save')}
-              </Button>
-            </div>
-          </div>
-        </form>
-      {:else}
-        <!-- The read that fills the dialogue failed: its Close still stands, so the operator can
-             leave it without reloading the page. -->
-        <p class="settings-modal__empty">…</p>
-        <div class="settings-modal__actions">
-          <Button variant="ghost" data-testid="settings-close-button" onclick={() => onClose()}>
-            {$t('control.settings.close')}
-          </Button>
-        </div>
-      {/if}
+          {$t('control.settings.keep_current')}
+        </Button>
+        <Button
+          variant="primary"
+          disabled={busy}
+          data-testid="settings-conflict-apply-again"
+          onclick={() =>
+            onApplyAgain({
+              aspect: conflict.aspect,
+              value: conflict.wantedValue === '' ? null : conflict.wantedValue,
+              revision: conflict.revision,
+            })}
+        >
+          {$t('control.settings.apply_again')}
+        </Button>
+      </div>
     </div>
-  </div>
-{/if}
+  {/if}
+
+  {#if settings}
+    <form
+      id="settings-form"
+      class="settings-modal__form"
+      on:submit|preventDefault={() => void save()}
+    >
+      {#each groups() as group (group)}
+        <section class="settings-modal__group" data-testid={`settings-group-${group}`}>
+          <h3>{$t('control.settings.group', { group })}</h3>
+          {#each settings.values.filter((entry) => groupFor(entry.aspect) === group) as entry (entry.aspect)}
+            <div class="settings-modal__row" data-testid={`settings-aspect-${entry.aspect}`}>
+              <div class="settings-modal__field">
+                {#if entry.choices && entry.choices.length > 0}
+                  <SelectField
+                    id={`settings-value-${entry.aspect}`}
+                    label={displaySettingAspect(entry.aspect, $t)}
+                    value={chosen[entry.aspect] ?? ''}
+                    options={[
+                      ...(entry.origin === 'plan'
+                        ? [{ value: '', label: $t('control.settings.drop_own') }]
+                        : []),
+                      ...entry.choices.map((choice) => ({
+                        value: choice,
+                        label: displaySettingChoice(choice, $t),
+                      })),
+                    ]}
+                    testid={`settings-value-${entry.aspect}`}
+                    disabled={busy}
+                    onchange={(value) => {
+                      chosen = { ...chosen, [entry.aspect]: value };
+                      markEdited(entry.aspect);
+                    }}
+                  />
+                {:else}
+                  <span class="settings-modal__aspect"
+                    >{displaySettingAspect(entry.aspect, $t)}</span
+                  >
+                  <span class="settings-modal__value mono" data-testid={`settings-value-${entry.aspect}`}
+                    >{displaySettingChoice(chosen[entry.aspect], $t)}</span
+                  >
+                {/if}
+              </div>
+
+              <span class="settings-modal__origin" data-testid={`settings-origin-${entry.aspect}`}>
+                {$t('control.settings.origin', { origin: entry.origin })}
+              </span>
+
+              {#if changedList.includes(entry.aspect)}
+                <span class="settings-modal__changed" data-testid={`settings-changed-${entry.aspect}`}>
+                  {$t('control.settings.changed')}
+                </span>
+              {/if}
+
+              {#if entry.origin === 'plan' && chosen[entry.aspect] !== ''}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onclick={() => inherit(entry.aspect)}
+                  data-testid={`settings-inherit-${entry.aspect}`}
+                >
+                  {$t('control.settings.drop_own')}
+                </Button>
+              {/if}
+            </div>
+          {/each}
+        </section>
+      {/each}
+    </form>
+  {:else}
+    <!-- The read that fills the dialogue failed: its Close still stands, so the operator can leave
+         it without reloading the page. -->
+    <p class="settings-modal__empty">…</p>
+  {/if}
+
+  <svelte:fragment slot="footer">
+    <div class="settings-modal__footer">
+      <FormStatus
+        message={saved ? $t('control.settings.saved') : ''}
+        tone="success"
+        id="settings-saved"
+      />
+      <div class="settings-modal__actions">
+        <Button variant="ghost" data-testid="settings-close-button" onclick={() => onClose()}>
+          {$t('control.settings.close')}
+        </Button>
+        {#if settings}
+          <Button
+            variant="primary"
+            disabled={busy || conflict !== null || changedList.length === 0}
+            disabledReason={saveReason}
+            loading={busy}
+            onclick={() => void save()}
+            data-testid="settings-save"
+          >
+            {$t('common.action.save')}
+          </Button>
+        {/if}
+      </div>
+    </div>
+  </svelte:fragment>
+</Dialog>
 
 <style>
-  .settings-modal {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background-color: var(--color-overlay);
-    z-index: 50;
-  }
-
-  .settings-modal__panel {
-    max-width: 48rem;
-    width: 100%;
-    margin: var(--space-3);
-    padding: var(--space-4);
-    border-radius: var(--radius-lg);
-    background-color: var(--color-bg-surface);
-    overflow-y: auto;
-    max-height: 90vh;
-  }
-
   .settings-modal__form {
     display: flex;
     flex-direction: column;
@@ -374,8 +359,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    border-top: 1px solid var(--color-border-subtle);
-    padding-top: var(--space-3);
+    inline-size: 100%;
   }
 
   .settings-modal__actions {
@@ -431,12 +415,6 @@
   @media (max-width: 480px) {
     .settings-modal__row {
       grid-template-columns: 1fr;
-    }
-
-    .settings-modal__panel {
-      margin: 0;
-      border-radius: 0;
-      min-height: 100%;
     }
   }
 </style>
