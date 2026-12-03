@@ -54,7 +54,9 @@ async function pickSource(kind: string): Promise<void> {
  * @param repository the `owner/repo` the project's explorer read answers
  * @returns an explorer representation naming the project's own remote
  */
-function explorerWith(repository: string): Awaited<ReturnType<typeof apiClient.getProjectExplorer>> {
+function explorerWith(
+  repository: string,
+): Awaited<ReturnType<typeof apiClient.getProjectExplorer>> {
   return {
     favourites: [],
     recent: [],
@@ -175,7 +177,9 @@ describe('StartView', () => {
         project_id: PROJECT,
         root: 'checkout',
         path: '',
-        entries: [{ name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true }],
+        entries: [
+          { name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true },
+        ],
         truncated: false,
       };
     }

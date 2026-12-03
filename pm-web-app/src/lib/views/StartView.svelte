@@ -1001,10 +1001,7 @@
           </span>
           {#if epic}
             <span>─</span>
-            <span
-              class="start-view__mark"
-              class:start-view__mark--active={stepNumber(step) === 4}
-            >
+            <span class="start-view__mark" class:start-view__mark--active={stepNumber(step) === 4}>
               ③
             </span>
           {/if}
@@ -1380,12 +1377,7 @@
               testid="documents-always"
             />
             <div class="start-view__actions">
-              <Button
-                type="submit"
-                variant="secondary"
-                data-testid="documents-add"
-                disabled={busy}
-              >
+              <Button type="submit" variant="secondary" data-testid="documents-add" disabled={busy}>
                 {$t('start.documents.add')}
               </Button>
             </div>
