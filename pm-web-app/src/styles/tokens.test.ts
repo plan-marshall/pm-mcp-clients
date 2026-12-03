@@ -970,6 +970,9 @@ describe('tokens.css: static scans over the source tree', () => {
   it('forbids outline: none/0 and !important declarations in components/ rules', () => {
     expect(REMOVED_OUTLINE.test('outline: none !important;')).toBe(true);
     expect(REMOVED_OUTLINE.test('outline: 0 !important;')).toBe(true);
+    expect(
+      collectStyleRules('@container (max-width: 30rem) { .foo:focus-visible { outline: none !important; } }'),
+    ).toHaveLength(1);
 
     const componentEntries = styleBlocksUnderSrc().filter((entry) =>
       entry.file.startsWith('lib/components/'),
