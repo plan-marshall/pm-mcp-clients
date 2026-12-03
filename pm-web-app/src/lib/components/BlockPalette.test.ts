@@ -75,4 +75,32 @@ describe('BlockPalette component', () => {
     expect(onSelect).toHaveBeenCalledWith(catalogue.blocks[1]);
     expect(screen.queryByTestId('block-detail')).not.toBeInTheDocument();
   });
+
+  it('names each Insert with its block, so two rows are told apart', () => {
+    render(BlockPalette, { props: { catalogue } });
+
+    expect(screen.getByTestId('block-insert-state')).toHaveAccessibleName('Insert state');
+    expect(screen.getByTestId('block-insert-git.commit_and_push')).toHaveAccessibleName(
+      'Insert git.commit_and_push',
+    );
+  });
+
+  it("names the selected block's Insert with the block too", () => {
+    render(BlockPalette, { props: { catalogue, selected: catalogue.blocks[1] } });
+
+    expect(screen.getByTestId('block-detail-insert')).toHaveAccessibleName(
+      'Insert git.commit_and_push',
+    );
+  });
+
+  it('marks the selected block as pressed and the others as not', () => {
+    render(BlockPalette, { props: { catalogue, selected: catalogue.blocks[1] } });
+
+    expect(screen.getByTestId('block-select-git.commit_and_push')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByTestId('block-select-state')).toHaveAttribute('aria-pressed', 'false');
+  });
 });
+

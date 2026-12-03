@@ -948,6 +948,31 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     return (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
   }
 
+  it('names each removal with its unit, and marks the open unit as the current one', async () => {
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      units[0],
+      { ...units[0], name: 'landing.pull-request' },
+    ]);
+
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+    expect(screen.getByTestId('unit-remove-phase-6-finalize')).toHaveAccessibleName(
+      'Remove phase-6-finalize\u2026',
+    );
+    expect(screen.getByTestId('unit-remove-landing.pull-request')).toHaveAccessibleName(
+      'Remove landing.pull-request\u2026',
+    );
+
+    expect(screen.getByTestId('unit-open-phase-6-finalize')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(screen.getByTestId('unit-open-landing.pull-request')).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
   it('keeps the author prompt while the name is typed and writes the remembered name', async () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
@@ -1624,6 +1649,16 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     resolveUnits(units);
     await waitFor(() => expect(screen.queryByTestId('place-dialog')).toBeNull());
     expect(screen.queryByTestId('designer-diff')).not.toBeInTheDocument();
+  });
+
+  it('names the radio group of the place dialog with its question', async () => {
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await openPlacement();
+
+    expect(
+      screen.getByRole('group', { name: 'Where should phase-6-finalize be in force?' }),
+    ).toBeInTheDocument();
   });
 
   it('opens the place dialog at the wide size the difference needs, and the dialog owns that width', async () => {
