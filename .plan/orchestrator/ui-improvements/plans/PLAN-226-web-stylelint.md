@@ -20,6 +20,8 @@ workstream: WS-03
 
 > **Operator decision 2026-12-03** (handle-open walk, design choice 5 of 5): PLAN-226 carries UA-091 (fallbacks, 59 places in 21 files) as part of its scan gaps; UA-090 (font weights) is accepted as left and is not carried here. Order: after PLAN-72.
 
+> **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
+
 ## Objective
 
 The operator's decision (`README.adoc:52`) says: "The token rules — no raw colour literal and no old token name in a view or a component — are enforced with stylelint in the Maven build." Today no stylelint exists (`package.json:32-56`). The token rules live as regex scans in `tokens.test.ts` (`:792-833`). UA-093 found what those scans miss:

@@ -23,6 +23,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-03 (PLAN-216 landed, #695):** `OverviewView.svelte`'s `role="tablist"` project list is gone (the project list is a list of `RowLink`s now): drop that half of the surface. Its `openGitSource` anchor `:1021-1023` is `:1255`. `WorkControlPanel` has a `hideBar` mode and an exported `runAct`; the Overview hosts it headless, and the Dialog conversion must keep that mode (`control.spec.js`, `workspace.spec.js` changed).
 
+> **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
+
 ## Objective
 
 Three modals and five confirmations are drawn by hand. The design already lists the modals as debt (`components.adoc:233`).

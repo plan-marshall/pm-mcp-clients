@@ -17,6 +17,8 @@ workstream: WS-03
 
 > **Operator decision 2026-12-03** (handle-open walk, the operator chose to fold): one small fold: `white-space: nowrap` on `child-task__id` (`pm-web-app/src/lib/components/NodeNarrative.svelte:170-171`; no nowrap today) and the `format:check` fix of PLAN-208's landing; add `NodeNarrative.svelte` and its test to the Expected Surface. Source: the PLAN-208 entry in `epic.md`.
 
+> **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
+
 ## Objective
 
 The plan's Intent tab and the intent panels still carry PLAN-179's residue and three older remainders:

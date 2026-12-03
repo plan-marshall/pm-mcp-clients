@@ -17,6 +17,8 @@ workstream: WS-07
 
 > **Operator decision 2026-12-03** (handle-open walk, the operator chose to fold): the chat-dialogue residue of PLAN-225 (D3, D4, D5 parts: notices not flushed after a reserved line, the latent minors) and the PLAN-138 L3 items are FOLDED IN (PLAN-225's own routing is D0). With D0 and the residue this plan passes the six-deliverable guard: the outline splits it into two staged parts, D3 (the start chat) as the ready first part (Q5). Item L3-2 of the idle-notice entry is answered by a fact: the design says notices print at the next prompt without cursor control (`28-chat.adoc:78`); add one design sentence about leaving the chat, no code. Sources: the PLAN-225 and PLAN-138 entries in `epic.md`.
 
+> **Landing note 2026-12-03 (PLAN-213 landed, #699 `1be53b58`; `landings/PLAN-213.md`):** an absent `blocks` reads as unknown in both clients (`NeedsOperatorItem`/`DecisionEnvelope.blocksOf`, `blockWordText`, `AnswerCommand`, `NeedsCommand`); PLAN-213 is no longer running, so its overlap and "run after 213" lines are closed (`client.ts`, `DecisionView.test.ts`, `DecisionRecordsTest`, `NeedsAndFindContractTest`, `AnswerCommand`, `QuestionsCommand`, `ConsoleNotice` are on `main`): re-read the anchors at emit. Its deliverable 5 (the mock's `ChatRegistry.blocksOf`) was NOT taken and `ChatRegistry.java` is untouched.
+
 ## Objective
 
 The dialogue of PLAN-138 and PLAN-139 holds for every place a chat opens; the terminal has the plan's, the epic's and ended work's. This plan adds

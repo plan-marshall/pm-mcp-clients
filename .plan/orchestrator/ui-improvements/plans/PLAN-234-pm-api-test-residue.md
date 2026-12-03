@@ -5,6 +5,8 @@ workstream: WS-01
 
 > Staged plan spec, runbook lane. Grounded at origin/main `1480bb142fd4144654d2f722de70cc5dd1c59111` (short `1480bb14`).
 
+> **Landing note 2026-12-03 (PLAN-213 landed, #699 `1be53b58`; `landings/PLAN-213.md`):** an absent `blocks` reads as unknown in both clients (`NeedsOperatorItem`/`DecisionEnvelope.blocksOf`, `blockWordText`, `AnswerCommand`, `NeedsCommand`); PLAN-213 is no longer running, so its overlap and "run after 213" lines are closed (`client.ts`, `DecisionView.test.ts`, `DecisionRecordsTest`, `NeedsAndFindContractTest`, `AnswerCommand`, `QuestionsCommand`, `ConsoleNotice` are on `main`): re-read the anchors at emit. Its deliverable 5 (the mock's `ChatRegistry.blocksOf`) was NOT taken and `ChatRegistry.java` is untouched.
+
 ## Objective
 
 Close the test-suite hygiene items the landings left open: the two log-asserting classes run concurrently with no `@ResourceLock`, nothing fails a test on a Hamcrest import or on a test that reads a documentation file (ADR 002), the shipped-profile test does not check the JSON-pointer escape rule, and one `Generators.nonEmptyStrings()` flake source remains. Last, raise `pm-api` branch coverage to the 0.80 the project requires.

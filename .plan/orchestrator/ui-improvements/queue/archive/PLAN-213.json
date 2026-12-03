@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-213",
+  "slug": "blocks-absent-one-rule",
+  "workstream": "WS-01",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-213-blocks-absent-one-rule",
+  "pr": "699",
+  "landing": "landings/PLAN-213.md",
+  "seq": 213
+}
