@@ -246,6 +246,14 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |not run
 |nicht ausgeführt
 
+|`designer.validate.result.passed`
+|passed
+|bestanden
+
+|`designer.validate.result.failed`
+|failed
+|fehlgeschlagen
+
 |`designer.validate.valid`
 |Valid: the runtime would load it.
 |Gültig: Die Runtime würde sie laden.
