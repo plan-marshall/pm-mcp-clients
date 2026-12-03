@@ -1208,6 +1208,7 @@
                 type="button"
                 class="designer__unit-open"
                 onclick={() => guardDraft(() => openUnit(unit))}
+                aria-current={unit.name === unitName ? 'true' : undefined}
                 data-testid={`unit-open-${unit.name}`}
               >
                 {unit.name}
@@ -1223,6 +1224,7 @@
                 <Button
                   variant="ghost"
                   on:click={() => askToRemove(unit)}
+                  aria-label={$t('designer.remove.named', { unit: unit.name })}
                   data-testid={`unit-remove-${unit.name}`}
                 >
                   {$t('designer.remove.action')}
@@ -1514,6 +1516,7 @@
 >
   {#if placeStage === 'target'}
     <fieldset class="designer__targets">
+      <legend class="sr-only">{$t('designer.place.question', { unit: unitName })}</legend>
       <label class="designer__target">
         <input
           type="radio"
