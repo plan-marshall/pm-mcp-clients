@@ -54,7 +54,7 @@
       // with a busy retry beside it (PLAN-179 L3-1).
       errorCode = null;
       resourceErrorCode = null;
-      runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
+      runtimeStore.update((s) => ({ ...s, currentEpicResource: null, currentEpicTitle: null }));
       review = null;
       reviewOpen = false;
       reviewNotice = '';
@@ -307,7 +307,7 @@
   });
 
   onDestroy(() => {
-    runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: null, currentEpicTitle: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
       unsubscribeEvents = null;
@@ -333,6 +333,13 @@
     if (process.status === 'fulfilled') {
       epic = process.value;
       errorCode = null;
+      // The epic's own title, beside the resource its own read writes: a failed resource read then
+      // still leaves the crumb with the title it shows as the page's head.
+      const title = process.value.title;
+      runtimeStore.update((s) => ({
+        ...s,
+        currentEpicTitle: title ? { epicId: currentId, title } : null,
+      }));
     }
     if (epicResource.status === 'fulfilled') {
       resource = epicResource.value;

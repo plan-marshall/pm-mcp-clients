@@ -70,6 +70,15 @@ export interface RevokedInfo {
   details?: string;
 }
 
+/**
+ * The title of the epic on screen, keyed by its id: a title that belonged to an earlier epic never
+ * names the one now on screen (the resource's `display_name` is the project's, never a title).
+ */
+export interface EpicTitle {
+  epicId: string;
+  title: string;
+}
+
 export interface RuntimeState {
   isInitialized: boolean;
   isPaired: boolean;
@@ -165,6 +174,8 @@ export interface RuntimeState {
   currentProcessTree?: ProcessTree | null;
   /** The resource of the currently loaded epic, for the navigation chain and Up. */
   currentEpicResource?: EpicResource | null;
+  /** The title of the currently loaded epic, beside its resource, keyed by the epic's id. */
+  currentEpicTitle?: EpicTitle | null;
   /**
    * The node of the plan's phase tree and the file of its changes, as the address names them. The
    * node is the path of ids from the plan down, joined by `/`, exactly as `node=` carries it.
@@ -253,6 +264,7 @@ const initialState: RuntimeState = {
   lens: null,
   currentProcessTree: null,
   currentEpicResource: null,
+  currentEpicTitle: null,
 };
 
 export const runtimeStore = writable<RuntimeState>(initialState);
@@ -1521,14 +1533,13 @@ function shownObjectOf(state: RuntimeState, address: Address | null): ShownObjec
             name: state.currentProcessTree?.title || address.planId,
           }
         : null;
-    case 'epic':
-      return address.epicId
-        ? {
-            kind: 'epic',
-            id: address.epicId,
-            name: state.currentEpicResource?.display_name || address.epicId,
-          }
-        : null;
+    case 'epic': {
+      if (!address.epicId) return null;
+      // The epic's own title, keyed to its id; never the resource's `display_name` (the project's).
+      const title =
+        state.currentEpicTitle?.epicId === address.epicId ? state.currentEpicTitle.title : null;
+      return { kind: 'epic', id: address.epicId, name: title || address.epicId };
+    }
     case 'report':
       return address.reportId
         ? { kind: 'report', id: address.reportId, name: address.reportId }
