@@ -65,7 +65,7 @@ export async function openProject(page, projectId) {
   await expect(page.locator('.overview')).toBeVisible();
   await page
     .locator('.project-list')
-    .getByRole('tab', { name: new RegExp(projectId, 'i') })
+    .getByRole('link', { name: new RegExp(projectId, 'i') })
     .click();
   await expect(page.locator('.project-title')).toContainText(projectId);
 }
