@@ -13,6 +13,8 @@ workstream: WS-03
 > - Open: D1 `DecisionView.svelte:1336-1352` (an Enter on a radio is dropped; masks `DecisionView.test.ts:652-662`, `decisions.spec.js:139-141`), D2 `:1181-1220`, D3 `:857,918,957,971`, `:404-415`, `:573`, D5 `:423`, `client.ts:1195-1196`. The "recommendation without a quorum" hypothesis is still unverifiable (`DecisionOption.quorum_support` is optional): settle at outline.
 > - Open for the operator: preselection reaches every reversible decision whose recommended option lacks `quorum_support` (a literal reading of the design table `decisions.adoc:80-95`): accept, or restrict to the bands `unanimous` and `clear_majority`?
 
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): the preselection reads the design table literally (`shared/decisions.adoc:84-86`): the preselected answer is shown without a quorum.
+
 ## Objective
 
 - **Enter does nothing from the chosen option (L3-1):**

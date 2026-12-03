@@ -19,6 +19,8 @@ workstream: WS-02
 > - The e2e blast radius is understated: about 12 specs select the rail or bar by role `button` (`control`, `designer`, `devices`, `epic-view`, `mobile`, `navigation`, `onboarding`, `overview`, `plan-changes`, `plan-view`, `reports`), so D2 touches about 24 files: replace the 4-file hypothesis by the population derived by search at the start. `overview.spec.js` and `mobile.spec.js` are also in the running PLAN-216's surface: accept a merge of main.
 > - Refresh: `NavRail.svelte:284-287,160-168,144,150`, `BottomBar.svelte:136-144,160-167,439-441,126,180,148`; no `CountBadge` in the shell.
 
+> **Operator decision 2026-12-03** (handle-open walk, the operator chose to fold): the stream residue is FOLDED IN as one more deliverable before the browser check (D4 stays last; PLAN-209 then holds 5 deliverables): the recovery timer passes `keepLive` when a stream is connected or its comment `stores/runtime.ts:427-434` is corrected (`:306-309`), the null guard on the `stream.closed` payload (`api/client.ts:5315-5316`), one exported event-name set checked against `EventName` for the literals of `stores/runtime.ts` and `DecisionView`, `PlanView`, `ReportsView`. It starts only after PLAN-204 has merged (`runtime.ts`). Sources: the Open Defects entries on PLAN-203 (recovery timer, null `stream.closed`, dispatch literals) in `epic.md`.
+
 ## Objective
 
 The frame's rail and bottom bar name, count and link their destinations in ways the design does not allow. The shell's Up comes and goes:
