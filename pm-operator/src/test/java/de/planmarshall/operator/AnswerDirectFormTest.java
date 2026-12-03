@@ -331,6 +331,28 @@ class AnswerDirectFormTest {
         assertFalse(out.toString().contains("blocks the plan"), out.toString());
     }
 
+    @Test
+    @DisplayName("an absent blocks prints the unknown word in both languages, never a plan claim")
+    void printsUnknownForAbsentBlocks() throws Exception {
+        serve("Q-31", decisionWithoutBlocks());
+
+        run("en", "", "answer", "Q-31");
+
+        assertTrue(out.toString().contains("unknown"), out.toString());
+        assertFalse(out.toString().contains("blocks the plan"), out.toString());
+
+        fixture.close();
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        out = new StringWriter();
+        serve("Q-31", decisionWithoutBlocks());
+
+        run("de", "", "answer", "Q-31");
+
+        assertTrue(out.toString().contains("unbekannt"), out.toString());
+        assertFalse(out.toString().contains("blockiert den Plan"), out.toString());
+    }
+
     private void serve(String id, String envelope) throws IOException {
         fixture.start((request, response) -> {
             var target = request.target();
@@ -437,6 +459,14 @@ class AnswerDirectFormTest {
                              "blocks": "%s", "reversibility": "reversible", "plan": "fix-relay",
                              "parts": []}
                             """.formatted(blocks);
+    }
+
+    private static String decisionWithoutBlocks() {
+        return """
+                            {"id": "Q-31", "title": "Strategy", "subject": "plan fix-relay", "scope": "plan",
+                             "reversibility": "reversible", "plan": "fix-relay",
+                             "parts": []}
+                            """;
     }
 
     private static String decisionWithOption(String id, String key) {

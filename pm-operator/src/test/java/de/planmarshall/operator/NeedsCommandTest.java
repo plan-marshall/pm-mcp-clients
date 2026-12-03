@@ -243,6 +243,32 @@ class NeedsCommandTest {
     }
 
     @Test
+    @DisplayName("shows a page that holds one item without blocks, that row with the unknown word, never a refused page")
+    void needsShowsAnItemWithoutBlocks() throws Exception {
+        var context = new OperatorContext(
+                            Map.of(),
+                            tempDir,
+                            true,
+                            ClientEnvironment.capture(Map.of()),
+                            () -> new DumbTerminal(new ByteArrayInputStream(new byte[0]), new ByteArrayOutputStream()),
+                            null
+        );
+        var decisionId = "Q-" + Generators.integers(1, 99).next();
+        var json = ("{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,\"total\":1,"
+                            + "\"items\":[{\"kind\":\"decision\",\"link\":\"/api/v1/decisions/" + decisionId + "\"}]}")
+                            .getBytes(StandardCharsets.UTF_8);
+        NeedsCommand.RuntimeSender sender = req -> new HttpResponse(200, "application/json", json);
+        var out = new StringWriter();
+
+        assertEquals(0, new NeedsCommand(context).executeNeeds(sender, new PrintWriter(out), "en"));
+
+        var text = out.toString();
+        assertAll(
+                            () -> assertTrue(text.contains(MessageCatalogue.format("en", "common.unknown", Map.of())), text),
+                            () -> assertFalse(text.contains("blocks the plan"), text));
+    }
+
+    @Test
     @DisplayName("a page past the last one names the page and what waits, never that nothing waits")
     void needsPageBeyondTheEnd() throws Exception {
         var context = new OperatorContext(
