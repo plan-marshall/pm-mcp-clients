@@ -548,4 +548,58 @@ describe('ActMenu component', () => {
     expect(itemRules).toContain('inline-size: 100%');
     expect(style).toContain('min-block-size: 44px');
   });
+
+  it('keeps the focus ring off the dimmed element so ring and reason hold contrast in both themes', async () => {
+    const { ruleOf, stylesheetOf, parseThemes, tokenOf } = await import('../test/stylesheet');
+    const { contrastRatio } = await import('../../test/colourMetrics');
+
+    const stylesheet = stylesheetOf(path.resolve(__dirname, './ActMenu.svelte'));
+    const disabledRule = ruleOf(stylesheet, '.act-menu__item--disabled');
+
+    // The focus ring lives on .act-menu__item:focus-visible (the <button>); putting `opacity`
+    // directly on .act-menu__item--disabled dims the focus ring and the disabled reason with it.
+    expect(disabledRule).not.toMatch(/\bopacity\s*:/);
+
+    const opacityMatch = /\bopacity\s*:\s*([\d.]+)/.exec(disabledRule);
+    const ringElementOpacity = opacityMatch ? Number(opacityMatch[1]) : 1;
+
+    const blend = (fgHex: string, bgHex: string, alpha: number): string => {
+      const parseChannel = (hex: string, offset: number) =>
+        Number.parseInt(hex.slice(offset, offset + 2), 16);
+      const ch = (fg: number, bg: number) =>
+        Math.round(fg * alpha + bg * (1 - alpha))
+          .toString(16)
+          .padStart(2, '0');
+      const r = ch(parseChannel(fgHex, 1), parseChannel(bgHex, 1));
+      const g = ch(parseChannel(fgHex, 3), parseChannel(bgHex, 3));
+      const b = ch(parseChannel(fgHex, 5), parseChannel(bgHex, 5));
+      return `#${r}${g}${b}`;
+    };
+
+    const themes = parseThemes(path.resolve(__dirname, '../../styles/tokens.css'));
+    for (const mode of ['light', 'dark'] as const) {
+      const tokens = themes[mode];
+      const brand = tokenOf(tokens, '--color-brand');
+      const bgSubtle = tokenOf(tokens, '--color-bg-subtle');
+      const bgRaised = tokenOf(tokens, '--color-bg-raised');
+      const textMuted = tokenOf(tokens, '--color-text-muted');
+
+      const effectiveRingOnSubtle = blend(brand, bgSubtle, ringElementOpacity);
+      const effectiveRingOnRaised = blend(brand, bgRaised, ringElementOpacity);
+      const effectiveReasonOnSubtle = blend(textMuted, bgSubtle, ringElementOpacity);
+
+      expect(
+        contrastRatio(effectiveRingOnSubtle, bgSubtle),
+        `${mode} theme focus ring on subtle surface`,
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(effectiveRingOnRaised, bgRaised),
+        `${mode} theme focus ring on raised menu surface`,
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(effectiveReasonOnSubtle, bgSubtle),
+        `${mode} theme disabled reason text contrast`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
