@@ -129,11 +129,13 @@
     aria-label={label}
     style:inline-size={`${width}px`}
   >
-    <IconButton
-      icon="act.back"
-      label={$t('web.nav.strip.return', { name: objectTitle })}
-      on:click={() => onReturn()}
-    />
+    <span class="gap-strip__return">
+      <IconButton
+        icon="act.back"
+        label={$t('web.nav.strip.return', { name: objectTitle })}
+        on:click={() => onReturn()}
+      />
+    </span>
   </div>
 {:else}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

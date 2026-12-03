@@ -105,12 +105,17 @@ test.describe("the plan's chat in the side column", () => {
     await expect(page.locator(CHAT)).toContainText('Sent from the phone.');
   });
 
-  test('docks beside the plan at 1440 and takes the space at 1024 and 390', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test('docks beside the plan on a very wide screen and takes the space below', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
     await openPlanChat(page);
     await expect(page.locator(SIDE)).not.toHaveClass(/side-column--taken/);
 
-    // The rail is expanded: at 1024 its room leaves too little for the object and the chat.
+    // The rail and the work list column take their room: the object page's container is too narrow.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
+
     await page.setViewportSize({ width: 1024, height: 800 });
     await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
 
@@ -120,7 +125,7 @@ test.describe("the plan's chat in the side column", () => {
   });
 
   test('docks in German, in the dark, with the rail collapsed', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.setViewportSize({ width: 1920, height: 1000 });
     await page.getByTestId('theme-dark').check();
     await page.getByRole('button', { name: /Toggle language/ }).click();
     await page.getByRole('button', { name: 'Navigation einklappen' }).click();
