@@ -1116,7 +1116,11 @@ describe('tokens.css: static scans over the source tree', () => {
         i++;
       }
       const body = cleaned.slice(open + 1, i - 1);
-      if (selector.startsWith('@media') || selector.startsWith('@supports')) {
+      if (
+        selector.startsWith('@media') ||
+        selector.startsWith('@supports') ||
+        selector.startsWith('@container')
+      ) {
         rules.push(...collectStyleRules(body));
       } else if (!selector.startsWith('@')) {
         rules.push({ selector, body });
