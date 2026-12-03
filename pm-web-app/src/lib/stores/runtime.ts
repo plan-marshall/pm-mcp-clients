@@ -2575,8 +2575,10 @@ export function openProjectInExplorer(projectId: string): void {
   pushRoute('project', { projectId });
 }
 
-export function openEpicDecomposition(epicId: string, projectId: string): void {
-  runtimeStore.update((s) => ({ ...s, selectedProjectId: projectId }));
+export function openEpicDecomposition(epicId: string, projectId?: string): void {
+  if (projectId) {
+    runtimeStore.update((s) => ({ ...s, selectedProjectId: projectId }));
+  }
   pushRoute('decomposition', { epicId });
 }
 

@@ -19,7 +19,12 @@
   import { runtimeStore, navigateTo } from '../stores/runtime';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
-  let projectId = $derived($runtimeStore.selectedProjectId || 'pm-mcp-clients');
+  /**
+   * The epic's project, resolved from the epic itself — never the selection (a remembered place or
+   * the lens may name another project) and never a literal.
+   */
+  let projectId = $state('');
+  let projectResolvedFor = '';
 
   let cut = $state<EpicDecomposition | null>(null);
   let isLoading = $state(true);
@@ -70,6 +75,14 @@
     if (initial) isLoading = true;
     loadError = null;
     try {
+      // The epic's own resource names its project; read once per epic. While it is unresolved the
+      // view stays in its loading state, and a failed read shows the error pattern without ever
+      // sending a decomposition request under a guessed project.
+      if (projectResolvedFor !== epicId) {
+        const resource = await apiClient.getEpicResource(epicId);
+        projectId = resource.project_id;
+        projectResolvedFor = epicId;
+      }
       cut = await apiClient.getDecomposition(projectId, epicId);
     } catch (err: unknown) {
       loadError = errorCodeOf(err);
