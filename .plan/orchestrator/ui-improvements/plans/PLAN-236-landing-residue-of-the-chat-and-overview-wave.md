@@ -1,0 +1,122 @@
+# PLAN-236: The Landing Residue of the Chat and Overview Wave
+
+epic: ui-improvements
+workstream: WS-03
+
+> Staged plan spec, runbook lane. Grounded at origin/main `444559115eb2e84c72fc35022a73ac1f26ea844f` (short `44455911`), after the landings of PLAN-192 (#700), PLAN-213 (#699), PLAN-216 (#695) and PLAN-212 (#696). One plan for the small follow-ups those four landings left (the operator: "can you combine the small plans into one?"); their records are `landings/PLAN-192.md`, `PLAN-213.md`, `PLAN-216.md` and `PLAN-212.md`, each finding named by its number.
+
+## Objective
+
+Close the defects and gaps the four landings of the chat and overview wave named and nobody owns: the phone shell goes inert on routes that host no chat; an ended plan docks the live chat; the overview's row menu has lost the epic's `next`, `auto` and `common_files` acts and shows every act as available; two readers still break the rule "an absent `blocks` is unknown, never a default"; and the mock's epic cancel and `next` leave three small gaps. Every deliverable is small and independent; none changes a contract.
+
+## Deliverables
+
+1. The phone shell goes inert only when a chat is hosted (`landings/PLAN-192.md` L3-1).
+   - Today: `pm-web-app/src/lib/shell/AppShell.svelte:54` `const inert = phone && ($runtimeStore.chatOpen ?? false)` reads the address's global `?chat=open`. Routes that write `chat=open` without hosting a side chat (`/decisions/…` and `/entries/…` at `PlanView.svelte` `revisionChatHref`, the task route under `ObjectPage inColumn`) leave the rail, top bar and bottom bar inert on a phone with nothing to dismiss; only the browser's back works.
+   - Key the inert on the host: the `ObjectPage` whose `SideColumn` is actually taken on the phone says so (a store flag, a context or a prop, decided at outline); `AppShell` reads that, not the address. Test on a route with `chat=open` and no hosted chat.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: implementer
+2. An ended plan and an epic in a list column host no live chat (`landings/PLAN-192.md` L3-2, L3-3, L3-4).
+   - `PlanView.svelte:2161` passes `sideOpen={chatOpen}` regardless of `ended`; `CompletionReportView.svelte:359` opens `plan … chat: true` ("chat_ended") and now docks the live `Chat` store beside the ended follow-up, which used to be a no-op. Decide at outline (default: an ended plan never docks the live chat; the ended act keeps `openChat()` and the `ChatPanel` ended branch).
+   - `EpicView.svelte:78-135` connects a store whenever `chatOpen`, also with `listColumn` (`:188`), where `ObjectPage` draws no side column and `onChat` is null (`:898`): a hidden store connects. Connect only when the side column is drawn.
+   - Add the missing view test that the live `ChatPanel` is absent beside the side `Chat` on the plan page.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: implementer
+3. The overview's row menu offers the epic's acts and the availability the server states (`landings/PLAN-216.md` L3-1, L3-2, L3-3, L3-4).
+   - `OverviewView.svelte:525-527` filters `next`, `auto` and `common_files` out of an epic's row menu as "parameterised"; the old overview panel offered them (`next` was its primary act). Offer them with the neutral labels the catalogue has (`control.epic.next_any`, `auto_on`/`auto_off`, `overlap_change`; check the keys in `pm-api/src/main/resources/messages/control.en.properties` and `.de`) instead of dropping them; if an act cannot run from a row, say so by a disabled entry with its reason, never by omission.
+   - Pass the server's offered list to `actsFor` so an unavailable act shows disabled with its `disabledReason`; today a refused act shows as `control-failure` text in the headless `WorkControlPanel`, detached from the row.
+   - Restore the dropped focus-return assertions for the pause and chat dialogs launched from a row menu (`pm-web-e2e/tests/control.spec.js`), and fix the focus target if the opener is gone.
+   - Under `hideBar` the headless `WorkControlPanel` renders `<section aria-label="control.actions.title …{subjectId}">` once an act ran (an empty landmark named "Actions" with a raw id): do not render it; retire the dead `control.actions.open` and `control.actions.open.title` keys in both packs.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-dev-frontend:css
+   - Persona: implementer
+4. The two readers that still break "an absent `blocks` is unknown" (`landings/PLAN-213.md` L3-1; orchestrator default, the operator may overrule: make the readers follow the rule, do not carve the rule).
+   - `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java:581-587` `summaryOf` shows the summary or title for an absent `blocks` (only a present value goes through `DecisionBlockWords.text`): an absent value shows the unknown word, like `AnswerCommand` and `NeedsCommand`.
+   - `pm-web-app/src/lib/views/DecisionView.svelte:257-259` `isBlocking` counts an absent (`undefined`) `blocks` as blocking and sorts it first: an absent value is unknown and sorts with the unknown, not as a blocker.
+   - Update the design line `doc/design/shared/needs-and-find.adoc:62` only if its wording needs the sort rule.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: implementer
+5. The mock's three minor gaps (`landings/PLAN-212.md`).
+   - `next` on an epic whose resource exists but lists no row answers 200 `not_started`; the spec Objective of PLAN-212 says refuse or name why: refuse it with the reason the null-resource case gives (`MockRuntimeEngine.java:6100-6104`, `:6522-6525`), in `MockRuntimeEngineTest`.
+   - An epic cancel relabels a plan that ended by a non-cancel `scope.ended` event as `cancelled` (`cancelEpicPlans` `:6457-6481`); give that row the plan's recorded outcome (shipped, failed) instead; `recordEndedWork` keeps the outcome in `startRegistry`; in `ControlScenarioTest`.
+   - `scopeOf` (`:2804-2820`) has no test for the `epic`, `entry` and unknown `subject_kind` branches: add them in `MockRuntimeEngineTest`.
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: module-tester
+
+### Done-when
+
+- Deliverable 1: on a phone viewport at `/decisions/<id>?chat=open` (no hosted chat) the shell regions are not inert; on a plan page whose side chat takes the screen they are (test-first: the case fails at `44455911`).
+- Deliverable 2: `?chat=open` on an ended plan docks no live `Chat`; an epic in a list column connects no store; the plan page shows the side `Chat` and no `ChatPanel` together (test-first for the first two, mutation-after for the third).
+- Deliverable 3: an epic row's menu lists `next`, `auto` and `common_files` with resolved labels (no `{` and no message template in any label, both languages); a disabled act shows its reason; the focus-return assertions exist and pass; the headless panel renders no "Actions" landmark (test-first; one mutation per item, reverted).
+- Deliverable 4: an absent `blocks` on a console notice shows `unknown` / `unbekannt`; `DecisionView` sorts an absent `blocks` with the unknown, after a blocker (test-first, one case per reader).
+- Deliverable 5: `next` on an epic with a resource and zero rows is refused with the reason; an epic cancel keeps a `scope.ended` plan's outcome as its row status; `scopeOf` has a test per `subject_kind` branch (test-first for the first two, mutation-after for `scopeOf`).
+- Holds at `44455911` (and after): `./mvnw verify -pl pm-web-app -am`, `-pl pm-operator -am` and `-pl pm-mock-runtime -am` green; the Playwright `control.spec.js` and `chat.spec.js` green under `-Pe2e` run by the lane locally on the plan's port block.
+- Open Sonar findings at the PR head: listed (issues plus hotspots to review, `unknown` for a failed read, never `0`).
+
+## Standing Constraints
+
+- Web skills: `svelte-core-bestpractices` and `modern-web-guidance` bind every web deliverable (1 to 4).
+- Web rules (CLAUDE.md): ES modules, flat ESLint config, no `innerHTML`/`{@html}` with model-written text, no arbitrary timer wait in a test (`waitFor`, awaited events, fake timers). Java rules: no Mockito or Hamcrest, no generic `Exception`, Generators for input data (the test classes this plan touches may still carry hand-written ids; new cases use Generators).
+- Never add a dependency or plugin without the operator's word; pre-1.0, no shims.
+- No `max-width: 768px` is added (PLAN-211's guard bans it); `ChatPanel`'s own site is PLAN-211's.
+- Catalogue texts only through the `*.properties` packs, both languages together; a removed key is removed everywhere.
+- Ports: block `20000 + 10 x NN` (mock web) and `+ 1` (app) of the plan number, per `AGENTS.md` § Ports; NN is 236. Run the e2e specs only on that block.
+- Sonar: fix in a pushed commit or dismiss only on the operator's selection (`sonar_rest transition`); the lane never dismisses alone.
+- Deliverables 1 to 5 are independent: commit and verify each on its own, in any order; D3 last if the running plans' files are still moving (see Dependencies).
+
+## Claim Labels
+
+- OBSERVED: `AppShell.svelte:54` reads `$runtimeStore.chatOpen` for the phone inert — read at `44455911`
+- OBSERVED: `PlanView.svelte:2161` `<ObjectPage side={planChatSide} sideOpen={chatOpen} onHideSide={hidePlanChat}>`, `:454-480` `revisionChatHref` writes `/decisions/…?chat=open` and `/entries/…?chat=open`
+- OBSERVED: `EpicView.svelte:78` `chatOpen`, `:188` `listColumn`, `:898-899` `onChat={listColumn ? null : openEpicChat}`
+- OBSERVED: `CompletionReportView.svelte:358-359` opens `plan … chat: true` for `control.plan.chat_ended.title`
+- OBSERVED: `OverviewView.svelte:525-527` the `parameterised` set `next`, `auto`, `common_files`
+- OBSERVED: `ConsoleNotice.java:581-587` `summaryOf` and `DecisionView.svelte:257-259` `isBlocking`
+- OBSERVED: `MockRuntimeEngine.java` `cancelEpicPlans` `:6457-6481`, `scopeOf` `:2804`, the `next` refusal `:6100-6104`, `:6522-6525`
+- HYPOTHESIS: a store flag set by the `ObjectPage` that draws the `SideColumn` on a phone is enough for `AppShell` (a context or a prop are the alternatives) — decide at outline; verify with a route that writes `chat=open` and hosts none
+- HYPOTHESIS: the epic acts' neutral labels exist in both packs at `control.en.properties` and `control.de.properties` under the names given — confirm by search; a missing key is added in both languages
+- HYPOTHESIS: the mock keeps a plan's ended outcome (shipped or failed) in `startRegistry` and can read it at cancel time — confirm at `recordEndedWork`
+- HYPOTHESIS: `DecisionBlockWords.text(locale, null)` or the `AnswerCommand` path already yields the unknown word and `summaryOf` can reuse it — confirm at `DecisionBlockWords`
+- Verify-first clause: before each deliverable, re-read its anchors at the branch base (`44455911` moved by the running PLAN-204, 207, 211, 218 and by every merge since) and list the sites each change touches.
+
+## Expected Surface
+
+- OBSERVED: `pm-web-app/src/lib/shell/AppShell.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/AppShell.test.ts`
+- OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.svelte`
+- OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/CompletionReportView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.test.ts`
+- OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.test.ts`
+- OBSERVED: `pm-web-e2e/tests/control.spec.js`
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.test.ts`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ConsoleNoticeTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/ControlScenarioTest.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/MockRuntimeEngineTest.java`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/control.en.properties` and `control.de.properties` — the epic acts' labels and the dead `control.actions.open*` keys
+- HYPOTHESIS: `doc/design/shared/needs-and-find.adoc` — only if the sort rule needs a word
+
+## Dependencies and Sequencing
+
+- Depends on: none; PLAN-192, 213, 216 and 212 have merged.
+- Overlaps with the running plans (the plan is staged, so it emits when these have merged, or the operator accepts the overlap): PLAN-204 (`EpicView.svelte`, `EpicView.test.ts`: deliverable 2), PLAN-207 (`WorkControlPanel.svelte`, its test, `control.spec.js`: deliverable 3 and the dialog conversion), PLAN-211 (`OverviewView.svelte`, `PlanChanges`, components: deliverable 3), PLAN-218 (none expected). Re-read the cross-check at emit.
+- Overlaps with the staged plans: PLAN-209 (`EpicView.svelte`, `PlanView.svelte`), PLAN-221 (`PlanView.svelte`, `PlanIntentPanel`), PLAN-137 and PLAN-193 (parked; `WorkControlPanel`, `control.spec.js`, `workspace.spec.js`). Never beside PLAN-137 or 193.
+- Adjacent to: PLAN-234 (the pm-api test residue; no shared file expected).
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements/plans/PLAN-236-landing-residue-of-the-chat-and-overview-wave.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than its own `inbox/{sender}-{seq}` message, and reports its outcome through its PR and its inbox message.
