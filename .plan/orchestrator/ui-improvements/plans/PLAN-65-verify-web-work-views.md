@@ -6,6 +6,12 @@ workstream: WS-03
 > Staged VERIFICATION plan — it runs checks and records results; it fixes nothing.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE, stays `parked`; unpark after the running PLAN-192, 204, 213 and 216 have merged (and ideally after 207 and 209, which change the rail and bar). The PLAN-62 gate is gone (shipped #610); PLAN-85 is needed only for the browser tab.
+> - Check texts that are stale against the reworked views: UX-V-09 ("columns align at 1440 px") contradicts the running PLAN-216, which DROPS the column alignment: reword or it fails by design; UX-V-11 ("project overflow", "epic waits since"), UC-V-08 ("epic waits since") and UX-V-01 against `shared/project-explorer.adoc`, `epic-view.adoc`, `navigation.adoc`. UC-V-06: six phases against seven (expect a `fail`). UC-V-08's read-only chat clause: `Chat` is mounted in no view today (PLAN-192 mounts it on the plan and epic pages; ended work waits for PLAN-193): `not verified`. UX-V-12 browser tab: `not verified` until PLAN-85.
+> - Keep as one plan (docs only, 18 verdicts reviewable in one document). Hand-off to the runbook lane; validators in place of `doc-review`; the `-Pe2e` clauses read `npm run test:theme`.
+
 ## Objective
 
 Run the checks of the inbox, running work, start, epic, projects, reports, designer and settings. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20650`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
