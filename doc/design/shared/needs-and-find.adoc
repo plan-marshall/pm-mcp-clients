@@ -59,6 +59,7 @@ The contract carries what an item blocks as one value of the runtime's closed li
 
 * `blocks` is `nothing`: `blocks nothing` (`decision.blocks.none`), for the machine's own items and for a setup that holds nothing yet.
 * Any other value: the decision's words for it in the operator's language (`decision.blocks.plan`, `decision.blocks.epic`, `decision.blocks.setup`, `decision.blocks.entry`, `decision.blocks.task`, link:decisions-texts.adoc[Decisions, Texts]), so a value has one word wherever it stands, and the row's act opens that work.
+* `blocks` is absent or blank: the unknown word (`common.unknown`) in both clients, for a decision and for an item; never a default and never a refused list.
 
 [#find]
 == Going to Work by Name
