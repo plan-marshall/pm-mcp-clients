@@ -47,7 +47,8 @@ describe('the navigation chain (PLAN-144 D2)', () => {
   const mockEpicResource: EpicResource = {
     epic_id: 'relay-hardening',
     project_id: 'pm-mcp-clients',
-    display_name: 'Relay Hardening',
+    // By contract `display_name` is the project's display name, not the epic's title.
+    display_name: 'pm-mcp-clients',
     state: 'running',
     auto_start: false,
     overlap_max_files: 5,
@@ -187,9 +188,10 @@ describe('the navigation chain (PLAN-144 D2)', () => {
     });
   });
 
-  it('builds the chain for an epic: lens › project › epic', () => {
+  it('builds the chain for an epic: lens › project › epic, titled by the epic, not by display_name', () => {
     const facts: ChainFacts = {
       epic: mockEpicResource,
+      epicTitle: 'Relay Hardening',
     };
 
     const chain = buildChain('epic', facts);
@@ -204,6 +206,11 @@ describe('the navigation chain (PLAN-144 D2)', () => {
     expect(chain[2].kind).toBe('epic');
     expect(chain[2].title).toBe('Relay Hardening');
     expect(chain[2].address).toBeUndefined();
+    expect(chain.map((seg) => seg.title)).toEqual([
+      'Running work',
+      'pm-mcp-clients',
+      'Relay Hardening',
+    ]);
 
     // Up from epic leads to project in running work
     const up = upOf(chain, 'epic');
@@ -212,6 +219,13 @@ describe('the navigation chain (PLAN-144 D2)', () => {
       title: 'pm-mcp-clients',
       address: { route: 'overview', project: 'pm-mcp-clients' },
     });
+  });
+
+  it('titles the epic with its id when no title is known, never with the project name', () => {
+    const chain = buildChain('epic', { epic: mockEpicResource, epicId: 'relay-hardening' });
+
+    expect(chain[2].title).toBe('relay-hardening');
+    expect(chain[2].title).not.toBe('pm-mcp-clients');
   });
 
   it('builds the chain for a project scoped in Running work: lens › project', () => {

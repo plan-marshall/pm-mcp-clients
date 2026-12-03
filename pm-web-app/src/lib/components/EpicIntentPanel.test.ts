@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import EpicIntentPanel from './EpicIntentPanel.svelte';
 import { apiClient, type EpicIntentRecord } from '../api/client';
 import { ClientError } from '../api/errors';
@@ -249,31 +250,42 @@ describe('EpicIntentPanel', () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(reads + 1));
   });
 
-  it('reads again for a plan revision while its first read is pending', async () => {
+  it('reads again for a plan revision while a refresh is pending', async () => {
     let onEvent: ((event: string, data?: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
       onEvent = callback;
       return () => {};
     });
-    let releaseFirst: ((value: EpicIntentRecord | null) => void) | undefined;
+    let releaseRefresh: ((value: EpicIntentRecord | null) => void) | undefined;
     const read = vi
       .spyOn(apiClient, 'getEpicIntent')
-      .mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
+      .mockResolvedValueOnce(epicIntent())
+      .mockReturnValueOnce(new Promise((resolve) => (releaseRefresh = resolve)))
       .mockResolvedValueOnce(epicIntent({ destination: 'The relay survives a restart.' }));
 
     render(EpicIntentPanel, { props: { epicId: 'relay-hardening' } });
+    await screen.findByTestId('epic-destination');
+    // The held record names fix-relay and queue-format, so the plan below is a stranger to it.
+    expect(screen.getByTestId('epic-destination')).toHaveTextContent('The relay survives a dropped');
 
-    // The membership is unknown until the first record answers: a named plan reads again.
-    onEvent?.('plan.revision_queued', { plan_id: 'fix-relay' });
-
+    // A refresh starts and stays pending: while it runs, which plans the record carries is unknown.
+    onEvent?.('epic.decomposition_changed');
     await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+
+    // A revision for a plan the held record does not name must still read again during the refresh.
+    onEvent?.('plan.revision_queued', { plan_id: 'relay-new' });
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(3));
     expect(await screen.findByTestId('epic-destination')).toHaveTextContent(
       'The relay survives a restart.',
     );
 
-    // The older answer is dropped: the newer record stays on screen.
-    releaseFirst?.(epicIntent({ destination: 'The older record.' }));
-    expect(screen.getByTestId('epic-destination')).toHaveTextContent('The relay survives a restart.');
+    // The older refresh answers after the newer read: its continuation runs, and is dropped.
+    releaseRefresh?.(epicIntent({ destination: 'The older record.' }));
+    await tick();
+    await tick();
+    expect(screen.getByTestId('epic-destination')).toHaveTextContent(
+      'The relay survives a restart.',
+    );
   });
 
   it('keeps the held record and offers a retry when a live refresh fails', async () => {

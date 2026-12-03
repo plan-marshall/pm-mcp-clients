@@ -49,7 +49,12 @@
       lastLoadedEpicId = current;
       epic = null;
       resource = null;
-      runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
+      // A failed read of the epic left behind is a claim about an epic that is no longer on
+      // screen: the skeleton of the new epic needs both codes clear, or the old error stands
+      // with a busy retry beside it (PLAN-179 L3-1).
+      errorCode = null;
+      resourceErrorCode = null;
+      runtimeStore.update((s) => ({ ...s, currentEpicResource: null, currentEpicTitle: null }));
       review = null;
       reviewOpen = false;
       reviewNotice = '';
@@ -302,7 +307,10 @@
   });
 
   onDestroy(() => {
-    runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
+    // A read still in flight belongs to the view that is going away: advancing the generation makes
+    // its continuation return before it writes a title or a resource into the store.
+    epicLoadGeneration++;
+    runtimeStore.update((s) => ({ ...s, currentEpicResource: null, currentEpicTitle: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
       unsubscribeEvents = null;
@@ -315,9 +323,10 @@
     const currentId = epicId;
     const gen = ++epicLoadGeneration;
     if (initial) isLoading = true;
-    // The failure of an earlier read stays on screen until a read answers: a page that blanked its
-    // banner, or its error, the moment a retry started would tell the operator the failure is gone
-    // while the bar still says the read runs.
+    // The failure of an earlier read of this epic stays on screen until a read answers: a page that
+    // blanked its banner, or its error, the moment a retry started would tell the operator the
+    // failure is gone while the bar still says the read runs. A change of epic is not that case:
+    // the switch branch clears both codes before the new epic's reads begin.
     resourceLoading = true;
     const [process, epicResource] = await Promise.allSettled([
       apiClient.getEpicProcess(currentId),
@@ -328,6 +337,13 @@
     if (process.status === 'fulfilled') {
       epic = process.value;
       errorCode = null;
+      // The epic's own title, beside the resource its own read writes: a failed resource read then
+      // still leaves the crumb with the title it shows as the page's head.
+      const title = process.value.title;
+      runtimeStore.update((s) => ({
+        ...s,
+        currentEpicTitle: title ? { epicId: currentId, title } : null,
+      }));
     }
     if (epicResource.status === 'fulfilled') {
       resource = epicResource.value;
@@ -429,8 +445,13 @@
         return $t('epic.views.wait.unreadable', { plan: row.plan_id });
       case 'held':
         return $t('epic.views.wait.held', { plan: row.plan_id });
-      default:
+      case 'none':
         return '';
+      default:
+        // An unknown reason is echoed, never dropped: a wait the client cannot name still waits.
+        return row.wait_reason
+          ? $t('epic.views.wait.other', { plan: row.plan_id, reason: row.wait_reason })
+          : '';
     }
   }
 
