@@ -206,6 +206,8 @@ describe('the side column of the object page', () => {
     expect(taken).not.toContain('100vw');
     expect(taken).not.toContain('100vh');
     expect(taken).toContain('inset: 0');
+    // `inset: 0` fills the screen only while the template's own width does not narrow it.
+    expect(taken).toContain('inline-size: auto');
   });
 
   it('hides the chat on its own act and on Escape', async () => {

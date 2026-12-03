@@ -105,6 +105,46 @@ test.describe("the plan's chat in the side column", () => {
     await expect(page.locator(CHAT)).toContainText('Sent from the phone.');
   });
 
+  test('keeps a failed send Not sent across a reload, and Retry delivers it once', async ({
+    page,
+    request,
+  }) => {
+    await openPlanChat(page);
+    const composer = page.getByRole('textbox', { name: 'Your message' });
+    await composer.fill('This send will fail once.');
+
+    const armed = await request.post(`${MOCK_RUNTIME_URL}/mock/inject`, {
+      data: { failure: 'http_error', status: 503, code: 'act_not_available' },
+    });
+    expect(armed.ok()).toBeTruthy();
+
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.locator(CHAT)).toContainText('Not sent');
+
+    // The turn survives the reload: the same one, Not sent, with Retry.
+    await page.reload();
+    await expect(page.locator(CHAT)).toContainText('This send will fail once.');
+    await expect(page.locator(CHAT)).toContainText('Not sent');
+
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.locator(CHAT)).toContainText('This send will fail once.');
+    await expect(page.locator(CHAT).getByText('This send will fail once.')).toHaveCount(1);
+  });
+
+  test('shows the accept failure line when the act is refused', async ({ page, request }) => {
+    await openPlanChat(page);
+
+    const armed = await request.post(`${MOCK_RUNTIME_URL}/mock/inject`, {
+      data: { failure: 'http_error', status: 503, code: 'act_not_available' },
+    });
+    expect(armed.ok()).toBeTruthy();
+
+    await page.getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByTestId('chat-act-failure')).toContainText(
+      'Could not accept the proposal.',
+    );
+  });
+
   test('docks beside the plan on a very wide screen and takes the space below', async ({
     page,
   }) => {

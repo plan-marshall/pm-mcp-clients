@@ -71,6 +71,9 @@
     .side-column--taken {
       position: fixed;
       inset: 0;
+      /* `inset: 0` alone fills the screen: the template's own width must not narrow it. */
+      inline-size: auto;
+      block-size: auto;
       z-index: var(--layer-menu);
       padding: var(--space-3);
       background-color: var(--color-bg-app);
