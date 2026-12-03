@@ -43,6 +43,7 @@ import de.planmarshall.api.control.ActionAvailability;
 import de.planmarshall.api.control.ArchiveCheck;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.EpicWaitReason;
+import de.planmarshall.api.control.HoldChangedEvent;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.PlanControlEvent;
 import de.planmarshall.api.control.PlanSettingsRecord;
@@ -52,6 +53,7 @@ import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.control.TokenFigure;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
+import de.planmarshall.api.http.HttpExchange;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.http.SseEvent;
@@ -213,6 +215,40 @@ class ControlScenarioTest {
                 var retry = resolve(runtime, "relay-docs", "H-0002", "retry");
                 assertEquals(Boolean.TRUE, retry.get("released"));
                 assertEquals("running", actions(runtime, "relay-docs").state());
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("cancelling a held plan announces hold.cleared and plan.cancelled and empties holds")
+        void planCancelClearsHoldAndAnnouncesIt() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.holds")) {
+                var reason = Generators.letterStrings(4, 12).next();
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
+                             .withHeader(AUTH_HEADER, auth))) {
+                    var cancelled = post(runtime, "/api/v1/plans/relay-cursor-order/actions/cancel",
+                            JsonTree.write(Map.of("reason", reason)));
+                    assertEquals(200, cancelled.status());
+
+                    var events = drainPlanEvents(runtime, stream, "relay-cursor-order");
+                    var cleared = events.stream()
+                            .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
+                            .toList();
+                    var planCancelled = events.stream()
+                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .toList();
+
+                    assertAll("cancelling held plan clears hold H-0001 and emits hold.cleared and plan.cancelled",
+                            () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
+                            () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
+                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
+                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()),
+                            () -> assertEquals(1, planCancelled.size(), "one plan.cancelled expected: " + events),
+                            () -> assertEquals(reason, JsonTree.string(
+                                    JsonTree.asObject(JsonTree.parse(planCancelled.getFirst().data())), "reason")));
+                }
             }
         }
     }
@@ -454,6 +490,35 @@ class ControlScenarioTest {
                             () -> assertEquals(planReason,
                                     JsonTree.string(JsonTree.asObject(
                                             JsonTree.parse(cancelledEvents.getFirst().data())), "reason")));
+                }
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("epic cancel with with_plans announces hold.cleared for a held plan")
+        void epicCancelAnnouncesHoldCleared() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
+                assertEquals("held", actions(runtime, "relay-cursor-order").state());
+                var reason = Generators.letterStrings(4, 12).next();
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
+                             .withHeader(AUTH_HEADER, auth))) {
+                    var cancelled = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
+                            JsonTree.write(Map.of("reason", reason, "with_plans", true)));
+                    assertEquals(200, cancelled.status());
+
+                    var events = drainPlanEvents(runtime, stream, "relay-cursor-order");
+                    var cleared = events.stream()
+                            .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
+                            .toList();
+
+                    assertAll("epic cancel clears holds and publishes hold.cleared on plan stream",
+                            () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
+                            () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
+                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
+                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()));
                 }
             }
         }
@@ -840,5 +905,17 @@ class ControlScenarioTest {
     private static HttpResponse put(MockRuntime runtime, String path, String body) throws Exception {
         return new UnixSocketHttpClient(runtime.socketPath())
                 .send(HttpRequest.json("PUT", path, body).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
+    }
+
+    private static List<SseEvent> drainPlanEvents(MockRuntime runtime,
+            HttpExchange stream, String planId) throws Exception {
+        var sentinel = "test.sentinel." + Generators.letterStrings(4, 8).next().toLowerCase();
+        runtime.engine().broadcast(sentinel, Map.of("plan_id", planId));
+        var collected = new ArrayList<SseEvent>();
+        SseEvent event;
+        while ((event = stream.events().next()) != null && !sentinel.equals(event.event())) {
+            collected.add(event);
+        }
+        return collected;
     }
 }
