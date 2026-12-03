@@ -283,6 +283,19 @@ describe('StartView', () => {
     });
   });
 
+  describe('the step marks (D2)', () => {
+    it('carries neither --done nor --active on the check mark at the sources step', async () => {
+      arrangeOpen();
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+
+      const marks = screen.getByTestId('start-step-trail').querySelectorAll('.start-view__mark');
+      expect(marks[2]).not.toHaveClass('start-view__mark--done');
+      expect(marks[2]).not.toHaveClass('start-view__mark--active');
+    });
+  });
+
   describe('the live entry', () => {
     /** @returns the listener the view registered for the entry's events */
     function arrangeEvents(): { emit: (event: string) => void } {
@@ -495,6 +508,19 @@ describe('StartView', () => {
       await fireEvent.click(await screen.findByTestId('adopt-relay-hardening'));
       await screen.findByTestId('started-title');
     }
+
+    it('shows the check done and the third step active at the decomposition (D2)', async () => {
+      await adoptEpic();
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
+
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await screen.findByTestId('decomposition-title');
+
+      const marks = screen.getByTestId('start-step-trail').querySelectorAll('.start-view__mark');
+      expect(marks[2]).toHaveClass('start-view__mark--done');
+      expect(marks[2]).not.toHaveClass('start-view__mark--active');
+      expect(marks[3]).toHaveClass('start-view__mark--active');
+    });
 
     it('reads the cut again after a failed read, and commits it once agreed', async () => {
       await adoptEpic();
