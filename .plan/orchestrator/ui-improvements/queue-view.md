@@ -17,6 +17,8 @@ LANDED AND ANALYSED 2026-12-03 (the operator: "analyze, land and emit"): PLAN-21
 LANDED AND ANALYSED 2026-12-03 (the operator: "analyze, land and emit", second round): PLAN-213 (#699 1be53b58, behaviour 4/4, the lane graded 3/4 on a whole-file tool verdict; landings/PLAN-213.md; major: two readers still break the new design line "never a default") and PLAN-192 (#700 44afd776, behaviour 6/6, the lane graded 0/6 on missing test-first evidence because the base-sha recipe tree failed; landings/PLAN-192.md; major: AppShell makes the phone shell inert on `?chat=open` also on routes with no hosted chat) are shipped and archived; landing notes added to 11 and 8 staged or parked specs. PLAN-207 `web-modals-on-dialog` is RUNNING (the operator: "207 is running"). Running now: 204, 211, 218, 207 (four, N=4 full); nothing is emitted until one lands. PLAN-137 and PLAN-193 may unpark (the operator's word).
 
 STAGED 2026-12-03 (the operator: "can you combine the small plans into one?"): PLAN-236 `landing-residue-of-the-chat-and-overview-wave` (WS-03, runbook lane), one plan for the follow-ups of 192, 213, 216 and 212 (five deliverables); staged, not emitted; it waits for 204 and 207 to merge (overlap) and has overlap prompts for 211 and 209. Left out: 213 D5, the PLAN-197 hand-written test input, engine question 1, the base-sha recipe framework defect.
+
+EMITTED 2026-12-03 (the operator: "emit"): PLAN-210 `web-designer-at-tablet-width` (runbook lane) is `launched`, not running; running now: 204, 207, 211, 218 (N=4 full; 210 would be the fifth on the operator's word). PLAN-236 was NOT emitted: it overlaps the running 204 (2 files) and 207 (4); it is the next emit after those merge.
 **Phase**: orchestrating
 **Archived**: 204 rows in queue/archive/, 204 files in plans/archive/ and 1 charters in workstreams/archive/
 **Running**:
@@ -42,18 +44,18 @@ STAGED 2026-12-03 (the operator: "can you combine the small plans into one?"): P
 7. PLAN-85 (WS-03)
 8. PLAN-140 (WS-07)
 9. PLAN-209 (WS-02)
-10. PLAN-210 (WS-03)
-11. PLAN-214 (WS-01)
-12. PLAN-215 (WS-03)
-13. PLAN-217 (WS-03)
-14. PLAN-219 (WS-04)
-15. PLAN-221 (WS-03)
-16. PLAN-226 (WS-03)
-17. PLAN-232 (WS-02)
-18. PLAN-233 (WS-05)
-19. PLAN-234 (WS-01)
-20. PLAN-235 (WS-03)
-21. PLAN-236 (WS-03)
+10. PLAN-214 (WS-01)
+11. PLAN-215 (WS-03)
+12. PLAN-217 (WS-03)
+13. PLAN-219 (WS-04)
+14. PLAN-221 (WS-03)
+15. PLAN-226 (WS-03)
+16. PLAN-232 (WS-02)
+17. PLAN-233 (WS-05)
+18. PLAN-234 (WS-01)
+19. PLAN-235 (WS-03)
+20. PLAN-236 (WS-03)
+- PLAN-210 (WS-03) — status: launched
 
 ## Ordered Queue
 
@@ -77,7 +79,7 @@ STAGED 2026-12-03 (the operator: "can you combine the small plans into one?"): P
 | 16 | PLAN-204 | WS-03 | running | pm-web-app/src/lib/navigation/chain.test.ts; pm-web-app/src/lib/navigation/chain.ts; pm-web-app/src/lib/shell/TopBar.svelte; pm-web-app/src/lib/shell/TopBar.test.ts; pm-web-app/src/lib/stores/runtime.test.ts; pm-web-app/src/lib/stores/runtime.ts; pm-web-app/src/lib/test/runtimeState.ts; pm-web-app/src/lib/views/EpicDecompositionView.svelte; pm-web-app/src/lib/views/EpicDecompositionView.test.ts; pm-web-app/src/lib/views/EpicView.svelte; pm-web-app/src/lib/views/EpicView.test.ts; pm-web-e2e/tests/decomposition.spec.js | runbook |
 | 17 | PLAN-207 | WS-03 | running | doc/design/web-app/components.adoc; pm-api/src/main/resources/messages/control.de.properties; pm-api/src/main/resources/messages/control.en.properties; pm-api/src/main/resources/messages/git_sources.de.properties; pm-api/src/main/resources/messages/git_sources.en.properties; pm-web-app/src/lib/components/ConfirmDialog.svelte; pm-web-app/src/lib/components/ConfirmDialog.test.ts; pm-web-app/src/lib/components/GitSourceIntakeModal.svelte; pm-web-app/src/lib/components/GitSourceIntakeModal.test.ts; pm-web-app/src/lib/components/LessonSourceModal.svelte; pm-web-app/src/lib/components/LessonSourceModal.test.ts; pm-web-app/src/lib/components/LocalChangesDiffPreview.svelte; pm-web-app/src/lib/components/LocalChangesDiffPreview.test.ts; pm-web-app/src/lib/components/PlanSettingsModal.svelte; pm-web-app/src/lib/components/PlanSettingsModal.test.ts; pm-web-app/src/lib/components/PrAdoptPanel.svelte; pm-web-app/src/lib/components/PrAdoptPanel.test.ts; pm-web-app/src/lib/components/WorkControlPanel.svelte; pm-web-app/src/lib/components/WorkControlPanel.test.ts; pm-web-app/src/lib/stores/lessonSource.test.ts; pm-web-app/src/lib/stores/lessonSource.ts; pm-web-app/src/routes/+layout.svelte; pm-web-app/src/styles/tokens.test.ts; pm-web-e2e/tests/control.spec.js; pm-web-e2e/tests/workspace.spec.js | runbook |
 | 18 | PLAN-209 | WS-02 | staged | pm-web-app/src/lib/components/WorkListColumn.svelte; pm-web-app/src/lib/components/WorkListColumn.test.ts; pm-web-app/src/lib/shell/BottomBar.svelte; pm-web-app/src/lib/shell/BottomBar.test.ts; pm-web-app/src/lib/shell/NavRail.svelte; pm-web-app/src/lib/shell/NavRail.test.ts; pm-web-app/src/lib/stores/runtime.test.ts; pm-web-app/src/lib/stores/runtime.ts; pm-web-app/src/lib/views/EpicView.svelte; pm-web-app/src/lib/views/EpicView.test.ts; pm-web-app/src/lib/views/PlanView.svelte; pm-web-app/src/lib/views/PlanView.test.ts; pm-web-e2e/tests/mobile.spec.js | runbook |
-| 19 | PLAN-210 | WS-03 | staged | doc/design/web-app/process-designer-texts.adoc; doc/design/web-app/process-designer.adoc; pm-api/src/main/resources/messages/designer.de.properties; pm-api/src/main/resources/messages/designer.en.properties; pm-web-app/src/lib/components/BlockPalette.svelte; pm-web-app/src/lib/components/BlockPalette.test.ts; pm-web-app/src/lib/components/WorkflowValidationResults.svelte; pm-web-app/src/lib/components/WorkflowValidationResults.test.ts; pm-web-app/src/lib/views/ProcessDesigner.svelte; pm-web-app/src/lib/views/ProcessDesigner.test.ts; pm-web-e2e/tests/designer.spec.js | runbook |
+| 19 | PLAN-210 | WS-03 | launched | doc/design/web-app/process-designer-texts.adoc; doc/design/web-app/process-designer.adoc; pm-api/src/main/resources/messages/designer.de.properties; pm-api/src/main/resources/messages/designer.en.properties; pm-web-app/src/lib/components/BlockPalette.svelte; pm-web-app/src/lib/components/BlockPalette.test.ts; pm-web-app/src/lib/components/WorkflowValidationResults.svelte; pm-web-app/src/lib/components/WorkflowValidationResults.test.ts; pm-web-app/src/lib/views/ProcessDesigner.svelte; pm-web-app/src/lib/views/ProcessDesigner.test.ts; pm-web-e2e/tests/designer.spec.js | runbook |
 | 20 | PLAN-211 | WS-02 | running | pm-web-app/src/app.html; pm-web-app/src/lib/components/Button.svelte; pm-web-app/src/lib/components/ChatPanel.svelte; pm-web-app/src/lib/components/CheckGroup.svelte; pm-web-app/src/lib/components/ConsentBox.svelte; pm-web-app/src/lib/components/FindingsReviewModal.svelte; pm-web-app/src/lib/components/PlanChanges.svelte; pm-web-app/src/lib/components/RadioGroup.svelte; pm-web-app/src/lib/components/Spinner.svelte; pm-web-app/src/lib/components/Spinner.test.ts; pm-web-app/src/lib/components/StepBar.svelte; pm-web-app/src/lib/components/Toggle.svelte; pm-web-app/src/lib/components/Toggle.test.ts; pm-web-app/src/lib/theme.test.ts; pm-web-app/src/lib/views/OnboardingView.test.ts; pm-web-app/src/lib/views/OverviewView.svelte; pm-web-app/src/lib/views/PairingView.svelte; pm-web-app/src/lib/views/PairingView.test.ts; pm-web-app/src/lib/views/SettingsView.svelte; pm-web-app/src/lib/views/SystemView.svelte; pm-web-app/src/lib/views/onboarding/WorkingScreen.svelte; pm-web-app/src/lib/views/onboarding/screens.css; pm-web-app/src/styles/choice-screen.css; pm-web-app/src/styles/motion-and-breakpoints.test.ts | runbook |
 | 21 | PLAN-214 | WS-01 | staged | doc/design/shared/plan-view.adoc; pm-api/src/main/java/de/planmarshall/api/changes/PlanChanges.java; pm-api/src/main/java/de/planmarshall/api/changes/PlanChangesCaptured.java; pm-api/src/main/resources/messages/plan_view.de.properties; pm-api/src/main/resources/messages/plan_view.en.properties; pm-api/src/test/java/de/planmarshall/api/changes/PlanChangesContractTest.java; pm-mock-runtime/README.adoc; pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java; pm-mock-runtime/src/main/java/de/planmarshall/mock/scenario/ScenarioLoader.java; pm-mock-runtime/src/main/resources/scenarios/running-work.json; pm-mock-runtime/src/test/java/de/planmarshall/mock/PlanChangesScenarioTest.java; pm-web-app/src/lib/api/client.ts; pm-web-app/src/lib/components/PlanChanges.svelte; pm-web-app/src/lib/components/PlanChanges.test.ts | runbook |
 | 22 | PLAN-215 | WS-03 | staged | doc/design/shared/starting-work.adoc; doc/design/terminal-client/21-texts-starting.adoc; pm-mock-runtime/src/main/resources/scenarios/running-work.json; pm-web-app/src/lib/i18n/catalogue.test.ts; pm-web-app/src/lib/views/DecompositionReviewView.svelte; pm-web-app/src/lib/views/DecompositionReviewView.test.ts; pm-web-app/src/lib/views/EpicDecompositionView.svelte; pm-web-app/src/lib/views/EpicDecompositionView.test.ts; pm-web-app/src/lib/views/StartView.svelte; pm-web-app/src/lib/views/StartView.test.ts; pm-web-e2e/tests/decomposition.spec.js | runbook |
