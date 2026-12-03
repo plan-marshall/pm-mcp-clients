@@ -40,7 +40,7 @@ describe('blockWordText', () => {
     expect(blockWordText(wire, translate)).toBe('common.unknown');
   });
 
-  it('throws for no value at all', () => {
+  it('does not throw for no value at all', () => {
     expect(() => blockWordText(undefined, translate)).not.toThrow();
   });
 });
