@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-225",
+  "slug": "cli-chat-dialogue-repair",
+  "workstream": "WS-07",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-225-cli-chat-dialogue-repair",
+  "pr": "677",
+  "landing": "landings/PLAN-225.md",
+  "seq": 225
+}

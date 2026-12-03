@@ -5,6 +5,14 @@ workstream: WS-01
 
 > Staged plan spec, one shippable unit of work, for the `runbook` lane. Staged 2026-11-29 on the operator's decision of the handle-open run ("1"), recorded in epic.md at the Open Defect "PLAN-183 landed" (`→ DECIDED 2026-11-29`: "a small runbook mock plan `mock-epic-cancel-rows-and-holds`"). Its source is `landings/PLAN-183.md`: L3-1 (MAJOR), L3-2 and L3-3 (minor). Grounded at `origin/main` `0dad9a66`. The decision's re-read at `5b56c508` still holds line for line.
 > This spec is SELF-SUFFICIENT. **It adds no dependency.** Line numbers are at `0dad9a66`.
+> **Re-grounded 2026-12-03 at `origin/main` `99bda03b`.** Every anchor of this spec holds; the three files changed only by #644, already in the Amendment. No merged plan since (202, 203, 205, 206, 208, 222-229) touched them.
+> - D1: `cancelEpicPlans :6449-6466` (`continue :6453-6455`, `removeHolds :6458`, `setRowStatus :6459`); `planEnded :6474-6478`; `rowEnded :6485-6496`; `STATUS_CANCELLED :569`.
+> - D2: plan cancel arm `:6354-6362` (`removeHolds :6357`); single event published `:6377-6379`; epic `published` `:6388` and loop `:6434-6437` (the body's `:6387` and `:6436-6438` are off by 1-2); `clearHoldsOf :6836-6849`; `endPlanByHold :6787-6790`; `removeHolds :6302-6304`.
+> - D3: `buildEpicActions :6086-6107` (`next` enabled `:6092`); the 409 path `:6401-6404`; `startNextEpicPlan :6506-6523` (empty return `:6509-6511`); the loader accepts an epic without `resource` (`readEpicResources :4304-4311`, state seeded `:4362-4373`).
+> - Tests: `ControlScenarioTest` `Epic :272`, `cancelWithPlans :359-406` (held `:403`), `ending :138-159`, `nextPlan :411-443`, `endedPlanIsNotStarted :448-465`, helpers `:747-762`; `MockRuntimeEngineTest` builder `:166-178`, `send :115-121`, epic cancel `:1283`.
+> - HYPOTHESIS 2 (an in-memory Scenario reaches the epic routes) is supported by reading the loader; confirm at D3's start.
+> - PLAN-229: `pm-mock-runtime` test classes now run concurrently (`junit-platform.properties`); the two test classes hold no shared state; give each new case its own runtime or engine instance, no `@ResourceLock` needed. No new log record is added.
+> - Overlaps now: PLAN-179 merged (#644); PLAN-203 and 206 merged and did not touch the engine; PLAN-140, 204 and 214 still staged (whichever merges second merges `main`).
 
 ## Objective
 
