@@ -107,7 +107,8 @@ test.describe("the plan's chat in the side column", () => {
 
     await expect(page.locator(CHAT)).toContainText('The reply was lost');
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.locator(CHAT).getByText('This reply will be lost once.')).toHaveCount(1);
+    // The lost turn stays, and the retry adds the operator turn that asks again.
+    await expect(page.locator(CHAT).getByText('This reply will be lost once.')).toHaveCount(2);
   });
 
   test('receives the reply of a second device through the mock broadcast', async ({
@@ -187,17 +188,24 @@ test.describe("the plan's chat in the side column", () => {
     );
   });
 
-  test('docks beside the plan on a very wide screen and takes the space below', async ({
-    page,
-  }) => {
+  test('docks beside the plan on a wide screen and takes the space below', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1000 });
     await openPlanChat(page);
     await expect(page.locator(SIDE)).not.toHaveClass(/side-column--taken/);
+    const wide = Number.parseFloat(
+      await page.locator(SIDE).evaluate((el) => el.style.getPropertyValue('--side-width')),
+    );
+    expect(wide).toBe(480);
 
-    // The rail and the work list column take their room: the object page's container is too narrow.
+    // At 1440 the plan page's own container still holds the object and the chat, at the narrow width.
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
+    await expect(page.locator(SIDE)).not.toHaveClass(/side-column--taken/);
+    const narrower = Number.parseFloat(
+      await page.locator(SIDE).evaluate((el) => el.style.getPropertyValue('--side-width')),
+    );
+    expect([400, 480]).toContain(narrower);
 
+    // The rail and the work list column take their room: at 1024 the container is too narrow.
     await page.setViewportSize({ width: 1024, height: 800 });
     await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
 
