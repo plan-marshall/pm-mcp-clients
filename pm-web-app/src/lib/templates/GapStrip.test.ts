@@ -114,6 +114,58 @@ describe('the gap strip', () => {
     expect(document.activeElement).toBe(namesButton);
   });
 
+  it('light-dismisses the popover on a pointer press outside it', async () => {
+    render(GapStripFixture, {
+      props: { hidden: HIDDEN, names: false, label: 'Hidden levels' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Names' }));
+    expect(screen.getByRole('group', { name: 'Names' })).toBeInTheDocument();
+
+    await fireEvent.pointerDown(document.body);
+
+    expect(screen.queryByRole('group', { name: 'Names' })).toBeNull();
+  });
+
+  it('keeps the popover open on a pointer press inside it', async () => {
+    render(GapStripFixture, {
+      props: { hidden: HIDDEN, names: false, label: 'Hidden levels' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Names' }));
+    const popover = screen.getByRole('group', { name: 'Names' });
+
+    await fireEvent.pointerDown(popover);
+
+    expect(screen.getByRole('group', { name: 'Names' })).toBeInTheDocument();
+  });
+
+  it('closes the popover when the focus leaves it, and not to its own control', async () => {
+    render(GapStripFixture, {
+      props: { hidden: HIDDEN, names: false, label: 'Hidden levels' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Names' }));
+    const popover = screen.getByRole('group', { name: 'Names' });
+
+    await fireEvent.focusOut(popover, { relatedTarget: document.body });
+
+    expect(screen.queryByRole('group', { name: 'Names' })).toBeNull();
+  });
+
+  it('keeps the popover open while the focus moves inside it or back to its control', async () => {
+    render(GapStripFixture, {
+      props: { hidden: HIDDEN, names: false, label: 'Hidden levels' },
+    });
+    const namesButton = screen.getByRole('button', { name: 'Names' });
+    await fireEvent.click(namesButton);
+    const popover = screen.getByRole('group', { name: 'Names' });
+    const step = screen.getByRole('button', { name: 'Lens list' });
+
+    await fireEvent.focusOut(popover, { relatedTarget: step });
+    expect(screen.getByRole('group', { name: 'Names' })).toBeInTheDocument();
+
+    await fireEvent.focusOut(popover, { relatedTarget: namesButton });
+    expect(screen.getByRole('group', { name: 'Names' })).toBeInTheDocument();
+  });
+
   it('peeks at the level of the mark that was selected', async () => {
     const peeks: number[] = [];
     render(GapStripFixture, {
