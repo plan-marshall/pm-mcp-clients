@@ -97,7 +97,10 @@
       if (generation !== loadGeneration) return;
       loadError = errorCodeOf(err);
     } finally {
-      if (generation === loadGeneration && initial) isLoading = false;
+      // The newest read owns the loading state, whether it is the initial one or a reload that
+      // overtook it: leaving it to the initial read alone would strand the skeleton when an event
+      // superseded that read.
+      if (generation === loadGeneration) isLoading = false;
     }
   }
 
