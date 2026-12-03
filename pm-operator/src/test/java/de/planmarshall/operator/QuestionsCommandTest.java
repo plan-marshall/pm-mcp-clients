@@ -179,6 +179,28 @@ class QuestionsCommandTest {
     }
 
     @Test
+    @DisplayName("words an absent blocks as unknown, never as a plan claim")
+    void questionWithoutBlocks() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/decisions".equals(request.target())) {
+                response.json(200, """
+                                    [
+                                      {"id":"Q-1","reversibility":"reversible","title":"Question"}
+                                    ]
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("questions");
+        assertEquals(0, code);
+        var text = out.toString();
+        assertTrue(text.contains("unknown"), text);
+        assertFalse(text.contains("blocks the plan"), text);
+    }
+
+    @Test
     @DisplayName("questions reports no open questions when list is empty")
     void questionsEmpty() throws Exception {
         fixture.start((request, response) -> {

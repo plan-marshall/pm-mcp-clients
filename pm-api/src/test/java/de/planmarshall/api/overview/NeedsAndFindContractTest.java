@@ -9,10 +9,10 @@
  */
 package de.planmarshall.api.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
@@ -23,8 +23,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.MachineApiPaths;
-import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 
@@ -32,6 +33,7 @@ import de.planmarshall.api.message.MessageCatalogue;
  * The contract of what waits and of finding work by name: the closed list of kinds, the page of the
  * list, the page of the matches, the machine's summary, the paths, and the catalogue keys.
  */
+@EnableGeneratorController
 @DisplayName("NeedsAndFindContractTest")
 class NeedsAndFindContractTest {
 
@@ -149,12 +151,22 @@ class NeedsAndFindContractTest {
         }
 
         @Test
-        @DisplayName("refuses an item without blocks instead of reading it as one that blocks nothing")
-        void blocksIsRequired() {
-            var map = new LinkedHashMap<String, Object>();
-            map.put("kind", "credential");
+        @DisplayName("reads an item without blocks, and one with a blank blocks, as other, never as one that blocks nothing")
+        void absentBlocksIsOther() {
+            var link = "/api/v1/credentials/" + Generators.nonBlankStrings().next();
+            var project = new WorkLocation(Generators.nonBlankStrings().next(), Generators.nonBlankStrings().next());
 
-            assertThrows(JsonFormatException.class, () -> NeedsOperatorItem.fromMap(map));
+            var absent = new LinkedHashMap<String, Object>();
+            absent.put("kind", NeedsOperatorKind.CREDENTIAL.value());
+            absent.put("link", link);
+            absent.put("project", project.toMap());
+
+            var blank = new LinkedHashMap<String, Object>(absent);
+            blank.put("blocks", " ".repeat(Generators.integers(1, 3).next()));
+
+            assertAll(
+                    () -> assertEquals(NeedsOperatorItem.BLOCKS_OTHER, NeedsOperatorItem.fromMap(absent).blocks()),
+                    () -> assertEquals(NeedsOperatorItem.BLOCKS_OTHER, NeedsOperatorItem.fromMap(blank).blocks()));
         }
 
         @Test

@@ -597,6 +597,22 @@ class ConsoleNoticeTest {
         }
 
         @Test
+        @DisplayName("words nothing as blocks nothing and keeps the summary of a decision that carries no blocks")
+        void absentBlocksKeepsTheSummary() {
+            var nothing = ConsoleNotice.fromEventMap("en", "decision.opened", Map.of("decision", Map.of(
+                                "id", "Q-010", "subject", "plan fix-relay", "blocks", "nothing")));
+            var absent = ConsoleNotice.fromEventMap("en", "decision.opened", Map.of("decision", Map.of(
+                                "id", "Q-011", "subject", "plan fix-relay", "summary", "Needs a word")));
+
+            assertAll(
+                                () -> assertNotNull(nothing),
+                                () -> assertTrue(nothing.contains("blocks nothing"), nothing),
+                                () -> assertNotNull(absent),
+                                () -> assertTrue(absent.contains("Needs a word"), absent),
+                                () -> assertFalse(absent.contains("blocks the plan"), absent));
+        }
+
+        @Test
         @DisplayName("takes the last step of a report's origin and names the place of many")
         void reportOrigins() {
             var arrow = ConsoleNotice.fromEventMap("en", "report.sent", Map.of(

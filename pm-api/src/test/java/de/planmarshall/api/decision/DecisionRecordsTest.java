@@ -12,6 +12,7 @@ package de.planmarshall.api.decision;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,6 +32,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.overview.NeedsOperatorItem;
 
 @DisplayName("Decision Records and Codecs (UC-PLN-2)")
 @EnableGeneratorController
@@ -66,7 +68,7 @@ class DecisionRecordsTest {
                     () -> assertEquals("", envelope.title()),
                     () -> assertEquals("plan " + plan, envelope.subject()),
                     () -> assertEquals(DecisionScope.PLAN, envelope.scope()),
-                    () -> assertEquals("plan", envelope.blocks()),
+                    () -> assertEquals("other", envelope.blocks()),
                     () -> assertEquals(Reversibility.REVERSIBLE, envelope.reversibility()),
                     () -> assertNull(envelope.askingPhase()),
                     () -> assertNull(envelope.askingRole()),
@@ -75,6 +77,21 @@ class DecisionRecordsTest {
                     () -> assertFalse(envelope.isWaiver()),
                     () -> assertFalse(envelope.toMap().containsKey("asking_phase")),
                     () -> assertFalse(envelope.toMap().containsKey("asking_role")));
+        }
+
+        @Test
+        @DisplayName("should read a decision without blocks, and one with a blank blocks, as other, never as a plan claim")
+        void shouldReadAbsentBlocksAsOther() throws Exception {
+            var id = "Q-" + Generators.integers(1, 999).next();
+            var blank = " ".repeat(Generators.integers(1, 3).next());
+
+            var absent = DecisionEnvelope.fromMap(Map.of("id", id));
+            var blanked = DecisionEnvelope.fromMap(Map.of("id", id, "blocks", blank));
+
+            assertAll(
+                    () -> assertEquals(NeedsOperatorItem.BLOCKS_OTHER, absent.blocks()),
+                    () -> assertEquals(NeedsOperatorItem.BLOCKS_OTHER, blanked.blocks()),
+                    () -> assertNotEquals("plan", absent.blocks()));
         }
 
         @Test
