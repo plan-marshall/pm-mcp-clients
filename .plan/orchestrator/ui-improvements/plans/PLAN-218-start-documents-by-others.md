@@ -12,6 +12,8 @@ workstream: WS-03
 > - Claim 8 is refuted (`TextArea`, `TextField`, `RadioGroup`, `CheckField` do not forward `data-testid`; `RadioGroup` has it on the fieldset only): select options by role and name in the tests, or pass `documents-mode` / `documents-always` through the existing `testid` props, and keep "the field components stay untouched". Drop the PLAN-205 coordination (merged #659).
 > - Open: D1 fields in forms (`StartView` has no `<form>`; raw `<textarea>` `:1226`, radios `chooseDocumentsMode :1306-1318`, checkbox `:1324`), D2 step marks (`stepNumber :212-216` gives 3 to both started and decomposition; marks `:950-968`), D3 own repository (`void resolveProjectRepository(...)` not awaited `:309`; `submitIssue :574-588`; `isOwnRepository :594-599`), D4 touch (`ActMenu.svelte:223-230`; formatting unverifiable by reading).
 
+> **Emit note 2026-12-03** (the operator: "211 is running. Emit another plan"; gates at emit: surface declarative, 0 files shared with the running 192, 204, 211, 213; spec-skills `emit_allowed`; 0 done-when findings; all verdict rows admit): PLAN-216 (#695) changed one line of `start.spec.js` (the project list is a list of links now: `getByRole('link', { name: 'plan-marshall', exact: true })` replaces the `tab` locator at `:125`); `StartView.svelte` and `ActMenu.svelte` are untouched since the verdicts. Emitted as the fifth running plan (N=4 is exceeded on the operator's word); re-read the anchors at start.
+
 ## Objective
 
 The start page's sources step still has raw controls and three smaller defects:
