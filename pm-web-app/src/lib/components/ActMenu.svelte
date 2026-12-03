@@ -7,6 +7,10 @@
     disabledReason?: string;
     advisory?: string;
     title?: string;
+    /** A number the act carries (the chat's replies that arrived while hidden). */
+    count?: number;
+    /** The accessible name of that number. */
+    countLabel?: string;
     onclick?: (event: MouseEvent) => void | Promise<void>;
   }
 </script>
@@ -14,6 +18,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import CountBadge from './CountBadge.svelte';
   import { uniqueId } from '../utils/uniqueId';
   import { t } from '../i18n';
 
@@ -220,6 +225,9 @@
         on:click={(event) => choose(item, event)}
       >
         <span class="act-menu__label">{item.label}</span>
+        {#if item.count}
+          <CountBadge count={item.count} label={item.countLabel} />
+        {/if}
         {#if hasReason}
           <span
             class="act-menu__reason"

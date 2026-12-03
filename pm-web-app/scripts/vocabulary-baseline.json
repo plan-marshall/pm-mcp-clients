@@ -11,7 +11,7 @@
     "input": 1
   },
   "src/lib/templates/GapStrip.svelte": {
-    "button": 4
+    "button": 2
   },
   "src/lib/views/DecisionView.svelte": {
     "button": 1

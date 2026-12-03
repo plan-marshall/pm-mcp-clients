@@ -757,6 +757,56 @@ describe('the side column of the chat', () => {
     expect(document.activeElement).toBe(editor);
   });
 
+  it('returns the focus to the object column’s head when nothing was remembered', async () => {
+    const props = {
+      levels: LEVELS,
+      label: 'Levels',
+      bodies: BODIES,
+      objectBody: 'Object body',
+      sideBody: 'The chat',
+      sideOpen: true,
+    };
+    const rendered = render(TriagePageFixture, { props });
+    reportBox(screen.getByTestId('triage-page'), 792, 800);
+    await tick();
+    expect(screen.getByTestId('side-column')).toHaveClass('side-column--taken');
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    await rendered.rerender({ ...props, sideOpen: false });
+    await tick();
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.closest('[data-column-index]')).toHaveAttribute(
+      'data-column-index',
+      String(LEVELS.length - 1),
+    );
+  });
+
+  it('keeps the focus in a docked chat the person is typing in when it takes the screen', async () => {
+    const props = {
+      levels: LEVELS,
+      label: 'Levels',
+      bodies: BODIES,
+      objectBody: 'Object body',
+      sideBody: 'The chat',
+      sideFieldLabel: 'Chat draft',
+      sideOpen: true,
+    };
+    render(TriagePageFixture, { props });
+    const frame = screen.getByTestId('triage-page');
+    reportBox(frame, 1216, 800);
+    await tick();
+    expect(screen.getByTestId('side-column')).not.toHaveClass('side-column--taken');
+    const editor = screen.getByRole('textbox', { name: 'Chat draft' });
+    editor.focus();
+
+    reportBox(frame, 792, 800);
+    await tick();
+
+    expect(screen.getByTestId('side-column')).toHaveClass('side-column--taken');
+    expect(document.activeElement).toBe(editor);
+  });
+
   it('returns the focus to a column the window shows, not to one it dropped', async () => {
     const props = {
       levels: LEVELS,

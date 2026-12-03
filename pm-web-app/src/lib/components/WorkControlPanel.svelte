@@ -52,6 +52,13 @@
     onDecompose?: () => void;
     /** Whether the panel stands in a list column's compact head: its main act alone, and no hold resolution (that stays on the plan's own page). */
     compact?: boolean;
+    /**
+     * The act that opens the page's own chat side column. When set, the panel never draws the live
+     * `ChatPanel`: the host owns the chat and shows it beside the page (`chat.adoc#placement`).
+     */
+    onChat?: (() => void) | null;
+    /** Replies that arrived while the chat was hidden, for the chat act's `CountBadge`. */
+    chatCount?: number;
     /** Whether the bar is hidden: the panel is a headless act runner, its dialogues only (a row menu's acts). */
     hideBar?: boolean;
   }
@@ -72,6 +79,8 @@
     onReview = () => {},
     onDecompose = () => {},
     compact = false,
+    onChat = null,
+    chatCount = 0,
     hideBar = false,
   }: Props = $props();
 
@@ -190,6 +199,12 @@
             resourceFailed ? 'control.epic.next_unreadable' : 'control.epic.next_waiting',
           )
         : spec.disabledReason,
+      ...(spec.id === 'chat' && chatCount > 0
+        ? {
+            count: chatCount,
+            countLabel: $t('control.chat.replies', { count: chatCount }),
+          }
+        : {}),
     };
   }
 
@@ -384,7 +399,7 @@
       return;
     }
     if (id === 'follow_up') {
-      void openChat();
+      requestChat();
       return;
     }
     void handleAction(id);
@@ -596,7 +611,7 @@
       return true;
     }
     if (action === 'chat') {
-      await openChat();
+      requestChat();
       return true;
     }
     if (subjectKind === 'epic' && (action === 'findings' || action === 'watches')) {
@@ -753,6 +768,15 @@
     } catch {
       // Keeping the current value needs no further read; the next open reads it again.
     }
+  }
+
+  /** Opens the chat: the page's own side column when the host owns it, the panel's otherwise. */
+  function requestChat(): void {
+    if (onChat !== null) {
+      onChat();
+      return;
+    }
+    void openChat();
   }
 
   async function openChat(): Promise<void> {
@@ -1218,7 +1242,7 @@
   onClose={closeHold}
 />
 
-{#if chatOpen}
+{#if chatOpen && (ended || onChat === null)}
   {#if ended}
     <ChatPanel
       open={true}

@@ -62,4 +62,55 @@ describe('AppShell', () => {
 
     expect(await screen.findByTestId('command-palette')).toBeInTheDocument();
   });
+
+  it('makes the shell regions inert while the phone chat takes the screen', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+
+    try {
+      arrange(true);
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+
+      render(AppShell, {
+        props: { themeChoice: 'system', onChooseTheme: () => {}, content },
+      });
+
+      await vi.waitFor(() => {
+        expect(screen.getByTestId('top-bar')).toHaveAttribute('inert');
+      });
+      expect(screen.getByTestId('bottom-bar')).toHaveAttribute('inert');
+      expect(screen.getByTestId('nav-rail')).toHaveAttribute('inert');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('leaves the shell alone while the chat is closed', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+
+    try {
+      arrange(true);
+      runtimeStore.update((state) => ({ ...state, chatOpen: false }));
+
+      render(AppShell, {
+        props: { themeChoice: 'system', onChooseTheme: () => {}, content },
+      });
+
+      expect(screen.getByTestId('top-bar')).not.toHaveAttribute('inert');
+      expect(screen.getByTestId('bottom-bar')).not.toHaveAttribute('inert');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
 });

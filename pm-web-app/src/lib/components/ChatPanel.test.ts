@@ -76,4 +76,18 @@ describe('ChatPanel component', () => {
     expect(screen.getByTestId('chat-disabled')).toBeInTheDocument();
     expect(screen.queryByTestId('chat-input')).not.toBeInTheDocument();
   });
+
+  it('sends once on a plain Enter and never during an IME composition', async () => {
+    const onSend = vi.fn();
+    render(ChatPanel, { props: { open: true, subject: 'fix-relay', turns, onSend } });
+    const field = screen.getByTestId('chat-input');
+
+    await fireEvent.input(field, { target: { value: 'Also the retry path' } });
+    await fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+    expect(onSend).not.toHaveBeenCalled();
+
+    await fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onSend).toHaveBeenCalledWith('Also the retry path');
+  });
 });
