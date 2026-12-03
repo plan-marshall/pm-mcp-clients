@@ -13,6 +13,8 @@ workstream: WS-03
 > - Gates: PLAN-205 is shipped (drop it). Still: after PLAN-211 (12 shared files), 207 (7) and 85 (5), in a quiet web window; the chain is 209, 85, 72, 226. Running plans share six files (`WorkControlPanel`, `EpicView`, `PlanView`, `ReportsView`, `EpicDecompositionView`, `OverviewView`): emit only when 192, 204 and 216 have merged. Add the PLAN-229 note (the audit's selectors are no longer in the blocking build).
 > - Not one plan with PLAN-226 (9 deliverables together); the order 72 then 226 is a real dependency. UA-090 font weights (44 places in 24 files) and UA-091 fallbacks (59 in 21 files) are "named as left" with no owner: the operator names a carrier or accepts them as left. Open: should the alias sweep land before 211, 207 and 85 (a mechanical sweep first is the cheaper rebase for the others) or after them as this spec says?
 
+> **Operator decision 2026-12-03** (handle-open walk, design choice 5 of 5, the operator: "1"; binds over the body and the cleanup note): the order stays 209, 85, 72, 226: the alias sweep lands AFTER PLAN-211, 207 and 85, in a quiet web window and only when 192, 204 and 216 have merged (a sweep first would conflict with all three staged plans); UA-091 (fallbacks, 59 places in 21 files) goes to PLAN-226 as part of its scan gaps; UA-090 (font weights, 44 places in 24 files) is ACCEPTED AS LEFT and named in the landing report, no plan carries it.
+
 ## Objective
 
 Remove the old token aliases and add a stylelint rule that fails on a raw hex value or an old token name in a view (VD-S-08; stylelint approved by the operator).

@@ -18,6 +18,8 @@ workstream: WS-03
 > - Refresh: D3 `NodeNarrative.svelte:353` (was `:323`), `CleanupView:844` (`:817`), `PlanView:2835` (`:2730`); `SegmentedControl:122-124` and `OverviewView:1428` hold. D4 `ProjectExplorerView` still allowlisted (`tokens.test.ts:50`), `readSvelteControlMetadata :1021`, `collectStyleRules :1073`, `templateStyle.ts rulesOf :41`, `ruleOf :75`; PLAN-205 shifted `tokens.test.ts` by +80 to +100. D5 `theme-readability.adoc#verification-matrix :192-193`. Fallbacks: 59 in 21 files (spec says 62). `PairingQr.svelte:85,99` (and an SVG `fill` at `:62` stylelint does not read).
 > - Option: D4 is test hygiene without a stylelint dependency and could be peeled off as its own plan (it shares `tokens.test.ts` with 72 and 207). The old-name and dot-token rules exist twice (vitest in 72, stylelint here): both stay. Shares `PlanView.svelte` with the running PLAN-192 and `OverviewView.svelte` with PLAN-216.
 
+> **Operator decision 2026-12-03** (handle-open walk, design choice 5 of 5): PLAN-226 carries UA-091 (fallbacks, 59 places in 21 files) as part of its scan gaps; UA-090 (font weights) is accepted as left and is not carried here. Order: after PLAN-72.
+
 ## Objective
 
 The operator's decision (`README.adoc:52`) says: "The token rules — no raw colour literal and no old token name in a view or a component — are enforced with stylelint in the Maven build." Today no stylelint exists (`package.json:32-56`). The token rules live as regex scans in `tokens.test.ts` (`:792-833`). UA-093 found what those scans miss:
