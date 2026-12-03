@@ -233,11 +233,12 @@
 
   /**
    * @returns the number of the step the wizard stands on (`1` for ①, `2` for ②, `3` for the
-   *   steps after the start)
+   *   started step, `4` for the epic's decomposition)
    */
   function stepNumber(current: StartStep): number {
     if (current === 'ready') return 2;
-    if (current === 'started' || current === 'decomposition') return 3;
+    if (current === 'started') return 3;
+    if (current === 'decomposition') return 4;
     return 1;
   }
 
@@ -985,12 +986,21 @@
             {#if stepNumber(step) > 2}✓{:else}②{/if}
           </span>
           <span>─</span>
-          <span class="start-view__mark" class:start-view__mark--active={stepNumber(step) === 3}>
+          <span
+            class="start-view__mark"
+            class:start-view__mark--active={stepNumber(step) === 3}
+            class:start-view__mark--done={stepNumber(step) === 4}
+          >
             ✓
           </span>
           {#if epic}
             <span>─</span>
-            <span class="start-view__mark">③</span>
+            <span
+              class="start-view__mark"
+              class:start-view__mark--active={stepNumber(step) === 4}
+            >
+              ③
+            </span>
           {/if}
         </span>
       {/if}
