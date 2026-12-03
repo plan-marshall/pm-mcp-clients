@@ -15,6 +15,8 @@ workstream: WS-07
 
 > **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): Q1 plan and project-setup (workspace) decisions now, epic and entry when the contract names the id (the same answer settles PLAN-137 D3); Q2 offer no machine decision chat, leave the mock; Q3 print `decision.chat.closed_elsewhere_no_device` and change the "(iPad)" example in `14-transcripts-decisions.adoc`; Q4 absorb PLAN-225's routing as D0, and (the same day, walk 7) the chat-dialogue residue of PLAN-225 and the PLAN-138 L3 items too, so the outline splits this plan past six deliverables; Q5 D3 (the start chat) is split out as the ready FIRST part. If Q1 adds ids to `DecisionEnvelope.java`, that file is in the running PLAN-213's surface: after 213 has merged.
 
+> **Operator decision 2026-12-03** (handle-open walk, the operator chose to fold): the chat-dialogue residue of PLAN-225 (D3, D4, D5 parts: notices not flushed after a reserved line, the latent minors) and the PLAN-138 L3 items are FOLDED IN (PLAN-225's own routing is D0). With D0 and the residue this plan passes the six-deliverable guard: the outline splits it into two staged parts, D3 (the start chat) as the ready first part (Q5). Item L3-2 of the idle-notice entry is answered by a fact: the design says notices print at the next prompt without cursor control (`28-chat.adoc:78`); add one design sentence about leaving the chat, no code. Sources: the PLAN-225 and PLAN-138 entries in `epic.md`.
+
 ## Objective
 
 The dialogue of PLAN-138 and PLAN-139 holds for every place a chat opens; the terminal has the plan's, the epic's and ended work's. This plan adds
