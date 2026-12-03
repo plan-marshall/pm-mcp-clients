@@ -343,6 +343,12 @@
     color: var(--color-text-secondary);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .pair-card__loading-text {
+      display: none;
+    }
+  }
+
   /*
    * Where the hero is hidden, first: where the page is too narrow to hold it beside a card that
    * keeps its command rows and its button whole. The threshold is the hero's 257 px wide figure,
