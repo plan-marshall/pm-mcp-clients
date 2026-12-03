@@ -232,6 +232,23 @@ class StartApiTest {
                             () -> assertFalse(text.contains(serverMessage), text));
     }
 
+    @ParameterizedTest(name = "in {0}: shows catalogue title when body names known code in top-level code field")
+    @ValueSource(strings = {"en", "de"})
+    @DisplayName("a refused act whose body carries a top-level code field shows the catalogue text")
+    void actRefusedWithTopLevelCodeFieldShowsCatalogueTitleFirst(String locale) throws Exception {
+        var serverMessage = Generators.letterStrings(12, 32).next();
+        serve(failure(409, "{\"code\":\"scope_not_found\",\"message\":\"" + serverMessage + "\"}"));
+
+        var refused = assertThrows(StartApi.StartActException.class,
+                            () -> api.act(ENTRY, "add_issue", Map.of()));
+
+        var text = refused.message(locale);
+        assertAll(
+                            () -> assertEquals("add_issue: " + ErrorTexts.title(locale, ApiErrorCode.SCOPE_NOT_FOUND),
+                                                text),
+                            () -> assertFalse(text.contains(serverMessage), text));
+    }
+
     @Test
     @DisplayName("a reply still written is read again until it is written")
     void entryChatTurnWaitsForTheReply() throws Exception {
