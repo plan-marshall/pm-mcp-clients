@@ -151,6 +151,18 @@ describe('InboxView component', () => {
     expect(within(rows[2]).getByTestId('inbox-detail')).toHaveTextContent('unknown');
   });
 
+  it('shows the unknown word for an item whose blocks the wire omits', () => {
+    seedList([
+      itemOf({ kind: 'credential', link: '/api/v1/credentials/github', blocks: undefined }),
+    ]);
+
+    render(InboxView);
+
+    const detail = screen.getByTestId('inbox-detail');
+    expect(detail).toHaveTextContent('unknown');
+    expect(detail).not.toHaveTextContent('blocks the plan');
+  });
+
   it('offers the act of each place as a button, and the due cleanup opens the cleanup job', () => {
     seedList([itemOf()]);
 

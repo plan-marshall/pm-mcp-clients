@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.overview.NeedsOperatorItem;
 
 /**
  * Self-contained envelope of a decision delivered to an operator (UC-PLN-2).
@@ -33,7 +34,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param scope         scope category ({@code PLAN}, {@code EPIC}, {@code PROJECT_SETUP}, {@code MACHINE})
  * @param askingPhase   phase or setup step that asked the decision
  * @param askingRole    role asking the question
- * @param blocks        what this decision blocks ({@code "plan"}, {@code "epic"}, {@code "setup"}, {@code "entry"}, {@code "task"}, {@code "nothing"})
+ * @param blocks        what this decision blocks ({@code "plan"}, {@code "epic"}, {@code "setup"}, {@code "entry"}, {@code "task"}, {@code "nothing"}); an absent or blank value reads as {@link NeedsOperatorItem#BLOCKS_OTHER}, and a value outside the vocabulary is stored as the wire carries it and worded as the unknown word where it is shown
  * @param reversibility reversibility rating
  * @param description   full explanation or rationale
  * @param evidence      structured evidence payload (files, lines, diffs, metrics)
@@ -177,13 +178,25 @@ public record DecisionEnvelope(
         return new DecisionEnvelope(
                 id, rev, title, JsonTree.string(map, "header"), subject, scope,
                 firstString(map, "asking_phase", "phase"), firstString(map, "asking_role", "role"),
-                Objects.requireNonNullElse(JsonTree.string(map, BLOCKS_KEY), "plan"), reversibility,
+                blocksOf(map), reversibility,
                 JsonTree.string(map, "description"), evidenceOf(map.get("evidence")), partsOf(map.get("parts")),
                 deliveredAt(JsonTree.string(map, "delivered_at")),
                 isWaiver, firstString(map, "waiver_gate", "gate"), firstString(map, "waiver_result", "result"),
                 firstString(map, "waiver_reason", "reason"),
                 JsonTree.string(map, "project"), JsonTree.string(map, "plan")
         );
+    }
+
+    /**
+     * Reads what the decision blocks: the wire value as it stands, or
+     * {@link NeedsOperatorItem#BLOCKS_OTHER} for an absent or blank one; never a default that claims
+     * the decision blocks its plan. A value outside the vocabulary keeps its wire spelling here and
+     * is worded as the unknown word where it is shown, so a record read from a later runtime is
+     * re-served unchanged.
+     */
+    private static String blocksOf(Map<String, Object> map) {
+        var wire = JsonTree.string(map, BLOCKS_KEY);
+        return wire == null || wire.isBlank() ? NeedsOperatorItem.BLOCKS_OTHER : wire;
     }
 
     /** The member under the current name, else the one under the legacy name. */

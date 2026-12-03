@@ -373,6 +373,30 @@ describe('DecisionView component', () => {
       expect(rowOf('v-unknown')).not.toHaveTextContent('blocks the plan');
     });
 
+    it('shows a decision without blocks with the unknown word in the list and in the detail', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...mockDecision,
+          id: 'v-absent',
+          title: 'A decision the wire omits blocks on',
+          blocks: undefined,
+          delivered_at: '2026-10-01T08:00:00Z',
+        },
+        mockDecision,
+      ]);
+      render(DecisionView);
+      await screen.findByText('Decisions');
+
+      const row = rowOf('v-absent');
+      expect(row).toHaveTextContent('unknown');
+      expect(row).not.toHaveTextContent('blocks the plan');
+      // The row that carries its value still renders beside it.
+      expect(rowOf('dec-101')).toHaveTextContent('blocks the plan');
+
+      const detail = await openDecision('v-absent');
+      expect(within(detail).getByText(/unknown · can be undone/)).toBeInTheDocument();
+    });
+
     it('orders the rows blocking first and then oldest', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
         { ...mockWaiver, id: 'WR-1', blocks: 'nothing', delivered_at: '2026-10-01T08:00:00Z' },

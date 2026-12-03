@@ -35,8 +35,8 @@ import de.planmarshall.api.json.JsonTree;
  * @param plan    the plan it belongs to, or {@code null}
  * @param since   when it started to wait, or {@code null} when the runtime measures none
  * @param blocks  what it blocks: one value of {@code plan}, {@code epic}, {@code setup},
- *                {@code entry}, {@code task} or {@code nothing}, never absent; a value this version
- *                does not know reads as {@link #BLOCKS_OTHER}
+ *                {@code entry}, {@code task} or {@code nothing}; an absent or blank value, and a
+ *                value this version does not know, read as {@link #BLOCKS_OTHER}
  */
 public record NeedsOperatorItem(
         NeedsOperatorKind kind,
@@ -126,18 +126,18 @@ public record NeedsOperatorItem(
     }
 
     /**
-     * Reads what the item blocks: an absent value is refused, because the contract carries one; a
-     * value outside the vocabulary reads as {@link #BLOCKS_OTHER}, so a value added after this
-     * version was built never fails the whole list.
+     * Reads what the item blocks: an absent or blank value reads as {@link #BLOCKS_OTHER}, the arm a
+     * value outside the vocabulary already takes, so a runtime that omits it never fails the whole
+     * list and no row claims the item blocks no work; a value added after this version was built
+     * reads the same way.
      *
      * @param map the map representation
      * @return the value of the vocabulary, or {@link #BLOCKS_OTHER}
-     * @throws JsonFormatException when the item carries no {@code blocks}
      */
-    private static String blocksOf(Map<String, Object> map) throws JsonFormatException {
+    private static String blocksOf(Map<String, Object> map) {
         var wire = JsonTree.string(map, BLOCKS_KEY);
         if (wire == null || wire.isBlank()) {
-            throw new JsonFormatException("Missing blocks in NeedsOperatorItem");
+            return BLOCKS_OTHER;
         }
         var value = wire.trim().toLowerCase(Locale.ROOT);
         return BLOCKS_VALUES.contains(value) ? value : BLOCKS_OTHER;
