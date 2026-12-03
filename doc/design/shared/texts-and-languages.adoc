@@ -71,6 +71,11 @@ The domain vocabulary stays as it is in every language: it is what the operator 
 |Bot |der |a review bot of the provider
 |Web-App |die |the web app of `PM-MCP`
 |Slot |der |a place a job or a worker takes from a bounded number (a build slot, a model slot)
+|Terminal |das |the terminal the operator works in, and the terminal client that runs in it
+|Listener |der |the network listener of the runtime that a browser or a device connects to
+|Setup |das |the onboarding of a machine or a project, and a step of it (_Setup-Schritt_)
+|Store |der |a store of the runtime on disk (the project store, the credential store)
+|Gate |das |a gate of a plan's verification or finalize phase, which a waiver can lift
 |===
 
 _Headless_ is translated ("ohne Oberfläche"): it describes how a harness runs, and is no word of the domain.

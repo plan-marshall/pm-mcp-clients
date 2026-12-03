@@ -437,7 +437,7 @@ describe('CleanupView component', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Lösche' }));
 
     const notice = await screen.findByRole('status');
-    expect(notice).toHaveTextContent('1 Plan · 1 Log · 1 ausgetragenes Projekt gelöscht');
+    expect(notice).toHaveTextContent('1 Plan · 1 Protokoll · 1 ausgetragenes Projekt gelöscht');
     expect(notice).not.toHaveTextContent('items');
   });
 

@@ -121,7 +121,7 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-WF-19[PM-WF-19]
 
 Implementation: none in this repository
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: none in this repository
 
 [#PM-WF-20]
 === PM-WF-20: Waiting for the Operator
@@ -177,7 +177,7 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SKILL-4[PM-SKILL
 
 Implementation: none in this repository
 
-Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+Verified by: none in this repository
 
 == link:../../plan-marshall-documentation/doc/requirements/04-tools.adoc[Tools]
 
