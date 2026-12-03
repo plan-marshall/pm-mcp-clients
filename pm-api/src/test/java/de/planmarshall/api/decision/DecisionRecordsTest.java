@@ -12,6 +12,7 @@ package de.planmarshall.api.decision;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -90,7 +91,7 @@ class DecisionRecordsTest {
             assertAll(
                     () -> assertEquals(NeedsOperatorItem.BLOCKS_OTHER, absent.blocks()),
                     () -> assertEquals(NeedsOperatorItem.BLOCKS_OTHER, blanked.blocks()),
-                    () -> assertFalse("plan".equals(absent.blocks())));
+                    () -> assertNotEquals("plan", absent.blocks()));
         }
 
         @Test
