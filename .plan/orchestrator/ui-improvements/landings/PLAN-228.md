@@ -5,7 +5,7 @@ workstream: WS-05
 pr: #683 (merge commit `99bda03b`, parent `c4fcaa97`)
 
 > Landing record for PLAN-228 `cli-routed-minors`, a runbook-lane plan (sender `rb-228-cli-routed-minors`, message `…-001.md`, created 2026-12-03T02:34:51Z, harness `antigravity`). Written after the message was checked against git, `gh` and the merged tree (the message is a lead, never a fact). 44 files, +533/−225, 11 commits. A level-3 read-only leaf read the diff in three layers; the orchestrator re-read the contested point (the committed German 80×24 delete screen) and it holds.
-> **The headline: D1 and D2 are met in the code and their tests fail on a revert. D3's terminal Done-when is NOT MET and the lane merged anyway: the committed German delete screens still have a line cut mid-word at 80 columns ("1 nicht mehr re" / "gistriertes Projekt", "1 nicht mehr registriertes P" / "rojekt löschen?") and carry English words ("merged (#214)", "no change", "last sweep today"). The spec says an unmet terminal Done-when is a blocker reported to the operator, never a skip. The defects pre-exist this PR (the before-run has them); the plan's own change, the single "Delete?", is met in both languages. The lane says `deliverables_done=1` of 3, which understates D1 and D2.**
+> **The headline: D1 and D2 are met in the code and their tests fail on a revert. D3's terminal Done-when is NOT MET and the lane merged anyway: the committed German delete screens still have a line cut mid-word at 80 columns ("1 nicht mehr re" / "gistriertes Projekt", "1 nicht mehr registriertes P" / "rojekt löschen?") and carry English words ("merged (#214)", "no change", "last sweep today"). The spec says an unmet terminal Done-when is a blocker reported to the operator, never a skip. The defects pre-exist this PR (the before-run has them); the plan's own change, the single "Delete?", is met in both languages. The lane says `deliverables_done=1` of 3: on the strict reading of the Done-when evidence orders that is right (see the addendum): D1 met; D2 met in code but two of its three Done-when clauses are not met as written.**
 
 ## Deliverable Fidelity vs Spec
 
@@ -84,3 +84,11 @@ Operator's word needed (nothing staged):
 2. Decide L3-2: keep "a known code drops the server message", or show the server detail after the title.
 3. Optional tests: an unmapped-code 404 for `project unenrol` (L3-7), `code()` for a top-level code (L3-3).
 4. Re-ground PLAN-140 and PLAN-219 at emission (above).
+
+## Addendum 2026-12-03 — a second run of the lane, report-only
+
+The operator ran the PLAN-228 lane a second time after the merge (report-only; no code change, no branch, no PR; its audit record is `.plan/temp/rb-228-cli-routed-minors/progress.md`) and pasted its output. It confirms this record and is stricter on D2:
+- D1 met; D3 not met (the German screens carry English fixture text and cut mid-word; the `.plan/temp/terminal/PLAN-228/{before,after}/` captures and the cited red and mutation logs are gone, so "the committed files equal the after-run's screens" is no longer evidenced by artefacts, only by the leaf's earlier diff).
+- **D2 is not fully met by its own Done-when (evidence order `test-first`):** `FindCommandTest.kindOfFallsBackToWireWhenCatalogueKeyIsAbsent` was added in the fix commit `3fa5474e`, not the red commit, and does not fail with `getOrDefault` restored; the `waitReasonLine` tests (red commit `2fa054b4`) pass on the old code because the branches pre-existed, so only a key-swap mutation proves them. This record graded D2 "met" on the code and the disclosed deviations; the stricter reading stands: the lane's `deliverables_done=1` of 3 is accurate, and a test-first order cannot be repaired after the merge.
+- The inbox resolver's `inbox_read_command` for this lane still emits `--plan-id 228-cli-routed-minors` (rejected by the `^[a-z][a-z0-9-]*$` validator): the standing digit-leading defect.
+- The second run says closing the D2 and D3 gaps is a new change on top of #683 (a new branch and PR), not a re-run of the lane. Only D3's German screens are a code gap; D2's gap is evidence order.
