@@ -257,9 +257,10 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
       it('renders attention and epic badges in OverviewView with theme roles', async () => {
         render(OverviewView);
 
-        const attentionBadge = await screen.findByText('! 2');
+        const attentionBadge = await screen.findByText('! 2 · decision');
         expect(attentionBadge).toBeInTheDocument();
-        expect(attentionBadge).toHaveClass('badge--attention');
+        expect(attentionBadge).toHaveClass('reason-badge');
+        expect(attentionBadge).toHaveClass('reason-badge--attention');
 
         const attentionStyle = window.getComputedStyle(attentionBadge);
         expect(attentionStyle.display).not.toBe('none');

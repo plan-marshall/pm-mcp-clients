@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import OverviewView from './OverviewView.svelte';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { runtimeStore } from '../stores/runtime';
@@ -215,8 +215,59 @@ describe('OverviewView component', () => {
     });
 
     // Check attention markers
-    expect(screen.getByText('! 2')).toBeInTheDocument();
+    expect(screen.getByText('! 2 · decision')).toBeInTheDocument();
     expect(screen.getByText('setup needs you')).toBeInTheDocument();
+  });
+
+  it('gives every running row one link to its object and a subject-named row menu, with no acts panel', async () => {
+    render(OverviewView);
+
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    const firstRow = screen.getAllByTestId('plan-card')[0];
+    expect(
+      within(firstRow).getByRole('link', { name: /Console history of answers/ }),
+    ).toHaveAttribute('href', '/plans/pln-console-history');
+    expect(
+      within(firstRow).getByRole('button', { name: /Console history of answers/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('overview-control')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
+
+    await fireEvent.click(screen.getByRole('radio', { name: 'by epic' }));
+    const epicCard = await screen.findByTestId('epic-card');
+    expect(within(epicCard).getByRole('link', { name: /client work/ })).toHaveAttribute(
+      'href',
+      '/epics/epc-client-work',
+    );
+    expect(within(epicCard).getByRole('button', { name: /client work/ })).toBeInTheDocument();
+
+    const nested = within(epicCard).getAllByTestId('plan-card');
+    expect(
+      within(nested[0]).getByRole('link', { name: /Overview resource of the runtime/ }),
+    ).toHaveAttribute('href', '/plans/pln-overview-resource');
+  });
+
+  it('runs the act a row menu entry names', async () => {
+    vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
+      subject_id: 'pln-console-history',
+      subject_kind: 'plan',
+      state: 'running',
+      pausing_point: 'task',
+      actions: [],
+    });
+    vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
+
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    const row = screen.getAllByTestId('plan-card')[0];
+    await fireEvent.click(
+      within(row).getByRole('button', { name: /Console history of answers/ }),
+    );
+    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Pause' }));
+
+    expect(await screen.findByTestId('control-dialog-pause')).toBeInTheDocument();
   });
 
   it('carries the plan’s queued chat revision on its overview row', async () => {
@@ -338,10 +389,11 @@ describe('OverviewView component', () => {
 
     // Off-track badge
     const offTrack = screen.getByTestId('off-track-badge');
-    expect(offTrack).toHaveTextContent('off track: repeating');
+    expect(offTrack).toHaveTextContent('needs a fix');
+    expect(offTrack).toHaveAttribute('title', expect.stringContaining('repeating'));
 
     // PR link
-    const prLink = screen.getByRole('link', { name: '#214' });
+    const prLink = screen.getByRole('link', { name: /PR #214/ });
     expect(prLink).toHaveAttribute(
       'href',
       'https://github.com/plan-marshall/pm-mcp-clients/pull/214',
@@ -434,7 +486,7 @@ describe('OverviewView component', () => {
     });
 
     const byPlanTitles = Array.from(
-      container.querySelectorAll('[data-testid="plan-card"] .work-card__open'),
+      container.querySelectorAll('[data-testid="plan-card"] .row-link__title'),
     ).map((el) => el.textContent?.trim() ?? '');
     expect(byPlanTitles).toEqual([
       'Console history of answers',
@@ -449,7 +501,7 @@ describe('OverviewView component', () => {
     });
 
     const byEpicTitles = Array.from(
-      container.querySelectorAll('[data-testid="plan-card"] .work-card__open'),
+      container.querySelectorAll('[data-testid="plan-card"] .row-link__title'),
     ).map((el) => el.textContent?.trim() ?? '');
     expect(new Set(byEpicTitles)).toEqual(new Set(byPlanTitles));
     expect(byEpicTitles).toHaveLength(byPlanTitles.length);
@@ -457,7 +509,7 @@ describe('OverviewView component', () => {
     const epicCard = screen.getByTestId('epic-card');
     const epicRows = epicCard.querySelectorAll('[data-testid="plan-card"]');
     expect(epicRows).toHaveLength(2);
-    expect(epicCard.querySelector('.badge--counts')?.textContent?.trim()).toBe(
+    expect(epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim()).toBe(
       `${epicRows.length} running · 3 staged`,
     );
   });
@@ -470,7 +522,7 @@ describe('OverviewView component', () => {
     const badgeIcons = ['init', 'refine', 'outline', 'plan', 'execute', 'finalize'].map((phase) =>
       workflowIconUrl(`phase.${phase}`),
     );
-    const badges = container.querySelectorAll('.badge--phase');
+    const badges = container.querySelectorAll('.phase-label');
     expect(badges.length).toBeGreaterThan(0);
     for (const badge of badges) {
       const style = badge.querySelector('.workflow-icon')?.getAttribute('style') ?? '';
@@ -488,7 +540,7 @@ describe('OverviewView component', () => {
       expect(screen.getByText('Console history of answers')).toBeInTheDocument();
     });
 
-    const coreProjectBtn = screen.getByRole('tab', { name: /pm-mcp-core/ });
+    const coreProjectBtn = screen.getByRole('link', { name: /pm-mcp-core/ });
     await fireEvent.click(coreProjectBtn);
 
     await waitFor(() => {
@@ -529,10 +581,7 @@ describe('OverviewView component', () => {
     expect(screen.queryByTestId('overview-ended-error')).toBeNull();
   });
 
-  it.each<[string, string[], string | null]>([
-    ['moves to the first project left when the open one is gone', ['pm-mcp-core'], 'pm-mcp-core'],
-    ['empties the running work when no project is left', [], null],
-  ])('on a live change it %s', async (_case, left, opened) => {
+  it('keeps a selected project the refreshed list lacks as one pinned row labelled ended, and reads no other project', async () => {
     let onEvent: ((event: string) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
       onEvent = callback as (event: string) => void;
@@ -541,19 +590,54 @@ describe('OverviewView component', () => {
     const detail = vi.spyOn(apiClient, 'getProjectDetail');
     render(OverviewView);
     await screen.findByText('Console history of answers');
+    detail.mockClear();
 
     vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
       ...mockProjects,
-      projects: mockProjects.projects.filter((project) => left.includes(project.project_id)),
+      projects: mockProjects.projects.filter((p) => p.project_id !== 'pm-mcp-clients'),
     });
     onEvent?.('project.changed');
 
-    await waitFor(() =>
-      expect(screen.queryByText('Console history of answers')).not.toBeInTheDocument(),
+    const pinned = await screen.findByTestId('pinned-project');
+    expect(pinned).toHaveTextContent('ended');
+    // The selection stays on the pinned project: no other project is read, and its detail stays readable.
+    expect(detail).not.toHaveBeenCalledWith('pm-mcp-core');
+    expect(screen.getByText('Console history of answers')).toBeInTheDocument();
+  });
+
+  it('keeps the rows and the focused row while a background detail read is pending', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    const rowLink = within(screen.getAllByTestId('plan-card')[0]).getByRole('link', {
+      name: /Console history of answers/,
+    });
+    rowLink.focus();
+    expect(rowLink).toHaveFocus();
+
+    let answerDetail: (value: ProjectDetailResponse) => void = () => {};
+    const detail = vi.spyOn(apiClient, 'getProjectDetail');
+    detail.mockClear();
+    detail.mockReturnValue(
+      new Promise<ProjectDetailResponse>((resolve) => {
+        answerDetail = resolve;
+      }),
     );
-    if (opened) {
-      expect(detail).toHaveBeenLastCalledWith(opened);
-    }
+
+    onEvent?.('project.changed');
+    await waitFor(() => expect(detail).toHaveBeenCalledTimes(1));
+
+    // The old answer stays: no skeleton, the same row node, still focused.
+    expect(screen.queryByTestId('skeleton')).toBeNull();
+    expect(rowLink.isConnected).toBe(true);
+    expect(rowLink).toHaveFocus();
+
+    answerDetail(mockDetailClients);
   });
 
   it('opens ended work view with outcomes, reasons, and pagination controls', async () => {
@@ -582,7 +666,7 @@ describe('OverviewView component', () => {
     ).toBeInTheDocument();
 
     // PR link
-    expect(screen.getByRole('link', { name: '#211' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /PR #211/ })).toBeInTheDocument();
 
     // Pagination buttons
     const olderBtn = screen.getByRole('button', { name: 'Older' });
@@ -758,7 +842,7 @@ describe('OverviewView component', () => {
       expect(screen.getByTestId('epic-card')).toBeInTheDocument();
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Message catalogue' }));
+    await fireEvent.click(screen.getByRole('link', { name: 'Message catalogue' }));
 
     const state = get(runtimeStore);
     expect(state.currentRoute).toBe('plan');
@@ -819,9 +903,9 @@ describe('OverviewView component', () => {
     render(OverviewView);
 
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /pm-mcp-clients/ })).toHaveAttribute(
-        'aria-selected',
-        'true',
+      expect(screen.getByRole('link', { name: /pm-mcp-clients/ })).toHaveAttribute(
+        'aria-current',
+        'page',
       );
     });
     expect(apiClient.getEndedWork).not.toHaveBeenCalled();
@@ -835,9 +919,9 @@ describe('OverviewView component', () => {
     await waitFor(() => {
       expect(screen.getByText('Session log and generations')).toBeInTheDocument();
     });
-    expect(screen.getByRole('tab', { name: /pm-mcp-core/ })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    expect(screen.getByRole('link', { name: /pm-mcp-core/ })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
   });
 
@@ -880,7 +964,7 @@ describe('OverviewView component', () => {
     expect(screen.getByText('Message catalogue')).toBeInTheDocument();
     expect(screen.queryByText('Console history of answers')).toBeNull();
     // The sidebar's project tiles are navigation, not list items.
-    expect(screen.getByRole('tab', { name: /pm-mcp-core/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /pm-mcp-core/ })).toBeInTheDocument();
   });
 
   it('filters the running plans by their epic and state', async () => {
@@ -943,6 +1027,114 @@ describe('OverviewView component', () => {
       'Nothing matches the filter.',
     );
     expect(screen.queryAllByTestId('ended-item')).toHaveLength(0);
+  });
+
+  it('draws no bare text button, no badge class and no href="#" in the plan, epic, ended and alongside rows', async () => {
+    const { container } = render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    const audit = () => {
+      const rows = container.querySelectorAll(
+        '[data-testid="plan-card"], [data-testid="epic-card"], [data-testid="ended-item"], [data-testid="alongside-section"]',
+      );
+      for (const row of rows) {
+        for (const el of row.querySelectorAll('button')) {
+          const classes = Array.from(el.classList);
+          expect(
+            classes.some((token) => token === 'btn' || token === 'icon-btn') ||
+              el.getAttribute('role') === 'menuitem',
+            `bare button: ${el.outerHTML}`,
+          ).toBe(true);
+        }
+      }
+      const badgeTokens = Array.from(container.querySelectorAll('[class]')).flatMap((el) =>
+        Array.from(el.classList).filter((token) => token.startsWith('badge')),
+      );
+      expect(badgeTokens).toEqual([]);
+      for (const anchor of container.querySelectorAll('a')) {
+        expect(anchor.getAttribute('href')).not.toBe('#');
+      }
+    };
+
+    audit();
+    await fireEvent.click(screen.getByRole('radio', { name: 'by epic' }));
+    await screen.findByTestId('epic-card');
+    audit();
+    await fireEvent.click(screen.getByText('Ended work'));
+    await waitFor(() => expect(screen.getAllByTestId('ended-item')).toHaveLength(3));
+    audit();
+  });
+
+  it('keeps a plan under its epic when the query matches the plan’s phase', async () => {
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+    await waitFor(() => expect(screen.getByTestId('epic-card')).toBeInTheDocument());
+
+    await typeFilter('execute');
+
+    const epicCard = screen.getByTestId('epic-card');
+    expect(within(epicCard).getByText('Overview resource of the runtime')).toBeInTheDocument();
+    expect(screen.queryByText('without epic')).toBeNull();
+  });
+
+  it('reads no active work for an empty project, once with no project, and only the error after a failed read', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [],
+      epics: [],
+      alongside_landings: [],
+    });
+    const empty = render(OverviewView);
+    expect(await screen.findByTestId('running-none-active')).toHaveTextContent(
+      'No active work in this project.',
+    );
+    expect(screen.queryByText('Nothing matches the filter.')).toBeNull();
+    empty.unmount();
+
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    const noProject = render(OverviewView);
+    await waitFor(() =>
+      expect(screen.getAllByText('Nothing runs. Start a plan in a project, or enrol one.')).toHaveLength(
+        1,
+      ),
+    );
+    noProject.unmount();
+
+    vi.spyOn(apiClient, 'getProjects').mockRejectedValue(new ClientError('network_offline'));
+    render(OverviewView);
+    expect(await screen.findByTestId('overview-error')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Nothing runs. Start a plan in a project, or enrol one.'),
+    ).toBeNull();
+  });
+
+  it('shows the since column as the duration alone, without the phase token', async () => {
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    const row = screen.getAllByTestId('plan-card')[0];
+    const since = within(row).getByTestId('col-since');
+    expect(since.textContent?.trim()).not.toBe('');
+    expect(since.textContent).not.toContain('execute');
+    expect(since.textContent).not.toContain('in ');
+  });
+
+  it('writes the ended page into the history entry and restores it on a fresh mount of that entry', async () => {
+    const ended = vi
+      .spyOn(apiClient, 'getEndedWork')
+      .mockImplementation(async (_project, page) => ({ ...mockEndedPage, page: page ?? 1 }));
+    const first = render(OverviewView);
+    await fireEvent.click(await screen.findByText('Ended work'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Older' }));
+    await waitFor(() => expect(ended).toHaveBeenLastCalledWith('pm-mcp-clients', 2));
+    expect(window.history.state?.endedPage).toBe(2);
+    first.unmount();
+
+    runtimeStore.update((s) => ({ ...s, lensMode: 'ended', lensProject: 'pm-mcp-clients' }));
+    ended.mockClear();
+    render(OverviewView);
+    await waitFor(() => expect(ended).toHaveBeenCalledWith('pm-mcp-clients', 2));
   });
 
   it('shows a second overview address changing the view', async () => {
