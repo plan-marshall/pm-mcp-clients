@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-212",
+  "slug": "mock-epic-cancel-rows-and-holds",
+  "workstream": "WS-01",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-212-mock-epic-cancel-rows-and-holds",
+  "pr": "696",
+  "landing": "landings/PLAN-212.md",
+  "seq": 212
+}

@@ -20,6 +20,8 @@ workstream: WS-02
 
 > **Operator decision 2026-12-03** (handle-open walk, the operator chose to fold): the focus and forced-colours residue is FOLDED IN as the 6th deliverable, before the browser check (the cap of the split guard: nothing more may be folded in): a `@media (forced-colors: active)` block on `WorkflowIcon.svelte` (`:30-40`: `currentColor` background under a mask), the `ActMenu` focus ring off the dimmed element (`ActMenu.svelte:305-312`) with a contrast test, and the ring guard in `tokens.test.ts` also catching `!important` and `outline: none` in `components/`. Add `pm-web-app/src/lib/components/WorkflowIcon.svelte`, its test, `pm-web-app/src/lib/components/ActMenu.svelte` and `pm-web-app/src/lib/tokens.test.ts` (verify the path) to the Expected Surface. Sources: the PLAN-205 entries in `epic.md`.
 
+> **Emit note 2026-12-03** (emit of PLAN-211 after the landings of PLAN-212 #696 and PLAN-216 #695; gates at emit: surface declarative, 0 files shared with the in-flight 192, 204, 213, spec-skills `emit_allowed`, 0 done-when findings; every claim row is `stale: declared_surface_touched`, so re-read each anchor at start, verify-first): `OverviewView.svelte` is rewritten by PLAN-216, its `max-width: 768px` media query is now near `:1848` (was `:1905`), the file is 1876 lines; the Overview's `WorkControlPanel` runs headless (`hideBar`). Running overlap: PLAN-192 adds `ChatPanel` at `:319` (a `max-width: 768px` there turns the new guard red: the second to land merges main).
+
 ## Objective
 
 Motion the person asked to reduce still runs, ten parts switch to the phone layout one pixel early, and the first paint can take the wrong canvas:
