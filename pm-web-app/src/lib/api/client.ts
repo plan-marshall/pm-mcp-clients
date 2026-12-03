@@ -113,10 +113,10 @@ export interface NeedsOperatorItem {
   since?: string | null;
   /**
    * What it blocks: one value of `plan`, `epic`, `setup`, `entry`, `task` or `nothing`, the same
-   * vocabulary a decision carries (`needs-and-find.adoc`, What It Blocks). Never absent.
+   * vocabulary a decision carries (`needs-and-find.adoc`, What It Blocks). The wire may omit it; the
+   * view words an absent value as the unknown word.
    */
-  blocks: string;
-}
+  blocks?: string | null;}
 
 /** One page of the list of what waits (`GET /api/v1/machine/needs-operator`). */
 export interface NeedsOperatorPage {
@@ -1197,7 +1197,8 @@ export interface DecisionEnvelope {
   plan?: string;
   asking_phase?: string;
   asking_role?: string;
-  blocks: string;
+  /** What it blocks; the wire may omit it, and the view words an absent value as the unknown word. */
+  blocks?: string | null;
   reversibility: string;
   description?: string;
   evidence?: Record<string, unknown>;
