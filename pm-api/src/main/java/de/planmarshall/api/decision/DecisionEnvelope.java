@@ -34,7 +34,7 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
  * @param scope         scope category ({@code PLAN}, {@code EPIC}, {@code PROJECT_SETUP}, {@code MACHINE})
  * @param askingPhase   phase or setup step that asked the decision
  * @param askingRole    role asking the question
- * @param blocks        what this decision blocks ({@code "plan"}, {@code "epic"}, {@code "setup"}, {@code "entry"}, {@code "task"}, {@code "nothing"}); an absent or blank value, and a value this version does not know, read as {@link NeedsOperatorItem#BLOCKS_OTHER}
+ * @param blocks        what this decision blocks ({@code "plan"}, {@code "epic"}, {@code "setup"}, {@code "entry"}, {@code "task"}, {@code "nothing"}); an absent or blank value reads as {@link NeedsOperatorItem#BLOCKS_OTHER}, and a value outside the vocabulary is stored as the wire carries it and worded as the unknown word where it is shown
  * @param reversibility reversibility rating
  * @param description   full explanation or rationale
  * @param evidence      structured evidence payload (files, lines, diffs, metrics)
@@ -188,9 +188,11 @@ public record DecisionEnvelope(
     }
 
     /**
-     * Reads what the decision blocks: the wire value, or {@link NeedsOperatorItem#BLOCKS_OTHER} for
-     * an absent or blank one, the same arm a value outside the vocabulary takes; never a default
-     * that claims the decision blocks its plan.
+     * Reads what the decision blocks: the wire value as it stands, or
+     * {@link NeedsOperatorItem#BLOCKS_OTHER} for an absent or blank one; never a default that claims
+     * the decision blocks its plan. A value outside the vocabulary keeps its wire spelling here and
+     * is worded as the unknown word where it is shown, so a record read from a later runtime is
+     * re-served unchanged.
      */
     private static String blocksOf(Map<String, Object> map) {
         var wire = JsonTree.string(map, BLOCKS_KEY);
