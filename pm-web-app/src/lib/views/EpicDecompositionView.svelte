@@ -25,6 +25,8 @@
    */
   let projectId = $state('');
   let projectResolvedFor = '';
+  /** The read that owns the view's state: an answer from an earlier epic is dropped. */
+  let loadGeneration = 0;
 
   let cut = $state<EpicDecomposition | null>(null);
   let isLoading = $state(true);
@@ -72,22 +74,30 @@
 
   async function load(initial = false) {
     if (!epicId) return;
+    // The epic this load serves, captured before any await: the route may change while a read
+    // runs, and a late answer must never be stored as the new epic's project.
+    const targetId = epicId;
+    const generation = ++loadGeneration;
     if (initial) isLoading = true;
     loadError = null;
     try {
       // The epic's own resource names its project; read once per epic. While it is unresolved the
       // view stays in its loading state, and a failed read shows the error pattern without ever
       // sending a decomposition request under a guessed project.
-      if (projectResolvedFor !== epicId) {
-        const resource = await apiClient.getEpicResource(epicId);
+      if (projectResolvedFor !== targetId) {
+        const resource = await apiClient.getEpicResource(targetId);
+        if (generation !== loadGeneration) return;
         projectId = resource.project_id;
-        projectResolvedFor = epicId;
+        projectResolvedFor = targetId;
       }
-      cut = await apiClient.getDecomposition(projectId, epicId);
+      const nextCut = await apiClient.getDecomposition(projectId, targetId);
+      if (generation !== loadGeneration) return;
+      cut = nextCut;
     } catch (err: unknown) {
+      if (generation !== loadGeneration) return;
       loadError = errorCodeOf(err);
     } finally {
-      if (initial) isLoading = false;
+      if (generation === loadGeneration && initial) isLoading = false;
     }
   }
 

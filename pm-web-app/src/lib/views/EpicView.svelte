@@ -307,6 +307,9 @@
   });
 
   onDestroy(() => {
+    // A read still in flight belongs to the view that is going away: advancing the generation makes
+    // its continuation return before it writes a title or a resource into the store.
+    epicLoadGeneration++;
     runtimeStore.update((s) => ({ ...s, currentEpicResource: null, currentEpicTitle: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
@@ -320,9 +323,10 @@
     const currentId = epicId;
     const gen = ++epicLoadGeneration;
     if (initial) isLoading = true;
-    // The failure of an earlier read stays on screen until a read answers: a page that blanked its
-    // banner, or its error, the moment a retry started would tell the operator the failure is gone
-    // while the bar still says the read runs.
+    // The failure of an earlier read of this epic stays on screen until a read answers: a page that
+    // blanked its banner, or its error, the moment a retry started would tell the operator the
+    // failure is gone while the bar still says the read runs. A change of epic is not that case:
+    // the switch branch clears both codes before the new epic's reads begin.
     resourceLoading = true;
     const [process, epicResource] = await Promise.allSettled([
       apiClient.getEpicProcess(currentId),
