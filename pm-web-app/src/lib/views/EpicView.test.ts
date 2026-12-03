@@ -1024,7 +1024,7 @@ describe('EpicView component', () => {
     expect(await screen.findByTestId('epic-title')).toHaveTextContent('relay-v2');
   });
 
-  it('stores the epic’s title beside its resource, and clears it on a switch and on destroy', async () => {
+  it('stores the epic’s title beside its resource and clears it on a switch', async () => {
     vi.spyOn(apiClient, 'getEpicProcess').mockImplementation((id: string) =>
       id === 'relay-v2'
         ? new Promise<EpicProcess>(() => {})
@@ -1032,7 +1032,7 @@ describe('EpicView component', () => {
     );
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
 
-    const { unmount } = render(EpicView);
+    render(EpicView);
     await screen.findByTestId('epic-title');
 
     expect(get(runtimeStore).currentEpicTitle).toEqual({
@@ -1043,9 +1043,39 @@ describe('EpicView component', () => {
     // A switch clears the title at once, before the new epic's own read answers.
     runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-v2' }));
     await waitFor(() => expect(get(runtimeStore).currentEpicTitle).toBeNull());
+  });
 
-    // Destroying the view clears it too.
+  it('clears the epic title on destroy and drops a read that answers afterwards', async () => {
+    let deliver: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      deliver = callback as (event: string) => void;
+      return () => {};
+    });
+    let release: ((value: EpicProcess) => void) | undefined;
+    const read = vi
+      .spyOn(apiClient, 'getEpicProcess')
+      .mockResolvedValueOnce({ ...mockEpic, title: 'Relay Hardening' })
+      .mockImplementationOnce(() => new Promise<EpicProcess>((resolve) => (release = resolve)));
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+
+    const { unmount } = render(EpicView);
+    await screen.findByTestId('epic-title');
+    expect(get(runtimeStore).currentEpicTitle).toEqual({
+      epicId: 'relay-hardening',
+      title: 'Relay Hardening',
+    });
+
+    // A reload is still pending when the view goes away.
+    deliver!('epic.row_changed');
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+
     unmount();
+    expect(get(runtimeStore).currentEpicTitle).toBeNull();
+
+    // The destroyed view's read answers: it must not write the title back.
+    release?.({ ...mockEpic, title: 'Relay Hardening' });
+    await tick();
+    await tick();
     expect(get(runtimeStore).currentEpicTitle).toBeNull();
   });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import EpicDecompositionView from './EpicDecompositionView.svelte';
 import { apiClient, type EpicDecomposition, type EpicResource } from '../api/client';
 import { ClientError } from '../api/errors';
@@ -155,6 +156,49 @@ describe('EpicDecompositionView', () => {
     const error = await screen.findByTestId('decomposition-error');
     expect(error).toHaveTextContent('The machine is not reachable');
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('keeps the project of the epic it started for when the route switches mid-read', async () => {
+    // A's resource read stays pending while the route switches to B.
+    let releaseA: ((value: EpicResource) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicResource').mockImplementation((id: string) =>
+      id === 'relay-hardening'
+        ? new Promise<EpicResource>((resolve) => (releaseA = resolve))
+        : Promise.resolve(epicResource('plan-marshall')),
+    );
+    const get = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+
+    render(EpicDecompositionView);
+    // A's resource read starts and stays pending before the route switches.
+    await vi.waitFor(() =>
+      expect(apiClient.getEpicResource).toHaveBeenCalledWith('relay-hardening'),
+    );
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
+    await vi.waitFor(() => expect(get).toHaveBeenCalledWith('plan-marshall', 'platform-setup'));
+
+    // A answers late: its project must not be stored for B, and must send no request.
+    releaseA?.(epicResource('pm-mcp-clients'));
+    await tick();
+    await tick();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalledWith('pm-mcp-clients', 'platform-setup');
+  });
+
+  it('reuses the epic’s project on an event-driven reload', async () => {
+    let deliver: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      deliver = callback as (event: string) => void;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(epicResource('plan-marshall'));
+    const get = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+
+    render(EpicDecompositionView);
+    await screen.findByTestId('plan-relay-cursor-order');
+
+    deliver?.('epic.decomposition_updated');
+    await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(get).toHaveBeenLastCalledWith('plan-marshall', 'relay-hardening');
   });
 
   it('draws skeletons while the cut is being read', async () => {
