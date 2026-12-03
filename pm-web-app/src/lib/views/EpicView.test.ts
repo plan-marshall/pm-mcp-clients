@@ -1269,19 +1269,59 @@ describe('EpicView component', () => {
       turns: [],
       before: null,
     };
-    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
-    vi.spyOn(apiClient, 'request').mockImplementation(() => Promise.resolve(chat) as never);
+    let emit: (event: string, data: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+      emit = onEvent;
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve(chat) as never;
+      }
+      if (target.endsWith('/actions')) {
+        return Promise.resolve({ state: 'running' }) as never;
+      }
+      if (target.endsWith('/holds')) {
+        return Promise.resolve([]) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
     runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
 
     render(EpicView);
     await screen.findByTestId('side-column');
 
     expect(screen.getByTestId('chat')).toBeInTheDocument();
+
+    // A draft typed here stays with the chat across a hide.
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Your message' }), {
+      target: { value: 'half a thought' },
+    });
     await fireEvent.click(
       screen.getByTestId('side-column').querySelector('button') as HTMLElement,
     );
 
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
     expect(get(runtimeStore).chatOpen).toBe(false);
+
+    // A reply that arrives while the chat is hidden is counted on the epic's chat act.
+    emit('chat.turn.completed', {
+      chat_id: 'C-0002',
+      turn_id: 'T-9003',
+      kind: 'message',
+      status: 'complete',
+      untrusted: false,
+      text: 'A reply that arrived meanwhile.',
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('action-chat').querySelector('[data-testid="count-badge"]'),
+      ).not.toBeNull(),
+    );
+
+    await fireEvent.click(screen.getByTestId('action-chat'));
+    await screen.findByTestId('side-column');
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
   });
 });

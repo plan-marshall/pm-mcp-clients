@@ -59,6 +59,8 @@
   let lastControl: HTMLElement | null = null;
   /** The side column's state of the previous render, so a change is seen once. */
   let wasTaken = false;
+  /** Whether the side column stood beside the page on the previous render. */
+  let wasShown = false;
 
   onMount(() => {
     const element = frame;
@@ -93,38 +95,55 @@
   }
 
   // The focus never falls to the page when the chat takes the space: it moves into the chat, and it
-  // returns to the control it left when the chat comes back — as `TriagePage` does
+  // returns to the control it left when the chat comes back or goes — as `TriagePage` does
   // (`navigation.adoc#side-columns`, `#keys`). A chat that only becomes docked keeps its own focus,
   // so a person typing in it is never moved.
   afterUpdate(() => {
-    if (sideTaken === wasTaken) {
+    const shown = sideShown;
+    const taken = sideTaken;
+    if (taken === wasTaken && shown === wasShown) {
       return;
     }
-    wasTaken = sideTaken;
-    if (sideTaken) {
+    if (!wasTaken && taken) {
       remembered = lastControl;
-      frame?.querySelector<HTMLElement>('[data-testid="side-column"] button')?.focus();
-      return;
+      const active = document.activeElement as HTMLElement | null;
+      // The person may already be typing in the docked chat: the resize never moves that focus.
+      if (active?.closest('[data-testid="side-column"]') === null || active === null) {
+        frame?.querySelector<HTMLElement>('[data-testid="side-column"] button')?.focus();
+      }
+    } else if (!shown && (wasShown || wasTaken)) {
+      // The chat is gone — hidden while docked, or after taking the space: the focus returns.
+      restoreFocus();
     }
-    const target = remembered;
+    wasTaken = taken;
+    wasShown = shown;
+  });
+
+  /** Gives the focus back to the control the chat left, or to the page's head where none is known. */
+  function restoreFocus(): void {
+    const target = remembered ?? lastControl;
     remembered = null;
-    if (sideShown) {
+    const active = document.activeElement as HTMLElement | null;
+    const stillOurs =
+      active === null || active === document.body || frame?.contains(active) === true;
+    if (!stillOurs) {
       return;
     }
     if (target !== null && target.isConnected) {
       target.focus();
       return;
     }
-    const heading = frame?.querySelector<HTMLElement>(
-      '.object-page__main h1, .object-page__main h2, .object-page__main .object-page__title',
-    );
+    const heading =
+      frame?.querySelector<HTMLElement>(
+        '.object-page__main h1, .object-page__main h2, .object-page__main .object-page__title',
+      ) ?? null;
     if (heading !== null) {
       if (!heading.hasAttribute('tabindex')) {
         heading.setAttribute('tabindex', '-1');
       }
       heading.focus();
     }
-  });
+  }
 
   /**
    * @param event the key press in the page
@@ -154,7 +173,7 @@
   <div
     class="object-page__main"
     data-testid="object-page-main"
-    inert={sideTaken ? '' : undefined}
+    {...(sideTaken ? { inert: true } : {})}
     onfocusin={rememberControl}
   >
     {#if compact}
@@ -227,7 +246,7 @@
 
   {#if sideShown && side}
     <SideColumn
-      {side}
+      side={side as Snippet}
       width={layout.sideWidth}
       takesSpace={layout.sideTakesSpace}
       onHide={onHideSide}
@@ -248,12 +267,16 @@
   }
 
   /* With the chat docked the page is the row that holds it: the object keeps the room the side
-     column leaves, measured on this container. */
+     column leaves, measured on this container, and its own cap. */
   .object-page--side {
     flex-direction: row;
     align-items: flex-start;
     max-width: none;
     margin-inline: 0;
+  }
+
+  .object-page--side .object-page__main {
+    max-inline-size: 1440px;
   }
 
   .object-page__main {

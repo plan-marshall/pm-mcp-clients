@@ -439,6 +439,9 @@
       return;
     }
     if (remembered === null && index === null) {
+      // Nothing was remembered because the focus never left the page: it goes to the object
+      // column's head rather than falling to the page body (`navigation.adoc#keys`).
+      focusColumn(nearestVisible(levels.length - 1));
       return;
     }
     // The focus returns only while it is still the template's: a person who moved to the shell keeps

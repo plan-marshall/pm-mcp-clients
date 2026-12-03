@@ -24,6 +24,8 @@
     proposalVersion?: number | null;
     plan?: string;
     endedNotice?: string;
+    /** The chat's scroll memory: the position is kept per chat across a hide (`chat.adoc#placement`). */
+    scrollKey?: string;
     onloadolder?: () => Promise<void> | void;
     onretry?: (clientTurnId: string) => void;
     onedit?: (clientTurnId: string) => void;
@@ -48,6 +50,7 @@
     proposalVersion = null,
     plan = '',
     endedNotice = '',
+    scrollKey = '',
     onloadolder,
     onretry,
     onedit,
@@ -69,6 +72,21 @@
   let scrolledFocusTurnId = '';
   /** The navigation request the scroll last served, so a repeated "Show it" scrolls again. */
   let scrolledRequest = -1;
+  /** The scroll memory's key, and the position a previous mount of the same chat left. */
+  const SCROLL_KEY_PREFIX = 'pm_chat_scroll:';
+  let restoredScrollKey = '';
+
+  /** Keeps the reader's place for this chat, so hiding and returning never jumps to the end. */
+  function saveScroll(): void {
+    if (!scrollKey || !logEl) {
+      return;
+    }
+    try {
+      sessionStorage.setItem(SCROLL_KEY_PREFIX + scrollKey, String(Math.round(logEl.scrollTop)));
+    } catch {
+      // A browser that refuses storage keeps the position for this mount only.
+    }
+  }
 
   let isBusy = $derived(
     turns.some((turn) => turn.author !== 'operator' && turn.status === 'streaming'),
@@ -105,6 +123,7 @@
 
   function handleScroll(): void {
     if (!logEl) return;
+    saveScroll();
     if (topLoading) {
       userScrolledDuringLoad = true;
       pendingUserTop = logEl.scrollTop;
@@ -124,6 +143,7 @@
     logEl.scrollTop = logEl.scrollHeight;
     pinnedToBottom = true;
     hasUnreadReply = false;
+    saveScroll();
   }
 
   function findTurnElement(container: HTMLElement, targetTurnId: string): HTMLElement | null {
@@ -167,6 +187,35 @@
       userScrolledDuringLoad = false;
     }
   }
+
+  // A chat the page re-mounts returns to the place the reader left, per chat (`chat.adoc#placement`).
+  $effect(() => {
+    const key = scrollKey;
+    const element = logEl;
+    if (!key || !element || restoredScrollKey === key) {
+      return;
+    }
+    restoredScrollKey = key;
+    let stored: number | null = null;
+    try {
+      const raw = sessionStorage.getItem(SCROLL_KEY_PREFIX + key);
+      if (raw !== null) {
+        stored = Number.parseInt(raw, 10);
+      }
+    } catch {
+      stored = null;
+    }
+    if (stored === null || Number.isNaN(stored)) {
+      return;
+    }
+    void tick().then(() => {
+      if (!logEl) {
+        return;
+      }
+      logEl.scrollTop = stored as number;
+      pinnedToBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight <= 24;
+    });
+  });
 
   $effect(() => {
     const count = turns.length;

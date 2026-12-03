@@ -125,7 +125,7 @@
   // its stream — running, so the act can count the replies that arrived meanwhile
   // (`chat.adoc#placement`, `navigation.adoc#side-columns`).
   const chatTarget = $derived({ kind: 'plan' as const, id: planId });
-  const chatOpen = $derived($runtimeStore.chatOpen && !taskLevelTaskId);
+  const chatOpen = $derived($runtimeStore.chatOpen ?? false);
   let chatStore = $state<ChatStore | null>(null);
   let chatStoreKey = $state('');
   let chatHiddenReplies = $state(0);
@@ -139,6 +139,9 @@
     if (key === chatStoreKey) {
       return;
     }
+    // A change of subject leaves no stream behind: the old chat is closed before the new opens.
+    chatStore?.disconnect();
+    chatConnected = null;
     chatStoreKey = key;
     chatStore = chatStoreFor(chatTarget);
   });
@@ -163,7 +166,7 @@
     void store.connect({ turnId: $runtimeStore.chatTurn });
   });
 
-  // A change of subject leaves no stream behind: the page closes the chat it held before.
+  // A subject change while the chat is hidden closes the chat the page held before.
   $effect(() => {
     const key = subjectKeyFor(chatTarget);
     if (chatStoreKey !== '' && key !== chatStoreKey) {
@@ -2067,7 +2070,7 @@
 {#snippet planChatSide()}
   {#if chatStore}
     <Chat
-      subject={{ kind: 'plan', id: planId, title: plan?.title ?? planId }}
+      subject={{ kind: 'plan' as const, id: planId, title: plan?.title ?? planId }}
       scope="plan"
       store={chatStore}
       turnId={$runtimeStore.chatTurn}

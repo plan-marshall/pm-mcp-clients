@@ -75,7 +75,7 @@
   // The page owns its subject's chat side column, as the plan page does: hiding it keeps the store
   // running, and the chat act counts the replies that arrived meanwhile.
   const chatTarget = $derived({ kind: 'epic' as const, id: epicId });
-  const chatOpen = $derived($runtimeStore.chatOpen);
+  const chatOpen = $derived($runtimeStore.chatOpen ?? false);
   let chatStore = $state<ChatStore | null>(null);
   let chatStoreKey = $state('');
   let chatHiddenReplies = $state(0);
@@ -89,6 +89,9 @@
     if (key === chatStoreKey) {
       return;
     }
+    // A change of epic leaves no stream behind: the old chat is closed before the new opens.
+    chatStore?.disconnect();
+    chatConnected = null;
     chatStoreKey = key;
     chatStore = chatStoreFor(chatTarget);
   });
@@ -113,7 +116,7 @@
     void store.connect({ turnId: $runtimeStore.chatTurn });
   });
 
-  // A change of epic leaves no stream behind: the page closes the chat it held before.
+  // A subject change while the chat is hidden closes the chat the page held before.
   $effect(() => {
     const key = subjectKeyFor(chatTarget);
     if (chatStoreKey !== '' && key !== chatStoreKey) {
@@ -787,7 +790,7 @@
 {#snippet epicChatSide()}
   {#if chatStore}
     <Chat
-      subject={{ kind: 'epic', id: epicId, title: epic?.title ?? epicId }}
+      subject={{ kind: 'epic' as const, id: epicId, title: epic?.title ?? epicId }}
       scope="epic"
       store={chatStore}
       turnId={$runtimeStore.chatTurn}

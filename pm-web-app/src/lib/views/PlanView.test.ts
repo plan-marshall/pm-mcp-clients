@@ -4081,9 +4081,19 @@ describe('PlanView chat side column', () => {
     vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
-    vi.spyOn(apiClient, 'request').mockImplementation(
-      () => Promise.resolve(chatResource()) as never,
-    );
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve(chatResource()) as never;
+      }
+      if (target.endsWith('/actions')) {
+        return Promise.resolve({ state: 'running' }) as never;
+      }
+      if (target.endsWith('/holds')) {
+        return Promise.resolve([]) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
   });
 
   it('opens the plan chat in the side column from chat=open and hides it by replacing the address', async () => {
@@ -4100,6 +4110,7 @@ describe('PlanView chat side column', () => {
       target: { value: 'half a thought' },
     });
 
+    const historyBefore = window.history.length;
     await fireEvent.click(
       within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
     );
@@ -4107,6 +4118,7 @@ describe('PlanView chat side column', () => {
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
     expect(get(runtimeStore).chatOpen).toBe(false);
     expect(window.location.search).not.toContain('chat');
+    expect(window.history.length).toBe(historyBefore);
 
     await fireEvent.click(screen.getByTestId('action-chat'));
     await screen.findByTestId('side-column');

@@ -59,7 +59,7 @@
   }));
   let storeKey = $state(initial.key);
   let ownedStore = $state<ChatStore | null>(initial.store);
-  const activeStore = $derived(injectedStore ?? ownedStore);
+  const activeStore = $derived((injectedStore ?? ownedStore) as ChatStore);
 
   let chatState = $state<ChatStoreState>(
     untrack(() => ({
@@ -679,6 +679,7 @@
         proposalVersion={appliedVersion}
         plan={revisionPlan}
         {endedNotice}
+        scrollKey={`${subjectKeyFor(subject)}:${chatState.chat?.id ?? ''}`}
         onloadolder={() => activeStore.loadOlder()}
         onretry={(clientTurnId) => activeStore.retryTurn(clientTurnId)}
         onedit={(clientTurnId) => {

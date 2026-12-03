@@ -757,6 +757,31 @@ describe('the side column of the chat', () => {
     expect(document.activeElement).toBe(editor);
   });
 
+  it('returns the focus to the object column’s head when nothing was remembered', async () => {
+    const props = {
+      levels: LEVELS,
+      label: 'Levels',
+      bodies: BODIES,
+      objectBody: 'Object body',
+      sideBody: 'The chat',
+      sideOpen: true,
+    };
+    const rendered = render(TriagePageFixture, { props });
+    reportBox(screen.getByTestId('triage-page'), 792, 800);
+    await tick();
+    expect(screen.getByTestId('side-column')).toHaveClass('side-column--taken');
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    await rendered.rerender({ ...props, sideOpen: false });
+    await tick();
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.closest('[data-column-index]')).toHaveAttribute(
+      'data-column-index',
+      String(LEVELS.length - 1),
+    );
+  });
+
   it('returns the focus to a column the window shows, not to one it dropped', async () => {
     const props = {
       levels: LEVELS,

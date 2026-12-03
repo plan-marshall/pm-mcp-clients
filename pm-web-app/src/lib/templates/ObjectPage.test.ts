@@ -96,9 +96,17 @@ describe('ObjectPage', () => {
 
     expect(source).not.toContain('name="path"');
     expect(source).not.toContain('object-page-path');
-    expect(source).toContain('export let side');
+    expect(source).toContain('export let side: Snippet');
     expect(source).toContain('export let sideOpen');
     expect(source).toContain('export let onHideSide');
+  });
+
+  it('keeps the page cap while the chat is docked', () => {
+    const style = styleOf(SOURCE);
+
+    expect(ruleOf(style, '.object-page--side .object-page__main')).toContain(
+      'max-inline-size: 1440px',
+    );
   });
 
   it('adds no second surface around the strip and the tabs', () => {
@@ -172,7 +180,7 @@ describe('the side column of the object page', () => {
 
     expect(screen.getByTestId('side-column')).toHaveClass('side-column--taken');
     expect(screen.getByTestId('object-page-main')).toHaveAttribute('inert');
-    expect(screen.getByTestId('object-page-main')).not.toBeVisible();
+    expect(ruleOf(styleOf(SOURCE), '.object-page__main[inert]')).toContain('display: none');
   });
 
   it('takes no inert on the page once the chat is hidden', async () => {
@@ -229,6 +237,36 @@ describe('the side column of the object page', () => {
     await tick();
 
     expect(screen.queryByTestId('side-column')).toBeNull();
+  });
+
+  it('returns the focus to the control that opened a docked chat when it is hidden', async () => {
+    const props = { ...PROPS, sideBody: 'The chat', sideOpen: true };
+    const rendered = render(ObjectPageFixture, { props });
+    reportBox(screen.getByTestId('object-page'), 1440, 800);
+    await tick();
+    const opener = screen.getByRole('button', { name: 'Open the decision' });
+    opener.focus();
+
+    await rendered.rerender({ ...props, sideOpen: false });
+    await tick();
+
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('keeps the focus in a docked chat the person is typing in when it takes the screen', async () => {
+    const props = { ...PROPS, sideBody: 'The chat', sideOpen: true };
+    render(ObjectPageFixture, { props });
+    reportBox(screen.getByTestId('object-page'), 1440, 800);
+    await tick();
+    expect(screen.getByTestId('side-column')).not.toHaveClass('side-column--taken');
+    const editor = screen.getByRole('textbox', { name: 'Side field' });
+    editor.focus();
+
+    reportBox(screen.getByTestId('object-page'), 390, 800);
+    await tick();
+
+    expect(screen.getByTestId('side-column')).toHaveClass('side-column--taken');
+    expect(document.activeElement).toBe(editor);
   });
 
   it('returns the focus to the control that opened the chat', async () => {
