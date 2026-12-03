@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,6 +42,7 @@ import de.planmarshall.api.control.ActionAvailability;
 import de.planmarshall.api.control.ArchiveCheck;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.control.EpicWaitReason;
+import de.planmarshall.api.control.HoldChangedEvent;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.PlanControlEvent;
 import de.planmarshall.api.control.PlanSettingsRecord;
@@ -50,8 +52,10 @@ import de.planmarshall.api.control.ReviewResource;
 import de.planmarshall.api.control.TokenFigure;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
+import de.planmarshall.api.http.HttpExchange;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.PlanActivity;
@@ -210,6 +214,40 @@ class ControlScenarioTest {
                 var retry = resolve(runtime, "relay-docs", "H-0002", "retry");
                 assertEquals(Boolean.TRUE, retry.get("released"));
                 assertEquals("running", actions(runtime, "relay-docs").state());
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("cancelling a held plan announces hold.cleared and plan.cancelled and empties holds")
+        void planCancelClearsHoldAndAnnouncesIt() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.holds")) {
+                var reason = Generators.letterStrings(4, 12).next();
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
+                             .withHeader(AUTH_HEADER, auth))) {
+                    var cancelled = post(runtime, "/api/v1/plans/relay-cursor-order/actions/cancel",
+                            JsonTree.write(Map.of("reason", reason)));
+                    assertEquals(200, cancelled.status());
+
+                    var events = drainPlanEvents(runtime, stream, "relay-cursor-order");
+                    var cleared = events.stream()
+                            .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
+                            .toList();
+                    var planCancelled = events.stream()
+                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .toList();
+
+                    assertAll("cancelling held plan clears hold H-0001 and emits hold.cleared and plan.cancelled",
+                            () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
+                            () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
+                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
+                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()),
+                            () -> assertEquals(1, planCancelled.size(), "one plan.cancelled expected: " + events),
+                            () -> assertEquals(reason, JsonTree.string(
+                                    JsonTree.asObject(JsonTree.parse(planCancelled.getFirst().data())), "reason")));
+                }
             }
         }
     }
@@ -402,6 +440,115 @@ class ControlScenarioTest {
                         () -> assertEquals("running", statuses.get(1)),
                         () -> assertEquals("held", actions(runtime, "relay-cursor-order").state()),
                         () -> assertEquals("running", actions(runtime, "fix-relay").state()));
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("brings an already-ended plan's row to cancelled without a second plan.cancelled")
+        void cancelBringsEndedPlanRowToCancelledWithoutSecondEvent() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
+                var planReason = Generators.letterStrings(4, 12).next();
+                var epicReason = Generators.letterStrings(4, 12).next();
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
+                             .withHeader(AUTH_HEADER, auth))) {
+                    var planCancel = post(runtime, "/api/v1/plans/relay-cursor-order/actions/cancel",
+                            JsonTree.write(Map.of("reason", planReason)));
+                    assertEquals(200, planCancel.status());
+
+                    var epicCancel = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
+                            JsonTree.write(Map.of("reason", epicReason, "with_plans", true)));
+                    assertEquals(200, epicCancel.status());
+
+                    var cancelledEvents = drainPlanEvents(runtime, stream, "relay-cursor-order").stream()
+                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .toList();
+
+                    var epicResource = epic(runtime, "relay-hardening");
+                    var statuses = rowStatuses(epicResource);
+                    var cursorRow = epicResource.workstreams().stream()
+                            .flatMap(ws -> ws.rows().stream())
+                            .filter(row -> "relay-cursor-order".equals(row.planId()))
+                            .findFirst()
+                            .orElseThrow();
+                    assertAll("ended plan row is cancelled, every non-shipped row is cancelled, and one plan.cancelled fired",
+                            () -> assertEquals("cancelled", cursorRow.status()),
+                            () -> assertEquals(7, statuses.size()),
+                            () -> assertEquals("shipped", statuses.getFirst()),
+                            () -> assertEquals(1, statuses.stream().filter("shipped"::equals).count()),
+                            () -> assertEquals(6, statuses.stream().filter("cancelled"::equals).count(),
+                                    "every non-shipped row should be cancelled: " + statuses),
+                            () -> assertEquals(1, cancelledEvents.size(), "exactly one plan.cancelled expected"),
+                            () -> assertEquals(planReason,
+                                    JsonTree.string(JsonTree.asObject(
+                                            JsonTree.parse(cancelledEvents.getFirst().data())), "reason")));
+                }
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("epic cancel with with_plans announces hold.cleared for a held plan")
+        void epicCancelAnnouncesHoldCleared() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
+                assertEquals("held", actions(runtime, "relay-cursor-order").state());
+                var reason = Generators.letterStrings(4, 12).next();
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
+                             .withHeader(AUTH_HEADER, auth))) {
+                    var cancelled = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
+                            JsonTree.write(Map.of("reason", reason, "with_plans", true)));
+                    assertEquals(200, cancelled.status());
+
+                    var events = drainPlanEvents(runtime, stream, "relay-cursor-order");
+                    var cleared = events.stream()
+                            .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
+                            .toList();
+
+                    assertAll("epic cancel clears holds and publishes hold.cleared on plan stream",
+                            () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
+                            () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
+                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
+                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()));
+                }
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("epic cancel with with_plans clears and announces holds left on an already-ended plan")
+        void epicCancelClearsHoldLeftOnAlreadyEndedPlan() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
+                runtime.engine().broadcast(PlanControlEvent.EVENT_CANCELLED,
+                        Map.of("plan_id", "relay-cursor-order", "state", "ended"));
+                var reason = Generators.letterStrings(4, 12).next();
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
+                             .withHeader(AUTH_HEADER, auth))) {
+                    var cancelled = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
+                            JsonTree.write(Map.of("reason", reason, "with_plans", true)));
+                    assertEquals(200, cancelled.status());
+
+                    var events = drainPlanEvents(runtime, stream, "relay-cursor-order");
+                    var cleared = events.stream()
+                            .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
+                            .toList();
+                    var planCancelled = events.stream()
+                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .toList();
+
+                    assertAll("ended child hold is cleared and announced without a second plan.cancelled",
+                            () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
+                            () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
+                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
+                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()),
+                            () -> assertTrue(planCancelled.isEmpty(),
+                                    "no second plan.cancelled expected: " + planCancelled));
+                }
             }
         }
 
@@ -787,5 +934,17 @@ class ControlScenarioTest {
     private static HttpResponse put(MockRuntime runtime, String path, String body) throws Exception {
         return new UnixSocketHttpClient(runtime.socketPath())
                 .send(HttpRequest.json("PUT", path, body).withHeader(AUTH_HEADER, "Bearer " + runtime.token()));
+    }
+
+    private static List<SseEvent> drainPlanEvents(MockRuntime runtime,
+            HttpExchange stream, String planId) throws Exception {
+        var sentinel = "test.sentinel." + Generators.letterStrings(4, 8).next().toLowerCase();
+        runtime.engine().broadcast(sentinel, Map.of("plan_id", planId));
+        var collected = new ArrayList<SseEvent>();
+        SseEvent event;
+        while ((event = stream.events().next()) != null && !sentinel.equals(event.event())) {
+            collected.add(event);
+        }
+        return collected;
     }
 }
