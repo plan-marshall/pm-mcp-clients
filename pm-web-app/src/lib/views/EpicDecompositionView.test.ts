@@ -201,6 +201,32 @@ describe('EpicDecompositionView', () => {
     expect(get).toHaveBeenLastCalledWith('plan-marshall', 'relay-hardening');
   });
 
+  it('leaves the loading state when a reload overtakes the first read', async () => {
+    let deliver: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      deliver = callback as (event: string) => void;
+      return () => {};
+    });
+    let releaseFirst: ((value: EpicResource) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicResource')
+      .mockImplementationOnce(() => new Promise<EpicResource>((resolve) => (releaseFirst = resolve)))
+      .mockResolvedValue(epicResource('pm-mcp-clients'));
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+
+    render(EpicDecompositionView);
+    await vi.waitFor(() => expect(apiClient.getEpicResource).toHaveBeenCalledTimes(1));
+
+    // The event's reload answers before the first read: the cut must leave the skeleton.
+    deliver?.('epic.decomposition_updated');
+    expect(await screen.findByTestId('plan-relay-cursor-order')).toBeInTheDocument();
+
+    // The overtaken first read answers late: it must not restore the skeleton.
+    releaseFirst?.(epicResource('pm-mcp-clients'));
+    await tick();
+    await tick();
+    expect(screen.getByTestId('plan-relay-cursor-order')).toBeInTheDocument();
+  });
+
   it('draws skeletons while the cut is being read', async () => {
     vi.spyOn(apiClient, 'getDecomposition').mockReturnValue(new Promise(() => {}));
 
