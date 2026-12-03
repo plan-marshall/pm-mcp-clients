@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
   import { readPlanSnapshot } from '../chat/client';
+  import { subjectKeyFor } from '../chat/routes';
   import { translateChatMessage } from '../chat/messages';
   import {
     createChatStore,
@@ -31,6 +32,8 @@
     microphone?: Snippet;
     /** Optional externally managed store (used by stories and tests). */
     store?: ChatStore;
+    /** Whether the chat draws its own _Hide the chat_ act; the side column's template owns it. */
+    hideAct?: boolean;
   }
 
   let {
@@ -45,11 +48,18 @@
     onnew,
     microphone,
     store: injectedStore,
+    hideAct = true,
   }: ChatProps = $props();
 
-  // Store instance is bound once per component lifecycle for the subject target.
-  const ownedStore = untrack(() => (!injectedStore ? createChatStore(subject, { archive }) : null));
-  const activeStore: ChatStore = untrack(() => injectedStore ?? ownedStore!);
+  // The store belongs to the subject, not to this component: a subject change swaps it, and the
+  // page that injects its own store keeps it across a hide (`chat.adoc#placement`).
+  const initial = untrack(() => ({
+    key: subjectKeyFor(subject),
+    store: injectedStore ? null : createChatStore(subject, { archive }),
+  }));
+  let storeKey = $state(initial.key);
+  let ownedStore = $state<ChatStore | null>(initial.store);
+  const activeStore = $derived(injectedStore ?? ownedStore);
 
   let chatState = $state<ChatStoreState>(
     untrack(() => ({
@@ -69,11 +79,50 @@
       draft: '',
       endedBy: null,
       streamState: 'connecting',
+      hiddenReplies: 0,
     })),
   );
 
-  const unsubscribe = activeStore.subscribe((value) => {
-    chatState = value;
+  /** The store the subscription effect follows, so a swap re-subscribes. */
+  let subscribedStore: ChatStore | null = null;
+  /** The owned store that is connected, so a subject change connects the new one. */
+  let connectedStore: ChatStore | null = null;
+
+  $effect(() => {
+    const key = subjectKeyFor(subject);
+    if (key === storeKey) {
+      return;
+    }
+    storeKey = key;
+    if (injectedStore) {
+      return;
+    }
+    ownedStore?.disconnect();
+    ownedStore = createChatStore(subject, { archive });
+  });
+
+  $effect(() => {
+    const store = activeStore;
+    if (store === null || store === subscribedStore) {
+      return;
+    }
+    subscribedStore = store;
+    return store.subscribe((value) => {
+      chatState = value;
+    });
+  });
+
+  $effect(() => {
+    const store = activeStore;
+    if (store === null || store === connectedStore) {
+      return;
+    }
+    connectedStore = store;
+    if (!injectedStore) {
+      void store.connect({ turnId });
+    } else if (turnId) {
+      void store.loadToTurn(turnId);
+    }
   });
 
   let composeRef: { focus: () => void } | undefined = $state();
@@ -504,11 +553,6 @@
   });
 
   onMount(() => {
-    if (ownedStore) {
-      void ownedStore.connect({ turnId });
-    } else if (turnId) {
-      void activeStore.loadToTurn(turnId);
-    }
     focusComposer();
   });
 
@@ -516,7 +560,6 @@
     if (announcementFrame !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(announcementFrame);
     }
-    unsubscribe();
     ownedStore?.disconnect();
   });
 </script>
@@ -536,9 +579,11 @@
         <h2 class="chat__title">{subjectTitle}</h2>
       </div>
       <div class="chat__head-actions">
-        <Button variant="ghost" size="sm" onclick={hideChat}>
-          {$t('control.chat.hide')}
-        </Button>
+        {#if hideAct}
+          <Button variant="ghost" size="sm" onclick={hideChat}>
+            {$t('control.chat.hide')}
+          </Button>
+        {/if}
         {#if !archive}
           <Button variant="secondary" size="sm" onclick={requestNewChat}>
             {$t('control.chat.new')}

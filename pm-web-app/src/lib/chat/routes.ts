@@ -107,6 +107,18 @@ function decisionDraftScopeSegment(scope: DecisionScopeTarget): string {
 
 /**
  * @param target the chat target
+ * @returns stable key for that subject's chat, one key per subject
+ */
+export function subjectKeyFor(target: ChatTarget): string {
+  if (target.kind === 'decision') {
+    const scope = target.scope ? `:${decisionDraftScopeSegment(target.scope)}` : '';
+    return `decision${scope}:${target.id}`;
+  }
+  return `${target.kind}:${target.id}`;
+}
+
+/**
+ * @param target the chat target
  * @returns stable `localStorage` key for holding unsent drafts for that subject's chat
  */
 export function storageKeyForDraft(target: ChatTarget): string {

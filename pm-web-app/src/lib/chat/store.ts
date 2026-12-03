@@ -61,6 +61,8 @@ export interface ChatStoreState {
   draft: string;
   endedBy: ChatEndedPayload | null;
   streamState: EventStreamState;
+  /** Replies that completed while the chat was hidden, for the act's `CountBadge`. */
+  hiddenReplies: number;
 }
 
 export interface ChatStore extends Readable<ChatStoreState> {
@@ -71,6 +73,8 @@ export interface ChatStore extends Readable<ChatStoreState> {
   loadOlder: () => Promise<void>;
   loadToTurn: (turnId: string) => Promise<boolean>;
   setDraft: (text: string) => void;
+  /** Marks the chat hidden or shown; a hidden chat counts the replies that complete meanwhile. */
+  setVisible: (visible: boolean) => void;
   send: (overrideText?: string) => Promise<void>;
   retryTurn: (clientTurnId: string) => Promise<void>;
   editFailedTurn: (clientTurnId: string) => void;
@@ -318,6 +322,10 @@ export function createChatStore(
   let draftVersion = 0;
   /** The stream position of the latest act failure, so a snapshot that started before it cannot clear it. */
   let failureSeq = -1;
+  /** The New chat open in flight, so a second press reuses it instead of opening again. */
+  let openingNew: Promise<ChatResource | null> | null = null;
+  /** Whether the chat is on screen; while it is hidden, completed replies are counted. */
+  let chatVisible = true;
 
   let state: ChatStoreState = {
     target,
@@ -336,6 +344,7 @@ export function createChatStore(
     draft: preOpenText,
     endedBy: null,
     streamState: 'connecting',
+    hiddenReplies: 0,
   };
 
   const inner = writable<ChatStoreState>(state);
@@ -658,6 +667,10 @@ export function createChatStore(
         ...activeChat,
         state: nextStateAfterTurnCompleted(activeChat),
       },
+      // A reply that completes while the chat is hidden is what the act's badge counts.
+      ...(chatVisible || (index >= 0 ? nextTurns[index].author : activeChat.role.name) === 'operator'
+        ? {}
+        : { hiddenReplies: state.hiddenReplies + 1 }),
     });
   }
 
@@ -1228,28 +1241,39 @@ export function createChatStore(
 
     async openNew(): Promise<ChatResource | null> {
       if (archive) return null;
-      olderReqSeq += 1;
-      patch({ loading: true, loadingOlder: false, error: null, olderError: null, failure: null });
-      try {
-        if (state.chat && !isChatEndedState(state.chat.state)) {
-          const endBaseline = streamSeq;
-          const ended = await endChat(target);
-          applySnapshot(ended, endBaseline);
+      // A second New chat while the first open is in flight reuses it: two opens would end and open
+      // the chat twice and the slower snapshot would overwrite the newer one.
+      if (openingNew !== null) return openingNew;
+      const opening = (async (): Promise<ChatResource | null> => {
+        olderReqSeq += 1;
+        patch({ loading: true, loadingOlder: false, error: null, olderError: null, failure: null });
+        try {
+          if (state.chat && !isChatEndedState(state.chat.state)) {
+            const endBaseline = streamSeq;
+            const ended = await endChat(target);
+            applySnapshot(ended, endBaseline);
+          }
+          const openBaseline = streamSeq;
+          const opened = await openChat(target);
+          readSeq += 1;
+          clearStoredDraft(draftKey);
+          draftTouched = false;
+          draftVersion += 1;
+          // A Not-sent or sending operator turn stays visible as the new chat opens.
+          patch({ endedBy: null, draft: '' });
+          applySnapshot(opened, openBaseline);
+          settled = true;
+          return opened;
+        } catch (error) {
+          patch({ loading: false, error });
+          return null;
         }
-        const openBaseline = streamSeq;
-        const opened = await openChat(target);
-        readSeq += 1;
-        clearStoredDraft(draftKey);
-        draftTouched = false;
-        draftVersion += 1;
-        // A Not-sent or sending operator turn stays visible as the new chat opens.
-        patch({ endedBy: null, draft: '' });
-        applySnapshot(opened, openBaseline);
-        settled = true;
-        return opened;
-      } catch (error) {
-        patch({ loading: false, error });
-        return null;
+      })();
+      openingNew = opening;
+      try {
+        return await opening;
+      } finally {
+        if (openingNew === opening) openingNew = null;
       }
     },
 
@@ -1299,6 +1323,13 @@ export function createChatStore(
       pendingStoredDraft = null;
       writeStoredDraft(draftKey, state.chat?.id ?? null, text, storedIdForDraftText(text));
       patch({ draft: text });
+    },
+
+    setVisible(visible: boolean): void {
+      chatVisible = visible;
+      if (visible && state.hiddenReplies !== 0) {
+        patch({ hiddenReplies: 0 });
+      }
     },
 
     async send(overrideText?: string): Promise<void> {
