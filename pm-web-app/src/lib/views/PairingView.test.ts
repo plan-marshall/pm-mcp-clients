@@ -154,6 +154,23 @@ describe('PairingView component', () => {
     expect(screen.getByText('It was revoked in the terminal at 14:32.')).toBeInTheDocument();
   });
 
+  it('gives the pairing spinner the catalogue label while pairing is in flight', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+    try {
+      const { container } = render(PairingView);
+
+      await fireEvent.input(screen.getByLabelText(/code/i), { target: { value: 'KXQB-MRTN' } });
+      await fireEvent.click(screen.getByRole('button', { name: /pair this browser/i }));
+
+      const loading = container.querySelector('.pair-card__loading');
+      expect(loading).not.toBeNull();
+      const spinner = loading?.querySelector('.spinner');
+      expect(spinner).toHaveAttribute('aria-label', 'Pairing this browser …');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   describe('the hero', () => {
     it('draws the welcome figure, full, at 320 px beside the card', () => {
       render(PairingView);
