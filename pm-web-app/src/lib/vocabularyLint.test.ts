@@ -177,6 +177,134 @@ describe('vocabularyLint', () => {
     expect(cssFindings[1].rule).toBe('outline: none');
   });
 
+  it('flags a svelte:element whose literal or conditional tag names a raw element', () => {
+    // Arrange
+    const svelte = [
+      '<svelte:element this="button">Click</svelte:element>',
+      `<svelte:element this={'a'} href="/x">Link</svelte:element>`,
+      `<svelte:element this={href ? 'a' : 'span'}>Conditional</svelte:element>`,
+      '<svelte:element this={`textarea`}>Plain template</svelte:element>',
+      '<svelte:element this={`h${level}`}>Heading</svelte:element>',
+      '<svelte:element this={tag}>Dynamic</svelte:element>',
+    ].join('\n');
+
+    // Act
+    const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/views/ElementView.svelte'));
+
+    // Assert
+    expect(findings.map((f) => f.rule)).toEqual(['button', 'a', 'a', 'textarea']);
+    expect(findings.map((f) => f.line)).toEqual([1, 2, 3, 4]);
+    expect(findings[0].component).toBe('Button');
+    expect(findings[1].component).toBe('Link');
+    expect(findings[3].component).toBe('TextArea');
+
+    const insideComponents = parseFindings(
+      lintSvelteSource(svelte, 'src/lib/components/RawElement.svelte'),
+    );
+    expect(insideComponents).toHaveLength(0);
+  });
+
+  it('flags every form that removes the outline and leaves a non-zero width alone', () => {
+    // Arrange
+    const svelte = `
+      <style>
+        .a:focus-visible { outline: 0px; }
+        .b:focus-visible { outline: 0 none; }
+        .c:focus-visible { outline-style: none; }
+        .d:focus-visible { outline-width: 0; }
+        .e:focus-visible { outline: 0rem !important; }
+        .f:focus-visible { outline: 2px solid transparent; }
+        .g:focus-visible { outline: 0.5px solid; }
+      </style>
+      <div>Hello</div>
+    `;
+
+    // Act
+    const svelteFindings = parseFindings(
+      lintSvelteSource(svelte, 'src/lib/views/OutlineView.svelte'),
+    ).filter((f) => f.rule === 'outline: none');
+
+    // Assert
+    expect(svelteFindings.map((f) => f.line)).toEqual([3, 4, 5, 6, 7]);
+
+    const css = `
+      .a:focus-visible { outline: 0 none; }
+      .b:focus-visible { outline-width: 0.0em; }
+      .c:focus-visible { outline: 0px; }
+      .d:focus-visible { outline-style: none; }
+      .e:focus-visible { outline: 2px solid transparent; }
+    `;
+    const cssFindings = parseFindings(lintCssSource(css, 'src/styles/outline.css')).filter(
+      (f) => f.rule === 'outline: none',
+    );
+    expect(cssFindings.map((f) => f.line)).toEqual([2, 3, 4, 5]);
+  });
+
+  it('flags an inline style attribute or style directive that removes the outline', () => {
+    // Arrange
+    const svelte = [
+      '<div style="outline: none">A</div>',
+      '<div style:outline="0">B</div>',
+      '<div style:outline-style="none">C</div>',
+      '<div style="color: inherit; outline:0">D</div>',
+      `<div style:outline={'0'}>E</div>`,
+      '<div style="max-width: 1200px">F</div>',
+      '<div style:inline-size={w}>G</div>',
+      '<div style={expr}>H</div>',
+    ].join('\n');
+
+    // Act
+    const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/views/InlineStyleView.svelte'));
+
+    // Assert
+    expect(findings.map((f) => f.rule)).toEqual([
+      'outline: none',
+      'outline: none',
+      'outline: none',
+      'outline: none',
+      'outline: none',
+    ]);
+    expect(findings.map((f) => f.line)).toEqual([1, 2, 3, 4, 5]);
+
+    const insideComponents = parseFindings(
+      lintSvelteSource(svelte, 'src/lib/components/StyledElement.svelte'),
+    );
+    expect(insideComponents).toHaveLength(0);
+  });
+
+  it('reads inline style text with quoted semicolons and comments as CSS, not as raw text', () => {
+    // Arrange
+    const svelte = [
+      `<div style="--sample: 'x; outline: none;'; color: red">A</div>`,
+      '<div style="outline: /* reason */ none">B</div>',
+    ].join('\n');
+
+    // Act
+    const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/views/QuotedStyleView.svelte'));
+
+    // Assert
+    expect(findings.map((f) => f.rule)).toEqual(['outline: none']);
+    expect(findings.map((f) => f.line)).toEqual([2]);
+  });
+
+  it('reads a numeric zero and a quoted static expression in a style directive', () => {
+    // Arrange
+    const svelte = [
+      '<div style:outline-width={0}>A</div>',
+      `<div style:outline="{'0'}">B</div>`,
+      '<div style:outline-width={w}>C</div>',
+    ].join('\n');
+
+    // Act
+    const findings = parseFindings(
+      lintSvelteSource(svelte, 'src/lib/views/DirectiveValueView.svelte'),
+    );
+
+    // Assert
+    expect(findings.map((f) => f.rule)).toEqual(['outline: none', 'outline: none']);
+    expect(findings.map((f) => f.line)).toEqual([1, 2]);
+  });
+
   it('does not fire inside src/lib/components/', () => {
     const svelte = '<button>Click</button><style>.btn { outline: none; }</style>';
     const findings = parseFindings(lintSvelteSource(svelte, 'src/lib/components/CustomButton.svelte'));
