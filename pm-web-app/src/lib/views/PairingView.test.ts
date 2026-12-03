@@ -171,6 +171,11 @@ describe('PairingView component', () => {
     }
   });
 
+  it('hides the duplicate pairing paragraph under prefers-reduced-motion: reduce', () => {
+    const reduceBlock = blockOf(stylesheet, '@media (prefers-reduced-motion: reduce)');
+    expect(ruleOf(reduceBlock, '.pair-card__loading-text')).toMatch(/display:\s*none\s*;/);
+  });
+
   describe('the hero', () => {
     it('draws the welcome figure, full, at 320 px beside the card', () => {
       render(PairingView);
