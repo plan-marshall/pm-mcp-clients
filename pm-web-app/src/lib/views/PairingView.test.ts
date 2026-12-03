@@ -231,8 +231,8 @@ describe('PairingView component', () => {
       );
       expect(ruleOf(topLevel, '.pairing-page__hero')).not.toMatch(/display:\s*none/);
       // The phone rules of the viewport shape the card only; the hero follows the page.
-      expect(blockOf(stylesheet, '@media (max-width: 768px)')).not.toContain('.pairing-page__hero');
-      expect(blockOf(stylesheet, '@media (max-width: 768px)')).not.toContain('.pair-card__mark');
+      expect(blockOf(stylesheet, '@media (max-width: 767px)')).not.toContain('.pairing-page__hero');
+      expect(blockOf(stylesheet, '@media (max-width: 767px)')).not.toContain('.pair-card__mark');
     });
 
     it('stands inside the query container, which the page itself is not', () => {
