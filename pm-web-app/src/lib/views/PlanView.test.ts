@@ -3454,7 +3454,7 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
 
-    const column = screen.getByTestId('plan-view');
+    const column = screen.getByTestId('object-page-main');
     const host = screen.getByTestId('plan-panel-host');
     reportBox(column, 720, 600);
     await tick();
@@ -3470,7 +3470,7 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     await screen.findByTestId('plan-title');
 
     await fireEvent.click(screen.getByTestId('plan-change-size'));
-    const column = screen.getByTestId('plan-view');
+    const column = screen.getByTestId('object-page-main');
     const host = screen.getByTestId('plan-panel-host');
 
     reportBox(column, 720, 600);

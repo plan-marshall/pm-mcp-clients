@@ -34,7 +34,14 @@ export function chatStoreFor(target: ChatTarget): ChatStore {
  * @param store the store the page held, which is forgotten only while it is still the held one
  */
 export function releaseChatStore(target: ChatTarget, store: ChatStore): void {
-  const key = subjectKeyFor(target);
+  releaseChatStoreByKey(subjectKeyFor(target), store);
+}
+
+/**
+ * @param key the subject key the store was held under
+ * @param store the store the page held, which is forgotten only while it is still the held one
+ */
+export function releaseChatStoreByKey(key: string, store: ChatStore): void {
   if (stores.get(key) !== store) {
     return;
   }

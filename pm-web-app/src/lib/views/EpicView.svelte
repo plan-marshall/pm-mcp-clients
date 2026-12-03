@@ -12,7 +12,7 @@
   import FindingsReviewModal from '../components/FindingsReviewModal.svelte';
   import ChatPanel from '../components/ChatPanel.svelte';
   import Chat from '../components/Chat.svelte';
-  import { chatStoreFor, releaseChatStore } from '../chat/registry';
+  import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chip from '../components/Chip.svelte';
@@ -89,9 +89,11 @@
     if (key === chatStoreKey) {
       return;
     }
-    // A change of epic leaves no stream behind: the old chat is closed before the new opens.
-    chatStore?.disconnect();
-    chatConnected = null;
+    // A change of epic leaves no stream and no store behind: the old chat is released first.
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatConnected = null;
+    }
     chatStoreKey = key;
     chatStore = chatStoreFor(chatTarget);
   });
@@ -116,11 +118,13 @@
     void store.connect({ turnId: $runtimeStore.chatTurn });
   });
 
-  // A subject change while the chat is hidden closes the chat the page held before.
+  // A subject change while the chat is hidden releases the chat the page held before.
   $effect(() => {
     const key = subjectKeyFor(chatTarget);
     if (chatStoreKey !== '' && key !== chatStoreKey) {
-      chatStore?.disconnect();
+      if (chatStore !== null) {
+        releaseChatStoreByKey(chatStoreKey, chatStore);
+      }
       chatStore = null;
       chatStoreKey = '';
       chatConnected = null;
@@ -372,7 +376,7 @@
       unsubscribeEvents = null;
     }
     if (chatStore !== null) {
-      releaseChatStore(chatTarget, chatStore);
+      releaseChatStoreByKey(chatStoreKey, chatStore);
       chatStore = null;
     }
   });
@@ -891,8 +895,8 @@
           autoStart={resource?.auto_start ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}
-          onChat={openEpicChat}
-          chatCount={chatHiddenReplies}
+          onChat={listColumn ? null : openEpicChat}
+          chatCount={listColumn ? 0 : chatHiddenReplies}
           onChanged={() => void loadEpic(false)}
         />
       </div>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
-  import { chatStoreFor, releaseChatStore } from '../chat/registry';
+  import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chat from '../components/Chat.svelte';
@@ -139,9 +139,11 @@
     if (key === chatStoreKey) {
       return;
     }
-    // A change of subject leaves no stream behind: the old chat is closed before the new opens.
-    chatStore?.disconnect();
-    chatConnected = null;
+    // A change of subject leaves no stream and no store behind: the old chat is released first.
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatConnected = null;
+    }
     chatStoreKey = key;
     chatStore = chatStoreFor(chatTarget);
   });
@@ -166,11 +168,13 @@
     void store.connect({ turnId: $runtimeStore.chatTurn });
   });
 
-  // A subject change while the chat is hidden closes the chat the page held before.
+  // A subject change while the chat is hidden releases the chat the page held before.
   $effect(() => {
     const key = subjectKeyFor(chatTarget);
     if (chatStoreKey !== '' && key !== chatStoreKey) {
-      chatStore?.disconnect();
+      if (chatStore !== null) {
+        releaseChatStoreByKey(chatStoreKey, chatStore);
+      }
       chatStore = null;
       chatStoreKey = '';
       chatConnected = null;
@@ -183,7 +187,7 @@
 
   onDestroy(() => {
     if (chatStore !== null) {
-      releaseChatStore(chatTarget, chatStore);
+      releaseChatStoreByKey(chatStoreKey, chatStore);
       chatStore = null;
     }
   });
@@ -538,14 +542,22 @@
   const wideColumn = $derived(columnWidth >= 720);
 
   $effect(() => {
+    // Re-observe when the page reaches the screen: its main region is the measured host, and it
+    // only exists once the process has loaded.
+    void plan;
+    void isLoading;
     const host = columnElement;
     if (host === null) {
       return;
     }
+    // The side column is inside this view: the main region is what actually narrows when the chat
+    // docks, so the side-by-side layout is measured on the main, not on the outer column.
+    const target =
+      host.querySelector<HTMLElement>('[data-testid="object-page-main"]') ?? host;
     const observer = new ResizeObserver((entries) => {
       columnWidth = entries[entries.length - 1].contentRect.width;
     });
-    observer.observe(host);
+    observer.observe(target);
     return () => observer.disconnect();
   });
 

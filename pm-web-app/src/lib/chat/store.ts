@@ -513,6 +513,20 @@ export function createChatStore(
         }
       : resource;
     const draftPatch = resolveSnapshotDraft(resource.id, prevChatId);
+    // A reply that only a recovery snapshot reports — the stream was away — is counted too.
+    const completedBefore = new Set(
+      state.turns
+        .filter((turn) => turn.author !== 'operator' && turn.status === 'complete')
+        .map((turn) => turn.turn_id),
+    );
+    const recoveredReplies = chatVisible
+      ? 0
+      : turns.filter(
+          (turn) =>
+            turn.author !== 'operator' &&
+            turn.status === 'complete' &&
+            !completedBefore.has(turn.turn_id),
+        ).length;
 
     patch({
       chat: nextChat,
@@ -523,6 +537,9 @@ export function createChatStore(
       error: null,
       olderError: null,
       failure: failureSeq > baselineStreamSeq ? state.failure : null,
+      ...(recoveredReplies > 0
+        ? { hiddenReplies: state.hiddenReplies + recoveredReplies }
+        : {}),
       ...draftPatch,
     });
   }

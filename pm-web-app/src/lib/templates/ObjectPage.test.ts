@@ -169,10 +169,16 @@ describe('the side column of the object page', () => {
   });
 
   it('narrows the chat to 400 px where 480 would drop the object below its minimum', async () => {
-    await renderSide(928);
+    await renderSide(960);
 
     expect(sideWidth()).toBe(400);
     expect(screen.getByTestId('side-column')).not.toHaveClass('side-column--taken');
+  });
+
+  it('lets the chat take the space where the object, the gap and the chat no longer fit', async () => {
+    await renderSide(928);
+
+    expect(screen.getByTestId('side-column')).toHaveClass('side-column--taken');
   });
 
   it('lets the chat take the space on a phone, the page behind it inert', async () => {

@@ -442,18 +442,18 @@
       // The chat only became docked: it is still open, so its own control keeps the focus.
       return;
     }
-    if (remembered === null && index === null) {
-      // Nothing was remembered because the focus never left the page: it goes to the object
-      // column's head rather than falling to the page body (`navigation.adoc#keys`).
-      focusColumn(nearestVisible(levels.length - 1));
-      return;
-    }
     // The focus returns only while it is still the template's: a person who moved to the shell keeps
     // it there.
     const active = document.activeElement as HTMLElement | null;
     const stillOurs =
       active === null || active === document.body || frame?.contains(active) === true;
     if (!stillOurs) {
+      return;
+    }
+    if (remembered === null && index === null) {
+      // Nothing was remembered because the focus never left the page: it goes to the object
+      // column's head rather than falling to the page body (`navigation.adoc#keys`).
+      focusColumn(nearestVisible(levels.length - 1));
       return;
     }
     if (remembered !== null && remembered.isConnected) {

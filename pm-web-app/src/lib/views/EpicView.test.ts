@@ -1257,6 +1257,26 @@ describe('EpicView component', () => {
     );
   });
 
+  it('shows the chat panel, not a dead act, in the compact head beside a plan', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'landing',
+    } as never);
+    runtimeStore.update((state) => ({
+      ...state,
+      openObject: { kind: 'plan', id: 'fix-relay' },
+    }));
+
+    render(EpicView);
+    await screen.findByTestId('epic-title');
+    const chat = await screen.findByTestId('action-chat');
+    await fireEvent.click(chat);
+
+    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('side-column')).toBeNull();
+  });
+
   it('opens the epic chat in the side column from chat=open and hides it by replacing the address', async () => {
     const chat = {
       id: 'C-0002',

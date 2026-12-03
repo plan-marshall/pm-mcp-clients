@@ -38,6 +38,8 @@
   /** The act that hides the side column; the view replaces the address (`Escape` included). */
   export let onHideSide: () => void = () => {};
 
+  /** The row's gap between the object region and the side column (`--space-5`). */
+  const DOCK_GAP = 20;
   /** The template's own container, which the column is measured on. */
   let frame: HTMLElement | null = null;
   /** The container's measured width; `0` until the observer's first report. */
@@ -46,7 +48,8 @@
   $: sideShown = sideOpen && side !== undefined && !compact && !inColumn;
   /** The column the side takes, computed from the container — never from the viewport. */
   $: layout = windowFor({
-    container: measured > 0 ? measured : MEASURE_FALLBACK,
+    // The row's own gap is part of what the object and the chat share.
+    container: (measured > 0 ? measured : MEASURE_FALLBACK) - (sideShown ? DOCK_GAP : 0),
     depth: 1,
     sideOpen: sideShown,
   }) as ColumnWindow;

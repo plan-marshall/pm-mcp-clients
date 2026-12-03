@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import type { ThemeChoice } from '../theme';
   import { runtimeStore } from '../stores/runtime';
   import NavRail from './NavRail.svelte';
@@ -24,6 +24,41 @@
   /** Whether the rail shows icons only; this browser keeps the choice. */
   let collapsed = $state(readRailCollapsed());
 
+  /**
+   * Whether the viewport is a phone, where a page's chat takes the whole screen as a fixed layer
+   * (`SideColumn`'s media query). The shell's own regions then leave the tab and screen-reader
+   * order, so the chat is the only thing reachable.
+   */
+  let phone = $state(false);
+  /** The shell itself, whose regions the phone chat makes inert. */
+  let shell = $state<HTMLElement | null>(null);
+
+  onMount(() => {
+    if (typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const media = window.matchMedia('(max-width: 767px)');
+    const update = () => {
+      phone = media.matches;
+    };
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  });
+
+  $effect(() => {
+    const root = shell;
+    if (root === null) {
+      return;
+    }
+    const inert = phone && ($runtimeStore.chatOpen ?? false);
+    for (const region of root.querySelectorAll(
+      '.nav-rail, [data-testid="top-bar"], [data-testid="bottom-bar"]',
+    )) {
+      region.toggleAttribute('inert', inert);
+    }
+  });
+
   /** Turns the rail between its full and its icon width, and keeps the choice. */
   function toggle(): void {
     collapsed = !collapsed;
@@ -31,7 +66,7 @@
   }
 </script>
 
-<div class="app-shell">
+<div class="app-shell" bind:this={shell}>
   <NavRail {collapsed} onToggle={toggle} {themeChoice} {onChooseTheme} />
 
   <div class="app-shell__main">
