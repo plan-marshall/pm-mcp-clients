@@ -347,6 +347,30 @@ describe('StartView', () => {
       expect(await screen.findByTestId('grant-modal')).toBeInTheDocument();
       expect(act).not.toHaveBeenCalled();
     });
+
+    it('adds one issue when submit is clicked twice while the read is pending', async () => {
+      arrangeOpen();
+      let answer: (value: ReturnType<typeof explorerWith>) => void = () => {};
+      const pending = new Promise<ReturnType<typeof explorerWith>>((resolve) => {
+        answer = resolve;
+      });
+      vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(pending);
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '#212' } });
+      await fireEvent.click(screen.getByTestId('issue-submit'));
+      expect(screen.getByTestId('issue-submit')).toBeDisabled();
+      await fireEvent.keyDown(screen.getByTestId('issue-input'), { key: 'Enter' });
+
+      answer(explorerWith('plan-marshall/pm-mcp-clients'));
+      await vi.waitFor(() => expect(act).toHaveBeenCalledTimes(1));
+      expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'add_issue', {
+        reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212',
+      });
+    });
   });
 
   describe('the live entry', () => {

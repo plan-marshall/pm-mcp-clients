@@ -129,7 +129,10 @@ describe('start-sources: a plan from a description and from an issue of another 
     await fireEvent.input(screen.getByTestId('issue-input'), {
       target: { value: 'https://codeberg.org/forgejo/forgejo/issues/4711' },
     });
-    expect(screen.getByText('Codeberg · forgejo/forgejo')).toBeInTheDocument();
+    const issueField = screen.getByTestId('issue-input');
+    expect(document.getElementById(issueField.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Codeberg · forgejo/forgejo',
+    );
 
     await fireEvent.click(screen.getByTestId('issue-submit'));
     expect(screen.getByTestId('grant-modal')).toBeInTheDocument();
