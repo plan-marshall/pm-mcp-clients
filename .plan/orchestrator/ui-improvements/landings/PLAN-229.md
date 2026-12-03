@@ -53,7 +53,7 @@ Staged or running specs that name a file or a fact this merge changed (informati
 - PLAN-72 (parked): five path overlaps (`theme-readability.adoc`, four `pm-web-app` view tests: `Devices.scenarios.test.ts`, `OnboardingView.test.ts`, `PairingView.scenarios.test.ts`, `SettingsView.scenarios.test.ts`); its "about 7 min" for the Playwright suite is stale. Re-ground before it unparks.
 - PLAN-73 (text guard), PLAN-74, PLAN-85 (`SettingsView.scenarios.test.ts`), PLAN-211 (`OnboardingView.test.ts`), PLAN-226 (`theme-readability.adoc`; its D5 edits the Automated Verification Matrix of the same file), PLAN-140 and PLAN-219 (`StartDialogueTest.java`), PLAN-48 (`PmOperatorTest`, `ReadVerbExitCodesTest`).
 - PLAN-216 (semantic): the default `-Pe2e` no longer runs `theme-readability.spec.js`, whose selectors it names (`:274-280,670-679,796-798`); a selector regression there is not caught by the blocking build. Run it with `-Dplaywright.project=theme-readability`.
-- `CLAUDE.md` still says the Playwright suite takes "about 7 min" (the audit is out of the default run now; INFER).
+- `CLAUDE.md` was updated by the merge and no longer carries a timing ("without the theme-readability audit", `CLAUDE.md:44`); the leaf's INFER that it still says "about 7 min" was wrong (re-read 2026-12-02).
 
 ## Metrics and Anomalies
 
@@ -76,5 +76,5 @@ Merged through the queue as #678 at `b7d5892f`; the ledger #680 (`51605dcb`) lan
 Operator's word needed (nothing staged):
 1. Repair the theme-readability workflow: bump `@playwright/test` (1.50.0) or pin `ubuntu-24.04` in the reusable workflow (a `cuioss-organization` change); fix `reports-folder`. A small plan of its own; until then the audit is unrun anywhere.
 2. `@ResourceLock` for the log-asserting classes (L3-1), a tests-only change; with the comment on the `"system.in"` key (L3-3).
-3. Correct the `CLAUDE.md` "about 7 min" and the PR text's CI effect; decide whether the `build (25)` +25 % is acceptable.
+3. Correct the PR text's CI effect; decide whether the `build (25)` +25 % is acceptable.
 4. Re-ground PLAN-72 and PLAN-228 (done for 228); a note to PLAN-216 and PLAN-226.

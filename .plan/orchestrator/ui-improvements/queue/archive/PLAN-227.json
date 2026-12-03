@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-227",
+  "slug": "web-vocabulary-lint-gaps",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-227-web-vocabulary-lint-gaps",
+  "pr": "682",
+  "landing": "landings/PLAN-227.md",
+  "seq": 228
+}

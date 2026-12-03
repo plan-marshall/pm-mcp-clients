@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-228",
+  "slug": "cli-routed-minors",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-228-cli-routed-minors",
+  "pr": "683",
+  "landing": "landings/PLAN-228.md",
+  "seq": 226
+}
