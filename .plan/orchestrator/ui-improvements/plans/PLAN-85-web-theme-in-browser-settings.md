@@ -6,6 +6,16 @@ workstream: WS-03
 > Staged plan spec — one shippable unit of work, ready for hand-off on the `runbook` lane.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP whole (the reviewer offered a SPLIT, see below); all deliverables open on `main`, all BottomBar / NavRail / AppShell / RadioGroup / `routes.ts` anchors hold.
+> - Still waiting: PLAN-209 (5-6 shared files, the BottomBar region: order 209, then 85, then 72), and the operator's item C of the design-session brief (where the phone's onboarding and listener-off pages keep language and theme once the frame bar goes). PLAN-205 is shipped; the note that PLAN-206 also holds `OnboardingView.svelte` is stale (shipped).
+> - Done elsewhere: the `setTheme` / `pm_theme` helper work (#588) and the PLAN-60 `readRevision` D0 (PLAN-205, `adoptReadRevision`, `SettingsView:722-729`). Open: D1 controls on the pairing and revoked pages off the phone bar, D2 the `browser` tab (`SETTINGS_TABS` `routes.ts:99` has 5 tabs; no `web.settings.tab.browser` key), D3 the bundle of about nine entry-page minors, the PLAN-03 residue ("36 roles" in `SettingsView.test.ts:18`, `.scenarios.test.ts:21,125`).
+> - The epic names this plan carrier of PLAN-152's i18n store residue ("D0 at its emit"), but the spec says `i18n/index.ts` is not changed and `pendingLocale` now exists (`i18n/index.ts:64-68`): re-read at emit who carries it.
+> - Split option (not applied; it would raise the plan count): plan A = D1 + D2 + the roles input (waits on 209 and item C); plan B = D3 "entry pages show the wire" (no theme dependency, can emit earlier; `RevokedView` is shared, B lands first; B's `runtime.ts` overlap with the running PLAN-204 is a different function). The operator decides.
+
+> **Operator decision 2026-12-03** (handle-open walk, design choice 4 of 5, the operator: "1"; binds over the body and the cleanup note): item C is settled: the phone's onboarding page and the listener-off page get their OWN language and theme controls, from the same small component as the pairing and revoked pages, so D1 covers all four entry pages once the frame bar (`BottomBar.svelte:234-273`) goes; `onboarding.adoc:41` is rewritten (the page carries the controls, not the phone's bar). The SPLIT is approved: plan A = D1 + D2 + the roles input (after PLAN-209), plan B = D3 "entry pages show the wire" (the bundle of about nine entry-page minors; no theme dependency; lands BEFORE A because `RevokedView` is shared; its `runtime.ts` overlap with the running PLAN-204 is a different function). The split is made at this plan's emit re-ground: B gets its own queue row and spec then, B is emitted first and does not wait for PLAN-209.
+
 ## Objective
 
 Operator request of 2026-10-30: the light/dark/system control no longer stands on every page, and settings of one type are not spread over several plans (operator, same day). The two preferences of the browser, **theme** and **language**, are therefore handled together here: each control is offered in exactly two places:

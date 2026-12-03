@@ -52,6 +52,8 @@
     onDecompose?: () => void;
     /** Whether the panel stands in a list column's compact head: its main act alone, and no hold resolution (that stays on the plan's own page). */
     compact?: boolean;
+    /** Whether the bar is hidden: the panel is a headless act runner, its dialogues only (a row menu's acts). */
+    hideBar?: boolean;
   }
 
   let {
@@ -70,6 +72,7 @@
     onReview = () => {},
     onDecompose = () => {},
     compact = false,
+    hideBar = false,
   }: Props = $props();
 
   let actions = $state<WorkActions | null>(null);
@@ -387,6 +390,45 @@
     void handleAction(id);
   }
 
+  /**
+   * Runs one act as the bar's own entry would, loading the subject's acts first when the panel was
+   * just mounted for it. A row menu hands its entries here, so an act has one runner in the view.
+   *
+   * The subject identity is captured first: if another row is chosen while the load is in flight,
+   * the act chosen for the old row never reaches the new row's action runner. An act the server
+   * marks unavailable is refused with its reason here, since the row does not carry the offered
+   * list the bar reads.
+   *
+   * @param id the chosen act
+   */
+  export async function runAct(id: string): Promise<void> {
+    const subject = subjectIdentity();
+    if (actions === null) {
+      await load();
+    }
+    if (subjectIdentity() !== subject) return;
+    const offered = actions?.actions?.find((entry) => entry.action === id);
+    if (offered && offered.available === false) {
+      failure = $t('control.action.failed', {
+        reason: offered.reason ?? $t('state.unknown'),
+      });
+      return;
+    }
+    chooseAct(id);
+  }
+
+  /**
+   * @returns the identity of the subject this panel runs acts for, or `''` when the panel is
+   *   unmounting and the prop that names the subject can no longer be read
+   */
+  function subjectIdentity(): string {
+    try {
+      return `${subjectKind}:${subjectId}:${ended}`;
+    } catch {
+      return '';
+    }
+  }
+
   /** @param id the chosen act of an epic */
   function chooseEpic(id: string): void {
     if (id === 'next') {
@@ -497,19 +539,28 @@
     void load();
   });
 
+  let loadGeneration = 0;
+
   async function load(): Promise<void> {
     failure = '';
+    const generation = ++loadGeneration;
+    /** Whether this read is still the latest started for the panel. */
+    const current = (): boolean => generation === loadGeneration;
     try {
       const next = ended
         ? null
         : subjectKind === 'epic'
           ? await apiClient.getEpicActions(subjectId)
           : await apiClient.getPlanActions(subjectId);
+      if (!current()) return;
       actions = next;
       if (subjectKind === 'epic') {
-        archiveCheck = await apiClient.getEpicArchiveCheck(subjectId).catch(() => null);
+        const check = await apiClient.getEpicArchiveCheck(subjectId).catch(() => null);
+        if (!current()) return;
+        archiveCheck = check;
       } else {
         const nextHolds = await apiClient.getPlanHolds(subjectId).catch(() => []);
+        if (!current()) return;
         holds = nextHolds;
         if (!holdLoaded && nextHolds.length > 0) {
           holdOpen = true;
@@ -517,6 +568,7 @@
         holdLoaded = true;
       }
     } catch (err: unknown) {
+      if (!current()) return;
       failure = $t('control.action.failed', { reason: reasonOf(err) });
     }
   }
@@ -862,16 +914,18 @@
   data-testid="work-control"
   aria-label={$t('control.actions.title', { subject: subjectId })}
 >
-  {#if ended}
-    <div data-testid="control-actions">
-      <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
-    </div>
-  {:else if actions}
-    <div data-testid="control-actions">
-      <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
-    </div>
-  {:else}
-    <p class="control-actions__empty" data-testid="control-actions-empty">…</p>
+  {#if !hideBar}
+    {#if ended}
+      <div data-testid="control-actions">
+        <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
+      </div>
+    {:else if actions}
+      <div data-testid="control-actions">
+        <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
+      </div>
+    {:else}
+      <p class="control-actions__empty" data-testid="control-actions-empty">…</p>
+    {/if}
   {/if}
 
   {#if notice}
@@ -880,7 +934,7 @@
   {#if failure}
     <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
   {/if}
-  {#if subjectKind === 'plan' && holds.length > 0 && !compact}
+  {#if subjectKind === 'plan' && holds.length > 0 && !compact && !hideBar}
     <Button variant="secondary" data-testid="open-hold" on:click={openHold}>
       {$t('control.hold.resolve_title')}
     </Button>

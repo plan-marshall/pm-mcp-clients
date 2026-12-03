@@ -12,6 +12,17 @@ workstream: WS-03
 > Grounded at `origin/main` `2951b25a`; `pm-web-app`, `doc/design`, the message packs and `pm-web-e2e` are unchanged since `1bda9a3a`, the tree the audit read.
 > This spec is SELF-SUFFICIENT. **It adds no dependency.** Line numbers are at `2951b25a`.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE; untouched on `main` and sound; emit after PLAN-192 has merged (shared `WorkControlPanel.svelte`, its test and `components.adoc`).
+> - D0a contradicts the Standing Constraint "`Dialog.svelte` stays untouched": the focus recovery is in `Dialog.svelte:175-185` (only without a footer, `:180`) and `ProcessDesigner.svelte:1489` passes `returnFocusElement={unitsHeading}`. Orchestrator's default (the operator may overrule): allow `Dialog.svelte`, `Dialog.test.ts`, `FindingsReviewModal.test.ts` and the one prop line in `ProcessDesigner.svelte` (add them to the surface; PLAN-210 also edits `ProcessDesigner`, merge main), do not split D0 off. Remove the sentence "this plan's move to the native `<dialog>` may make (a) moot": this plan does not move `Dialog` to `<dialog>`.
+> - Refresh: `WorkControlPanel` anchors +~7 (PLAN-205), `tokens.test.ts` allowlist `:47-49`, the scan `:863-898`; add the check "no import of `LessonSourceModal`" once D1b lands (`openLessonSource`, `stores/lessonSource.ts:13`, has no caller outside its test). D0b was not re-read. Other open items: D1a `GitSourceIntakeModal:37,107`, D2 `PlanSettingsModal:166,337`, D3 `WorkControlPanel:893-894`, `ConfirmDialog` has no `confirmDisabledReason`.
+> - Shared with running plans: PLAN-192 (`WorkControlPanel` + test, `components.adoc`), PLAN-216 (`control.spec.js`, `workspace.spec.js`).
+
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): `Dialog.svelte` edits are ALLOWED for D0a (the focus recovery at `Dialog.svelte:175-185` already lives there, and the Standing Constraint "stays untouched" contradicted it): the constraint is amended to "`Dialog.svelte` changes only for the focus and footer behaviour D0a names".
+
+> **Landing note 2026-12-03 (PLAN-216 landed, #695):** `OverviewView.svelte`'s `role="tablist"` project list is gone (the project list is a list of `RowLink`s now): drop that half of the surface. Its `openGitSource` anchor `:1021-1023` is `:1255`. `WorkControlPanel` has a `hideBar` mode and an exported `runAct`; the Overview hosts it headless, and the Dialog conversion must keep that mode (`control.spec.js`, `workspace.spec.js` changed).
+
 ## Objective
 
 Three modals and five confirmations are drawn by hand. The design already lists the modals as debt (`components.adoc:233`).

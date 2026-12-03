@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-212",
-  "slug": "mock-epic-cancel-rows-and-holds",
+  "id": "PLAN-234",
+  "slug": "pm-api-test-residue",
   "workstream": "WS-01",
-  "status": "launched",
+  "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 212
+  "seq": 234
 }

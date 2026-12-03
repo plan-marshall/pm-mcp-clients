@@ -6,6 +6,14 @@ workstream: WS-03
 > Staged plan spec — one shippable unit of work, ready for hand-off on the `runbook` lane.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE, stays `parked`: the gates on PLAN-70, PLAN-76 and the view plans are gone; what remains is the operator's Q-28 (the `state-id` rule: narrow the rule, a named allowlist, or render the ids as chips, per `texts-and-languages.adoc:194-196`), a trustworthy suite (the theme-readability workflow is red on `main`, so `-Pe2e` does not exercise the guard any more: validate with `npm run test:theme`), and PLAN-192's landing.
+> - D1 residue: `ProcessDesigner` de 9 / en 8 and `ProjectExplorerView` 2 + 2 in `text-guard-baseline.json` (23 views, only these two have entries; the spec's "22 x 2" is stale; designer ids sit under `unit.*` in `common.{en,de}`; `stage-and-commit`, `landing.open`, `axis.landing` have no key). Model text is unmarked: `PlanView.svelte:1935-1936`, `CompletionReportView`, and the new `Chat` (`ChatTurn`/`ChatMarkdown`) once PLAN-192 mounts it. The rule extensions (aria-labels, chips, theme glyph, CC-F-05, split tokens) are not done (`textGuard.js:74-77`).
+> - D2 failing mode: the guard reads the baseline through `theme-readability.spec.js:65-134,1073`: deleting it edits that spec (shared with the running PLAN-216). Four deliverables when emitted: D1a empty the two views, D1b mark the model text, D1c decide the rule extensions, D2 the failing mode. Never beside PLAN-210 (ProcessDesigner).
+
+> **Operator decision 2026-12-03** (handle-open walk, design choice 3 of 5, the operator: "1"; binds over the body and the cleanup note): Q-28 is settled per group (the `state-id` rule): (a) a host-shaped value (a dotted hostname such as `github.com`, `de.cuioss`) is a value and not an id, so the rule is NARROWED to exclude it; (b) the designer's unit ids get catalogue titles (new keys under `unit.*` in `common.{en,de}` for `stage-and-commit`, `landing.open` and `axis.landing`, which have none), the id appears as a chip only where the operator types it (`texts-and-languages.adoc#titles`), and the `ProcessDesigner` baseline entries (de 9, en 8) are emptied; (c) no allowlist. D1 = empty `ProcessDesigner` and `ProjectExplorerView`; D1b marks the model text; D1c the rule extensions; D2 the failing mode (as in the cleanup note). It stays parked until the theme-readability workflow is green (PLAN-232) and PLAN-192 has landed, and runs never beside PLAN-210 (ProcessDesigner).
+
 ## Objective
 
 Switch the text guard to failing mode with an empty baseline, after the view plans replaced the affected screens (CC-S-07).

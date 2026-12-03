@@ -6,6 +6,14 @@ workstream: WS-05
 > Staged plan spec — one shippable unit of work, ready for hand-off on the `runbook` lane.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE; waits for PLAN-44b (the styled-segment row model) and for the operator's design amendment of `15-overview.adoc#full-screen-grid` (need 14 cut to 12, state 12; closed state words are longer, German `Landen fehlgeschlagen` is 21; 80 columns undefined: DS-B, not on the design-session agenda yet).
+> - D1 `RowLayout` is open and belongs in `tui/` (the spec's `layout/` package was refuted); it is built on 44b's model for overview, plan view, epic, projects, reports and system. D2 shrinks to three open repeats: `plan.leaf.task` `{status} · {outcome}` (`plan_view.en.properties:33`), "{done} of {total} tasks done" twice, and the report age twice (`ReportsLevel:190-206`); the system-jobs line and "ended ended" are fixed (PLAN-26 #299, PLAN-23 #381). `printableFileRow` is deliberately unpadded: leave it out of the grid.
+> - No file shared with a running plan. Chain: 44a, 44b, then 50.
+
+> **Operator decision 2026-12-03** (handle-open walk, design choice 2 of 5, the operator: "1"; binds over the body and the cleanup note): DS-B is settled and the grid amendment is the first deliverable of this plan (a design deliverable before the code): at 100 columns or more the state column is 12 cells and holds only the short closed word with its glyph (`running`, `done`, `planned`, `paused`, `failed`, `waiting`); longer wording ("waiting for you", "pausing after the task", "run 3") moves to the facts area, as the wireframes of `15-overview.adoc:98-127` already show; the need column is 12 (the kind cut at 10 plus an ellipsis); German words are chosen to fit 12 cells (for example `fehlgeschlagen` in the state and `Landung` in the need); BELOW 100 columns the grid is not applied: down to 80 columns a row stays one line, the title is cut last and the facts first, as today, so 80 columns is defined as "no grid". `15-overview.adoc#full-screen-grid` is amended accordingly. Still after PLAN-44b.
+
 ## Objective
 
 Lay every row of the overview, plan view, reports and system view on one grid (marker, need, state, kind and title, facts) and remove the repeats (CLI-VD-S-04; CLI-VD-P-03, CLI-VD-P-04).

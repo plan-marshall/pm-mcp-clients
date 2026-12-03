@@ -9,6 +9,14 @@ workstream: WS-03
 > - Grounded at `origin/main` `ae80c281`. Line numbers are at `ae80c281`.
 > This spec is SELF-SUFFICIENT. **It adds no dependency.**
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP; every item open; its gates are met (PLAN-220 landed, PLAN-208 shipped). May emit while PLAN-192 runs: the Intent-tab block and `loadIntent` are a different region of the same hot file `PlanView.svelte`; the running PLAN-204 rewrites `EpicIntentPanel.test.ts :252-277` (this plan adds heading cases and leaves those lines alone): the second to merge keeps both.
+> - Refresh the `PlanView.svelte` anchors: `loadIntent :494-541`, the event refresh `:813`, the tab's retry line and `role="status"` `:2350-2361`, the panels `:2367-2373`; the outline failure is still swallowed `:530`; `OutlinePanel.test.ts:315`, `PlanIntentPanel.test.ts:487` (out-of-order tests); `intent-and-outline.adoc:165` still says "pending while questions wait"; D2 `EpicIntentPanel.svelte:166-167`, `intent.en.properties:38`; D3 `PlanIntentPanel.test.ts:285-286`, `BuilderCheckList.test.ts:114,132-133`, the dev fixture `+page.svelte:313-320`; D4 `intent.spec.js:95`.
+> - If PLAN-211 has not landed, its spinner-label edits to the panels' wait states move with them into the tab. Overlaps PLAN-209 (2), PLAN-72 (2 files), none blocking.
+
+> **Operator decision 2026-12-03** (handle-open walk, the operator chose to fold): one small fold: `white-space: nowrap` on `child-task__id` (`pm-web-app/src/lib/components/NodeNarrative.svelte:170-171`; no nowrap today) and the `format:check` fix of PLAN-208's landing; add `NodeNarrative.svelte` and its test to the Expected Surface. Source: the PLAN-208 entry in `epic.md`.
+
 ## Objective
 
 The plan's Intent tab and the intent panels still carry PLAN-179's residue and three older remainders:

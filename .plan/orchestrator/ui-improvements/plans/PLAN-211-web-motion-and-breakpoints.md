@@ -11,6 +11,17 @@ workstream: WS-02
 > - Grounded at `origin/main` `0dad9a66`. Line numbers are at `0dad9a66`.
 > This spec is SELF-SUFFICIENT.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP; predecessors shipped; five deliverables as ruled "one plan" on 2026-11-30 (no split). Ready.
+> - The phone-edge rule has ELEVEN sites, not ten: add `onboarding/AutoResultScreen.svelte:180` (orchestrator's default: yes, same one-line rule). Two existing tests pin the 768 query and go red unless updated: `OnboardingView.scenarios.test.ts:2733` (not in the surface) and `PairingView.test.ts:217-218` (a hypothesis line): add both. Refresh anchors: ConsentBox, SettingsView, `screens.css`, PlanView (`:1894`, `:2217`, `:2344`); two spinner sites pass no label (`PairingView:117`, `onboarding/WorkingScreen:20`) and two pass `size="1.5rem"` (`PlanChanges:343`, `PlanView:2344`).
+> - Order: PLAN-221 moves the two intent-panel spinners and PLAN-214 touches the `PlanChanges` spinner (D1's list changes if they land first); PLAN-226's duration rule would trip `Toggle.svelte:92-94` (150 ms), so 211 first; its "no literal ms" guard and 226's duration rule are compatible but duplicated.
+> - Running overlap: PLAN-216 (`OverviewView:1905`), PLAN-192 (`ChatPanel:319`, which this spec moves to 767px; the new guard refuses any `max-width: 768px` in `src`, so a 192 branch adding one turns the guard red). Whichever lands second merges main.
+
+> **Operator decision 2026-12-03** (handle-open walk, the operator chose to fold): the focus and forced-colours residue is FOLDED IN as the 6th deliverable, before the browser check (the cap of the split guard: nothing more may be folded in): a `@media (forced-colors: active)` block on `WorkflowIcon.svelte` (`:30-40`: `currentColor` background under a mask), the `ActMenu` focus ring off the dimmed element (`ActMenu.svelte:305-312`) with a contrast test, and the ring guard in `tokens.test.ts` also catching `!important` and `outline: none` in `components/`. Add `pm-web-app/src/lib/components/WorkflowIcon.svelte`, its test, `pm-web-app/src/lib/components/ActMenu.svelte` and `pm-web-app/src/lib/tokens.test.ts` (verify the path) to the Expected Surface. Sources: the PLAN-205 entries in `epic.md`.
+
+> **Emit note 2026-12-03** (emit of PLAN-211 after the landings of PLAN-212 #696 and PLAN-216 #695; gates at emit: surface declarative, 0 files shared with the in-flight 192, 204, 213, spec-skills `emit_allowed`, 0 done-when findings; every claim row is `stale: declared_surface_touched`, so re-read each anchor at start, verify-first): `OverviewView.svelte` is rewritten by PLAN-216, its `max-width: 768px` media query is now near `:1848` (was `:1905`), the file is 1876 lines; the Overview's `WorkControlPanel` runs headless (`hideBar`). Running overlap: PLAN-192 adds `ChatPanel` at `:319` (a `max-width: 768px` there turns the new guard red: the second to land merges main).
+
 ## Objective
 
 Motion the person asked to reduce still runs, ten parts switch to the phone layout one pixel early, and the first paint can take the wrong canvas:

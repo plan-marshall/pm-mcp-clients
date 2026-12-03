@@ -243,6 +243,46 @@ export function writeAddress(address: Address, intent: WriteIntent): boolean {
 }
 
 /**
+ * The ended-work page the current history entry holds, if it holds one.
+ *
+ * The page of Ended work is not in the address (`navigation.adoc#url`), so it lives in the state of
+ * the entry that showed it: Back from an ended plan returns to that entry, and the view reads the
+ * page back instead of opening page one again.
+ *
+ * @returns the page, or `null` when the entry names none
+ */
+export function readEndedPage(): number | null {
+  const state = window.history.state as Record<string, unknown> | null;
+  if (!state) return null;
+  const page = state.endedPage;
+  return typeof page === 'number' && Number.isInteger(page) && page > 0 ? page : null;
+}
+
+/**
+ * Writes the ended-work page into the current history entry, without a new entry or a new address.
+ *
+ * @param page the page shown, or `null` to forget it
+ */
+export function writeEndedPage(page: number | null): void {
+  const current = window.history.state;
+  const base =
+    typeof current === 'object' && current !== null
+      ? (current as Record<string, unknown>)
+      : {};
+  const next: Record<string, unknown> = {
+    ...base,
+    path: `${window.location.pathname}${window.location.search}`,
+    [APP_MARK]: true,
+  };
+  if (page === null) {
+    delete next.endedPage;
+  } else {
+    next.endedPage = page;
+  }
+  window.history.replaceState(next, '', window.location.href);
+}
+
+/**
  * The address a selection falls back to when its object was deleted while it was shown.
  *
  * The fallback is the parent in the chain — a task to its plan, a plan or an epic to the lens,

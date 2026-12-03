@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-29",
-  "slug": "verify-web-texts",
+  "id": "PLAN-232",
+  "slug": "ci-theme-readability-green",
   "workstream": "WS-02",
-  "status": "parked",
+  "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 29
+  "seq": 232
 }
