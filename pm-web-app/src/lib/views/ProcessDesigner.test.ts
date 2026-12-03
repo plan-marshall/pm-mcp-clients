@@ -11,6 +11,7 @@ import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { rulesOf, styleOf } from '../../test/templateStyle';
+import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 
 const finalizeText = [
   'workflow phase-6-finalize version 5 format 1',
@@ -924,6 +925,24 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     window.matchMedia = original;
   });
 
+  it('reads the phone mode from the frame edge at 767 px', async () => {
+    const original = window.matchMedia;
+    const matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    });
+    window.matchMedia = matchMedia as unknown as typeof window.matchMedia;
+    try {
+      render(ProcessDesigner);
+      await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+      expect(matchMedia).toHaveBeenCalledWith('(max-width: 767px)');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   /** @returns the editor's text */
   function editorText(): string {
     return (screen.getByTestId('workflow-text') as HTMLTextAreaElement).value;
@@ -1621,3 +1640,46 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
     expect(wide.join(' ')).toContain('inline-size: min(1000px, 100%)');
   });
 });
+
+describe('ProcessDesigner workspace: the panes switch on its own width (PLAN-210 D1)', () => {
+  const stylesheet = stylesheetOf(path.resolve(__dirname, 'ProcessDesigner.svelte'));
+  const twoPanes = '@container designer (min-width: 641px)';
+  const threePanes = '@container designer (min-width: 1002px)';
+  const outsideContainers = (): string => withoutBlocks(stylesheet, twoPanes, threePanes);
+
+  it('makes the designer the named inline-size container of its workspace', () => {
+    const designer = ruleOf(outsideContainers(), '.designer');
+
+    expect(designer).toMatch(/container-name:\s*designer\s*;/);
+    expect(designer).toMatch(/container-type:\s*inline-size\s*;/);
+  });
+
+  it('puts the structure below the text where the container holds two panes', () => {
+    const workspace = ruleOf(blockOf(stylesheet, twoPanes), '.designer__workspace');
+
+    expect(workspace).toMatch(/grid-template-columns:\s*20rem minmax\(0, 1fr\);/);
+    expect(workspace).toMatch(/'units text'/);
+    expect(workspace).toMatch(/'units structure'/);
+  });
+
+  it('stands the three panes side by side only where the container holds all of them', () => {
+    const workspace = ruleOf(blockOf(stylesheet, threePanes), '.designer__workspace');
+
+    expect(workspace).toMatch(/grid-template-columns:\s*20rem minmax\(0, 1fr\) 22\.5rem;/);
+    expect(workspace).toMatch(/'units text structure'/);
+  });
+
+  it('keeps every multi-pane column rule inside a container query', () => {
+    expect(outsideContainers()).not.toMatch(/grid-template-columns:\s*20rem/);
+  });
+
+  it('drops the viewport breakpoints the panes used to read', () => {
+    expect(stylesheet).not.toMatch(/@media[^{]*max-width:\s*900px/);
+    expect(stylesheet).not.toMatch(/639px/);
+  });
+
+  it('fills the frame body instead of the viewport height', () => {
+    expect(ruleOf(outsideContainers(), '.designer')).not.toMatch(/height:\s*100vh/);
+  });
+});
+
