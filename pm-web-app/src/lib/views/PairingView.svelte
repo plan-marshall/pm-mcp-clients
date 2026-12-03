@@ -114,7 +114,7 @@
 
       {#if isPairing}
         <div class="pair-card__loading" role="status">
-          <Spinner size="2rem" />
+          <Spinner size="2rem" label={$t('web.pair.page.pairing')} />
           <p class="pair-card__loading-text">{$t('web.pair.page.pairing')}</p>
         </div>
       {:else}
