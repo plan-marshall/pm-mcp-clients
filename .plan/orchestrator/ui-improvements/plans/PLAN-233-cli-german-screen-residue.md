@@ -5,6 +5,8 @@ workstream: WS-05
 
 > Staged plan spec, runbook lane. Grounded at origin/main `1480bb142fd4144654d2f722de70cc5dd1c59111` (short `1480bb14`).
 
+> **Finding 2026-12-03** (the doc-edit change of PR #698, `Log` reworded to `Protokoll`): in the 80x24 German cleanup screens the token-usage row now wraps one character early ("11 Protokoll" then "e"), the "Übersicht" summary wraps at a different point, and the one extra line scrolls the "✓ Runtime läuft" line off the top (the regenerated `PLAN-174-cleanup-*-80x24-de.after.txt` captures show it). Deliverable 1 owns it: its width test also covers the cleanup table rows and the summary, not only the delete preview. Also still open and named by the same PR: `zurückgehalten` stands under other German keys (`overview.epic.*`, `overview.needs.held`, `epic_view` ended_held, `operator.actions.epic.reason.held`, `operator.console.badge.held`, `control.hold.kind.held`), so the design's "held is aufgehalten wherever it stands" is not true for them; the operator decides whether one more change aligns them.
+
 ## Objective
 
 Close the German-screen residue and the unpinned fixes of the terminal client: the cleanup delete preview that wraps mid-word at 80 columns, the two PLAN-224 fixes no test pins, a catalogue typo, the Traceability "Verified by" lines of rows with no implementation here, and the hand-written literals PLAN-224 left in `PlanCommandTest`. Last, try a catalogue-only way to German `help plan` descriptions; if it needs a picocli factory or a picocli bump, the lane stops and the operator decides.
