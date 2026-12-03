@@ -109,6 +109,34 @@ describe('OnboardingView component', () => {
     expect(screen.queryByText(/steward is working/i)).not.toBeInTheDocument();
   });
 
+  it('gives the WorkingScreen spinner the catalogue label instead of a fallback', () => {
+    runtimeStore.set(
+      makeRuntimeState({
+        isInitialized: true,
+        isPaired: true,
+        isOnboarded: false,
+        deviceLabel: 'Test Browser',
+        machineName: 'mbp-oliver',
+        currentRoute: 'onboarding',
+        currentState: {
+          state: 'harness.probe',
+          summary: 'Checking harnesses',
+        },
+        isRevoked: false,
+        revokedReason: '',
+        isOffline: false,
+        isListenerClosed: false,
+        completedSteps: 0,
+        activeStep: 2,
+      }),
+    );
+
+    const { container } = render(OnboardingView);
+    const working = container.querySelector('.model-working') as HTMLElement;
+    const spinner = within(working).getByRole('status');
+    expect(spinner).toHaveAttribute('aria-label', 'Working …');
+  });
+
   it('renders completed card when onboard.completed is reached', () => {
     runtimeStore.set(
       makeRuntimeState({

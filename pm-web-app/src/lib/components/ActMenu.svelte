@@ -317,8 +317,12 @@
   }
 
   .act-menu__item--disabled {
-    opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  .act-menu__item--disabled .act-menu__label,
+  .act-menu__item--disabled :global(.count-badge) {
+    opacity: 0.5;
   }
 
   .act-menu__reason {
