@@ -919,7 +919,7 @@
   {#if failure}
     <p class="work-control__failure" data-testid="control-failure" role="alert">{failure}</p>
   {/if}
-  {#if subjectKind === 'plan' && holds.length > 0 && !compact}
+  {#if subjectKind === 'plan' && holds.length > 0 && !compact && !hideBar}
     <Button variant="secondary" data-testid="open-hold" on:click={openHold}>
       {$t('control.hold.resolve_title')}
     </Button>

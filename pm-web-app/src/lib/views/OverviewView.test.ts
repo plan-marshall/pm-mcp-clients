@@ -270,6 +270,33 @@ describe('OverviewView component', () => {
     expect(await screen.findByTestId('control-dialog-pause')).toBeInTheDocument();
   });
 
+  it('never renders the project list as tabs, and names the selected link current', async () => {
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('link', { name: /pm-mcp-clients/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('opens an epic row menu with resolved labels, not message templates', async () => {
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+
+    const epicCard = await screen.findByTestId('epic-card');
+    await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+
+    const menu = await screen.findByRole('menu');
+    const labels = within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent ?? '');
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) expect(label).not.toContain('{');
+  });
+
   it('carries the plan’s queued chat revision on its overview row', async () => {
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
       ...mockDetailClients,
@@ -387,10 +414,9 @@ describe('OverviewView component', () => {
     // Progress
     expect(screen.getByText('7 of 12 tasks')).toBeInTheDocument();
 
-    // Off-track badge
+    // Off-track mark: apart from what needs the operator, with its signal visible.
     const offTrack = screen.getByTestId('off-track-badge');
-    expect(offTrack).toHaveTextContent('needs a fix');
-    expect(offTrack).toHaveAttribute('title', expect.stringContaining('repeating'));
+    expect(offTrack).toHaveTextContent('off track: repeating');
 
     // PR link
     const prLink = screen.getByRole('link', { name: /PR #214/ });

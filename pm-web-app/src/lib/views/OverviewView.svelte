@@ -16,7 +16,7 @@
   import RowLink from '../components/RowLink.svelte';
   import RowMenu from '../components/RowMenu.svelte';
   import SegmentedControl from '../components/SegmentedControl.svelte';
-  import { actsFor, type ActSpec } from '../actions/byState';
+  import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { displayState, displayUnit, hasUnitName } from '../display';
   import { projectCountsText } from '../display/projectCounts';
@@ -266,6 +266,9 @@
         projectChanged = true;
         detailRequestGeneration += 1;
         selectedProjectId = storeProject;
+        pinnedProject = null;
+        runningQuery = '';
+        controlSubject = null;
         void loadProjectDetail(storeProject);
       } else if (!storeProject) {
         lastStoreProject = null;
@@ -462,7 +465,7 @@
           pinnedProject = null;
           await loadProjectDetail(selectedProjectId, true);
           if (showEnded) {
-            await loadEndedWork(selectedProjectId, currentEndedPage);
+            await loadEndedWork(selectedProjectId, currentEndedPage, true);
           }
         } else {
           // The selection stays. Its row is pinned at the top of the list, labelled ended, and its
@@ -507,13 +510,22 @@
   /**
    * The row menu's entries of one subject, from the acts-by-state table.
    *
+   * Only the acts the shared runner can execute reach the menu (`handledActIds`), so the plan page's
+   * `decision` act is not offered here. An epic's parameterised labels (`next`, `auto`, `common_files`)
+   * need values a summary does not carry; they stay on the epic's own bar rather than show a template
+   * or a guessed figure in a row.
+   *
    * @param kind the subject's kind
    * @param state the state key the table knows
    * @param id the plan or epic
    * @returns the menu's entries, most important first
    */
   function rowMenuItems(kind: 'plan' | 'epic', state: string, id: string) {
-    const specs: ActSpec[] = actsFor(kind, state);
+    const handled = handledActIds(kind);
+    const parameterised = kind === 'epic' ? new Set(['next', 'auto', 'common_files']) : new Set<string>();
+    const specs: ActSpec[] = actsFor(kind, state).filter(
+      (act) => handled.has(act.id) && !parameterised.has(act.id),
+    );
     return specs.map((act) => ({
       id: act.id,
       label: $t(act.labelKey),
@@ -652,6 +664,9 @@
     selectedProjectId = projectId;
     // The pin belongs to the project that left the list; a listed project replaces it.
     pinnedProject = null;
+    // The filter belongs to the project it was typed for.
+    runningQuery = '';
+    controlSubject = null;
     showEnded = false;
     endedPage = null;
     endedError = null;
@@ -754,17 +769,21 @@
     }
   }
 
-  async function loadEndedWork(projectId: string, page: number) {
+  async function loadEndedWork(projectId: string, page: number, background = false) {
     const requestGeneration = ++endedRequestGeneration;
-    isLoadingEnded = true;
+    if (!background) isLoadingEnded = true;
     endedError = null;
+    // The page belongs to the entry it was read on: a read that settles after the operator left
+    // the entry must not write its page into the next entry's history state.
+    const entryPath = `${window.location.pathname}${window.location.search}`;
     try {
       const res = await apiClient.getEndedWork(projectId, page);
       if (projectId === selectedProjectId && requestGeneration === endedRequestGeneration) {
         endedPage = res;
         currentEndedPage = page;
-        // The page belongs to this entry: Back from an ended plan returns to it, not to page one.
-        writeEndedPage(page);
+        if (`${window.location.pathname}${window.location.search}` === entryPath) {
+          writeEndedPage(page);
+        }
       }
     } catch (err: unknown) {
       // A page that could not be read is a failure with its code, never "no ended work".
@@ -812,8 +831,8 @@
   }
 
   function getPlanState(p: ActivePlanSummary): string {
-    // The wire value stays as the contract sends it: the display layer names it, and the badge
-    // class matches both spellings (`badge--state-waiting_for_you`). The contract always sends it.
+    // The wire value stays as the contract sends it: the display layer names it, and the state
+    // label's tone matches both spellings (`waiting` and `waiting_for_you`).
     return p.phase_state;
   }
 
@@ -1300,13 +1319,13 @@
                       </span>
                     {/if}
                     {#if getPlanOffTrack(plan)}
-                      <span
-                        data-testid="off-track-badge"
-                        title={$t('overview.plan.off_track', {
-                          signal: displayState('signal', getPlanOffTrack(plan), $t),
-                        })}
-                      >
-                        <ReasonBadge reason="condition" />
+                      <span data-testid="off-track-badge">
+                        <StatusLabel
+                          tone="attention"
+                          label={$t('overview.plan.off_track', {
+                            signal: displayState('signal', getPlanOffTrack(plan), $t),
+                          })}
+                        />
                       </span>
                     {/if}
                   </span>
@@ -1333,7 +1352,13 @@
                   {/if}
                 {/snippet}
                 {#snippet acts()}
-                  <span data-testid="col-actions">
+                  <span data-testid="col-actions" class="plan-row__acts">
+                    {#if plan.pull_request_number}
+                      <PrChip
+                        number={plan.pull_request_number}
+                        href={plan.pull_request_url ?? undefined}
+                      />
+                    {/if}
                     <RowMenu
                       items={planRowMenuItems(plan)}
                       label={planRowMenuLabel(plan)}
@@ -1348,12 +1373,6 @@
                     <span class="plan-row__meta"
                       >{$t('overview.plan.belongs_to', { epic: getPlanEpicTitle(plan) })}</span
                     >
-                  {/if}
-                  {#if plan.pull_request_number}
-                    <PrChip
-                      number={plan.pull_request_number}
-                      href={plan.pull_request_url ?? undefined}
-                    />
                   {/if}
                   {#if getPlanQueuedRevision(plan)}
                     <span class="plan-row__revision" data-testid="plan-row-revision">
@@ -1636,7 +1655,6 @@
 
   /* Cards */
   .cards-container {
-    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--space-4);

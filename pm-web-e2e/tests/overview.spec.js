@@ -104,10 +104,10 @@ test.describe('Overview View (UC-PLN-4)', () => {
     const decisionBadge = page.locator('[data-testid="plan-card"] .reason-badge').first();
     await expect(decisionBadge).toBeVisible();
 
-    // Verify the off-track mark on the plan with the repeating signal: a reason, with the signal as its advisory.
+    // Verify the off-track mark on the plan with the repeating signal: a state label apart from the needs badge.
     const offTrackBadge = page.locator('[data-testid="off-track-badge"]').first();
     await expect(offTrackBadge).toBeVisible();
-    await expect(offTrackBadge).toHaveAttribute('title', /repeating/);
+    await expect(offTrackBadge).toContainText('off track: repeating');
   });
 
   test('navigates to ended work, verifies outcome badges and pagination', async ({ page }) => {
@@ -212,6 +212,22 @@ test.describe('Overview View (UC-PLN-4)', () => {
     await expect(page.locator('.completion-report')).toBeVisible();
   });
 
+  test('returns to the ended page it left on Back', async ({ page }) => {
+    await page.getByRole('button', { name: /^Ended work/i }).click();
+    await expect(page.locator('[data-testid="ended-item"]').first()).toBeVisible();
+
+    await page.getByRole('button', { name: /Older/i }).click();
+    await expect(page.getByText(/page 2 of 3/i)).toBeVisible();
+
+    const first = page.locator('[data-testid="ended-item"]').first();
+    await first.locator('.row-link__title').click();
+    await expect(page).toHaveURL(/\/(plans|epics)\/[^?]+\?mode=ended$/);
+
+    await page.goBack();
+    await expect(page.locator('.ended-view')).toBeVisible();
+    await expect(page.getByText(/page 2 of 3/i)).toBeVisible();
+  });
+
   test('opens a plan row link in a new tab on a middle click, and its menu at the row by keyboard', async ({
     page,
   }) => {
@@ -247,10 +263,14 @@ test.describe('Overview View (UC-PLN-4)', () => {
     await link.focus();
     const handle = await link.elementHandle();
 
+    const refreshed = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/projects') && res.request().method() === 'GET',
+    );
     const broadcast = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
       data: { event: 'project.changed', data: {} },
     });
     expect(broadcast.ok()).toBeTruthy();
+    await refreshed;
 
     // The old answer stays: no skeleton, the same node, still focused.
     await expect(page.locator('.skeleton')).toHaveCount(0);
