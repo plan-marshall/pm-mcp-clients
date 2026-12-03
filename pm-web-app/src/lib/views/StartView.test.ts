@@ -50,6 +50,31 @@ async function pickSource(kind: string): Promise<void> {
   await fireEvent.click(screen.getByTestId(`action-${kind}`));
 }
 
+/**
+ * @param repository the `owner/repo` the project's explorer read answers
+ * @returns an explorer representation naming the project's own remote
+ */
+function explorerWith(repository: string): Awaited<ReturnType<typeof apiClient.getProjectExplorer>> {
+  return {
+    favourites: [],
+    recent: [],
+    all_projects: [
+      {
+        project_id: PROJECT,
+        display_name: PROJECT,
+        remote_url: `https://github.com/${repository}.git`,
+        readiness: 'ready',
+        needs_operator_count: 0,
+        active_plans_count: 0,
+        active_epics_count: 0,
+        is_favourite: false,
+        is_released: false,
+      },
+    ],
+    being_added: [],
+  };
+}
+
 describe('StartView', () => {
   it("shows the sentence of the act failure's code instead of the code", async () => {
     arrangeOpen();
@@ -144,28 +169,6 @@ describe('StartView', () => {
   });
 
   describe("the sources step's fields (D1)", () => {
-    /** @param repository the `owner/repo` the project's explorer read answers */
-    function explorerWith(repository: string) {
-      return {
-        favourites: [],
-        recent: [],
-        all_projects: [
-          {
-            project_id: PROJECT,
-            display_name: PROJECT,
-            remote_url: `https://github.com/${repository}.git`,
-            readiness: 'ready',
-            needs_operator_count: 0,
-            active_plans_count: 0,
-            active_epics_count: 0,
-            is_favourite: false,
-            is_released: false,
-          },
-        ],
-        being_added: [],
-      };
-    }
-
     /** @returns a confined listing with one file to pick */
     function listing(): ConfinedFileList {
       return {
@@ -293,6 +296,36 @@ describe('StartView', () => {
       const marks = screen.getByTestId('start-step-trail').querySelectorAll('.start-view__mark');
       expect(marks[2]).not.toHaveClass('start-view__mark--done');
       expect(marks[2]).not.toHaveClass('start-view__mark--active');
+    });
+  });
+
+  describe("the project's own repository (D3)", () => {
+    it('adds an issue of the own repository without a grant while the read is pending', async () => {
+      arrangeOpen();
+      let answer: (value: ReturnType<typeof explorerWith>) => void = () => {};
+      const pending = new Promise<ReturnType<typeof explorerWith>>((resolve) => {
+        answer = resolve;
+      });
+      vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(pending);
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '#212' } });
+      await fireEvent.click(screen.getByTestId('issue-submit'));
+
+      expect(screen.queryByTestId('grant-modal')).toBeNull();
+      expect(act).not.toHaveBeenCalled();
+
+      answer(explorerWith('plan-marshall/pm-mcp-clients-code'));
+
+      await vi.waitFor(() =>
+        expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'add_issue', {
+          reference: 'https://github.com/plan-marshall/pm-mcp-clients-code/issues/212',
+        }),
+      );
+      expect(screen.queryByTestId('grant-modal')).toBeNull();
     });
   });
 
