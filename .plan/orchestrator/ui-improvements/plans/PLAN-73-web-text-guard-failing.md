@@ -14,6 +14,8 @@ workstream: WS-03
 
 > **Operator decision 2026-12-03** (handle-open walk, design choice 3 of 5, the operator: "1"; binds over the body and the cleanup note): Q-28 is settled per group (the `state-id` rule): (a) a host-shaped value (a dotted hostname such as `github.com`, `de.cuioss`) is a value and not an id, so the rule is NARROWED to exclude it; (b) the designer's unit ids get catalogue titles (new keys under `unit.*` in `common.{en,de}` for `stage-and-commit`, `landing.open` and `axis.landing`, which have none), the id appears as a chip only where the operator types it (`texts-and-languages.adoc#titles`), and the `ProcessDesigner` baseline entries (de 9, en 8) are emptied; (c) no allowlist. D1 = empty `ProcessDesigner` and `ProjectExplorerView`; D1b marks the model text; D1c the rule extensions; D2 the failing mode (as in the cleanup note). It stays parked until the theme-readability workflow is green (PLAN-232) and PLAN-192 has landed, and runs never beside PLAN-210 (ProcessDesigner).
 
+> **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
+
 ## Objective
 
 Switch the text guard to failing mode with an empty baseline, after the view plans replaced the affected screens (CC-S-07).
