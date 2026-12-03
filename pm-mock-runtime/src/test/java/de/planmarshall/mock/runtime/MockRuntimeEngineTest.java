@@ -58,6 +58,7 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatSubject;
+import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.entry.RuntimeEntryResource;
 import de.planmarshall.api.event.EventName;
 import de.planmarshall.api.http.HttpRequest;
@@ -66,6 +67,7 @@ import de.planmarshall.api.http.SseReader;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
@@ -1295,6 +1297,40 @@ class MockRuntimeEngineTest {
 
         assertEquals(true, controlEpic.get("ended"), controlEpic.toString());
         assertEquals("ended", JsonTree.string(controlEpic, "outcome"));
+    }
+
+    @Test
+    @DisplayName("next on a control epic without resource is disabled in actions and refused 409 act_not_available")
+    void nextOnControlEpicWithoutResourceIsRefused() throws Exception {
+        var epicId = "epic-" + Generators.letterStrings(4, 10).next().toLowerCase();
+        var representation = Map.<String, Object>of(
+                "scope", Map.of("kind", "machine"),
+                "state", Map.of("state_id", "start.state"),
+                "facts", Map.of("runtime", Map.of("control", Map.of(
+                        "epics", List.of(Map.of("epic_id", epicId, "state", "running"))))));
+        var state = new StateDefinition(representation, Map.of(), List.of(), null);
+        var scenarioName = "no-row-" + Generators.letterStrings(4, 10).next().toLowerCase();
+        var scenario = new Scenario(1, scenarioName, "Control epic without resource", "start.state", null,
+                Map.of(), Map.of("start.state", state));
+
+        try (var target = new MockRuntimeEngine(registry, scenario, runtimeToken, deviceSecret)) {
+            var actions = send(target, "GET", "/api/v1/epics/" + epicId + "/actions", auth, new byte[0], false);
+            assertEquals(200, actions.status(), actions.body());
+            var workActions = WorkActions.fromJson(actions.body());
+            var nextAction = workActions.action("next");
+            assertNotNull(nextAction, "next action should be listed");
+            assertFalse(nextAction.available(), "next should be disabled when epic has no resource");
+            assertNotNull(nextAction.reason(), "disabled next action should state a reason");
+            assertFalse(nextAction.reason().isBlank(), "disabled next reason should not be blank");
+
+            var postNext = send(target, "POST", "/api/v1/epics/" + epicId + "/actions/next", auth,
+                    "{}".getBytes(StandardCharsets.UTF_8), false);
+            assertAll("POST next without resource answers 409 act_not_available with the reason",
+                    () -> assertEquals(409, postNext.status(), postNext.body()),
+                    () -> assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE.wire(),
+                            JsonTree.string(postNext.json(), "error")),
+                    () -> assertEquals(nextAction.reason(), JsonTree.string(postNext.json(), "reason")));
+        }
     }
 
     @Test
