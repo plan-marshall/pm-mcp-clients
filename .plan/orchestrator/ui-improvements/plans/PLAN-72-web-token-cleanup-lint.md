@@ -15,6 +15,8 @@ workstream: WS-03
 
 > **Operator decision 2026-12-03** (handle-open walk, design choice 5 of 5, the operator: "1"; binds over the body and the cleanup note): the order stays 209, 85, 72, 226: the alias sweep lands AFTER PLAN-211, 207 and 85, in a quiet web window and only when 192, 204 and 216 have merged (a sweep first would conflict with all three staged plans); UA-091 (fallbacks, 59 places in 21 files) goes to PLAN-226 as part of its scan gaps; UA-090 (font weights, 44 places in 24 files) is ACCEPTED AS LEFT and named in the landing report, no plan carries it.
 
+> **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
+
 ## Objective
 
 Remove the old token aliases and add a stylelint rule that fails on a raw hex value or an old token name in a view (VD-S-08; stylelint approved by the operator).

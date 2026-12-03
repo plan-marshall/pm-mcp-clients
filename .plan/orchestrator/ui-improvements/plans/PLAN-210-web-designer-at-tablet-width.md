@@ -15,6 +15,8 @@ workstream: WS-03
 > - Refresh the anchors (about +6 after `:2160`): `ProcessDesigner.svelte:1768` (`320px 1fr 360px`), `:2166`, `:2173`, `:254`, `:1661`; no `container-type` / `@container` yet. Cover BOTH Insert buttons: `BlockPalette.svelte:96-102,101` and the selected block's detail Insert at `:154` (`block-detail-insert`); `ProcessDesigner:1228` Remove; `<fieldset class="designer__targets">` `:1516` has no `<legend>`; `WorkflowValidationResults` has no test file. Re-check the `designer.spec.js:264/272` baseline now that PLAN-179 shipped.
 > - Fix the overlap text about PLAN-211: its guard bans only `max-width: 768px` and `min-width: 767px`; it does not look at 900 or 639 ("expects 900/639 gone" is inert). Not mergeable with PLAN-211 (8 deliverables, no shared surface).
 
+> **Emit note 2026-12-03** (the operator: "emit", with 204, 207, 211 and 218 running: the fifth plan on the operator's word; gates at emit: surface declarative, 0 files shared with the four running plans, spec-skills `emit_allowed`, 0 done-when findings, every verdict row admits): the running PLAN-207 may add one prop line in `ProcessDesigner.svelte` for its `Dialog` focus return (its operator decision of 2026-12-03): merge main, re-read `ProcessDesigner.svelte` at start. PLAN-72, 73 and 74 (staged) overlap and stay behind this plan. Re-read every anchor at start (verify-first).
+
 ## Objective
 
 The process designer switches its three panes on the viewport, so at tablet widths its text editor collapses:
