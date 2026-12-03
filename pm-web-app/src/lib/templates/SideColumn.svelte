@@ -64,15 +64,14 @@
 
   /*
    * On a phone the chat takes the whole screen, the bottom bar included: it stands above the shell
-   * at a layer of its own, and _Hide the chat_ (or Escape) is the only way back.
+   * at a layer of its own, and _Hide the chat_ (or Escape) is the only way back. `inset: 0` alone
+   * fills the screen, so no viewport unit is needed.
    */
   @media (max-width: 767px) {
     .side-column--taken {
       position: fixed;
       inset: 0;
-      inline-size: 100vw;
-      block-size: 100vh;
-      z-index: 60;
+      z-index: var(--layer-menu);
       padding: var(--space-3);
       background-color: var(--color-bg-app);
     }
