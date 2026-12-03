@@ -1184,6 +1184,30 @@ describe('OverviewView component', () => {
     await waitFor(() => expect(screen.queryByTestId('pinned-project')).toBeNull());
   });
 
+  it('keeps the filter available when a live refresh removes the last work item', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+    await typeFilter('nothing-matches-this');
+
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [],
+      epics: [],
+      alongside_landings: [],
+    });
+    onEvent?.('project.changed');
+
+    await waitFor(() => expect(screen.queryByTestId('running-none-active')).toBeNull());
+    expect(screen.getByTestId('filter-input')).toBeInTheDocument();
+    expect(screen.getByTestId('running-filter-empty')).toBeInTheDocument();
+  });
+
   it('keeps alongside work visible in a project with no plans or epics', async () => {
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
       project_id: 'pm-mcp-clients',

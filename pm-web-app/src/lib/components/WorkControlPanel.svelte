@@ -418,10 +418,15 @@
   }
 
   /**
-   * @returns the identity of the subject this panel runs acts for
+   * @returns the identity of the subject this panel runs acts for, or `''` when the panel is
+   *   unmounting and the prop that names the subject can no longer be read
    */
   function subjectIdentity(): string {
-    return `${subjectKind}:${subjectId}:${ended}`;
+    try {
+      return `${subjectKind}:${subjectId}:${ended}`;
+    } catch {
+      return '';
+    }
   }
 
   /** @param id the chosen act of an epic */
@@ -534,19 +539,28 @@
     void load();
   });
 
+  let loadGeneration = 0;
+
   async function load(): Promise<void> {
     failure = '';
+    const generation = ++loadGeneration;
+    /** Whether this read is still the latest started for the panel. */
+    const current = (): boolean => generation === loadGeneration;
     try {
       const next = ended
         ? null
         : subjectKind === 'epic'
           ? await apiClient.getEpicActions(subjectId)
           : await apiClient.getPlanActions(subjectId);
+      if (!current()) return;
       actions = next;
       if (subjectKind === 'epic') {
-        archiveCheck = await apiClient.getEpicArchiveCheck(subjectId).catch(() => null);
+        const check = await apiClient.getEpicArchiveCheck(subjectId).catch(() => null);
+        if (!current()) return;
+        archiveCheck = check;
       } else {
         const nextHolds = await apiClient.getPlanHolds(subjectId).catch(() => []);
+        if (!current()) return;
         holds = nextHolds;
         if (!holdLoaded && nextHolds.length > 0) {
           holdOpen = true;
@@ -554,6 +568,7 @@
         holdLoaded = true;
       }
     } catch (err: unknown) {
+      if (!current()) return;
       failure = $t('control.action.failed', { reason: reasonOf(err) });
     }
   }

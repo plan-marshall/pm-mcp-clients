@@ -1390,8 +1390,8 @@
                 {$t('overview.projects.none_active')}
               </p>
             {:else}
-              {#if detail.plans.length > 0 || detail.epics.length > 0}
-                {#if (viewMode === 'plan' ? detail.plans.length : detail.epics.length + detail.plans.length) > 0}
+              {#if detail.plans.length > 0 || detail.epics.length > 0 || runningQuery.trim() !== ''}
+                {#if (viewMode === 'plan' ? detail.plans.length : detail.epics.length + detail.plans.length) > 0 || runningQuery.trim() !== ''}
                 <FilterInput
                   value={runningQuery}
                   label={$t('common.filter.label', { what: $t('overview.running.title') })}
