@@ -78,6 +78,22 @@
     // The page behind the backdrop must not scroll under the dialog; its own position survives.
     root.style.overflow = 'hidden';
     node.focus();
+    // A stage that replaces its act takes the focused control out of the footer, and the parent's
+    // update never reaches this component's own `afterUpdate`. Watching the box's subtree catches
+    // that: the focus returns to the box instead of falling to the page behind the dialog.
+    let observer: MutationObserver | null = null;
+    if (typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => {
+        if (panel !== node || openPanels[openPanels.length - 1] !== node || !node.isConnected) {
+          return;
+        }
+        const active = document.activeElement;
+        if (active === null || !node.contains(active)) {
+          node.focus();
+        }
+      });
+      observer.observe(node, { childList: true, subtree: true });
+    }
     queueMicrotask(() => {
       // A child that took the focus while mounting — an autofocused field — keeps it: the dialog
       // box only takes it back when nothing inside the dialog holds it.
@@ -87,6 +103,7 @@
     });
     return {
       destroy(): void {
+        observer?.disconnect();
         const index = openPanels.indexOf(node);
         if (index >= 0) {
           openPanels.splice(index, 1);
@@ -172,12 +189,13 @@
     return () => window.removeEventListener('keydown', onKeydown, true);
   });
 
-  // A footer that goes away takes the act that held the focus with it. The focus then returns to the
-  // dialog box, which stays mounted, instead of falling to the page behind the dialog. It runs after
-  // the update, because the earlier pass still holds the control that is about to be removed, and
-  // only on the dialog on top: a background dialog never takes the focus from the one opened from it.
+  // An act that goes away takes the focus with it — the footer of a stage that ends, an act that a
+  // request replaces by its retry. The focus then returns to the dialog box, which stays mounted,
+  // instead of falling to the page behind the dialog. It runs after the update, because the earlier
+  // pass still holds the control that is about to be removed, and only on the dialog on top: a
+  // background dialog never takes the focus from the one opened from it.
   afterUpdate(() => {
-    if (!open || footer || panel === undefined || openPanels[openPanels.length - 1] !== panel) {
+    if (!open || panel === undefined || openPanels[openPanels.length - 1] !== panel) {
       return;
     }
     const active = typeof document === 'undefined' ? null : document.activeElement;

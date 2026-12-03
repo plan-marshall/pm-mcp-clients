@@ -2,13 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tick } from 'svelte';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import Dialog from './Dialog.svelte';
 import DialogFixture from '../../test/fixtures/DialogFixture.svelte';
 import DialogWithMenuFixture from '../../test/fixtures/DialogWithMenuFixture.svelte';
 import DialogInThemeSectionFixture from '../../test/fixtures/DialogInThemeSectionFixture.svelte';
 import NestedDialogFixture from '../../test/fixtures/NestedDialogFixture.svelte';
 import DialogWithAutofocusFixture from '../../test/fixtures/DialogWithAutofocusFixture.svelte';
+import DialogFooterSwapFixture from '../../test/fixtures/DialogFooterSwapFixture.svelte';
 
 /**
  * `Dialog` (VD-P-05, VD-S-03): radius 12 px, `--shadow-overlay`, the title in `--text-xl`, and the
@@ -421,11 +422,45 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('an owner that closes while the dialog is open does not leave the page at overflow: hidden', async () => {
+  it('takes the focus back into the dialog when the footer act that held it is replaced', async () => {
+    render(DialogFooterSwapFixture, {
+      props: { title: 'Place the unit', firstLabel: 'Compare', secondLabel: 'Retry' },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Place the unit' });
+    const compare = within(dialog).getByRole('button', { name: 'Compare' });
+    compare.focus();
+
+    await fireEvent.click(compare);
+    await tick();
+
+    // The act is gone with the stage; the focus must not fall to the page behind the dialog.
+    expect(within(dialog).queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument();
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  });
+
+  it('keeps the focus on its dialog box when a footer act goes away behind a child that holds it', async () => {
+    // A dialog that never had an opener takes the box; a replaced act must still not drop the focus
+    // to the body while the dialog stays open.
+    render(DialogFooterSwapFixture, {
+      props: { title: 'Place the unit', firstLabel: 'Compare', secondLabel: 'Retry' },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Place the unit' });
+    const compare = within(dialog).getByRole('button', { name: 'Compare' });
+    compare.focus();
+
+    await fireEvent.click(compare);
+    await tick();
+
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+  });
+  it('restores the overflow the page had before the dialog, when its owner closes it', async () => {
+    document.documentElement.style.overflow = 'scroll';
     const { unmount } = render(Dialog, { props: { open: true, title: 'Overflow Dialog' } });
     expect(document.documentElement.style.overflow).toBe('hidden');
 
     unmount();
-    expect(document.documentElement.style.overflow).toBe('');
+    expect(document.documentElement.style.overflow).toBe('scroll');
+    document.documentElement.style.overflow = '';
   });
+
 });

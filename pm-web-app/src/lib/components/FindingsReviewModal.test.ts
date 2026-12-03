@@ -52,7 +52,7 @@ describe('FindingsReviewModal component', () => {
     expect(screen.getByTestId('review-item-F-0005')).toHaveTextContent('kept');
   });
 
-  it('holds the focus inside the dialog and walks its acts with Tab', async () => {
+  it('holds the focus inside the dialog and wraps its acts with Tab', async () => {
     render(FindingsReviewModal, {
       props: { epicId: 'relay-hardening', register: 'findings', review, open: true },
     });
@@ -70,12 +70,21 @@ describe('FindingsReviewModal component', () => {
     first.focus();
     expect(document.activeElement).toBe(first);
 
-    // Shift-Tab from first item wraps to last item (fails without focus trap)
-    await fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    // Shift-Tab from the first act wraps to the last: the press is the dialog's to handle.
+    const shiftTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    first.dispatchEvent(shiftTab);
+    expect(shiftTab.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(last);
 
-    // Tab from last item wraps to first item
-    await fireEvent.keyDown(window, { key: 'Tab', shiftKey: false });
+    // Tab from the last act wraps back to the first.
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    last.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(first);
   });
 
