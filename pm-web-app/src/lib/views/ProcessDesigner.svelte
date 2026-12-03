@@ -1659,7 +1659,11 @@
 
 <style>
   /*
-   * The designer is the query container of its workspace (DQ-13): the panes switch on the width the
+   * The designer fills the frame's body: its block size comes from the frame, never from its
+   * content, so the panes' natural height cannot grow the page (UA-087, designer part). Size
+   * containment is what keeps the content out of the designer's own sizing.
+   *
+   * It is also the query container of its workspace (DQ-13): the panes switch on the width the
    * workspace really has, never on the viewport the rail also takes from. A container cannot query
    * itself, so the workspace below reads this host.
    */
@@ -1668,6 +1672,7 @@
     flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
+    contain: size;
     container-name: designer;
     container-type: inline-size;
     background-color: var(--color-bg-app);
