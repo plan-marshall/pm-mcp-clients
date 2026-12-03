@@ -189,7 +189,7 @@
   );
 
   /** The forge and repository the typed issue reference names, for the field's hint. */
-  $: issueParsed = referenceOf(issueReference);
+  $: issueParsed = referenceOf(issueReference, projectRemote);
   $: issueHint = issueParsed ? `${issueParsed.forge} · ${issueParsed.repository}` : undefined;
 
   /** The two choices of the copy-or-move form; _Copy_ is the preselected one. */
@@ -597,12 +597,20 @@
     await act(`documents_mode:${mode}${suffix}`);
   }
 
-  function referenceOf(reference: string): ReturnType<typeof readForgeReference> {
+  /**
+   * @param reference the typed reference
+   * @param remote the project's forge read, named so the caller's reactivity tracks it
+   * @returns the reference's parts, or `null` where it names none
+   */
+  function referenceOf(
+    reference: string,
+    remote: RemoteInfo | null = projectRemote,
+  ): ReturnType<typeof readForgeReference> {
     return readForgeReference(
       reference,
-      projectRemote?.repository ?? '',
-      projectRemote?.forge ?? 'GitHub',
-      projectRemote?.baseUrl ?? 'https://github.com',
+      remote?.repository ?? '',
+      remote?.forge ?? 'GitHub',
+      remote?.baseUrl ?? 'https://github.com',
     );
   }
 
@@ -614,7 +622,7 @@
       // The comparison needs the project's own repository, so a read still in flight is awaited
       // rather than guessed from the project id.
       await (projectRemoteRead ?? Promise.resolve());
-      const parsed = referenceOf(issueReference);
+      const parsed = referenceOf(issueReference, projectRemote);
       if (!parsed) {
         issueError = $t('start.cause.unknown_forge');
         return;
@@ -658,7 +666,7 @@
 
   async function submitPullRequest(): Promise<void> {
     prError = '';
-    const parsed = referenceOf(prReference);
+    const parsed = referenceOf(prReference, projectRemote);
     if (!parsed) {
       prError = $t('start.cause.unknown_forge');
       return;
