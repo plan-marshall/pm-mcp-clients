@@ -4118,7 +4118,7 @@ describe('PlanView chat side column', () => {
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
     expect(get(runtimeStore).chatOpen).toBe(false);
     expect(window.location.search).not.toContain('chat');
-    expect(window.history.length).toBe(historyBefore);
+    expect(window.history).toHaveLength(historyBefore);
 
     await fireEvent.click(screen.getByTestId('action-chat'));
     await screen.findByTestId('side-column');

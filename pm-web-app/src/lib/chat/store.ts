@@ -661,14 +661,15 @@ export function createChatStore(
         lines: payload.lines ?? [],
       });
     }
+    // A reply that completes while the chat is hidden is what the act's badge counts.
+    const author = index >= 0 ? nextTurns[index].author : activeChat.role.name;
     patch({
       turns: nextTurns,
       chat: {
         ...activeChat,
         state: nextStateAfterTurnCompleted(activeChat),
       },
-      // A reply that completes while the chat is hidden is what the act's badge counts.
-      ...(chatVisible || (index >= 0 ? nextTurns[index].author : activeChat.role.name) === 'operator'
+      ...(chatVisible || author === 'operator'
         ? {}
         : { hiddenReplies: state.hiddenReplies + 1 }),
     });
