@@ -1,7 +1,9 @@
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
 import WorkflowIcon from './WorkflowIcon.svelte';
 import { workflowIconUrl } from '../icons/workflowIcons';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 
 describe('WorkflowIcon component', () => {
   it('renders a known id as a decorative masked icon', () => {
@@ -33,5 +35,12 @@ describe('WorkflowIcon component', () => {
     expect(icon.getAttribute('role')).toBe('img');
     expect(icon.getAttribute('aria-label')).toBe('Landing');
     expect(icon.hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  it('keeps the icon mask in the host forced system colour', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'WorkflowIcon.svelte'));
+    const forced = blockOf(stylesheet, '@media (forced-colors: active)');
+
+    expect(ruleOf(forced, '.workflow-icon')).toMatch(/forced-color-adjust:\s*none\s*;/);
   });
 });

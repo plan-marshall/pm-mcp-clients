@@ -42,4 +42,10 @@
     mask-size: contain;
     vertical-align: -0.125em;
   }
+
+  @media (forced-colors: active) {
+    .workflow-icon {
+      forced-color-adjust: none;
+    }
+  }
 </style>

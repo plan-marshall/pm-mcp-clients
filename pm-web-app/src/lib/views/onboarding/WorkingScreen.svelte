@@ -17,7 +17,7 @@
     <StateHeading {view} />
   </div>
   <div class="model-working">
-    <Spinner size="2rem" />
+    <Spinner size="2rem" label={$t('web.onboard.working')} />
     <div class="model-working__details">
       {#if view.field('role') || view.field('harness') || view.field('model')}
         <p class="model-working__status">

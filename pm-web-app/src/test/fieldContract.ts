@@ -4,7 +4,8 @@ import fs from 'node:fs';
  * A declaration that removes the outline (`outline: none` or `outline: 0`). Forced-colors mode
  * drops a `box-shadow`, so a field that removes its outline shows no focus there at all.
  */
-export const REMOVED_OUTLINE = /(?<![\w-])outline\s*:\s*(?:none|0)(?=\s*(?:;|\}|$))/m;
+export const REMOVED_OUTLINE =
+  /(?<![\w-])outline\s*:\s*(?:none|0)(?:\s*!\s*important)?(?=\s*(?:;|\}|$))/im;
 
 /**
  * The focus outline of a field: invisible in normal rendering, drawn in the system colour in

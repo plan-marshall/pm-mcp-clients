@@ -95,7 +95,10 @@
     font-weight: 500;
     line-height: 1.25;
     border-radius: var(--control-radius);
-    transition: all var(--duration-fast) var(--ease-standard);
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
     white-space: nowrap;
     border: 1px solid transparent;
   }

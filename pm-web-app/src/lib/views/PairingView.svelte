@@ -114,7 +114,7 @@
 
       {#if isPairing}
         <div class="pair-card__loading" role="status">
-          <Spinner size="2rem" />
+          <Spinner size="2rem" label={$t('web.pair.page.pairing')} />
           <p class="pair-card__loading-text">{$t('web.pair.page.pairing')}</p>
         </div>
       {:else}
@@ -343,6 +343,12 @@
     color: var(--color-text-secondary);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .pair-card__loading-text {
+      display: none;
+    }
+  }
+
   /*
    * Where the hero is hidden, first: where the page is too narrow to hold it beside a card that
    * keeps its command rows and its button whole. The threshold is the hero's 257 px wide figure,
@@ -395,7 +401,7 @@
     }
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .pair-card {
       border-radius: 0;
       border-left: none;

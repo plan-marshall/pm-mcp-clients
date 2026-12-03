@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import Toggle from './Toggle.svelte';
 import ToggleOnClickFixture from '../../test/fixtures/ToggleOnClickFixture.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 function styleOf(filePath: string): string {
   const content = fs.readFileSync(filePath, 'utf-8');
@@ -205,9 +206,12 @@ describe('Toggle component', () => {
     const pressedRules = rulesOf(style, ".toggle[aria-pressed='true']").join(';');
     expect(pressedRules).toContain('var(--color-brand-subtle)');
 
-    const toggleRules = rulesOf(style, '.toggle').join(';');
-    expect(toggleRules).toContain('min-block-size: 24px');
-    expect(toggleRules).toContain('min-inline-size: 24px');
+    const stylesheet = stylesheetOf(path.resolve(__dirname, './Toggle.svelte'));
+    const toggleRule = ruleOf(stylesheet, '.toggle');
+    expect(toggleRule).toContain('min-block-size: 24px');
+    expect(toggleRule).toContain('min-inline-size: 24px');
+    expect(toggleRule).toContain('var(--duration-fast) var(--ease-standard)');
+    expect(toggleRule).not.toMatch(/\b\d+ms\b/);
 
     const focusRules = rulesOf(style, '.toggle:focus-visible').join(';');
     expect(focusRules).toContain('box-shadow: var(--focus-ring)');

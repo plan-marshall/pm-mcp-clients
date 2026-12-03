@@ -111,6 +111,7 @@ export function applyTheme(choice: ThemeChoice): ResolvedTheme {
   const resolved = resolveTheme(choice, systemPrefersDark());
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
   }
   return resolved;
 }

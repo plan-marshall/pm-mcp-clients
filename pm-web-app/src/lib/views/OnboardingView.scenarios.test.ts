@@ -2730,7 +2730,7 @@ describe('rows and the result table (D3)', () => {
     // The action pair stands only where the row carries an act: no empty labelled pair.
     expect(items[1].querySelectorAll('.result-list__label')).toHaveLength(3);
 
-    const phone = blockOf(screensCss, '@media (max-width: 768px)');
+    const phone = blockOf(screensCss, '@media (max-width: 767px)');
     expect(ruleOf(phone, '.result-table')).toMatch(/display:\s*none\s*;/);
     expect(ruleOf(phone, '.result-list')).toMatch(/display:\s*flex\s*;/);
   });

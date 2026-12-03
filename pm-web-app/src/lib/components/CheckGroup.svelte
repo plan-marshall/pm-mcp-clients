@@ -137,7 +137,9 @@
     box-sizing: border-box;
     cursor: pointer;
     user-select: none;
-    transition: all var(--duration-fast) var(--ease-standard);
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard);
   }
 
   .check-row {

@@ -206,7 +206,8 @@
     <p class="review-modal__notice" data-testid="review-notice" role="alert">{notice}</p>
   {/if}
 
-  <div class="review-modal__body">
+  <div class="review-modal__host">
+    <div class="review-modal__body">
     <nav class="review-modal__items" aria-label={$t('control.review.items')}>
       <h3 class="review-modal__subtitle">{$t('control.review.items')}</h3>
       {#if review && review.items.length > 0}
@@ -425,6 +426,7 @@
         </p>
       {/if}
     </section>
+    </div>
   </div>
 
   <svelte:fragment slot="footer">
@@ -479,6 +481,11 @@
   .review-modal__open {
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
+  }
+
+  .review-modal__host {
+    container-type: inline-size;
+    min-height: 0;
   }
 
   .review-modal__body {
@@ -619,7 +626,7 @@
     font-size: var(--text-sm);
   }
 
-  @media (max-width: 768px) {
+  @container (max-width: 30rem) {
     .review-modal__body {
       grid-template-columns: 1fr;
     }

@@ -90,8 +90,8 @@
     color: var(--color-text-primary);
     cursor: pointer;
     transition:
-      background-color 150ms ease,
-      border-color 150ms ease;
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard);
   }
 
   .toggle:hover:not(:disabled):not([aria-disabled='true']) {

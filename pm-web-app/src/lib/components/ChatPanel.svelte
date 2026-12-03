@@ -317,7 +317,7 @@
     align-self: flex-start;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .chat-panel {
       max-height: none;
     }
