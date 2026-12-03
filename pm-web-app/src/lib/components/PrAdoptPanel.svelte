@@ -28,6 +28,24 @@
     (!observation.writable || observation.state !== 'open' || observation.rate_limit.limited);
   $: canAdopt = observation !== null && !blocked && (!flagged || accepted);
 
+  /** Why _Observe_ cannot run, or `undefined` while it can (a running request shows `loading`). */
+  $: observeReason = busy
+    ? undefined
+    : reference.trim().length === 0
+      ? $t('git_sources.pr.reason.reference')
+      : undefined;
+
+  /** Why _Adopt_ cannot run, or `undefined` while it can. */
+  $: adoptReason = busy
+    ? undefined
+    : observation === null
+      ? $t('git_sources.pr.reason.observe')
+      : blocked
+        ? $t('git_sources.pr.reason.blocked')
+        : flagged && !accepted
+          ? $t('git_sources.pr.reason.screening')
+          : undefined;
+
   async function observe(): Promise<void> {
     busy = true;
     error = '';
@@ -73,6 +91,8 @@
       variant="secondary"
       data-testid="pr-observe"
       disabled={busy || reference.trim().length === 0}
+      disabledReason={observeReason}
+      loading={busy}
       on:click={observe}
     >
       {$t('git_sources.pr.observe')}
@@ -141,6 +161,8 @@
       variant="secondary"
       data-testid="pr-adopt-submit"
       disabled={busy || !canAdopt}
+      disabledReason={adoptReason}
+      loading={busy}
       on:click={adopt}
     >
       {$t('git_sources.pr.adopt.action')}

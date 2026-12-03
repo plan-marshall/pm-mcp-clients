@@ -44,9 +44,6 @@ const ALLOWLISTED_COLOR_LITERAL_FILES = new Set([
  * each mapped to the part or plan that removes it.
  */
 const ALLOWLISTED_Z_INDEX_FILES: Record<string, string> = {
-  [path.normalize('lib/components/PlanSettingsModal.svelte')]: 'PLAN-55',
-  [path.normalize('lib/components/GitSourceIntakeModal.svelte')]: 'PLAN-53',
-  [path.normalize('lib/components/LessonSourceModal.svelte')]: 'PLAN-53',
   [path.normalize('lib/views/ProjectExplorerView.svelte')]: 'PLAN-59',
   [path.normalize('lib/templates/SideColumn.svelte')]: 'the V parts',
 };
@@ -885,6 +882,16 @@ describe('tokens.css: static scans over the source tree', () => {
     expect(ALLOWLISTED_Z_INDEX_FILES).not.toHaveProperty(
       path.normalize('lib/views/ProjectOnboardingView.svelte'),
     );
+  });
+
+  it('no longer allowlists the modals that moved onto Dialog', () => {
+    for (const file of [
+      'lib/components/PlanSettingsModal.svelte',
+      'lib/components/GitSourceIntakeModal.svelte',
+      'lib/components/LessonSourceModal.svelte',
+    ]) {
+      expect(ALLOWLISTED_Z_INDEX_FILES).not.toHaveProperty(path.normalize(file));
+    }
   });
 
   it('ensures no numeric z-index exists outside the allowlist', () => {

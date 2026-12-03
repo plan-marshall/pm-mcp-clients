@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { t } from '../i18n';
+  import Button from './Button.svelte';
   import {
     apiClient,
     type LocalChangesPreview,
@@ -8,25 +9,42 @@
   } from '../api/client';
   import { actFailureText } from '../api/errors';
 
+  /**
+   * The checkout's own changes and the capture that lands them (UC-STA-9): each changed file shows
+   * its additions and its deletions with their sign, and the capture waits for the operator's
+   * confirmation. A capture that cannot run says why, in the control's own description.
+   */
   export let projectId = '';
   export let onCaptured: (result: LocalChangesCaptureResult) => void = () => {};
 
   let preview: LocalChangesPreview | null = null;
   let confirmed = false;
+  let reading = false;
   let busy = false;
   let error = '';
 
   onMount(load);
 
+  /** Why the capture cannot run, or `undefined` while it can (a running request shows `loading`). */
+  $: captureReason = busy
+    ? undefined
+    : !preview
+      ? $t('git_sources.local.reason.reading')
+      : !preview.eligible
+        ? $t('git_sources.local.reason.ineligible')
+        : !confirmed
+          ? $t('git_sources.local.reason.confirm')
+          : undefined;
+
   async function load(): Promise<void> {
-    busy = true;
+    reading = true;
     error = '';
     try {
       preview = await apiClient.previewLocalChanges(projectId);
     } catch (e) {
       error = actFailureText(e, $t('error.unknown.fix'));
     } finally {
-      busy = false;
+      reading = false;
     }
   }
 
@@ -57,8 +75,12 @@
       {#each preview.changed_files as file (file.path)}
         <li class="local-changes__file" data-testid="local-file">
           <span class="local-changes__path">{file.path}</span>
-          <span class="local-changes__add">{file.additions}</span>
-          <span class="local-changes__del">{file.deletions}</span>
+          <span class="local-changes__add" data-testid="local-additions">
+            {$t('git_sources.local.line_additions', { additions: file.additions })}
+          </span>
+          <span class="local-changes__del" data-testid="local-deletions">
+            {$t('git_sources.local.line_deletions', { deletions: file.deletions })}
+          </span>
         </li>
       {/each}
     </ul>
@@ -87,21 +109,23 @@
     </p>
   {/if}
 
-  <button
-    type="button"
+  <Button
+    variant="secondary"
     data-testid="local-capture"
+    disabled={reading || busy || !preview || !preview.eligible || !confirmed}
+    disabledReason={captureReason}
+    loading={busy}
     on:click={capture}
-    disabled={busy || !preview || !preview.eligible || !confirmed}
   >
     {$t('git_sources.local.capture')}
-  </button>
+  </Button>
 </div>
 
 <style>
   .local-changes {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
   }
 
   .local-changes__files {
@@ -110,15 +134,15 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1, 0.25rem);
+    gap: var(--space-1);
   }
 
   .local-changes__file {
     display: flex;
     justify-content: space-between;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
     font-family: monospace;
-    font-size: var(--text-sm, 0.875rem);
+    font-size: var(--text-sm);
   }
 
   .local-changes__path {
@@ -141,20 +165,7 @@
   .local-changes__confirm {
     display: flex;
     align-items: center;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
     min-height: 44px;
-  }
-
-  .local-changes button {
-    min-height: 44px;
-    padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-    cursor: pointer;
-    align-self: flex-start;
-  }
-
-  @media (max-width: 480px) {
-    .local-changes button {
-      align-self: stretch;
-    }
   }
 </style>
