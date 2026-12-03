@@ -15,6 +15,8 @@ workstream: WS-07
 > - D2: no address (`ChatRoutes.java:27-28`, runtime-model `:179`). D3: contract open (`StartRegistry.openFollowUp` is boolean `:689`) AND `Chat`'s archive mode refuses send, accept, reject and end (`store.ts:970,1305,1358,1372,1389,1407,1421`): add "`Chat` archive mode must send and accept" (or take it from PLAN-192's note). D4: also remove `getDecisionChat` and siblings (`client.ts:4758-4804`) once 137 replaces them; keep `start.chat.subject/waits/proposed/stored`.
 > - Shared with running plans: PLAN-192 (`WorkControlPanel`, `EpicView`), PLAN-204 (`EpicView`, `EpicDecompositionView`), 213 (`client.ts`), 216 (`workspace.spec.js`); D4 touches the lines 192 changes. Open for the operator: is the setup Dialog interim or final? May D1 be unparked as its own small plan after 192?
 
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): the setup Dialog is INTERIM: D1 is unparked after PLAN-192 and PLAN-137 have landed (the operator unparks it, a row transition is not made now).
+
 ## Objective
 
 Every chat place of the web app uses `Chat`, and `ChatPanel` with the old chat client goes. Blocks at staging: the project setup step has no

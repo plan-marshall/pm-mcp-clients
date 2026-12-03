@@ -15,6 +15,8 @@ workstream: WS-05
 > - Stale: the `json/` test directory is created by this plan; "needs becomes hardening" (`NeedsOperatorKind.fromWireOrOther` exists); the PLAN-77 and verify-first clauses; the terminal-check clause: a PTY merges stdout and stderr, use process-level ITs (`PmOperatorProcessIT:398-410`).
 > - Not a merge candidate with 44 or 50 (10 deliverables together; 48 does not touch the renderers). Overlap: the running PLAN-213 touches `QuestionsCommand` and `AnswerCommand`: run after 213 has merged.
 
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): D1 (`plans --json` as one document, `PlansCommand:44,93,130-133`) ships ALONE first; D2 and D3 wait for the operator's Q-26. After PLAN-213 has merged.
+
 ## Objective
 
 Fix `plans --json` and add `--json` with stable, documented, schema-tested fields to every listing verb; errors as JSON on stderr (CLI-UX-S-06; CLI-UX-P-07).

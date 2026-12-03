@@ -19,6 +19,8 @@ workstream: WS-03
 > - Refresh: `WorkControlPanel` anchors +~7 (PLAN-205), `tokens.test.ts` allowlist `:47-49`, the scan `:863-898`; add the check "no import of `LessonSourceModal`" once D1b lands (`openLessonSource`, `stores/lessonSource.ts:13`, has no caller outside its test). D0b was not re-read. Other open items: D1a `GitSourceIntakeModal:37,107`, D2 `PlanSettingsModal:166,337`, D3 `WorkControlPanel:893-894`, `ConfirmDialog` has no `confirmDisabledReason`.
 > - Shared with running plans: PLAN-192 (`WorkControlPanel` + test, `components.adoc`), PLAN-216 (`control.spec.js`, `workspace.spec.js`).
 
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): `Dialog.svelte` edits are ALLOWED for D0a (the focus recovery at `Dialog.svelte:175-185` already lives there, and the Standing Constraint "stays untouched" contradicted it): the constraint is amended to "`Dialog.svelte` changes only for the focus and footer behaviour D0a names".
+
 ## Objective
 
 Three modals and five confirmations are drawn by hand. The design already lists the modals as debt (`components.adoc:233`).
