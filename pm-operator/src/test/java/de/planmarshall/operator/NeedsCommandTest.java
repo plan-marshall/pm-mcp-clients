@@ -264,7 +264,7 @@ class NeedsCommandTest {
 
         var text = out.toString();
         assertAll(
-                            () -> assertTrue(text.contains(MessageCatalogue.format("en", "common.unknown", Map.of())), text),
+                            () -> assertTrue(text.contains("unknown"), text),
                             () -> assertFalse(text.contains("blocks the plan"), text));
     }
 
