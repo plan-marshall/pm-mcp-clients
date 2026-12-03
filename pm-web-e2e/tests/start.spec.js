@@ -122,7 +122,7 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
     // The scenario serves three projects; the bare plan-marshall one still asks for setup.
     await page
       .locator('.project-list')
-      .getByRole('tab', { name: /^! 1 plan-marshall$/ })
+      .getByRole('link', { name: /plan-marshall/ })
       .click();
     await expect(page.locator('.project-title')).toContainText('plan-marshall');
 

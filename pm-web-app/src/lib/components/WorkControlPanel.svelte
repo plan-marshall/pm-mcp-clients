@@ -52,6 +52,8 @@
     onDecompose?: () => void;
     /** Whether the panel stands in a list column's compact head: its main act alone, and no hold resolution (that stays on the plan's own page). */
     compact?: boolean;
+    /** Whether the bar is hidden: the panel is a headless act runner, its dialogues only (a row menu's acts). */
+    hideBar?: boolean;
   }
 
   let {
@@ -70,6 +72,7 @@
     onReview = () => {},
     onDecompose = () => {},
     compact = false,
+    hideBar = false,
   }: Props = $props();
 
   let actions = $state<WorkActions | null>(null);
@@ -385,6 +388,19 @@
       return;
     }
     void handleAction(id);
+  }
+
+  /**
+   * Runs one act as the bar's own entry would, loading the subject's acts first when the panel was
+   * just mounted for it. A row menu hands its entries here, so an act has one runner in the view.
+   *
+   * @param id the chosen act
+   */
+  export async function runAct(id: string): Promise<void> {
+    if (actions === null) {
+      await load();
+    }
+    chooseAct(id);
   }
 
   /** @param id the chosen act of an epic */
@@ -862,16 +878,18 @@
   data-testid="work-control"
   aria-label={$t('control.actions.title', { subject: subjectId })}
 >
-  {#if ended}
-    <div data-testid="control-actions">
-      <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
-    </div>
-  {:else if actions}
-    <div data-testid="control-actions">
-      <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
-    </div>
-  {:else}
-    <p class="control-actions__empty" data-testid="control-actions-empty">…</p>
+  {#if !hideBar}
+    {#if ended}
+      <div data-testid="control-actions">
+        <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
+      </div>
+    {:else if actions}
+      <div data-testid="control-actions">
+        <ActionBar acts={barActs} {busy} {compact} onAct={chooseAct} />
+      </div>
+    {:else}
+      <p class="control-actions__empty" data-testid="control-actions-empty">…</p>
+    {/if}
   {/if}
 
   {#if notice}

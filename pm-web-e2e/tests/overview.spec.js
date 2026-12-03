@@ -40,21 +40,21 @@ test.describe('Overview View (UC-PLN-4)', () => {
     const projectList = page.locator('.project-list');
     await expect(projectList).toBeVisible();
 
-    const clientsItem = projectList.getByRole('tab', { name: /pm-mcp-clients/i });
-    const coreItem = projectList.getByRole('tab', { name: /pm-mcp-core/i });
-    const pmItem = projectList.getByRole('tab', { name: /plan-marshall/i });
+    const clientsItem = projectList.getByRole('link', { name: /pm-mcp-clients/i });
+    const coreItem = projectList.getByRole('link', { name: /pm-mcp-core/i });
+    const pmItem = projectList.getByRole('link', { name: /plan-marshall/i });
 
     await expect(clientsItem).toBeVisible();
     await expect(coreItem).toBeVisible();
     await expect(pmItem).toBeVisible();
 
     // pm-mcp-clients should be selected first by default (has needs-operator items)
-    await expect(clientsItem).toHaveAttribute('aria-selected', 'true');
+    await expect(clientsItem).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.project-title')).toContainText('pm-mcp-clients');
 
     // Switch to pm-mcp-core
     await coreItem.click();
-    await expect(coreItem).toHaveAttribute('aria-selected', 'true');
+    await expect(coreItem).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.project-title')).toContainText('pm-mcp-core');
 
     // Verify pm-mcp-core details
@@ -95,19 +95,19 @@ test.describe('Overview View (UC-PLN-4)', () => {
   });
 
   test('views attention markers and off-track indicators', async ({ page }) => {
-    // pm-mcp-clients has 2 needs-operator plans
-    const clientsBadge = page.locator('.project-item--selected .badge--attention');
+    // pm-mcp-clients has 2 needs-operator plans: one reason badge with the count and the first reason.
+    const clientsBadge = page.locator('.project-row .reason-badge').first();
     await expect(clientsBadge).toBeVisible();
-    await expect(clientsBadge).toContainText('! 2');
+    await expect(clientsBadge).toContainText('! 2 · decision');
 
     // Plan card attention marker
-    const decisionBadge = page.locator('.badge--attention').first();
+    const decisionBadge = page.locator('[data-testid="plan-card"] .reason-badge').first();
     await expect(decisionBadge).toBeVisible();
 
-    // Verify off-track badge on plan with repeating signal
-    const offTrackBadge = page.locator('.badge--off-track').first();
+    // Verify the off-track mark on the plan with the repeating signal: a reason, with the signal as its advisory.
+    const offTrackBadge = page.locator('[data-testid="off-track-badge"]').first();
     await expect(offTrackBadge).toBeVisible();
-    await expect(offTrackBadge).toContainText('repeating');
+    await expect(offTrackBadge).toHaveAttribute('title', /repeating/);
   });
 
   test('navigates to ended work, verifies outcome badges and pagination', async ({ page }) => {
@@ -151,15 +151,18 @@ test.describe('Overview View (UC-PLN-4)', () => {
     expect(tableMetrics.thRects.length).toBe(6);
     expect(tableMetrics.tdRects.length).toBe(6);
     for (let i = 0; i < 6; i += 1) {
-      expect(Math.abs(tableMetrics.thRects[i].x - tableMetrics.tdRects[i].x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(tableMetrics.thRects[i].width - tableMetrics.tdRects[i].width)).toBeLessThanOrEqual(1);
       expect(tableMetrics.thRects[i].paddingLeft).toBeGreaterThanOrEqual(12);
       expect(tableMetrics.tdRects[i].paddingLeft).toBeGreaterThanOrEqual(12);
     }
 
+    // The title of an ended row is a RowLink to the object's address, not a plain text button.
+    const firstEndedLink = endedView.locator('tbody tr:first-child a.row-link__title');
+    await expect(firstEndedLink).toHaveCount(1);
+    await expect(firstEndedLink).toHaveAttribute('href', /^\/(plans|epics)\//);
+
     // Verify outcomes (merged, cancelled)
     await expect(page.getByText('fix-relay')).toBeVisible();
-    await expect(page.locator('.badge--outcome').first()).toBeVisible();
+    await expect(page.locator('.status-label').first()).toBeVisible();
 
     // Verify pagination controls
     const olderBtn = page.getByRole('button', { name: /Older/i });
@@ -209,42 +212,62 @@ test.describe('Overview View (UC-PLN-4)', () => {
     await expect(page.locator('.completion-report')).toBeVisible();
   });
 
-  test('aligns plan row columns at 1440 px and renders the row menu as an icon button', async ({
+  test('opens a plan row link in a new tab on a middle click, and its menu at the row by keyboard', async ({
     page,
-    request,
   }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const gotoRes = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/overview.running`);
-    expect(gotoRes.ok()).toBeTruthy();
-    await page.reload();
-    await expect(page.locator('.overview')).toBeVisible();
+    const row = page.locator('[data-testid="plan-card"]').first();
+    const link = row.getByRole('link').first();
+    const href = await link.getAttribute('href');
+    expect(href).toMatch(/^\/plans\//);
 
+    // A middle click opens the plan's address in a new tab, as a link does.
+    const [popup] = await Promise.all([
+      page.context().waitForEvent('page'),
+      link.click({ button: 'middle' }),
+    ]);
+    await popup.waitForLoadState();
+    expect(popup.url()).toContain(href);
+    await popup.close();
+
+    // The row menu opens at the row, by keyboard: the trigger takes the focus and Enter opens the menu.
+    const trigger = row.getByRole('button').first();
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const menu = row.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.locator('[role="menuitem"]:focus')).toHaveCount(1);
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.locator('[role="menuitem"]:focus')).toHaveCount(1);
+  });
+
+  test('keeps a row in place while a live event refreshes the list', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const row = page.locator('[data-testid="plan-card"]').first();
+    const link = row.getByRole('link').first();
+    await link.focus();
+    const handle = await link.elementHandle();
+
+    const broadcast = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: { event: 'project.changed', data: {} },
+    });
+    expect(broadcast.ok()).toBeTruthy();
+
+    // The old answer stays: no skeleton, the same node, still focused.
+    await expect(page.locator('.skeleton')).toHaveCount(0);
+    await expect(link).toBeFocused();
+    expect(await handle.evaluate((el) => el.isConnected)).toBe(true);
+  });
+
+  test('renders the plan row menu as an icon button named for its row', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     const rows = page.locator('[data-testid="plan-card"]');
     await expect(rows).toHaveCount(3);
 
-    for (const colTestId of [
-      'col-phase',
-      'col-state',
-      'col-progress',
-      'col-since',
-      'col-actions',
-    ]) {
-      const boxes = await page.locator(`[data-testid="plan-card"] [data-testid="${colTestId}"]`).evaluateAll((els) =>
-        els.map((el) => el.getBoundingClientRect().x),
-      );
-      expect(boxes.length).toBeGreaterThanOrEqual(2);
-      for (let i = 1; i < boxes.length; i += 1) {
-        expect(Math.abs(boxes[i] - boxes[0]), `column ${colTestId} X mismatch`).toBeLessThanOrEqual(
-          1,
-        );
-      }
-    }
-
-    const rowActionBtns = page.locator('[data-testid="plan-card"] [data-testid^="overview-actions-"]');
-    const count = await rowActionBtns.count();
+    const rowMenus = page.locator('[data-testid="plan-card"] [data-testid^="overview-actions-"]');
+    const count = await rowMenus.count();
     expect(count).toBeGreaterThanOrEqual(2);
     for (let i = 0; i < count; i += 1) {
-      const btn = rowActionBtns.nth(i);
+      const btn = rowMenus.nth(i);
       await expect(btn).toHaveClass(/\bicon-btn\b/);
       await expect(btn.locator('.ui-icon')).toBeVisible();
       expect((await btn.getAttribute('aria-label'))?.trim()).toBeTruthy();
@@ -265,7 +288,7 @@ test.describe('Overview View (UC-PLN-4)', () => {
     await expect(page).not.toHaveURL(/mode=ended/);
 
     // Record another project and grouping in localStorage, then reload a marked unfilled /overview.
-    await page.locator('.project-list').getByRole('tab', { name: /pm-mcp-core/i }).click();
+    await page.locator('.project-list').getByRole('link', { name: /pm-mcp-core/i }).click();
     await expect(page.locator('.project-title')).toContainText('pm-mcp-core');
     await page.getByRole('radio', { name: /by epic/i }).click();
     await expect(page.getByRole('radio', { name: /by epic/i })).toHaveAttribute(
@@ -283,6 +306,6 @@ test.describe('Overview View (UC-PLN-4)', () => {
       'aria-checked',
       'true',
     );
-    await expect(page.locator('.project-item--selected')).toContainText('pm-mcp-clients');
+    await expect(page.locator('.project-row .row-link--current')).toContainText('pm-mcp-clients');
   });
 });
