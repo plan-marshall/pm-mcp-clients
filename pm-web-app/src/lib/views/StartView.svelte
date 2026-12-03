@@ -106,6 +106,8 @@
   let issueOpen = false;
   let issueReference = '';
   let issueError = '';
+  /** Whether a submission is waiting for the project's forge read, so a second click is ignored. */
+  let issueSubmitting = false;
   let prOpen = false;
   let prReference = '';
   let prError = '';
@@ -605,22 +607,28 @@
   }
 
   async function submitIssue(): Promise<void> {
+    if (issueSubmitting) return;
+    issueSubmitting = true;
     issueError = '';
-    // The comparison needs the project's own repository, so a read still in flight is awaited
-    // rather than guessed from the project id.
-    await (projectRemoteRead ?? Promise.resolve());
-    const parsed = referenceOf(issueReference);
-    if (!parsed) {
-      issueError = $t('start.cause.unknown_forge');
-      return;
+    try {
+      // The comparison needs the project's own repository, so a read still in flight is awaited
+      // rather than guessed from the project id.
+      await (projectRemoteRead ?? Promise.resolve());
+      const parsed = referenceOf(issueReference);
+      if (!parsed) {
+        issueError = $t('start.cause.unknown_forge');
+        return;
+      }
+      if (!isOwnRepository(parsed.repository)) {
+        grantRepository = parsed.repository;
+        grantReference = parsed.url;
+        grantOpen = true;
+        return;
+      }
+      await addIssue(parsed.url);
+    } finally {
+      issueSubmitting = false;
     }
-    if (!isOwnRepository(parsed.repository)) {
-      grantRepository = parsed.repository;
-      grantReference = parsed.url;
-      grantOpen = true;
-      return;
-    }
-    await addIssue(parsed.url);
   }
 
   /**
@@ -1314,7 +1322,7 @@
                 variant="secondary"
                 data-testid="issue-submit"
                 aria-label={`${$t('start.source.add_act')} ${$t('start.source.issue')}`}
-                disabled={busy}
+                disabled={busy || issueSubmitting}
               >
                 {$t('start.source.add_act')}
               </Button>
