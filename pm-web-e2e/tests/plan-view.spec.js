@@ -269,7 +269,7 @@ test.describe('Plan and Epic Views (UC-PLN-1, UC-PLN-5)', () => {
     page,
   }) => {
     // Open session-log from the overview: its project tab, then its own plan card.
-    await page.getByRole('tab', { name: /pm-mcp-core/ }).click();
+    await page.getByRole('link', { name: /pm-mcp-core/ }).click();
     const sessionLogCard = page
       .locator('[data-testid="plan-card"]')
       .filter({ hasText: 'Session log and generations' });

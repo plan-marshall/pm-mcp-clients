@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, tick } from 'svelte';
   import { get } from 'svelte/store';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
@@ -12,8 +12,11 @@
   import ReasonBadge from '../components/ReasonBadge.svelte';
   import PhaseLabel from '../components/PhaseLabel.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
+  import PrChip from '../components/PrChip.svelte';
+  import RowLink from '../components/RowLink.svelte';
+  import RowMenu from '../components/RowMenu.svelte';
   import SegmentedControl from '../components/SegmentedControl.svelte';
-  import IconButton from '../components/IconButton.svelte';
+  import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { displayState, displayUnit, hasUnitName } from '../display';
   import { projectCountsText } from '../display/projectCounts';
@@ -37,12 +40,14 @@
     type RuntimeState,
   } from '../stores/runtime';
   import { readRememberedPlace, writeRememberedPlace } from '../navigation/rememberedPlace';
-  import { carriesAppMark, openedFromOutside, writeAddress } from '../navigation/history';
+  import { carriesAppMark, openedFromOutside, writeAddress, readEndedPage, writeEndedPage } from '../navigation/history';
   import { openStartWork, openStartEntry } from '../stores/start';
   import { openGitSource } from '../stores/gitSource';
 
   let projects: ProjectSummary[] = [];
   let selectedProjectId: string | null = null;
+  /** The selected project when the served list no longer holds it, kept as one pinned row. */
+  let pinnedProject: ProjectSummary | null = null;
   let detail: ProjectDetailResponse | null = null;
   let viewMode: 'plan' | 'epic' = 'plan';
 
@@ -75,8 +80,10 @@
   let failedEndedPage = 1;
 
   let unsubscribeEvents: (() => void) | null = null;
-  /** The plan or epic whose actions the operator opened from its row. */
+  /** The plan or epic whose act the row menu opened; its dialogues are the shared panel's. */
   let controlSubject: { kind: 'plan' | 'epic'; id: string } | null = null;
+  /** The mounted headless panel, whose exported `runAct` is the one act runner. */
+  let controlPanel: { runAct: (id: string) => Promise<void> } | null = null;
 
   /** The filter of the running-work lists; the project tiles are navigation, not list items. */
   let runningQuery = '';
@@ -141,7 +148,15 @@
       selectedProject?.display_name,
       selectedProject?.project_id,
       epic.needs_operator_kind,
-      ...epicPlans.flatMap((plan) => [plan.title, plan.plan_id]),
+      // A child plan's phase, state and off-track belong to its epic's haystack too, so a query that
+      // matches the plan keeps its epic and never files the plan under "without epic" (L3-4).
+      ...epicPlans.flatMap((plan) => [
+        plan.title,
+        plan.plan_id,
+        getPlanPhase(plan),
+        getPlanState(plan),
+        plan.off_track_signal,
+      ]),
     ];
   }
 
@@ -215,7 +230,9 @@
     endedHaystacks,
   );
 
-  $: selectedProject = projects.find((p) => p.project_id === selectedProjectId) || null;
+  $: selectedProject =
+    projects.find((p) => p.project_id === selectedProjectId) ??
+    (pinnedProject && pinnedProject.project_id === selectedProjectId ? pinnedProject : null);
 
   function syncFromAddress(address: RuntimeState): void {
     const focus = address.overviewFocus;
@@ -249,6 +266,9 @@
         projectChanged = true;
         detailRequestGeneration += 1;
         selectedProjectId = storeProject;
+        pinnedProject = null;
+        runningQuery = '';
+        controlSubject = null;
         void loadProjectDetail(storeProject);
       } else if (!storeProject) {
         lastStoreProject = null;
@@ -260,9 +280,9 @@
       lastStoreEnded = storeEnded;
       if (storeEnded) {
         showEnded = true;
-        currentEndedPage = 1;
+        currentEndedPage = readEndedPage() ?? 1;
         if (selectedProjectId) {
-          void loadEndedWork(selectedProjectId, 1);
+          void loadEndedWork(selectedProjectId, currentEndedPage);
         }
       } else {
         showEnded = false;
@@ -323,6 +343,11 @@
     // The mode is the address's, never the remembered place's: a running-work address opens
     // running work even after the operator looked at Ended Work last time.
     showEnded = address.lensMode === 'ended';
+    // The page of Ended work lives in the history entry, not the address: Back from an ended plan
+    // returns to the entry and to the page it showed (`navigation.adoc#url`).
+    if (showEnded) {
+      currentEndedPage = readEndedPage() ?? 1;
+    }
     // The store names the project another view opened one step ago; it wins over the one this
     // browser last selected.
     const fromStore = get(runtimeStore).selectedProjectId;
@@ -397,9 +422,19 @@
     }
   }
 
-  async function loadProjectDetail(projectId: string) {
+  /**
+   * Reads the detail of one project.
+   *
+   * A background refresh never shows the skeleton: the rows of the old answer stay until the new
+   * one replaces them, so a live event never moves a row under the pointer. Only the first read of
+   * a project and a project switch take the skeleton.
+   *
+   * @param projectId the project to read
+   * @param background whether the read is a refresh behind the rows already shown
+   */
+  async function loadProjectDetail(projectId: string, background = false) {
     const requestGeneration = ++detailRequestGeneration;
-    isLoadingDetail = true;
+    if (!background) isLoadingDetail = true;
     detailError = null;
     try {
       const res = await apiClient.getProjectDetail(projectId);
@@ -420,20 +455,26 @@
 
   async function refreshAll() {
     try {
+      const previousProjects = projects;
+      const previousSelected = selectedProject;
       const res = await apiClient.getProjects();
       projects = res.projects || [];
       hasShownProjects = true;
       if (selectedProjectId) {
         if (projects.some((p) => p.project_id === selectedProjectId)) {
-          await loadProjectDetail(selectedProjectId);
+          pinnedProject = null;
+          await loadProjectDetail(selectedProjectId, true);
           if (showEnded) {
-            await loadEndedWork(selectedProjectId, currentEndedPage);
+            await loadEndedWork(selectedProjectId, currentEndedPage, true);
           }
-        } else if (projects.length > 0) {
-          selectProject(projects[0].project_id);
         } else {
-          selectedProjectId = null;
-          detail = null;
+          // The selection stays. Its row is pinned at the top of the list, labelled ended, and its
+          // detail stays readable; the view never jumps to the first project the list happens to hold.
+          const stillKnown =
+            previousSelected?.project_id === selectedProjectId
+              ? previousSelected
+              : previousProjects.find((p) => p.project_id === selectedProjectId);
+          pinnedProject = stillKnown ?? pinnedProject;
         }
       }
     } catch {
@@ -442,23 +483,190 @@
   }
 
   /**
-   * Opens the actions of one plan or epic beside the project, without leaving the overview.
+   * Runs the act a row menu entry names, through the one shared act runner.
+   *
+   * The row menu is the act's trigger; the dialogues it opens (a reason, a confirmation, the
+   * settings) are the ones the panel already runs, so no second runner of an act exists here.
    *
    * @param kind the subject's kind
    * @param id the plan or epic
+   * @param act the act id the chosen entry names
    */
-  function openControls(kind: 'plan' | 'epic', id: string) {
+  async function runRowAct(kind: 'plan' | 'epic', id: string, act: string): Promise<void> {
     controlSubject = { kind, id };
+    await tick();
+    await controlPanel?.runAct(act);
   }
 
-  function closeControls() {
-    controlSubject = null;
+  /**
+   * @param plan a running plan
+   * @returns the state key the acts-by-state table knows
+   */
+  function planActState(plan: ActivePlanSummary): string {
+    const state = getPlanState(plan) === 'waiting' ? 'waiting_for_you' : getPlanState(plan);
+    return actsFor('plan', state).length > 0 ? state : 'running';
+  }
+
+  /**
+   * The row menu's entries of one subject, from the acts-by-state table.
+   *
+   * Only the acts the shared runner can execute reach the menu (`handledActIds`), so the plan page's
+   * `decision` act is not offered here. An epic's parameterised labels (`next`, `auto`, `common_files`)
+   * need values a summary does not carry; they stay on the epic's own bar rather than show a template
+   * or a guessed figure in a row.
+   *
+   * @param kind the subject's kind
+   * @param state the state key the table knows
+   * @param id the plan or epic
+   * @returns the menu's entries, most important first
+   */
+  function rowMenuItems(kind: 'plan' | 'epic', state: string, id: string) {
+    const handled = handledActIds(kind);
+    const parameterised = kind === 'epic' ? new Set(['next', 'auto', 'common_files']) : new Set<string>();
+    const specs: ActSpec[] = actsFor(kind, state).filter(
+      (act) => handled.has(act.id) && !parameterised.has(act.id),
+    );
+    return specs.map((act) => ({
+      id: act.id,
+      label: $t(act.labelKey),
+      advisory: act.advisoryKey ? $t(act.advisoryKey) : undefined,
+      destructive: act.destructive === true,
+      disabled: act.disabled,
+      disabledReason: act.disabledReason,
+      onclick: () => {
+        void runRowAct(kind, id, act.id);
+      },
+    }));
+  }
+
+  /**
+   * @param plan a running plan
+   * @returns its row menu's entries
+   */
+  function planRowMenuItems(plan: ActivePlanSummary) {
+    return rowMenuItems('plan', planActState(plan), planIdOf(plan));
+  }
+
+  /**
+   * @param epic a running epic
+   * @returns its row menu's entries
+   */
+  function epicRowMenuItems(epic: ActiveEpicSummary) {
+    return rowMenuItems('epic', 'running', epicIdOf(epic));
+  }
+
+  /**
+   * @param plan a running plan
+   * @returns the label its row menu carries, naming the row
+   */
+  function planRowMenuLabel(plan: ActivePlanSummary): string {
+    return $t('overview.row.more_for', { title: plan.title });
+  }
+
+  /**
+   * @param epic a running epic
+   * @returns the label its row menu carries, naming the row
+   */
+  function epicRowMenuLabel(epic: ActiveEpicSummary): string {
+    return $t('overview.row.more_for', { title: epic.title });
+  }
+
+  /**
+   * @param project the enrolled project
+   * @returns the reason its needs mark names, from the closed list
+   */
+  function projectNeedsReason(project: ProjectSummary): string {
+    if (project.needs_operator_count === 0 && project.setup_needs_operator) return 'setup';
+    return project.needs_operator_summary ?? 'other';
+  }
+
+  /**
+   * Opens a project row's project, keeping the row's anchor for a middle click and the keyboard.
+   *
+   * @param event the click on the row
+   * @param projectId the project the row stands for
+   */
+  function onProjectRowClick(event: MouseEvent, projectId: string): void {
+    if (!rowClickAllowed(event)) return;
+    event.preventDefault();
+    selectProject(projectId);
+  }
+
+  /**
+   * Opens a plan row's plan, keeping the row's anchor for a middle click and the keyboard.
+   *
+   * @param event the click on the row
+   * @param planId the plan the row stands for
+   */
+  function onPlanRowClick(event: MouseEvent, planId: string): void {
+    if (!rowClickAllowed(event)) return;
+    event.preventDefault();
+    openPlanView(planId);
+  }
+
+  /**
+   * Opens an epic row's epic, keeping the row's anchor for a middle click and the keyboard.
+   *
+   * @param event the click on the row
+   * @param epicId the epic the row stands for
+   */
+  function onEpicRowClick(event: MouseEvent, epicId: string): void {
+    if (!rowClickAllowed(event)) return;
+    event.preventDefault();
+    openEpicView(epicId);
+  }
+
+  /**
+   * @param event the click on a row
+   * @returns whether it is a plain left click the row itself should take
+   */
+  function rowClickAllowed(event: MouseEvent): boolean {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return false;
+    }
+    if (!(event.target instanceof HTMLElement)) return true;
+    if (event.target.closest('button') !== null) return false;
+    if (event.target.closest('[role="menu"]') !== null) return false;
+    // A link inside the row that is not the row's own title (the pull request chip) stays its target.
+    const anchor = event.target.closest('a');
+    return anchor === null || anchor.classList.contains('row-link__title');
+  }
+
+  /**
+   * @param outcome an ended outcome or terminal reason
+   * @returns the status label tone
+   */
+  function outcomeTone(
+    outcome: string | null | undefined,
+  ): 'success' | 'neutral' | 'attention' | 'danger' {
+    const value = outcome?.toLowerCase();
+    if (value === 'merged' || value === 'completed') return 'success';
+    if (
+      value === 'cancelled' ||
+      value === 'failed' ||
+      value === 'aborted' ||
+      value === 'abandoned'
+    ) {
+      return 'danger';
+    }
+    return 'neutral';
   }
 
   function selectProject(projectId: string) {
     detailRequestGeneration += 1;
     endedRequestGeneration += 1;
     selectedProjectId = projectId;
+    // The pin belongs to the project that left the list; a listed project replaces it.
+    pinnedProject = null;
+    // The filter belongs to the project it was typed for.
+    runningQuery = '';
+    controlSubject = null;
     showEnded = false;
     endedPage = null;
     endedError = null;
@@ -561,15 +769,21 @@
     }
   }
 
-  async function loadEndedWork(projectId: string, page: number) {
+  async function loadEndedWork(projectId: string, page: number, background = false) {
     const requestGeneration = ++endedRequestGeneration;
-    isLoadingEnded = true;
+    if (!background) isLoadingEnded = true;
     endedError = null;
+    // The page belongs to the entry it was read on: a read that settles after the operator left
+    // the entry must not write its page into the next entry's history state.
+    const entryPath = `${window.location.pathname}${window.location.search}`;
     try {
       const res = await apiClient.getEndedWork(projectId, page);
       if (projectId === selectedProjectId && requestGeneration === endedRequestGeneration) {
         endedPage = res;
         currentEndedPage = page;
+        if (`${window.location.pathname}${window.location.search}` === entryPath) {
+          writeEndedPage(page);
+        }
       }
     } catch (err: unknown) {
       // A page that could not be read is a failure with its code, never "no ended work".
@@ -617,8 +831,8 @@
   }
 
   function getPlanState(p: ActivePlanSummary): string {
-    // The wire value stays as the contract sends it: the display layer names it, and the badge
-    // class matches both spellings (`badge--state-waiting_for_you`). The contract always sends it.
+    // The wire value stays as the contract sends it: the display layer names it, and the state
+    // label's tone matches both spellings (`waiting` and `waiting_for_you`).
     return p.phase_state;
   }
 
@@ -657,10 +871,6 @@
     return p.off_track_signal || '';
   }
 
-  function getPlanPrNumber(p: ActivePlanSummary): number | null {
-    return p.pull_request_number ?? null;
-  }
-
   /**
    * @param p a plan row
    * @returns the chat revision it queued, or `null` when none waits
@@ -687,10 +897,6 @@
       });
     }
     return $t('control.chat.revision_queued_unscheduled');
-  }
-
-  function getPlanPrUrl(p: ActivePlanSummary): string {
-    return p.pull_request_url || '#';
   }
 
   function getPlanPhaseEnteredAt(p: ActivePlanSummary): string | null {
@@ -779,41 +985,60 @@
           announce={hasShownProjects}
         />
       </div>
-    {:else if projects.length === 0 && !isLoadingProjects}
+    {:else if projects.length === 0 && !pinnedProject && !isLoadingProjects}
       <div class="sidebar-empty">
         <p>{$t('overview.projects.empty')}</p>
       </div>
     {:else}
-      <div class="project-list" role="tablist" aria-label={$t('project.explorer.title')}>
-        {#each projects as proj}
-          <button
-            class="project-item"
-            class:project-item--selected={proj.project_id === selectedProjectId}
-            role="tab"
-            aria-selected={proj.project_id === selectedProjectId}
-            on:click={() => selectProject(proj.project_id)}
+      <div class="project-list" aria-label={$t('project.explorer.title')}>
+        {#if pinnedProject}
+          <div class="project-row project-row--pinned" data-testid="pinned-project">
+            <RowLink
+              href={`/overview?project=${pinnedProject.project_id}`}
+              title={pinnedProject.display_name}
+              current
+            >
+              {#snippet kind()}<KindMark kind="project" wordHidden />{/snippet}
+              {#snippet tags()}
+                <span class="project-row__pinned-reason">{$t('web.nav.pinned.ended')}</span>
+              {/snippet}
+            </RowLink>
+          </div>
+        {/if}
+        {#each projects as proj (proj.project_id)}
+          <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+          <div
+            class="project-row"
+            role="presentation"
+            data-testid="project-row-{proj.project_id}"
+            onclick={(event) => onProjectRowClick(event, proj.project_id)}
           >
-            <div class="project-item__header">
-              {#if proj.needs_operator_count > 0}
-                <span class="badge badge--attention" title={$t('overview.needs.attention_hint')}>
-                  ! {proj.needs_operator_count}
-                </span>
-              {:else if proj.setup_needs_operator}
-                <span class="badge badge--attention" title={$t('overview.needs.setup_hint')}
-                  >! 1</span
+            <RowLink
+              href={`/overview?project=${proj.project_id}`}
+              title={proj.display_name}
+              current={proj.project_id === selectedProjectId}
+            >
+              {#snippet kind()}<KindMark kind="project" wordHidden />{/snippet}
+              {#snippet tags()}
+                {#if proj.needs_operator_count > 0 || proj.setup_needs_operator}
+                  <ReasonBadge
+                    reason={projectNeedsReason(proj)}
+                    count={proj.needs_operator_count > 0 ? proj.needs_operator_count : 1}
+                  />
+                {/if}
+                <span
+                  class="project-row__counts"
+                  data-testid="project-counts-{proj.project_id}"
+                  >{formatProjectCounts(proj)}</span
                 >
-              {/if}
-              <span class="project-item__name">{proj.display_name}</span>
-            </div>
-            <div class="project-item__meta">
-              <span class="project-item__counts">{formatProjectCounts(proj)}</span>
-              {#if proj.last_activity_at}
-                <span class="project-item__time" title={formatMoment(proj.last_activity_at)}
-                  >{formatRelative(proj.last_activity_at)}</span
-                >
-              {/if}
-            </div>
-          </button>
+                {#if proj.last_activity_at}
+                  <span class="project-row__time" title={formatMoment(proj.last_activity_at)}
+                    >{formatRelative(proj.last_activity_at)}</span
+                  >
+                {/if}
+              {/snippet}
+            </RowLink>
+          </div>
         {/each}
       </div>
     {/if}
@@ -821,10 +1046,10 @@
 
   <!-- Main Panel -->
   <main class="overview-main">
-    {#if !selectedProject}
-      <div class="main-empty">
-        <p>{$t('overview.projects.empty')}</p>
-      </div>
+    {#if errorCode !== null}
+      <!-- The sidebar already states the failed read; the main panel adds no empty sentence. -->
+    {:else if !selectedProject}
+      <!-- The sidebar states that nothing runs, once (overview.projects.empty). -->
     {:else if showEnded}
       <!-- Ended Work View -->
       <section class="ended-view" aria-label={$t('overview.ended.title')}>
@@ -890,31 +1115,42 @@
                   </tr>
                 </thead>
                 <tbody>
-                  {#each filteredEndedItems as item}
+                  {#each filteredEndedItems as item (endedKeyOf(item))}
                     <tr class="ended-row" data-testid="ended-item">
                       <td>
-                        <span class="badge--kind badge--{item.kind}">
-                          <KindMark kind={item.kind === 'epic' ? 'epic' : 'plan'} />
-                        </span>
+                        <KindMark kind={item.kind === 'epic' ? 'epic' : 'plan'} />
                       </td>
                       <td>
-                        <button
-                          class="ended-open"
-                          on:click={() => openEndedItem(item)}
+                        <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+                        <div
+                          role="presentation"
                           data-testid="ended-open-{item.id ?? item.item_id}"
+                          onclick={(event) => {
+                            if (!rowClickAllowed(event)) return;
+                            event.preventDefault();
+                            openEndedItem(item);
+                          }}
                         >
-                          {item.title}
-                        </button>
+                          <RowLink
+                            href={item.kind === 'epic'
+                              ? `/epics/${item.id ?? item.item_id}`
+                              : `/plans/${item.id ?? item.item_id}`}
+                            title={item.title}
+                            compact
+                          />
+                        </div>
                       </td>
                       <td>
                         {#if item.outcome}
-                          <span class="badge badge--outcome badge--{item.outcome}">
-                            {$t('overview.ended.outcome', { outcome: item.outcome })}
-                          </span>
+                          <StatusLabel
+                            tone={outcomeTone(item.outcome)}
+                            label={$t('overview.ended.outcome', { outcome: item.outcome })}
+                          />
                         {:else if item.terminal_reason}
-                          <span class="badge badge--outcome badge--{item.terminal_reason}">
-                            {$t('overview.ended.epic_end', { end: item.terminal_reason })}
-                          </span>
+                          <StatusLabel
+                            tone={outcomeTone(item.terminal_reason)}
+                            label={$t('overview.ended.epic_end', { end: item.terminal_reason })}
+                          />
                         {/if}
                         {#if item.reason}
                           <span class="ended-reason"
@@ -924,14 +1160,10 @@
                       </td>
                       <td>
                         {#if item.pull_request_number}
-                          <a
-                            href={item.pull_request_url || '#'}
-                            target="_blank"
-                            rel="noreferrer"
-                            class="pr-link"
-                          >
-                            #{item.pull_request_number}
-                          </a>
+                          <PrChip
+                            number={item.pull_request_number}
+                            href={item.pull_request_url ?? undefined}
+                          />
                         {:else}
                           —
                         {/if}
@@ -941,14 +1173,15 @@
                       >
                       <td>
                         {#if item.kind === 'plan'}
-                          <button
-                            class="ended-report"
-                            on:click={() => openEndedReport(item)}
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             data-testid="ended-report-{item.id ?? item.item_id}"
                             data-advisory={$t('report.completion.open.title')}
+                            on:click={() => openEndedReport(item)}
                           >
                             {$t('report.completion.open')}
-                          </button>
+                          </Button>
                         {/if}
                       </td>
                     </tr>
@@ -1026,29 +1259,25 @@
         </div>
 
         {#if controlSubject}
-          <section class="overview-control" data-testid="overview-control">
-            <div class="overview-control__head">
-              <button type="button" class="overview-control__close" on:click={closeControls}>
-                {$t('common.action.close')}
-              </button>
-            </div>
-            <WorkControlPanel
-              subjectId={controlSubject.id}
-              subjectKind={controlSubject.kind}
-              projectId={selectedProjectId ?? ''}
-              onReview={() => {
-                if (controlSubject?.kind === 'epic') {
-                  openEpicView(controlSubject.id);
-                }
-              }}
-              onDecompose={() => {
-                if (controlSubject?.kind === 'epic') {
-                  openEpicView(controlSubject.id);
-                }
-              }}
-              onChanged={refreshAll}
-            />
-          </section>
+          <!-- The row menu's act runner: the shared panel, without a bar or a side panel. -->
+          <WorkControlPanel
+            bind:this={controlPanel}
+            subjectId={controlSubject.id}
+            subjectKind={controlSubject.kind}
+            projectId={selectedProjectId ?? ''}
+            hideBar={true}
+            onReview={() => {
+              if (controlSubject?.kind === 'epic') {
+                openEpicView(controlSubject.id);
+              }
+            }}
+            onDecompose={() => {
+              if (controlSubject?.kind === 'epic') {
+                openEpicView(controlSubject.id);
+              }
+            }}
+            onChanged={refreshAll}
+          />
         {/if}
 
         {#if isLoadingDetail}
@@ -1071,288 +1300,236 @@
           {#snippet planRow(plan: ActivePlanSummary, inEpic: boolean)}
             <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
             <div
-              class="work-card work-card--plan plan-card"
+              class="plan-card"
               class:nested-plan-row={inEpic}
+              role="presentation"
               data-testid="plan-card"
-              on:click={(event) => {
-                // Every row is a plan row, nested or not: it opens its plan and never its epic.
-                event.stopPropagation();
-                openPlanView(planIdOf(plan));
-              }}
+              onclick={(event) => onPlanRowClick(event, planIdOf(plan))}
             >
-              <div class="plan-row">
-                <div class="plan-row__col plan-row__col--main" data-testid="col-main">
-                  <div class="plan-row__heading">
-                    <KindMark kind="plan" />
-                    <h3 class="work-card__title">
-                      <button
-                        type="button"
-                        class="work-card__open"
-                        on:click={(event) => {
-                          event.stopPropagation();
-                          openPlanView(planIdOf(plan));
-                        }}
-                      >
-                        {plan.title}
-                      </button>
-                    </h3>
-                  </div>
-                  {#if (!inEpic && getPlanEpicTitle(plan)) || getPlanPrNumber(plan) || getPlanQueuedRevision(plan)}
-                    <div class="plan-row__sub">
-                      {#if !inEpic && getPlanEpicTitle(plan)}
-                        <span class="plan-row__meta">
-                          {$t('overview.plan.belongs_to', {
-                            epic: getPlanEpicTitle(plan),
+              <RowLink href={`/plans/${planIdOf(plan)}`} title={plan.title} compact={inEpic}>
+                {#snippet kind()}<KindMark kind="plan" />{/snippet}
+                {#snippet tags()}
+                  <span class="plan-row__needs" data-testid="col-needs">
+                    {#if getNeedsOperatorCount(plan) > 0}
+                      <span data-testid="needs-badge-{plan.plan_id}">
+                        <ReasonBadge
+                          reason={getNeedsOperatorKind(plan) || 'other'}
+                          count={getNeedsOperatorCount(plan)}
+                        />
+                      </span>
+                    {/if}
+                    {#if getPlanOffTrack(plan)}
+                      <span data-testid="off-track-badge">
+                        <StatusLabel
+                          tone="attention"
+                          label={$t('overview.plan.off_track', {
+                            signal: displayState('signal', getPlanOffTrack(plan), $t),
                           })}
-                        </span>
-                      {/if}
-                      {#if getPlanPrNumber(plan)}
-                        <a
-                          href={getPlanPrUrl(plan)}
-                          target="_blank"
-                          rel="noreferrer"
-                          class="pr-link"
-                          on:click|stopPropagation
-                        >
-                          #{getPlanPrNumber(plan)}
-                        </a>
-                      {/if}
-                      {#if getPlanQueuedRevision(plan)}
-                        <span class="plan-row__revision" data-testid="plan-row-revision">
-                          {queuedRevisionWords(getPlanQueuedRevision(plan)!, planIdOf(plan))}
-                        </span>
-                      {/if}
-                    </div>
-                  {/if}
-                </div>
-
-                <div class="plan-row__col plan-row__col--needs" data-testid="col-needs">
-                  {#if getNeedsOperatorCount(plan) > 0}
-                    <span
-                      class="badge--attention needs-slot"
-                      data-testid="needs-badge-{plan.plan_id}"
-                    >
-                      <ReasonBadge
-                        reason={getNeedsOperatorKind(plan) || 'other'}
-                        count={getNeedsOperatorCount(plan)}
-                      />
-                    </span>
-                  {/if}
-                  {#if getPlanOffTrack(plan)}
-                    <span
-                      class="badge badge--warning badge--off-track"
-                      data-testid="off-track-badge"
-                    >
-                      {$t('overview.plan.off_track', {
-                        signal: displayState('signal', getPlanOffTrack(plan), $t),
-                      })}
-                    </span>
-                  {/if}
-                </div>
-
-                <div class="plan-row__col plan-row__col--phase" data-testid="col-phase">
-                  <span class="badge--phase phase-slot">
-                    <PhaseLabel phase={getPlanPhase(plan)} />
+                        />
+                      </span>
+                    {/if}
                   </span>
-                </div>
-
-                <div class="plan-row__col plan-row__col--state" data-testid="col-state">
-                  <span class="badge--state badge--state-{getPlanState(plan)} state-slot">
+                  <span data-testid="col-phase"><PhaseLabel phase={getPlanPhase(plan)} /></span>
+                  <span data-testid="col-state">
                     <StatusLabel
                       label={displayState('plan', getPlanState(plan), $t)}
                       tone={planStateTone(getPlanState(plan))}
                       fixed={true}
                     />
                   </span>
-                </div>
-
-                <div class="plan-row__col plan-row__col--progress" data-testid="col-progress">
                   {#if getPlanTasksTotal(plan) > 0}
-                    <span class="plan-row__meta">
-                      {$t('overview.progress.tasks', {
+                    <span class="plan-row__meta" data-testid="col-progress"
+                      >{$t('overview.progress.tasks', {
                         done: getPlanTasksDone(plan),
                         total: getPlanTasksTotal(plan),
-                      })}
-                    </span>
+                      })}</span
+                    >
                   {/if}
-                </div>
-
-                <div class="plan-row__col plan-row__col--since" data-testid="col-since">
                   {#if getPlanPhaseEnteredAt(plan)}
-                    <span class="plan-row__meta">
-                      {$t('overview.time.in_phase', {
-                        phase: getPlanPhase(plan),
-                        duration: phaseDuration(getPlanPhaseEnteredAt(plan)),
-                      })}
+                    <span class="plan-row__meta" data-testid="col-since"
+                      >{phaseDuration(getPlanPhaseEnteredAt(plan))}</span
+                    >
+                  {/if}
+                {/snippet}
+                {#snippet acts()}
+                  <span data-testid="col-actions" class="plan-row__acts">
+                    {#if plan.pull_request_number}
+                      <PrChip
+                        number={plan.pull_request_number}
+                        href={plan.pull_request_url ?? undefined}
+                      />
+                    {/if}
+                    <RowMenu
+                      items={planRowMenuItems(plan)}
+                      label={planRowMenuLabel(plan)}
+                      advisory={$t('web.common.more.title')}
+                      confirmDestructive={false}
+                      data-testid="overview-actions-{plan.plan_id}"
+                    />
+                  </span>
+                {/snippet}
+                {#snippet detail()}
+                  {#if !inEpic && getPlanEpicTitle(plan)}
+                    <span class="plan-row__meta"
+                      >{$t('overview.plan.belongs_to', { epic: getPlanEpicTitle(plan) })}</span
+                    >
+                  {/if}
+                  {#if getPlanQueuedRevision(plan)}
+                    <span class="plan-row__revision" data-testid="plan-row-revision">
+                      {queuedRevisionWords(getPlanQueuedRevision(plan)!, planIdOf(plan))}
                     </span>
                   {/if}
-                </div>
-
-                <div class="plan-row__col plan-row__col--actions card-action" data-testid="col-actions">
-                  <IconButton
-                    icon="act.more"
-                    size="sm"
-                    label={$t('control.actions.open')}
-                    advisory={$t('control.actions.open.title')}
-                    data-testid="overview-actions-{plan.plan_id}"
-                    on:click={(event) => {
-                      event.stopPropagation();
-                      openControls('plan', plan.plan_id);
-                    }}
-                  />
-                </div>
-              </div>
+                {/snippet}
+              </RowLink>
             </div>
           {/snippet}
 
           <div class="cards-container">
-            {#if (viewMode === 'plan' ? detail.plans.length : detail.epics.length + detail.plans.length) > 0}
-              <FilterInput
-                value={runningQuery}
-                label={$t('common.filter.label', { what: $t('overview.running.title') })}
-                placeholder={$t('common.filter.placeholder')}
-                resultCount={viewMode === 'plan' ? filteredPlans.length : filteredEpics.length}
-                onchange={(value) => (runningQuery = value)}
-              />
-            {/if}
-            {#if viewMode === 'plan'}
-              <!-- Plans List -->
-              {#if filteredPlans.length === 0}
-                <p class="empty-text" data-testid="running-filter-empty">
-                  {$t('common.filter.empty')}
-                </p>
-              {:else}
-                <div class="plan-cards">
-                  {#each filteredPlans as plan}
-                    {@render planRow(plan, false)}
-                  {/each}
-                </div>
-              {/if}
+            {#if detail.plans.length === 0 && detail.epics.length === 0 && (detail.alongside_landings?.length ?? 0) === 0 && runningQuery.trim() === ''}
+              <p class="empty-text" data-testid="running-none-active">
+                {$t('overview.projects.none_active')}
+              </p>
             {:else}
-              <!-- By Epic List -->
-              {#if filteredEpics.length === 0 && filteredPlans.length === 0}
-                <p class="empty-text" data-testid="running-filter-empty">
-                  {$t('common.filter.empty')}
-                </p>
+              {#if detail.plans.length > 0 || detail.epics.length > 0 || runningQuery.trim() !== ''}
+                {#if (viewMode === 'plan' ? detail.plans.length : detail.epics.length + detail.plans.length) > 0 || runningQuery.trim() !== ''}
+                <FilterInput
+                  value={runningQuery}
+                  label={$t('common.filter.label', { what: $t('overview.running.title') })}
+                  placeholder={$t('common.filter.placeholder')}
+                  resultCount={viewMode === 'plan' ? filteredPlans.length : filteredEpics.length}
+                  onchange={(value) => (runningQuery = value)}
+                />
+              {/if}
+              {#if viewMode === 'plan'}
+                <!-- Plans List -->
+                {#if filteredPlans.length === 0}
+                  <p class="empty-text" data-testid="running-filter-empty">
+                    {$t('common.filter.empty')}
+                  </p>
+                {:else}
+                  <div class="plan-cards">
+                    {#each filteredPlans as plan (planKeyOf(plan))}
+                      {@render planRow(plan, false)}
+                    {/each}
+                  </div>
+                {/if}
               {:else}
-                <div class="epic-cards">
-                  {#each filteredEpics as epic}
-                    <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-                    <div
-                      class="work-card work-card--epic epic-card"
-                      data-testid="epic-card"
-                      on:click={() => openEpicView(epicIdOf(epic))}
-                    >
-                      <div class="work-card__header">
-                        <div class="work-card__title-group">
-                          <KindMark kind="epic" />
-                          <h3 class="work-card__title">
-                            <button
-                              type="button"
-                              class="work-card__open"
-                              on:click|stopPropagation={() => openEpicView(epicIdOf(epic))}
-                            >
-                              {epic.title}
-                            </button>
-                          </h3>
-                        </div>
-
-                        <div class="work-card__badges">
-                          {#if getNeedsOperatorCount(epic) > 0}
-                            <span
-                              class="badge--attention needs-slot"
-                              data-testid="needs-badge-epic-{epicIdOf(epic)}"
-                            >
-                              <ReasonBadge
-                                reason={getNeedsOperatorKind(epic) || 'other'}
-                                count={getNeedsOperatorCount(epic)}
+                <!-- By Epic List -->
+                {#if filteredEpics.length === 0 && filteredPlans.length === 0}
+                  <p class="empty-text" data-testid="running-filter-empty">
+                    {$t('common.filter.empty')}
+                  </p>
+                {:else}
+                  <div class="epic-cards">
+                    {#each filteredEpics as epic (epicKeyOf(epic))}
+                      <div class="epic-card" data-testid="epic-card">
+                        <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+                        <div
+                          class="epic-card__row"
+                          role="presentation"
+                          onclick={(event) => onEpicRowClick(event, epicIdOf(epic))}
+                        >
+                          <RowLink href={`/epics/${epicIdOf(epic)}`} title={epic.title}>
+                            {#snippet kind()}<KindMark kind="epic" />{/snippet}
+                            {#snippet tags()}
+                              {#if getNeedsOperatorCount(epic) > 0}
+                                <span data-testid="needs-badge-epic-{epicIdOf(epic)}">
+                                  <ReasonBadge
+                                    reason={getNeedsOperatorKind(epic) || 'other'}
+                                    count={getNeedsOperatorCount(epic)}
+                                  />
+                                </span>
+                              {/if}
+                              <span
+                                class="plan-row__meta"
+                                data-testid="epic-counts-{epicIdOf(epic)}"
+                              >
+                                {$t('overview.epic.plans', {
+                                  running: getEpicRunningCount(epic, filteredPlans),
+                                  staged: getEpicStagedCount(epic),
+                                })}
+                              </span>
+                            {/snippet}
+                            {#snippet acts()}
+                              <RowMenu
+                                items={epicRowMenuItems(epic)}
+                                label={epicRowMenuLabel(epic)}
+                                advisory={$t('web.common.more.title')}
+                                confirmDestructive={false}
+                                data-testid="overview-actions-epic-{epicIdOf(epic)}"
                               />
-                            </span>
-                          {/if}
-                          <span class="badge badge--counts">
-                            {$t('overview.epic.plans', {
-                              running: getEpicRunningCount(epic, filteredPlans),
-                              staged: getEpicStagedCount(epic),
-                            })}
-                          </span>
-                          <div class="plan-row__col plan-row__col--actions card-action">
-                            <IconButton
-                              icon="act.more"
-                              size="sm"
-                              label={$t('control.actions.open')}
-                              advisory={$t('control.actions.open.title')}
-                              data-testid="overview-actions-epic-{epicIdOf(epic)}"
-                              on:click={(event) => {
-                                event.stopPropagation();
-                                openControls('epic', epicIdOf(epic));
-                              }}
-                            />
-                          </div>
+                            {/snippet}
+                          </RowLink>
                         </div>
-                      </div>
 
-                      <!-- Nested Plans -->
-                      {#if getEpicPlans(epic, filteredPlans).length > 0}
-                        <div class="nested-plans">
-                          {#each getEpicPlans(epic, filteredPlans) as childPlan}
-                            {@render planRow(childPlan, true)}
+                        <!-- Nested Plans -->
+                        {#if getEpicPlans(epic, filteredPlans).length > 0}
+                          <div class="nested-plans">
+                            {#each getEpicPlans(epic, filteredPlans) as childPlan (planKeyOf(childPlan))}
+                              {@render planRow(childPlan, true)}
+                            {/each}
+                          </div>
+                        {/if}
+                      </div>
+                    {/each}
+
+                    <!-- Without Epic Section -->
+                    {#if filteredPlans.some((p) => !filteredEpics.some((e) => getEpicPlans(e, [p]).length > 0))}
+                      <div class="without-epic-section">
+                        <h4 class="section-subtitle">{$t('overview.group.without_epic')}</h4>
+                        <div class="plan-cards">
+                          {#each filteredPlans.filter((p) => !filteredEpics.some((e) => getEpicPlans(e, [p]).length > 0)) as plan (planKeyOf(plan))}
+                            {@render planRow(plan, false)}
                           {/each}
                         </div>
+                      </div>
+                    {/if}
+                  </div>
+                {/if}
+              {/if}
+
+              {/if}
+
+              <!-- Alongside Section -->
+              {#if detail.alongside_landings && detail.alongside_landings.length > 0}
+                <div class="alongside-section" data-testid="alongside-section">
+                  <h4 class="section-subtitle">{$t('overview.group.alongside')}</h4>
+                  {#each detail.alongside_landings as landing}
+                    <div class="alongside-row">
+                      <KindMark kind="side_job" />
+                      {#if landing.state === 'failed'}
+                        <ReasonBadge reason="landing_failed" />
                       {/if}
+                      <span class="alongside-desc">
+                        {#if landing.unit}
+                          {$t('overview.landing.unit', {
+                            unit: displayUnit(landing.unit, $t),
+                            state: displayState('landing', landing.state, $t),
+                          })}
+                          {#if !hasUnitName(landing.unit)}
+                            <span class="chip chip--unit">{landing.unit}</span>
+                          {/if}
+                        {:else if landing.count}
+                          {$t('overview.landing.removal', {
+                            count: landing.count,
+                            state: displayState('landing', landing.state, $t),
+                          })}
+                        {:else}
+                          {displayState('landing', landing.state, $t)}
+                        {/if}
+                      </span>
+                      <StatusLabel
+                        tone={landing.state === 'failed'
+                          ? 'danger'
+                          : landing.state === 'running'
+                            ? 'running'
+                            : 'neutral'}
+                        label={displayState('landing', landing.state, $t)}
+                      />
                     </div>
                   {/each}
-
-                  <!-- Without Epic Section -->
-                  {#if filteredPlans.some((p) => !filteredEpics.some((e) => getEpicPlans(e, [p]).length > 0))}
-                    <div class="without-epic-section">
-                      <h4 class="section-subtitle">{$t('overview.group.without_epic')}</h4>
-                      <div class="plan-cards">
-                        {#each filteredPlans.filter((p) => !filteredEpics.some((e) => getEpicPlans(e, [p]).length > 0)) as plan}
-                          {@render planRow(plan, false)}
-                        {/each}
-                      </div>
-                    </div>
-                  {/if}
                 </div>
               {/if}
-            {/if}
-
-            <!-- Alongside Section -->
-            {#if detail.alongside_landings && detail.alongside_landings.length > 0}
-              <div class="alongside-section" data-testid="alongside-section">
-                <h4 class="section-subtitle">{$t('overview.group.alongside')}</h4>
-                {#each detail.alongside_landings as landing}
-                  <div class="alongside-row">
-                    <KindMark kind="side_job" />
-                    {#if landing.state === 'failed'}
-                      <span class="badge--attention needs-slot">
-                        <ReasonBadge reason="landing_failed" />
-                      </span>
-                    {/if}
-                    <span class="alongside-desc">
-                      {#if landing.unit}
-                        {$t('overview.landing.unit', {
-                          unit: displayUnit(landing.unit, $t),
-                          state: displayState('landing', landing.state, $t),
-                        })}
-                        {#if !hasUnitName(landing.unit)}
-                          <span class="chip chip--unit">{landing.unit}</span>
-                        {/if}
-                      {:else if landing.count}
-                        {$t('overview.landing.removal', {
-                          count: landing.count,
-                          state: displayState('landing', landing.state, $t),
-                        })}
-                      {:else}
-                        {displayState('landing', landing.state, $t)}
-                      {/if}
-                    </span>
-                    <span class="badge badge--state badge--state-{landing.state}"
-                      >{displayState('landing', landing.state, $t)}</span
-                    >
-                  </div>
-                {/each}
-              </div>
             {/if}
           </div>
         {/if}
@@ -1415,44 +1592,26 @@
     overflow-y: auto;
   }
 
-  .project-item {
-    display: flex;
-    flex-direction: column;
-    padding: var(--space-3) var(--space-4);
-    text-align: left;
-    background: none;
-    border: none;
-    border-left: 3px solid transparent;
+  .project-row {
     border-bottom: 1px solid var(--color-border-subtle);
-    cursor: pointer;
-    transition: background-color 0.15s ease;
   }
 
-  .project-item:hover {
-    background-color: var(--color-bg-subtle);
-  }
-
-  .project-item--selected {
+  .project-row--pinned {
+    border-left: 3px solid var(--color-border-strong);
     background-color: var(--color-primary-subtle);
-    border-left-color: var(--color-primary);
   }
 
-  .project-item__header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin-bottom: var(--space-1);
+  .project-row__counts {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
   }
 
-  .project-item__name {
-    font-weight: 600;
-    font-size: var(--text-sm);
-    color: var(--color-text-primary);
+  .project-row__time {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
   }
 
-  .project-item__meta {
-    display: flex;
-    justify-content: space-between;
+  .project-row__pinned-reason {
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
   }
@@ -1463,12 +1622,6 @@
     min-width: 0;
     overflow-y: auto;
     padding: var(--space-6);
-  }
-
-  .main-empty {
-    padding: var(--space-8);
-    text-align: center;
-    color: var(--color-text-muted);
   }
 
   .project-header {
@@ -1502,7 +1655,6 @@
 
   /* Cards */
   .cards-container {
-    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -1515,46 +1667,31 @@
     gap: var(--space-3);
   }
 
-  .work-card {
+  .plan-card,
+  .epic-card {
     background: var(--color-bg-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    padding: var(--space-4);
+    padding: var(--space-2);
     box-shadow: var(--shadow-sm);
   }
 
-  .plan-row {
-    display: flex;
+  .plan-card {
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+
+  .epic-card__row {
+    padding: 0 var(--space-2);
+  }
+
+  .plan-row__needs {
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .plan-row__col {
-    min-width: 0;
-  }
-
-  .plan-row__col--main {
-    flex: 1 1 100%;
-    display: flex;
-    flex-direction: column;
     gap: var(--space-1);
-  }
-
-  .plan-row__heading {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .plan-row__sub {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
   }
 
   .plan-row__revision {
@@ -1565,76 +1702,6 @@
   .plan-row__meta {
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
-  }
-
-  .plan-row__col--needs {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1);
-  }
-
-  .plan-row__col--actions {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-  }
-
-  @container (min-width: 760px) {
-    .plan-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 128px 112px 136px 88px 120px 28px;
-      align-items: center;
-      gap: var(--space-2);
-    }
-
-    .plan-row__col--main {
-      flex: none;
-    }
-
-    .plan-row__col--actions {
-      margin-left: 0;
-    }
-  }
-
-  .work-card__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-bottom: var(--space-2);
-  }
-
-  .work-card__title-group {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .work-card__title {
-    margin: 0;
-    font-size: var(--text-base);
-    font-weight: 600;
-    color: var(--color-text-primary);
-  }
-
-  /* The title is the keyboard route into the card, so the whole heading is one control. */
-  .work-card__open {
-    padding: 0;
-    border: none;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-
-  .work-card__badges {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
   }
 
   /* Nested Plans */
@@ -1771,134 +1838,10 @@
     color: var(--color-text-muted);
   }
 
-  .ended-open {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--color-text-primary);
-    font-weight: 600;
-    font-size: inherit;
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    text-decoration: underline;
-    text-decoration-color: var(--color-border);
-  }
-
-  .ended-open:hover {
-    color: var(--color-primary);
-  }
-
-  .ended-report {
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--color-primary);
-    font-size: var(--text-xs);
-    font-family: inherit;
-    cursor: pointer;
-    text-decoration: underline;
-  }
-
   .ended-pagination {
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2);
-  }
-
-  /* Badges */
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35em;
-    padding: 0.125rem 0.5rem;
-    font-size: var(--text-xs);
-    font-weight: 500;
-    border-radius: var(--radius-full);
-  }
-
-  .badge--attention {
-    background-color: var(--color-danger-subtle);
-    color: var(--color-danger-text);
-    font-weight: 600;
-  }
-
-  .needs-slot {
-    background-color: transparent;
-  }
-
-  .badge--kind {
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-  }
-
-  .badge--phase {
-    background-color: var(--color-bg-inset);
-    color: var(--color-text-primary);
-    font-family: var(--font-mono);
-  }
-
-  .badge--phase.phase-slot {
-    background-color: transparent;
-    font-family: inherit;
-  }
-
-  .badge--state {
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-  }
-
-  .badge--state-running {
-    background-color: var(--color-success-subtle);
-    color: var(--color-success-text);
-  }
-
-  .badge--state-waiting,
-  .badge--state-waiting_for_you {
-    background-color: var(--color-warning-subtle);
-    color: var(--color-warning-text);
-  }
-
-  .badge--state-paused,
-  .badge--state-pausing {
-    background-color: var(--color-bg-inset);
-    color: var(--color-text-secondary);
-  }
-
-  .badge--state.state-slot {
-    background-color: transparent;
-  }
-
-  .badge--warning {
-    background-color: var(--color-warning-subtle);
-    color: var(--color-warning-text);
-    font-weight: 600;
-  }
-
-  .badge--outcome {
-    font-weight: 600;
-  }
-
-  .badge--merged,
-  .badge--completed {
-    background-color: var(--color-success-subtle);
-    color: var(--color-success-text);
-  }
-
-  .badge--cancelled,
-  .badge--aborted {
-    background-color: var(--color-danger-subtle);
-    color: var(--color-danger-text);
-  }
-
-  .pr-link {
-    color: var(--color-primary);
-    text-decoration: none;
-    font-family: var(--font-mono);
-  }
-
-  .pr-link:hover {
-    text-decoration: underline;
   }
 
   /* Responsive Design down to 320px */
@@ -1928,11 +1871,6 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: var(--space-2);
-    }
-
-    .work-card__header {
-      flex-direction: column;
-      align-items: flex-start;
     }
   }
 </style>

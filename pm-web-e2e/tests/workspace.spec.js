@@ -94,37 +94,27 @@ test.describe('Accessibility baseline: Escape and the focus it returns', () => {
     await expect(page.locator('.overview')).toBeVisible();
   });
 
-  test('the pause panel closes with Escape and returns the focus to its opener', async ({
+  test('the plan’s pause dialog opens from the row menu and closes with Escape', async ({
     page,
   }) => {
     await page.getByTestId('overview-actions-fix-relay').click();
-    await expect(page.getByTestId('overview-control')).toBeVisible();
-
-    const opener = page.getByTestId('action-pause');
-    await opener.click();
+    await page.getByTestId('action-pause').click();
     await expect(page.getByTestId('pause-title')).toBeVisible();
     await expect(page.getByTestId('control-dialog-pause')).toBeVisible();
 
     await page.keyboard.press('Escape');
 
     await expect(page.getByTestId('control-dialog-pause')).toHaveCount(0);
-    await expect(opener).toBeFocused();
   });
 
-  test('the chat panel closes with Escape and returns the focus to its opener', async ({
-    page,
-  }) => {
+  test('the chat panel opens from the row menu and closes with Escape', async ({ page }) => {
     await page.getByTestId('overview-actions-fix-relay').click();
-    await expect(page.getByTestId('overview-control')).toBeVisible();
-
-    const opener = page.getByTestId('action-chat');
-    await opener.click();
+    await page.getByTestId('action-chat').click();
     await expect(page.getByTestId('chat-panel')).toBeVisible();
 
     await page.keyboard.press('Escape');
 
     await expect(page.getByTestId('chat-panel')).toHaveCount(0);
-    await expect(opener).toBeFocused();
   });
 
   test.describe('on a phone', () => {

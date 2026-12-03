@@ -82,10 +82,10 @@ test.describe('Mobile viewports (WEB-1)', () => {
       await expect(page.locator('.overview')).toBeVisible();
       // The layout test needs some plan card at phone width; which plan it is does not matter.
       await expect(page.locator('.plan-card').first()).toBeVisible();
-      await expect(page.locator('.badge--attention').first()).toBeVisible();
+      await expect(page.locator('.reason-badge').first()).toBeVisible();
       await expectNoHorizontalOverflow(page);
 
-      const cardAction = page.locator('.plan-card .card-action').first();
+      const cardAction = page.locator('.plan-card [data-testid^="overview-actions-"]').first();
       await expectWithinViewport(page, cardAction, phone.width);
       await expectNoHorizontalOverflow(page);
     });

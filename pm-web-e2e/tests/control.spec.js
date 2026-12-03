@@ -402,7 +402,6 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
 
     await page.getByTestId('overview-actions-fix-relay').click();
 
-    await expect(page.getByTestId('overview-control')).toBeVisible();
     await expect(page.getByTestId('action-pause')).toBeVisible();
   });
 });
