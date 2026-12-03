@@ -2824,6 +2824,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (entryId != null) {
             return new EventScope(EventScopeKind.ENTRY, entryId, stringMember(payload, KEY_PROJECT_ID));
         }
+        var subjectId = stringMember(payload, "subject_id");
+        var subjectKind = stringMember(payload, "subject_kind");
+        if (subjectId != null && subjectKind != null) {
+            var kind = EventScopeKind.fromWireOrNull(subjectKind);
+            if (kind != null && kind.requiresIdentifier()) {
+                return new EventScope(kind, subjectId, stringMember(payload, KEY_PROJECT_ID));
+            }
+        }
         if (event.startsWith("report.")) {
             return new EventScope(EventScopeKind.MACHINE, null, null);
         }
@@ -6299,10 +6307,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return null;
     }
 
-    private void removeHolds(String planId) {
-        controlHolds.values().removeIf(hold -> hold.subjectId().equals(planId));
-    }
-
     private void handleGetPlanActions(MockHttpResponse response, String planId) throws IOException {
         synchronized (controlLock) {
             response.json(200, buildPlanActions(planId).toMap());
@@ -6318,8 +6322,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private void handlePlanAction(MockHttpRequest request, MockHttpResponse response, String planId, String action)
             throws IOException {
         var actionRequest = PlanActionRequest.fromMap(readBodyMap(request));
-        String eventName;
-        Map<String, Object> event;
+        var published = new ArrayList<Map.Entry<String, Object>>();
         Map<String, Object> resp;
         synchronized (controlLock) {
             if (!controlPlanStates.containsKey(planId)) {
@@ -6342,28 +6345,29 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     var point = actionRequest.point() != null ? actionRequest.point() : "task";
                     controlPlanStates.put(planId, ACTIVITY_PAUSING);
                     controlPlanPausePoints.put(planId, point);
-                    eventName = PlanControlEvent.EVENT_PAUSED;
-                    event = new PlanControlEvent(eventName, planId, ACTIVITY_PAUSING, point, null).toMap();
+                    published.add(Map.entry(PlanControlEvent.EVENT_PAUSED,
+                            new PlanControlEvent(PlanControlEvent.EVENT_PAUSED, planId, ACTIVITY_PAUSING, point,
+                                    null).toMap()));
                 }
                 case ACTION_START -> {
                     controlPlanStates.put(planId, ACTIVITY_RUNNING);
                     controlPlanPausePoints.remove(planId);
-                    eventName = PlanControlEvent.EVENT_RESUMED;
-                    event = new PlanControlEvent(eventName, planId, ACTIVITY_RUNNING, null, null).toMap();
+                    published.add(Map.entry(PlanControlEvent.EVENT_RESUMED,
+                            new PlanControlEvent(PlanControlEvent.EVENT_RESUMED, planId, ACTIVITY_RUNNING, null,
+                                    null).toMap()));
                 }
                 case ACTION_CANCEL, ACTION_ABANDON -> {
                     controlPlanStates.put(planId, STATE_ENDED);
                     controlPlanPausePoints.remove(planId);
-                    removeHolds(planId);
-                    eventName = PlanControlEvent.EVENT_CANCELLED;
-                    event = new PlanControlEvent(eventName, planId, STATE_ENDED, null,
-                            actionRequest.reason() != null ? actionRequest.reason()
-                                    : "Cancelled by operator").toMap();
+                    published.add(Map.entry(PlanControlEvent.EVENT_CANCELLED,
+                            new PlanControlEvent(PlanControlEvent.EVENT_CANCELLED, planId, STATE_ENDED, null,
+                                    actionRequest.reason() != null ? actionRequest.reason()
+                                            : "Cancelled by operator").toMap()));
+                    clearHoldsOf(planId).forEach(cleared ->
+                            published.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
                 }
                 default -> {
                     // chat and settings open a dialogue; the state is unchanged
-                    eventName = null;
-                    event = null;
                 }
             }
             var built = new LinkedHashMap<String, Object>();
@@ -6371,11 +6375,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             built.putAll(buildPlanActions(planId).toMap());
             resp = built;
         }
-        // The transition is published before the answer is written, and after the control lock is
+        // The transitions are published before the answer is written, and after the control lock is
         // released: the chat registry takes its own lock and calls back into these facts, so the two
-        // must never be held in the other order, and a failed write must not silence the transition.
-        if (eventName != null && event != null) {
-            broadcastEvent(eventName, event);
+        // must never be held in the other order, and a failed write must not silence the transitions.
+        for (var transition : published) {
+            broadcastEvent(transition.getKey(), transition.getValue());
         }
         response.json(200, resp);
     }
@@ -6458,11 +6462,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             controlPlanStates.put(planId, STATE_ENDED);
             controlPlanPausePoints.remove(planId);
-            removeHolds(planId);
             setRowStatus(epicId, planId, STATUS_CANCELLED);
             transitions.add(Map.entry(PlanControlEvent.EVENT_CANCELLED,
                     new PlanControlEvent(PlanControlEvent.EVENT_CANCELLED, planId, STATE_ENDED, null,
                             cancelledReason).toMap()));
+            clearHoldsOf(planId).forEach(cleared ->
+                    transitions.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
             controlPlanEpics.putIfAbsent(planId, epicId);
         }
         return transitions;
