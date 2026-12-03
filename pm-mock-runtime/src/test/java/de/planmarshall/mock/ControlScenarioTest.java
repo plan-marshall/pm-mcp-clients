@@ -525,6 +525,41 @@ class ControlScenarioTest {
 
         @Test
         @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("epic cancel with with_plans clears and announces holds left on an already-ended plan")
+        void epicCancelClearsHoldLeftOnAlreadyEndedPlan() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
+                runtime.engine().broadcast(PlanControlEvent.EVENT_CANCELLED,
+                        Map.of("plan_id", "relay-cursor-order", "state", "ended"));
+                var reason = Generators.letterStrings(4, 12).next();
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
+                             .withHeader(AUTH_HEADER, auth))) {
+                    var cancelled = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
+                            JsonTree.write(Map.of("reason", reason, "with_plans", true)));
+                    assertEquals(200, cancelled.status());
+
+                    var events = drainPlanEvents(runtime, stream, "relay-cursor-order");
+                    var cleared = events.stream()
+                            .filter(e -> HoldChangedEvent.EVENT_CLEARED.equals(e.event()))
+                            .toList();
+                    var planCancelled = events.stream()
+                            .filter(e -> PlanControlEvent.EVENT_CANCELLED.equals(e.event()))
+                            .toList();
+
+                    assertAll("ended child hold is cleared and announced without a second plan.cancelled",
+                            () -> assertTrue(holds(runtime, "relay-cursor-order").isEmpty(), "holds should be empty"),
+                            () -> assertEquals(1, cleared.size(), "one hold.cleared expected: " + events),
+                            () -> assertEquals("H-0001", HoldChangedEvent.fromJson(
+                                    HoldChangedEvent.EVENT_CLEARED, cleared.getFirst().data()).holdId()),
+                            () -> assertTrue(planCancelled.isEmpty(),
+                                    "no second plan.cancelled expected: " + planCancelled));
+                }
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
         @DisplayName("starts the epic's next launchable row with its event, and says why nothing starts when none can")
         void nextPlan() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
