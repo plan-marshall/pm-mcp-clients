@@ -46,7 +46,7 @@ async function openEpicFromOverview(page, title = 'Relay Hardening') {
   const card = page.getByTestId('epic-card').filter({ hasText: title });
   await expect(card).toBeVisible();
   // The epic's own head opens the epic; a plan row below it opens its plan.
-  await card.locator('.epic-card .row-link__title').click();
+  await card.locator('.epic-card__row .row-link__title').click();
 
   await expect(page.getByTestId('epic-view')).toBeVisible();
 }
