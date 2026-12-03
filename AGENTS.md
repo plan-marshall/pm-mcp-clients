@@ -79,3 +79,8 @@ truth for the development setup; this section holds only what an automated brows
 - `--output-dir .plan/temp/playwright-mcp` catches automatically named screenshots, snapshots and traces. Explicit
   `filename` arguments resolve against the workspace root instead, so omit the filename or pass a path under
   `.plan/temp/`. `.playwright-mcp/` is gitignored as a backstop when the flag is absent.
+
+## Tool Usage
+
+- Use proper tools (Edit, Read, Write) instead of shell commands (echo, cat)
+- Never use Bash for file operations (find, grep, cat, ls) — use Glob, Read, Grep tools instead
