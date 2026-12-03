@@ -167,6 +167,7 @@
     draft: '',
     endedBy: null,
     streamState: 'connected',
+    hiddenReplies: 0,
   });
 
   $effect(() => {
@@ -191,6 +192,7 @@
     loadOlder: async () => {},
     loadToTurn: async () => true,
     setDraft: (draft) => inner.update((s) => ({ ...s, draft })),
+    setVisible: () => {},
     send: async () => {},
     retryTurn: async () => {},
     editFailedTurn: () => {},

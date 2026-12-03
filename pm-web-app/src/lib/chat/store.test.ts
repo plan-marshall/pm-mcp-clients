@@ -2270,6 +2270,35 @@ describe('chat store and follow lifecycle', () => {
     expect(req).toHaveBeenCalledTimes(1);
   });
 
+  it('opens one new chat when New chat is pressed twice while the first open is in flight', async () => {
+    const posted: string[] = [];
+    let resolveOpen!: (value: ChatResource) => void;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((method, requestPath) => {
+      const call = `${method}:${requestPath}`;
+      posted.push(call);
+      if (method === 'POST' && String(requestPath).endsWith('/chat')) {
+        return new Promise<ChatResource>((resolve) => {
+          resolveOpen = resolve;
+        }) as Promise<never>;
+      }
+      return Promise.resolve(makeChat()) as Promise<never>;
+    });
+
+    const store = createChatStore(planTarget);
+    const first = store.openNew();
+    const second = store.openNew();
+
+    expect(posted.filter((call) => call === 'POST:/api/v1/plans/fix-relay/chat')).toHaveLength(1);
+
+    resolveOpen(makeChat({ id: 'chat-2' }));
+    const [a, b] = await Promise.all([first, second]);
+
+    expect(a?.id).toBe('chat-2');
+    expect(b?.id).toBe('chat-2');
+    expect(get(store).chat?.id).toBe('chat-2');
+  });
+
   it('keeps ChatSubjectKind, ChatScopeKind, and ChatStatus aligned with pm-api Java enums', () => {
     const javaDir = path.resolve(__dirname, '../../../../pm-api/src/main/java/de/planmarshall/api/chat');
     const extractWireValues = (file: string): string[] => {

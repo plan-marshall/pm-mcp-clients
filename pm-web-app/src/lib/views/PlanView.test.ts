@@ -18,6 +18,7 @@ import { reportBox } from '../test/resizeObserver';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { formatTime } from '../display/format';
 import { runtimeStore, openPlanView, adoptRouteFromLocation } from '../stores/runtime';
+import { resetChatStores } from '../chat/registry';
 import { PLAN_PROCESS_REFRESH_EVENTS } from '../stores/refreshEvents';
 import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -146,6 +147,7 @@ describe('PlanView component', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    resetChatStores();
     runtimeStore.set(
       makeRuntimeState({
         isInitialized: true,
@@ -3452,7 +3454,7 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
 
-    const column = screen.getByTestId('plan-view');
+    const column = screen.getByTestId('object-page-main');
     const host = screen.getByTestId('plan-panel-host');
     reportBox(column, 720, 600);
     await tick();
@@ -3468,7 +3470,7 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     await screen.findByTestId('plan-title');
 
     await fireEvent.click(screen.getByTestId('plan-change-size'));
-    const column = screen.getByTestId('plan-view');
+    const column = screen.getByTestId('object-page-main');
     const host = screen.getByTestId('plan-panel-host');
 
     reportBox(column, 720, 600);
@@ -4002,5 +4004,155 @@ describe('PlanView on a task’s level', () => {
     await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('plan'));
     expect(await screen.findByTestId('node-narrative-title')).toHaveTextContent('finalize');
     expect(get(runtimeStore).phaseNode).toBeNull();
+  });
+});
+
+describe('PlanView chat side column', () => {
+  const chatResource = () => ({
+    id: 'C-0001',
+    subject: { kind: 'plan', id: 'fix-relay' },
+    role: { name: 'replan', model: 'sonnet' },
+    scope: 'plan',
+    state: 'chat.open',
+    context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+    proposal: null,
+    turns: [],
+    before: null,
+  });
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    resetChatStores();
+    window.history.replaceState({}, '', '/plans/fix-relay');
+    runtimeStore.set(
+      makeRuntimeState({
+        isInitialized: true,
+        isPaired: true,
+        isOnboarded: true,
+        deviceLabel: 'test',
+        machineName: 'test-mac',
+        currentRoute: 'plan',
+        currentState: null,
+        isRevoked: false,
+        revokedReason: '',
+        isOffline: false,
+        isListenerClosed: false,
+        completedSteps: 0,
+        isDraining: false,
+        isStopped: false,
+        activeStep: 1,
+        unreadReportsCount: 0,
+        openDecisionsCount: 0,
+        selectedPlanId: 'fix-relay',
+        selectedEpicId: 'relay-hardening',
+        selectedTaskId: null,
+      }),
+    );
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+      plan_id: 'fix-relay',
+      title: 'Fix Relay Transport',
+      project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+      epic: { epic_id: 'relay-hardening', title: 'relay-hardening' },
+      current_phase: 'execute',
+      phase_state: 'running',
+      instance_version: 1,
+      needs_operator: false,
+      tokens_so_far: {
+        total: 100,
+        input: 80,
+        output: 20,
+        floor: false,
+        tasks_total: 1,
+        tasks_measured: 1,
+        none_yet: false,
+        not_measured: false,
+      },
+      current_position_path: [],
+      nodes: [],
+    } as never);
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [],
+      epics: [],
+      alongside_landings: [],
+    });
+    vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue([] as never);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve(chatResource()) as never;
+      }
+      if (target.endsWith('/actions')) {
+        return Promise.resolve({ state: 'running' }) as never;
+      }
+      if (target.endsWith('/holds')) {
+        return Promise.resolve([]) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+  });
+
+  it('opens the plan chat in the side column from chat=open and hides it by replacing the address', async () => {
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(PlanView);
+    await screen.findByTestId('side-column');
+
+    expect(screen.getByTestId('chat')).toBeInTheDocument();
+    expect(screen.getByTestId('object-page')).toHaveClass('object-page--side');
+
+    // A draft typed here stays with the chat across a hide (`chat.adoc#placement`).
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Your message' }), {
+      target: { value: 'half a thought' },
+    });
+
+    const historyBefore = window.history.length;
+    await fireEvent.click(
+      within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+    );
+
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+    expect(get(runtimeStore).chatOpen).toBe(false);
+    expect(window.location.search).not.toContain('chat');
+    expect(window.history).toHaveLength(historyBefore);
+
+    await fireEvent.click(screen.getByTestId('action-chat'));
+    await screen.findByTestId('side-column');
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
+  });
+
+  it('counts the replies that arrive while the plan chat is hidden on its act', async () => {
+    let emit: (event: string, data: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+      emit = onEvent;
+      return () => {};
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(PlanView);
+    await screen.findByTestId('side-column');
+    await fireEvent.click(
+      within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+
+    emit('chat.turn.completed', {
+      chat_id: 'C-0001',
+      turn_id: 'T-9002',
+      kind: 'message',
+      status: 'complete',
+      untrusted: false,
+      text: 'A reply that arrived meanwhile.',
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('action-chat').querySelector('[data-testid="count-badge"]'),
+      ).not.toBeNull(),
+    );
   });
 });

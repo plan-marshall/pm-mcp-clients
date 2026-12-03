@@ -6,6 +6,7 @@ import { formatTime } from '../display/format';
 import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
 import { makeRuntimeState } from '../test/runtimeState';
+import { reportBox } from '../test/resizeObserver';
 import { get } from 'svelte/store';
 import {
   apiClient,
@@ -1860,6 +1861,33 @@ describe('ReportsView component', () => {
     expect(screen.getByRole('heading', { level: 4, name: /By phase/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: /By role/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: /By model/i })).toBeInTheDocument();
+  });
+
+  it('measures its own container rather than the viewport for the narrow layout', async () => {
+    vi.spyOn(apiClient, 'getPlanCompletion').mockResolvedValue(fullRelayCompletion());
+    window.innerWidth = 390;
+    window.dispatchEvent(new Event('resize'));
+
+    render(ReportsView);
+    await screen.findByText('Ended: merged (#214)');
+    const detailBtn = screen.getAllByRole('button', { name: /Show the details/i })[0];
+    await fireEvent.click(detailBtn);
+    await waitFor(() => {
+      expect(document.querySelector('.report-title')).not.toBeNull();
+    });
+
+    // A wide container, though the viewport is narrow: the page uses the container's measure.
+    const root = screen.getByTestId('reports-view');
+    expect(reportBox(root, 1280, 900)).toBeGreaterThan(0);
+    await tick();
+    expect(document.querySelector('.report-title')?.tagName.toLowerCase()).toBe('h2');
+
+    // A narrow container, though the viewport is wide: the page is narrow again.
+    window.innerWidth = 1440;
+    window.dispatchEvent(new Event('resize'));
+    reportBox(root, 390, 844);
+    await tick();
+    expect(document.querySelector('.report-title')?.tagName.toLowerCase()).toBe('h1');
   });
 
   it('has exactly one h1 heading on screen at 390 px while detail is loading (D3)', async () => {

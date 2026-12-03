@@ -968,4 +968,32 @@ describe('Chat', () => {
       expect(screen.queryByText('Could not load the earlier turns.')).toBeNull();
     },
   );
+
+  it('follows a change of subject: the chat of the new subject is read', async () => {
+    const reads: string[] = [];
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
+      reads.push(`${method}:${path}`);
+      const next = String(path).includes('/plan-b/');
+      return Promise.resolve(
+        makeChat({
+          id: next ? 'chat-b' : 'chat-a',
+          subject: { kind: 'plan', id: next ? 'plan-b' : 'fix-relay' },
+        }),
+      ) as never;
+    });
+
+    const rendered = render(Chat, { props: { subject, scope: 'plan' } });
+    await screen.findByText('Fix Relay Transport');
+
+    await rendered.rerender({
+      subject: { kind: 'plan', id: 'plan-b', title: 'Plan B' },
+      scope: 'plan',
+    });
+
+    await vi.waitFor(() =>
+      expect(reads.some((read) => read.includes('/plans/plan-b/chat'))).toBe(true),
+    );
+    expect(await screen.findByText('Plan B')).toBeInTheDocument();
+  });
 });

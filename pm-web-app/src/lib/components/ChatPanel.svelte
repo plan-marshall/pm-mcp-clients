@@ -3,6 +3,7 @@
   import { t } from '../i18n';
   import type { ChatProposal, ChatTurn } from '../api/client';
   import { uniqueId } from '../utils/uniqueId';
+  import { isConfirmingEnter } from '../utils/ime';
 
   export let open = false;
   export let role = '';
@@ -168,7 +169,7 @@
           bind:value={message}
           disabled={busy}
           on:keydown={(event) => {
-            if (event.key === 'Enter') send();
+            if (isConfirmingEnter(event)) send();
           }}
         />
         <button

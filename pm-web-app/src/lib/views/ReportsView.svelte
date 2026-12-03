@@ -211,7 +211,17 @@
     overflowingBodies = overflow;
   }
 
-  let isNarrow = $state(typeof window !== 'undefined' ? window.innerWidth < 1100 : false);
+  let measured = $state(0);
+  let viewportWidth = $state(typeof window !== 'undefined' ? window.innerWidth : 0);
+  /** The page's own container, which the layout is measured on. */
+  let frame = $state<HTMLElement | null>(null);
+  /**
+   * The width the page stands on: the template's own container, never the viewport. Until a layout
+   * engine reports a box (a unit test, or the first frame) the viewport stands in, so the first
+   * paint uses the same measure the browser would.
+   */
+  const width = $derived(measured > 0 ? measured : viewportWidth);
+  const isNarrow = $derived(width < 1100);
 
   /**
    * The chain the column engine draws: the lens list, and — once a report is open — the report
@@ -244,11 +254,33 @@
   });
 
   function handleWindowResize(): void {
-    if (typeof window !== 'undefined') {
-      isNarrow = window.innerWidth < 1100;
-    }
     measureOverflow();
   }
+
+  // The page measures its own container, as the templates do: the rail's choice and a docked
+  // column count, the viewport does not. The observer replaces the fallback on its first report.
+  $effect(() => {
+    const element = frame;
+    if (element === null) {
+      return;
+    }
+    const initial = element.getBoundingClientRect().width;
+    if (initial > 0) {
+      measured = initial;
+    }
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry) {
+        measured = entry.contentRect.width;
+        measureOverflow();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  });
 
   // The body control is offered only where the clamped line actually hides text. The measurement
   // runs after the list or either pane changes; a layout-less environment (a unit test) reports no
@@ -1080,7 +1112,7 @@
 
 <svelte:window onresize={handleWindowResize} />
 
-<div class="reports-view">
+<div class="reports-view" data-testid="reports-view" bind:this={frame}>
   <TriagePage
     levels={reportLevels}
     label={$t('report.list.title')}

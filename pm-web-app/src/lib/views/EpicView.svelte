@@ -11,6 +11,10 @@
   import UpLink from '../components/UpLink.svelte';
   import FindingsReviewModal from '../components/FindingsReviewModal.svelte';
   import ChatPanel from '../components/ChatPanel.svelte';
+  import Chat from '../components/Chat.svelte';
+  import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
+  import { subjectKeyFor } from '../chat/routes';
+  import type { ChatStore } from '../chat/store';
   import Chip from '../components/Chip.svelte';
   import KindMark from '../components/KindMark.svelte';
   import StatusLabel from '../components/StatusLabel.svelte';
@@ -33,6 +37,7 @@
     openPlanView,
     openEpicDecomposition,
     selectObjectTab,
+    setChatOpen,
   } from '../stores/runtime';
   import { formatSplit, formatTime } from '../display/format';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
@@ -66,6 +71,69 @@
   const epicProjectId = $derived(
     resource?.project_id ?? epic?.project ?? $runtimeStore.selectedProjectId ?? '',
   );
+
+  // The page owns its subject's chat side column, as the plan page does: hiding it keeps the store
+  // running, and the chat act counts the replies that arrived meanwhile.
+  const chatTarget = $derived({ kind: 'epic' as const, id: epicId });
+  const chatOpen = $derived($runtimeStore.chatOpen ?? false);
+  let chatStore = $state<ChatStore | null>(null);
+  let chatStoreKey = $state('');
+  let chatHiddenReplies = $state(0);
+  let chatConnected: ChatStore | null = null;
+
+  $effect(() => {
+    if (!chatOpen) {
+      return;
+    }
+    const key = subjectKeyFor(chatTarget);
+    if (key === chatStoreKey) {
+      return;
+    }
+    // A change of epic leaves no stream and no store behind: the old chat is released first.
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatConnected = null;
+    }
+    chatStoreKey = key;
+    chatStore = chatStoreFor(chatTarget);
+  });
+
+  $effect(() => {
+    const store = chatStore;
+    if (store === null) {
+      chatHiddenReplies = 0;
+      return;
+    }
+    return store.subscribe((value) => {
+      chatHiddenReplies = value.hiddenReplies;
+    });
+  });
+
+  $effect(() => {
+    const store = chatStore;
+    if (store === null || !chatOpen || store === chatConnected) {
+      return;
+    }
+    chatConnected = store;
+    void store.connect({ turnId: $runtimeStore.chatTurn });
+  });
+
+  // A subject change while the chat is hidden releases the chat the page held before.
+  $effect(() => {
+    const key = subjectKeyFor(chatTarget);
+    if (chatStoreKey !== '' && key !== chatStoreKey) {
+      if (chatStore !== null) {
+        releaseChatStoreByKey(chatStoreKey, chatStore);
+      }
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+    }
+  });
+
+  $effect(() => {
+    chatStore?.setVisible(chatOpen);
+  });
 
   /** The parent Up leads to, from what this view already holds: the epic's project. */
   const upParent = $derived(
@@ -307,7 +375,21 @@
       unsubscribeEvents();
       unsubscribeEvents = null;
     }
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+    }
   });
+
+  /** Opens the epic's chat in the page's side column. */
+  function openEpicChat(): void {
+    setChatOpen(true);
+  }
+
+  /** Hides the epic's chat, replacing the address without `chat`. */
+  function hideEpicChat(): void {
+    setChatOpen(false);
+  }
 
   let epicLoadGeneration = 0;
   async function loadEpic(initial = false) {
@@ -712,6 +794,19 @@
   }
 </script>
 
+{#snippet epicChatSide()}
+  {#if chatStore}
+    <Chat
+      subject={{ kind: 'epic' as const, id: epicId, title: epic?.title ?? epicId }}
+      scope="epic"
+      store={chatStore}
+      turnId={$runtimeStore.chatTurn}
+      hideAct={false}
+      onhide={hideEpicChat}
+    />
+  {/if}
+{/snippet}
+
 <div class="epic-view-layout" data-testid="epic-view-layout">
   {#if epicProjectId}
     <WorkListColumn projectId={epicProjectId} currentEpicId={epicId} />
@@ -738,7 +833,13 @@
       />
     </div>
   {:else if epic}
-    <ObjectPage compact={listColumn} notice={resourceErrorCode !== null}>
+    <ObjectPage
+      compact={listColumn}
+      notice={resourceErrorCode !== null}
+      side={epicChatSide}
+      sideOpen={chatOpen}
+      onHideSide={hideEpicChat}
+    >
       <span slot="kind"><KindMark kind="epic" /></span>
       <span slot="title" data-testid="epic-title">{epic.title}</span>
       <span slot="id">{epic.epic_id}</span>
@@ -794,6 +895,8 @@
           autoStart={resource?.auto_start ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}
+          onChat={listColumn ? null : openEpicChat}
+          chatCount={listColumn ? 0 : chatHiddenReplies}
           onChanged={() => void loadEpic(false)}
         />
       </div>

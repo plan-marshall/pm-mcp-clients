@@ -23,6 +23,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import Button from './Button.svelte';
+  import CountBadge from './CountBadge.svelte';
   import IconButton from './IconButton.svelte';
   import ActMenu from './ActMenu.svelte';
   import { t } from '../i18n';
@@ -89,7 +90,10 @@
           data-testid={`action-${compactAct.id}`}
           on:click={(event) => chooseAct(compactAct.id, event.currentTarget as HTMLElement)}
         >
-          {compactAct.label}
+          {compactAct.label}{#if compactAct.count}<CountBadge
+              count={compactAct.count}
+              label={compactAct.countLabel}
+            />{/if}
         </Button>
       {/if}
     {:else}
@@ -102,7 +106,10 @@
           data-testid={`action-${primary.id}`}
           on:click={(event) => chooseAct(primary.id, event.currentTarget as HTMLElement)}
         >
-          {primary.label}
+          {primary.label}{#if primary.count}<CountBadge
+              count={primary.count}
+              label={primary.countLabel}
+            />{/if}
         </Button>
       {/if}
 
@@ -115,7 +122,10 @@
           data-testid={`action-${act.id}`}
           on:click={(event) => chooseAct(act.id, event.currentTarget as HTMLElement)}
         >
-          {act.label}
+          {act.label}{#if act.count}<CountBadge
+              count={act.count}
+              label={act.countLabel}
+            />{/if}
         </Button>
       {/each}
 

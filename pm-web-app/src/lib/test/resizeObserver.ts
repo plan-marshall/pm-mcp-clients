@@ -69,7 +69,9 @@ export function reportBox(target: Element, width: number, height: number): numbe
   const entry = {
     target,
     contentRect: { ...contentRect, toJSON: () => contentRect },
-  } as ResizeObserverEntry;
+    borderBoxSize: [{ inlineSize: width, blockSize: height }],
+    contentBoxSize: [{ inlineSize: width, blockSize: height }],
+  } as unknown as ResizeObserverEntry;
   const told = [...watching].filter((observer) => observer.observes(target));
   told.forEach((observer) => observer.report(entry));
   return told.length;

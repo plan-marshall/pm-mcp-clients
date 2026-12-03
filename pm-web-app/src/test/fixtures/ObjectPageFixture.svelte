@@ -19,9 +19,24 @@
   export let body: string;
   export let compact = false;
   export let inColumn = false;
+  export let sideBody = '';
+  export let sideFieldLabel = 'Side field';
+  export let sideOpen = false;
+  export let onHideSide: () => void = () => {};
 </script>
 
-<ObjectPage {compact} {inColumn}>
+{#snippet sideColumn()}
+  <p>{sideBody}</p>
+  <input aria-label={sideFieldLabel} />
+{/snippet}
+
+<ObjectPage
+  {compact}
+  {inColumn}
+  side={sideBody ? sideColumn : undefined}
+  {sideOpen}
+  {onHideSide}
+>
   <span slot="kind">{kind}</span>
   <span slot="title">{title}</span>
   <span slot="id">{idChip}</span>

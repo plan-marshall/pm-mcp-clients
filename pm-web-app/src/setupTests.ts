@@ -47,6 +47,7 @@ const defaultTestMessages: Record<string, string> = loadMessages('en');
 
 beforeEach(() => {
   mockStorage.clear();
+  sessionStorage.clear();
   messagesStore.set(defaultTestMessages);
   vi.restoreAllMocks();
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import KindMark, { KIND_WORD_KEYS, type Kind } from '../components/KindMark.svelte';
-  import Icon from '../components/Icon.svelte';
+  import IconButton from '../components/IconButton.svelte';
   import { t } from '../i18n';
   import { uniqueId } from '../utils/uniqueId';
 
@@ -13,6 +13,9 @@
    *
    * At the right edge it is a strip of marks only: one button that returns from a peek to the
    * object. Both placements are the same component, because they are the same piece of the design.
+   *
+   * The _Names_ popover closes on a click outside it and when the focus leaves it, as the menus do
+   * (`components.adoc`); `Escape` closes it and puts the focus back on its control.
    */
   interface Props {
     /** The levels the window hides, left to right, with their index in the chain. */
@@ -63,6 +66,39 @@
     }
   }
 
+  /** Closes the popover after a light dismiss, leaving the focus where the person put it. */
+  function lightDismiss(): void {
+    popoverOpen = false;
+  }
+
+  /**
+   * @param event the pointer press anywhere on the page
+   */
+  function onPointerDown(event: PointerEvent): void {
+    if (!popoverOpen) {
+      return;
+    }
+    const target = event.target as Node | null;
+    if (target !== null && (popover?.contains(target) || namesButton?.contains(target))) {
+      return;
+    }
+    lightDismiss();
+  }
+
+  /**
+   * @param event the focus leaving the strip
+   */
+  function onFocusOut(event: FocusEvent): void {
+    if (!popoverOpen) {
+      return;
+    }
+    const next = event.relatedTarget as Node | null;
+    if (next !== null && (popover?.contains(next) || namesButton?.contains(next))) {
+      return;
+    }
+    lightDismiss();
+  }
+
   /**
    * @param index the index of a hidden level
    */
@@ -84,6 +120,8 @@
   }
 </script>
 
+<svelte:document onpointerdown={onPointerDown} />
+
 {#if placement === 'end'}
   <div
     class="gap-strip gap-strip--end"
@@ -91,14 +129,13 @@
     aria-label={label}
     style:inline-size={`${width}px`}
   >
-    <button
-      type="button"
-      class="gap-strip__return"
-      aria-label={$t('web.nav.strip.return', { name: objectTitle })}
-      onclick={() => onReturn()}
-    >
-      <Icon name="act.back" size={16} />
-    </button>
+    <span class="gap-strip__return">
+      <IconButton
+        icon="act.back"
+        label={$t('web.nav.strip.return', { name: objectTitle })}
+        on:click={() => onReturn()}
+      />
+    </span>
   </div>
 {:else}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -108,8 +145,11 @@
     aria-label={label}
     style:inline-size={`${width}px`}
     onkeydown={onKeydown}
+    onfocusout={onFocusOut}
   >
     {#each hidden as entry (entry.index)}
+      <!-- The mark names its level beside the kind mark, so it is a text-bearing control and not
+           the icon-only `IconButton` (components.adoc#icon-button). -->
       <button
         type="button"
         class="gap-strip__mark"
@@ -126,17 +166,14 @@
     {/each}
 
     {#if !names}
-      <button
-        bind:this={namesButton}
-        type="button"
-        class="gap-strip__names"
-        aria-label={$t('web.nav.strip.names')}
+      <IconButton
+        bind:buttonElement={namesButton}
+        icon="act.more"
+        label={$t('web.nav.strip.names')}
         aria-expanded={popoverOpen}
         aria-controls={popoverId}
-        onclick={() => togglePopover()}
-      >
-        <Icon name="act.more" size={16} />
-      </button>
+        on:click={() => togglePopover()}
+      />
       {#if popoverOpen}
         <div
           bind:this={popover}
@@ -146,6 +183,7 @@
           aria-label={$t('web.nav.strip.names')}
         >
           {#each hidden as entry (entry.index)}
+            <!-- The step names its level beside the kind mark: a text-bearing control. -->
             <button
               type="button"
               class="gap-strip__step"
@@ -204,9 +242,7 @@
   }
 
   .gap-strip__mark:focus-visible,
-  .gap-strip__step:focus-visible,
-  .gap-strip__names:focus-visible,
-  .gap-strip__return:focus-visible {
+  .gap-strip__step:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
@@ -223,21 +259,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .gap-strip__names {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    align-self: stretch;
-    inline-size: 34px;
-    block-size: 34px;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-    cursor: pointer;
   }
 
   .gap-strip__popover {
@@ -261,28 +282,8 @@
     align-items: center;
   }
 
-  .gap-strip__return {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 34px;
-    block-size: 34px;
-    padding: 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-  }
-
-  .gap-strip__return:hover {
-    color: var(--color-text-primary);
-  }
-
   @media (max-width: 767px) {
     .gap-strip__mark,
-    .gap-strip__names,
-    .gap-strip__return,
     .gap-strip__step {
       min-block-size: 44px;
       min-inline-size: 44px;

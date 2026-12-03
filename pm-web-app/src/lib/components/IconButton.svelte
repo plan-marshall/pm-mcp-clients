@@ -21,6 +21,8 @@
   export let disabled = false;
   /** Why the control cannot act; the reason becomes its advisory and its description. */
   export let disabledReason: string | null | undefined = undefined;
+  /** The button element itself, for a caller that must move the focus to it. */
+  export let buttonElement: HTMLButtonElement | null = null;
 
   /** The id of the element that carries the reason, for `aria-describedby`. */
   const reasonId = uniqueId('icon-btn-reason');
@@ -46,6 +48,7 @@
 </script>
 
 <button
+  bind:this={buttonElement}
   {type}
   class="icon-btn icon-btn--{size}"
   class:icon-btn--disabled={disabled}
