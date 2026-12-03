@@ -16,9 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -52,6 +54,7 @@ import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.HttpResponse;
+import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.UnixSocketHttpClient;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.PlanActivity;
@@ -402,6 +405,56 @@ class ControlScenarioTest {
                         () -> assertEquals("running", statuses.get(1)),
                         () -> assertEquals("held", actions(runtime, "relay-cursor-order").state()),
                         () -> assertEquals("running", actions(runtime, "fix-relay").state()));
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("brings an already-ended plan's row to cancelled without a second plan.cancelled")
+        void cancelBringsEndedPlanRowToCancelledWithoutSecondEvent() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
+                var planReason = Generators.letterStrings(4, 12).next();
+                var epicReason = Generators.letterStrings(4, 12).next();
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = "Bearer " + runtime.token();
+                try (var stream = client.open(HttpRequest.get("/api/v1/plans/relay-cursor-order/events")
+                             .withHeader(AUTH_HEADER, auth))) {
+                    var planCancel = post(runtime, "/api/v1/plans/relay-cursor-order/actions/cancel",
+                            JsonTree.write(Map.of("reason", planReason)));
+                    assertEquals(200, planCancel.status());
+
+                    var epicCancel = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
+                            JsonTree.write(Map.of("reason", epicReason, "with_plans", true)));
+                    assertEquals(200, epicCancel.status());
+
+                    var sentinel = "test.sentinel." + Generators.letterStrings(4, 8).next().toLowerCase();
+                    runtime.engine().broadcast(sentinel, Map.of("plan_id", "relay-cursor-order"));
+                    var cancelledEvents = new ArrayList<SseEvent>();
+                    SseEvent event;
+                    while ((event = stream.events().next()) != null && !sentinel.equals(event.event())) {
+                        if (PlanControlEvent.EVENT_CANCELLED.equals(event.event())) {
+                            cancelledEvents.add(event);
+                        }
+                    }
+
+                    var epicResource = epic(runtime, "relay-hardening");
+                    var statuses = rowStatuses(epicResource);
+                    var cursorRow = epicResource.workstreams().stream()
+                            .flatMap(ws -> ws.rows().stream())
+                            .filter(row -> "relay-cursor-order".equals(row.planId()))
+                            .findFirst()
+                            .orElseThrow();
+                    var liveStatuses = Set.of("running", "staged", "paused", "pausing", "held");
+                    assertAll("ended plan row is cancelled, no live row remains, and one plan.cancelled fired",
+                            () -> assertEquals("cancelled", cursorRow.status()),
+                            () -> assertTrue(statuses.stream().noneMatch(liveStatuses::contains),
+                                    "no row should keep live status: " + statuses),
+                            () -> assertEquals("shipped", statuses.getFirst()),
+                            () -> assertEquals(1, cancelledEvents.size(), "exactly one plan.cancelled expected"),
+                            () -> assertEquals(planReason,
+                                    JsonTree.string(JsonTree.asObject(
+                                            JsonTree.parse(cancelledEvents.getFirst().data())), "reason")));
+                }
             }
         }
 
