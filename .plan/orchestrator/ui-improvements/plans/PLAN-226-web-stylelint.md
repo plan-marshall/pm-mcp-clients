@@ -12,6 +12,12 @@ workstream: WS-03
 > - Grounded at `origin/main` `90f915ef`. Line numbers are at `90f915ef`. Several of them change when PLAN-72 lands first; re-read them then.
 > This spec is SELF-SUFFICIENT.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP; all five deliverables open; it waits for PLAN-72 (its old-name and dot-token rules fail the current tree) AND PLAN-211 (`Toggle.svelte:92-94` 150 ms fails the duration rule); so the whole tooling lane trails 209, 85, 72. `postcss-html` is operator-approved (2026-11-30). Not mergeable with PLAN-72 (9 deliverables, a new-dependency plan inside a 50-file sweep).
+> - Refresh: D3 `NodeNarrative.svelte:353` (was `:323`), `CleanupView:844` (`:817`), `PlanView:2835` (`:2730`); `SegmentedControl:122-124` and `OverviewView:1428` hold. D4 `ProjectExplorerView` still allowlisted (`tokens.test.ts:50`), `readSvelteControlMetadata :1021`, `collectStyleRules :1073`, `templateStyle.ts rulesOf :41`, `ruleOf :75`; PLAN-205 shifted `tokens.test.ts` by +80 to +100. D5 `theme-readability.adoc#verification-matrix :192-193`. Fallbacks: 59 in 21 files (spec says 62). `PairingQr.svelte:85,99` (and an SVG `fill` at `:62` stylelint does not read).
+> - Option: D4 is test hygiene without a stylelint dependency and could be peeled off as its own plan (it shares `tokens.test.ts` with 72 and 207). The old-name and dot-token rules exist twice (vitest in 72, stylelint here): both stay. Shares `PlanView.svelte` with the running PLAN-192 and `OverviewView.svelte` with PLAN-216.
+
 ## Objective
 
 The operator's decision (`README.adoc:52`) says: "The token rules — no raw colour literal and no old token name in a view or a component — are enforced with stylelint in the Maven build." Today no stylelint exists (`package.json:32-56`). The token rules live as regex scans in `tokens.test.ts` (`:792-833`). UA-093 found what those scans miss:
