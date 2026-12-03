@@ -1,6 +1,8 @@
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import OverviewView from './OverviewView.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import { workflowIconUrl } from '../icons/workflowIcons';
 import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
@@ -1284,5 +1286,10 @@ describe('OverviewView component', () => {
 
     await waitFor(() => expect(screen.getByRole('radio', { name: 'by plan' })).toBeChecked());
     await waitFor(() => expect(screen.queryByTestId('ended-item')).toBeNull());
+  });
+
+  it('wraps project header actions at desktop/tablet widths including 768px', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
+    expect(ruleOf(stylesheet, '.project-header__actions')).toMatch(/flex-wrap:\s*wrap\s*;/);
   });
 });

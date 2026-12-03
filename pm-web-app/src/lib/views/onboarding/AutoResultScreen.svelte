@@ -177,7 +177,7 @@
     white-space: nowrap;
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     /* A labelled row on the phone: the act is one row of the pair, never a held-open column. */
     .result-table__act {
       text-align: left;

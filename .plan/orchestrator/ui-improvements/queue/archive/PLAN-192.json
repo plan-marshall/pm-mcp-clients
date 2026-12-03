@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-192",
+  "slug": "web-chat-on-plan-and-epic-pages",
+  "workstream": "WS-07",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-192-web-chat-on-plan-and-epic-pages",
+  "pr": "700",
+  "landing": "landings/PLAN-192.md",
+  "seq": 192
+}

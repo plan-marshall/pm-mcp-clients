@@ -2048,7 +2048,7 @@
     color: var(--color-text-primary);
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .settings-view {
       padding: var(--space-4) var(--space-3);
     }

@@ -202,7 +202,7 @@
     gap: var(--space-3);
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .consent-box {
       padding: var(--space-4);
     }

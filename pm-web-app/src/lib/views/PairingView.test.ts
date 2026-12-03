@@ -154,6 +154,28 @@ describe('PairingView component', () => {
     expect(screen.getByText('It was revoked in the terminal at 14:32.')).toBeInTheDocument();
   });
 
+  it('gives the pairing spinner the catalogue label while pairing is in flight', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+    try {
+      const { container } = render(PairingView);
+
+      await fireEvent.input(screen.getByLabelText(/code/i), { target: { value: 'KXQB-MRTN' } });
+      await fireEvent.click(screen.getByRole('button', { name: /pair this browser/i }));
+
+      const loading = container.querySelector('.pair-card__loading');
+      expect(loading).not.toBeNull();
+      const spinner = loading?.querySelector('.spinner');
+      expect(spinner).toHaveAttribute('aria-label', 'Pairing this browser …');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('hides the duplicate pairing paragraph under prefers-reduced-motion: reduce', () => {
+    const reduceBlock = blockOf(stylesheet, '@media (prefers-reduced-motion: reduce)');
+    expect(ruleOf(reduceBlock, '.pair-card__loading-text')).toMatch(/display:\s*none\s*;/);
+  });
+
   describe('the hero', () => {
     it('draws the welcome figure, full, at 320 px beside the card', () => {
       render(PairingView);
@@ -214,8 +236,8 @@ describe('PairingView component', () => {
       );
       expect(ruleOf(topLevel, '.pairing-page__hero')).not.toMatch(/display:\s*none/);
       // The phone rules of the viewport shape the card only; the hero follows the page.
-      expect(blockOf(stylesheet, '@media (max-width: 768px)')).not.toContain('.pairing-page__hero');
-      expect(blockOf(stylesheet, '@media (max-width: 768px)')).not.toContain('.pair-card__mark');
+      expect(blockOf(stylesheet, '@media (max-width: 767px)')).not.toContain('.pairing-page__hero');
+      expect(blockOf(stylesheet, '@media (max-width: 767px)')).not.toContain('.pair-card__mark');
     });
 
     it('stands inside the query container, which the page itself is not', () => {
