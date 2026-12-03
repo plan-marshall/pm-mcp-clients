@@ -302,6 +302,17 @@
       ?.focus();
   });
 
+  /** Why the archive cannot run, or `undefined` while it can. */
+  let archiveReason = $derived(
+    archiveCheck === null
+      ? $t('control.archive.reason.unread')
+      : archiveCheck.passed
+        ? undefined
+        : archiveCheck.completion_review_first
+          ? $t('control.archive.reason.review_first')
+          : $t('control.archive.reason.open_check'),
+  );
+
   /**
    * Routes an act the bar reports: the dialogs stay here, and the panel applies the rest.
    *
@@ -975,6 +986,9 @@
         placeholder={$t('control.end.reason_required')}
       />
     </label>
+    {#if !endReason.trim()}
+      <p class="control-body__hint">{$t('control.end.reason_required')}</p>
+    {/if}
   </ConfirmDialog>
 
   <Dialog
@@ -1103,7 +1117,7 @@
         variant="primary"
         data-testid="archive-confirm"
         disabled={busy || !archiveCheck?.passed}
-        disabledReason={!archiveCheck?.passed ? $t('control.archive.reason.open_check') : undefined}
+        disabledReason={archiveReason}
         loading={busy}
         on:click={() => {
           void closeDialog();

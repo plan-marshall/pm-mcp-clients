@@ -355,7 +355,7 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(field);
   });
 
-  it('an Escape pressed on a menu entry inside the dialog leaves the dialog open and closes the menu', async () => {
+  it('closes on an Escape outside the open menu, and leaves it to the menu when the menu holds the focus', async () => {
     const onClose = vi.fn();
     render(DialogWithMenuFixture, {
       props: {
@@ -369,15 +369,24 @@ describe('Dialog', () => {
         onClose,
       },
     });
-
     const trigger = screen.getByRole('button', { name: 'Actions' });
+
+    // A menu that merely lies in the dialog does not swallow the Escape: the trigger holds the
+    // focus, so the press is the dialog's and it closes.
     await fireEvent.click(trigger);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    trigger.focus();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+
+    // A menu that holds the focus keeps the press: the menu closes, the dialog stays open.
+    if (screen.queryByRole('menu') === null) {
+      await fireEvent.click(trigger);
+    }
     const item = await screen.findByRole('menuitem', { name: 'First' });
     item.focus();
-
     await fireEvent.keyDown(item, { key: 'Escape' });
-
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
@@ -395,33 +404,6 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('an Escape pressed inside the dialog when focus is outside the open menu still closes the dialog', async () => {
-    const onClose = vi.fn();
-    render(DialogWithMenuFixture, {
-      props: {
-        title: 'Dialog with menu',
-        menuLabel: 'Actions',
-        items: [
-          { id: 'first', label: 'First' },
-          { id: 'second', label: 'Second' },
-        ],
-        open: true,
-        onClose,
-      },
-    });
-
-    const trigger = screen.getByRole('button', { name: 'Actions' });
-    await fireEvent.click(trigger);
-    expect(await screen.findByRole('menu')).toBeInTheDocument();
-
-    // Focus an element outside the menu (the trigger button)
-    trigger.focus();
-
-    await fireEvent.keyDown(window, { key: 'Escape' });
-
-    expect(onClose).toHaveBeenCalledOnce();
-  });
-
   it('takes the focus back into the dialog when the footer act that held it is replaced', async () => {
     render(DialogFooterSwapFixture, {
       props: { title: 'Place the unit', firstLabel: 'Compare', secondLabel: 'Retry' },
@@ -433,24 +415,8 @@ describe('Dialog', () => {
     await fireEvent.click(compare);
     await tick();
 
-    // The act is gone with the stage; the focus must not fall to the page behind the dialog.
+    // The act is gone with the stage; the focus returns to the box, not to the page behind it.
     expect(within(dialog).queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument();
-    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-  });
-
-  it('keeps the focus on its dialog box when a footer act goes away behind a child that holds it', async () => {
-    // A dialog that never had an opener takes the box; a replaced act must still not drop the focus
-    // to the body while the dialog stays open.
-    render(DialogFooterSwapFixture, {
-      props: { title: 'Place the unit', firstLabel: 'Compare', secondLabel: 'Retry' },
-    });
-    const dialog = await screen.findByRole('dialog', { name: 'Place the unit' });
-    const compare = within(dialog).getByRole('button', { name: 'Compare' });
-    compare.focus();
-
-    await fireEvent.click(compare);
-    await tick();
-
     await waitFor(() => expect(document.activeElement).toBe(dialog));
   });
   it('restores the overflow the page had before the dialog, when its owner closes it', async () => {

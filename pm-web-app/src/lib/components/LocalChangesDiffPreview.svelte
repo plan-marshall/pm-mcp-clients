@@ -20,6 +20,7 @@
   let preview: LocalChangesPreview | null = null;
   let confirmed = false;
   let reading = false;
+  let failed = false;
   let busy = false;
   let error = '';
 
@@ -29,7 +30,9 @@
   $: captureReason = busy
     ? undefined
     : !preview
-      ? $t('git_sources.local.reason.reading')
+      ? failed
+        ? $t('git_sources.local.reason.read_failed')
+        : $t('git_sources.local.reason.reading')
       : !preview.eligible
         ? $t('git_sources.local.reason.ineligible')
         : !confirmed
@@ -38,10 +41,12 @@
 
   async function load(): Promise<void> {
     reading = true;
+    failed = false;
     error = '';
     try {
       preview = await apiClient.previewLocalChanges(projectId);
     } catch (e) {
+      failed = true;
       error = actFailureText(e, $t('error.unknown.fix'));
     } finally {
       reading = false;
@@ -109,16 +114,18 @@
     </p>
   {/if}
 
-  <Button
-    variant="secondary"
-    data-testid="local-capture"
-    disabled={reading || busy || !preview || !preview.eligible || !confirmed}
-    disabledReason={captureReason}
-    loading={busy}
-    on:click={capture}
-  >
-    {$t('git_sources.local.capture')}
-  </Button>
+  <div class="local-changes__capture">
+    <Button
+      variant="secondary"
+      data-testid="local-capture"
+      disabled={reading || busy || !preview || !preview.eligible || !confirmed}
+      disabledReason={captureReason}
+      loading={busy}
+      on:click={capture}
+    >
+      {$t('git_sources.local.capture')}
+    </Button>
+  </div>
 </div>
 
 <style>
@@ -167,5 +174,15 @@
     align-items: center;
     gap: var(--space-2);
     min-height: 44px;
+  }
+
+  .local-changes__capture {
+    align-self: flex-start;
+  }
+
+  @media (max-width: 480px) {
+    .local-changes__capture {
+      align-self: stretch;
+    }
   }
 </style>

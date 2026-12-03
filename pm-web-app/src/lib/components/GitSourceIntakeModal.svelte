@@ -63,7 +63,6 @@
   title={$t('git_sources.title', { project: projectId })}
   onClose={close}
   testid="git-source-modal"
-  size="wide"
 >
   {#if done}
     <p class="git-source-modal__done" data-testid="git-source-done">

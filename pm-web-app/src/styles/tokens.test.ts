@@ -856,6 +856,22 @@ describe('tokens.css: static scans over the source tree', () => {
     expect(violations).toEqual([]);
   });
 
+  it('keeps the dead lesson-source modal out of the tree: no import and no mount', () => {
+    const srcDir = path.resolve(__dirname, '..');
+    const thisTest = path.resolve(__dirname, 'tokens.test.ts');
+    const sourceFiles = walkFiles(srcDir, ['.svelte', '.ts']).filter(
+      (file) => path.resolve(file) !== thisTest,
+    );
+    const offenders: string[] = [];
+    for (const file of sourceFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      if (/\bLessonSourceModal\b|\blessonSourceModalStore\b|\bopenLessonSource\b/.test(content)) {
+        offenders.push(path.relative(srcDir, file));
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('ensures every allowlisted z-index file has a valid reason', () => {
     for (const [file, reason] of Object.entries(ALLOWLISTED_Z_INDEX_FILES)) {
       expect(typeof reason).toBe('string');

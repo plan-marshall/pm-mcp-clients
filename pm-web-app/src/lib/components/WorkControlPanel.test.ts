@@ -537,7 +537,9 @@ describe('WorkControlPanel component', () => {
     await fireEvent.click(screen.getByTestId('action-cancel'));
     const dialog = await screen.findByTestId('control-dialog-end');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog).toHaveTextContent('the plan is archived as cancelled');
+    expect(dialog.querySelector('.dialog__consequences')).toHaveTextContent(
+      'the plan is archived as cancelled',
+    );
 
     const reason = screen.getByTestId('end-reason');
     reason.focus();
@@ -980,9 +982,14 @@ describe('WorkControlPanel component', () => {
     });
 
     const cases = [
-      { act: 'next', name: 'Next plan', inBar: true },
-      { act: 'common_files', name: 'Change the common files allowed', inBar: false },
-      { act: 'archive', name: 'Archive relay-hardening?', inBar: false },
+      { act: 'next', name: 'Next plan', inBar: true, openerId: 'action-next' },
+      {
+        act: 'common_files',
+        name: 'Change the common files allowed',
+        inBar: false,
+        openerId: 'action-bar-overflow',
+      },
+      { act: 'archive', name: 'Archive relay-hardening?', inBar: false, openerId: 'action-bar-overflow' },
     ];
     for (const entry of cases) {
       let opener: HTMLElement | null;
@@ -1003,6 +1010,7 @@ describe('WorkControlPanel component', () => {
       await waitFor(() =>
         expect(screen.queryByRole('dialog', { name: entry.name })).not.toBeInTheDocument(),
       );
+      expect(document.activeElement).toBe(screen.getByTestId(entry.openerId));
     }
   });
 

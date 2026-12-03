@@ -19,8 +19,11 @@
   let reference = '';
   let observation: PullRequestObservation | null = null;
   let accepted = false;
-  let busy = false;
+  let observing = false;
+  let adopting = false;
   let error = '';
+
+  $: busy = observing || adopting;
 
   $: flagged = observation !== null && observation.screening !== 'clean';
   $: blocked =
@@ -47,7 +50,7 @@
           : undefined;
 
   async function observe(): Promise<void> {
-    busy = true;
+    observing = true;
     error = '';
     observation = null;
     accepted = false;
@@ -56,12 +59,12 @@
     } catch (e) {
       error = actFailureText(e, $t('error.unknown.fix'));
     } finally {
-      busy = false;
+      observing = false;
     }
   }
 
   async function adopt(): Promise<void> {
-    busy = true;
+    adopting = true;
     error = '';
     try {
       const result = await apiClient.adoptPullRequest({
@@ -73,7 +76,7 @@
     } catch (e) {
       error = actFailureText(e, $t('error.unknown.fix'));
     } finally {
-      busy = false;
+      adopting = false;
     }
   }
 </script>
@@ -92,7 +95,7 @@
       data-testid="pr-observe"
       disabled={busy || reference.trim().length === 0}
       disabledReason={observeReason}
-      loading={busy}
+      loading={observing}
       on:click={observe}
     >
       {$t('git_sources.pr.observe')}
@@ -162,7 +165,7 @@
       data-testid="pr-adopt-submit"
       disabled={busy || !canAdopt}
       disabledReason={adoptReason}
-      loading={busy}
+      loading={adopting}
       on:click={adopt}
     >
       {$t('git_sources.pr.adopt.action')}

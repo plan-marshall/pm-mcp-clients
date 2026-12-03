@@ -1587,7 +1587,7 @@
         {$t('designer.place.compare_failed', { reason: landingError })}
       {:else if placeOutcomeUnknown}
         {$t('designer.place.unknown', { reason: landingError })}
-      {:else if placeFailure}
+      {:else}
         {$t('designer.place.failed', { reason: landingError })}
       {/if}
     </p>

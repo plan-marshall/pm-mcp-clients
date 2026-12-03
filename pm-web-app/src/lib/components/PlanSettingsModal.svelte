@@ -230,11 +230,7 @@
   {/if}
 
   {#if settings}
-    <form
-      id="settings-form"
-      class="settings-modal__form"
-      on:submit|preventDefault={() => void save()}
-    >
+    <form class="settings-modal__form">
       {#each groups() as group (group)}
         <section class="settings-modal__group" data-testid={`settings-group-${group}`}>
           <h3>{$t('control.settings.group', { group })}</h3>
