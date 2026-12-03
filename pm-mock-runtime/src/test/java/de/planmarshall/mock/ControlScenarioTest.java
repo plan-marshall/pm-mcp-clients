@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 
 import org.junit.jupiter.api.DisplayName;
@@ -474,12 +473,13 @@ class ControlScenarioTest {
                             .filter(row -> "relay-cursor-order".equals(row.planId()))
                             .findFirst()
                             .orElseThrow();
-                    var liveStatuses = Set.of("running", "staged", "paused", "pausing", "held");
-                    assertAll("ended plan row is cancelled, no live row remains, and one plan.cancelled fired",
+                    assertAll("ended plan row is cancelled, every non-shipped row is cancelled, and one plan.cancelled fired",
                             () -> assertEquals("cancelled", cursorRow.status()),
-                            () -> assertTrue(statuses.stream().noneMatch(liveStatuses::contains),
-                                    "no row should keep live status: " + statuses),
+                            () -> assertEquals(7, statuses.size()),
                             () -> assertEquals("shipped", statuses.getFirst()),
+                            () -> assertEquals(1, statuses.stream().filter("shipped"::equals).count()),
+                            () -> assertEquals(6, statuses.stream().filter("cancelled"::equals).count(),
+                                    "every non-shipped row should be cancelled: " + statuses),
                             () -> assertEquals(1, cancelledEvents.size(), "exactly one plan.cancelled expected"),
                             () -> assertEquals(planReason,
                                     JsonTree.string(JsonTree.asObject(
