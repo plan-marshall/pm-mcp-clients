@@ -38,9 +38,5 @@
   },
   "src/lib/views/SettingsView.svelte": {
     "input": 2
-  },
-  "src/lib/views/StartView.svelte": {
-    "input": 5,
-    "textarea": 1
   }
 }

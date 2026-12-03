@@ -33,8 +33,13 @@
   import Button from '../components/Button.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import RowMenu from '../components/RowMenu.svelte';
+  import TextArea from '../components/TextArea.svelte';
+  import TextField from '../components/TextField.svelte';
+  import RadioGroup, { type RadioOption } from '../components/RadioGroup.svelte';
+  import CheckField from '../components/CheckField.svelte';
   import WizardPage from '../templates/WizardPage.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
+  import { createFormKeyboard, handleTextAreaKeyDown } from '../forms';
   import {
     remoteInfo,
     readForgeReference,
@@ -93,6 +98,8 @@
   let pickerOpen = false;
   let documentModeOpen = false;
   let alwaysDocumentsMode = false;
+  /** The copy-or-move choice the form posts only when the operator adds the documents. */
+  let documentsMode: 'copy' | 'move' = 'copy';
 
   let issueOpen = false;
   let issueReference = '';
@@ -176,6 +183,25 @@
     decompositionCommitted,
     justCreated,
   );
+
+  /** The forge and repository the typed issue reference names, for the field's hint. */
+  $: issueParsed = referenceOf(issueReference);
+  $: issueHint = issueParsed ? `${issueParsed.forge} · ${issueParsed.repository}` : undefined;
+
+  /** The two choices of the copy-or-move form; _Copy_ is the preselected one. */
+  $: documentModeOptions = [
+    {
+      value: 'copy',
+      label: $t('start.documents.mode.copy'),
+      description: $t('start.documents.mode.preselected'),
+    },
+    { value: 'move', label: $t('start.documents.mode.move') },
+  ] satisfies RadioOption[];
+
+  const descriptionKeyboard = createFormKeyboard(() => void addDescription());
+  const issueKeyboard = createFormKeyboard(() => void submitIssue());
+  const prKeyboard = createFormKeyboard(() => void submitPullRequest());
+  const documentsKeyboard = createFormKeyboard(() => void chooseDocumentsMode(documentsMode));
 
   /**
    * @returns the step the wizard stands on, derived from what the entry resource holds
@@ -552,6 +578,7 @@
         (source) => source.kind === 'documents' && source.state === 'checking',
       )
     ) {
+      documentsMode = 'copy';
       documentModeOpen = true;
     }
   }
@@ -1220,114 +1247,133 @@
         />
 
         {#if addDescriptionOpen || (entry?.sources.length ?? 0) === 0}
-          <section class="start-view__panel" data-testid="description-editor">
-            <label class="start-view__field">
-              <span>{$t('start.field.prompt')}</span>
-              <textarea
-                data-testid="description-input"
-                bind:value={descriptionText}
-                disabled={busy}
-                rows="4"
-              ></textarea>
-            </label>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <form
+            class="start-view__panel"
+            data-testid="description-editor"
+            on:submit|preventDefault={() => void addDescription()}
+            on:keydown={descriptionKeyboard.keydown}
+            on:keyup={descriptionKeyboard.keyup}
+            on:compositionend={descriptionKeyboard.compositionend}
+          >
+            <TextArea
+              label={$t('start.field.prompt')}
+              bind:value={descriptionText}
+              disabled={busy}
+              rows={4}
+              testid="description-input"
+              onkeydown={(event) => handleTextAreaKeyDown(event, () => void addDescription())}
+            />
             <div class="start-view__actions">
               <Button
+                type="submit"
                 variant="secondary"
                 data-testid="description-add"
                 aria-label={`${$t('start.source.add_act')} ${$t('start.source.description')}`}
                 disabled={busy || !descriptionText.trim()}
-                on:click={addDescription}
               >
                 {$t('start.source.add_act')}
               </Button>
             </div>
-          </section>
+          </form>
         {/if}
 
         {#if issueOpen}
-          <section class="start-view__panel" data-testid="issue-panel">
-            <label class="start-view__field">
-              <span>{$t('start.issue.field')}</span>
-              <input type="text" data-testid="issue-input" bind:value={issueReference} />
-            </label>
-            {#if issueReference.trim()}
-              {@const parsed = referenceOf(issueReference)}
-              {#if parsed}
-                <p class="start-view__hint" data-testid="issue-forge">
-                  {parsed.forge} · {parsed.repository}
-                </p>
-              {/if}
-            {/if}
-            {#if issueError}
-              <p class="start-view__error" data-testid="issue-error">{issueError}</p>
-            {/if}
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <form
+            class="start-view__panel"
+            data-testid="issue-panel"
+            on:submit|preventDefault={() => void submitIssue()}
+            on:keydown={issueKeyboard.keydown}
+            on:keyup={issueKeyboard.keyup}
+            on:compositionend={issueKeyboard.compositionend}
+          >
+            <TextField
+              label={$t('start.issue.field')}
+              bind:value={issueReference}
+              hint={issueHint}
+              error={issueError}
+              testid="issue-input"
+            />
             <div class="start-view__actions">
               <Button
+                type="submit"
                 variant="secondary"
                 data-testid="issue-submit"
                 aria-label={`${$t('start.source.add_act')} ${$t('start.source.issue')}`}
                 disabled={busy}
-                on:click={submitIssue}
               >
                 {$t('start.source.add_act')}
               </Button>
             </div>
-          </section>
+          </form>
         {/if}
 
         {#if prOpen}
-          <section class="start-view__panel" data-testid="pr-panel">
-            <label class="start-view__field">
-              <span>{$t('start.pr.field')}</span>
-              <input type="text" data-testid="pr-input" bind:value={prReference} />
-            </label>
-            {#if prError}
-              <p class="start-view__error" data-testid="pr-error">{prError}</p>
-            {/if}
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <form
+            class="start-view__panel"
+            data-testid="pr-panel"
+            on:submit|preventDefault={() => void submitPullRequest()}
+            on:keydown={prKeyboard.keydown}
+            on:keyup={prKeyboard.keyup}
+            on:compositionend={prKeyboard.compositionend}
+          >
+            <TextField
+              label={$t('start.pr.field')}
+              bind:value={prReference}
+              error={prError}
+              testid="pr-input"
+            />
             <div class="start-view__actions">
               <Button
+                type="submit"
                 variant="secondary"
                 data-testid="pr-submit"
                 aria-label={`${$t('start.source.add_act')} ${$t('start.source.pull_request')}`}
                 disabled={busy}
-                on:click={submitPullRequest}
               >
                 {$t('start.source.add_act')}
               </Button>
             </div>
-          </section>
+          </form>
         {/if}
 
         {#if documentModeOpen}
-          <section class="start-view__panel" data-testid="documents-mode">
-            <h3>{$t('start.documents.mode.title')}</h3>
-            <label class="start-view__radio">
-              <input
-                type="radio"
-                name="documents-mode"
-                checked
-                on:click={() => chooseDocumentsMode('copy')}
-              />
-              <span>{$t('start.documents.mode.copy')}</span>
-              <em>{$t('start.documents.mode.preselected')}</em>
-            </label>
-            <label class="start-view__radio">
-              <input
-                type="radio"
-                name="documents-mode"
-                on:click={() => chooseDocumentsMode('move')}
-              />
-              <span>{$t('start.documents.mode.move')}</span>
-            </label>
-            <label class="start-view__checkbox">
-              <input
-                type="checkbox"
-                data-testid="documents-always"
-                bind:checked={alwaysDocumentsMode}
-              />
-              <span>{$t('start.documents.mode.always')}</span>
-            </label>
-          </section>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <form
+            class="start-view__panel"
+            data-testid="documents-mode"
+            on:submit|preventDefault={() => void chooseDocumentsMode(documentsMode)}
+            on:keydown={documentsKeyboard.keydown}
+            on:keyup={documentsKeyboard.keyup}
+            on:compositionend={documentsKeyboard.compositionend}
+          >
+            <RadioGroup
+              legend={$t('start.documents.mode.title')}
+              name="documents-mode"
+              value={documentsMode}
+              options={documentModeOptions}
+              disabled={busy}
+              onchange={(value) => (documentsMode = value === 'move' ? 'move' : 'copy')}
+            />
+            <CheckField
+              bind:checked={alwaysDocumentsMode}
+              label={$t('start.documents.mode.always')}
+              disabled={busy}
+              testid="documents-always"
+            />
+            <div class="start-view__actions">
+              <Button
+                type="submit"
+                variant="secondary"
+                data-testid="documents-add"
+                disabled={busy}
+              >
+                {$t('start.documents.add')}
+              </Button>
+            </div>
+          </form>
         {/if}
 
         {#if localOpen}
@@ -1628,21 +1674,6 @@
     background-color: var(--color-bg-surface);
   }
 
-  .start-view__field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .start-view__field textarea,
-  .start-view__field input,
-  .start-view__panel textarea,
-  .start-view__panel input[type='text'] {
-    min-height: 44px;
-    padding: var(--space-1);
-    font: inherit;
-  }
-
   .start-view__actions {
     display: flex;
     flex-wrap: wrap;
@@ -1693,14 +1724,6 @@
   .start-view__recipe-origin {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  .start-view__radio,
-  .start-view__checkbox {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2, 0.5rem);
-    min-height: 44px;
   }
 
   .start-view__gate {
