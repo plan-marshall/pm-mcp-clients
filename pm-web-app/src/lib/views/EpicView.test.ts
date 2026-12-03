@@ -4,6 +4,7 @@ import EpicView from './EpicView.svelte';
 import { apiClient, type EpicProcess, type EpicResource, type ReviewResource } from '../api/client';
 import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
+import { resetChatStores } from '../chat/registry';
 import { makeRuntimeState } from '../test/runtimeState';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
@@ -187,6 +188,7 @@ describe('EpicView component', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    resetChatStores();
     window.history.replaceState(null, '', '/epics/relay-hardening');
     runtimeStore.set(
       makeRuntimeState({
@@ -1253,5 +1255,33 @@ describe('EpicView component', () => {
       'href',
       '/overview?project=pm-mcp-clients',
     );
+  });
+
+  it('opens the epic chat in the side column from chat=open and hides it by replacing the address', async () => {
+    const chat = {
+      id: 'C-0002',
+      subject: { kind: 'epic', id: 'relay-hardening' },
+      role: { name: 'decompose', model: 'sonnet' },
+      scope: 'epic',
+      state: 'chat.open',
+      context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+      proposal: null,
+      turns: [],
+      before: null,
+    };
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation(() => Promise.resolve(chat) as never);
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+    await screen.findByTestId('side-column');
+
+    expect(screen.getByTestId('chat')).toBeInTheDocument();
+    await fireEvent.click(
+      screen.getByTestId('side-column').querySelector('button') as HTMLElement,
+    );
+
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+    expect(get(runtimeStore).chatOpen).toBe(false);
   });
 });

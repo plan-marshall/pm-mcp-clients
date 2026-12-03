@@ -1,6 +1,10 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
+  import { chatStoreFor } from '../chat/registry';
+  import { subjectKeyFor } from '../chat/routes';
+  import type { ChatStore } from '../chat/store';
+  import Chat from '../components/Chat.svelte';
   import { t, currentLocale } from '../i18n';
   import Button from '../components/Button.svelte';
   import IconButton from '../components/IconButton.svelte';
@@ -46,6 +50,7 @@
     selectObjectTab,
     selectPlanChangeFile,
     selectPlanNode,
+    setChatOpen,
   } from '../stores/runtime';
   import { refreshesPlanProcess } from '../stores/refreshEvents';
   import { refreshesIntentView } from '../components/intentEvents';
@@ -115,6 +120,77 @@
   const planProjectId = $derived(plan?.project?.project_id ?? $runtimeStore.selectedProjectId ?? '');
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
+
+  // The page owns its subject's chat: the side column docks it, and hiding it keeps its store — and
+  // its stream — running, so the act can count the replies that arrived meanwhile
+  // (`chat.adoc#placement`, `navigation.adoc#side-columns`).
+  const chatTarget = $derived({ kind: 'plan' as const, id: planId });
+  const chatOpen = $derived($runtimeStore.chatOpen && !taskLevelTaskId);
+  let chatStore = $state<ChatStore | null>(null);
+  let chatStoreKey = $state('');
+  let chatHiddenReplies = $state(0);
+  let chatConnected: ChatStore | null = null;
+
+  $effect(() => {
+    if (!chatOpen) {
+      return;
+    }
+    const key = subjectKeyFor(chatTarget);
+    if (key === chatStoreKey) {
+      return;
+    }
+    chatStoreKey = key;
+    chatStore = chatStoreFor(chatTarget);
+  });
+
+  $effect(() => {
+    const store = chatStore;
+    if (store === null) {
+      chatHiddenReplies = 0;
+      return;
+    }
+    return store.subscribe((value) => {
+      chatHiddenReplies = value.hiddenReplies;
+    });
+  });
+
+  $effect(() => {
+    const store = chatStore;
+    if (store === null || !chatOpen || store === chatConnected) {
+      return;
+    }
+    chatConnected = store;
+    void store.connect({ turnId: $runtimeStore.chatTurn });
+  });
+
+  // A change of subject leaves no stream behind: the page closes the chat it held before.
+  $effect(() => {
+    const key = subjectKeyFor(chatTarget);
+    if (chatStoreKey !== '' && key !== chatStoreKey) {
+      chatStore?.disconnect();
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+    }
+  });
+
+  $effect(() => {
+    chatStore?.setVisible(chatOpen);
+  });
+
+  onDestroy(() => {
+    chatStore?.disconnect();
+  });
+
+  /** Opens the plan's chat in the page's side column. */
+  function openPlanChat(): void {
+    setChatOpen(true);
+  }
+
+  /** Hides the plan's chat, replacing the address without `chat`. */
+  function hidePlanChat(): void {
+    setChatOpen(false);
+  }
 
   /**
    * The parent Up leads to, from what this view already holds: the epic of the plan, or the
@@ -1988,6 +2064,19 @@
   </div>
 {/snippet}
 
+{#snippet planChatSide()}
+  {#if chatStore}
+    <Chat
+      subject={{ kind: 'plan', id: planId, title: plan?.title ?? planId }}
+      scope="plan"
+      store={chatStore}
+      turnId={$runtimeStore.chatTurn}
+      hideAct={false}
+      onhide={hidePlanChat}
+    />
+  {/if}
+{/snippet}
+
 <div
   class="plan-view-layout"
   class:plan-view-layout--with-object={inPlaceDecisionId !== null || inPlaceReportId !== null}
@@ -2051,7 +2140,7 @@
         </div>
       {/if}
     {:else}
-    <ObjectPage>
+    <ObjectPage side={planChatSide} sideOpen={chatOpen} onHideSide={hidePlanChat}>
       <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
       <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
       <span slot="id" data-testid="plan-id-chip"><Chip value={plan.plan_id} /></span>
@@ -2085,6 +2174,8 @@
           projectId={plan.project.project_id}
           ended={Boolean(ended)}
           pullRequestNumber={plan.pull_request_number ?? null}
+          onChat={openPlanChat}
+          chatCount={chatHiddenReplies}
           onChanged={() => void loadPlanProcess(false)}
         />
       </div>
