@@ -101,7 +101,7 @@ const NOTICES: Array<[key: string, en: string, de: string]> = [
   [
     'decision.outcome.answered_elsewhere_no_device',
     'answered in {channel}: {answer}',
-    'beantwortet in {channel}: {answer}',
+    'beantwortet über {channel}: {answer}',
   ],
 ];
 
