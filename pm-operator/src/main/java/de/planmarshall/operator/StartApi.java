@@ -397,7 +397,7 @@ final class StartApi {
          * @return the text a screen shows for this refusal
          */
         String message(@Nullable String locale) {
-            if (code != null) {
+            if (refusal.code() != null) {
                 return linkId + ": " + refusal.message(locale);
             }
             return linkId + ": " + (bodyMessage != null ? bodyMessage : refusal.message(locale));
