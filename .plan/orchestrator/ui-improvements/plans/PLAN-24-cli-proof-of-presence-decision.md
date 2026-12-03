@@ -12,6 +12,8 @@ workstream: WS-05
 > - Still all open: D1 the ADR (clients `doc/adr/` holds 001 and 002, so this is 003), D2 the requirement edit (cross-repository), D3 `doc/plans/proof-of-presence.adoc` (absent). The spec's three options differ from L-1's own list in the documentation (operator passphrase with PBKDF2, OS presence, device roles / step-up): the ADR needs one reconciled option set.
 > - PLAN-63's check CLI-CC-V-08 ("the decision exists") stays `not verified` while this is parked. No overlap with a running plan.
 
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): the hold stands (decided 2026-11-18); nothing changes.
+
 ## Objective
 
 Write the decision record for replacing the operator gate with a proof of presence a model cannot produce (three options, cheapest first), let the operator decide, change `PM-SEC-3` and `L-1`, and plan the runtime and client work as a work package (CLI-CC-S-06; CLI-CC-P-05 "later").

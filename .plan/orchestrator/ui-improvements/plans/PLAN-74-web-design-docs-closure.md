@@ -12,6 +12,8 @@ workstream: WS-03
 > - Drop PLAN-72 and PLAN-73 as hard gates (it still needs the packages it marks done). The routed item "mock states for the three not-verified UC-V-05 clauses" is not in the spec: add it or drop it (the operator's word). Validators (`docs review`, `validate`, `verify-links`) in place of `doc-review`. Docs only: overlap with PLAN-192's `navigation.adoc` / `components.adoc` never blocks.
 > - Open for the operator: close the docs after the UI-audit wave, or now with `FINAL` only where nothing is outstanding. Not merged into PLAN-75 (a closure plan would verify itself).
 
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): it runs after the UI-audit wave (the running four and the web emits of the ready list), not now.
+
 ## Objective
 
 Close the design documents of the web review: rewrite "Visual Language", update view density and interaction affordances, add `components.adoc`, add the next-action rule to the principles, and mark every proposal done or dropped with a reason (UX-S-13, VD-S-09).

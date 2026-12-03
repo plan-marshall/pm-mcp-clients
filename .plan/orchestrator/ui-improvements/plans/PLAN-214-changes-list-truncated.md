@@ -12,6 +12,8 @@ workstream: WS-01
 > - Re-ground the anchors: `MockRuntimeEngine` `:9021/:9080/:9175`, `client.ts` `PlanChangesAnswer :544`, `ChangesLevel` `TRUNCATED_ROW_ID :51`, rows `:501,:518`; `ScenarioLoader.validateOnePlansChanges :714-745`. Delete the PLAN-179, 203 and 205 overlap lines (all merged).
 > - State in D1 that the wire name `files_omitted` is the CLIENT'S choice: the engine (`timeouts/02-runtime-leases-operator-web.adoc:385,389`) says "either answer carries `truncated` with the count left out" and names no member; no engine implementation exists. `briefs/engine-contract-questions.md:62` still lists it. Open for the operator: is the client-chosen name acceptable until the engine names one? Does the terminal half (`ChangesLevel`) get its own plan (it is reported open today)?
 
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): the client-chosen name `files_omitted` is accepted (pre-1.0, no shim); a different engine name is a rename then.
+
 ## Objective
 
 **The engine states the bound** (re-read first, as the decision asks):
