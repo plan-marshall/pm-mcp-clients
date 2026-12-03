@@ -6451,6 +6451,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var cancelledReason = reason != null ? reason : "Cancelled by operator";
         for (var planId : epicPlanIds(epicId)) {
             if (planEnded(epicId, planId)) {
+                if (!rowEnded(epicId, planId)) {
+                    setRowStatus(epicId, planId, STATUS_CANCELLED);
+                }
                 continue;
             }
             controlPlanStates.put(planId, STATE_ENDED);
