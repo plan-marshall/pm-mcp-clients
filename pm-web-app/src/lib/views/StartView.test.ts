@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import StartView from './StartView.svelte';
-import { apiClient, type EpicDecomposition } from '../api/client';
+import { apiClient, type ConfinedFileList, type EpicDecomposition } from '../api/client';
 import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
 import { ENTRY_REFRESH_EVENTS } from '../stores/refreshEvents';
@@ -38,6 +38,16 @@ function arrangeOpen(repr = sources()): void {
     all_projects: [],
     being_added: [],
   });
+}
+
+/**
+ * Opens the one "Add a source" menu and picks a kind.
+ *
+ * @param kind the source kind the operator adds
+ */
+async function pickSource(kind: string): Promise<void> {
+  await fireEvent.click(screen.getByTestId('source-add-menu'));
+  await fireEvent.click(screen.getByTestId(`action-${kind}`));
 }
 
 describe('StartView', () => {
@@ -131,6 +141,146 @@ describe('StartView', () => {
     await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
 
     await vi.waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+  });
+
+  describe("the sources step's fields (D1)", () => {
+    /** @param repository the `owner/repo` the project's explorer read answers */
+    function explorerWith(repository: string) {
+      return {
+        favourites: [],
+        recent: [],
+        all_projects: [
+          {
+            project_id: PROJECT,
+            display_name: PROJECT,
+            remote_url: `https://github.com/${repository}.git`,
+            readiness: 'ready',
+            needs_operator_count: 0,
+            active_plans_count: 0,
+            active_epics_count: 0,
+            is_favourite: false,
+            is_released: false,
+          },
+        ],
+        being_added: [],
+      };
+    }
+
+    /** @returns a confined listing with one file to pick */
+    function listing(): ConfinedFileList {
+      return {
+        project_id: PROJECT,
+        root: 'checkout',
+        path: '',
+        entries: [{ name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true }],
+        truncated: false,
+      };
+    }
+
+    /**
+     * Opens the copy-or-move form by adding one document through the picker.
+     *
+     * @returns the act spy whose calls the assertions read
+     */
+    async function openDocumentsMode() {
+      arrangeOpen();
+      vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue(listing());
+      const act = vi
+        .spyOn(apiClient, 'actEntry')
+        .mockResolvedValueOnce(
+          sources({
+            sources: [
+              source({
+                source_id: 'src-docs-1',
+                kind: 'documents',
+                reference: 'pom.xml',
+                state: 'checking',
+              }),
+            ],
+          }),
+        )
+        .mockResolvedValue(sources());
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource('documents');
+      await screen.findByTestId('confined-file-picker');
+      await fireEvent.click(screen.getByRole('checkbox', { name: 'pom.xml' }));
+      await fireEvent.click(screen.getByTestId('picker-add'));
+      await screen.findByTestId('documents-mode');
+      return act;
+    }
+
+    it('adds the description by Ctrl+Enter, and not by Enter', async () => {
+      arrangeOpen();
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      const description = screen.getByTestId('description-input');
+      await fireEvent.input(description, { target: { value: 'Add a Codeberg provider' } });
+
+      await fireEvent.keyDown(description, { key: 'Enter' });
+      expect(act).not.toHaveBeenCalled();
+
+      await fireEvent.keyDown(description, { key: 'Enter', ctrlKey: true });
+
+      await vi.waitFor(() =>
+        expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'add_description', {
+          text: 'Add a Codeberg provider',
+        }),
+      );
+    });
+
+    it('adds the issue by Enter in the issue field', async () => {
+      arrangeOpen();
+      vi.spyOn(apiClient, 'getProjectExplorer').mockResolvedValue(
+        explorerWith('plan-marshall/pm-mcp-clients'),
+      );
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource('issue');
+      const issue = screen.getByTestId('issue-input');
+      await fireEvent.input(issue, {
+        target: { value: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212' },
+      });
+
+      await fireEvent.keyDown(issue, { key: 'Enter' });
+
+      await vi.waitFor(() =>
+        expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'add_issue', {
+          reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212',
+        }),
+      );
+    });
+
+    it('posts no documents mode until Add documents or Enter, then posts the chosen mode', async () => {
+      const act = await openDocumentsMode();
+      const form = screen.getByTestId('documents-mode');
+      expect(act).toHaveBeenCalledTimes(1);
+
+      await fireEvent.click(within(form).getAllByRole('radio')[1]);
+      expect(act).toHaveBeenCalledTimes(1);
+
+      await fireEvent.keyDown(form, { key: 'Enter' });
+
+      await vi.waitFor(() =>
+        expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'documents_mode:move', {}),
+      );
+    });
+
+    it('posts move_always from Add documents when Always is checked', async () => {
+      const act = await openDocumentsMode();
+      const form = screen.getByTestId('documents-mode');
+
+      await fireEvent.click(within(form).getAllByRole('radio')[1]);
+      await fireEvent.click(screen.getByTestId('documents-always'));
+      await fireEvent.click(screen.getByTestId('documents-add'));
+
+      expect(act).toHaveBeenLastCalledWith('ent-3f9a2c41', 'documents_mode:move_always', {});
+    });
   });
 
   describe('the live entry', () => {
