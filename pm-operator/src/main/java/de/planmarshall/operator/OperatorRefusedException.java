@@ -282,7 +282,8 @@ public class OperatorRefusedException extends IOException {
         // Every text the body carries is capped like a plain body, a parsed message and each
         // argument alike.
         var cappedMessage = message != null ? cap(message) : null;
-        var cappedReason = extracted.reason() != null ? cap(extracted.reason()) : null;
+        var rawReason = extracted.reason();
+        var cappedReason = rawReason != null ? cap(rawReason) : null;
         return new ParsedRefusal(knownCode(parsedCode), parsedCode, cappedMessage, cappedReason,
                             extracted.arguments(), Kind.RUNTIME);
     }
