@@ -63,14 +63,15 @@ The actions of the plan's state (`plan.actions`):
 ----
   Pause fix-relay?
   ─────────────────────────────────────────────────────────────────────────────
-    ( ) Now                        2 tasks are withdrawn and 1 job is stopped;
-                                   they run again when the plan starts
-    (●) After the current task     what runs finishes: implement · 4 min,
-                                   build · 2 min; nothing new starts
-    ( ) After the current phase    execute runs to its end: 3 of 7 tasks left
+    ( ) Now                        what runs is withdrawn; it runs again
+                                   when the plan starts
+    (●) After the current task     the task finishes; nothing new starts
+    ( ) After the current phase    the phase runs to its end
   Its epic       relay-hardening is told
                                                        [Keep it running]  [Pause]
 ----
+
+Each point carries one fixed line of what it means, the same for every plan: the dialogue shows no figures of the plan (how many tasks and jobs a point withdraws, how long a running task still takes), because the actions resource carries no per-point data and the three points are the closed set of `PausePoint`. What still runs is shown once the plan is pausing.
 
 While it is pausing (`plan.pausing`), its row says where it will hold and what still runs (`pausing after the task · build · 2 min`); once it holds, it is `paused` (`plan.paused`).
 
