@@ -1024,6 +1024,31 @@ describe('EpicView component', () => {
     expect(await screen.findByTestId('epic-title')).toHaveTextContent('relay-v2');
   });
 
+  it('stores the epic’s title beside its resource, and clears it on a switch and on destroy', async () => {
+    vi.spyOn(apiClient, 'getEpicProcess').mockImplementation((id: string) =>
+      id === 'relay-v2'
+        ? new Promise<EpicProcess>(() => {})
+        : Promise.resolve({ ...mockEpic, title: 'Relay Hardening' }),
+    );
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+
+    const { unmount } = render(EpicView);
+    await screen.findByTestId('epic-title');
+
+    expect(get(runtimeStore).currentEpicTitle).toEqual({
+      epicId: 'relay-hardening',
+      title: 'Relay Hardening',
+    });
+
+    // A switch clears the title at once, before the new epic's own read answers.
+    runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-v2' }));
+    await waitFor(() => expect(get(runtimeStore).currentEpicTitle).toBeNull());
+
+    // Destroying the view clears it too.
+    unmount();
+    expect(get(runtimeStore).currentEpicTitle).toBeNull();
+  });
+
   it('lets the older of two overlapping reads finish last without replacing the newer one', async () => {
     let release: () => void = () => {};
     const resource = vi
