@@ -126,7 +126,7 @@ test.describe("the plan's chat in the side column", () => {
     await expect(page.locator(CHAT)).toContainText('This send will fail once.');
     await expect(page.locator(CHAT)).toContainText('Not sent');
 
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.locator(CHAT)).toContainText('This send will fail once.');
     await expect(page.locator(CHAT).getByText('This send will fail once.')).toHaveCount(1);
   });
