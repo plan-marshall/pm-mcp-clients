@@ -251,7 +251,7 @@
     routeProjectSeeded = true;
     savedAuthor = readAuthor();
     if (typeof window !== 'undefined' && window.matchMedia) {
-      mediaQuery = window.matchMedia('(max-width: 639px)');
+      mediaQuery = window.matchMedia('(max-width: 767px)');
       isPhone = mediaQuery.matches;
       mediaQuery.addEventListener('change', onMediaChange);
     }
@@ -1655,10 +1655,18 @@
 </Dialog>
 
 <style>
+  /*
+   * The designer is the query container of its workspace (DQ-13): the panes switch on the width the
+   * workspace really has, never on the viewport the rail also takes from. A container cannot query
+   * itself, so the workspace below reads this host.
+   */
   .designer {
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    flex: 1 1 auto;
+    min-height: 0;
+    container-name: designer;
+    container-type: inline-size;
     background-color: var(--color-bg-app);
   }
 
@@ -1762,16 +1770,26 @@
     min-width: 240px;
   }
 
+  /*
+   * One column until the container fits more: the units, then the text pane (at least 20rem high),
+   * then the structure, and the workspace scrolls.
+   */
   .designer__workspace {
     flex: 1;
     display: grid;
-    grid-template-columns: 320px 1fr 360px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'units'
+      'text'
+      'structure';
+    grid-template-rows: auto minmax(20rem, 1fr) auto;
     gap: 1px;
     background-color: var(--color-border);
-    overflow: hidden;
+    overflow-y: auto;
   }
 
   .designer__units {
+    grid-area: units;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -1831,6 +1849,7 @@
   }
 
   .designer__text-pane {
+    grid-area: text;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -1907,6 +1926,7 @@
   }
 
   .designer__structure {
+    grid-area: structure;
     padding: var(--space-3);
     background-color: var(--color-bg-surface);
     overflow-y: auto;
@@ -2163,24 +2183,34 @@
     gap: var(--space-2);
   }
 
-  @media (max-width: 900px) {
+  /* The container holds the blocks pane and a text pane of 20rem: the structure goes below it. */
+  @container designer (min-width: 641px) {
     .designer__workspace {
-      grid-template-columns: 1fr;
-      overflow-y: auto;
+      grid-template-columns: 20rem minmax(0, 1fr);
+      grid-template-areas:
+        'units text'
+        'units structure';
+      grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+      overflow: hidden;
     }
   }
 
-  @media (max-width: 639px) {
+  /* ... and the structure pane beside them: 20rem + 20rem + 22.5rem + the two 1px gaps. */
+  @container designer (min-width: 1002px) {
+    .designer__workspace {
+      grid-template-columns: 20rem minmax(0, 1fr) 22.5rem;
+      grid-template-areas: 'units text structure';
+      grid-template-rows: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 767px) {
     .designer__head-right {
       flex-wrap: wrap;
     }
 
     .designer__intake {
       padding: var(--space-2) var(--space-3);
-    }
-
-    .designer__workspace {
-      grid-template-columns: 1fr;
     }
 
     .diff-row {
