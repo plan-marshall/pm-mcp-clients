@@ -47,8 +47,6 @@ const RETIRED_ACT_KEYS = [
  */
 const RETIRED_KIND_AND_FILTER_KEYS = [
   'overview.kind.project',
-  'overview.kind.epic',
-  'overview.kind.plan',
   'overview.find.kind.project',
   'overview.find.kind.epic',
   'overview.find.kind.plan',

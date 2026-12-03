@@ -173,11 +173,13 @@ public final class PlanCommand implements Callable<Integer> {
     }
 
     /**
-     * Renders the refusal of a read of one plan or epic on stderr. The body decides what the refusal
+     * Renders the refusal of a read on stderr. The body decides what the refusal
      * says: a code the runtime names keeps its own texts, and a 404 that names none is a route this
      * runtime does not know, never a fixed "not found". Its callers are the 404 of {@code plan <id>}
-     * and of {@code plan <id> --activity} in this class and the 404 of {@code epic <id>} in
-     * {@link EpicCommand}; {@code epic decompose} reads its 404 in {@code DecompositionSupport}, not here.
+     * and of {@code plan <id> --activity} in this class, {@code epic <id>} in
+     * {@link EpicCommand}, and the body-worded 404 paths in {@link AnswerCommand},
+     * {@link ProjectCommand}, and {@link ReportsCommand}; {@code epic decompose} reads its 404 in
+     * {@code DecompositionSupport}, not here.
      *
      * @param err      the verb's error output
      * @param locale   the operator's locale
