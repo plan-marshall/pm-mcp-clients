@@ -49,6 +49,11 @@
       lastLoadedEpicId = current;
       epic = null;
       resource = null;
+      // A failed read of the epic left behind is a claim about an epic that is no longer on
+      // screen: the skeleton of the new epic needs both codes clear, or the old error stands
+      // with a busy retry beside it (PLAN-179 L3-1).
+      errorCode = null;
+      resourceErrorCode = null;
       runtimeStore.update((s) => ({ ...s, currentEpicResource: null }));
       review = null;
       reviewOpen = false;
@@ -429,8 +434,13 @@
         return $t('epic.views.wait.unreadable', { plan: row.plan_id });
       case 'held':
         return $t('epic.views.wait.held', { plan: row.plan_id });
-      default:
+      case 'none':
         return '';
+      default:
+        // An unknown reason is echoed, never dropped: a wait the client cannot name still waits.
+        return row.wait_reason
+          ? $t('epic.views.wait.other', { plan: row.plan_id, reason: row.wait_reason })
+          : '';
     }
   }
 
