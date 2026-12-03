@@ -197,15 +197,10 @@ test.describe("the plan's chat in the side column", () => {
     );
     expect(wide).toBe(480);
 
-    // At 1440 the plan page's own container still holds the object and the chat, at the narrow width.
+    // At 1440 the rail and the work list column leave the page too narrow for the object and the chat.
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator(SIDE)).not.toHaveClass(/side-column--taken/);
-    const narrower = Number.parseFloat(
-      await page.locator(SIDE).evaluate((el) => el.style.getPropertyValue('--side-width')),
-    );
-    expect([400, 480]).toContain(narrower);
+    await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
 
-    // The rail and the work list column take their room: at 1024 the container is too narrow.
     await page.setViewportSize({ width: 1024, height: 800 });
     await expect(page.locator(SIDE)).toHaveClass(/side-column--taken/);
 
