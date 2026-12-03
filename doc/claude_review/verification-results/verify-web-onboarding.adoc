@@ -28,8 +28,8 @@ screens the epic shipped.
 |Item |Value
 
 |Commit
-|`da3cafdfcbf6ac044a4231eddf80201f4f604d8a`, `main` of `pm-mcp-clients` (the branch of this plan adds only this file
-and the matrix edit)
+|`da3cafdfcbf6ac044a4231eddf80201f4f604d8a`, `main` of `pm-mcp-clients` (the branch of this plan adds this file and
+the matrix edit, and, by the operator's direction, the seven catalogue keys of `2f7759a0`)
 
 |Date
 |2026-11-26
@@ -102,9 +102,11 @@ ids and found none. The 17 states that advance by themselves were scanned as the
 clause: three texts that match `/[a-z]+\.[a-z-]+/` sit outside a code block —
 `docs.anthropic.com/en/docs/claude-code/setup` and `opencode.ai/docs/` on `harness.none`, in
 `<span class="harness-install__hint mono">` (not a `<code>` element; `.plan/temp/screens/harness-none-hints-en-dark-1440.png`);
-and the placeholder `e.g. anthropic/claude-sonnet-4-6` of the model-id field on `catalogue.select`
+and the placeholder `e.g. anthropic/claude-sonnet-4-6` of the model-id field on `catalogue.select`, where the regex
+matches the `e.g`, not the model id, which has no dot
 (`pm-api/src/main/resources/messages/onboarding.en.properties:79`;
-`.plan/temp/screens/matrix-catalogue.select-en-dark-1440.png`).
+`.plan/temp/screens/matrix-catalogue.select-en-dark-1440.png`). No regex sweep was run over the pages (the scan
+searched the 92 literal ids), so these three are the hits found, not a proven complete list.
 |The three texts are install hints and an example model id, not state ids, but the check excludes only *code blocks*.
 The defect is the element or the wording, not the content. The text-node scan cannot see a `placeholder` attribute;
 the screenshot review is what found the third text. The "no state id" result therefore holds for text nodes in the 75
@@ -188,8 +190,8 @@ per-harness cause and fix under `harness.blocked` — where the screen shows the
 |`pass`, one clause `not verified`
 |A text field per harness that cannot list its models ("Opencode — cannot list its models", "Model id for Opencode")
 and the chosen models with "Remove"; the field's example placeholder is `e.g. anthropic/claude-sonnet-4-6` (a
-regex hit, routed under `UC-V-02`). The advice's recommendation preselected and marked "recommended" is *not
-verified*: the state's facts carry no recommendation and no advice in the mock.
+regex hit on its `e.g`, routed under `UC-V-02`). The advice's recommendation preselected and marked "recommended" is
+*not verified*: the state's facts carry no recommendation and no advice in the mock.
 
 |`roles.review`
 |`pass`
@@ -291,7 +293,7 @@ Totals: 14 `conforms`, 12 `partial`, 2 `deviates`, 1 `missing`, and 10 `not veri
 Two checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
 
 . *`UC-V-02`* — three visible texts match the check's regex outside a `<code>` element: the two install-hint hostnames
-on `harness.none` in a `<span class="…mono">`, and the example model id `e.g. anthropic/claude-sonnet-4-6` in the
+on `harness.none` in a `<span class="…mono">`, and the `e.g` of the example `e.g. anthropic/claude-sonnet-4-6` in the
 model-id field's placeholder on `catalogue.select` (`pm-api/src/main/resources/messages/onboarding.en.properties:79`).
 None is a state id; the fix is the element (or the check's wording). Plan concerned: PLAN-66 (D5, `harness.none`), and
 the catalogue text of `UC-P-03`'s `catalogue.select` row.
@@ -307,6 +309,9 @@ The messages are `rb-71-verify-web-onboarding-001` and `rb-71-verify-web-onboard
 
 [#residue]
 == Residue
+
+The limits of the mock in general are in link:../README.adoc#limits[Review, Limits of the Mock]; these are the ones
+this walk met.
 
 * *A visit to `entry.onboarding` withdraws the state resource.* Once a state that offers
   `GET /api/v1/onboarding/state` is left, that act answers `409 act_not_available` for every later state

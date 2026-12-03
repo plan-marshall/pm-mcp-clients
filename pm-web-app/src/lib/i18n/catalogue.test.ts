@@ -595,7 +595,7 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
       'answered in {channel}, {device}: {answer}',
     );
     expect(de['decision.outcome.answered_elsewhere']).toBe(
-      'beantwortet in {channel}, {device}: {answer}',
+      'beantwortet über {channel}, {device}: {answer}',
     );
   });
 
