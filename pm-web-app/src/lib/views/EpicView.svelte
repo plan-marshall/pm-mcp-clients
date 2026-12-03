@@ -12,7 +12,7 @@
   import FindingsReviewModal from '../components/FindingsReviewModal.svelte';
   import ChatPanel from '../components/ChatPanel.svelte';
   import Chat from '../components/Chat.svelte';
-  import { chatStoreFor } from '../chat/registry';
+  import { chatStoreFor, releaseChatStore } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chip from '../components/Chip.svelte';
@@ -371,7 +371,10 @@
       unsubscribeEvents();
       unsubscribeEvents = null;
     }
-    chatStore?.disconnect();
+    if (chatStore !== null) {
+      releaseChatStore(chatTarget, chatStore);
+      chatStore = null;
+    }
   });
 
   /** Opens the epic's chat in the page's side column. */

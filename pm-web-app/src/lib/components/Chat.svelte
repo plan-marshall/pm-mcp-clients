@@ -679,7 +679,9 @@
         proposalVersion={appliedVersion}
         plan={revisionPlan}
         {endedNotice}
-        scrollKey={`${subjectKeyFor(subject)}:${chatState.chat?.id ?? ''}`}
+        scrollKey={
+          chatState.chat?.id ? `${subjectKeyFor(subject)}:${chatState.chat.id}` : ''
+        }
         onloadolder={() => activeStore.loadOlder()}
         onretry={(clientTurnId) => activeStore.retryTurn(clientTurnId)}
         onedit={(clientTurnId) => {

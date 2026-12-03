@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
-  import { chatStoreFor } from '../chat/registry';
+  import { chatStoreFor, releaseChatStore } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
   import Chat from '../components/Chat.svelte';
@@ -182,7 +182,10 @@
   });
 
   onDestroy(() => {
-    chatStore?.disconnect();
+    if (chatStore !== null) {
+      releaseChatStore(chatTarget, chatStore);
+      chatStore = null;
+    }
   });
 
   /** Opens the plan's chat in the page's side column. */

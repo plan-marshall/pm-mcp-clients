@@ -28,11 +28,18 @@ export function chatStoreFor(target: ChatTarget): ChatStore {
 }
 
 /**
+ * Disconnects and forgets the store a page held, so a closed page leaves no chart behind.
+ *
  * @param target the chat's subject
- * @returns whether a store for the subject is held already
+ * @param store the store the page held, which is forgotten only while it is still the held one
  */
-export function hasChatStore(target: ChatTarget): boolean {
-  return stores.has(subjectKeyFor(target));
+export function releaseChatStore(target: ChatTarget, store: ChatStore): void {
+  const key = subjectKeyFor(target);
+  if (stores.get(key) !== store) {
+    return;
+  }
+  store.disconnect();
+  stores.delete(key);
 }
 
 /** Disconnects and forgets every held store. Used by tests between renderings. */

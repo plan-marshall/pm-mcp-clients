@@ -61,6 +61,8 @@
   let wasTaken = false;
   /** Whether the side column stood beside the page on the previous render. */
   let wasShown = false;
+  /** Whether the first render has settled, so a page that opens with the chat does not take the focus. */
+  let settled = false;
 
   onMount(() => {
     const element = frame;
@@ -77,7 +79,9 @@
     const observer = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
       if (entry) {
-        measured = entry.contentRect.width;
+        // The page's own box includes its padding: the content width is that box less the inset
+        // `windowFor` subtracts, never the two subtracted twice.
+        measured = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
       }
     });
     observer.observe(element);
@@ -101,6 +105,14 @@
   afterUpdate(() => {
     const shown = sideShown;
     const taken = sideTaken;
+    if (!settled) {
+      // A page that opens with the chat keeps the composer's focus: the template only moves the
+      // focus on a change it witnesses.
+      settled = true;
+      wasTaken = taken;
+      wasShown = shown;
+      return;
+    }
     if (taken === wasTaken && shown === wasShown) {
       return;
     }

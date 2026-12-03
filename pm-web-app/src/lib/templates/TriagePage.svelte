@@ -427,7 +427,11 @@
     if (taken) {
       rememberedFocus = lastControl;
       rememberedIndex = lastColumn;
-      windowEl?.querySelector<HTMLElement>('[data-testid="side-column"] button')?.focus();
+      const active = document.activeElement as HTMLElement | null;
+      // The person may already be typing in the docked chat: the resize never moves that focus.
+      if (active === null || active.closest('[data-testid="side-column"]') === null) {
+        windowEl?.querySelector<HTMLElement>('[data-testid="side-column"] button')?.focus();
+      }
       return;
     }
     const remembered = rememberedFocus;

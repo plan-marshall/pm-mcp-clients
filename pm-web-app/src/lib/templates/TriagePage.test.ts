@@ -782,6 +782,31 @@ describe('the side column of the chat', () => {
     );
   });
 
+  it('keeps the focus in a docked chat the person is typing in when it takes the screen', async () => {
+    const props = {
+      levels: LEVELS,
+      label: 'Levels',
+      bodies: BODIES,
+      objectBody: 'Object body',
+      sideBody: 'The chat',
+      sideFieldLabel: 'Chat draft',
+      sideOpen: true,
+    };
+    render(TriagePageFixture, { props });
+    const frame = screen.getByTestId('triage-page');
+    reportBox(frame, 1216, 800);
+    await tick();
+    expect(screen.getByTestId('side-column')).not.toHaveClass('side-column--taken');
+    const editor = screen.getByRole('textbox', { name: 'Chat draft' });
+    editor.focus();
+
+    reportBox(frame, 792, 800);
+    await tick();
+
+    expect(screen.getByTestId('side-column')).toHaveClass('side-column--taken');
+    expect(document.activeElement).toBe(editor);
+  });
+
   it('returns the focus to a column the window shows, not to one it dropped', async () => {
     const props = {
       levels: LEVELS,

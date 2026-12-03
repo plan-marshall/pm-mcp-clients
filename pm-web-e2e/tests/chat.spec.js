@@ -64,7 +64,7 @@ test.describe("the plan's chat in the side column", () => {
     await expect(page.locator(CHAT)).toContainText(SEEDED_REPLY);
   });
 
-  test('sends, streams a reply, stops it, and keeps the stopped reply', async ({ page }) => {
+  test('sends, streams a reply, stops it, and keeps the stopped reply', async ({ page, request }) => {
     await openPlanChat(page);
 
     const composer = page.getByRole('textbox', { name: 'Your message' });
@@ -78,6 +78,36 @@ test.describe("the plan's chat in the side column", () => {
     await stop.click();
     await expect(stop).toHaveCount(0, { timeout: 15000 });
     await expect(page.locator(CHAT)).toContainText('Stopped; the reply so far is kept.');
+
+    // A stop the runtime refuses shows its own line, never a silent pass.
+    await composer.fill('A second message, so another reply is written.');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(stop).toBeVisible({ timeout: 15000 });
+    const armed = await request.post(`${MOCK_RUNTIME_URL}/mock/inject`, {
+      data: { failure: 'http_error', status: 503, code: 'act_not_available' },
+    });
+    expect(armed.ok()).toBeTruthy();
+    await stop.click();
+    await expect(page.getByTestId('chat-act-failure')).toContainText(
+      'Could not stop the reply.',
+    );
+  });
+
+  test('asks again for a lost reply and adds one operator turn', async ({ page, request }) => {
+    await openPlanChat(page);
+
+    const armed = await request.post(`${MOCK_RUNTIME_URL}/mock/inject`, {
+      data: { failure: 'lost' },
+    });
+    expect(armed.ok()).toBeTruthy();
+
+    const composer = page.getByRole('textbox', { name: 'Your message' });
+    await composer.fill('This reply will be lost once.');
+    await page.getByRole('button', { name: 'Send' }).click();
+
+    await expect(page.locator(CHAT)).toContainText('The reply was lost');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator(CHAT).getByText('This reply will be lost once.')).toHaveCount(1);
   });
 
   test('receives the reply of a second device through the mock broadcast', async ({
@@ -127,21 +157,33 @@ test.describe("the plan's chat in the side column", () => {
     await expect(page.locator(CHAT)).toContainText('Not sent');
 
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.locator(CHAT)).toContainText('This send will fail once.');
+    await expect(page.locator(CHAT)).not.toContainText('Not sent');
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
     await expect(page.locator(CHAT).getByText('This send will fail once.')).toHaveCount(1);
   });
 
-  test('shows the accept failure line when the act is refused', async ({ page, request }) => {
+  test('shows the accept and reject failure lines when the acts are refused', async ({
+    page,
+    request,
+  }) => {
     await openPlanChat(page);
 
-    const armed = await request.post(`${MOCK_RUNTIME_URL}/mock/inject`, {
+    const acceptArmed = await request.post(`${MOCK_RUNTIME_URL}/mock/inject`, {
       data: { failure: 'http_error', status: 503, code: 'act_not_available' },
     });
-    expect(armed.ok()).toBeTruthy();
-
+    expect(acceptArmed.ok()).toBeTruthy();
     await page.getByRole('button', { name: 'Accept' }).click();
     await expect(page.getByTestId('chat-act-failure')).toContainText(
       'Could not accept the proposal.',
+    );
+
+    const rejectArmed = await request.post(`${MOCK_RUNTIME_URL}/mock/inject`, {
+      data: { failure: 'http_error', status: 503, code: 'act_not_available' },
+    });
+    expect(rejectArmed.ok()).toBeTruthy();
+    await page.getByRole('button', { name: 'Reject' }).click();
+    await expect(page.getByTestId('chat-act-failure')).toContainText(
+      'Could not reject the proposal.',
     );
   });
 
