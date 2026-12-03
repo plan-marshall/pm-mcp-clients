@@ -6097,7 +6097,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (STATE_ENDED.equals(state)) {
             actions.add(ActionAvailability.enabled(ACTION_CHAT));
         } else {
-            actions.add(ActionAvailability.enabled(ACTION_NEXT));
+            if (controlEpics.get(epicId) == null) {
+                actions.add(ActionAvailability.disabled(ACTION_NEXT, "the epic lists no row"));
+            } else {
+                actions.add(ActionAvailability.enabled(ACTION_NEXT));
+            }
             actions.add(ActionAvailability.enabled(ACTION_AUTO));
             actions.add(ActionAvailability.enabled(ACTION_COMMON_FILES));
             actions.add(ActionAvailability.enabled("decompose"));
@@ -6515,7 +6519,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var answer = new LinkedHashMap<String, Object>();
         var resource = controlEpics.get(epicId);
         if (resource == null) {
-            return answer;
+            throw new IllegalStateException("next is unavailable when the epic lists no row: " + epicId);
         }
         var rows = epicRows(resource);
         var launchable = firstLaunchableRow(epicId, rows);
