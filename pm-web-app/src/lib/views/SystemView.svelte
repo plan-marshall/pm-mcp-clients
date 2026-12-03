@@ -1661,7 +1661,7 @@
     border: 1px solid var(--color-border);
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .system-grid {
       grid-template-columns: 1fr;
     }

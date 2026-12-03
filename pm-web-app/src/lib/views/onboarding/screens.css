@@ -207,7 +207,7 @@
   margin-bottom: var(--space-3);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .state-card {
     padding: var(--space-4);
   }

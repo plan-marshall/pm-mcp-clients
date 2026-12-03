@@ -395,7 +395,7 @@
     }
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .pair-card {
       border-radius: 0;
       border-left: none;

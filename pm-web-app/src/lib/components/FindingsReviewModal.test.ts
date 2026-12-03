@@ -437,8 +437,12 @@ describe('FindingsReviewModal component', () => {
 
     const narrow = blockOf(stylesheet, '@container (max-width: 30rem)');
     expect(ruleOf(narrow, '.review-modal__body')).toMatch(/grid-template-columns:\s*1fr\s*;/);
-    expect(ruleOf(narrow, '.review-modal__items,\s*\.review-modal__detail')).toMatch(
-      /max-block-size:\s*none\s*;/,
-    );
+    expect(
+      ruleOf(
+        narrow,
+        `.review-modal__items,
+    .review-modal__detail`,
+      ),
+    ).toMatch(/max-block-size:\s*none\s*;/);
   });
 });
