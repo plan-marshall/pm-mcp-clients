@@ -21,6 +21,8 @@ workstream: WS-03
 
 > **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): `Dialog.svelte` edits are ALLOWED for D0a (the focus recovery at `Dialog.svelte:175-185` already lives there, and the Standing Constraint "stays untouched" contradicted it): the constraint is amended to "`Dialog.svelte` changes only for the focus and footer behaviour D0a names".
 
+> **Landing note 2026-12-03 (PLAN-216 landed, #695):** `OverviewView.svelte`'s `role="tablist"` project list is gone (the project list is a list of `RowLink`s now): drop that half of the surface. Its `openGitSource` anchor `:1021-1023` is `:1255`. `WorkControlPanel` has a `hideBar` mode and an exported `runAct`; the Overview hosts it headless, and the Dialog conversion must keep that mode (`control.spec.js`, `workspace.spec.js` changed).
+
 ## Objective
 
 Three modals and five confirmations are drawn by hand. The design already lists the modals as debt (`components.adoc:233`).
