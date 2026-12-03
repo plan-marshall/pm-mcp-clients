@@ -9,6 +9,7 @@
  */
 package de.planmarshall.api.message;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -107,6 +108,15 @@ class StateWordsCompletenessTest {
 
         assertTrue(missing.isEmpty(),
                 "Every workflow unit id of the contract needs a plain name in every locale: " + missing);
+    }
+
+    @Test
+    @DisplayName("should say held with the one German word for a plan and an epic")
+    void shouldSayHeldWithOneGermanWord() {
+        var messages = MessageCatalogue.getMessages("de", "all");
+
+        assertEquals("aufgehalten", messages.get(STATE_PREFIX + "plan.held"));
+        assertEquals("aufgehalten", messages.get(STATE_PREFIX + "epic.held"));
     }
 
     /**

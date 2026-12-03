@@ -302,7 +302,7 @@ class CleanupCommandTest {
         var text = CleanupCommand.durationsText("de", differing);
 
         assertEquals("Archivierte Pl\u00e4ne " + plans + " Tage, Archivierte Epics 30 Tage, "
-                            + "Logs beendeter Arbeit 30 Tage, Gelesene Berichte nie, "
+                            + "Protokolle beendeter Arbeit 30 Tage, Gelesene Berichte nie, "
                             + "Nicht mehr registrierte Projekte 30 Tage, Frag mich wieder nach 3 Tagen", text);
     }
 
@@ -1793,8 +1793,8 @@ class CleanupCommandTest {
         assertAll(
                             () -> assertTrue(output.contains("beendet " + day + " Sep"), output),
                             () -> assertTrue(output.contains("beendet " + day + " Aug"), output),
-                            () -> assertTrue(output.contains(logs + " Logs"), output),
-                            () -> assertTrue(output.contains("1 Log" + System.lineSeparator()), output),
+                            () -> assertTrue(output.contains(logs + " Protokolle"), output),
+                            () -> assertTrue(output.contains("1 Protokoll" + System.lineSeparator()), output),
                             () -> assertFalse(output.contains("ended"), output),
                             () -> assertFalse(output.contains(" logs"), output),
                             () -> assertFalse(output.contains(" log" + System.lineSeparator()), output)
@@ -1804,7 +1804,7 @@ class CleanupCommandTest {
     @ParameterizedTest(name = "a {0} preview of one of each kind reads ''{1}''")
     @CsvSource(delimiter = '|', value = {
                         "en|Delete 1 plan, 1 epic, 1 log, 1 read report, and 1 unenrolled project?",
-                        "de|1 Plan, 1 Epic, 1 Log, 1 gelesenen Bericht und 1 nicht mehr registriertes Projekt löschen?"})
+                        "de|1 Plan, 1 Epic, 1 Protokoll, 1 gelesenen Bericht und 1 nicht mehr registriertes Projekt löschen?"})
     @DisplayName("the delete preview names one of a kind in the singular")
     void previewNamesOneInTheSingular(String locale, String expected) {
         var preview = new CleanupCommand.DeletePreview(1, 1, 1, 1, 1, Generators.longs(1L, 1_000_000L).next());
@@ -1824,7 +1824,7 @@ class CleanupCommandTest {
         var text = CleanupCommand.previewText("de", preview, 0);
 
         assertAll(
-                            () -> assertTrue(text.startsWith(plans + " Pläne, 2 Epics, 3 Logs, 4 gelesene Berichte und "
+                            () -> assertTrue(text.startsWith(plans + " Pläne, 2 Epics, 3 Protokolle, 4 gelesene Berichte und "
                                                 + projects + " nicht mehr registrierte Projekte löschen?\n"), text),
                             () -> assertFalse(text.contains("abgemeldete"), text)
         );

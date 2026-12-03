@@ -9,6 +9,12 @@ workstream: WS-03
 > - Grounded at `origin/main` `0dad9a66`. Line numbers are at `0dad9a66`.
 > This spec is SELF-SUFFICIENT.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP; its predecessors (PLAN-179 #644, PLAN-205 #659) are shipped and it is ready; disjoint from the running plans (shares `ProcessDesigner.svelte` only with the staged PLAN-207 and PLAN-73).
+> - Refresh the anchors (about +6 after `:2160`): `ProcessDesigner.svelte:1768` (`320px 1fr 360px`), `:2166`, `:2173`, `:254`, `:1661`; no `container-type` / `@container` yet. Cover BOTH Insert buttons: `BlockPalette.svelte:96-102,101` and the selected block's detail Insert at `:154` (`block-detail-insert`); `ProcessDesigner:1228` Remove; `<fieldset class="designer__targets">` `:1516` has no `<legend>`; `WorkflowValidationResults` has no test file. Re-check the `designer.spec.js:264/272` baseline now that PLAN-179 shipped.
+> - Fix the overlap text about PLAN-211: its guard bans only `max-width: 768px` and `min-width: 767px`; it does not look at 900 or 639 ("expects 900/639 gone" is inert). Not mergeable with PLAN-211 (8 deliverables, no shared surface).
+
 ## Objective
 
 The process designer switches its three panes on the viewport, so at tablet widths its text editor collapses:

@@ -6,6 +6,15 @@ workstream: WS-03
 > Staged plan spec, one shippable unit of work, for the `runbook` lane. Staged 2026-11-30 on the operator's decision of 2026-11-29 (handle-open, the operator: "1, but use skip-bot-review as pr label") on the Open Defect "PLAN-51 landed (2026-11-17, #469, `deee9290`)" (epic.md, its `→ DECIDED 2026-11-29` marker (b): "a small runbook plan `web-decisions-residue`"), from `landings/PLAN-51.md` L3-1, L3-2 and L3-4 and the reported preselection gap. It also takes PLAN-196 L3-1, routed here on 2026-11-29 (epic.md "PLAN-196 landed (2026-11-27, #594", `→ ROUTED`). Grounded at `origin/main` `0dad9a66`.
 > This spec is SELF-SUFFICIENT. **It adds no dependency** and changes no `pm-api` contract. Line numbers are at `0dad9a66`.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict KEEP; nothing blocks it (it was only unemitted). Overlap with the running PLAN-213 is `DecisionView.test.ts` only, additive on both sides (213 D3 adds a "no `blocks`" case): merge main, no ordering conflict. The stale `skip-bot-review` note at `epic.md` (2026-11-26 entry) is overruled by the later decision (the Amendment removes the label).
+> - D4 is not a one-line change: the base fixture `mockDecision` (`DecisionView.test.ts:~25-62`) is reversible with a `clear_majority` recommendation `rebase`, so preselection changes what it renders; the existing tests assume no option is chosen at start (e.g. "answers nothing on Enter while no option is chosen", `:664`) and the e2e `decisions.spec.js:133-141` clicks the option that would already be checked. Name the affected tests and fixtures in D4; add a fixture without a preselecting recommendation (`split`, or an irreversible one). D1's test ("Enter on the chosen radio `rebase`") becomes trivial after D4: order D1 then D4, or give D1 a non-preselected fixture.
+> - Open: D1 `DecisionView.svelte:1336-1352` (an Enter on a radio is dropped; masks `DecisionView.test.ts:652-662`, `decisions.spec.js:139-141`), D2 `:1181-1220`, D3 `:857,918,957,971`, `:404-415`, `:573`, D5 `:423`, `client.ts:1195-1196`. The "recommendation without a quorum" hypothesis is still unverifiable (`DecisionOption.quorum_support` is optional): settle at outline.
+> - Open for the operator: preselection reaches every reversible decision whose recommended option lacks `quorum_support` (a literal reading of the design table `decisions.adoc:80-95`): accept, or restrict to the bands `unanimous` and `clear_majority`?
+
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): the preselection reads the design table literally (`shared/decisions.adoc:84-86`): the preselected answer is shown without a quorum.
+
 ## Objective
 
 - **Enter does nothing from the chosen option (L3-1):**

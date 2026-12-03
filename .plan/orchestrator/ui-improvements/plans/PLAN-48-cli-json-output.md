@@ -6,6 +6,17 @@ workstream: WS-05
 > Staged plan spec — one shippable unit of work, ready for hand-off on the `runbook` lane.
 > This spec is SELF-SUFFICIENT: the emitted command is a one-line pointer and carries no brief.
 
+> **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
+>
+> - Verdict RE-SCOPE. PLAN-224 (#676) shipped: the wait on it is spent. Q-26 (pass-through vs client envelope; `find --json`; `--watch` with `--json`; the JSON when the runtime is not running) is still the operator's (DS-6 is not recorded).
+> - D1 is open and independent of Q-26: `plans --json` still delegates to `status` (`PlansCommand:44,93,130-133`, pinned by `TuiCapabilityIT:354`) while `15-overview.adoc:20` promises one document of projects, plans, epics and needs; decide at outline whether `status --json` is covered. D1 can ship alone.
+> - D2 is partly done: `--json` exists on `needs`, `status`, `system`, `plans` and the console recognises it (`PmConsole:546`). Open: `questions`, `reports`, `projects --list`, `epic <id>`, `plan <id>`, `find` (decide), JSON errors on stderr, and the JSON for "runtime not running" (`system --json` prints human text with exit 0). `needs`/`status`/`system` become hardening only.
+> - D3 is open: no schema and no verb / terminal-mode / printed-mode / JSON table in `01-commands.adoc:85,128`; `03-dialogues.adoc:276` "There is no machine-readable output" contradicts `15-overview.adoc:20` and is amended. Link enumerations, never copy them (PLAN-199).
+> - Stale: the `json/` test directory is created by this plan; "needs becomes hardening" (`NeedsOperatorKind.fromWireOrOther` exists); the PLAN-77 and verify-first clauses; the terminal-check clause: a PTY merges stdout and stderr, use process-level ITs (`PmOperatorProcessIT:398-410`).
+> - Not a merge candidate with 44 or 50 (10 deliverables together; 48 does not touch the renderers). Overlap: the running PLAN-213 touches `QuestionsCommand` and `AnswerCommand`: run after 213 has merged.
+
+> **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): D1 (`plans --json` as one document, `PlansCommand:44,93,130-133`) ships ALONE first; D2 and D3 wait for the operator's Q-26. After PLAN-213 has merged.
+
 ## Objective
 
 Fix `plans --json` and add `--json` with stable, documented, schema-tested fields to every listing verb; errors as JSON on stderr (CLI-UX-S-06; CLI-UX-P-07).

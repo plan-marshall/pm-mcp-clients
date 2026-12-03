@@ -47,7 +47,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.cleanup.summary.what`
 |{plans, plural, =0 {} one {# plan} other {# plans}}{epics, plural, =0 {} one { · # epic} other { · # epics}}{logs, plural, =0 {} one { · # log} other { · # logs}}{reports, plural, =0 {} one { · # read report} other { · # read reports}}{projects, plural, =0 {} one { · # unenrolled project} other { · # unenrolled projects}}
-|{plans, plural, =0 {} one {# Plan} other {# Pläne}}{epics, plural, =0 {} one { · # Epic} other { · # Epics}}{logs, plural, =0 {} one { · # Log} other { · # Logs}}{reports, plural, =0 {} one { · # gelesener Bericht} other { · # gelesene Berichte}}{projects, plural, =0 {} one { · # nicht mehr registriertes Projekt} other { · # nicht mehr registrierte Projekte}}
+|{plans, plural, =0 {} one {# Plan} other {# Pläne}}{epics, plural, =0 {} one { · # Epic} other { · # Epics}}{logs, plural, =0 {} one { · # Protokoll} other { · # Protokolle}}{reports, plural, =0 {} one { · # gelesener Bericht} other { · # gelesene Berichte}}{projects, plural, =0 {} one { · # nicht mehr registriertes Projekt} other { · # nicht mehr registrierte Projekte}}
 
 |`system.cleanup.summary.frees`
 |frees {size}
@@ -71,11 +71,11 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.cleanup.details.logs`
 |{count, plural, one {# log} other {# logs}}
-|{count, plural, one {# Log} other {# Logs}}
+|{count, plural, one {# Protokoll} other {# Protokolle}}
 
 |`system.cleanup.details.logs_of`
 |logs of {plan}
-|Logs von {plan}
+|Protokolle von {plan}
 
 |`system.cleanup.details.plan_kept_until`
 |plan kept until {date}
@@ -191,7 +191,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.cleanup.logs_deleted`
 |logs deleted on {date}
-|Logs gelöscht am {date}
+|Protokolle gelöscht am {date}
 |===
 
 [#texts-kept]
@@ -235,7 +235,7 @@ Keys of the area `system` (link:texts-and-languages.adoc#keys[Keys and Packs]). 
 
 |`system.cleanup.durations.kind`
 |{kind, select, plans {Archived plans} epics {Archived epics} logs {Logs of ended work} reports {Read reports} unenrolled {Unenrolled projects} remind {Ask me again after} other {{kind}}}
-|{kind, select, plans {Archivierte Pläne} epics {Archivierte Epics} logs {Logs beendeter Arbeit} reports {Gelesene Berichte} unenrolled {Nicht mehr registrierte Projekte} remind {Frag mich wieder nach} other {{kind}}}
+|{kind, select, plans {Archivierte Pläne} epics {Archivierte Epics} logs {Protokolle beendeter Arbeit} reports {Gelesene Berichte} unenrolled {Nicht mehr registrierte Projekte} remind {Frag mich wieder nach} other {{kind}}}
 
 |`system.cleanup.durations.after`
 |{never, select, true {never} other {after {days, plural, one {# day} other {# days}}}}
