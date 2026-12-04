@@ -430,7 +430,14 @@
   // failed read is not a missing decision: it keeps the column open and shows the error.
   $effect(() => {
     if (!inPlace || isLoading || loadError !== null) return;
-    if (decisions.some((dec) => dec.id === inPlace.id && dec.plan === inPlace.planId)) return;
+    // The plan is compared only where the envelope names one: an absent plan is not another plan.
+    if (
+      decisions.some(
+        (dec) => dec.id === inPlace.id && (!dec.plan || dec.plan === inPlace.planId),
+      )
+    ) {
+      return;
+    }
     inPlace.onClose();
   });
 
