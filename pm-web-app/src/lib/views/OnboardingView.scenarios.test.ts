@@ -75,9 +75,9 @@ function scenarioState(stateId: string): OnboardingState {
     state?: { state_id?: string };
     facts?: Record<string, unknown>;
   };
-  const links: Record<string, { href?: string; next: string }> = {};
+  const links: Record<string, { href: string; next: string }> = {};
   for (const [id, link] of Object.entries(state.links ?? {})) {
-    links[id] = { href: link.href, next: link.next };
+    links[id] = { href: link.href ?? '', next: link.next };
   }
   return onboardingState({
     scope: representation.scope?.kind ?? 'machine',
