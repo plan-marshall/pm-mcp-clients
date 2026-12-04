@@ -299,7 +299,7 @@
         builderCheck = record?.builder_check ?? null;
       }
     } catch {
-      // The records stay: a failed refresh is said beside them, never as an unwritten record.
+      // The records stay: a failed refresh keeps the last successful read.
     }
     try {
       const outline = await apiClient.getPlanOutline(INTENT_PLAN_ID);
