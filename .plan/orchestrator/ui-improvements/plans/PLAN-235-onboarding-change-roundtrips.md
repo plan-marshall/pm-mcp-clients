@@ -5,6 +5,10 @@ workstream: WS-03
 
 > Staged plan spec, runbook lane. Grounded at origin/main `1480bb142fd4144654d2f722de70cc5dd1c59111` (short `1480bb14`).
 
+> **Landing note 2026-12-04:** PLAN-211 (#708) landed: the overlap on `OnboardingView.scenarios.test.ts` (`:2733`) and `AutoResultScreen:180` is done; deliverable 4 no longer waits for it; re-read the anchors.
+
+> **Emit note 2026-12-04** (the operator: "analyze, land and emit"; gates at emit: surface declarative, 0 files shared with the running PLAN-204, at most the one `MockRuntimeEngine.java` file shared with the two other plans emitted in this round, spec-skills `emit_allowed`, 0 done-when findings, no blocking verdict row): grounded at `1480bb14`, since then PLAN-211 (#708) landed: it moved the `AutoResultScreen` breakpoint to 767 and touched `OnboardingView.scenarios.test.ts` (`:2733`), so deliverable 4 (L3-4, `AutoResultScreen:180`) no longer waits for it (merge main, re-read); PLAN-212 shifted the `MockRuntimeEngine.java` anchors (`:9537-9550`) by +8 to +40 lines. Shares `MockRuntimeEngine.java` with PLAN-214 and PLAN-233 (one file, no prompt).
+
 ## Objective
 
 PLAN-206 D0b was never built: the Change round trips for the harness, the credential store and Back after a Change are not tested in the web unit tests, the Playwright onboarding spec or the mock scenario test. Build them, and in the same plan make the web heading follow the terminal's order (title, then the runtime's summary, then "untitled") so both clients have ONE rule (the operator's decision), which also resolves the generic "This step"/"Details" headings PLAN-206 found (L3-1). Last, fold in PLAN-206's minors.

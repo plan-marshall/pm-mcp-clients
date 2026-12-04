@@ -12,6 +12,8 @@ workstream: WS-03
 > - D0 is settled by the Amendment of 2026-11-30 (question 6, proposal 2): strike D0's stop-and-report text and record the amendment's landing line. Missed in the spec: `start.decomposition.keep` also labels the new-value row `<dt>` of the read-back (`DecompositionReviewView.svelte:127`): retiring the key in D1 leaves it without a label; D2 rewrites the same block (after becomes null for a removal). Orchestrator's default: a small new key in en and de with its Texts row (the alternative is reusing `start.decomposition.edit`). Rework the tests that assert Keep (`DecompositionReviewView.test.ts:85-111` and siblings); `catalogue.test.ts:28 RETIRED_ACT_KEYS` does not list the keys yet.
 > - Open: D1 `EpicDecompositionView.svelte:407-410` (Keep button, no handler), `StartView:1156` `onKeep={() => {}}`; D2 `firstChangedPlan :276-291`, `StartView:840-845`; D3 `21-texts-starting.adoc:204`, the four vacuous `'dropped'` assertions (`DecompositionReviewView.test.ts:119`, `EpicDecompositionView.test.ts:344,406`, `StartView.test.ts:424`), `decomposition.spec.js:79-107`. StartView overlaps with PLAN-218 and 219 (other blocks).
 
+> **Landing note 2026-12-04:** PLAN-218 (#709) landed: the 2-file overlap with PLAN-218 is closed; the decomposition block anchors (`StartView.svelte:815-870`, `:1150-1172`) shifted.
+
 ## Objective
 
 - **Keep does nothing (L3-2):**

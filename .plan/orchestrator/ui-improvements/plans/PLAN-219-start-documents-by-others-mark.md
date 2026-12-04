@@ -14,6 +14,8 @@ workstream: WS-04
 
 > **Operator decision 2026-12-03** (handle-open, the operator: "do it all as proposed"; binds over the body and the cleanup note above): the CARRIER of the `by_others` mark follows the engine's specification: the `pick` link of `source-documents.pick` (`09-bootstrap-and-lessons.adoc:183`); the clients and the mock move to it (the web's `add_documents` argument and the terminal's body key `path` are replaced); the engine brief gets the one question that `add_documents` takes no arguments. The terminal key for `o) written by others` is a catalogue decision of D2.
 
+> **Landing note 2026-12-04:** PLAN-218 (#709 `0e07b7b3`) landed: "depends on PLAN-218" is met; the fields it reworked are untouched by this plan as stated; `StartView.svelte:547-557` (`addDocuments`) shifted; re-ground at emit.
+
 ## Objective
 
 The operator can mark picked documents as written by others: a list a capture tool made from a screen and a voice recording, or a colleague's notes. They are then read as third-party content, not as the operator's own words.

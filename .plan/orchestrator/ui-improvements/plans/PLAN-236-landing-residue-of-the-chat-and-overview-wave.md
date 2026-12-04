@@ -42,6 +42,12 @@ Close the defects and gaps the four landings of the chat and overview wave named
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: module-tester
 
+6. The Start page's two sister defects (`landings/PLAN-211.md` L3-1; `landings/PLAN-218.md` L3-3, L3-4).
+   - `pm-web-app/src/lib/views/StartView.svelte` renders `<Spinner label={$t('start.gate.checking')} />` beside `<p class="start-view__status">{$t('start.gate.checking')}</p>` (`:1039-1041` at `origin/main` `518f1586`): under `prefers-reduced-motion: reduce` the Spinner shows its label, so the same text shows twice. Apply the rule `PairingView` got (hide the sibling under reduce, or drop the `<p>`), with a test.
+   - `submitPullRequest` does not await `projectRemoteRead` (a bare `#12` typed while the read is pending gets `unknown_forge`), and `submitIssue` compares against the promise captured at submit (a re-run of `load()` during the wait sets `projectRemote = null`): await the read in `submitPullRequest` and re-read the latest remote after the wait in `submitIssue`, with tests.
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: implementer
+
 ### Done-when
 
 - Deliverable 1: on a phone viewport at `/decisions/<id>?chat=open` (no hosted chat) the shell regions are not inert; on a plan page whose side chat takes the screen they are (test-first: the case fails at `44455911`).
@@ -49,6 +55,7 @@ Close the defects and gaps the four landings of the chat and overview wave named
 - Deliverable 3: an epic row's menu lists `next`, `auto` and `common_files` with resolved labels (no `{` and no message template in any label, both languages); a disabled act shows its reason; the focus-return assertions exist and pass; the headless panel renders no "Actions" landmark (test-first; one mutation per item, reverted).
 - Deliverable 4: an absent `blocks` on a console notice shows `unknown` / `unbekannt`; `DecisionView` sorts an absent `blocks` with the unknown, after a blocker (test-first, one case per reader).
 - Deliverable 5: `next` on an epic with a resource and zero rows is refused with the reason; an epic cancel keeps a `scope.ended` plan's outcome as its row status; `scopeOf` has a test per `subject_kind` branch (test-first for the first two, mutation-after for `scopeOf`).
+- Deliverable 6: under reduced motion the gate check shows its text once; a bare `#12` typed while the repository read is pending is answered after the read, not `unknown_forge`; a `load()` re-run during the wait leaves the comparison on the latest remote (test-first, one case each).
 - Holds at `44455911` (and after): `./mvnw verify -pl pm-web-app -am`, `-pl pm-operator -am` and `-pl pm-mock-runtime -am` green; the Playwright `control.spec.js` and `chat.spec.js` green under `-Pe2e` run by the lane locally on the plan's port block.
 - Open Sonar findings at the PR head: listed (issues plus hotspots to review, `unknown` for a failed read, never `0`).
 
@@ -61,7 +68,7 @@ Close the defects and gaps the four landings of the chat and overview wave named
 - Catalogue texts only through the `*.properties` packs, both languages together; a removed key is removed everywhere.
 - Ports: block `20000 + 10 x NN` (mock web) and `+ 1` (app) of the plan number, per `AGENTS.md` § Ports; NN is 236. Run the e2e specs only on that block.
 - Sonar: fix in a pushed commit or dismiss only on the operator's selection (`sonar_rest transition`); the lane never dismisses alone.
-- Deliverables 1 to 5 are independent: commit and verify each on its own, in any order; D3 last if the running plans' files are still moving (see Dependencies).
+- Deliverables 1 to 6 are independent: commit and verify each on its own, in any order; D3 last if the running plans' files are still moving (see Dependencies).
 
 ## Claim Labels
 
@@ -94,6 +101,8 @@ Close the defects and gaps the four landings of the chat and overview wave named
 - OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/WorkControlPanel.test.ts`
 - OBSERVED: `pm-web-e2e/tests/control.spec.js`
+- OBSERVED: `pm-web-app/src/lib/views/StartView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/StartView.test.ts`
 - OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/DecisionView.test.ts`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java`
@@ -107,7 +116,7 @@ Close the defects and gaps the four landings of the chat and overview wave named
 ## Dependencies and Sequencing
 
 - Depends on: none; PLAN-192, 213, 216 and 212 have merged.
-- Overlaps with the running plans (the plan is staged, so it emits when these have merged, or the operator accepts the overlap): PLAN-204 (`EpicView.svelte`, `EpicView.test.ts`: deliverable 2), PLAN-207 (`WorkControlPanel.svelte`, its test, `control.spec.js`: deliverable 3 and the dialog conversion), PLAN-211 (`OverviewView.svelte`, `PlanChanges`, components: deliverable 3), PLAN-218 (none expected). Re-read the cross-check at emit.
+- Overlaps with the running plan PLAN-204 (the other overlaps of this list, PLAN-207, 211 and 218, have landed and are closed; the plan emits when 204 has merged, or the operator accepts the overlap): PLAN-204 (`EpicView.svelte`, `EpicView.test.ts`: deliverable 2), PLAN-207 (`WorkControlPanel.svelte`, its test, `control.spec.js`: deliverable 3 and the dialog conversion), PLAN-211 (`OverviewView.svelte`, `PlanChanges`, components: deliverable 3), PLAN-218 (none expected). Re-read the cross-check at emit.
 - Overlaps with the staged plans: PLAN-209 (`EpicView.svelte`, `PlanView.svelte`), PLAN-221 (`PlanView.svelte`, `PlanIntentPanel`), PLAN-137 and PLAN-193 (parked; `WorkControlPanel`, `control.spec.js`, `workspace.spec.js`). Never beside PLAN-137 or 193.
 - Adjacent to: PLAN-234 (the pm-api test residue; no shared file expected).
 

@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-210",
+  "slug": "web-designer-at-tablet-width",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-210-web-designer-at-tablet-width",
+  "pr": "711",
+  "landing": "landings/PLAN-210.md",
+  "seq": 210
+}

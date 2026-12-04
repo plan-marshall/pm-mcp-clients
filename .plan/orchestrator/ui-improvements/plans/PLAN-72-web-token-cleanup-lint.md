@@ -17,6 +17,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
 
+> **Landing note 2026-12-04:** PLAN-211 (#708 `e94c4e11`), PLAN-207 (#710 `518f1586`), PLAN-210 (#711 `760ad480`) and PLAN-218 (#709 `0e07b7b3`) landed: the gate "after PLAN-211, 12 shared files" and the PLAN-207 overlap are met; `ProcessDesigner.svelte` CSS anchors moved by about 60 lines or more; `PlanSettingsModal` was rewritten (the `:396,407` borders moved); the vocabulary baseline is 38 findings in 11 files (was 54 in 13); the guard `motion-and-breakpoints.test.ts` exists (bans `max-width: 768px`, 767 is the frame).
+
 ## Objective
 
 Remove the old token aliases and add a stylelint rule that fails on a raw hex value or an old token name in a view (VD-S-08; stylelint approved by the operator).
