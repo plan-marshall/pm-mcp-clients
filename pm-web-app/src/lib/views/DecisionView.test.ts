@@ -1015,6 +1015,78 @@ describe('DecisionView component', () => {
       expect(outcomeLine).not.toHaveTextContent('answered in the console');
     });
 
+    it('selects the displayed successor when groups interleave projects', async () => {
+      const a: DecisionEnvelope = {
+        ...mockDecision,
+        id: 'dec-a',
+        title: 'First in X',
+        project: 'X',
+        delivered_at: '2026-10-14T08:00:00Z',
+      };
+      const b: DecisionEnvelope = {
+        ...mockDecision,
+        id: 'dec-b',
+        title: 'Only in Y',
+        project: 'Y',
+        delivered_at: '2026-10-14T08:10:00Z',
+      };
+      const c: DecisionEnvelope = {
+        ...mockDecision,
+        id: 'dec-c',
+        title: 'Second in X',
+        project: 'X',
+        delivered_at: '2026-10-14T08:20:00Z',
+      };
+      // Grouped by project the list shows X: a, c, then Y: b.
+      let list = [a, b, c];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      const detail = await renderOpen('dec-a');
+
+      list = [b, c];
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      await switchTo('dec-c');
+      expect(window.location.pathname).toBe('/decisions/dec-c');
+    });
+
+    it('names the answer when its event arrives before the request resolves', async () => {
+      const emit = captureEvents();
+      let list: DecisionEnvelope[] = [
+        { ...multipartDecision, parts: multipartDecision.parts.map((part) => ({ ...part })) },
+      ];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      let release: (() => void) | null = null;
+      vi.spyOn(apiClient, 'answerDecision').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ status: 'answered' });
+          }),
+      );
+      const detail = await renderOpen('dec-multipart');
+      const groups = () => within(detail).getAllByTestId(/^options-dec-multipart-/);
+      await fireEvent.click(groups()[0].querySelector('input[value="1"]')!);
+      await waitFor(() => expect(groups()).toHaveLength(2));
+      await fireEvent.click(groups()[1].querySelector('input[value="1"]')!);
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+      const sent = vi.mocked(apiClient.answerDecision).mock.calls[0][1];
+
+      // The event is handled first, while the answer request is still in flight.
+      list = [];
+      await emit('decision.answered', {
+        id: 'dec-multipart',
+        answer: '1',
+        request_id: sent.request_id,
+      });
+      await act(() => release!());
+
+      await waitFor(() =>
+        expect(screen.getByTestId('decision-outcome')).toHaveTextContent(
+          'Decided: A file per plan, Automatically',
+        ),
+      );
+    });
+
     it('says where and how a decision was answered elsewhere', async () => {
       const emit = captureEvents();
       render(DecisionView);
