@@ -1795,7 +1795,7 @@
         {/if}
       {/if}
 
-      {#if reopened[dec.id]?.n === pIdx + 1}
+      {#if partAvailable(dec, part, pIdx) && reopened[dec.id]?.n === pIdx + 1}
         <p class="part-reopened" data-testid="part-reopened-{dec.id}" role="status">
           {$t('decision.part.reopened', {
             n: reopened[dec.id].n,
