@@ -1115,6 +1115,31 @@ describe('DecisionView component', () => {
       );
     });
 
+    it('reopens a dependent part when the own-words toggle clears an answered part', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...multipartDecision,
+          parts: multipartDecision.parts.map((part) => ({ ...part, allow_own_words: true })),
+        },
+      ]);
+      const detail = await renderOpen('dec-multipart');
+      const groups = within(detail).getAllByTestId(/^options-dec-multipart-/);
+      await fireEvent.click(groups[0].querySelector('input[value="1"]')!);
+      await waitFor(() =>
+        expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
+      );
+      await fireEvent.click(
+        within(detail).getAllByTestId(/^options-dec-multipart-/)[1].querySelector('input[value="1"]')!,
+      );
+
+      // Replacing the answer with own words changes it: the dependent part is reopened.
+      await fireEvent.click(within(detail).getAllByText('in my own words')[0]);
+
+      expect(within(detail).getByTestId('part-reopened-dec-multipart')).toHaveTextContent(
+        'Part 2 was opened again, because part 1 changed.',
+      );
+    });
+
     it('opens a dependent part fresh without saying it was reopened', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([splitThenRecommended]);
       const detail = await renderOpen('dec-split-dependent');
