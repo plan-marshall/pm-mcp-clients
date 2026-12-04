@@ -961,8 +961,10 @@ describe('DecisionView component', () => {
       list = [mockWaiver];
       await act(() => release!());
 
-      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
-        'Decided: Rebase onto main',
+      await waitFor(() =>
+        expect(screen.getByTestId('decision-outcome')).toHaveTextContent(
+          'Decided: Rebase onto main',
+        ),
       );
     });
 
