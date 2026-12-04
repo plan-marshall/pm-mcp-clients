@@ -1,14 +1,49 @@
 # pm-mcp-clients
 
+## Status
+
+[![Java CI with Maven](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/maven.yml/badge.svg)](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/maven.yml)
+[![Integration Tests](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/integration-tests.yml/badge.svg)](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/integration-tests.yml)
+[![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey.svg)](LICENSE.md)
+
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=plan-marshall_pm-mcp-clients&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=plan-marshall_pm-mcp-clients)
+[![Lines of Code](https://sonarcloud.io/api/project_badges/measure?project=plan-marshall_pm-mcp-clients&metric=ncloc)](https://sonarcloud.io/summary/new_code?id=plan-marshall_pm-mcp-clients)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=plan-marshall_pm-mcp-clients&metric=coverage)](https://sonarcloud.io/summary/new_code?id=plan-marshall_pm-mcp-clients)
+
 [![Theme Readability Audit](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/theme-readability.yml/badge.svg?branch=main)](https://github.com/plan-marshall/pm-mcp-clients/actions/workflows/theme-readability.yml)
 
 The Theme Readability Audit guards WCAG 2.1 contrast, axe-core accessibility, declared view coverage and interface-text parity across all 23 views; it runs on every merge to `main` (never blocking a merge) and locally from `pm-web-e2e` with `npm run test:theme`.
+
+## What is it?
 
 The client contract of [plan-marshall-mcp](https://github.com/plan-marshall/plan-marshall-mcp) and everything that runs outside the daemon: the contract of the daemon's API, the job launcher, the relay, the terminal client, the mock runtime and the web app with its browser tests. The modules, what each holds and what it may depend on are listed only in the [Module Structure Specification](../plan-marshall-documentation/doc/specification/module-structure.adoc#modules) of `plan-marshall-documentation` (the repositories checked out beside each other).
 
 The modules are proprietary software; see [LICENSE.md](LICENSE.md). They are deployed as `SNAPSHOT` versions to the GitHub Packages registry of the organisation `plan-marshall` on every merge to `main` and are never released; the product consumes them from there.
 
-A machine that builds needs a token for the registry; the setup is described in the developer documentation of plan-marshall-mcp (`doc/developer/registry-setup.adoc`). The Maven CLI reads the registry profile from [`.mvn/settings.xml`](.mvn/settings.xml) through `.mvn/maven.config`; the Java extension's m2e importer resolves the same file differently, so keep the same `plan-marshall` profile and repositories in `~/.m2/settings.xml` beside the token as well. Without it the editor can report the parent POM as unresolvable while `./mvnw` builds. In VS Code, set `java.autobuild.enabled` to `false` and `java.configuration.updateBuildConfiguration` to `automatic` in your user or workspace settings (`.vscode/` stays local and is not tracked): Maven is the build, and a background JDT build competes with `./mvnw` for CPU and output folders.
+A machine that builds needs a token for the registry; the one-time setup is described in [Registry Setup](../plan-marshall-documentation/doc/developer/registry-setup.adoc). The Maven CLI reads the registry profile from [`.mvn/settings.xml`](.mvn/settings.xml) through `.mvn/maven.config`; the Java extension's m2e importer resolves the same file differently, so keep the same `plan-marshall` profile and repositories in `~/.m2/settings.xml` beside the token as well. Without it the editor can report the parent POM as unresolvable while `./mvnw` builds. In VS Code, set `java.autobuild.enabled` to `false` and `java.configuration.updateBuildConfiguration` to `automatic` in your user or workspace settings (`.vscode/` stays local and is not tracked): Maven is the build, and a background JDT build competes with `./mvnw` for CPU and output folders.
+
+## Documentation
+
+The requirements, use cases, roadmap, shared specifications and user documentation live in
+[plan-marshall-documentation](https://github.com/plan-marshall/plan-marshall-documentation). The
+specifications of the client modules, their implementation watch, traceability and design live beside the code:
+
+* [Specification](doc/Specification.adoc) — the index of the technical specifications implemented here
+* [Implementation Watch](doc/ImplementationWatch.adoc) — the watch items of those specifications
+* [Traceability](doc/Traceability.adoc) — what each implemented requirement is implemented by, verified by and documented in
+* [Design](doc/design/README.adoc) — the design of the clients and of what they share
+* [Architecture Decision Records](doc/adr/README.adoc) — the ADR index of the repository
+* [Work Packages](doc/plans/README.adoc) — the work-package index and its package files
+
+## Build
+
+The build is Maven through the wrapper; the module-level commands are in the "Build" section of
+[CLAUDE.md](CLAUDE.md#build). The mandatory path before a pull request is:
+
+```bash
+./mvnw verify -Ppre-commit   # Quality gate: rewrites licence headers and OpenRewrite recipes (review and commit the diff)
+./mvnw verify                # Full verify
+```
 
 ---
 
