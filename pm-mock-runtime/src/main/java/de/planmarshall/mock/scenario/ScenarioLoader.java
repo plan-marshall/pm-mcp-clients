@@ -463,7 +463,7 @@ public class ScenarioLoader {
             applyCarriedScheduledCapture(carried, announced, served, retained, index, scenario, stateId);
             return;
         }
-        if (!(served.get(announced.planId()) instanceof PlanChangesCaptured current)) {
+        if (!(served.get(announced.planId()) instanceof PlanChangesCaptured)) {
             throw new ScenarioValidationException(scenario, stateId, eventField(index),
                     "the plan " + announced.planId()
                             + " has no capture in the state for the announcement to move");
