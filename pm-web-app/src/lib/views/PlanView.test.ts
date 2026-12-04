@@ -905,7 +905,9 @@ describe('PlanView component', () => {
       ),
     );
     expect(screen.getByTestId('task-title')).toHaveTextContent('TASK-001');
-    expect(screen.getByTestId('activity-feed')).not.toHaveTextContent('Reading the relay transport');
+    expect(screen.getByTestId('activity-feed')).not.toHaveTextContent(
+      'Reading the relay transport',
+    );
   });
 
   it('shows the empty feed for a done task whose explicit activity route is empty', async () => {
@@ -2228,7 +2230,11 @@ describe('PlanView’s Changes tab', () => {
   it('shows both models of a model_differs entry and keeps the launch model in the head', async () => {
     // Arrange: the PLAN-162 fixture's entry, pinned to the two models it names.
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       task_id: 'TASK-003',
       role: 'implement',
@@ -2261,7 +2267,11 @@ describe('PlanView’s Changes tab', () => {
   it('shows both models of a model_differs entry the live stream reports', async () => {
     // Arrange: the activity's live stream carries the entry's own fields, not the fetched list's.
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
     let emit: ((event: string, data: unknown) => void) | null = null;
     vi.spyOn(apiClient, 'subscribeTaskActivity').mockImplementation((_planId, _taskId, handler) => {
       emit = handler;
@@ -3821,7 +3831,11 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     const unsubscribe = vi.fn();
     const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
@@ -4043,7 +4057,11 @@ describe('PlanView on a task’s level', () => {
 
   it('returns to the plan’s tabs when the plan’s head is selected', async () => {
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
 
@@ -4078,7 +4096,11 @@ describe('PlanView on a task’s level', () => {
 
   it('closes the task and keeps the part’s node when a part of the list is selected', async () => {
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
 
@@ -4092,7 +4114,11 @@ describe('PlanView on a task’s level', () => {
 
   it('stands the activity rows and the off-track banner in the task’s column, not in the plan’s', async () => {
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
 
@@ -4120,7 +4146,11 @@ describe('PlanView on a task’s level', () => {
   it('opens no activity stream while the task’s column cannot render', async () => {
     vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(new Error('scope_not_found'));
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
 
@@ -4142,7 +4172,11 @@ describe('PlanView on a task’s level', () => {
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValue(mockTaskActivityForLevel);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('task-column');
@@ -4167,7 +4201,11 @@ describe('PlanView on a task’s level', () => {
     const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
     const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
@@ -4188,7 +4226,11 @@ describe('PlanView on a task’s level', () => {
     const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
     const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
@@ -4233,7 +4275,11 @@ describe('PlanView on a task’s level', () => {
     };
     const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('task-column');
