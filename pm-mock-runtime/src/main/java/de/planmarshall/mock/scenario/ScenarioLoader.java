@@ -260,13 +260,13 @@ public class ScenarioLoader {
     }
 
     /**
-     * Holds every captured plan's changes to the plan's size of change, so the list a client reads and
-     * the size the plan carries can only ever be one measurement
-     * ({@code 01-processes-and-transport.adoc#plan-changes}): the files, their lines added and removed
-     * and their count beyond the footprint are added up and compared with every {@code change} the
-     * state serves for that plan — the scenario's static routes and the state's own overrides. The
-     * fixture is decoded with the {@code pm-api} codecs either way, so a malformed changes fixture
-     * fails the load.
+     * Holds every captured plan's changes to the plan's size of change
+     * ({@code 01-processes-and-transport.adoc#plan-changes}): a whole list's files, their lines added
+     * and removed and their count beyond the footprint add up to every {@code change} the state serves
+     * for that plan — the scenario's static routes and the state's own overrides. A cut list answers
+     * the listed files only, so its listed files plus its {@code files_omitted} are the declared count,
+     * and no listed figure stands above the declared one. The fixture is decoded with the
+     * {@code pm-api} codecs either way, so a malformed changes fixture fails the load.
      * <p>
      * A scenario that models no captures at all ({@code reports-and-system} and the other case
      * scenarios) serves sizes without a changes fixture; its plans' changes are not part of what it
@@ -382,8 +382,9 @@ public class ScenarioLoader {
     }
 
     /**
-     * The figures each plan keeps while the sequence runs: the captured answers' totals, and the size a
-     * state declares for a capture that is already gone (the plan's last capture).
+     * The figures each plan keeps while the sequence runs: the size each captured answer stands for (a
+     * whole list's totals, a cut list's declared count), and the size a state declares for a capture
+     * that is already gone (the plan's last capture).
      *
      * @param sizes  the sizes of change the state serves, by plan
      * @param served the answers the sequence serves at its start, by plan
@@ -724,6 +725,11 @@ public class ScenarioLoader {
         }
         var contents = new LinkedHashMap<String, PlanChangeFile>();
         if (answer instanceof PlanChangesCaptured captured) {
+            if (captured.truncated() && captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
+                throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                        "the cut changes of " + captured.planId() + " list " + captured.files().size()
+                                + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
+            }
             requirePathOrder(captured, scenario);
             try {
                 if (entry.containsKey(FIXTURE_CONTENTS)) {
@@ -765,11 +771,6 @@ public class ScenarioLoader {
         if (declared == null) {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
                     "the plan " + captured.planId() + " carries no size of change for its list to agree with");
-        }
-        if (captured.truncated() && captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
-            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                    "the cut changes of " + captured.planId() + " list " + captured.files().size()
-                            + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
         }
         for (var size : declared) {
             if (!agreesWith(captured, size)) {

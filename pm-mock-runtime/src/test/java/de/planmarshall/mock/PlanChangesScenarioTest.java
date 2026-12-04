@@ -266,11 +266,18 @@ class PlanChangesScenarioTest {
                 var process = get(runtime, "/api/v1/plans/" + FIX_RELAY + "/process");
                 var tree = ProcessTree.fromMap(JsonTree.asObject(JsonTree.parse(process.body())));
 
+                var totals = captured.totals();
                 assertAll(
-                        () -> assertEquals(new ChangeSize(12, 340, 27, 2), captured.totals(),
+                        () -> assertEquals(new ChangeSize(12, 340, 27, 2), totals,
                                 "the totals cover the listed files only"),
                         () -> assertEquals(captured.files().size() + captured.filesOmitted(), tree.change().files(),
-                                "the plan's whole size is the listed files plus the files left out"));
+                                "the plan's whole size is the listed files plus the files left out"),
+                        () -> assertEquals(tree.change().insertions(), totals.insertions(),
+                                "the listed insertions are the plan's own"),
+                        () -> assertEquals(tree.change().deletions(), totals.deletions(),
+                                "the listed deletions are the plan's own"),
+                        () -> assertEquals(tree.change().unplanned(), totals.unplanned(),
+                                "the listed unplanned files are the plan's own"));
             }
         }
 
@@ -908,6 +915,22 @@ class PlanChangesScenarioTest {
 
             var root = JsonTree.asObject(JsonTree.parse(valid));
             fixRelayEntry(startRuntime(root)).put("files_omitted", 5);
+
+            refusesTheLoad(JsonTree.write(root), FIX_RELAY);
+        }
+
+        @Test
+        @DisplayName("refuses a cut list that lists more files than the runtime's bound")
+        void refusesACutListOverTheBound() throws Exception {
+            var valid = scenarioJson();
+            var root = JsonTree.asObject(JsonTree.parse(valid));
+            var rows = JsonTree.asArray(fixRelayEntry(startRuntime(root)).get("files"));
+            var shell = JsonTree.asObject(rows.getFirst());
+            for (var index = rows.size(); index <= 1000; index++) {
+                var row = new LinkedHashMap<>(shell);
+                row.put("path", "zz/" + index + ".java");
+                rows.add(row);
+            }
 
             refusesTheLoad(JsonTree.write(root), FIX_RELAY);
         }

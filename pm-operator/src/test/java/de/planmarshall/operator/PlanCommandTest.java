@@ -1018,7 +1018,7 @@ class PlanCommandTest {
                 assertAll(
                                     () -> assertEquals(0, code, err.toString()),
                                     () -> assertTrue(text.contains("fix-relay \u203a changes \u00b7 at 9f3c2ab"
-                                                        + " \u00b7 12 files \u00b7 +340 \u221227 \u00b7 2 unplanned"), text),
+                                                        + " \u00b7 16 files \u00b7 +340 \u221227 \u00b7 2 unplanned"), text),
                                     () -> assertTrue(text.contains("A  pm-api/src/main/java/de/planmarshall/api/changes"
                                                         + "/PlanChangeFile.java"), text),
                                     () -> assertTrue(text.contains("+54"), text),
