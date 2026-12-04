@@ -432,21 +432,20 @@ class OverviewChangesKeysTest {
         void fileReadDoesNotHoldApplicationMonitor() throws Exception {
             open();
             keys.handle(TuiKeyAction.CHANGES);
-            var acquired = new AtomicBoolean();
+            var acquiredDuringRead = new AtomicBoolean();
             var completed = new CountDownLatch(1);
             var probeFailure = new AtomicReference<Throwable>();
             var probeThreadRef = new AtomicReference<Thread>();
             onFileRead = () -> {
                 var probe = new Thread(() -> {
                     synchronized (app) {
-                        acquired.set(true);
+                        completed.countDown();
                     }
-                    completed.countDown();
                 }, "monitor-probe");
                 probeThreadRef.set(probe);
                 probe.start();
                 try {
-                    completed.await(1, TimeUnit.SECONDS);
+                    acquiredDuringRead.set(completed.await(1, TimeUnit.SECONDS));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     probeFailure.set(e);
@@ -461,7 +460,7 @@ class OverviewChangesKeysTest {
             }
 
             assertAll(
-                                () -> assertTrue(acquired.get(),
+                                () -> assertTrue(acquiredDuringRead.get(),
                                                     "another thread must acquire OverviewFullScreenApp monitor while file read waits"),
                                 () -> assertNull(probeFailure.get()),
                                 () -> assertTrue(rowsText().contains("@@"), rowsText()));
