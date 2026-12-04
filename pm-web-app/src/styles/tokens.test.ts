@@ -865,7 +865,7 @@ describe('tokens.css: static scans over the source tree', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles) {
       const content = fs.readFileSync(file, 'utf8');
-      if (/\bLessonSourceModal\b|\blessonSourceModalStore\b|\bopenLessonSource\b/.test(content)) {
+      if (/\bLessonSourceModal\b|\blessonSourceModalStore\b|\blessonSource\b/.test(content)) {
         offenders.push(path.relative(srcDir, file));
       }
     }

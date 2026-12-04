@@ -88,6 +88,8 @@
   /** The automatic mode the last act set, so a resource that has not caught up cannot undo it. */
   let autoValue = $state<boolean | null>(null);
   let archiveCheck = $state<ArchiveCheck | null>(null);
+  /** Whether the archive check read failed, so its absence is not "still being read". */
+  let archiveCheckFailed = $state(false);
   let busy = $state(false);
   let notice = $state('');
   let failure = $state('');
@@ -304,13 +306,15 @@
 
   /** Why the archive cannot run, or `undefined` while it can. */
   let archiveReason = $derived(
-    archiveCheck === null
-      ? $t('control.archive.reason.unread')
-      : archiveCheck.passed
-        ? undefined
-        : archiveCheck.completion_review_first
-          ? $t('control.archive.reason.review_first')
-          : $t('control.archive.reason.open_check'),
+    archiveCheckFailed
+      ? $t('control.archive.reason.unreadable')
+      : archiveCheck === null
+        ? $t('control.archive.reason.unread')
+        : archiveCheck.passed
+          ? undefined
+          : archiveCheck.completion_review_first
+            ? $t('control.archive.reason.review_first')
+            : $t('control.archive.reason.open_check'),
   );
 
   /**
@@ -486,6 +490,7 @@
     loadedSubject = key;
     actions = null;
     archiveCheck = null;
+    archiveCheckFailed = false;
     holds = [];
     holdLoaded = false;
     holdOpen = false;
@@ -522,9 +527,16 @@
       if (!current()) return;
       actions = next;
       if (subjectKind === 'epic') {
-        const check = await apiClient.getEpicArchiveCheck(subjectId).catch(() => null);
-        if (!current()) return;
-        archiveCheck = check;
+        try {
+          const check = await apiClient.getEpicArchiveCheck(subjectId);
+          if (!current()) return;
+          archiveCheck = check;
+          archiveCheckFailed = false;
+        } catch {
+          if (!current()) return;
+          archiveCheck = null;
+          archiveCheckFailed = true;
+        }
       } else {
         const nextHolds = await apiClient.getPlanHolds(subjectId).catch(() => []);
         if (!current()) return;

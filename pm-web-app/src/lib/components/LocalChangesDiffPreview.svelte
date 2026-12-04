@@ -177,12 +177,17 @@
   }
 
   .local-changes__capture {
+    display: flex;
     align-self: flex-start;
   }
 
   @media (max-width: 480px) {
     .local-changes__capture {
       align-self: stretch;
+    }
+
+    .local-changes__capture :global(.btn) {
+      flex: 1;
     }
   }
 </style>
