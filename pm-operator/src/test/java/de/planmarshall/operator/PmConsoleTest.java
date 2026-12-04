@@ -224,16 +224,21 @@ class PmConsoleTest {
 
     @ParameterizedTest(name = "{0}: quit is an unknown verb and exit ends the console")
     @CsvSource(delimiter = '|', value = {
-                        "en_US.UTF-8 | \u2717 quit is not a verb. \u2192 pm-operator --help lists them.",
-                        "de_DE.UTF-8 | \u2717 quit ist kein Verb. \u2192 pm-operator --help listet sie auf."})
+                        "en_US.UTF-8 | is not a verb. \u2192 pm-operator --help lists them.",
+                        "de_DE.UTF-8 | ist kein Verb. \u2192 pm-operator --help listet sie auf."})
     @DisplayName("quit is an unknown verb while exit leaves the console, in English and German")
-    void quitIsUnknownVerbAndExitEndsConsole(String locale, String expectedNotice) throws Exception {
-        var output = executeConsole(locale, "quit", "exit");
+    void quitIsUnknownVerbAndExitEndsConsole(String locale, String expectedSuffix) throws Exception {
+        var between = "probe-" + Generators.letterStrings(6, 10).next();
+        var after = "after-" + Generators.letterStrings(6, 10).next();
+        var output = executeConsole(locale, "quit", between, "exit", after);
 
         assertAll(
-                            () -> assertTrue(output.contains(expectedNotice), output),
-                            () -> assertFalse(output.contains("exit is not a verb"), output),
-                            () -> assertFalse(output.contains("exit ist kein Verb"), output));
+                            () -> assertTrue(output.contains("\u2717 quit " + expectedSuffix), output),
+                            () -> assertTrue(output.contains("\u2717 " + between + " " + expectedSuffix),
+                                                "between command runs after quit: " + output),
+                            () -> assertFalse(output.contains(after),
+                                                "commands after exit must not run: " + output),
+                            () -> assertFalse(output.contains("exit " + expectedSuffix), output));
     }
 
     @Test
@@ -252,7 +257,7 @@ class PmConsoleTest {
                             () -> assertTrue(output.contains("Gibt einen angehaltenen Plan auf."), output),
                             () -> assertTrue(output.contains("L\u00f6st, was einen Plan aufh\u00e4lt (UC-CTL-4)."), output),
                             () -> assertTrue(output.contains("Zeigt oder \u00e4ndert die eigenen Einstellungen eines Plans (UC-CTL-5)."), output),
-                            () -> assertTrue(output.contains("Chattet mit der Planungs-Role eines Plans."), output),
+                            () -> assertTrue(output.contains("Chattet mit der Planungsrolle eines Plans."), output),
                             () -> assertTrue(output.contains("Gibt den Abschlussbericht eines Plans aus."), output),
                             () -> assertFalse(output.contains("Inspects or controls plans."), output),
                             () -> assertFalse(output.contains("Starts a plan from its sources."), output),
