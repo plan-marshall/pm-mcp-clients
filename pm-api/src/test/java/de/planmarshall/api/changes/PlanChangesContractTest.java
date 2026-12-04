@@ -23,6 +23,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.event.EventName;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.overview.ChangeSize;
@@ -34,6 +36,7 @@ import de.planmarshall.api.process.ActivityEntryKind;
  * round-tripped literally, plus the event and the activity kind a capture adds.
  */
 @DisplayName("PlanChangesContractTest")
+@EnableGeneratorController
 class PlanChangesContractTest {
 
     /** The escape a worker or the project could plant in a path or a line, as the wire spells it. */
@@ -50,7 +53,7 @@ class PlanChangesContractTest {
             + "\"renamed_from\":\"pm-api/src/test/java/de/planmarshall/api/overview/PlanChangesContractTest.java\","
             + "\"status\":\"renamed\",\"added\":61,\"removed\":8,\"binary\":false,\"unplanned\":false},"
             + "{\"path\":\"doc/design/shared/" + CONTROL_JSON + "plan-changes.svg\",\"status\":\"modified\","
-            + "\"added\":0,\"removed\":0,\"binary\":true,\"unplanned\":true}]}";
+            + "\"added\":0,\"removed\":0,\"binary\":true,\"unplanned\":true}],\"truncated\":false}";
 
     private static final String FILE = "{\"path\":\"pm-api/src/main/java/de/planmarshall/api/changes/"
             + "PlanChanges.java\",\"hunks\":[{\"old_start\":1,\"old_len\":1,\"new_start\":1,\"new_len\":3,"
@@ -120,6 +123,43 @@ class PlanChangesContractTest {
             var captured = assertInstanceOf(PlanChangesCaptured.class, PlanChangesAnswer.fromJson(LIST));
 
             assertEquals(new ChangeSize(3, 145, 8, 1), captured.totals());
+        }
+
+        private static final String ONE_FILE = "[{\"path\":\"a/A.java\",\"status\":\"added\",\"added\":1,"
+                + "\"removed\":0,\"binary\":false,\"unplanned\":false}]";
+
+        private static String capturedList(String extraMembers) {
+            return "{\"plan_id\":\"fix-relay\",\"state\":\"captured\",\"head\":\"9f3c2ab41d7e\","
+                    + "\"base_ref\":\"main\",\"files\":" + ONE_FILE + extraMembers + "}";
+        }
+
+        @Test
+        @DisplayName("round-trips a cut list with the count of the files it left out")
+        void cutListRoundTrip() throws Exception {
+            var filesOmitted = Generators.integers(1, 999).next();
+            var json = capturedList(",\"truncated\":true,\"files_omitted\":" + filesOmitted);
+
+            var answer = PlanChangesAnswer.fromJson(json);
+
+            assertEquals(json, wireJson(answer));
+        }
+
+        @Test
+        @DisplayName("writes a whole list as not cut, with no count of files left out")
+        void wholeListNamesNoCount() throws Exception {
+            var json = capturedList(",\"truncated\":false");
+
+            var answer = PlanChangesAnswer.fromJson(json);
+
+            assertEquals(json, wireJson(answer));
+        }
+
+        @Test
+        @DisplayName("reads a list that names no truncated as a whole list")
+        void absentTruncatedReadsWhole() throws Exception {
+            var answer = PlanChangesAnswer.fromJson(capturedList(""));
+
+            assertEquals(capturedList(",\"truncated\":false"), wireJson(answer));
         }
     }
 
@@ -264,6 +304,42 @@ class PlanChangesContractTest {
         @DisplayName("a list that names one path twice is refused")
         void duplicatePath() {
             assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(DUPLICATE_PATHS));
+        }
+
+        private static final String CUT_LIST_WITHOUT_A_COUNT = "{\"plan_id\":\"fix-relay\","
+                + "\"state\":\"captured\",\"head\":\"9f3c2ab41d7e\",\"base_ref\":\"main\",\"files\":[],"
+                + "\"truncated\":true}";
+
+        @Test
+        @DisplayName("a cut list names the files it left out")
+        void cutListWithoutACount() {
+            assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(CUT_LIST_WITHOUT_A_COUNT));
+        }
+
+        @Test
+        @DisplayName("a list that left nothing out names no omitted file")
+        void countWithoutTruncation() {
+            var filesOmitted = Generators.integers(1, 999).next();
+            var notCut = "{\"plan_id\":\"fix-relay\",\"state\":\"captured\",\"head\":\"9f3c2ab41d7e\","
+                    + "\"base_ref\":\"main\",\"files\":[],\"truncated\":false,\"files_omitted\":"
+                    + filesOmitted + "}";
+            var absent = "{\"plan_id\":\"fix-relay\",\"state\":\"captured\",\"head\":\"9f3c2ab41d7e\","
+                    + "\"base_ref\":\"main\",\"files\":[],\"files_omitted\":" + filesOmitted + "}";
+
+            assertAll(
+                    () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(notCut)),
+                    () -> assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(absent)));
+        }
+
+        @Test
+        @DisplayName("a count of omitted files is never negative")
+        void negativeCount() {
+            var filesOmitted = -Generators.integers(1, 999).next();
+            var json = "{\"plan_id\":\"fix-relay\",\"state\":\"captured\",\"head\":\"9f3c2ab41d7e\","
+                    + "\"base_ref\":\"main\",\"files\":[],\"truncated\":true,\"files_omitted\":"
+                    + filesOmitted + "}";
+
+            assertThrows(IOException.class, () -> PlanChangesAnswer.fromJson(json));
         }
 
         @Test

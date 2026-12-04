@@ -1,9 +1,16 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import PlanChanges from './PlanChanges.svelte';
 import { apiClient } from '../api/client';
 import type { ChangeSizeRecord, PlanChangesAnswer, PlanChangeFile } from '../api/client';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
+
+afterEach(() => {
+  currentLocale.set('en');
+  messagesStore.set(loadMessages('en'));
+});
 
 /**
  * The size line and the tab read the same measurement; the component holds the list and one file's
@@ -191,6 +198,75 @@ describe('PlanChanges', () => {
     expect(await screen.findByTestId('changes-truncated')).toHaveTextContent(
       '120 more lines not shown',
     );
+  });
+
+  it('names the files a cut list left out, in en and de', async () => {
+    // Arrange
+    vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue({
+      ...CAPTURED,
+      truncated: true,
+      files_omitted: 4,
+    });
+
+    // Act
+    render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: null,
+      onSelectFile: () => {},
+    });
+
+    // Assert
+    expect(await screen.findByTestId('changes-list-truncated')).toHaveTextContent(
+      '4 more files not shown',
+    );
+
+    currentLocale.set('de');
+    messagesStore.set(loadMessages('de'));
+
+    expect(await screen.findByTestId('changes-list-truncated')).toHaveTextContent(
+      '4 weitere Dateien nicht gezeigt',
+    );
+  });
+
+  it('shows no cut notice for a whole list', async () => {
+    // Arrange
+    vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue(CAPTURED);
+
+    // Act
+    render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: null,
+      onSelectFile: () => {},
+    });
+
+    // Assert
+    await screen.findByTestId('changes-title');
+    expect(screen.queryByTestId('changes-list-truncated')).toBeNull();
+  });
+
+  it('shows the plan’s whole size in the head, not the listed sum', async () => {
+    // Arrange: the plan carries five files, the cut list answers three of them.
+    vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue({
+      ...CAPTURED,
+      truncated: true,
+      files_omitted: 2,
+      files: CAPTURED.files.slice(0, 3),
+    });
+
+    // Act
+    render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: null,
+      onSelectFile: () => {},
+    });
+
+    // Assert
+    const title = await screen.findByTestId('changes-title');
+    expect(title).toHaveTextContent('5 files');
+    expect(title).not.toHaveTextContent('3 files');
   });
 
   it('answers a binary file with its row only, and no lines', async () => {

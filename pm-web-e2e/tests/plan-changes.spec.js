@@ -38,7 +38,7 @@ test.describe('A plan’s changes (PLAN-164)', () => {
 
     // The size line opens the tab and says the figures of the same capture.
     const size = page.locator('[data-testid="plan-change-size"]');
-    await expect(size).toContainText('12 files');
+    await expect(size).toContainText('16 files');
     await expect(size).toContainText('+340');
     await size.click();
 

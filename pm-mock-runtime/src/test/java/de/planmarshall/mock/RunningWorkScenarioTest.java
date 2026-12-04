@@ -383,7 +383,7 @@ class RunningWorkScenarioTest {
                 assertEquals("fix-relay", JsonTree.string(measured, "plan_id"));
                 var change = JsonTree.asObject(measured.get("change"));
                 assertNotNull(change, "a plan of a measured scenario carries change");
-                assertEquals(12, JsonTree.integer(change, "files"));
+                assertEquals(16, JsonTree.integer(change, "files"));
                 assertEquals(340, JsonTree.integer(change, "insertions"));
                 assertEquals(27, JsonTree.integer(change, "deletions"));
                 assertEquals(2, JsonTree.integer(change, "unplanned"));

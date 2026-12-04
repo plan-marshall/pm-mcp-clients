@@ -363,41 +363,48 @@
     </h3>
 
     <div class="plan-changes__body" class:plan-changes__body--wide={wide}>
-      <ol class="change-list">
-        {#each answer.files as file (file.path)}
-          <li class="change-row" class:change-row--current={selectedFile === file.path}>
-            <button
-              type="button"
-              class="change-row__open"
-              data-testid="change-row"
-              data-status={file.binary ? 'binary' : file.status}
-              aria-current={selectedFile === file.path ? 'true' : undefined}
-              onclick={() => onSelectFile(file.path)}
-            >
-              <span class="change-status mono">{statusMark(file)}</span>
-              <span class="change-path mono" title={stripControlSequences(file.path)}
-                >{stripControlSequences(file.path)}</span
+      <div class="change-list-column">
+        <ol class="change-list">
+          {#each answer.files as file (file.path)}
+            <li class="change-row" class:change-row--current={selectedFile === file.path}>
+              <button
+                type="button"
+                class="change-row__open"
+                data-testid="change-row"
+                data-status={file.binary ? 'binary' : file.status}
+                aria-current={selectedFile === file.path ? 'true' : undefined}
+                onclick={() => onSelectFile(file.path)}
               >
-              {#if file.renamed_from}
-                <span class="change-from mono"
-                  >← {stripControlSequences(file.renamed_from)}</span
+                <span class="change-status mono">{statusMark(file)}</span>
+                <span class="change-path mono" title={stripControlSequences(file.path)}
+                  >{stripControlSequences(file.path)}</span
                 >
-              {/if}
-              {#if file.binary}
-                <span class="change-count">{$t('plan.changes.binary')}</span>
-              {:else}
-                <span class="change-count change-count--added mono">+{file.added}</span>
-                {#if file.removed > 0}
-                  <span class="change-count change-count--removed mono">−{file.removed}</span>
+                {#if file.renamed_from}
+                  <span class="change-from mono"
+                    >← {stripControlSequences(file.renamed_from)}</span
+                  >
                 {/if}
-              {/if}
-              {#if file.unplanned}
-                <span class="change-unplanned">{$t('plan.changes.unplanned')}</span>
-              {/if}
-            </button>
-          </li>
-        {/each}
-      </ol>
+                {#if file.binary}
+                  <span class="change-count">{$t('plan.changes.binary')}</span>
+                {:else}
+                  <span class="change-count change-count--added mono">+{file.added}</span>
+                  {#if file.removed > 0}
+                    <span class="change-count change-count--removed mono">−{file.removed}</span>
+                  {/if}
+                {/if}
+                {#if file.unplanned}
+                  <span class="change-unplanned">{$t('plan.changes.unplanned')}</span>
+                {/if}
+              </button>
+            </li>
+          {/each}
+        </ol>
+        {#if answer.truncated}
+          <p class="change-list__truncated text-muted" data-testid="changes-list-truncated">
+            {$t('plan.changes.list_truncated', { files: answer.files_omitted ?? 0 })}
+          </p>
+        {/if}
+      </div>
 
       <div class="change-file">
         {#if selectedFile !== null}
@@ -494,6 +501,18 @@
     padding: 0;
     display: flex;
     flex-direction: column;
+  }
+
+  .change-list-column {
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .change-list__truncated {
+    margin: 0;
+    font-size: var(--text-xs);
   }
 
   .change-row {

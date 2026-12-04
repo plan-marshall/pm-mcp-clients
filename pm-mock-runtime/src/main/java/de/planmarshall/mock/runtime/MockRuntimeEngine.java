@@ -1576,7 +1576,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * Writes the size of the capture the changes route serves onto a plan's representation: the
      * capture's own totals where the plan is captured, no size where its changes were never captured,
      * and the figures of its last capture where that capture is gone — the tab stays present then and
-     * says its reason (`plan-view.adoc`, The Changes; Absent).
+     * says its reason (`plan-view.adoc`, The Changes; Absent). A cut list answers the listed files
+     * only, so its plan's whole size is the declared one the seed kept.
      *
      * @param planId the plan's id
      * @param copy   the representation to patch
@@ -1585,7 +1586,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         synchronized (planChangesLock) {
             var answer = planChanges.get(planId);
             if (answer instanceof PlanChangesCaptured captured) {
-                copy.put(FIELD_CHANGE, captured.totals().toMap());
+                copy.put(FIELD_CHANGE, sizeOf(captured, planChangeSizes.get(planId)).toMap());
                 return;
             }
             if (answer instanceof PlanChangesUnavailable) {
@@ -1777,7 +1778,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         planChanges.put(answer.planId(), answer);
         var files = new LinkedHashMap<String, PlanChangeFile>();
         if (answer instanceof PlanChangesCaptured captured) {
-            planChangeSizes.put(answer.planId(), captured.totals());
+            planChangeSizes.put(answer.planId(), sizeOf(captured, declaredChangeOf(answer.planId())));
             for (var content : fixtureObjects(entry, FIXTURE_CONTENTS, PATH_PLAN_CHANGES_CONTENTS)) {
                 var file = readFixture(() -> PlanChangeFile.fromMap(content), PATH_PLAN_CHANGES_CONTENTS);
                 files.put(file.path(), file);
@@ -9032,12 +9033,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return "the plan " + announced.planId()
                         + " has no capture in the fixture for the announcement to move";
             }
-            if (!captured.totals().equals(announced.size())) {
+            var kept = planChangeSizes.get(announced.planId());
+            if (kept == null || !kept.equals(announced.size())) {
                 return "the announced size of " + announced.planId()
-                        + " contradicts the files the mock serves";
+                        + " contradicts the size the mock serves";
             }
             planChanges.put(announced.planId(), new PlanChangesCaptured(captured.planId(),
-                    announced.head(), captured.baseRef(), captured.files()));
+                    announced.head(), captured.baseRef(), captured.files(),
+                    captured.truncated(), captured.filesOmitted()));
         }
         return null;
     }
@@ -9072,7 +9075,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             planChanges.put(answer.planId(), answer);
             planChangeFiles.put(answer.planId(), new LinkedHashMap<>(decoded.contents()));
-            applyCaptureSize(answer);
+            applyCaptureSize(answer, announced.size());
         }
         return null;
     }
@@ -9091,7 +9094,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return ANNOUNCEMENT_OF + announced.planId() + " names the head " + announced.head()
                         + ", its capture " + captured.head();
             }
-            if (!captured.totals().equals(announced.size())) {
+            if (!agreesWith(captured, announced.size())) {
                 return "the announced size of " + announced.planId()
                         + " contradicts the files its capture carries";
             }
@@ -9150,20 +9153,107 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the size the plan's process route declares, or {@code null} when it declares none
      */
     private @Nullable ChangeSize declaredChangeOf(String planId) {
-        var route = activeRoute("GET", PATH_PLANS_PREFIX + planId + SUFFIX_PROCESS);
-        if (route == null || !(route.representation() instanceof Map<?, ?> representation)) {
-            return null;
+        var runtime = currentRuntimeFixture();
+        if (runtime != null && runtime.get(FIXTURE_ROUTES) instanceof Map<?, ?> overrides) {
+            var declared = sizeDeclaredIn(planId, overrides.values());
+            if (declared != null) {
+                return declared;
+            }
         }
-        var declared = JsonTree.asObject(representation.get(FIELD_CHANGE));
-        if (declared == null) {
-            return null;
+        for (var route : currentScenario.get().routes().values()) {
+            var declared = sizeDeclaredIn(planId, route.representation());
+            if (declared != null) {
+                return declared;
+            }
         }
+        return null;
+    }
+
+    /**
+     * @param planId the plan's id
+     * @param value  a route representation, or a collection, list or map of them
+     * @return the size the tree declares for the plan, or {@code null} when it declares none
+     */
+    private static @Nullable ChangeSize sizeDeclaredIn(String planId, @Nullable Object value) {
+        if (value instanceof Map<?, ?> raw) {
+            return sizeDeclaredInMap(planId, JsonTree.asObject(raw));
+        }
+        if (value instanceof Iterable<?> members) {
+            for (var member : members) {
+                var declared = sizeDeclaredIn(planId, member);
+                if (declared != null) {
+                    return declared;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param planId the plan's id
+     * @param map    one route representation
+     * @return the size the map, or a tree below it, declares for the plan, or {@code null}
+     */
+    private static @Nullable ChangeSize sizeDeclaredInMap(String planId, Map<String, Object> map) {
+        if (planId.equals(JsonTree.string(map, KEY_PLAN_ID))) {
+            var own = sizeOfChangeMember(map);
+            if (own != null) {
+                return own;
+            }
+        }
+        for (var member : map.values()) {
+            var declared = sizeDeclaredIn(planId, member);
+            if (declared != null) {
+                return declared;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param map an object that may carry a {@code change}
+     * @return the size the member names, or {@code null}
+     */
+    private static @Nullable ChangeSize sizeOfChangeMember(Map<String, Object> map) {
         try {
-            return ChangeSize.fromMap(declared);
+            return ChangeSize.fromMap(JsonTree.asObject(map.get(FIELD_CHANGE)));
         } catch (IllegalArgumentException _) {
-            // A size the codec refuses is no measurement.
+            // A size the codec refuses is no measurement; a deeper declaration may stand.
             return null;
         }
+    }
+
+    /**
+     * The size of change a capture stands for. A whole list is its own measurement; a cut list
+     * answers part of its files, so its plan's whole size is the declared one.
+     *
+     * @param captured the capture
+     * @param declared the size the plan declares, or {@code null} when it declares none
+     * @return the plan's size of change
+     */
+    private static ChangeSize sizeOf(PlanChangesCaptured captured, @Nullable ChangeSize declared) {
+        return captured.truncated() && declared != null ? declared : captured.totals();
+    }
+
+    /**
+     * Whether a capture can stand for the declared size. A whole list is exactly the declared
+     * measurement; a cut list answers the listed files and names the rest, so the listed files plus
+     * the files left out are the declared count, and no listed figure exceeds the declared one.
+     *
+     * @param captured the capture
+     * @param declared the size an announcement names, or the plan's own
+     * @return whether the capture agrees with it
+     */
+    private static boolean agreesWith(PlanChangesCaptured captured, ChangeSize declared) {
+        if (!captured.truncated()) {
+            return captured.totals().equals(declared);
+        }
+        var listed = captured.totals();
+        return (long) listed.files() + captured.filesOmitted() == declared.files()
+                && listed.insertions() <= declared.insertions()
+                && listed.deletions() <= declared.deletions()
+                && listed.unplanned() <= declared.unplanned()
+                && (long) listed.unplanned() + captured.filesOmitted() >= declared.unplanned();
     }
 
     /**
@@ -9180,13 +9270,15 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * Records the figures a capture leaves the plan with: the capture's own where it is captured, the
-     * last successful capture's where it is gone, and none where the plan was never captured.
+     * last successful capture's where it is gone, and none where the plan was never captured. A cut
+     * capture leaves the whole size its announcement names, never the listed files alone.
      *
-     * @param answer the answer just served
+     * @param answer   the answer just served
+     * @param declared the plan's whole size the announcement names
      */
-    private void applyCaptureSize(PlanChangesAnswer answer) {
+    private void applyCaptureSize(PlanChangesAnswer answer, ChangeSize declared) {
         if (answer instanceof PlanChangesCaptured captured) {
-            planChangeSizes.put(answer.planId(), captured.totals());
+            planChangeSizes.put(answer.planId(), sizeOf(captured, declared));
         } else if (answer instanceof PlanChangesNotCaptured) {
             planChangeSizes.remove(answer.planId());
         }
