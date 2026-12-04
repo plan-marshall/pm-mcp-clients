@@ -132,6 +132,16 @@
    */
   const ownRequests = new Map<string, string>();
 
+  /**
+   * The own answers whose `decision.answered` has not been handled yet, by decision, each with the
+   * words that name the chosen answer. A reload can drop the decision before its event arrives; the
+   * kept words name the answer until the event, the close, or that reload is handled.
+   */
+  const pendingOwnAnswers = new Map<string, string>();
+
+  /** The decisions whose own outcome line the reload already wrote; a late event adds no second one. */
+  const announcedOwnAnswers = new Set<string>();
+
   /** Invalidates every chat continuation still in flight, as closing the panel does. */
   function invalidateChat(): void {
     chatGeneration += 1;
@@ -574,6 +584,43 @@
   }
 
   /**
+   * @param dec a decision this client is answering
+   * @returns the words that name the chosen answer, option label by option label
+   */
+  function ownAnswerText(dec: DecisionEnvelope): string {
+    return dec.parts
+      .map((part, index) => {
+        const key = answerOf(dec, part, index);
+        return key ? optionLabelOf(dec, key, part) : '';
+      })
+      .filter((label) => label !== '')
+      .join(', ');
+  }
+
+  /**
+   * Keeps the answer's words until its event, its close, or a reload that drops it is handled.
+   *
+   * @param dec the decision this client just answered
+   */
+  function rememberOwnAnswer(dec: DecisionEnvelope): void {
+    pendingOwnAnswers.set(dec.id, ownAnswerText(dec));
+  }
+
+  /**
+   * Names an own answer a reload dropped before its event, and moves on, as the event does.
+   */
+  function announceDroppedOwnAnswers(): void {
+    for (const [id, answer] of pendingOwnAnswers) {
+      // A decision still listed, or one that never arrived, has nothing to announce here.
+      if (decisions.some((dec) => dec.id === id) || !seenIds.has(id)) continue;
+      pendingOwnAnswers.delete(id);
+      announcedOwnAnswers.add(id);
+      outcome = { tone: 'success', text: $t('decision.outcome.answered', { answer }) };
+      removeDecision(id);
+    }
+  }
+
+  /**
    * @param id the decision an answer names
    * @param requestId the request id the answering client sent, where it sent one
    * @returns whether this client sent that answer
@@ -634,29 +681,35 @@
         // operator chose. The decision is taken from the list here, before it is dropped below.
         const answered = decisions.find((decision) => decision.id === id);
         const optionKey = answer.answer || '';
-        const label = optionLabelOf(answered, optionKey);
-        if (isOwnAnswer(id, answer.request_id, answer.channel)) {
-          outcome = { tone: 'success', text: $t('decision.outcome.answered', { answer: label }) };
-        } else {
-          outcome = {
-            tone: 'neutral',
-            text: answer.device
-              ? $t('decision.outcome.answered_elsewhere', {
-                  channel:
-                    answer.channel === 'cli' || answer.channel === 'web'
-                      ? $t(`decision.channel.${answer.channel}`)
-                      : $t('decision.channel.other'),
-                  device: answer.device,
-                  answer: label,
-                })
-              : $t('decision.outcome.answered_elsewhere_no_device', {
-                  channel:
-                    answer.channel === 'cli' || answer.channel === 'web'
-                      ? $t(`decision.channel.${answer.channel}`)
-                      : $t('decision.channel.other'),
-                  answer: label,
-                }),
-          };
+        const own = isOwnAnswer(id, answer.request_id, answer.channel);
+        // A reload can drop the decision before this event: the words kept at the answer name it.
+        const kept = own ? pendingOwnAnswers.get(id) : undefined;
+        const label = kept ?? optionLabelOf(answered, optionKey);
+        const announced = announcedOwnAnswers.delete(id);
+        pendingOwnAnswers.delete(id);
+        // The reload that already named this answer owns the line; a late event adds none.
+        if (!announced) {
+          outcome = own
+            ? { tone: 'success', text: $t('decision.outcome.answered', { answer: label }) }
+            : {
+                tone: 'neutral',
+                text: answer.device
+                  ? $t('decision.outcome.answered_elsewhere', {
+                      channel:
+                        answer.channel === 'cli' || answer.channel === 'web'
+                          ? $t(`decision.channel.${answer.channel}`)
+                          : $t('decision.channel.other'),
+                      device: answer.device,
+                      answer: label,
+                    })
+                  : $t('decision.outcome.answered_elsewhere_no_device', {
+                      channel:
+                        answer.channel === 'cli' || answer.channel === 'web'
+                          ? $t(`decision.channel.${answer.channel}`)
+                          : $t('decision.channel.other'),
+                      answer: label,
+                    }),
+              };
         }
         ownRequests.delete(id);
         if (chatDecisionId === id) {
@@ -672,6 +725,8 @@
       const id = closeData?.id;
       if (id) {
         ownRequests.delete(id);
+        pendingOwnAnswers.delete(id);
+        announcedOwnAnswers.delete(id);
         if (chatDecisionId === id) {
           // A revision that removed the need for the decision withdraws it; every other outcome
           // (answered, waived, declined) is an answer, and the chat ends with it as answered.
@@ -736,6 +791,8 @@
       if (request !== decisionsRequest) return;
       decisions = loaded;
       for (const dec of decisions) seenIds.add(dec.id);
+      // A reload can answer for an own answer before its event arrives: name it here then.
+      announceDroppedOwnAnswers();
       hasShownDecisions = true;
       void refreshDecisionsCount();
     } catch (err: unknown) {
@@ -915,6 +972,7 @@
       });
       clearActFailure(`answer:${key}`);
       setAnswer(dec, part, index, option);
+      rememberOwnAnswer(dec);
       void loadDecisions(true);
     } catch (err: unknown) {
       ownRequests.delete(dec.id);
@@ -954,6 +1012,7 @@
         });
       }
       clearActFailure(`answer:${submittingKey}`);
+      rememberOwnAnswer(dec);
       void loadDecisions(true);
     } catch (err: unknown) {
       ownRequests.delete(dec.id);
