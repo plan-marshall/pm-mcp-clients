@@ -100,10 +100,10 @@ describe('OnboardingView component', () => {
 
     render(OnboardingView);
 
-    // The state carries no `count` for the title's placeholder, so the screen's own key stands and
-    // the runtime's summary is the sentence under it.
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Details');
-    expect(screen.getByText('Checking harnesses')).toBeInTheDocument();
+    // The state carries no `count` for the title's placeholder, so the runtime's summary is the
+    // heading (the terminal's order) and is not repeated as the sentence under it.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Checking harnesses');
+    expect(screen.getAllByText('Checking harnesses')).toHaveLength(1);
     // A probe states no role, harness or model, so the screen names none (the model sentence
     // belongs to the states that do state them, as `catalogue.advise` does).
     expect(screen.queryByText(/steward is working/i)).not.toBeInTheDocument();

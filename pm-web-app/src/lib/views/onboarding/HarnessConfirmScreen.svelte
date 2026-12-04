@@ -13,7 +13,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.harness.confirm.title" />
+    <StateHeading {view} />
   </div>
   {#if view.field('default')}
     <p class="state-card__summary">

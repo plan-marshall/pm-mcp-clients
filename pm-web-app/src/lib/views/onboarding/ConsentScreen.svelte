@@ -21,11 +21,21 @@
   /**
    * Takes the decline link.
    *
-   * A state that offers no `no`/`decline` link answers with its first link that is not the primary
-   * act, never with the primary one: the refusal must not accept what it declines.
+   * A state that offers no `no`/`decline` link answers with its first link that is neither the
+   * primary act nor an acceptance of it (`yes`, `remember`, `yes_remember`) nor the consent's
+   * separate "without advice" act: the refusal must never accept what it declines.
    */
   function decline(): void {
-    const target = view.linkBy('no', 'decline') ?? view.links.find((link) => !link.isPrimary);
+    const target =
+      view.linkBy('no', 'decline') ??
+      view.links.find(
+        (link) =>
+          !link.isPrimary &&
+          link.id !== 'yes' &&
+          link.id !== 'remember' &&
+          link.id !== 'yes_remember' &&
+          link.id !== 'no_advice',
+      );
     if (target) view.onLink(target.id, { remember: false });
   }
 
@@ -37,13 +47,7 @@
 
   /** The catalogue's heading of the consent state, and the runtime's summary under it. */
   const heading = $derived(
-    headingTextsOf(
-      view.state,
-      view.field('summary'),
-      'onboard.state.untitled',
-      translator.current,
-      hasMessage,
-    ),
+    headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage),
   );
 </script>
 

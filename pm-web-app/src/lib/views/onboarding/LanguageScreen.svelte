@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from '../../components/Button.svelte';
   import LanguageChoice from '../../components/LanguageChoice.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
@@ -6,6 +7,9 @@
 
   /** The language choice (`language.choose`, `language.reconfigure`). */
   let { view }: ScreenProps = $props();
+
+  /** The later run's step out, when the state offers one. */
+  const backLink = $derived(view.linkBy('back'));
 
   /** Records both languages: the model language follows the interface one when it is "same". */
   function record(choice: { interface: string; model: string }): void {
@@ -20,7 +24,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.language.choose.title" />
+    <StateHeading {view} />
     <p class="state-card__summary">{$t('onboard.language.choose.intro')}</p>
   </div>
   <LanguageChoice
@@ -31,4 +35,11 @@
     busy={view.busy}
     onRecord={record}
   />
+  {#if backLink}
+    <div class="state-card__actions">
+      <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
+        {view.linkLabel(backLink.id)}
+      </Button>
+    </div>
+  {/if}
 </div>

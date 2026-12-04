@@ -245,6 +245,95 @@ test.describe('The cut-back onboarding states (D1, D2)', () => {
   });
 });
 
+test.describe('The Change round trips of the harness and the store (D2)', () => {
+  /** Moves the mock to auto.result and reloads, so every case starts at the result. */
+  async function openResult(page, request) {
+    await openOnboarding(page, request);
+    const moved = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/auto.result`);
+    expect(moved.ok()).toBeTruthy();
+    await page.reload();
+    await expect(page.getByTestId('auto-result')).toBeVisible();
+  }
+
+  /** @returns the state the mock runtime reports now */
+  async function mockState(request) {
+    const read = await request.get(`${MOCK_RUNTIME_URL}/mock/state`);
+    expect(read.ok()).toBeTruthy();
+    return (await read.json()).state;
+  }
+
+  test('runs a harness Change through its consent and set, back to the result', async ({
+    page,
+    request,
+  }) => {
+    await openResult(page, request);
+
+    await page.getByTestId('auto-result-change-harness').click();
+    // The reconfigure consent's catalogue title needs no fact and is usable, so it is the heading;
+    // the summary equals it and is suppressed.
+    await expect(
+      page.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Look for harnesses' }).click();
+    await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
+
+    await page.getByTestId('harness-check').click();
+    await expect(page.getByTestId('auto-result')).toBeVisible();
+  });
+
+  test('returns from a declined harness Change to its reconfigure state', async ({
+    page,
+    request,
+  }) => {
+    await openResult(page, request);
+
+    await page.getByTestId('auto-result-change-harness').click();
+    await page.getByRole('button', { name: 'Not now' }).click();
+
+    await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
+    await expect.poll(() => mockState(request)).toBe('harness.reconfigure');
+  });
+
+  test('leaves a harness Change by Back to the settings state the scenario names', async ({
+    page,
+    request,
+  }) => {
+    await openResult(page, request);
+
+    await page.getByTestId('auto-result-change-harness').click();
+    await page.getByRole('button', { name: 'Look for harnesses' }).click();
+    await page.getByRole('button', { name: 'Back to the settings' }).click();
+
+    // The settings frame has no screen in the onboarding; the fallback names the terminal. The
+    // runtime's own state is the assertion that Back landed on the settings, not another state.
+    await expect(page.getByTestId('missing-screen')).toBeVisible();
+    await expect.poll(() => mockState(request)).toBe('settings.choose');
+  });
+
+  test('runs a store Change through its set, back to the result', async ({ page, request }) => {
+    await openResult(page, request);
+
+    await page.getByTestId('auto-result-change-store').click();
+    await page.getByTestId('store-record').click();
+
+    await expect(page.getByTestId('auto-result')).toBeVisible();
+    await expect.poll(() => mockState(request)).toBe('auto.result');
+  });
+
+  test('leaves a store Change by Back to the settings state the scenario names', async ({
+    page,
+    request,
+  }) => {
+    await openResult(page, request);
+
+    await page.getByTestId('auto-result-change-store').click();
+    await page.getByTestId('store-action-back').click();
+
+    await expect(page.getByTestId('missing-screen')).toBeVisible();
+    await expect.poll(() => mockState(request)).toBe('settings.choose');
+  });
+});
+
 test.describe('The one settings view', () => {
   test('replaces the old machine settings address with the setup tab', async ({ page, request }) => {
     // The settings are reachable once the machine is onboarded.

@@ -2,6 +2,7 @@
   import Button from '../../components/Button.svelte';
   import { t } from '../../i18n';
   import type { ScreenProps } from './screens';
+  import StateHeading from './StateHeading.svelte';
 
   /**
    * No usable harness (`harness.none`, UC-ONB-4).
@@ -12,8 +13,8 @@
    * `harness.blocked`, never of this state, and the mock-only `checks[]`, `path`, `check` and
    * `later` are gone with it.
    *
-   * The heading is the catalogue's, never the runtime's `summary`: that summary is a single ASCII
-   * line (`hypermedia-format/01-…:90-93`) and stands as a sentence under the heading.
+   * The heading follows the one rule of the frame (`StateHeading`): the catalogue's title, the
+   * runtime's summary where that title is unusable, and the untitled line last.
    */
   let { view }: ScreenProps = $props();
 
@@ -24,20 +25,11 @@
   }
 
   const known = $derived(view.arrayField<InstallHint>('known'));
-
-  /** The runtime's summary, unless it repeats the catalogue's heading. */
-  const summary = $derived.by(() => {
-    const text = view.field('summary');
-    return text !== undefined && text.trim() !== $t('onboard.harness.none.title') ? text : null;
-  });
 </script>
 
 <div class="state-card" data-testid="harness-none">
   <div class="state-card__header">
-    <h1 class="state-card__title">{$t('onboard.harness.none.title')}</h1>
-    {#if summary}
-      <p class="state-card__summary">{summary}</p>
-    {/if}
+    <StateHeading {view} />
   </div>
 
   {#if known.length > 0}

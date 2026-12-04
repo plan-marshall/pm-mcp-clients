@@ -80,7 +80,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.auto.result.title" />
+    <StateHeading {view} />
   </div>
   <table class="result-table" data-testid="auto-result">
     <thead>

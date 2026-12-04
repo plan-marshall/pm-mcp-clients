@@ -32,7 +32,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.catalogue.select.title" />
+    <StateHeading {view} />
   </div>
   <ModelsChoice
     models={view.arrayField<ModelRow>('models')}

@@ -26,7 +26,7 @@ A state is printed as three parts, the counterpart of the web app's frame (link:
 Allow 4 models? [Enter]   toggle: 1-5   b) back   q) leave   ?               ← prompt line
 ----
 
-* *Step line*: `[n/7]`, the step's name, `·`, and the title of the state. A later run of one aspect has no counter (`Models · …`); a run on a project or a plan adds its level (`Models · project pm-mcp-clients · …`). Server states print no step line of their own: their progress lines follow the step line of their step.
+* *Step line*: `[n/7]`, the step's name, `·`, and the title of the state. A later run of one aspect has no counter (`Models · …`); a run on a project or a plan adds its level (`Models · project pm-mcp-clients · …`). Server states print no step line of their own: their progress lines follow the step line of their step. The title is the catalogue's title of the state; where that is unusable the runtime's summary stands as the title; the catalogue's untitled line stands last — one order for both clients (link:../web-app/onboarding.adoc#frame[Web App, Onboarding, Frame]).
 * *Content*: indented by two spaces, at most 80 columns; a web table is a list with the same columns as fields (link:../web-app/README.adoc#principles[Web App, Principles]); a long value (a path, a digest) is shortened in the middle with `…` and shown in full by `?`.
 * *Prompt line*: the primary link as a question with `[Enter]`, then the other links with their keys, then `?`. The prompt ends with `› ` where the operator types.
 * A new state is printed below the previous one, never over it: the scrollback is the transcript of the run. Only a check line and a progress line are rewritten in place while they run (<<checks>>).

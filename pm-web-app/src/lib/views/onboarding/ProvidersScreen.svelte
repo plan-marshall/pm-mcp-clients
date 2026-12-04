@@ -9,7 +9,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.providers.select.title" />
+    <StateHeading {view} />
   </div>
   <AspectChoice
     kind="providers"

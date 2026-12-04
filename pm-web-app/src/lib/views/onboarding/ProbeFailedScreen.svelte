@@ -22,7 +22,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.harness.probe-failed.title" />
+    <StateHeading {view} />
   </div>
   <dl class="detail-list" data-testid="probe-checks">
     {#each view.arrayField<Check>('checks') as check}

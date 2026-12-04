@@ -433,7 +433,7 @@
 
 <div class="state-card" data-testid="roles-screen">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.roles.review.title" />
+    <StateHeading {view} />
     {#if view.state?.state === 'roles.review'}
       <p class="state-card__summary">
         {$t('onboard.roles.review.defaults', { count: roles.length })}

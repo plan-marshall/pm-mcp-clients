@@ -218,7 +218,7 @@
 
 <div class="state-card" data-testid="defaults-screen">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.defaults.review.title" />
+    <StateHeading {view} />
     <p class="state-card__summary">{$t('onboard.defaults.review.override_note')}</p>
   </div>
 

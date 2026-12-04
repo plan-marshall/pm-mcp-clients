@@ -10,6 +10,8 @@
 package de.planmarshall.mock.scenario;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,10 +42,13 @@ List<ChatFailure> chatFailures) {
 
     /**
      * Compact constructor copying collections and ensuring non-null defaults.
+     *
+     * The links keep the scenario's order: the clients read the last link as the state's primary
+     * act, and `Map.copyOf`'s per-JVM randomized salt would reorder them from one run to the next.
      */
     public StateDefinition {
         Objects.requireNonNull(representation, "representation");
-        links = links == null ? Map.of() : Map.copyOf(links);
+        links = links == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(links));
         events = events == null ? List.of() : List.copyOf(events);
         chatFailures = chatFailures == null ? List.of() : List.copyOf(chatFailures);
     }

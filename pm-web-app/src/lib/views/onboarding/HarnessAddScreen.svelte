@@ -13,7 +13,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.harness.add.title" />
+    <StateHeading {view} />
   </div>
   <dl class="detail-list">
     {#if view.field('name')}

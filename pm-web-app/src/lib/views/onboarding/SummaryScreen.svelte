@@ -20,7 +20,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.settings.title" />
+    <StateHeading {view} />
   </div>
   <ul class="completed-list" data-testid="setup-summary">
     {#each view.arrayField<Aspect>('aspects') as aspect}
