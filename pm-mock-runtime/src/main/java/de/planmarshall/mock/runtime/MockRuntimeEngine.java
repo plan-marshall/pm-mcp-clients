@@ -9040,6 +9040,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             planChanges.put(announced.planId(), new PlanChangesCaptured(captured.planId(),
                     announced.head(), captured.baseRef(), captured.files(),
                     captured.truncated(), captured.filesOmitted()));
+            planChangeSizes.put(announced.planId(), announced.size());
         }
         return null;
     }
@@ -9152,20 +9153,57 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the size the plan's process route declares, or {@code null} when it declares none
      */
     private @Nullable ChangeSize declaredChangeOf(String planId) {
-        var route = activeRoute("GET", PATH_PLANS_PREFIX + planId + SUFFIX_PROCESS);
-        if (route == null || !(route.representation() instanceof Map<?, ?> representation)) {
-            return null;
+        for (var route : currentScenario.get().routes().values()) {
+            var declared = sizeDeclaredIn(planId, route.representation());
+            if (declared != null) {
+                return declared;
+            }
         }
-        var declared = JsonTree.asObject(representation.get(FIELD_CHANGE));
-        if (declared == null) {
-            return null;
+        var runtime = currentRuntimeFixture();
+        if (runtime != null && runtime.get(FIXTURE_ROUTES) instanceof Map<?, ?> overrides) {
+            for (var member : overrides.values()) {
+                var declared = sizeDeclaredIn(planId, member);
+                if (declared != null) {
+                    return declared;
+                }
+            }
         }
-        try {
-            return ChangeSize.fromMap(declared);
-        } catch (IllegalArgumentException _) {
-            // A size the codec refuses is no measurement.
-            return null;
+        return null;
+    }
+
+    /**
+     * @param planId the plan's id
+     * @param value  a route representation, or a list or map of them
+     * @return the size the tree declares for the plan, or {@code null} when it declares none
+     */
+    private static @Nullable ChangeSize sizeDeclaredIn(String planId, @Nullable Object value) {
+        if (value instanceof Map<?, ?> raw) {
+            var map = JsonTree.asObject(raw);
+            if (planId.equals(JsonTree.string(map, KEY_PLAN_ID))) {
+                try {
+                    var declared = ChangeSize.fromMap(JsonTree.asObject(map.get(FIELD_CHANGE)));
+                    if (declared != null) {
+                        return declared;
+                    }
+                } catch (IllegalArgumentException _) {
+                    // A size the codec refuses is no measurement; a deeper declaration may stand.
+                }
+            }
+            for (var member : map.values()) {
+                var declared = sizeDeclaredIn(planId, member);
+                if (declared != null) {
+                    return declared;
+                }
+            }
+        } else if (value instanceof List<?> list) {
+            for (var member : list) {
+                var declared = sizeDeclaredIn(planId, member);
+                if (declared != null) {
+                    return declared;
+                }
+            }
         }
+        return null;
     }
 
     /**

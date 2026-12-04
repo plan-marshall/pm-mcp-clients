@@ -588,6 +588,21 @@ class PlanChangesScenarioTest {
         }
 
         @Test
+        @DisplayName("a head-only announcement keeps the whole size it accepted")
+        void headOnlyAnnouncementKeepsTheAcceptedSize() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var broadcast = broadcast(runtime,
+                        new PlanChangeCapturedEvent(FIX_RELAY, "a1b2c3d4e5f6", 16, 341, 27, 2));
+
+                assertEquals(200, broadcast.status(), broadcast.bodyText());
+                var process = get(runtime, "/api/v1/plans/" + FIX_RELAY + "/process");
+                var tree = ProcessTree.fromMap(JsonTree.asObject(JsonTree.parse(process.body())));
+                assertEquals(new ChangeSize(16, 341, 27, 2), tree.change(),
+                        "the plan keeps the whole size the announcement accepted");
+            }
+        }
+
+        @Test
         @DisplayName("refuses an announcement whose size contradicts the files the mock serves")
         void refusesAContradictingCapture() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
@@ -920,19 +935,21 @@ class PlanChangesScenarioTest {
         }
 
         @Test
-        @DisplayName("refuses a cut list that lists more files than the runtime's bound")
-        void refusesACutListOverTheBound() throws Exception {
+        @DisplayName("refuses a list that names more files than the runtime's bound")
+        void refusesAListOverTheBound() throws Exception {
             var valid = scenarioJson();
             var root = JsonTree.asObject(JsonTree.parse(valid));
             var rows = JsonTree.asArray(fixRelayEntry(startRuntime(root)).get("files"));
             var shell = JsonTree.asObject(rows.getFirst());
             for (var index = rows.size(); index <= 1000; index++) {
                 var row = new LinkedHashMap<>(shell);
-                row.put("path", "zz/" + index + ".java");
+                row.put("path", String.format("zz/%05d.java", index));
                 rows.add(row);
             }
 
-            refusesTheLoad(JsonTree.write(root), FIX_RELAY);
+            var refused = assertThrows(ScenarioValidationException.class,
+                    () -> ScenarioLoader.load(JsonTree.write(root), StandardScenarios.RUNNING_WORK));
+            assertTrue(refused.getMessage().contains("more than the runtime's bound"), refused.getMessage());
         }
 
         @Test

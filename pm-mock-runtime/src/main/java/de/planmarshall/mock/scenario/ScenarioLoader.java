@@ -473,6 +473,7 @@ public class ScenarioLoader {
                             + sizeText(announced.size()) + ") contradicts the files the state serves ("
                             + sizeText(current.totals()) + ")");
         }
+        retained.put(announced.planId(), announced.size());
     }
 
     /**
@@ -754,9 +755,9 @@ public class ScenarioLoader {
      * @param scenario the scenario identifier for error reporting
      */
     private static void requireWithinTheBound(PlanChangesCaptured captured, String scenario) {
-        if (captured.truncated() && captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
+        if (captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                    "the cut changes of " + captured.planId() + " list " + captured.files().size()
+                    "the changes of " + captured.planId() + " list " + captured.files().size()
                             + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
         }
     }
