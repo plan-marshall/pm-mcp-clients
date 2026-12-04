@@ -59,5 +59,5 @@ The engine's line numbers come from the landing records; read them against the c
 
 ## Related, decided in the clients
 
-- **The list-level `truncated`** (the 1,000-file bound) is specified by the engine. The clients build it in `changes-list-truncated`, whose grounding re-reads that passage first.
+- **The list-level `truncated`** (the 1,000-file bound) is specified by the engine. The clients build it in `changes-list-truncated`, whose grounding re-reads that passage first. BUILT 2026-12-04 (PLAN-214, #715 `bbbe0b4f`): the wire names are `truncated` (a boolean, written always, absent reads whole) and `files_omitted` (a non-negative count, written only when cut; a cut without a count, a count without a cut and a negative count are refused on decode). OPEN for the engine: confirm the name `files_omitted` and that `truncated` is a boolean beside the count, not the count itself.
 - **Which act Keep is in the decomposition review:** the D0 of `web-decomposition-keep-and-read-back` settles it against the engine's decomposition specification. If there is no act, that plan stops and the question joins this brief.

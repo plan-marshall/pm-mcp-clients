@@ -18,6 +18,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-211 (#708) changed the `app.html` inline script (strict `light`/`dark` check plus `style.colorScheme`; `theme.ts applyTheme` sets it too): the line "the inline script storage is not changed by this plan; a test that finds it changed fails" is true only against the new script; `+layout.svelte` anchors moved by −9 lines (PLAN-207 removed the `LessonSourceModal` mount).
 
+> **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `client.ts:5200-5235` and `:3121-3130` shift +10 (lines 53, 55, 98, 248). PLAN-235 (#716 `79effc72`) landed: it touched `OnboardingView.svelte` (+3 lines at `:87-96`), `onboarding.spec.js` (+89 lines at `:248-335`) and `onboarding.adoc` (the heading rule is now `:44`, the focus rule `:45`; `:41` and `onboarding.spec.js:52` still hold); lines 12 and 238 still name PLAN-206 as the holder of `OnboardingView.svelte`.
+
 ## Objective
 
 Operator request of 2026-10-30: the light/dark/system control no longer stands on every page, and settings of one type are not spread over several plans (operator, same day). The two preferences of the browser, **theme** and **language**, are therefore handled together here: each control is offered in exactly two places:

@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-214",
+  "slug": "changes-list-truncated",
+  "workstream": "WS-01",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-214-changes-list-truncated",
+  "pr": "715",
+  "landing": "landings/PLAN-214.md",
+  "seq": 214
+}
