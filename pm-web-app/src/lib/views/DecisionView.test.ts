@@ -36,7 +36,7 @@ describe('DecisionView component', () => {
       {
         part_id: 'part-1',
         question: 'How should the branch be updated?',
-        answer_type: 'single_choice',
+        answer_type: 'one_option',
         recommendation: 'rebase',
         recommending_role: 'outline',
         allow_own_words: true,
@@ -700,6 +700,31 @@ describe('DecisionView component', () => {
       await fireEvent.keyDown(within(detail).getByRole('button', { name: 'Decide' }), {
         key: 'Enter',
       });
+
+      expect(apiClient.answerDecision).not.toHaveBeenCalled();
+    });
+
+    it('decides on Enter fired on the chosen radio option', async () => {
+      const detail = await renderOpen();
+      const radio = within(detail).getByRole('radio', { name: /Rebase onto main/ });
+      await fireEvent.click(radio);
+
+      await fireEvent.keyDown(radio, { key: 'Enter' });
+
+      expect(apiClient.answerDecision).toHaveBeenCalledTimes(1);
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-101',
+        answerPayload({ option: 'rebase', note: undefined }),
+      );
+    });
+
+    it('posts nothing on Enter inside the own-words text area', async () => {
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByText('in my own words'));
+      const textarea = screen.getByTestId('own-words-dec-101-0');
+      await fireEvent.input(textarea, { target: { value: 'Use rebase please' } });
+
+      await fireEvent.keyDown(textarea, { key: 'Enter' });
 
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
     });

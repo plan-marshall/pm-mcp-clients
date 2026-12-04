@@ -136,8 +136,7 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
       .locator('.decisions-row')
       .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-decision-id')));
     const successor = ids[ids.indexOf('Q-007') + 1];
-    // `Enter` belongs to the decision's own surface, not to the option it was chosen on.
-    await page.locator('.decision-title').focus();
+    await expect(detail.getByRole('radio', { name: /Rebase onto main/ })).toBeFocused();
     await page.keyboard.press('Enter');
 
     // The success line is the form's own status: this client's answer, named by its option.
