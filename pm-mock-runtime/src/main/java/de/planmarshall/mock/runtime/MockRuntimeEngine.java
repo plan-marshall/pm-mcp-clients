@@ -9037,7 +9037,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         + " contradicts the files the mock serves";
             }
             planChanges.put(announced.planId(), new PlanChangesCaptured(captured.planId(),
-                    announced.head(), captured.baseRef(), captured.files()));
+                    announced.head(), captured.baseRef(), captured.files(),
+                    captured.truncated(), captured.filesOmitted()));
         }
         return null;
     }
