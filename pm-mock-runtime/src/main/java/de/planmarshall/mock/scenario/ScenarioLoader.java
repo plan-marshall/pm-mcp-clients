@@ -113,6 +113,8 @@ public class ScenarioLoader {
     /** The member a fixture entry uses to name its plan. */
     private static final String FIELD_PLAN_ID = "plan_id";
     private static final String FIXTURE_CONTENTS = "contents";
+    /** The runtime's bound on the files of one list answer ({@code plan_changes_files}). */
+    private static final int PLAN_CHANGES_FILES_BOUND = 1000;
     /** The member a {@code plan.change_captured} payload uses to carry the capture it announces. */
     private static final String FIELD_CAPTURE = "capture";
     /** The suffix of an event's field path, so every error names its field the same way. */
@@ -392,13 +394,46 @@ public class ScenarioLoader {
         var retained = new LinkedHashMap<String, ChangeSize>();
         for (var entry : served.entrySet()) {
             if (entry.getValue() instanceof PlanChangesCaptured captured) {
-                retained.put(entry.getKey(), captured.totals());
+                var declared = sizes.get(entry.getKey());
+                retained.put(entry.getKey(), sizeOf(captured, declared != null ? declared.getFirst() : null));
             }
         }
         for (var entry : sizes.entrySet()) {
             retained.putIfAbsent(entry.getKey(), entry.getValue().getFirst());
         }
         return retained;
+    }
+
+    /**
+     * The size of change a capture stands for. A whole list is its own measurement; a cut list
+     * answers part of its files, so its plan's whole size is the declared one the caller holds.
+     *
+     * @param captured the capture
+     * @param declared the size the plan declares, or {@code null} when it declares none
+     * @return the plan's size of change
+     */
+    private static ChangeSize sizeOf(PlanChangesCaptured captured, @Nullable ChangeSize declared) {
+        return captured.truncated() && declared != null ? declared : captured.totals();
+    }
+
+    /**
+     * Whether a capture can stand for the declared size. A whole list is exactly the declared
+     * measurement; a cut list answers the listed files and names the rest, so the listed files plus
+     * the files left out are the declared count, and no listed figure exceeds the declared one.
+     *
+     * @param captured the capture
+     * @param declared the size the plan declares, or the one an announcement names
+     * @return whether the capture agrees with it
+     */
+    private static boolean agreesWith(PlanChangesCaptured captured, ChangeSize declared) {
+        if (!captured.truncated()) {
+            return captured.totals().equals(declared);
+        }
+        var listed = captured.totals();
+        return listed.files() + captured.filesOmitted() == declared.files()
+                && listed.insertions() <= declared.insertions()
+                && listed.deletions() <= declared.deletions()
+                && listed.unplanned() <= declared.unplanned();
     }
 
     /**
@@ -431,7 +466,7 @@ public class ScenarioLoader {
                     "the plan " + announced.planId()
                             + " has no capture in the state for the announcement to move");
         }
-        if (!current.totals().equals(announced.size())) {
+        if (!agreesWith(current, announced.size())) {
             throw new ScenarioValidationException(scenario, stateId, eventField(index),
                     "the announced size of " + announced.planId() + " ("
                             + sizeText(announced.size()) + ") contradicts the files the state serves ("
@@ -492,7 +527,7 @@ public class ScenarioLoader {
         }
         served.put(announced.planId(), carried);
         if (carried instanceof PlanChangesCaptured captured) {
-            retained.put(announced.planId(), captured.totals());
+            retained.put(announced.planId(), sizeOf(captured, announced.size()));
         } else if (carried instanceof PlanChangesNotCaptured) {
             retained.remove(announced.planId());
         }
@@ -731,17 +766,39 @@ public class ScenarioLoader {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
                     "the plan " + captured.planId() + " carries no size of change for its list to agree with");
         }
-        var totals = captured.totals();
+        if (captured.truncated() && captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
+            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                    "the cut changes of " + captured.planId() + " list " + captured.files().size()
+                            + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
+        }
         for (var size : declared) {
-            if (!size.equals(totals)) {
+            if (!agreesWith(captured, size)) {
                 throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                        "the changes of " + captured.planId() + " do not add up to the plan's size of change:"
-                                + " files " + totals.files() + "/" + size.files()
-                                + ", insertions " + totals.insertions() + "/" + size.insertions()
-                                + ", deletions " + totals.deletions() + "/" + size.deletions()
-                                + ", unplanned " + totals.unplanned() + "/" + size.unplanned());
+                        changeDisagreement(captured, size));
             }
         }
+    }
+
+    /**
+     * @param captured the capture that disagrees with a size
+     * @param declared the size it disagrees with
+     * @return the refusal naming both sets of figures
+     */
+    private static String changeDisagreement(PlanChangesCaptured captured, ChangeSize declared) {
+        var listed = captured.totals();
+        if (!captured.truncated()) {
+            return "the changes of " + captured.planId() + " do not add up to the plan's size of change:"
+                    + " files " + listed.files() + "/" + declared.files()
+                    + ", insertions " + listed.insertions() + "/" + declared.insertions()
+                    + ", deletions " + listed.deletions() + "/" + declared.deletions()
+                    + ", unplanned " + listed.unplanned() + "/" + declared.unplanned();
+        }
+        return "the cut changes of " + captured.planId() + " do not add up to the plan's size of change:"
+                + " listed files " + listed.files() + " plus " + captured.filesOmitted() + " omitted,"
+                + " the plan names " + declared.files()
+                + "; listed insertions " + listed.insertions() + "/" + declared.insertions()
+                + ", deletions " + listed.deletions() + "/" + declared.deletions()
+                + ", unplanned " + listed.unplanned() + "/" + declared.unplanned();
     }
 
     /**
@@ -1141,12 +1198,14 @@ public class ScenarioLoader {
                         "the announcement of " + announced.planId() + " names the head " + announced.head()
                                 + ", its capture " + captured.head());
             }
-            if (!captured.totals().equals(announced.size())) {
+            if (!agreesWith(captured, announced.size())) {
                 var totals = captured.totals();
                 throw new ScenarioValidationException(scenario, stateId, field,
                         "the changes of " + captured.planId()
                                 + " do not add up to the size the announcement names:"
-                                + " files " + totals.files() + "/" + announced.filesTotal()
+                                + " files " + totals.files()
+                                + (captured.truncated() ? " (+" + captured.filesOmitted() + " omitted)" : "")
+                                + "/" + announced.filesTotal()
                                 + ", insertions " + totals.insertions() + "/" + announced.insertionsTotal()
                                 + ", deletions " + totals.deletions() + "/" + announced.deletionsTotal()
                                 + ", unplanned " + totals.unplanned() + "/" + announced.unplannedTotal());
