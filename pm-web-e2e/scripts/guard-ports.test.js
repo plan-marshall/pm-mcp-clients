@@ -22,7 +22,7 @@ test('strictPortIsBound: the real vite config binds the assigned port', () => {
 });
 
 test('strictPortIsBound: a config without the line is not bound', () => {
-  const config = ['export default defineConfig({', '  server: { port: 5173 },', '});', ''].join('\n');
+  const config = ['export default defineConfig({', '  server: { port: 4321 },', '});', ''].join('\n');
 
   assert.equal(strictPortIsBound(config), false);
 });

@@ -166,11 +166,12 @@ test('mockBuildNeeded: a class newer than the stamp asks for a rebuild', (t) => 
 
 test('mockBuildNeeded: a source file with the same mtime as the stamp asks for no rebuild', (t) => {
   const root = mockFixture(t);
-  const stampSeconds = STAMP_SECONDS + 10;
+  const stamp = path.join(root, 'pm-mock-runtime/target/.build-stamp');
+  const stampTime = fs.statSync(stamp).mtime;
   fs.utimesSync(
     path.join(root, 'pm-mock-runtime/src/main/resources/scenarios/web-pairing.json'),
-    stampSeconds,
-    stampSeconds,
+    stampTime,
+    stampTime,
   );
 
   const reason = mockBuildNeeded(root);
@@ -180,11 +181,12 @@ test('mockBuildNeeded: a source file with the same mtime as the stamp asks for n
 
 test('mockBuildNeeded: a class with the same mtime as the stamp asks for no rebuild', (t) => {
   const root = mockFixture(t);
-  const stampSeconds = STAMP_SECONDS + 10;
+  const stamp = path.join(root, 'pm-mock-runtime/target/.build-stamp');
+  const stampTime = fs.statSync(stamp).mtime;
   fs.utimesSync(
     path.join(root, 'pm-api/target/classes/de/planmarshall/api/MockRuntime.class'),
-    stampSeconds,
-    stampSeconds,
+    stampTime,
+    stampTime,
   );
 
   const reason = mockBuildNeeded(root);

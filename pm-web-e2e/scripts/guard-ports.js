@@ -8,8 +8,9 @@ import { DEFAULT_WEB_PORT, DEFAULT_MOCK_WEB_PORT } from '../tests/helpers/ports.
  * The port guard of pm-web-e2e: no test file names a port of its own, a port that is not a number
  * stops the run, and an assigned web port is held instead of being moved.
  *
- * The checks are exported so the Playwright spec runs the same ones the `test:ports-guard` script
- * runs; the script is the CLI over them.
+ * The checks are exported so the Playwright spec runs the same three; `scripts/guard-ports.test.js`
+ * covers the block-comment rule of `strictPortIsBound()` from here. `guard-ports.js` is the CLI over
+ * the checks.
  */
 
 const __filename = fileURLToPath(import.meta.url);
