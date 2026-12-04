@@ -21,18 +21,24 @@ import de.planmarshall.api.overview.ChangeSize;
 
 /**
  * The answer of a plan whose change was captured: the list of the capture, with the plan it belongs
- * to.
+ * to. A list the runtime cut carries {@code truncated} with the count of the files it left out; a
+ * cut list's {@link #totals()} cover the listed files only, and the plan's whole size is the process
+ * {@code change}.
  *
- * @param planId the plan the capture belongs to
- * @param head   the commit the capture measured
- * @param baseRef the base the capture measured against
- * @param files  the changed files, in path order
+ * @param planId       the plan the capture belongs to
+ * @param head         the commit the capture measured
+ * @param baseRef      the base the capture measured against
+ * @param files        the changed files, in path order
+ * @param truncated    whether the runtime left files out of the answer
+ * @param filesOmitted the count of the files left out, {@code 0} when nothing was cut
  */
 public record PlanChangesCaptured(
         String planId,
         String head,
         String baseRef,
-        List<PlanChangedFile> files
+        List<PlanChangedFile> files,
+        boolean truncated,
+        int filesOmitted
 ) implements PlanChangesAnswer {
 
     public PlanChangesCaptured {
@@ -40,6 +46,7 @@ public record PlanChangesCaptured(
         Objects.requireNonNull(head, "head");
         Objects.requireNonNull(baseRef, "baseRef");
         files = files != null ? List.copyOf(files) : List.of();
+        PlanChanges.requireCoherentCut(truncated, filesOmitted);
     }
 
     @Override
@@ -48,7 +55,8 @@ public record PlanChangesCaptured(
     }
 
     /**
-     * @return the size of the change, derived from the files
+     * @return the size of the listed files only; a cut list's totals do not cover the files the
+     *         runtime left out, and the plan's whole size is the process {@code change}
      */
     public ChangeSize totals() {
         return PlanChanges.totalsOf(files);
@@ -59,7 +67,7 @@ public record PlanChangesCaptured(
         var map = new LinkedHashMap<String, Object>();
         map.put(FIELD_PLAN_ID, planId);
         map.put(FIELD_STATE, state());
-        map.putAll(new PlanChanges(head, baseRef, files).toMap());
+        map.putAll(new PlanChanges(head, baseRef, files, truncated, filesOmitted).toMap());
         return map;
     }
 
@@ -74,6 +82,7 @@ public record PlanChangesCaptured(
             throw new JsonFormatException("Missing " + FIELD_PLAN_ID + " in a plan's changes");
         }
         var changes = PlanChanges.fromMap(map);
-        return new PlanChangesCaptured(planId, changes.head(), changes.baseRef(), changes.files());
+        return new PlanChangesCaptured(planId, changes.head(), changes.baseRef(), changes.files(),
+                changes.truncated(), changes.filesOmitted());
     }
 }

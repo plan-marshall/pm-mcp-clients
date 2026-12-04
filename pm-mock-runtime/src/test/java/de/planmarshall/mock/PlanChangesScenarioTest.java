@@ -266,10 +266,36 @@ class PlanChangesScenarioTest {
                 var process = get(runtime, "/api/v1/plans/" + FIX_RELAY + "/process");
                 var tree = ProcessTree.fromMap(JsonTree.asObject(JsonTree.parse(process.body())));
 
+                var totals = captured.totals();
                 assertAll(
-                        () -> assertEquals(new ChangeSize(12, 340, 27, 2), captured.totals()),
-                        () -> assertEquals(tree.change(), captured.totals(),
-                                "the list and the plan carry one measurement"));
+                        () -> assertEquals(new ChangeSize(12, 340, 27, 2), totals,
+                                "the totals cover the listed files only"),
+                        () -> assertEquals(captured.files().size() + captured.filesOmitted(), tree.change().files(),
+                                "the plan's whole size is the listed files plus the files left out"),
+                        () -> assertEquals(tree.change().insertions(), totals.insertions(),
+                                "the listed insertions are the plan's own"),
+                        () -> assertEquals(tree.change().deletions(), totals.deletions(),
+                                "the listed deletions are the plan's own"),
+                        () -> assertEquals(tree.change().unplanned(), totals.unplanned(),
+                                "the listed unplanned files are the plan's own"));
+            }
+        }
+
+        @Test
+        @DisplayName("states the cut of the list, and keeps the plan's whole size")
+        void statesTheCutOfTheList() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var captured = assertInstanceOf(PlanChangesCaptured.class, readChanges(runtime, FIX_RELAY));
+                var process = get(runtime, "/api/v1/plans/" + FIX_RELAY + "/process");
+                var tree = ProcessTree.fromMap(JsonTree.asObject(JsonTree.parse(process.body())));
+
+                assertAll(
+                        () -> assertTrue(captured.truncated(), "the fixture's list is cut"),
+                        () -> assertEquals(4, captured.filesOmitted()),
+                        () -> assertEquals(12, captured.files().size(), "the mock lists fewer than the bound"),
+                        () -> assertEquals(16, tree.change().files(),
+                                "the plan's whole size is the listed files plus the files left out"),
+                        () -> assertEquals(captured.files().size() + captured.filesOmitted(), tree.change().files()));
             }
         }
     }
@@ -551,13 +577,27 @@ class PlanChangesScenarioTest {
                         assertInstanceOf(PlanChangesCaptured.class, readChanges(runtime, FIX_RELAY)).head());
 
                 var broadcast = broadcast(runtime,
-                        new PlanChangeCapturedEvent(FIX_RELAY, newHead, 12, 340, 27, 2));
+                        new PlanChangeCapturedEvent(FIX_RELAY, newHead, 16, 340, 27, 2));
 
                 assertEquals(200, broadcast.status(), broadcast.bodyText());
                 var captured = assertInstanceOf(PlanChangesCaptured.class, readChanges(runtime, FIX_RELAY));
                 assertEquals(newHead, captured.head(), "the plan answers the capture the event announced");
                 assertEquals(new ChangeSize(12, 340, 27, 2), captured.totals(),
                         "the files the fixture serves still add up to the announced size");
+            }
+        }
+
+        @Test
+        @DisplayName("refuses a head-only announcement of another whole size than the capture")
+        void refusesAHeadOnlyAnnouncementOfAnotherWholeSize() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
+                var broadcast = broadcast(runtime,
+                        new PlanChangeCapturedEvent(FIX_RELAY, "a1b2c3d4e5f6", 16, 341, 27, 2));
+
+                assertEquals(400, broadcast.status(), broadcast.bodyText());
+                assertEquals(CAPTURED_HEAD,
+                        assertInstanceOf(PlanChangesCaptured.class, readChanges(runtime, FIX_RELAY)).head(),
+                        "the refused announcement moved nothing");
             }
         }
 
@@ -644,7 +684,7 @@ class PlanChangesScenarioTest {
                 assertInstanceOf(PlanChangesCaptured.class, readChanges(runtime, FIX_RELAY));
 
                 var broadcast = broadcastPayload(runtime, PlanChangeCapturedEvent.EVENT_NAME,
-                        announcement(FIX_RELAY, "a1b2c3d4e5f6", new ChangeSize(12, 340, 27, 2),
+                        announcement(FIX_RELAY, "a1b2c3d4e5f6", new ChangeSize(16, 340, 27, 2),
                                 unavailableCapture(FIX_RELAY, reason)));
 
                 assertEquals(200, broadcast.status(), broadcast.bodyText());
@@ -655,7 +695,7 @@ class PlanChangesScenarioTest {
                 assertAll(
                         () -> assertEquals(reason, answer.reason()),
                         () -> assertEquals(404, file.status(), "a gone capture holds no file"),
-                        () -> assertEquals(new ChangeSize(12, 340, 27, 2), tree.change(),
+                        () -> assertEquals(new ChangeSize(16, 340, 27, 2), tree.change(),
                                 "the tab stays present on the figures of the plan's last capture"));
             }
         }
@@ -793,7 +833,7 @@ class PlanChangesScenarioTest {
             var reason = "the captured commit a1b2c3d4e5f6 is no longer in the repository";
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK)) {
                 var gone = broadcastPayload(runtime, PlanChangeCapturedEvent.EVENT_NAME,
-                        announcement(FIX_RELAY, "a1b2c3d4e5f6", new ChangeSize(12, 340, 27, 2),
+                        announcement(FIX_RELAY, "a1b2c3d4e5f6", new ChangeSize(16, 340, 27, 2),
                                 unavailableCapture(FIX_RELAY, reason)));
                 assertEquals(200, gone.status(), gone.bodyText());
                 var back = new LinkedHashMap<String, Object>();
@@ -871,7 +911,7 @@ class PlanChangesScenarioTest {
             var valid = scenarioJson();
 
             assertDoesNotThrow(() -> ScenarioLoader.load(valid, StandardScenarios.RUNNING_WORK));
-            var contradicting = valid.replace("\"insertions\": 340", "\"insertions\": 341");
+            var contradicting = valid.replace("\"insertions\": 340", "\"insertions\": 339");
             assertNotEquals(valid, contradicting, "the fixture carries the size the test contradicts");
 
             var refused = assertThrows(ScenarioValidationException.class,
@@ -879,6 +919,54 @@ class PlanChangesScenarioTest {
             assertAll(
                     () -> assertTrue(refused.getMessage().contains(FIX_RELAY), refused.getMessage()),
                     () -> assertTrue(refused.getMessage().contains("insertions"), refused.getMessage()));
+        }
+
+        @Test
+        @DisplayName("refuses a cut list whose files and omitted files differ from the plan's size")
+        void refusesACutListThatDoesNotAddUp() throws Exception {
+            var valid = scenarioJson();
+            assertDoesNotThrow(() -> ScenarioLoader.load(valid, StandardScenarios.RUNNING_WORK));
+
+            var root = JsonTree.asObject(JsonTree.parse(valid));
+            fixRelayEntry(startRuntime(root)).put("files_omitted", 5);
+
+            refusesTheLoad(JsonTree.write(root), FIX_RELAY);
+        }
+
+        @Test
+        @DisplayName("refuses a cut plan whose routes declare different whole sizes")
+        void refusesConflictingDeclarations() throws Exception {
+            var valid = scenarioJson();
+            assertDoesNotThrow(() -> ScenarioLoader.load(valid, StandardScenarios.RUNNING_WORK));
+
+            var root = JsonTree.asObject(JsonTree.parse(valid));
+            var override = new LinkedHashMap<String, Object>();
+            override.put("plan_id", FIX_RELAY);
+            override.put("change", Map.of("files", 16, "insertions", 341, "deletions", 27, "unplanned", 2));
+            var routes = new LinkedHashMap<String, Object>();
+            routes.put("GET /api/v1/plans/fix-relay/process", override);
+            startRuntime(root).put("routes", routes);
+
+            refusesTheLoad(JsonTree.write(root), "more than one size");
+        }
+
+        @Test
+        @DisplayName("refuses a list that names more files than the runtime's bound")
+        void refusesAListOverTheBound() throws Exception {
+            var valid = scenarioJson();
+            var root = JsonTree.asObject(JsonTree.parse(valid));
+            var rows = JsonTree.asArray(fixRelayEntry(startRuntime(root)).get("files"));
+            var shell = JsonTree.asObject(rows.getFirst());
+            for (var index = rows.size(); index <= 1000; index++) {
+                var row = new LinkedHashMap<>(shell);
+                row.put("path", String.format("zz/%05d.java", index));
+                rows.add(row);
+            }
+
+            var scenario = JsonTree.write(root);
+            var refused = assertThrows(ScenarioValidationException.class,
+                    () -> ScenarioLoader.load(scenario, StandardScenarios.RUNNING_WORK));
+            assertTrue(refused.getMessage().contains("more than the runtime's bound"), refused.getMessage());
         }
 
         @Test
@@ -1232,9 +1320,9 @@ class PlanChangesScenarioTest {
         void refusesDecreasingEventDelays() throws Exception {
             var valid = scenarioJson();
             var first = withScheduledEvent(valid, 200, announcement(FIX_RELAY, "a1b2c3d4e5f6",
-                    new ChangeSize(12, 340, 27, 2), null));
+                    new ChangeSize(16, 340, 27, 2), null));
             var decreasing = withScheduledEvent(first, 100, announcement(FIX_RELAY, "b2c3d4e5f6a1",
-                    new ChangeSize(12, 340, 27, 2), null));
+                    new ChangeSize(16, 340, 27, 2), null));
 
             refusesTheLoad(decreasing, "after_ms");
         }
@@ -1267,7 +1355,7 @@ class PlanChangesScenarioTest {
 
             // An announcement that only moves the head is held to the capture its state serves.
             var headOnly = withScheduledCapture(valid, announcement(FIX_RELAY, "a1b2c3d4e5f6",
-                    new ChangeSize(12, 340, 27, 2), null));
+                    new ChangeSize(16, 340, 27, 2), null));
             assertDoesNotThrow(() -> ScenarioLoader.load(headOnly, StandardScenarios.RUNNING_WORK),
                     "the head-only announcement agrees with the capture the state serves");
             refusesTheLoad(withScheduledCapture(valid, announcement(FIX_RELAY, "a1b2c3d4e5f6",
@@ -1296,14 +1384,14 @@ class PlanChangesScenarioTest {
             // A gone capture stays in the sequence: a later first-capture announcement is refused, as
             // the runtime refuses it, and the announcement names the figures the plan keeps.
             var gone = withScheduledCapture(valid, announcement(FIX_RELAY, "a1b2c3d4e5f6",
-                    new ChangeSize(12, 340, 27, 2), unavailableCapture(FIX_RELAY, "gone")));
+                    new ChangeSize(16, 340, 27, 2), unavailableCapture(FIX_RELAY, "gone")));
             assertDoesNotThrow(() -> ScenarioLoader.load(gone, StandardScenarios.RUNNING_WORK));
             refusesTheLoad(withScheduledCapture(valid, announcement(FIX_RELAY, "a1b2c3d4e5f6",
                     new ChangeSize(0, 0, 0, 0), unavailableCapture(FIX_RELAY, "gone"))), FIX_RELAY);
 
             // The figures a gone capture keeps outlive a second announcement of the same transition.
             var twice = withScheduledCapture(gone, announcement(FIX_RELAY, "a1b2c3d4e5f6",
-                    new ChangeSize(12, 340, 27, 2), unavailableCapture(FIX_RELAY, "still gone")));
+                    new ChangeSize(16, 340, 27, 2), unavailableCapture(FIX_RELAY, "still gone")));
             assertDoesNotThrow(() -> ScenarioLoader.load(twice, StandardScenarios.RUNNING_WORK));
             refusesTheLoad(withScheduledCapture(gone, announcement(FIX_RELAY, "b2c3d4e5f6a1",
                     new ChangeSize(0, 0, 0, 0), back)), FIX_RELAY);

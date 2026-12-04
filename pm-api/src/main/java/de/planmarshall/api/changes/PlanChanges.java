@@ -25,32 +25,69 @@ import de.planmarshall.api.overview.ChangeSize;
  * The list of the files a plan changed, at the plan's last capture
  * ({@code 01-processes-and-transport.adoc#plan-changes}).
  * <p>
- * The list names the capture's {@code head} and {@code base_ref} and the files in path order; its
- * totals are derived from the files, never carried beside them, so that the list and the plan's
- * {@link ChangeSize} can only ever be the same measurement. The answer as a whole, refusals
- * included, is a {@link PlanChangesAnswer}.
+ * The list names the capture's {@code head} and {@code base_ref} and the files in path order. A
+ * runtime that cuts the list answers its files up to the bound and {@code truncated} with the count
+ * of the files it left out; a cut list therefore answers the files it carries, and its totals cover
+ * the listed files only. The plan's whole size is the process {@code change}, never the list's
+ * totals. The answer as a whole, refusals included, is a {@link PlanChangesAnswer}.
+ *
+ * @param head         the commit the capture measured
+ * @param baseRef      the base the capture measured against
+ * @param files        the changed files, in path order
+ * @param truncated    whether the runtime left files out of the answer
+ * @param filesOmitted the count of the files left out, {@code 0} when nothing was cut
  */
-public record PlanChanges(String head, String baseRef, List<PlanChangedFile> files) {
+public record PlanChanges(
+        String head,
+        String baseRef,
+        List<PlanChangedFile> files,
+        boolean truncated,
+        int filesOmitted
+) {
 
     private static final String FIELD_HEAD = "head";
     private static final String FIELD_BASE_REF = "base_ref";
     private static final String FIELD_FILES = "files";
+    private static final String FIELD_TRUNCATED = "truncated";
+    private static final String FIELD_FILES_OMITTED = "files_omitted";
 
     public PlanChanges {
         Objects.requireNonNull(head, "head");
         Objects.requireNonNull(baseRef, "baseRef");
         files = files != null ? List.copyOf(files) : List.of();
+        requireCoherentCut(truncated, filesOmitted);
     }
 
     /**
-     * Adds up the files into the size of the change the plan carries.
+     * Holds a list's cut, and its count of files left out, to the one coherence a client can rely
+     * on: a cut list names a count above {@code 0}, and a list cut by nothing names no count.
+     *
+     * @param truncated    whether the runtime left files out of the answer
+     * @param filesOmitted the count of the files left out
+     */
+    static void requireCoherentCut(boolean truncated, int filesOmitted) {
+        if (filesOmitted < 0) {
+            throw new IllegalArgumentException("A count of omitted files is never negative");
+        }
+        if (truncated && filesOmitted == 0) {
+            throw new IllegalArgumentException("A cut list names the files it left out");
+        }
+        if (!truncated && filesOmitted > 0) {
+            throw new IllegalArgumentException("A list that left nothing out names no omitted file");
+        }
+    }
+
+    /**
+     * Adds up the files into the size of the change the plan carries. The figures cover the files
+     * the list carries: a cut list's totals are the listed files only, and the plan's whole size is
+     * the process {@code change}, never these totals.
      *
      * @param files the changed files
      * @return the size, with the files beyond the declared footprint counted as unplanned
      */
     public static ChangeSize totalsOf(List<PlanChangedFile> files) {
-        var added = 0;
-        var removed = 0;
+        long added = 0;
+        long removed = 0;
         var unplanned = 0;
         for (var file : files) {
             added += file.added();
@@ -59,11 +96,15 @@ public record PlanChanges(String head, String baseRef, List<PlanChangedFile> fil
                 unplanned++;
             }
         }
-        return new ChangeSize(files.size(), added, removed, unplanned);
+        if (added > Integer.MAX_VALUE || removed > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("A size of change overflows");
+        }
+        return new ChangeSize(files.size(), (int) added, (int) removed, unplanned);
     }
 
     /**
-     * @return the size of the change, derived from the files
+     * @return the size of the listed files only; a cut list's totals do not cover the files the
+     *         runtime left out, and the plan's whole size is the process {@code change}
      */
     public ChangeSize totals() {
         return totalsOf(files);
@@ -81,6 +122,10 @@ public record PlanChanges(String head, String baseRef, List<PlanChangedFile> fil
             rows.add(file.toMap());
         }
         map.put(FIELD_FILES, rows);
+        map.put(FIELD_TRUNCATED, truncated);
+        if (truncated) {
+            map.put(FIELD_FILES_OMITTED, filesOmitted);
+        }
         return map;
     }
 
@@ -103,26 +148,70 @@ public record PlanChanges(String head, String baseRef, List<PlanChangedFile> fil
         if (head == null || baseRef == null) {
             throw new JsonFormatException("A plan's changes name their head and base_ref");
         }
-        var files = new ArrayList<PlanChangedFile>();
-        var paths = new HashSet<String>();
+        var files = readFiles(map);
+        var truncated = readTruncated(map);
+        var filesOmitted = readFilesOmitted(map);
+        try {
+            return new PlanChanges(head, baseRef, files, truncated, filesOmitted);
+        } catch (IllegalArgumentException incoherent) {
+            // A wire answer that contradicts itself is no answer: it is refused like a malformed one.
+            throw new JsonFormatException(incoherent.getMessage(), incoherent);
+        }
+    }
+
+    /**
+     * @param map the map representation
+     * @return the files, each path once
+     * @throws IOException if the files are no array or a file does not parse
+     */
+    private static List<PlanChangedFile> readFiles(Map<String, Object> map) throws IOException {
         var rows = JsonTree.asArray(map.get(FIELD_FILES));
-        if (rows == null && map.containsKey(FIELD_FILES)) {
-            throw new JsonFormatException(FIELD_FILES + " must be an array");
-        }
-        if (rows != null) {
-            for (var row : rows) {
-                var file = JsonTree.asObject(row);
-                if (file == null) {
-                    throw new JsonFormatException("A changed file is a JSON object");
-                }
-                var changed = PlanChangedFile.fromMap(file);
-                if (!paths.add(changed.path())) {
-                    throw new JsonFormatException("The list names " + changed.path() + " twice");
-                }
-                files.add(changed);
+        var files = new ArrayList<PlanChangedFile>();
+        if (rows == null) {
+            if (map.containsKey(FIELD_FILES)) {
+                throw new JsonFormatException(FIELD_FILES + " must be an array");
             }
+            return files;
         }
-        return new PlanChanges(head, baseRef, files);
+        var paths = new HashSet<String>();
+        for (var row : rows) {
+            var file = JsonTree.asObject(row);
+            if (file == null) {
+                throw new JsonFormatException("A changed file is a JSON object");
+            }
+            var changed = PlanChangedFile.fromMap(file);
+            if (!paths.add(changed.path())) {
+                throw new JsonFormatException("The list names " + changed.path() + " twice");
+            }
+            files.add(changed);
+        }
+        return files;
+    }
+
+    /**
+     * @param map the map representation
+     * @return the list's cut, whole when the member is absent
+     * @throws IOException if the member is present and no boolean
+     */
+    private static boolean readTruncated(Map<String, Object> map) throws IOException {
+        if (!map.containsKey(FIELD_TRUNCATED)) {
+            return false;
+        }
+        if (map.get(FIELD_TRUNCATED) instanceof Boolean mark) {
+            return mark;
+        }
+        throw new JsonFormatException(FIELD_TRUNCATED + " must be a boolean");
+    }
+
+    /**
+     * @param map the map representation
+     * @return the count of the files left out, {@code 0} when the member is absent
+     * @throws IOException if the member is present and no in-range integral number
+     */
+    private static int readFilesOmitted(Map<String, Object> map) throws IOException {
+        return map.containsKey(FIELD_FILES_OMITTED)
+                ? (int) JsonTree.integralNumber(map, FIELD_FILES_OMITTED, 0, Integer.MAX_VALUE)
+                : 0;
     }
 
     /**
