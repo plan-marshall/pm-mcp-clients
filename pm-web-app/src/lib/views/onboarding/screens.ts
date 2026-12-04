@@ -139,22 +139,23 @@ export function titleKeyOf(stateId: string): string {
 
 /** @param text a formatted catalogue text @returns whether it is usable as a heading */
 function usableTitle(text: string): boolean {
-  return text.length > 0 && !text.includes('{');
+  return text.trim().length > 0 && !text.includes('{');
 }
 
 /**
  * The heading of a state, and the runtime's summary as the sentence beneath it.
  *
  * The heading is the catalogue's title of the state (`onboard.<state>.title`), formatted with the
- * state's own facts — the terminal's rule (`StateDialogue.titleOf`). Where the catalogue names no
- * such title, or the text asks for a value the state does not report (a `{…}` survives the
- * format), the screen's own key stands, and finally the catalogue's untitled line. The runtime's
- * summary is never the heading: it is the sentence under it, and is not printed when it repeats the
- * heading once both are trimmed.
+ * state's own facts; where that title is absent or still asks for a value the state does not report
+ * (a `{…}` survives the format), the runtime's summary is the heading; and only where that is
+ * unusable too (blank, or carrying an unfilled `{…}`) does the catalogue's untitled line stand.
+ * This is the terminal's order (`StateDialogue.titleOf`), so both clients share one rule.
+ *
+ * The summary stays the sentence under the heading when it is not the heading itself: it is not
+ * printed when it repeats the heading once both are trimmed.
  *
  * @param state the state the runtime reports, or `null`
  * @param summaryField the state's `summary` field, when it reports one
- * @param fallbackKey the catalogue key the screen showed before the title rule
  * @param translate the active catalogue's `t`
  * @param carries whether the active catalogue carries a key
  * @returns the heading and the summary to print under it, or `null` for no summary
@@ -162,14 +163,13 @@ function usableTitle(text: string): boolean {
 export function headingTextsOf(
   state: OnboardingState | null,
   summaryField: string | undefined,
-  fallbackKey: string,
   translate: (key: string, params?: Record<string, string | number>) => string,
   carries: (key: string) => boolean,
 ): { title: string; summary: string | null } {
   const facts = stateFacts(state);
   const key = titleKeyOf(state?.state ?? '');
   let title = carries(key) ? translate(key, facts) : '';
-  if (!usableTitle(title)) title = translate(fallbackKey, facts);
+  if (!usableTitle(title)) title = summaryField ?? '';
   if (!usableTitle(title)) title = translate('onboard.state.untitled', facts);
   const summary =
     summaryField !== undefined &&

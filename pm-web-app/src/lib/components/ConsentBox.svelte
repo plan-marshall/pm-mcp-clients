@@ -10,7 +10,7 @@
    * action), and a consent that is never remembered says so instead of offering the choice.
    */
   export let title: string;
-  /** The runtime's summary, which stands under the catalogue's heading when it says more. */
+  /** The runtime's summary: the heading where the catalogue title is unusable, otherwise the sentence under it. */
   export let summary: string | undefined = undefined;
   export let looksFor: string | undefined = undefined;
   export let inDir: string | undefined = undefined;

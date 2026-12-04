@@ -9,6 +9,7 @@ import OnboardingView from './OnboardingView.svelte';
 import { loadOnboardingState, runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { apiClient, type OnboardingState } from '../api/client';
+import { scenario } from '../api/scenarioMockFetch';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { resetRoleEditSession } from './onboarding/RolesReview.svelte';
@@ -54,6 +55,48 @@ function arrange(state: OnboardingState, completedSteps = 0): void {
   );
   // The view pulls the state on mount; the mock reports the state this case arranges.
   vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(state);
+}
+
+/**
+ * The state the mock scenario reports, in the flat shape the API answers with.
+ *
+ * The round-trip cases read the scenario's own states and links, so the `next` a case expects is the
+ * one `onboarding.json` declares. A change to that `next` is a change to the expectation, exactly
+ * as the engine would follow it.
+ *
+ * @param stateId the state id of the scenario
+ * @returns the state as the view receives it
+ */
+function scenarioState(stateId: string): OnboardingState {
+  const state = scenario('onboarding').states[stateId];
+  if (!state) throw new Error(`The onboarding scenario has no state ${stateId}`);
+  const representation = state.representation as {
+    scope?: { kind?: string };
+    state?: { state_id?: string };
+    facts?: Record<string, unknown>;
+  };
+  const links: Record<string, { href: string; next: string }> = {};
+  for (const [id, link] of Object.entries(state.links ?? {})) {
+    links[id] = { href: link.href ?? '', next: link.next };
+  }
+  return onboardingState({
+    scope: representation.scope?.kind ?? 'machine',
+    state: representation.state?.state_id ?? stateId,
+    ...(representation.facts ?? {}),
+    links,
+    completed_steps: 0,
+  });
+}
+
+/**
+ * @param stateId the state the step leaves
+ * @param link the link the step takes
+ * @returns the state id the scenario declares as the link's `next`
+ */
+function scenarioNext(stateId: string, link: string): string {
+  const next = scenario('onboarding').states[stateId]?.links?.[link]?.next;
+  if (!next) throw new Error(`The onboarding scenario's ${stateId} has no link ${link}`);
+  return next;
 }
 
 describe('roles review minors (D3)', () => {
@@ -465,10 +508,9 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    // The state carries no `name` for the title's placeholder, so the heading is the catalogue's
-    // untitled line and the runtime's summary stands under it (the mock reports `harness`, not `name`).
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This step');
-    expect(screen.getByText('OpenCode is not ready')).toBeInTheDocument();
+    // The state carries no `name` for the title's placeholder, so the runtime's summary is the
+    // heading (the terminal's order); the mock reports `harness`, not `name`.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('OpenCode is not ready');
     expect(screen.getByText('not logged in')).toBeInTheDocument();
     expect(screen.getByText('opencode auth login')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /leave it out/i })).toBeInTheDocument();
@@ -1403,6 +1445,168 @@ describe('OnboardingView against the mock runtime states', () => {
     );
     // Its answer is the automatic run's result again.
     await waitFor(() => expect(screen.getByTestId('auto-result')).toBeInTheDocument());
+  });
+
+  /**
+   * The Change round trips of the harness and the store (D2). Each case reads the scenario's own
+   * states and `next` links, so the expectation moves with `onboarding.json`; the set's return to
+   * `auto.result` is the engine's rule (`MockRuntimeEngine.onboardingTarget`), not the scenario's
+   * settings return, and the Back returns the settings state the scenario names.
+   */
+  describe('the harness and store Change round trips (D2)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('runs a harness Change from the result through its consent and set', async () => {
+      const result = scenarioState('auto.result');
+      arrange(result);
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
+        .mockResolvedValueOnce(
+          scenarioState(scenarioNext('harness.reconfigure-consent', 'yes')),
+        )
+        .mockResolvedValueOnce(result);
+
+      render(OnboardingView);
+      await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
+
+      await fireEvent.click(
+        within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-harness'),
+      );
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(1, 'change:harness', {}));
+
+      await fireEvent.click(await screen.findByRole('button', { name: 'Look for harnesses' }));
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'yes', { remember: false }));
+
+      await fireEvent.click(await screen.findByTestId('harness-check'));
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'set', {}));
+
+      // The engine returns a Change opened from the result to that result once its aspect is done.
+      await waitFor(() => expect(screen.getByTestId('auto-result')).toBeInTheDocument());
+    });
+
+    it('returns from a declined harness Change to its reconfigure state', async () => {
+      const result = scenarioState('auto.result');
+      arrange(result);
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
+        .mockResolvedValueOnce(
+          scenarioState(scenarioNext('harness.reconfigure-consent', 'no')),
+        );
+
+      render(OnboardingView);
+      await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
+
+      await fireEvent.click(
+        within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-harness'),
+      );
+      await fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenNthCalledWith(2, 'no', { remember: false }),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('harness-choose-screen')).toBeInTheDocument(),
+      );
+    });
+
+    it('leaves a harness Change by Back to the settings state the scenario names', async () => {
+      const result = scenarioState('auto.result');
+      arrange(result);
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
+        .mockResolvedValueOnce(
+          scenarioState(scenarioNext('harness.reconfigure-consent', 'yes')),
+        )
+        .mockResolvedValueOnce(scenarioState(scenarioNext('harness.reconfigure', 'back')));
+
+      render(OnboardingView);
+      await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
+
+      await fireEvent.click(
+        within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-harness'),
+      );
+      await fireEvent.click(await screen.findByRole('button', { name: 'Look for harnesses' }));
+      await fireEvent.click(
+        await screen.findByRole('button', { name: 'Back to the settings' }),
+      );
+
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'back', {}));
+      // The settings frame has no screen of its own here: the view applies the named state and the
+      // fallback names the terminal. The literal is the scenario's contract for `back`.
+      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
+      await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
+    });
+
+    it('runs a store Change from the result through its set', async () => {
+      const result = scenarioState('auto.result');
+      arrange(result);
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:store')))
+        .mockResolvedValueOnce(result);
+
+      render(OnboardingView);
+      await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
+
+      await fireEvent.click(
+        within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-store'),
+      );
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(1, 'change:store', {}));
+
+      await fireEvent.click(await screen.findByTestId('store-record'));
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'set', {}));
+
+      await waitFor(() => expect(screen.getByTestId('auto-result')).toBeInTheDocument());
+    });
+
+    it('leaves a store Change by Back to the settings state the scenario names', async () => {
+      const result = scenarioState('auto.result');
+      arrange(result);
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:store')))
+        .mockResolvedValueOnce(scenarioState(scenarioNext('store.reconfigure', 'back')));
+
+      render(OnboardingView);
+      await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
+
+      await fireEvent.click(
+        within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-store'),
+      );
+      await fireEvent.click(await screen.findByTestId('store-action-back'));
+
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
+      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
+      await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
+    });
+
+    it('leaves a language Change by Back to the settings state the scenario names', async () => {
+      const result = scenarioState('auto.result');
+      arrange(result);
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:language')))
+        .mockResolvedValueOnce(scenarioState(scenarioNext('language.reconfigure', 'back')));
+
+      render(OnboardingView);
+      await waitFor(() => expect(apiClient.getOnboardingState).toHaveBeenCalled());
+
+      await fireEvent.click(
+        within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-language'),
+      );
+      await fireEvent.click(
+        await screen.findByRole('button', { name: 'Back to the settings' }),
+      );
+
+      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
+      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
+      await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
+    });
   });
 
   it('shows the refusal of a refused Change instead of swallowing it', async () => {
@@ -2495,13 +2699,31 @@ describe('the focus of a new step (D1)', () => {
   });
 
   it('leaves the focus alone on the first render after a page load', async () => {
-    arrange(onboardingState({ state: 'onboard.mode', summary: 'Choose onboarding mode' }));
+    arrange(
+      onboardingState({
+        state: 'onboard.mode',
+        summary: 'Choose onboarding mode',
+        links: { begin: { href: '/api/v1/onboarding/language', next: 'language.choose' } },
+      }),
+    );
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+      onboardingState({ state: 'language.choose', summary: 'Choose your languages' }),
+    );
 
     render(OnboardingView);
     const heading = await screen.findByRole('heading', { level: 1 });
     await tick();
 
     expect(heading).not.toBe(document.activeElement);
+
+    // The guard alone is not the rule: a step that changes the id does move the focus, so removing
+    // the effect fails here instead of leaving a vacuous "did not move" assertion.
+    await fireEvent.click(screen.getByRole('button', { name: /begin with step 1/i }));
+    await waitFor(() => {
+      const next = screen.getByRole('heading', { level: 1 });
+      expect(next).toHaveTextContent('Choose your languages');
+      expect(document.activeElement).toBe(next);
+    });
   });
 
   it('leaves the focus alone on a refresh of the same state', async () => {
@@ -2511,6 +2733,9 @@ describe('the focus of a new step (D1)', () => {
         summary: 'Set up this machine for plan-marshall',
         links: { begin: { href: '/api/v1/onboarding/language', next: 'language.choose' } },
       }),
+    );
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+      onboardingState({ state: 'language.choose', summary: 'Choose your languages' }),
     );
 
     render(OnboardingView);
@@ -2526,14 +2751,23 @@ describe('the focus of a new step (D1)', () => {
     await tick();
 
     expect(document.activeElement).toBe(button);
+
+    // The same test proves the effect is what keeps it: a later step does move the focus.
+    await fireEvent.click(button);
+    await waitFor(() => {
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading).toHaveTextContent('Choose your languages');
+      expect(document.activeElement).toBe(heading);
+    });
   });
 });
 
 /**
- * The heading is the catalogue's (D2). Each screen of D2's list shows the state's own title in
- * `de`, with the runtime's English summary as the sentence beneath it.
+ * One heading order for both clients (D2). The heading is the catalogue's title of the state; where
+ * that title is unusable the runtime's summary is the heading; the untitled line stands last. The
+ * summary is the sentence beneath the heading whenever it is not the heading itself.
  */
-describe('the heading is the catalogue’s (D2)', () => {
+describe('one heading order for both clients (D2)', () => {
   /** One screen's representative state and the German title it must show. */
   const CASES: ReadonlyArray<{
     state: string;
@@ -2551,10 +2785,10 @@ describe('the heading is the catalogue’s (D2)', () => {
     },
     { state: 'harness.choose', summary: 'English summary', title: 'Wähle die Harnesses zum Eintragen' },
     // `harness.blocked` needs `name` and `harness.confirm` needs `count`; the state reports neither
-    // in the mock (re-grounding 2026-11-30), so each shows the catalogue's untitled fallback with
-    // the runtime's summary under it.
-    { state: 'harness.blocked', summary: 'English summary', title: 'Dieser Schritt' },
-    { state: 'harness.confirm', summary: 'English summary', title: 'Dieser Schritt' },
+    // in the mock (re-grounding 2026-11-30), so the runtime's summary is the heading, as it is in
+    // the terminal, and the untitled line would stand only if the summary were unusable too.
+    { state: 'harness.blocked', summary: 'English summary', title: 'English summary' },
+    { state: 'harness.confirm', summary: 'English summary', title: 'English summary' },
     { state: 'harness.add', summary: 'English summary', title: 'Ein Harness hinzufügen' },
     {
       state: 'harness.probe-failed',
@@ -2585,7 +2819,7 @@ describe('the heading is the catalogue’s (D2)', () => {
   });
 
   it.each(CASES)(
-    'shows the German title of $state, with the summary under it',
+    'shows the heading of $state in the one order, and the summary once',
     ({ state, summary, title, level, facts }) => {
       messagesStore.set(loadMessages('de'));
       currentLocale.set('de');
@@ -2620,17 +2854,33 @@ describe('the heading is the catalogue’s (D2)', () => {
     }
   });
 
-  it('falls back to the screen’s own key when a title placeholder stays unfilled', () => {
+  it('uses the runtime summary as the heading when the title placeholder stays unfilled', () => {
     messagesStore.set(loadMessages('de'));
     currentLocale.set('de');
     arrange(onboardingState({ state: 'harness.probe', summary: 'Prüfe 2 Harnesses' }));
 
     try {
       render(OnboardingView);
-      // `onboard.harness.probe.title` names `{count}`, and the state reports none, so the working
-      // screen's own key stands and the summary is the sentence under it.
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Details');
-      expect(screen.getByText('Prüfe 2 Harnesses')).toBeInTheDocument();
+      // `onboard.harness.probe.title` names `{count}`, and the state reports none, so the runtime's
+      // summary is the heading — the terminal's order — and is not repeated as the sentence under it.
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading).toHaveTextContent('Prüfe 2 Harnesses');
+      expect(screen.getAllByText('Prüfe 2 Harnesses')).toHaveLength(1);
+    } finally {
+      messagesStore.set(loadMessages('en'));
+      currentLocale.set('en');
+    }
+  });
+
+  it('prints the untitled line when neither the title nor the summary is usable', () => {
+    messagesStore.set(loadMessages('de'));
+    currentLocale.set('de');
+    // The title needs `name` and the summary is blank: neither can stand as the heading.
+    arrange(onboardingState({ state: 'harness.blocked', summary: '   ' }));
+
+    try {
+      render(OnboardingView);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Dieser Schritt');
     } finally {
       messagesStore.set(loadMessages('en'));
       currentLocale.set('en');
@@ -2770,6 +3020,30 @@ describe('the PLAN-64 residue still on main (D0c)', () => {
 
     // The refusal must never accept what it declines: with nothing but the accepting link, it
     // answers nothing rather than posting that link.
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('declines with no link when the only other link a consent offers remembers an acceptance', async () => {
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(onboardingState({ state: 'harness.consent' }));
+    arrange(
+      onboardingState({
+        state: 'harness.consent',
+        summary: 'Look for harnesses on this machine?',
+        kind: 'scan_harnesses',
+        links: {
+          remember: { href: '/api/v1/onboarding/harness/consent', next: 'harness.consent' },
+          yes: { href: '/api/v1/onboarding/harness/scan', next: 'harness.choose' },
+        },
+      }),
+    );
+
+    render(OnboardingView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    await tick();
+
+    // `remember` is an acceptance too, not a way to decline: the refusal posts nothing.
     expect(step).not.toHaveBeenCalled();
   });
 

@@ -10,7 +10,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.harness.blocked.title" />
+    <StateHeading {view} />
   </div>
   <dl class="detail-list">
     {#if view.field('cause')}
