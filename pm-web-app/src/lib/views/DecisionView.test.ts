@@ -750,6 +750,51 @@ describe('DecisionView component', () => {
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
     });
 
+    it('names the answer and moves on when the reload drops the decision before any event', async () => {
+      let list = [mockDecision, mockWaiver];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+
+      // The answer's reload resolves without the decision, and no `decision.answered` arrives.
+      list = [mockWaiver];
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      const outcomeLine = await screen.findByTestId('decision-outcome');
+      expect(outcomeLine).toHaveTextContent('Decided: Rebase onto main');
+      const next = await switchTo('WR-001');
+      expect(next).toHaveTextContent('fix-relay asks for a waiver');
+      expect(window.location.pathname).toBe('/decisions/WR-001');
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+    });
+
+    it('keeps the own answer’s line when a late event for the dropped decision arrives', async () => {
+      const emit = captureEvents();
+      let list = [mockDecision, mockWaiver];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+
+      list = [mockWaiver];
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
+        'Decided: Rebase onto main',
+      );
+      await switchTo('WR-001');
+
+      // The reload handled the own answer already: the late event is stale and takes no second line.
+      await emit('decision.answered', {
+        id: 'dec-101',
+        answer: 'rebase',
+        channel: 'cli',
+        device: 'terminal-01',
+      });
+
+      const outcomeLine = screen.getByTestId('decision-outcome');
+      expect(outcomeLine).toHaveTextContent('Decided: Rebase onto main');
+      expect(outcomeLine).not.toHaveTextContent('answered in the console');
+    });
+
     it('says where and how a decision was answered elsewhere', async () => {
       const emit = captureEvents();
       render(DecisionView);
