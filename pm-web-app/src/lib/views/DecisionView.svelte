@@ -808,8 +808,33 @@
     return `${dec.id}:${part.part_id || index}`;
   }
 
+  /**
+   * @param dec a decision
+   * @param part one of its parts
+   * @returns the recommendation the design preselects, or `''` where it preselects none
+   */
+  function preselectedOptionOf(dec: DecisionEnvelope, part: DecisionPart): string {
+    // The design preselects the recommendation of a reversible decision only (`#recommendation`).
+    if (dec.reversibility !== 'reversible' || !part.recommendation) return '';
+    const recommended = part.options.find((option) => option.key === part.recommendation);
+    // A recommendation the options do not carry is advice, not an option to choose.
+    if (!recommended) return '';
+    const quorum = recommended.quorum_support;
+    // Without a quorum the recommendation is the asking role's own word: shown, and preselected.
+    if (!quorum) return part.recommendation;
+    return quorum.band === 'unanimous' || quorum.band === 'clear_majority'
+      ? part.recommendation
+      : '';
+  }
+
+  /**
+   * @param dec a decision
+   * @param part one of its parts
+   * @param index the part's index
+   * @returns the operator's own answer, or the recommendation the design preselects
+   */
   function answerOf(dec: DecisionEnvelope, part: DecisionPart, index: number): string {
-    return partAnswers[dec.id]?.[part.part_id || String(index)] ?? '';
+    return partAnswers[dec.id]?.[part.part_id || String(index)] ?? preselectedOptionOf(dec, part);
   }
 
   function setAnswer(
