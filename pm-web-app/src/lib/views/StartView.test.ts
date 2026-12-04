@@ -371,6 +371,61 @@ describe('StartView', () => {
         reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212',
       });
     });
+
+    it('does not post the issue to an entry the view left while the read was pending', async () => {
+      arrangeOpen();
+      let answer: (value: ReturnType<typeof explorerWith>) => void = () => {};
+      const pending = new Promise<ReturnType<typeof explorerWith>>((resolve) => {
+        answer = resolve;
+      });
+      vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(pending);
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+      const read = vi
+        .spyOn(apiClient, 'getEntry')
+        .mockResolvedValue(
+          representation({ entry: entry({ entry_id: 'ent-other', title: 'Other entry' }) }),
+        );
+
+      const rendered = render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '#212' } });
+      await fireEvent.click(screen.getByTestId('issue-submit'));
+
+      await rendered.rerender({ entryId: 'ent-other', projectId: null, kind: 'plan' });
+      await vi.waitFor(() => expect(read).toHaveBeenCalledWith('ent-other'));
+      await vi.waitFor(() => expect(screen.queryByTestId('start-loading')).toBeNull());
+
+      answer(explorerWith('plan-marshall/pm-mcp-clients'));
+      await vi.waitFor(() => expect(screen.getByTestId('issue-submit')).not.toBeDisabled());
+
+      expect(act).not.toHaveBeenCalled();
+    });
+
+    it('posts the reference the operator submitted, not one typed during the wait', async () => {
+      arrangeOpen();
+      let answer: (value: ReturnType<typeof explorerWith>) => void = () => {};
+      const pending = new Promise<ReturnType<typeof explorerWith>>((resolve) => {
+        answer = resolve;
+      });
+      vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(pending);
+      const act = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+
+      render(StartView, { projectId: PROJECT, kind: 'plan' });
+      await screen.findByTestId('source-list');
+      await pickSource('issue');
+      await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '#212' } });
+      await fireEvent.click(screen.getByTestId('issue-submit'));
+      await fireEvent.input(screen.getByTestId('issue-input'), { target: { value: '#213' } });
+
+      answer(explorerWith('plan-marshall/pm-mcp-clients'));
+
+      await vi.waitFor(() =>
+        expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'add_issue', {
+          reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/212',
+        }),
+      );
+    });
   });
 
   describe('the live entry', () => {
