@@ -452,7 +452,7 @@
             "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
             "off_track_signal": "repeating",
             "change": {
-              "files": 12,
+              "files": 16,
               "insertions": 340,
               "deletions": 27,
               "unplanned": 2
@@ -508,7 +508,7 @@
                 "pull_request_url": "https://github.com/plan-marshall/pm-mcp-clients/pull/214",
                 "off_track_signal": "repeating",
                 "change": {
-                  "files": 12,
+                  "files": 16,
                   "insertions": 340,
                   "deletions": 27,
                   "unplanned": 2
@@ -721,7 +721,7 @@
           "not_measured": false
         },
         "change": {
-          "files": 12,
+          "files": 16,
           "insertions": 340,
           "deletions": 27,
           "unplanned": 2
@@ -3606,6 +3606,8 @@
                 "state": "captured",
                 "head": "9f3c2ab41d7e",
                 "base_ref": "main",
+                "truncated": true,
+                "files_omitted": 4,
                 "files": [
                   {
                     "path": "doc/design/shared/\u001B[2Jplan-changes.svg",
