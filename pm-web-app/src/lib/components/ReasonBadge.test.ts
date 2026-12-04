@@ -36,7 +36,7 @@ const WORDS: Record<'en' | 'de', Record<string, string>> = {
     stalled: 'steht',
     condition: 'braucht eine Korrektur',
     integrity_pause: 'Integritätspause',
-    held: 'zurückgehalten',
+    held: 'aufgehalten',
     landing_failed: 'Landen fehlgeschlagen',
     findings: 'neue Findings',
     setup: 'Einrichtung',

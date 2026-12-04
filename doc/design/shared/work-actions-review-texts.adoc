@@ -120,7 +120,7 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 
 |`control.hold.title`
 |{kind, select, stalled {{name} is stalled} overdue {{name} holds: its CI wait is overdue} condition {{name} holds: a condition} integrity_hold {{name} holds: an integrity hold} held {{name} holds: a held item} other {{name} holds: a failed landing}}
-|{kind, select, stalled {{name} steht} overdue {{name} wird aufgehalten: das Warten auf die CI ist überfällig} condition {{name} wird durch eine Bedingung aufgehalten} integrity_hold {{name} wird durch eine Integritätssperre aufgehalten} held {{name} wird durch einen zurückgehaltenen Eintrag aufgehalten} other {{name} wird durch eine fehlgeschlagene Landung aufgehalten}}
+|{kind, select, stalled {{name} steht} overdue {{name} wird aufgehalten: das Warten auf die CI ist überfällig} condition {{name} wird durch eine Bedingung aufgehalten} integrity_hold {{name} wird durch eine Integritätssperre aufgehalten} held {{name} wird durch einen aufgehaltenen Eintrag aufgehalten} other {{name} wird durch eine fehlgeschlagene Landung aufgehalten}}
 
 |`control.hold.kind.stalled`
 |stalled
@@ -140,7 +140,7 @@ Keys of the area `control`, shared by both clients (link:texts-and-languages.ado
 
 |`control.hold.kind.held`
 |a held item
-|ein zurückgehaltener Eintrag
+|ein aufgehaltener Eintrag
 
 |`control.hold.kind.landing_failed`
 |a failed landing
