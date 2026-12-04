@@ -237,6 +237,30 @@ class PmConsoleTest {
     }
 
     @Test
+    @DisplayName("help plan prints German header and subcommand descriptions")
+    void helpPlanHeaderAndSubcommandsAreGerman() throws Exception {
+        var output = executeConsole("de_DE.UTF-8", "help plan", "exit");
+
+        assertAll(
+                            () -> assertTrue(output.contains("Pr\u00fcft oder steuert Pl\u00e4ne."), output),
+                            () -> assertTrue(output.contains("Startet einen Plan aus seinen Quellen."), output),
+                            () -> assertTrue(output.contains("H\u00e4lt einen laufenden Plan an."), output),
+                            () -> assertTrue(output.contains("Setzt einen angehaltenen Plan fort."), output),
+                            () -> assertTrue(output.contains("Zeigt die Findings eines Plans an."), output),
+                            () -> assertTrue(output.contains("Zeigt Beobachtungen und Listener eines Plans an."), output),
+                            () -> assertTrue(output.contains("Bricht einen laufenden Plan ab."), output),
+                            () -> assertTrue(output.contains("Gibt einen angehaltenen Plan auf."), output),
+                            () -> assertTrue(output.contains("L\u00f6st, was einen Plan aufh\u00e4lt (UC-CTL-4)."), output),
+                            () -> assertTrue(output.contains("Zeigt oder \u00e4ndert die eigenen Einstellungen eines Plans (UC-CTL-5)."), output),
+                            () -> assertTrue(output.contains("Chattet mit der Planungs-Role eines Plans."), output),
+                            () -> assertTrue(output.contains("Gibt den Abschlussbericht eines Plans aus."), output),
+                            () -> assertFalse(output.contains("Inspects or controls plans."), output),
+                            () -> assertFalse(output.contains("Starts a plan from its sources."), output),
+                            () -> assertFalse(output.contains("Pauses a running plan."), output),
+                            () -> assertFalse(output.contains("Renders a plan's completion report."), output));
+    }
+
+    @Test
     @DisplayName("runs help, status, plans, and web commands in console REPL")
     void replCommandsExecution() throws Exception {
         fixture.start((request, response) -> {
