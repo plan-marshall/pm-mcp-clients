@@ -89,6 +89,7 @@
                   type="button"
                   class="palette__name"
                   on:click={() => onSelect(block)}
+                  aria-pressed={selected?.name === block.name ? 'true' : 'false'}
                   data-testid={`block-select-${block.name}`}
                 >
                   {block.name}
@@ -96,6 +97,7 @@
                 <Button
                   variant="ghost"
                   on:click={() => onInsert(block)}
+                  aria-label={$t('designer.blocks.insert_named', { block: block.name })}
                   data-testid={`block-insert-${block.name}`}
                 >
                   {$t('designer.blocks.insert')}
@@ -149,6 +151,7 @@
       <Button
         variant="primary"
         on:click={() => onInsert(selected)}
+        aria-label={$t('designer.blocks.insert_named', { block: selected.name })}
         data-testid="block-detail-insert"
       >
         {$t('designer.blocks.insert')}
