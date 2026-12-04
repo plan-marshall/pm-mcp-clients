@@ -77,22 +77,73 @@ test.describe('The plan intent and outline panels', () => {
     await expect(page.getByTestId('intent-head')).toContainText('Intent · fix-relay');
 
     const reads = [];
+    let processReads = 0;
     page.on('request', (request) => {
       if (request.url().includes('/api/v1/plans/fix-relay/intent')) {
         reads.push(request.url());
       }
+      if (request.url().includes('/api/v1/plans/fix-relay/process')) {
+        processReads += 1;
+      }
     });
 
-    // A phase change of another plan moves no panel of this one: the plan's own change is the
-    // barrier. Exactly the two readers of the record — the plan frame and the intent panel — read it
-    // once each; a read for the foreign event would make the count three.
+    // A phase change of another plan moves no part of this tab: the plan's own change is the
+    // barrier. The tab is the intent's only reader now, so its own event costs one intent read; a
+    // read for the foreign event would make the count two.
     await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
       data: { event: 'phase.changed', data: { plan_id: 'drop-legacy-api' } },
     });
+    // The foreign event's own process read has been delivered: no intent read belongs to it.
+    await expect.poll(() => processReads).toBe(1);
+    const ownProcessRead = page.waitForRequest((request) =>
+      request.url().includes('/api/v1/plans/fix-relay/process'),
+    );
     await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
       data: { event: 'phase.changed', data: { plan_id: 'fix-relay' } },
     });
-    await expect.poll(() => reads.length, { timeout: 5000 }).toBe(2);
+    // The own event's process read is the barrier; its intent read is recorded before it.
+    await ownProcessRead;
+    expect(reads).toHaveLength(1);
+  });
+
+  test('says a failed refresh once, with one retry, in the tab', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let intentAnswers = 0;
+    await page.route('**/api/v1/plans/fix-relay/intent', async (route) => {
+      intentAnswers += 1;
+      if (intentAnswers > 1) {
+        await route.fulfill({ status: 503, contentType: 'text/plain', body: 'unavailable' });
+        return;
+      }
+      await route.continue();
+    });
+    let outlineAnswers = 0;
+    await page.route('**/api/v1/plans/fix-relay/outline', async (route) => {
+      outlineAnswers += 1;
+      if (outlineAnswers > 1) {
+        await route.fulfill({ status: 503, contentType: 'text/plain', body: 'unavailable' });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.goto('/plans/fix-relay?tab=intent');
+    await expect(page.getByTestId('intent-head')).toContainText('Intent · fix-relay');
+    await expect(page.getByTestId('outline-panel')).toBeVisible();
+
+    await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: { event: 'phase.changed', data: { plan_id: 'fix-relay' } },
+    });
+
+    await expect(page.getByTestId('plan-intent-refresh-failed')).toContainText(
+      'The record could not be read',
+    );
+    // One outage, one notice: no reader below the tab says it a second time.
+    await expect(page.locator('[data-testid$="refresh-failed"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid$="refresh-retry"]')).toHaveCount(1);
+    // Both records stay on screen beside the one notice.
+    await expect(page.getByTestId('intent-head')).toBeVisible();
+    await expect(page.getByTestId('outline-panel')).toBeVisible();
   });
 
   test('says refine has not written the intent for a plan the runtime has no record for', async ({
@@ -116,6 +167,14 @@ test.describe('The plan intent and outline panels', () => {
     // A check that never ran is neither a pass nor a hold: it carries no state label of either tone.
     await expect(builder.locator('.status-label--success')).toHaveCount(0);
     await expect(builder.locator('.status-label--danger')).toHaveCount(0);
+  });
+
+  test('draws no builder check for a record that carries none', async ({ page }) => {
+    await page.goto('/plans/relay-auth-v2?tab=intent');
+
+    // The light-lane record carries no builder check, so the tab draws no such section.
+    await expect(page.getByTestId('plan-intent-panel')).toBeVisible();
+    await expect(page.getByTestId('builder-check')).toHaveCount(0);
   });
 
   test('says no non-goal is stated for the light lane record', async ({ page }) => {
