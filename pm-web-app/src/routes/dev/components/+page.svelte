@@ -286,22 +286,29 @@
   /** The outline's deliverables, so a criterion names them by number and title. */
   let deliverables: OutlineDeliverableRecord[] = [];
 
+  /** The fixture read that owns the records; a superseded answer never writes them. */
+  let fixtureRequest = 0;
+
   /** @returns the plan's record and outline as the fixture's own parts read them */
   async function readFixtureData(): Promise<void> {
+    const request = ++fixtureRequest;
     try {
-      intentRecord = await apiClient.getPlanIntent(INTENT_PLAN_ID);
-      builderCheck = intentRecord?.builder_check ?? null;
+      const record = await apiClient.getPlanIntent(INTENT_PLAN_ID);
+      if (request === fixtureRequest) {
+        intentRecord = record;
+        builderCheck = record?.builder_check ?? null;
+      }
     } catch {
-      // An unpaired page draws the panel's own empty state; the check then stays absent.
-      intentRecord = null;
-      builderCheck = null;
+      // The records stay: a failed refresh is said beside them, never as an unwritten record.
     }
     try {
-      outlineRecord = await apiClient.getPlanOutline(INTENT_PLAN_ID);
-      deliverables = outlineRecord?.deliverables ?? [];
+      const outline = await apiClient.getPlanOutline(INTENT_PLAN_ID);
+      if (request === fixtureRequest) {
+        outlineRecord = outline;
+        deliverables = outline?.deliverables ?? [];
+      }
     } catch {
-      outlineRecord = null;
-      deliverables = [];
+      // The outline stays on screen.
     }
   }
 

@@ -3563,6 +3563,45 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(screen.queryByTestId('builder-check')).toBeNull();
   });
 
+  it('draws the one notice when only the outline fails on a refresh', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    const intentRead = vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(intentRecord);
+    const outlineRead = vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(outlineRecord);
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+    intentRead.mockClear();
+    outlineRead.mockClear();
+
+    outlineRead.mockRejectedValue(new ClientError('network_offline'));
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    await waitFor(() => expect(outlineRead).toHaveBeenCalledTimes(1));
+
+    // The intent refresh succeeded, so the notice is the outline's; the outline's read ran.
+    const notices = await screen.findAllByTestId(/refresh-failed/);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toHaveTextContent('The machine is not reachable');
+    expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('outline-panel')).toBeInTheDocument();
+
+    outlineRead.mockResolvedValue(outlineRecord);
+    intentRead.mockClear();
+    outlineRead.mockClear();
+    await fireEvent.click(screen.getByTestId('plan-intent-refresh-retry'));
+    await waitFor(() => expect(screen.queryByTestId('plan-intent-refresh-failed')).toBeNull());
+    expect(intentRead).toHaveBeenCalledTimes(1);
+    expect(outlineRead).toHaveBeenCalledTimes(1);
+  });
+
   it('draws the outline’s error state when its first read fails and the intent answered', async () => {
     vi.spyOn(apiClient, 'getPlanOutline')
       .mockRejectedValueOnce(new ClientError('network_offline'))
@@ -3573,7 +3612,10 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
 
-    expect(await screen.findByTestId('error-state')).toBeInTheDocument();
+    // The error stands in the outline's place, inside the Intent tab and not in the intent panel.
+    const tab = screen.getByTestId('plan-intent-panel-tab');
+    const error = await within(tab).findByTestId('error-state');
+    expect(screen.getByTestId('plan-intent-panel').contains(error)).toBe(false);
     expect(screen.queryByText('The outline has not been written yet.')).toBeNull();
     expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
   });

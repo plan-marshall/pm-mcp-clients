@@ -203,6 +203,13 @@ describe('EpicIntentPanel', () => {
     expect(screen.getByText('Done when')).toBeInTheDocument();
   });
 
+  it('draws no done-when section for an empty list', async () => {
+    await renderPanel(epicIntent({ done_when: [] }));
+
+    expect(screen.queryByRole('heading', { name: 'Done when' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Completion review' })).toBeNull();
+  });
+
   it('says the epic has no intent record when the runtime serves none', async () => {
     await renderPanel(null);
 

@@ -632,12 +632,10 @@
       }
       // A failed read is not "refine wrote nothing": it says so and offers the read again.
       intentError = errorCodeOf(err);
-      intentLoading = false;
-      intentSettled = true;
-      return;
     }
     if (intentRecord === null) {
-      // Nothing exists, so no outline read can change the tab; the empty state stands at once.
+      // Nothing stands to keep, so no outline read can change the tab: the tab's own state shows
+      // the empty answer or the first read's failure, and the empty state stands at once.
       intentLoading = false;
       intentSettled = true;
       return;

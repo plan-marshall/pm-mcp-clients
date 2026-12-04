@@ -174,32 +174,34 @@
       {safe(record.destination)}
     </p>
 
-    {#if reviewed}
-      <h3 class="epic-intent__title">{$t('intent.epic.review')}</h3>
-      <p class="epic-intent__label">{$t('intent.epic.done_when')}</p>
-    {:else}
-      <h3 class="epic-intent__title">{$t('intent.epic.done_when')}</h3>
-    {/if}
-    <ul class="epic-checks">
-      {#each record.done_when as check, index (index)}
-        <li class="epic-check" data-testid={`epic-check-${index}`}>
-          <span class="epic-check__text" data-testid={`epic-check-text-${index}`}>
-            {safe(check.text)}
-          </span>
-          <span class="epic-check__verdict" data-testid={`epic-check-verdict-${index}`}>
-            <StatusLabel tone={TONES[check.verdict]} label={verdictWord(check.verdict)} />
-          </span>
-          {#each check.evidence as entry, entryIndex (entryIndex)}
-            <span
-              class="epic-check__evidence"
-              data-testid={`epic-check-evidence-${index}-${entryIndex}`}
-            >
-              {$t('intent.record.evidence', { evidence: safe(entry) })}
+    {#if record.done_when.length > 0}
+      {#if reviewed}
+        <h3 class="epic-intent__title">{$t('intent.epic.review')}</h3>
+        <p class="epic-intent__label">{$t('intent.epic.done_when')}</p>
+      {:else}
+        <h3 class="epic-intent__title">{$t('intent.epic.done_when')}</h3>
+      {/if}
+      <ul class="epic-checks">
+        {#each record.done_when as check, index (index)}
+          <li class="epic-check" data-testid={`epic-check-${index}`}>
+            <span class="epic-check__text" data-testid={`epic-check-text-${index}`}>
+              {safe(check.text)}
             </span>
-          {/each}
-        </li>
-      {/each}
-    </ul>
+            <span class="epic-check__verdict" data-testid={`epic-check-verdict-${index}`}>
+              <StatusLabel tone={TONES[check.verdict]} label={verdictWord(check.verdict)} />
+            </span>
+            {#each check.evidence as entry, entryIndex (entryIndex)}
+              <span
+                class="epic-check__evidence"
+                data-testid={`epic-check-evidence-${index}-${entryIndex}`}
+              >
+                {$t('intent.record.evidence', { evidence: safe(entry) })}
+              </span>
+            {/each}
+          </li>
+        {/each}
+      </ul>
+    {/if}
 
     {#if record.non_goals.length > 0}
       <h3 class="epic-intent__title" data-testid="epic-non-goals">
