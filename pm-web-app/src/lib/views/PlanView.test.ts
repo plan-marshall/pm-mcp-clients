@@ -3539,6 +3539,20 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(outlineRead).toHaveBeenCalledTimes(1);
   });
 
+  it('draws no builder-check section for a record that carries none', async () => {
+    vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue({
+      ...intentRecord,
+      builder_check: undefined,
+    });
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('builder-check')).toBeNull();
+  });
+
   it('draws the outline’s error state when its first read fails and the intent answered', async () => {
     vi.spyOn(apiClient, 'getPlanOutline')
       .mockRejectedValueOnce(new ClientError('network_offline'))

@@ -371,4 +371,12 @@ describe('PlanIntentPanel', () => {
     expect(screen.getByTestId('criterion-reason-text-AC-002')).toBeInTheDocument();
   });
 
+  it('names the reason toggle with its verdict and its criterion', async () => {
+    renderPanel(intent());
+
+    const toggle = screen.getByRole('button', { name: 'not met: the reason for AC-002' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
 });

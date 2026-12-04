@@ -149,6 +149,20 @@ describe('BuilderCheckList', () => {
     expect(state.querySelector('b')).toBeNull();
   });
 
+  it('says that no question has been asked yet for a pending check without one', () => {
+    render(BuilderCheckList, {
+      props: { check: { resolution: 'pending', questions: [] } },
+    });
+
+    expect(screen.getByTestId('builder-state')).toHaveTextContent('no question yet');
+  });
+
+  it('keeps questions wait for a pending check that carries a question', () => {
+    render(BuilderCheckList, { props: { check: check({ resolution: 'pending' }) } });
+
+    expect(screen.getByTestId('builder-state')).toHaveTextContent('questions wait');
+  });
+
   it('renders a check without questions without failing', () => {
     render(BuilderCheckList, {
       props: { check: { resolution: 'pending', questions: [] } },

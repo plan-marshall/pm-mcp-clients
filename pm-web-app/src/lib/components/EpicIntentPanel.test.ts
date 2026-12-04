@@ -180,6 +180,29 @@ describe('EpicIntentPanel', () => {
     expect(container.innerHTML).not.toContain('\u001b');
   });
 
+  it('heads checks that are all pending as Done when, with no completion review', async () => {
+    await renderPanel(
+      epicIntent({
+        done_when: [
+          { text: 'The relay reconnects within five seconds.', verdict: 'pending', evidence: [] },
+          { text: 'The reconnect count is observable.', verdict: 'pending', evidence: [] },
+        ],
+      }),
+    );
+
+    expect(screen.getByRole('heading', { name: 'Done when' })).toBeInTheDocument();
+    expect(screen.queryByText('Completion review')).toBeNull();
+    // The heading is the label: no second Done when stands beside it.
+    expect(screen.getAllByText('Done when')).toHaveLength(1);
+  });
+
+  it('heads a record with a decided check as the completion review under the Done when label', async () => {
+    await renderPanel(epicIntent());
+
+    expect(screen.getByRole('heading', { name: 'Completion review' })).toBeInTheDocument();
+    expect(screen.getByText('Done when')).toBeInTheDocument();
+  });
+
   it('says the epic has no intent record when the runtime serves none', async () => {
     await renderPanel(null);
 
