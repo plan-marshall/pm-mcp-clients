@@ -20,7 +20,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.language.choose.title" />
+    <StateHeading {view} />
     <p class="state-card__summary">{$t('onboard.language.choose.intro')}</p>
   </div>
   <LanguageChoice

@@ -465,10 +465,9 @@ describe('OnboardingView against the mock runtime states', () => {
 
     render(OnboardingView);
 
-    // The state carries no `name` for the title's placeholder, so the heading is the catalogue's
-    // untitled line and the runtime's summary stands under it (the mock reports `harness`, not `name`).
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('This step');
-    expect(screen.getByText('OpenCode is not ready')).toBeInTheDocument();
+    // The state carries no `name` for the title's placeholder, so the runtime's summary is the
+    // heading (the terminal's order); the mock reports `harness`, not `name`.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('OpenCode is not ready');
     expect(screen.getByText('not logged in')).toBeInTheDocument();
     expect(screen.getByText('opencode auth login')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /leave it out/i })).toBeInTheDocument();
@@ -2530,10 +2529,11 @@ describe('the focus of a new step (D1)', () => {
 });
 
 /**
- * The heading is the catalogue's (D2). Each screen of D2's list shows the state's own title in
- * `de`, with the runtime's English summary as the sentence beneath it.
+ * One heading order for both clients (D2). The heading is the catalogue's title of the state; where
+ * that title is unusable the runtime's summary is the heading; the untitled line stands last. The
+ * summary is the sentence beneath the heading whenever it is not the heading itself.
  */
-describe('the heading is the catalogue’s (D2)', () => {
+describe('one heading order for both clients (D2)', () => {
   /** One screen's representative state and the German title it must show. */
   const CASES: ReadonlyArray<{
     state: string;
@@ -2551,10 +2551,10 @@ describe('the heading is the catalogue’s (D2)', () => {
     },
     { state: 'harness.choose', summary: 'English summary', title: 'Wähle die Harnesses zum Eintragen' },
     // `harness.blocked` needs `name` and `harness.confirm` needs `count`; the state reports neither
-    // in the mock (re-grounding 2026-11-30), so each shows the catalogue's untitled fallback with
-    // the runtime's summary under it.
-    { state: 'harness.blocked', summary: 'English summary', title: 'Dieser Schritt' },
-    { state: 'harness.confirm', summary: 'English summary', title: 'Dieser Schritt' },
+    // in the mock (re-grounding 2026-11-30), so the runtime's summary is the heading, as it is in
+    // the terminal, and the untitled line would stand only if the summary were unusable too.
+    { state: 'harness.blocked', summary: 'English summary', title: 'English summary' },
+    { state: 'harness.confirm', summary: 'English summary', title: 'English summary' },
     { state: 'harness.add', summary: 'English summary', title: 'Ein Harness hinzufügen' },
     {
       state: 'harness.probe-failed',
@@ -2585,7 +2585,7 @@ describe('the heading is the catalogue’s (D2)', () => {
   });
 
   it.each(CASES)(
-    'shows the German title of $state, with the summary under it',
+    'shows the heading of $state in the one order, with the summary under it',
     ({ state, summary, title, level, facts }) => {
       messagesStore.set(loadMessages('de'));
       currentLocale.set('de');
@@ -2620,17 +2620,33 @@ describe('the heading is the catalogue’s (D2)', () => {
     }
   });
 
-  it('falls back to the screen’s own key when a title placeholder stays unfilled', () => {
+  it('uses the runtime summary as the heading when the title placeholder stays unfilled', () => {
     messagesStore.set(loadMessages('de'));
     currentLocale.set('de');
     arrange(onboardingState({ state: 'harness.probe', summary: 'Prüfe 2 Harnesses' }));
 
     try {
       render(OnboardingView);
-      // `onboard.harness.probe.title` names `{count}`, and the state reports none, so the working
-      // screen's own key stands and the summary is the sentence under it.
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Details');
-      expect(screen.getByText('Prüfe 2 Harnesses')).toBeInTheDocument();
+      // `onboard.harness.probe.title` names `{count}`, and the state reports none, so the runtime's
+      // summary is the heading — the terminal's order — and is not repeated as the sentence under it.
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading).toHaveTextContent('Prüfe 2 Harnesses');
+      expect(screen.getAllByText('Prüfe 2 Harnesses')).toHaveLength(1);
+    } finally {
+      messagesStore.set(loadMessages('en'));
+      currentLocale.set('en');
+    }
+  });
+
+  it('prints the untitled line when neither the title nor the summary is usable', () => {
+    messagesStore.set(loadMessages('de'));
+    currentLocale.set('de');
+    // The title needs `name` and the summary is blank: neither can stand as the heading.
+    arrange(onboardingState({ state: 'harness.blocked', summary: '   ' }));
+
+    try {
+      render(OnboardingView);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Dieser Schritt');
     } finally {
       messagesStore.set(loadMessages('en'));
       currentLocale.set('en');

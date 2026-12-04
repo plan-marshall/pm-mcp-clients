@@ -37,13 +37,7 @@
 
   /** The catalogue's heading of the consent state, and the runtime's summary under it. */
   const heading = $derived(
-    headingTextsOf(
-      view.state,
-      view.field('summary'),
-      'onboard.state.untitled',
-      translator.current,
-      hasMessage,
-    ),
+    headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage),
   );
 </script>
 

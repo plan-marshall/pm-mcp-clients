@@ -12,7 +12,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.harness.choose.title" />
+    <StateHeading {view} />
   </div>
   <HarnessChoice
     harnesses={view.arrayField('harnesses')}

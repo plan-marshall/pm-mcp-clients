@@ -32,7 +32,7 @@
 
 <div class="state-card" data-testid="providers-failed">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.providers.failed.title" />
+    <StateHeading {view} />
   </div>
   <dl class="detail-list">
     {#if provider}
