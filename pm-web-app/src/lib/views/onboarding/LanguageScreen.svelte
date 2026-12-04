@@ -8,8 +8,8 @@
   /** The language choice (`language.choose`, `language.reconfigure`). */
   let { view }: ScreenProps = $props();
 
-  /** The links the choice does not take: the later run's `back`. */
-  const secondaryLinks = $derived(view.links.filter((link) => !link.isPrimary));
+  /** The later run's step out, when the state offers one. */
+  const backLink = $derived(view.linkBy('back'));
 
   /** Records both languages: the model language follows the interface one when it is "same". */
   function record(choice: { interface: string; model: string }): void {
@@ -35,13 +35,11 @@
     busy={view.busy}
     onRecord={record}
   />
-  {#if secondaryLinks.length > 0}
+  {#if backLink}
     <div class="state-card__actions">
-      {#each secondaryLinks as { id } (id)}
-        <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(id)}>
-          {view.linkLabel(id)}
-        </Button>
-      {/each}
+      <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
+        {view.linkLabel(backLink.id)}
+      </Button>
     </div>
   {/if}
 </div>

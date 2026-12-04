@@ -255,6 +255,13 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await expect(page.getByTestId('auto-result')).toBeVisible();
   }
 
+  /** @returns the state the mock runtime reports now */
+  async function mockState(request) {
+    const read = await request.get(`${MOCK_RUNTIME_URL}/mock/state`);
+    expect(read.ok()).toBeTruthy();
+    return (await read.json()).state;
+  }
+
   test('runs a harness Change through its consent and set, back to the result', async ({
     page,
     request,
@@ -262,7 +269,8 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await openResult(page, request);
 
     await page.getByTestId('auto-result-change-harness').click();
-    // The reconfigure consent has no `count` fact, so its summary is the heading.
+    // The reconfigure consent's catalogue title needs no fact and is usable, so it is the heading;
+    // the summary equals it and is suppressed.
     await expect(
       page.getByRole('heading', { name: 'Look for harnesses on this machine again?' }),
     ).toBeVisible();
@@ -283,6 +291,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByRole('button', { name: 'Not now' }).click();
 
     await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
+    expect(await mockState(request)).toBe('harness.reconfigure');
   });
 
   test('leaves a harness Change by Back to the settings state the scenario names', async ({
@@ -293,9 +302,11 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
 
     await page.getByTestId('auto-result-change-harness').click();
     await page.getByRole('button', { name: 'Look for harnesses' }).click();
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('button', { name: 'Back to the settings' }).click();
 
-    // The settings frame has no screen in the onboarding; the fallback names the terminal.
+    // The settings frame has no screen in the onboarding; the fallback names the terminal. The
+    // runtime's own state is the assertion that Back landed on the settings, not another state.
+    expect(await mockState(request)).toBe('settings.choose');
     await expect(page.getByTestId('missing-screen')).toBeVisible();
   });
 
@@ -306,6 +317,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByTestId('store-record').click();
 
     await expect(page.getByTestId('auto-result')).toBeVisible();
+    expect(await mockState(request)).toBe('auto.result');
   });
 
   test('leaves a store Change by Back to the settings state the scenario names', async ({
@@ -317,6 +329,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByTestId('auto-result-change-store').click();
     await page.getByTestId('store-action-back').click();
 
+    expect(await mockState(request)).toBe('settings.choose');
     await expect(page.getByTestId('missing-screen')).toBeVisible();
   });
 });

@@ -1531,11 +1531,14 @@ describe('OnboardingView against the mock runtime states', () => {
         within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-harness'),
       );
       await fireEvent.click(await screen.findByRole('button', { name: 'Look for harnesses' }));
-      await fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+      await fireEvent.click(
+        await screen.findByRole('button', { name: 'Back to the settings' }),
+      );
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'back', {}));
-      // The settings frame has no screen of its own here: the fallback names the terminal.
-      expect(scenarioNext('harness.reconfigure', 'back')).toBe('settings.choose');
+      // The settings frame has no screen of its own here: the view applies the named state and the
+      // fallback names the terminal. The literal is the scenario's contract for `back`.
+      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
       await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
     });
 
@@ -1578,7 +1581,7 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByTestId('store-action-back'));
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
-      expect(scenarioNext('store.reconfigure', 'back')).toBe('settings.choose');
+      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
       await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
     });
 
@@ -1596,10 +1599,12 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(
         within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-language'),
       );
-      await fireEvent.click(await screen.findByRole('button', { name: 'Back' }));
+      await fireEvent.click(
+        await screen.findByRole('button', { name: 'Back to the settings' }),
+      );
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
-      expect(scenarioNext('language.reconfigure', 'back')).toBe('settings.choose');
+      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
       await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
     });
   });
@@ -2814,7 +2819,7 @@ describe('one heading order for both clients (D2)', () => {
   });
 
   it.each(CASES)(
-    'shows the heading of $state in the one order, with the summary under it',
+    'shows the heading of $state in the one order, and the summary once',
     ({ state, summary, title, level, facts }) => {
       messagesStore.set(loadMessages('de'));
       currentLocale.set('de');

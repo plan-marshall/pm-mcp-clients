@@ -8,13 +8,14 @@
    * The harness choice screen (`harness.choose`, its not-logged-in and all-failed variants, and
    * `harness.reconfigure`): every found harness with what it reports of its tokens.
    *
-   * A later run offers `back` beside its `set`, so the screen draws the links the choice itself does
-   * not take: leaving the later run returns to the settings, as the design states.
+   * A later run offers `back` beside its `set`, so the screen draws that one link the choice itself
+   * does not take: leaving the later run returns to the settings, as the design states. The first
+   * run's `add` action is not drawn here; it belongs behind the design's *Advanced* disclosure.
    */
   let { view }: ScreenProps = $props();
 
-  /** The links the choice does not take: the later run's `back`. */
-  const secondaryLinks = $derived(view.links.filter((link) => !link.isPrimary));
+  /** The later run's step out, when the state offers one. */
+  const backLink = $derived(view.linkBy('back'));
 </script>
 
 <div class="state-card">
@@ -29,13 +30,11 @@
       if (target) view.onLink(target.id);
     }}
   />
-  {#if secondaryLinks.length > 0}
+  {#if backLink}
     <div class="state-card__actions">
-      {#each secondaryLinks as { id } (id)}
-        <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(id)}>
-          {view.linkLabel(id)}
-        </Button>
-      {/each}
+      <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
+        {view.linkLabel(backLink.id)}
+      </Button>
     </div>
   {/if}
 </div>
