@@ -85,10 +85,12 @@ export function malformedPortRun(value = 'abc') {
 }
 
 /**
+ * @param config the text of `pm-web-app/vite.config.ts`; defaults to the real file
  * @returns whether the dev server holds an assigned PM_WEB_PORT instead of moving to another one
  */
-export function strictPortIsBound() {
-  const config = fs.readFileSync(path.join(moduleDir, '..', 'pm-web-app', 'vite.config.ts'), 'utf8');
+export function strictPortIsBound(
+  config = fs.readFileSync(path.join(moduleDir, '..', 'pm-web-app', 'vite.config.ts'), 'utf8'),
+) {
   // The behaviour is `holdsAssignedPort()` in pm-web-app/src/lib/ports.ts, covered by its own unit
   // test; this checks the wiring, so a config that stops binding it fails here. A commented-out
   // copy must not satisfy it: Vite reads the code, so the check does too.
