@@ -19,6 +19,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
 
+> **Landing note 2026-12-04:** PLAN-211 (#708) landed: the hypothesis "PLAN-211 has not landed" is false; the intent-panel spinners carry labels (`EpicIntentPanel`, `PlanIntentPanel`, `PlanView`), and the wait states moving into the tab must carry them (a noun label shows as visible text under reduced motion).
+
 ## Objective
 
 The plan's Intent tab and the intent panels still carry PLAN-179's residue and three older remainders:

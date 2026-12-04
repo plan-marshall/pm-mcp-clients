@@ -16,6 +16,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
 
+> **Landing note 2026-12-04:** PLAN-210 (#711) landed: the `ProcessDesigner` baseline (de 9 / en 8) is unchanged and holds; the three new `aria-label` and `legend` texts come from the catalogue; PLAN-207 (#710) removed three `tokens.test.ts` allowlist rows.
+
 ## Objective
 
 Switch the text guard to failing mode with an empty baseline, after the view plans replaced the affected screens (CC-S-07).

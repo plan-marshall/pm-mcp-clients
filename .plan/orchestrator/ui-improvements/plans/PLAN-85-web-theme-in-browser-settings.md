@@ -16,6 +16,8 @@ workstream: WS-03
 
 > **Operator decision 2026-12-03** (handle-open walk, design choice 4 of 5, the operator: "1"; binds over the body and the cleanup note): item C is settled: the phone's onboarding page and the listener-off page get their OWN language and theme controls, from the same small component as the pairing and revoked pages, so D1 covers all four entry pages once the frame bar (`BottomBar.svelte:234-273`) goes; `onboarding.adoc:41` is rewritten (the page carries the controls, not the phone's bar). The SPLIT is approved: plan A = D1 + D2 + the roles input (after PLAN-209), plan B = D3 "entry pages show the wire" (the bundle of about nine entry-page minors; no theme dependency; lands BEFORE A because `RevokedView` is shared; its `runtime.ts` overlap with the running PLAN-204 is a different function). The split is made at this plan's emit re-ground: B gets its own queue row and spec then, B is emitted first and does not wait for PLAN-209.
 
+> **Landing note 2026-12-04:** PLAN-211 (#708) changed the `app.html` inline script (strict `light`/`dark` check plus `style.colorScheme`; `theme.ts applyTheme` sets it too): the line "the inline script storage is not changed by this plan; a test that finds it changed fails" is true only against the new script; `+layout.svelte` anchors moved by −9 lines (PLAN-207 removed the `LessonSourceModal` mount).
+
 ## Objective
 
 Operator request of 2026-10-30: the light/dark/system control no longer stands on every page, and settings of one type are not spread over several plans (operator, same day). The two preferences of the browser, **theme** and **language**, are therefore handled together here: each control is offered in exactly two places:
