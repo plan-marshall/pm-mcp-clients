@@ -548,6 +548,9 @@
       }
     } catch (err: unknown) {
       if (!current()) return;
+      // For an epic, the archive check is never read when this read fails: it is not "still being
+      // read", so the reason the archive cannot run must say the read failed.
+      if (subjectKind === 'epic') archiveCheckFailed = true;
       failure = $t('control.action.failed', { reason: reasonOf(err) });
     }
   }

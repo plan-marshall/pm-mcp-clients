@@ -1026,8 +1026,12 @@
       pendingRemoval = null;
       await loadAll();
       // The act that opened the confirmation went with the removed row; the heading outlives the
-      // list, so the focus never falls to the page body.
-      unitsHeading?.focus();
+      // list, so the focus goes there instead of the page body. A control the operator chose while
+      // the removal ran keeps the focus.
+      const active = document.activeElement;
+      if (active === null || active === document.body || !active.isConnected) {
+        unitsHeading?.focus();
+      }
     } catch {
       pendingRemoval = null;
       notice = $t('designer.remove.failed');

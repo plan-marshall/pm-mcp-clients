@@ -10,6 +10,7 @@ import DialogInThemeSectionFixture from '../../test/fixtures/DialogInThemeSectio
 import NestedDialogFixture from '../../test/fixtures/NestedDialogFixture.svelte';
 import DialogWithAutofocusFixture from '../../test/fixtures/DialogWithAutofocusFixture.svelte';
 import DialogFooterSwapFixture from '../../test/fixtures/DialogFooterSwapFixture.svelte';
+import DialogRadioFixture from '../../test/fixtures/DialogRadioFixture.svelte';
 
 /**
  * `Dialog` (VD-P-05, VD-S-03): radius 12 px, `--shadow-overlay`, the title in `--text-xl`, and the
@@ -419,6 +420,35 @@ describe('Dialog', () => {
     expect(within(dialog).queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument();
     await waitFor(() => expect(document.activeElement).toBe(dialog));
   });
+  it('wraps Shift-Tab from a checked radio group, which is one tab stop', async () => {
+    render(DialogRadioFixture, {
+      props: {
+        title: 'Choose the point',
+        legend: 'Where it holds',
+        firstLabel: 'Now',
+        secondLabel: 'After the task',
+        confirmLabel: 'Continue',
+      },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Choose the point' });
+    const checked = within(dialog).getByRole('radio', { name: 'After the task' });
+    const confirm = within(dialog).getByRole('button', { name: 'Continue' });
+    expect(checked).toBeChecked();
+
+    checked.focus();
+    const shiftTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    checked.dispatchEvent(shiftTab);
+
+    // The unchecked radio is no tab stop: Shift-Tab from the checked one wraps to the last act.
+    expect(shiftTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(confirm);
+  });
+
   it('restores the overflow the page had before the dialog, when its owner closes it', async () => {
     document.documentElement.style.overflow = 'scroll';
     const { unmount } = render(Dialog, { props: { open: true, title: 'Overflow Dialog' } });

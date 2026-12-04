@@ -128,8 +128,28 @@
     // cannot reach. A positive `tabindex` comes first in the native order, ascending.
     const rank = (element: HTMLElement): number =>
       element.tabIndex > 0 ? element.tabIndex : Number.MAX_SAFE_INTEGER;
+    // A radio group is one tab stop: the browser skips its unchecked radios, so the wrap must not
+    // count them — otherwise Shift-Tab from a checked radio never matches the first element.
+    const checkedGroups = new Set(
+      Array.from(
+        panel.querySelectorAll<HTMLInputElement>(
+          'input[type="radio"][name]:not([name=""]):not([disabled])',
+        ),
+      )
+        .filter((radio) => radio.checked)
+        .map((radio) => radio.name),
+    );
     return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE))
       .filter((element) => !element.matches(':disabled'))
+      .filter(
+        (element) =>
+          !(
+            element instanceof HTMLInputElement &&
+            element.type === 'radio' &&
+            !element.checked &&
+            checkedGroups.has(element.name)
+          ),
+      )
       .sort((first, second) => rank(first) - rank(second));
   }
 

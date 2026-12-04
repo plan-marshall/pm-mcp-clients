@@ -230,7 +230,7 @@ What lies above what is stated once, as tokens of `tokens.css`, and no component
 |`Dialog`, `ConfirmDialog`, the command palette; as native `<dialog>` elements opened with `showModal()` they lie in the browser's top layer, above every layer of this table, so the token holds only for a modal still drawn by hand
 |===
 
-The plan settings and the git-source intake are the design `Dialog`; the lesson source's modal, which opened from nothing, is gone. The command palette named in the table above is the one modal still drawn by hand behind `--layer-dialog`. `SideColumn` on a phone stands on the menu layer (`--layer-menu`, above the bottom bar, below a toast and a dialog) and needs no modal of its own.
+The plan settings and the git-source intake are the design `Dialog`; the lesson source's modal, which opened from nothing, is gone. The command palette is the one modal still built by hand rather than on `Dialog`, and it too stands behind `--layer-dialog`. `SideColumn` on a phone stands on the menu layer (`--layer-menu`, above the bottom bar, below a toast and a dialog) and needs no modal of its own.
 
 [#link]
 === Link

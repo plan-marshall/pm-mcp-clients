@@ -859,6 +859,30 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     settle(units);
   });
 
+  it('keeps the focus the operator chose while the removal is running', async () => {
+    let settle: (value: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'removeWorkflowUnit').mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      }) as never,
+    );
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('unit-remove-phase-6-finalize'));
+    const dialog = await screen.findByRole('dialog', { name: /Remove/ });
+    await fireEvent.click(within(dialog).getByTestId('confirm-dialog-confirm'));
+
+    // The reload is slow: the operator moves the focus to the editor while it runs.
+    const editor = screen.getByTestId('workflow-text');
+    editor.focus();
+    expect(document.activeElement).toBe(editor);
+
+    settle({ unit: 'phase-6-finalize', target: 'machine', status: 'landed', steps: [] });
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+
+    expect(document.activeElement).toBe(editor);
+  });
+
   it('asks the browser to keep the page only while the draft changed', async () => {
     render(ProcessDesigner);
     await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
