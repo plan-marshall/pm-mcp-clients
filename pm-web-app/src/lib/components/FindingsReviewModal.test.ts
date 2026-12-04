@@ -427,4 +427,22 @@ describe('FindingsReviewModal component', () => {
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('stacks its body columns from a container query instead of a viewport breakpoint', async () => {
+    const { blockOf, ruleOf, stylesheetOf } = await import('../test/stylesheet');
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'FindingsReviewModal.svelte'));
+
+    expect(stylesheet).not.toMatch(/@media\s*\([^)]*768px/);
+    expect(ruleOf(stylesheet, '.review-modal__host')).toMatch(/container-type:\s*inline-size\s*;/);
+
+    const narrow = blockOf(stylesheet, '@container (max-width: 30rem)');
+    expect(ruleOf(narrow, '.review-modal__body')).toMatch(/grid-template-columns:\s*1fr\s*;/);
+    expect(
+      ruleOf(
+        narrow,
+        `.review-modal__items,
+    .review-modal__detail`,
+      ),
+    ).toMatch(/max-block-size:\s*none\s*;/);
+  });
 });
