@@ -172,13 +172,6 @@ describe('BuilderCheckList', () => {
     expect(screen.queryAllByTestId(/^builder-question-/)).toEqual([]);
   });
 
-  it('renders nothing but the title where the plan carries no builder check', () => {
-    render(BuilderCheckList, { props: { check: null } });
-
-    expect(screen.getByTestId('builder-check')).toHaveTextContent('Builder check');
-    expect(screen.queryAllByTestId(/^builder-question-/)).toEqual([]);
-  });
-
   it('imports no client it does not read through', () => {
     const source = fs.readFileSync(path.resolve(__dirname, './BuilderCheckList.svelte'), 'utf-8');
 

@@ -194,6 +194,10 @@
                 variant="ghost"
                 size="sm"
                 data-testid={`criterion-reason-${criterion.id}`}
+                aria-label={$t('intent.criteria.reason_toggle', {
+                  state: verdictWord(criterion.status),
+                  criterion: criterion.id,
+                })}
                 aria-expanded={Boolean(expanded[criterion.id])}
                 aria-controls={
                   expanded[criterion.id]

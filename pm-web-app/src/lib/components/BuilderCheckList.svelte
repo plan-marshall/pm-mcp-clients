@@ -21,8 +21,8 @@
    * record carries no answer until the operator gives one.
    */
   interface Props {
-    /** The check the plan's intent carries, or `null` before it ran. */
-    check: BuilderCheckRecord | null;
+    /** The check the plan's intent carries. The caller draws the list only where there is one. */
+    check: BuilderCheckRecord;
   }
 
   let { check }: Props = $props();
@@ -35,10 +35,8 @@
    * @returns the questions of that sort, in the record's order
    */
   function questionsOf(sort: string): BuilderQuestionRecord[] {
-    return (check?.questions ?? []).filter((question) => question.sort === sort);
-  }
-
-  /**
+    return check.questions.filter((question) => question.sort === sort);
+  }  /**
    * @returns the sorts that carry at least one question: the design's order first, then any sort of
    *   the contract the design does not name, so an added sort is shown rather than dropped
    */
@@ -56,45 +54,42 @@
 <section class="builder-check" data-testid="builder-check" aria-label={$t('intent.builder.title')}>
   <h3 class="builder-check__title">{$t('intent.builder.title')}</h3>
 
-  {#if check !== null}
-    <p class="builder-check__state" data-testid="builder-state">
-      {#if check.resolution === 'not_run'}
-        {$t('intent.builder.state.not_run', { reason: safe(check.reason) })}
-      {:else if check.resolution === 'answered'}
-        {$t('intent.builder.state.answered')}
-      {:else}
-        {$t('intent.builder.state.pending')}
-      {/if}
-    </p>
+  <p class="builder-check__state" data-testid="builder-state">
+    {#if check.resolution === 'not_run'}
+      {$t('intent.builder.state.not_run', { reason: safe(check.reason) })}
+    {:else if check.resolution === 'answered'}
+      {$t('intent.builder.state.answered')}
+    {:else if check.questions.length === 0}
+      {$t('intent.builder.state.no_questions')}
+    {:else}
+      {$t('intent.builder.state.pending')}
+    {/if}
+  </p>
 
-    {#each sorts() as sort (sort)}
-      <div class="builder-check__group" data-testid={`builder-sort-${sort}`} data-sort={sort}>
-        <h4 class="builder-check__sort">{$t(`intent.builder.sort.${sort}`)}</h4>
-        <ul class="builder-check__questions">
-          {#each questionsOf(sort) as question (question.id)}
-            <li class="builder-check__question" data-testid={`builder-question-${question.id}`}>
-              <span class="builder-check__text">{safe(question.text)}</span>
-              {#if question.recommended}
-                <Marker kind="recommended" />
+  {#each sorts() as sort (sort)}
+    <div class="builder-check__group" data-testid={`builder-sort-${sort}`} data-sort={sort}>
+      <h4 class="builder-check__sort">{$t(`intent.builder.sort.${sort}`)}</h4>
+      <ul class="builder-check__questions">
+        {#each questionsOf(sort) as question (question.id)}
+          <li class="builder-check__question" data-testid={`builder-question-${question.id}`}>
+            <span class="builder-check__text">{safe(question.text)}</span>
+            {#if question.recommended}
+              <Marker kind="recommended" />
+            {/if}
+            <span class="builder-check__resolution" data-testid={`builder-resolution-${question.id}`}>
+              {#if question.state === 'answered'}
+                {$t('intent.builder.resolution.answered', { answer: safe(question.answer) })}
+              {:else if question.state === 'deferred'}
+                {$t('intent.builder.resolution.deferred')}
+              {:else}
+                {$t('intent.builder.resolution.open')}
               {/if}
-              <span
-                class="builder-check__resolution"
-                data-testid={`builder-resolution-${question.id}`}
-              >
-                {#if question.state === 'answered'}
-                  {$t('intent.builder.resolution.answered', { answer: safe(question.answer) })}
-                {:else if question.state === 'deferred'}
-                  {$t('intent.builder.resolution.deferred')}
-                {:else}
-                  {$t('intent.builder.resolution.open')}
-                {/if}
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {/each}
-  {/if}
+            </span>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/each}
 </section>
 
 <style>

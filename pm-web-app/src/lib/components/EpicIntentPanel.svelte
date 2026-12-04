@@ -52,6 +52,17 @@
     not_met: 'danger',
   };
 
+  /**
+   * Whether a check carries a verdict. While every check is pending the list is the plan's done-when
+   * and says so in its heading (`intent-and-outline.adoc#epic-destination`); once one is decided it
+   * is the completion review.
+   */
+  const reviewed = $derived(
+    (record?.done_when ?? []).some(
+      (check) => check.verdict === 'met' || check.verdict === 'not_met',
+    ),
+  );
+
   onMount(() => {
     void load();
     unsubscribe = apiClient.subscribeEvents((event, data) => {
@@ -163,8 +174,12 @@
       {safe(record.destination)}
     </p>
 
-    <h3 class="epic-intent__title">{$t('intent.epic.review')}</h3>
-    <p class="epic-intent__label">{$t('intent.epic.done_when')}</p>
+    {#if reviewed}
+      <h3 class="epic-intent__title">{$t('intent.epic.review')}</h3>
+      <p class="epic-intent__label">{$t('intent.epic.done_when')}</p>
+    {:else}
+      <h3 class="epic-intent__title">{$t('intent.epic.done_when')}</h3>
+    {/if}
     <ul class="epic-checks">
       {#each record.done_when as check, index (index)}
         <li class="epic-check" data-testid={`epic-check-${index}`}>

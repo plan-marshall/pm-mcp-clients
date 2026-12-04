@@ -855,9 +855,11 @@
         <Card>
           <OutlinePanel planId={INTENT_PLAN_ID} record={outlineRecord} {criterionHref} />
         </Card>
-        <Card>
-          <BuilderCheckList check={builderCheck} />
-        </Card>
+        {#if builderCheck !== null}
+          <Card>
+            <BuilderCheckList check={builderCheck} />
+          </Card>
+        {/if}
         <div class="dev__stack" data-testid={`epic-fixture-${theme}`}>
           <Card>
             <EpicIntentPanel epicId={INTENT_EPIC_ID} />
