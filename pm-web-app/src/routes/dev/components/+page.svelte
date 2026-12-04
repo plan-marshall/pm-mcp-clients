@@ -5,6 +5,8 @@
     apiClient,
     type BuilderCheckRecord,
     type OutlineDeliverableRecord,
+    type OutlineRecord,
+    type PlanIntentRecord,
   } from '../../../lib/api/client';
   import ActionBar from '../../../lib/components/ActionBar.svelte';
   import RowMenu from '../../../lib/components/RowMenu.svelte';
@@ -277,22 +279,28 @@
   /** The builder check the fixture shows, read from the plan's own record. */
   let builderCheck: BuilderCheckRecord | null = null;
 
+  /** The intent and outline the fixture's panels draw, read once for both. */
+  let intentRecord: PlanIntentRecord | null = null;
+  let outlineRecord: OutlineRecord | null = null;
+
   /** The outline's deliverables, so a criterion names them by number and title. */
   let deliverables: OutlineDeliverableRecord[] = [];
 
   /** @returns the plan's record and outline as the fixture's own parts read them */
   async function readFixtureData(): Promise<void> {
     try {
-      const record = await apiClient.getPlanIntent(INTENT_PLAN_ID);
-      builderCheck = record?.builder_check ?? null;
+      intentRecord = await apiClient.getPlanIntent(INTENT_PLAN_ID);
+      builderCheck = intentRecord?.builder_check ?? null;
     } catch {
-      // An unpaired page draws the panels' own error state; the check then stays a title alone.
+      // An unpaired page draws the panel's own empty state; the check then stays a title alone.
+      intentRecord = null;
       builderCheck = null;
     }
     try {
-      const outline = await apiClient.getPlanOutline(INTENT_PLAN_ID);
-      deliverables = outline?.deliverables ?? [];
+      outlineRecord = await apiClient.getPlanOutline(INTENT_PLAN_ID);
+      deliverables = outlineRecord?.deliverables ?? [];
     } catch {
+      outlineRecord = null;
       deliverables = [];
     }
   }
@@ -837,10 +845,15 @@
       <h3 class="dev__section-title">{$t('intent.tab.title')}</h3>
       <div class="dev__grid" data-testid={`intent-fixture-${theme}`}>
         <Card>
-          <PlanIntentPanel planId={INTENT_PLAN_ID} {deliverables} {deliverableHref} />
+          <PlanIntentPanel
+            planId={INTENT_PLAN_ID}
+            record={intentRecord}
+            {deliverables}
+            {deliverableHref}
+          />
         </Card>
         <Card>
-          <OutlinePanel planId={INTENT_PLAN_ID} {criterionHref} />
+          <OutlinePanel planId={INTENT_PLAN_ID} record={outlineRecord} {criterionHref} />
         </Card>
         <Card>
           <BuilderCheckList check={builderCheck} />

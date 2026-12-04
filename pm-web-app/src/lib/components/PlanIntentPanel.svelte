@@ -1,21 +1,14 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
   import { t } from '../i18n';
   import {
-    apiClient,
     CRITERION_STATUSES,
     INTENT_DECIDERS,
     type PlanIntentRecord,
     type OutlineDeliverableRecord,
   } from '../api/client';
-  import { errorCodeOf } from '../api/errors';
-  import { displayError } from '../display';
   import { stripControlSequences } from '../utils/outputSafety';
-  import { refreshesIntentView, changedRevision } from './intentEvents';
   import Button from './Button.svelte';
-  import ErrorState from './ErrorState.svelte';
   import Link from './Link.svelte';
-  import Spinner from './Spinner.svelte';
   import StatusLabel from './StatusLabel.svelte';
 
   /**
@@ -32,6 +25,8 @@
   interface Props {
     /** The plan the record belongs to; its title is the plan view's head, one step away. */
     planId: string;
+    /** The record the plan view read, or `null` where refine has not written one. */
+    record: PlanIntentRecord | null;
     /**
      * The outline's deliverables, so a criterion names the deliverables that satisfy it by number
      * and title rather than by number alone. Empty where the caller read no outline.
@@ -41,31 +36,24 @@
     deliverableHref?: (number: number) => string;
     /** The address of a decided question, or `''` where the caller has none. */
     questionHref?: (questionId: string) => string;
+    /**
+     * Prefixes the ids the panel draws, so a page that draws it more than once keeps them unique.
+     * Empty by default: the plan view needs no prefix.
+     */
+    idPrefix?: string;
   }
 
   let {
     planId,
+    record,
     deliverables = [],
     deliverableHref = () => '',
     questionHref = (questionId: string) => `/decisions?decision=${encodeURIComponent(questionId)}`,
+    idPrefix = '',
   }: Props = $props();
 
-  /** The record, `null` before refine wrote one, and the reason the read failed when it did. */
-  let record = $state<PlanIntentRecord | null>(null);
-  let loading = $state(true);
-  let errorCode = $state<string | null>(null);
-  /** Whether a re-read runs, so the retry beside a held record can say so. */
-  let refreshing = $state(false);
-  /** The revision that arrived on a runtime event, so `the record changed` is said once. */
-  let announcedRevision = $state<number | null>(null);
-  /**
-   * The read that owns the panel's state: a read that answers after a newer one has started is
-   * dropped, so an older record never replaces a newer one.
-   */
-  let readSequence = 0;
   /** The criteria and questions whose detail the operator opened, by id, kept across a refresh. */
   let expanded = $state<Record<string, boolean>>({});
-  let unsubscribe: (() => void) | null = null;
 
   /** The verdict's tone: `not verified` and `not reviewed yet` are neutral, never a warning. */
   const TONES: Record<string, 'success' | 'danger' | 'neutral'> = {
@@ -79,50 +67,6 @@
    * contract's own, so an added decider is shown rather than silently left out.
    */
   const DECIDER_ORDER = INTENT_DECIDERS;
-
-  onMount(() => {
-    void load();
-    unsubscribe = apiClient.subscribeEvents((event, data) => {
-      if (refreshesIntentView(event, data, planId)) {
-        void load(false);
-      }
-    });
-  });
-
-  onDestroy(() => {
-    unsubscribe?.();
-    unsubscribe = null;
-  });
-
-  /**
-   * @param initial whether this is the panel's first read, which draws the wait
-   */
-  async function load(initial = true): Promise<void> {
-    const sequence = ++readSequence;
-    if (initial) {
-      loading = true;
-    }
-    refreshing = true;
-    try {
-      const next = await apiClient.getPlanIntent(planId);
-      if (sequence !== readSequence) {
-        return;
-      }
-      announcedRevision = changedRevision(record, next, initial);
-      record = next;
-      errorCode = null;
-    } catch (failure) {
-      if (sequence !== readSequence) {
-        return;
-      }
-      errorCode = errorCodeOf(failure);
-    } finally {
-      if (sequence === readSequence) {
-        loading = false;
-        refreshing = false;
-      }
-    }
-  }
 
   /** @param id the criterion or question whose detail is toggled */
   function toggle(id: string): void {
@@ -206,50 +150,17 @@
   function deciders(): string[] {
     return DECIDER_ORDER.filter((decider) => choicesOf(decider).length > 0);
   }
-
-  /** @returns whether the panel has a record whose revision arrived on an event */
-  function changed(): boolean {
-    return announcedRevision !== null && announcedRevision === record?.revision;
-  }
 </script>
 
-{#if errorCode !== null && record === null}
-  <div class="intent-panel" data-testid="plan-intent-panel">
-    <ErrorState code={errorCode} titleLevel={2} announce={false} />
-  </div>
-{:else if record === null && loading}
-  <div class="intent-panel" data-testid="plan-intent-panel-waiting">
-    <Spinner label={$t('intent.tab.title')} />
-  </div>
-{:else if record === null}
+{#if record === null}
   <div class="intent-panel" data-testid="plan-intent-panel">
     <p class="intent-panel__none">{$t('intent.plan.none')}</p>
   </div>
 {:else}
   <section class="intent-panel" data-testid="plan-intent-panel" aria-label={$t('intent.tab.title')}>
-    {#if errorCode !== null}
-      <p class="intent-panel__changed" data-testid="intent-refresh-failed" role="status">
-        <span>{$t('intent.record.read_failed', { reason: displayError(errorCode, $t).title })}</span>
-        <Button
-          variant="ghost"
-          size="sm"
-          loading={refreshing}
-          data-testid="intent-refresh-retry"
-          onclick={() => void load(false)}
-        >
-          {$t('common.action.retry')}
-        </Button>
-      </p>
-    {/if}
     <h2 class="intent-panel__head" data-testid="intent-head">
       {$t('intent.head.title', { plan: safe(record.plan_id), revision: record.revision })}
     </h2>
-
-    {#if changed()}
-      <p class="intent-panel__changed" data-testid="intent-changed" role="status">
-        {$t('intent.record.changed')}
-      </p>
-    {/if}
 
     <p class="intent-panel__goal" data-testid="intent-goal">
       <span class="intent-panel__label">{$t('intent.head.goal')}</span>
@@ -269,7 +180,7 @@
       {#each record.criteria as criterion (criterion.id)}
         <li
           class="intent-criterion"
-          id={`criterion-${criterion.id}`}
+          id={`${idPrefix}criterion-${criterion.id}`}
           data-testid={`criterion-${criterion.id}`}
         >
           <span class="intent-criterion__id">{criterion.id}</span>
@@ -285,7 +196,9 @@
                 data-testid={`criterion-reason-${criterion.id}`}
                 aria-expanded={Boolean(expanded[criterion.id])}
                 aria-controls={
-                  expanded[criterion.id] ? `criterion-reason-${criterion.id}` : undefined
+                  expanded[criterion.id]
+                    ? `${idPrefix}criterion-reason-${criterion.id}`
+                    : undefined
                 }
                 on:click={() => toggle(criterion.id)}
               >
@@ -305,7 +218,7 @@
           {#if criterion.status_reason !== undefined && expanded[criterion.id]}
             <p
               class="intent-criterion__reason"
-              id={`criterion-reason-${criterion.id}`}
+              id={`${idPrefix}criterion-reason-${criterion.id}`}
               data-testid={`criterion-reason-text-${criterion.id}`}
             >
               {$t('intent.criteria.reason', { reason: safe(criterion.status_reason) })}
@@ -440,11 +353,6 @@
     margin: 0;
     font-size: var(--text-base);
     line-height: var(--line-height-base);
-  }
-
-  .intent-panel__changed {
-    margin: 0;
-    color: var(--color-text-secondary);
   }
 
   .intent-panel__none {

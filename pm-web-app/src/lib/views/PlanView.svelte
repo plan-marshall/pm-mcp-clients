@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
@@ -39,8 +39,8 @@
     type ActivityEntry,
     type ChangeSizeRecord,
     type OffTrackInfo,
-    type BuilderCheckRecord,
-    type OutlineDeliverableRecord,
+    type OutlineRecord,
+    type PlanIntentRecord,
   } from '../api/client';
   import {
     runtimeStore,
@@ -53,7 +53,7 @@
     setChatOpen,
   } from '../stores/runtime';
   import { refreshesPlanProcess } from '../stores/refreshEvents';
-  import { refreshesIntentView } from '../components/intentEvents';
+  import { refreshesIntentView, changedRevision } from '../components/intentEvents';
   import {
     dateOnRead,
     formatSplit,
@@ -106,10 +106,12 @@
       intentLoading = false;
       intentSettled = false;
       intentError = null;
+      outlineError = null;
       intentRequest += 1;
-      intentHasRecord = false;
-      intentCheck = null;
-      intentDeliverables = [];
+      intentRecord = null;
+      outlineRecord = null;
+      intentAnnounced = null;
+      outlineAnnounced = null;
       void loadPlanProcess(true);
     } else if (current && lastLoadedPlanId === null) {
       lastLoadedPlanId = current;
@@ -562,7 +564,9 @@
     return () => observer.disconnect();
   });
 
-  /** The intent record the Intent tab needs beyond what its own panel reads, and whether one exists. */
+  /** The intent record the tab draws, and the outline it reads beside it. */
+  let intentRecord = $state<PlanIntentRecord | null>(null);
+  let outlineRecord = $state<OutlineRecord | null>(null);
   let intentLoading = $state(false);
   /**
    * Whether the Intent read answered at least once for this plan.
@@ -571,20 +575,43 @@
    * written yet" in that moment; it waits in its loading state until the first answer arrives.
    */
   let intentSettled = $state(false);
+  /** The failure of each record's read, until the next answer clears it. */
   let intentError = $state<string | null>(null);
-  let intentHasRecord = $state(false);
-  let intentCheck = $state<BuilderCheckRecord | null>(null);
-  let intentDeliverables = $state<OutlineDeliverableRecord[]>([]);
-  /** The intent read that owns the tab; a superseded answer never writes it. */
+  let outlineError = $state<string | null>(null);
+  /** The revision each record announced on a runtime event, so `the record changed` is said once. */
+  let intentAnnounced = $state<number | null>(null);
+  let outlineAnnounced = $state<number | null>(null);
+  /** The intent read that owns the tab; a superseded answer never writes a record. */
   let intentRequest = 0;
 
+  /** The builder check the record carries, `null` where it carries none. */
+  const intentCheck = $derived(intentRecord?.builder_check ?? null);
+
   /**
-   * Reads the intent record for its builder check and its deliverables, and the outline for the
-   * deliverable labels; the panels read their own records again, as the development page's fixture
-   * does.
+   * The failure a refresh answers, said once at the top of the tab. A first read draws its own
+   * place instead: the tab's `ErrorState` for the intent, the outline's place for the outline.
+   */
+  const refreshError = $derived(
+    intentError !== null && intentRecord !== null
+      ? intentError
+      : outlineError !== null && outlineRecord !== null
+        ? outlineError
+        : null,
+  );
+
+  /** Whether a refresh answered a new revision of either record. */
+  const intentChanged = $derived(
+    (intentAnnounced !== null && intentAnnounced === intentRecord?.revision) ||
+      (outlineAnnounced !== null && outlineAnnounced === outlineRecord?.revision),
+  );
+
+  /**
+   * Reads the intent record and the outline for the whole tab, the one reader of both in the plan
+   * view: the panels draw what it hands them.
    *
    * The tab reads again whenever it is opened and whenever the runtime reports a change of the
-   * records, so a record refine writes while the tab is closed reaches it.
+   * records, so a record refine writes while the tab is closed reaches it. A failed refresh keeps
+   * both records on screen and is said once at the top of the tab.
    */
   async function loadIntent(): Promise<void> {
     if (!planId) {
@@ -593,20 +620,17 @@
     const request = ++intentRequest;
     const currentId = planId;
     intentLoading = true;
+    // The tab's own effect reads this function: a state read before the first await would make
+    // the settle of the read re-run the effect, and every open would cost a second read.
+    const first = untrack(() => !intentSettled);
     try {
       const record = await apiClient.getPlanIntent(currentId);
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
+      intentAnnounced = changedRevision(intentRecord, record, first);
+      intentRecord = record;
       intentError = null;
-      intentHasRecord = record !== null;
-      intentCheck = record?.builder_check ?? null;
-      if (record === null) {
-        // Nothing exists, so no outline read can change the tab; the empty state stands at once.
-        intentLoading = false;
-        intentSettled = true;
-        return;
-      }
     } catch (err: unknown) {
       if (request !== intentRequest || currentId !== planId) {
         return;
@@ -617,17 +641,26 @@
       intentSettled = true;
       return;
     }
+    if (intentRecord === null) {
+      // Nothing exists, so no outline read can change the tab; the empty state stands at once.
+      intentLoading = false;
+      intentSettled = true;
+      return;
+    }
     try {
       const outline = await apiClient.getPlanOutline(currentId);
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
-      intentDeliverables = outline?.deliverables ?? [];
-    } catch {
+      outlineAnnounced = changedRevision(outlineRecord, outline, first);
+      outlineRecord = outline;
+      outlineError = null;
+    } catch (err: unknown) {
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
-      intentDeliverables = [];
+      // The records stay: a failed refresh is said beside them, never as a blank tab.
+      outlineError = errorCodeOf(err);
     }
     if (request === intentRequest && currentId === planId) {
       intentLoading = false;
@@ -2442,25 +2475,25 @@
         aria-label={$t('intent.tab.title')}
         data-testid="plan-intent-panel-tab"
       >
-        {#if intentError !== null && !intentHasRecord}
+        {#if intentError !== null && intentRecord === null}
           <ErrorState
             code={intentError}
             actionLabel={$t('common.action.retry')}
             onAct={() => void loadIntent()}
             titleLevel={2}
           />
-        {:else if !intentSettled || (intentLoading && !intentHasRecord)}
+        {:else if !intentSettled || (intentLoading && intentRecord === null)}
           <div class="plan-intent-panel__loading" data-testid="plan-intent-loading">
             <Spinner size="1.5rem" label={$t('intent.tab.title')} />
           </div>
-        {:else if !intentHasRecord}
+        {:else if intentRecord === null}
           <p class="text-muted" data-testid="plan-intent-none">{$t('intent.plan.none')}</p>
         {:else}
-          {#if intentError !== null}
+          {#if refreshError !== null}
             <p class="text-muted" data-testid="plan-intent-refresh-failed" role="status">
               <span>
                 {$t('intent.record.read_failed', {
-                  reason: displayError(intentError, $t).title,
+                  reason: displayError(refreshError, $t).title,
                 })}
               </span>
               <Button
@@ -2474,13 +2507,25 @@
               </Button>
             </p>
           {/if}
+          {#if intentChanged}
+            <p class="text-muted" data-testid="plan-intent-changed" role="status">
+              {$t('intent.record.changed')}
+            </p>
+          {/if}
           <PlanIntentPanel
             planId={plan.plan_id}
-            deliverables={intentDeliverables}
+            record={intentRecord}
+            deliverables={outlineRecord?.deliverables ?? []}
             deliverableHref={(number) => `#deliverable-${number}`}
           />
-          <BuilderCheckList check={intentCheck} />
-          <OutlinePanel planId={plan.plan_id} />
+          {#if intentCheck !== null}
+            <BuilderCheckList check={intentCheck} />
+          {/if}
+          {#if outlineError !== null && outlineRecord === null}
+            <ErrorState code={outlineError} announce={false} titleLevel={2} />
+          {:else}
+            <OutlinePanel planId={plan.plan_id} record={outlineRecord} />
+          {/if}
         {/if}
       </div>
     {:else if activeTab === 'process'}

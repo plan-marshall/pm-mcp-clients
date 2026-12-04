@@ -386,12 +386,14 @@ describe('/dev/components page fixture', () => {
         const block = document.querySelector(`[data-theme="${theme}"]`) as HTMLElement;
         const fixture = within(block).getByTestId(`intent-fixture-${theme}`);
 
+        // The fixture reads both records once for its panels: wait for the outline's rows, then
+        // assert the intent beside them.
         await waitFor(() =>
-          expect(within(fixture).getByTestId('plan-intent-panel')).toBeInTheDocument(),
+          expect(within(fixture).getByTestId('outline-deliverable-1')).toBeInTheDocument(),
         );
+        expect(within(fixture).getByTestId('plan-intent-panel')).toBeInTheDocument();
         expect(within(fixture).getByTestId('outline-panel')).toBeInTheDocument();
         expect(within(fixture).getByTestId('intent-head')).toHaveTextContent('fix-relay');
-        expect(within(fixture).getByTestId('outline-deliverable-1')).toBeInTheDocument();
         // A criterion names the deliverable that satisfies it by number and title, one step away.
         await waitFor(() =>
           expect(within(fixture).getByTestId('criterion-deliverables-AC-001')).toHaveTextContent(

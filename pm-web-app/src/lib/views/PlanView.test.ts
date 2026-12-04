@@ -3501,6 +3501,8 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
     expect(screen.getByTestId('outline-panel')).toBeInTheDocument();
 
+    intentRead.mockClear();
+    outlineRead.mockClear();
     intentRead.mockResolvedValue(intentRecord);
     outlineRead.mockResolvedValue(outlineRecord);
     await fireEvent.click(screen.getByTestId('plan-intent-refresh-retry'));
