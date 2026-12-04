@@ -221,6 +221,9 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
 
     await expect(detail).toContainText('depends on part 1: One database for the machine');
     await expect(detail.getByTestId('options-Q-012-1')).toBeVisible();
+    // The reopened part is unanswered: the recommendation must not answer for the operator.
+    await expect(detail.getByTestId('options-Q-012-1').locator('input:checked')).toHaveCount(0);
+    await expect(detail.getByRole('button', { name: 'Decide' })).toBeDisabled();
   });
 
   test('waives a gate only with its reason', async ({ page }) => {
