@@ -42,9 +42,8 @@ Close the defects and gaps the four landings of the chat and overview wave named
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
    - Persona: module-tester
 
-6. The Start page's two sister defects (`landings/PLAN-211.md` L3-1; `landings/PLAN-218.md` L3-3, L3-4).
+6. The Start page's gate-check spinner (`landings/PLAN-211.md` L3-1; severity per R22: the visible text appears twice under reduced motion, a DQ-08 miss, treated as major; the three read-timing minors of `landings/PLAN-218.md` L3-1 to L3-4 stay in the landing record by R22).
    - `pm-web-app/src/lib/views/StartView.svelte` renders `<Spinner label={$t('start.gate.checking')} />` beside `<p class="start-view__status">{$t('start.gate.checking')}</p>` (`:1039-1041` at `origin/main` `518f1586`): under `prefers-reduced-motion: reduce` the Spinner shows its label, so the same text shows twice. Apply the rule `PairingView` got (hide the sibling under reduce, or drop the `<p>`), with a test.
-   - `submitPullRequest` does not await `projectRemoteRead` (a bare `#12` typed while the read is pending gets `unknown_forge`), and `submitIssue` compares against the promise captured at submit (a re-run of `load()` during the wait sets `projectRemote = null`): await the read in `submitPullRequest` and re-read the latest remote after the wait in `submitIssue`, with tests.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Persona: implementer
 
@@ -55,7 +54,7 @@ Close the defects and gaps the four landings of the chat and overview wave named
 - Deliverable 3: an epic row's menu lists `next`, `auto` and `common_files` with resolved labels (no `{` and no message template in any label, both languages); a disabled act shows its reason; the focus-return assertions exist and pass; the headless panel renders no "Actions" landmark (test-first; one mutation per item, reverted).
 - Deliverable 4: an absent `blocks` on a console notice shows `unknown` / `unbekannt`; `DecisionView` sorts an absent `blocks` with the unknown, after a blocker (test-first, one case per reader).
 - Deliverable 5: `next` on an epic with a resource and zero rows is refused with the reason; an epic cancel keeps a `scope.ended` plan's outcome as its row status; `scopeOf` has a test per `subject_kind` branch (test-first for the first two, mutation-after for `scopeOf`).
-- Deliverable 6: under reduced motion the gate check shows its text once; a bare `#12` typed while the repository read is pending is answered after the read, not `unknown_forge`; a `load()` re-run during the wait leaves the comparison on the latest remote (test-first, one case each).
+- Deliverable 6: under reduced motion the gate check shows its text once (test-first, one case).
 - Holds at `44455911` (and after): `./mvnw verify -pl pm-web-app -am`, `-pl pm-operator -am` and `-pl pm-mock-runtime -am` green; the Playwright `control.spec.js` and `chat.spec.js` green under `-Pe2e` run by the lane locally on the plan's port block.
 - Open Sonar findings at the PR head: listed (issues plus hotspots to review, `unknown` for a failed read, never `0`).
 

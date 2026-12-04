@@ -48,6 +48,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
@@ -219,6 +220,49 @@ class PmConsoleTest {
                                                 "the option description is German: " + output),
                             () -> assertFalse(output.contains("Hilfe zu plan"), output),
                             () -> assertTrue(output.contains("nosuch ist hier kein Befehl; help listet sie."), output));
+    }
+
+    @ParameterizedTest(name = "{0}: quit is an unknown verb and exit ends the console")
+    @CsvSource(delimiter = '|', value = {
+                        "en_US.UTF-8 | is not a verb. \u2192 pm-operator --help lists them.",
+                        "de_DE.UTF-8 | ist kein Verb. \u2192 pm-operator --help listet sie auf."})
+    @DisplayName("quit is an unknown verb while exit leaves the console, in English and German")
+    void quitIsUnknownVerbAndExitEndsConsole(String locale, String expectedSuffix) throws Exception {
+        var between = "probe-" + Generators.letterStrings(6, 10).next();
+        var after = "after-" + Generators.letterStrings(6, 10).next();
+        var output = executeConsole(locale, "quit", between, "exit", after);
+
+        assertAll(
+                            () -> assertTrue(output.contains("\u2717 quit " + expectedSuffix), output),
+                            () -> assertTrue(output.contains("\u2717 " + between + " " + expectedSuffix),
+                                                "between command runs after quit: " + output),
+                            () -> assertFalse(output.contains(after),
+                                                "commands after exit must not run: " + output),
+                            () -> assertFalse(output.contains("exit " + expectedSuffix), output));
+    }
+
+    @Test
+    @DisplayName("help plan prints German header and subcommand descriptions")
+    void helpPlanHeaderAndSubcommandsAreGerman() throws Exception {
+        var output = executeConsole("de_DE.UTF-8", "help plan", "exit");
+
+        assertAll(
+                            () -> assertTrue(output.contains("Pr\u00fcft oder steuert Pl\u00e4ne."), output),
+                            () -> assertTrue(output.contains("Startet einen Plan aus seinen Quellen."), output),
+                            () -> assertTrue(output.contains("H\u00e4lt einen laufenden Plan an."), output),
+                            () -> assertTrue(output.contains("Setzt einen angehaltenen Plan fort."), output),
+                            () -> assertTrue(output.contains("Zeigt die Findings eines Plans an."), output),
+                            () -> assertTrue(output.contains("Zeigt Beobachtungen und Listener eines Plans an."), output),
+                            () -> assertTrue(output.contains("Bricht einen laufenden Plan ab."), output),
+                            () -> assertTrue(output.contains("Gibt einen angehaltenen Plan auf."), output),
+                            () -> assertTrue(output.contains("L\u00f6st, was einen Plan aufh\u00e4lt (UC-CTL-4)."), output),
+                            () -> assertTrue(output.contains("Zeigt oder \u00e4ndert die eigenen Einstellungen eines Plans (UC-CTL-5)."), output),
+                            () -> assertTrue(output.contains("Chattet mit der Planungsrolle eines Plans."), output),
+                            () -> assertTrue(output.contains("Gibt den Abschlussbericht eines Plans aus."), output),
+                            () -> assertFalse(output.contains("Inspects or controls plans."), output),
+                            () -> assertFalse(output.contains("Starts a plan from its sources."), output),
+                            () -> assertFalse(output.contains("Pauses a running plan."), output),
+                            () -> assertFalse(output.contains("Renders a plan's completion report."), output));
     }
 
     @Test
