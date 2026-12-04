@@ -79,7 +79,7 @@ test.describe('Web Client Starting Work (UC-STA-1..5)', () => {
     await expect(page.getByTestId('started-title')).toContainText(/recipe-code-review-/);
   });
 
-  test("goes back from the recipe choice to the sources", async ({ page }) => {
+  test('goes back from the recipe choice to the sources', async ({ page }) => {
     await page.getByRole('button', { name: 'Start the plan' }).click();
     await expect(page.getByTestId('start-choose')).toBeVisible({ timeout: 15000 });
 
