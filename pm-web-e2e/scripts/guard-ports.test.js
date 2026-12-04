@@ -33,7 +33,7 @@ test('strictPortIsBound: a line only inside a block comment is not bound', () =>
     '  /*',
     `  ${BOUND_LINE}`,
     '  */',
-    '  server: { port: 5173 },',
+    '  server: { port: 4321 },',
     '});',
     '',
   ].join('\n');
