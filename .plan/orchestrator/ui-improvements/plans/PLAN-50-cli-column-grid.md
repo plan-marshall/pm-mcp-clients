@@ -14,6 +14,8 @@ workstream: WS-05
 
 > **Operator decision 2026-12-03** (handle-open walk, design choice 2 of 5, the operator: "1"; binds over the body and the cleanup note): DS-B is settled and the grid amendment is the first deliverable of this plan (a design deliverable before the code): at 100 columns or more the state column is 12 cells and holds only the short closed word with its glyph (`running`, `done`, `planned`, `paused`, `failed`, `waiting`); longer wording ("waiting for you", "pausing after the task", "run 3") moves to the facts area, as the wireframes of `15-overview.adoc:98-127` already show; the need column is 12 (the kind cut at 10 plus an ellipsis); German words are chosen to fit 12 cells (for example `fehlgeschlagen` in the state and `Landung` in the need); BELOW 100 columns the grid is not applied: down to 80 columns a row stays one line, the title is cut last and the facts first, as today, so 80 columns is defined as "no grid". `15-overview.adoc#full-screen-grid` is amended accordingly. Still after PLAN-44b.
 
+> **Landing note 2026-12-04:** PLAN-233 (#714 `9a0b4478`) landed: the cleanup row formats changed (`%-17s`→`%-15s`, `%-32s`→`%-30s`) and the German summary and preview wrap at 80 columns; the `CleanupCommand:707-709` anchor was already stale: re-read at start.
+
 ## Objective
 
 Lay every row of the overview, plan view, reports and system view on one grid (marker, need, state, kind and title, facts) and remove the repeats (CLI-VD-S-04; CLI-VD-P-03, CLI-VD-P-04).
