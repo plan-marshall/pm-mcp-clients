@@ -129,7 +129,10 @@ describe('start-sources: a plan from a description and from an issue of another 
     await fireEvent.input(screen.getByTestId('issue-input'), {
       target: { value: 'https://codeberg.org/forgejo/forgejo/issues/4711' },
     });
-    expect(screen.getByTestId('issue-forge')).toHaveTextContent('Codeberg · forgejo/forgejo');
+    const issueField = screen.getByTestId('issue-input');
+    expect(document.getElementById(issueField.getAttribute('aria-describedby')!)).toHaveTextContent(
+      'Codeberg · forgejo/forgejo',
+    );
 
     await fireEvent.click(screen.getByTestId('issue-submit'));
     expect(screen.getByTestId('grant-modal')).toBeInTheDocument();
@@ -138,7 +141,7 @@ describe('start-sources: a plan from a description and from an issue of another 
     ).toBeInTheDocument();
 
     await fireEvent.click(screen.getByTestId('grant-no'));
-    expect(screen.getByTestId('issue-error')).toHaveTextContent('not granted');
+    expect(await screen.findByRole('alert')).toHaveTextContent('not granted');
   });
 });
 
@@ -233,6 +236,8 @@ describe('start-documents: copied, moved, a directory, a tracked file and a refu
     );
 
     await fireEvent.click(screen.getAllByRole('radio')[1]);
+    expect(add).toHaveBeenCalledTimes(1);
+    await fireEvent.click(screen.getByTestId('documents-add'));
     expect(add).toHaveBeenLastCalledWith('ent-3f9a2c41', 'documents_mode:move', {});
   });
 });
