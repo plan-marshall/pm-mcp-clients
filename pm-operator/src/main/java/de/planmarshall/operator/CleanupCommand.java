@@ -43,6 +43,7 @@ import de.planmarshall.api.system.CleanupKeptItem;
 import de.planmarshall.api.system.CleanupKind;
 import de.planmarshall.api.system.CleanupResidue;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.dialogue.StateDialogue;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -980,11 +981,11 @@ public final class CleanupCommand implements Callable<Integer> {
         out.println(MessageCatalogue.format(locale, "operator.cleanup.job_header",
                             Map.of("id", job.jobId(), "time", OutputSafety.stripControlSequences(job.dueSince()))));
         var s = job.summary();
-        out.println(MessageCatalogue.format(locale, "operator.cleanup.summary",
+        out.println(wrapToWidth(MessageCatalogue.format(locale, "operator.cleanup.summary",
                             Map.of(KIND_PLANS, s.plansCount(), KIND_EPICS, s.epicsCount(), KIND_LOGS, s.logsCount(),
-                                                KIND_REPORTS, s.reportsCount(), KIND_PROJECTS, s.projectsCount())));
-        out.println(MessageCatalogue.format(locale, "operator.cleanup.summary_frees",
-                            Map.of("size", SystemCommand.formatBytes(s.freedBytes()))));
+                                                KIND_REPORTS, s.reportsCount(), KIND_PROJECTS, s.projectsCount()))));
+        out.println(wrapToWidth(MessageCatalogue.format(locale, "operator.cleanup.summary_frees",
+                            Map.of("size", SystemCommand.formatBytes(s.freedBytes())))));
         printWholeJobActionNote(out);
 
         int itemIndex = 1;
@@ -1094,11 +1095,11 @@ public final class CleanupCommand implements Callable<Integer> {
         if (kind == CleanupKind.READ_REPORTS) {
             line = String.format("   %2d)   %-18s %s", index, title, note);
         } else if (kind == CleanupKind.LOGS) {
-            line = String.format("   %2d)   %-18s %-32s %6s %8s", index, title, note, size, logs);
+            line = String.format("   %2d)   %-18s %-30s %6s %8s", index, title, note, size, logs);
         } else if (isUnenrolled) {
             line = String.format("  %3d) %s %-18s %-36s %s", index, glyph, title, note, size);
         } else {
-            line = String.format("   %2d) %s %-18s %-17s %-14s %6s %8s", index, glyph, title, outcome, ended,
+            line = String.format("   %2d) %s %-18s %-15s %-14s %6s %8s", index, glyph, title, outcome, ended,
                                 size, logs);
         }
         printWithMark(out, stripTrailing(line), mark);
@@ -1342,7 +1343,19 @@ public final class CleanupCommand implements Callable<Integer> {
             text.append('\n').append(MessageCatalogue.format(locale,
                                 "operator.cleanup.delete_preview_unchecked", Map.of(COUNT_PARAM, unchecked)));
         }
-        return text.toString();
+        return wrapToWidth(text.toString());
+    }
+
+    private static String wrapToWidth(String text) {
+        var wrapped = new ArrayList<String>();
+        for (var line : text.split("\n", -1)) {
+            if (line.length() <= MAX_LINE) {
+                wrapped.add(line);
+            } else {
+                wrapped.addAll(StateDialogue.wrap(line, MAX_LINE));
+            }
+        }
+        return String.join("\n", wrapped);
     }
 
     /**

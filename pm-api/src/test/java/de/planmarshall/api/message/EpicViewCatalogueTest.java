@@ -192,7 +192,7 @@ class EpicViewCatalogueTest {
         assertEquals("wartet: seine Spezifikation ist nicht lesbar",
                 MessageCatalogue.format("de", "overview.epic.waits.unreadable", Map.of()));
         assertEquals("waits: held", MessageCatalogue.format("en", "overview.epic.waits.held", Map.of()));
-        assertEquals("wartet: zurückgehalten", MessageCatalogue.format("de", "overview.epic.waits.held", Map.of()));
+        assertEquals("wartet: aufgehalten", MessageCatalogue.format("de", "overview.epic.waits.held", Map.of()));
 
         // A word outside the closed set is echoed, and a row that waits for nothing can start.
         assertEquals("waits: waiting for a place",
