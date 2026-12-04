@@ -1268,6 +1268,56 @@ describe('DecisionView component', () => {
       await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
     });
 
+    it('keeps the busy marker of the first decision when the second turn finishes first', async () => {
+      // Arrange: a wide window, and two decisions whose chat turns both stay in flight.
+      widenWindow();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([mockDecision, multipartDecision]);
+      const releases: Array<() => void> = [];
+      vi.spyOn(apiClient, 'decisionChatTurn').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            releases.push(() => resolve(decisionChat));
+          }),
+      );
+      vi.spyOn(apiClient, 'getDecisionChat').mockImplementation(async (id) => ({
+        ...decisionChat,
+        subject_id: id,
+      }));
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByText('chat about it first'));
+      await screen.findByTestId('chat-transcript');
+      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'First?' } });
+      await fireEvent.click(screen.getByTestId('chat-send'));
+      await waitFor(() => expect(screen.getByTestId('chat-send')).toBeDisabled());
+
+      // Act: the route moves to the second decision, sends a turn, and the second turn finishes
+      // first while the first decision's turn is still in flight; then the operator switches back.
+      runtimeStore.update((state) => ({ ...state, selectedDecisionId: 'dec-multipart' }));
+      const other = await switchTo('dec-multipart');
+      await fireEvent.click(within(other).getByText('chat about it first'));
+      await waitFor(() =>
+        expect(screen.getByTestId('chat-panel')).toHaveAttribute('aria-label', 'dec-multipart'),
+      );
+      await screen.findByTestId('chat-transcript');
+      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'Second?' } });
+      await fireEvent.click(screen.getByTestId('chat-send'));
+      await act(() => releases[1]());
+      await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
+
+      runtimeStore.update((state) => ({ ...state, selectedDecisionId: 'dec-101' }));
+      const back = await switchTo('dec-101');
+      await fireEvent.click(within(back).getByText('chat about it first'));
+      await waitFor(() =>
+        expect(screen.getByTestId('chat-panel')).toHaveAttribute('aria-label', 'dec-101'),
+      );
+      await screen.findByTestId('chat-transcript');
+
+      // Assert: the first decision's chat is still busy until its own turn finishes.
+      expect(screen.getByTestId('chat-send')).toBeDisabled();
+      await act(() => releases[0]());
+      await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
+    });
+
     it('does not put a late chat answer into another decision’s panel', async () => {
       widenWindow();
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([mockDecision, multipartDecision]);
