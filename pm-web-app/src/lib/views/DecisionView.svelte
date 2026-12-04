@@ -812,8 +812,8 @@
       const loaded = await apiClient.getDecisions();
       // A response an older read started is dropped: a newer list already answers this view.
       if (request !== decisionsRequest) return;
-      // A reload can answer for an own answer before its event arrives: keep the order to move on.
-      const previous = decisions;
+      // A reload can answer for an own answer before its event arrives: keep the displayed order.
+      const previous = displayedDecisions;
       decisions = loaded;
       for (const dec of decisions) seenIds.add(dec.id);
       announceDroppedOwnAnswers(previous);
@@ -1043,6 +1043,8 @@
       option === 'own_words'
         ? ownWordsTexts[key]?.trim() || optionLabelOf(dec, option, part)
         : optionLabelOf(dec, option, part);
+    // The words stand before the request waits, so an event that arrives first can name the answer.
+    rememberOwnAnswer(dec.id, answerText);
     try {
       await apiClient.answerDecision(dec.id, {
         words: ownWordsTexts[key],
@@ -1052,10 +1054,11 @@
       });
       clearActFailure(`answer:${key}`);
       setAnswer(dec, part, index, option);
-      rememberOwnAnswer(dec.id, answerText);
       void loadDecisions(true);
     } catch (err: unknown) {
       ownRequests.delete(dec.id);
+      // A failed answer must not be named by a reload that drops the decision.
+      pendingOwnAnswers.delete(dec.id);
       showActFailure(`answer:${key}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
       isSubmitting[key] = false;
@@ -1070,6 +1073,8 @@
     isSubmitting[submittingKey] = true;
     // The answer that is sent is the one named later, whatever the operator picks meanwhile.
     const answerText = ownAnswerText(dec);
+    // The words stand before the request waits, so an event that arrives first can name the answer.
+    rememberOwnAnswer(dec.id, answerText);
     try {
       if (dec.parts.length === 1) {
         const part = dec.parts[0];
@@ -1094,10 +1099,11 @@
         });
       }
       clearActFailure(`answer:${submittingKey}`);
-      rememberOwnAnswer(dec.id, answerText);
       void loadDecisions(true);
     } catch (err: unknown) {
       ownRequests.delete(dec.id);
+      // A failed answer must not be named by a reload that drops the decision.
+      pendingOwnAnswers.delete(dec.id);
       showActFailure(`answer:${submittingKey}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
       isSubmitting[submittingKey] = false;
