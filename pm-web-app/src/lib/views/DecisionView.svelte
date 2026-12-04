@@ -1865,9 +1865,12 @@
               data-advisory={$t('decision.answer.own_words.title')}
               onclick={() => {
                 const key = keyOf(dec, part, pIdx);
+                const wasAnswered = Boolean(answerOf(dec, part, pIdx));
                 ownWordsMode[key] = !ownWordsMode[key];
                 if (ownWordsMode[key]) {
                   setAnswer(dec, part, pIdx, '');
+                  // Clearing an answered part changes it: the parts that depend on it reopen.
+                  if (wasAnswered) reopenDependants(dec, pIdx + 1);
                 }
               }}
             >
