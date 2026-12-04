@@ -318,13 +318,13 @@
   });
 
   /** @param number the deliverable's number @returns the address of its row in this fixture */
-  function deliverableHref(number: number): string {
-    return `/dev/components#deliverable-${number}`;
+  function deliverableHref(theme: string, number: number): string {
+    return `/dev/components#${theme}-deliverable-${number}`;
   }
 
   /** @param criterionId the criterion's id @returns the address of its row in this fixture */
-  function criterionHref(criterionId: string): string {
-    return `/dev/components#criterion-${criterionId}`;
+  function criterionHref(theme: string, criterionId: string): string {
+    return `/dev/components#${theme}-criterion-${criterionId}`;
   }
 </script>
 
@@ -849,11 +849,17 @@
             planId={INTENT_PLAN_ID}
             record={intentRecord}
             {deliverables}
-            {deliverableHref}
+            deliverableHref={(number) => deliverableHref(theme, number)}
+            idPrefix={`${theme}-`}
           />
         </Card>
         <Card>
-          <OutlinePanel planId={INTENT_PLAN_ID} record={outlineRecord} {criterionHref} />
+          <OutlinePanel
+            planId={INTENT_PLAN_ID}
+            record={outlineRecord}
+            criterionHref={(criterionId) => criterionHref(theme, criterionId)}
+            idPrefix={`${theme}-`}
+          />
         </Card>
         {#if builderCheck !== null}
           <Card>
