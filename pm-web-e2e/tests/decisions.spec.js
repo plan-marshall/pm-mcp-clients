@@ -204,17 +204,22 @@ test.describe('Decisions as a triage list (UC-PLN-2)', () => {
     );
   });
 
-  test('waits for part 1 before it offers part 2', async ({ page }) => {
+  test('preselects part 1, so the dependent part is offered with what it depends on', async ({
+    page,
+  }) => {
     await openDecisions(page);
     const detail = await openDecision(page, 'Q-012');
 
-    await expect(detail).toContainText('Answer part 1 first.');
-    // The part's own choice control is what waits; its question stands in the waiting line above.
-    await expect(detail.getByTestId('options-Q-012-1')).toHaveCount(0);
-
-    await detail.getByText('A file per plan', { exact: true }).click();
-
+    // The design preselects a reversible decision's recommendation, so part 1 is answered at open
+    // and the part that depends on it is offered with what it depends on.
+    await expect(detail.getByRole('radio', { name: /A file per plan/ })).toBeChecked();
     await expect(detail).toContainText('depends on part 1: A file per plan');
+    await expect(detail.getByTestId('options-Q-012-1')).toBeVisible();
+
+    // Another choice of part 1 reopens the dependent part with the new answer named.
+    await detail.getByText('One database for the machine', { exact: true }).click();
+
+    await expect(detail).toContainText('depends on part 1: One database for the machine');
     await expect(detail.getByTestId('options-Q-012-1')).toBeVisible();
   });
 
