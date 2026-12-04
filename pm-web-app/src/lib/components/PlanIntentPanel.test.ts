@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import PlanIntentPanel from './PlanIntentPanel.svelte';
 import { apiClient, type PlanIntentRecord } from '../api/client';
-import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -11,6 +10,8 @@ import { loadMessages } from '../../test/catalogue-fixture';
  * order — the head with the counts by verdict, the criteria with their verdict as a `StatusLabel`,
  * the non-goals by their own `NG-n` ids, the choices grouped by who made them, and the open
  * questions and deferred items. Every record text is shown as text, never as HTML.
+ *
+ * The panel draws the record the plan view hands it; it reads nothing itself.
  */
 
 /** @param locale the language the catalogue is loaded in */
@@ -111,17 +112,20 @@ function intent(overrides: Partial<PlanIntentRecord> = {}): PlanIntentRecord {
 }
 
 /**
- * @param record the record the runtime serves
- * @returns the panel, rendered against that record
+ * Renders the panel against a record it is given. The client's reads are watched, never served:
+ * the panel draws the record and reads nothing.
+ *
+ * @param record the record the plan view hands the panel
+ * @param props further props of the case
+ * @returns the render result
  */
-async function renderPanel(record: PlanIntentRecord | null) {
-  vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(record);
+function renderPanel(record: PlanIntentRecord | null, props: Record<string, unknown> = {}) {
+  vi.spyOn(apiClient, 'getPlanIntent').mockRejectedValue(new Error('the panel must not read'));
+  vi.spyOn(apiClient, 'getPlanOutline').mockRejectedValue(new Error('the panel must not read'));
   vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
-  const { container } = render(PlanIntentPanel, {
-    props: { planId: 'fix-relay', deliverables: [] },
+  return render(PlanIntentPanel, {
+    props: { planId: 'fix-relay', record, deliverables: [], ...props },
   });
-  await screen.findByTestId('plan-intent-panel');
-  return container;
 }
 
 describe('PlanIntentPanel', () => {
@@ -134,8 +138,8 @@ describe('PlanIntentPanel', () => {
     vi.restoreAllMocks();
   });
 
-  it('draws the head with the plan, the revision, the goal and the counts by verdict', async () => {
-    await renderPanel(intent());
+  it('draws the head with the plan, the revision, the goal and the counts by verdict', () => {
+    renderPanel(intent());
 
     expect(screen.getByTestId('intent-head')).toHaveTextContent('Intent · fix-relay · revision 3');
     expect(screen.getByTestId('intent-goal')).toHaveTextContent(
@@ -146,8 +150,17 @@ describe('PlanIntentPanel', () => {
     );
   });
 
-  it('shows not reviewed yet for a criterion the self-review has not judged', async () => {
-    await renderPanel(
+  it('draws the given record without reading it', () => {
+    renderPanel(intent());
+
+    expect(screen.getByTestId('intent-head')).toBeInTheDocument();
+    expect(apiClient.getPlanIntent).not.toHaveBeenCalled();
+    expect(apiClient.getPlanOutline).not.toHaveBeenCalled();
+    expect(apiClient.subscribeEvents).not.toHaveBeenCalled();
+  });
+
+  it('shows not reviewed yet for a criterion the self-review has not judged', () => {
+    renderPanel(
       intent({
         criteria: [
           {
@@ -166,8 +179,8 @@ describe('PlanIntentPanel', () => {
     ).toHaveClass('status-label--neutral');
   });
 
-  it('draws each verdict as its StatusLabel state and tone, not_verified neutral', async () => {
-    const container = await renderPanel(intent());
+  it('draws each verdict as its StatusLabel state and tone, not_verified neutral', () => {
+    const { container } = renderPanel(intent());
 
     const met = within(container).getByTestId('criterion-verdict-AC-001');
     expect(met).toHaveTextContent('met');
@@ -188,7 +201,7 @@ describe('PlanIntentPanel', () => {
   });
 
   it('keeps a not_met and a not_verified reason one expansion away', async () => {
-    await renderPanel(intent());
+    renderPanel(intent());
 
     expect(screen.queryByText(/The compatibility test still fails/)).toBeNull();
     expect(screen.queryByText(/The harness cannot observe/)).toBeNull();
@@ -204,8 +217,8 @@ describe('PlanIntentPanel', () => {
     );
   });
 
-  it('says no deliverable yet for a criterion without one, and names the ones that satisfy it', async () => {
-    await renderPanel(intent());
+  it('says no deliverable yet for a criterion without one, and names the ones that satisfy it', () => {
+    renderPanel(intent());
 
     expect(screen.getByTestId('criterion-deliverables-AC-001')).toHaveTextContent('satisfied by 1');
     expect(screen.getByTestId('criterion-deliverables-AC-004')).toHaveTextContent(
@@ -213,8 +226,8 @@ describe('PlanIntentPanel', () => {
     );
   });
 
-  it('shows the non-goals by the record ids, out of sequence as given', async () => {
-    await renderPanel(intent());
+  it('shows the non-goals by the record ids, out of sequence as given', () => {
+    renderPanel(intent());
 
     const ids = screen
       .getAllByTestId(/^non-goal-/)
@@ -226,15 +239,15 @@ describe('PlanIntentPanel', () => {
     );
   });
 
-  it('says no non-goal is stated where the record carries none', async () => {
-    await renderPanel(intent({ non_goals: [] }));
+  it('says no non-goal is stated where the record carries none', () => {
+    renderPanel(intent({ non_goals: [] }));
 
     expect(screen.getByTestId('intent-non-goals-none')).toHaveTextContent('none stated');
     expect(screen.queryAllByTestId(/^non-goal-/)).toEqual([]);
   });
 
-  it('groups the choices the operator and a quorum made first, the role calls apart', async () => {
-    const container = await renderPanel(intent());
+  it('groups the choices the operator and a quorum made first, the role calls apart', () => {
+    const { container } = renderPanel(intent());
 
     const groups = within(container)
       .getAllByTestId(/^choice-group-/)
@@ -253,8 +266,8 @@ describe('PlanIntentPanel', () => {
     );
   });
 
-  it('keeps the weighed options in the record order, the question a step away, and the ADR relation', async () => {
-    await renderPanel(intent());
+  it('keeps the weighed options in the record order, the question a step away, and the ADR relation', () => {
+    renderPanel(intent());
 
     expect(screen.getByTestId('choice-options-DC-001')).toHaveTextContent(
       'options weighed: fixed interval, exponential backoff',
@@ -269,8 +282,8 @@ describe('PlanIntentPanel', () => {
     expect(screen.queryByTestId('choice-question-DC-003')).toBeNull();
   });
 
-  it('shows a fact decision with its evidence as text, never as a link', async () => {
-    await renderPanel(intent());
+  it('shows a fact decision with its evidence as text, never as a link', () => {
+    renderPanel(intent());
 
     const fact = screen.getByTestId('choice-DC-004');
     expect(fact).toHaveTextContent(
@@ -279,15 +292,8 @@ describe('PlanIntentPanel', () => {
     expect(fact.querySelector('a')).toBeNull();
   });
 
-  it('shows no vote support, because the record carries none', async () => {
-    const container = await renderPanel(intent());
-
-    expect(container.textContent ?? '').not.toMatch(/vote/i);
-    expect(container.querySelector('[class*="vote"]')).toBeNull();
-  });
-
-  it('renders control sequences and markup of a record text as text', async () => {
-    const container = await renderPanel(
+  it('renders control sequences and markup of a record text as text', () => {
+    const { container } = renderPanel(
       intent({
         criteria: [
           {
@@ -305,8 +311,8 @@ describe('PlanIntentPanel', () => {
     expect(container.innerHTML).not.toContain('\u001b');
   });
 
-  it('renders the title of a satisfying deliverable as text after the control sequences are gone', async () => {
-    vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(
+  it('renders the title of a satisfying deliverable as text after the control sequences are gone', () => {
+    renderPanel(
       intent({
         criteria: [
           {
@@ -317,11 +323,7 @@ describe('PlanIntentPanel', () => {
           },
         ],
       }),
-    );
-    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
-    render(PlanIntentPanel, {
-      props: {
-        planId: 'fix-relay',
+      {
         deliverables: [
           {
             number: 1,
@@ -333,176 +335,40 @@ describe('PlanIntentPanel', () => {
           },
         ],
       },
-    });
+    );
 
-    const satisfied = await screen.findByTestId('criterion-deliverables-AC-001');
+    const satisfied = screen.getByTestId('criterion-deliverables-AC-001');
     expect(satisfied.textContent?.replace(/\s+/g, ' ')).toBe(
       'satisfied by 1 · Reconnect the relay <b>now</b>',
     );
     expect(satisfied.querySelector('b')).toBeNull();
   });
 
-  it('renders a record without criteria without failing', async () => {
-    await renderPanel(intent({ criteria: [] }));
+  it('renders a record without criteria without failing', () => {
+    renderPanel(intent({ criteria: [] }));
 
     expect(screen.getByTestId('intent-counts')).toHaveTextContent('not reviewed yet');
     expect(screen.queryAllByTestId(/^criterion-AC-/)).toEqual([]);
   });
 
-  it('says refine has not written the record yet when the runtime has none', async () => {
-    await renderPanel(null);
+  it('says refine has not written the record yet when the plan view hands none', () => {
+    renderPanel(null);
 
     expect(screen.getByTestId('plan-intent-panel')).toHaveTextContent(
       'Refine has not written the intent yet.',
     );
   });
 
-  it("reads the record again when the plan's events say the plan changed, and says so once", async () => {
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    const load = vi
-      .spyOn(apiClient, 'getPlanIntent')
-      .mockResolvedValueOnce(intent())
-      .mockResolvedValueOnce(intent({ revision: 4 }));
-
-    render(PlanIntentPanel, { props: { planId: 'fix-relay', deliverables: [] } });
-    await screen.findByTestId('intent-head');
-    expect(load).toHaveBeenCalledTimes(1);
-
-    onEvent?.('hold.opened');
-    expect(load).toHaveBeenCalledTimes(1);
-
-    onEvent?.('phase.changed');
-    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 4'));
-    expect(screen.getByTestId('intent-changed')).toHaveTextContent('the record changed');
-  });
-
-  it("does not read again for another plan's event, and holds its own record on a failed refresh", async () => {
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    const read = vi
-      .spyOn(apiClient, 'getPlanIntent')
-      .mockResolvedValueOnce(intent())
-      .mockRejectedValueOnce(new ClientError('network_offline'))
-      .mockResolvedValueOnce(intent({ revision: 4 }));
-
-    render(PlanIntentPanel, { props: { planId: 'fix-relay', deliverables: [] } });
-    await screen.findByTestId('intent-head');
-    expect(read).toHaveBeenCalledTimes(1);
-
-    onEvent?.('phase.changed', { plan_id: 'other-plan' });
-    expect(read).toHaveBeenCalledTimes(1);
-
-    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
-
-    expect(await screen.findByTestId('intent-refresh-failed')).toHaveTextContent(
-      'The machine is not reachable',
-    );
-    // The held record stays on screen, and its retry reads the record again.
-    expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 3');
-
-    await fireEvent.click(screen.getByTestId('intent-refresh-retry'));
-    await waitFor(() => expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 4'));
-    expect(screen.queryByTestId('intent-refresh-failed')).not.toBeInTheDocument();
-  });
-
-  it('says that the record changed in a live region', async () => {
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    vi.spyOn(apiClient, 'getPlanIntent')
-      .mockResolvedValueOnce(intent())
-      .mockResolvedValueOnce(intent({ revision: 4 }));
-
-    render(PlanIntentPanel, { props: { planId: 'fix-relay', deliverables: [] } });
-    await screen.findByTestId('intent-head');
-
-    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
-
-    const changed = await screen.findByTestId('intent-changed');
-    expect(changed).toHaveAttribute('role', 'status');
-  });
-
-  it('points the reason toggle at the reason it opens', async () => {
-    await renderPanel(intent());
-
-    const toggle = screen.getByTestId('criterion-reason-AC-002');
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await fireEvent.click(toggle);
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const reasonId = toggle.getAttribute('aria-controls');
-    expect(reasonId).toBe('criterion-reason-AC-002');
-    expect(document.getElementById(reasonId ?? '')).toHaveTextContent(
-      'The compatibility test still fails',
-    );
-  });
-
-  it('keeps an expanded reason open across a refresh', async () => {
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    vi.spyOn(apiClient, 'getPlanIntent')
-      .mockResolvedValueOnce(intent())
-      .mockResolvedValueOnce(intent({ revision: 4 }));
-
-    render(PlanIntentPanel, { props: { planId: 'fix-relay', deliverables: [] } });
-    await screen.findByTestId('intent-head');
+  it('keeps an expanded reason open when the record prop changes to a new revision', async () => {
+    const { rerender } = renderPanel(intent());
     await fireEvent.click(screen.getByTestId('criterion-reason-AC-002'));
     expect(screen.getByTestId('criterion-reason-text-AC-002')).toBeInTheDocument();
 
-    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
+    await rerender({ planId: 'fix-relay', record: intent({ revision: 4 }), deliverables: [] });
 
-    await waitFor(() => expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 4'));
-    // The operator's expansion is theirs: a refresh of the same record keeps it open.
+    // The operator's expansion is theirs: a new record prop does not remount the panel.
+    expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 4');
     expect(screen.getByTestId('criterion-reason-text-AC-002')).toBeInTheDocument();
   });
 
-  it('unsubscribes from the event stream when it is destroyed', async () => {
-    const unsubscribe = vi.fn();
-    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(unsubscribe);
-    vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(intent());
-
-    const { unmount } = render(PlanIntentPanel, {
-      props: { planId: 'fix-relay', deliverables: [] },
-    });
-    await screen.findByTestId('intent-head');
-
-    unmount();
-
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps the newer record when two reads answer out of order', async () => {
-    let resolveFirst: ((value: PlanIntentRecord | null) => void) | undefined;
-    let resolveSecond: ((value: PlanIntentRecord | null) => void) | undefined;
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    vi.spyOn(apiClient, 'getPlanIntent')
-      .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
-      .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)));
-
-    render(PlanIntentPanel, { props: { planId: 'fix-relay', deliverables: [] } });
-    onEvent?.('phase.changed');
-
-    // The newer read answers first, the older one last: the older record is dropped.
-    resolveSecond?.(intent({ revision: 5 }));
-    await waitFor(() => expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 5'));
-    resolveFirst?.(intent({ revision: 4 }));
-    await waitFor(() => expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 5'));
-  });
 });

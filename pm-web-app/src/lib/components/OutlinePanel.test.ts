@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import OutlinePanel from './OutlinePanel.svelte';
 import { apiClient, type OutlineRecord } from '../api/client';
-import { ClientError } from '../api/errors';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 
@@ -12,6 +11,8 @@ import { loadMessages } from '../../test/catalogue-fixture';
  * deliverables they depend on, the criteria they satisfy and how they are verified. A path is never
  * turned into a link, and a dependency on a deliverable the record does not carry is shown, never
  * hidden.
+ *
+ * The panel draws the record the plan view hands it; it reads nothing itself.
  */
 
 /** @param locale the language the catalogue is loaded in */
@@ -60,15 +61,18 @@ function outline(overrides: Partial<OutlineRecord> = {}): OutlineRecord {
 }
 
 /**
- * @param record the record the runtime serves
- * @returns the panel, rendered against that record
+ * Renders the panel against a record it is given. The client's reads are watched, never served:
+ * the panel draws the record and reads nothing.
+ *
+ * @param record the record the plan view hands the panel
+ * @param props further props of the case
+ * @returns the render result
  */
-async function renderPanel(record: OutlineRecord | null) {
-  vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(record);
+function renderPanel(record: OutlineRecord | null, props: Record<string, unknown> = {}) {
+  vi.spyOn(apiClient, 'getPlanIntent').mockRejectedValue(new Error('the panel must not read'));
+  vi.spyOn(apiClient, 'getPlanOutline').mockRejectedValue(new Error('the panel must not read'));
   vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
-  const { container } = render(OutlinePanel, { props: { planId: 'fix-relay' } });
-  await screen.findByTestId('outline-panel');
-  return container;
+  return render(OutlinePanel, { props: { planId: 'fix-relay', record, ...props } });
 }
 
 describe('OutlinePanel', () => {
@@ -81,8 +85,8 @@ describe('OutlinePanel', () => {
     vi.restoreAllMocks();
   });
 
-  it('draws each deliverable with its number, title and gloss', async () => {
-    await renderPanel(outline());
+  it('draws each deliverable with its number, title and gloss', () => {
+    renderPanel(outline());
 
     expect(screen.getByTestId('outline-deliverable-1')).toHaveTextContent(
       '1 · Reconnect the relay',
@@ -95,8 +99,17 @@ describe('OutlinePanel', () => {
     );
   });
 
-  it('draws each affected file one per line, with the intent of each', async () => {
-    const container = await renderPanel(outline());
+  it('draws the given record without reading it', () => {
+    renderPanel(outline());
+
+    expect(screen.getByTestId('outline-deliverable-1')).toBeInTheDocument();
+    expect(apiClient.getPlanIntent).not.toHaveBeenCalled();
+    expect(apiClient.getPlanOutline).not.toHaveBeenCalled();
+    expect(apiClient.subscribeEvents).not.toHaveBeenCalled();
+  });
+
+  it('draws each affected file one per line, with the intent of each', () => {
+    const { container } = renderPanel(outline());
 
     const files = Array.from(container.querySelectorAll('[data-testid^="outline-file-"]')).map(
       (file) => file.textContent?.replace(/\s+/g, ' ').trim(),
@@ -111,8 +124,8 @@ describe('OutlinePanel', () => {
     ]);
   });
 
-  it('never turns a path into a link', async () => {
-    const container = await renderPanel(outline());
+  it('never turns a path into a link', () => {
+    const { container } = renderPanel(outline());
 
     // The only anchors are the criteria a deliverable references; a file path is text.
     const links = Array.from(container.querySelectorAll('a'));
@@ -123,8 +136,8 @@ describe('OutlinePanel', () => {
     expect(links.some((link) => (link.textContent ?? '').includes('pm-relay/'))).toBe(false);
   });
 
-  it('shows the dependency by number and title, and a missing one as missing deliverable', async () => {
-    await renderPanel(
+  it('shows the dependency by number and title, and a missing one as missing deliverable', () => {
+    renderPanel(
       outline({
         deliverables: [
           {
@@ -152,8 +165,8 @@ describe('OutlinePanel', () => {
     );
   });
 
-  it('shows the criteria a deliverable satisfies, and satisfies no criterion where it names none', async () => {
-    await renderPanel(
+  it('shows the criteria a deliverable satisfies, and satisfies no criterion where it names none', () => {
+    renderPanel(
       outline({
         deliverables: [
           {
@@ -184,8 +197,8 @@ describe('OutlinePanel', () => {
     expect(screen.getByTestId('outline-satisfies-2')).toHaveTextContent('satisfies no criterion');
   });
 
-  it('shows the verification where the deliverable declares one', async () => {
-    await renderPanel(outline());
+  it('shows the verification where the deliverable declares one', () => {
+    renderPanel(outline());
 
     expect(screen.getByTestId('outline-verification-1')).toHaveTextContent(
       'Verification: RelayConnectionTest covers reconnect.',
@@ -193,8 +206,8 @@ describe('OutlinePanel', () => {
     expect(screen.queryByTestId('outline-verification-2')).toBeNull();
   });
 
-  it('renders a single deliverable', async () => {
-    await renderPanel(
+  it('renders a single deliverable', () => {
+    renderPanel(
       outline({
         deliverables: [
           {
@@ -212,125 +225,51 @@ describe('OutlinePanel', () => {
     expect(screen.getByTestId('outline-deliverable-1')).toBeInTheDocument();
   });
 
-  it('renders an outline without deliverables without failing', async () => {
-    await renderPanel(outline({ deliverables: [] }));
+  it('renders an outline without deliverables without failing', () => {
+    renderPanel(outline({ deliverables: [] }));
 
     expect(screen.getByTestId('outline-panel')).toBeInTheDocument();
     expect(screen.queryAllByTestId(/^outline-deliverable-/)).toEqual([]);
   });
 
-  it('renders an outline without a record as its title alone', async () => {
-    await renderPanel(null);
+  it('renders an outline without a record as its title alone', () => {
+    renderPanel(null);
 
     expect(screen.getByTestId('outline-panel')).toHaveTextContent('Outline');
     expect(screen.queryAllByTestId(/^outline-deliverable-/)).toEqual([]);
   });
 
-  it("reads the outline again when the plan's events say the plan changed, and says so once", async () => {
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    const load = vi
-      .spyOn(apiClient, 'getPlanOutline')
-      .mockResolvedValueOnce(outline())
-      .mockResolvedValueOnce(outline({ revision: 3 }));
-
-    render(OutlinePanel, { props: { planId: 'fix-relay' } });
-    await screen.findByTestId('outline-panel');
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('outline-changed')).toBeNull();
-
-    onEvent?.('hold.opened');
-    expect(load).toHaveBeenCalledTimes(1);
-
-    onEvent?.('phase.changed');
-    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
-      expect(screen.getByTestId('outline-changed')).toHaveTextContent('the record changed'),
-    );
-  });
-
-  it("does not read again for another plan's event, and holds its record on a failed refresh", async () => {
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    const load = vi
-      .spyOn(apiClient, 'getPlanOutline')
-      .mockResolvedValueOnce(outline())
-      .mockRejectedValueOnce(new ClientError('network_offline'))
-      .mockResolvedValueOnce(outline({ revision: 4 }));
-
-    render(OutlinePanel, { props: { planId: 'fix-relay' } });
-    await screen.findByTestId('outline-deliverable-1');
-    expect(load).toHaveBeenCalledTimes(1);
-
-    onEvent?.('phase.changed', { plan_id: 'other-plan' });
-    expect(load).toHaveBeenCalledTimes(1);
-
-    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
-
-    expect(await screen.findByTestId('outline-refresh-failed')).toHaveTextContent(
-      'The machine is not reachable',
-    );
-    expect(screen.getByTestId('outline-deliverable-1')).toBeInTheDocument();
-
-    await fireEvent.click(screen.getByTestId('outline-refresh-retry'));
-    await waitFor(() => expect(load).toHaveBeenCalledTimes(3));
-    await waitFor(() =>
-      expect(screen.queryByTestId('outline-refresh-failed')).not.toBeInTheDocument(),
-    );
-  });
-
-  it('says that the record changed in a live region', async () => {
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
-    });
-    vi.spyOn(apiClient, 'getPlanOutline')
-      .mockResolvedValueOnce(outline())
-      .mockResolvedValueOnce(outline({ revision: 3 }));
-
-    render(OutlinePanel, { props: { planId: 'fix-relay' } });
-    await screen.findByTestId('outline-deliverable-1');
-
-    onEvent?.('phase.changed', { plan_id: 'fix-relay' });
-
-    const changed = await screen.findByTestId('outline-changed');
-    expect(changed).toHaveAttribute('role', 'status');
-  });
-
-  it('says the outline has not been written when the runtime serves none', async () => {
-    await renderPanel(null);
+  it('says the outline has not been written when the plan view hands none', () => {
+    renderPanel(null);
 
     expect(screen.getByTestId('outline-panel')).toHaveTextContent(
       'The outline has not been written yet.',
     );
   });
 
-  it('keeps the newer outline when two reads answer out of order', async () => {
-    let onEvent: ((event: string, data?: unknown) => void) | undefined;
-    let resolveFirst: ((value: OutlineRecord | null) => void) | undefined;
-    let resolveSecond: ((value: OutlineRecord | null) => void) | undefined;
-    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
-      onEvent = callback;
-      return () => {};
+  it('follows the record prop to a new revision', async () => {
+    const { rerender } = renderPanel(outline());
+    expect(screen.getByTestId('outline-deliverable-1')).toHaveTextContent('Reconnect the relay');
+
+    await rerender({
+      planId: 'fix-relay',
+      record: outline({
+        revision: 3,
+        deliverables: [
+          {
+            number: 1,
+            title: 'Reconnect with a new transport.',
+            intent_gloss: 'newer',
+            affected_files: [],
+            depends_on: [],
+            satisfies: [],
+          },
+        ],
+      }),
     });
-    vi.spyOn(apiClient, 'getPlanOutline')
-      .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
-      .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)));
 
-    render(OutlinePanel, { props: { planId: 'fix-relay' } });
-    onEvent?.('phase.changed');
-
-    resolveSecond?.(outline({ revision: 5, deliverables: [] }));
-    await screen.findByTestId('outline-panel');
-    resolveFirst?.(outline({ revision: 4 }));
-    await waitFor(() => expect(screen.queryByTestId('outline-changed')).toBeNull());
-    expect(screen.getByTestId('outline-panel')).not.toHaveTextContent('the record changed');
+    expect(
+      within(screen.getByTestId('outline-panel')).getByTestId('outline-deliverable-1'),
+    ).toHaveTextContent('Reconnect with a new transport.');
   });
 });
