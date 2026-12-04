@@ -143,7 +143,7 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await expectNothingRedAtRest(page);
 
     await page.getByTestId('action-pause').click();
-    await expect(page.getByTestId('pause-title')).toContainText('Pause fix-relay?');
+    await expect(page.getByRole('dialog', { name: 'Pause fix-relay?' })).toBeVisible();
     await page.getByLabel('After the current phase').check();
     await page.getByTestId('pause-confirm').click();
 
@@ -177,12 +177,12 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
 
     await openOverflow(page.getByTestId('control-actions'));
     await page.getByTestId('action-cancel').click();
-    await expect(page.getByTestId('end-title')).toContainText('Cancel fix-relay?');
-    await expect(page.getByTestId('end-confirm')).toBeDisabled();
+    await expect(page.getByRole('dialog', { name: 'Cancel fix-relay?' })).toBeVisible();
+    await expect(page.getByTestId('confirm-dialog-confirm')).toBeDisabled();
 
     await page.getByTestId('end-reason').fill('replaced by plan relay-v2');
-    await expect(page.getByTestId('end-confirm')).toBeEnabled();
-    await page.getByTestId('end-confirm').click();
+    await expect(page.getByTestId('confirm-dialog-confirm')).toBeEnabled();
+    await page.getByTestId('confirm-dialog-confirm').click();
     await expect(page.getByTestId('action-pause')).toHaveCount(0, { timeout: 5000 });
   });
 
@@ -372,7 +372,7 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await openOverflow(page.getByTestId('control-actions'));
     await page.getByTestId('action-archive').click();
 
-    await expect(page.getByTestId('archive-title')).toContainText('Archive relay-hardening?');
+    await expect(page.getByRole('dialog', { name: 'Archive relay-hardening?' })).toBeVisible();
     await expect(page.getByTestId('archive-line-control.archive.open_findings')).toBeVisible();
     await expect(page.getByTestId('archive-carried')).toContainText('3 kept findings');
     await expect(page.getByTestId('archive-confirm')).toBeDisabled();

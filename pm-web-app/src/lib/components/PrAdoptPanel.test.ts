@@ -54,11 +54,20 @@ describe('PrAdoptPanel', () => {
     expect(chip.closest('a')).toHaveAttribute('href', OBSERVATION.url);
   });
 
-  it('keeps the acts disabled until a pull request is observed', async () => {
+  it('keeps the acts disabled until a pull request is observed, each with its reason', async () => {
     render(PrAdoptPanel, { props: { projectId: 'p-1' } });
 
-    expect(screen.getByTestId('pr-observe')).toBeDisabled();
-    expect(screen.getByTestId('pr-adopt-submit')).toBeDisabled();
+    const observe = screen.getByTestId('pr-observe');
+    expect(observe).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(observe.getAttribute('aria-describedby') as string),
+    ).toHaveTextContent('Type the number or URL of the pull request first.');
+
+    const adopt = screen.getByTestId('pr-adopt-submit');
+    expect(adopt).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(adopt.getAttribute('aria-describedby') as string),
+    ).toHaveTextContent('Observe the pull request first.');
   });
 
   it('adopts the observed pull request and reports the result', async () => {
@@ -96,10 +105,13 @@ describe('PrAdoptPanel', () => {
     await fireEvent.click(screen.getByTestId('pr-observe'));
 
     const adoptButton = await screen.findByTestId('pr-adopt-submit');
-    expect(adoptButton).toBeDisabled();
+    expect(adoptButton).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(adoptButton.getAttribute('aria-describedby') as string),
+    ).toHaveTextContent('Accept the screening first.');
 
     await fireEvent.click(screen.getByRole('checkbox'));
 
-    expect(adoptButton).not.toBeDisabled();
+    expect(adoptButton).not.toHaveAttribute('aria-disabled', 'true');
   });
 });

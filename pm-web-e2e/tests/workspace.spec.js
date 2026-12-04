@@ -99,7 +99,7 @@ test.describe('Accessibility baseline: Escape and the focus it returns', () => {
   }) => {
     await page.getByTestId('overview-actions-fix-relay').click();
     await page.getByTestId('action-pause').click();
-    await expect(page.getByTestId('pause-title')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Pause fix-relay?' })).toBeVisible();
     await expect(page.getByTestId('control-dialog-pause')).toBeVisible();
 
     await page.keyboard.press('Escape');

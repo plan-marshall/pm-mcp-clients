@@ -143,7 +143,9 @@
   /** Whether the failure left the placement's outcome unknown, so no claim about the unit is made. */
   let placeOutcomeUnknown = $state(false);
   /** Which act failed while the dialogue was open: the comparison or the landing. */
-  let placeFailure = $state<'compare' | 'landing'>('landing');
+  let placeFailure = $state<'compare' | 'landing' | ''>('landing');
+  /** The installed-units heading, the fallback focus after the act that opened the removal is gone. */
+  let unitsHeading = $state<HTMLElement | null>(null);
   /** Whether the comparison's own request runs, so its button shows it. */
   let isComparing = $state(false);
   /** The comparison the open dialogue belongs to; a dismissal retires the answer in flight. */
@@ -155,7 +157,6 @@
   /** Whether the confirmed removal runs, which holds its dialog open. */
   let isRemoving = $state(false);
   /** The installed-units heading: the focus goes there once a removed row is gone. */
-  let unitsHeading = $state<HTMLElement | null>(null);
 
   const placeTitle = $derived.by(() => {
     if (placeStage === 'target') return $t('designer.place.question', { unit: unitName });
@@ -885,6 +886,10 @@
     if (placeDiff) {
       void place();
     } else {
+      // The comparison runs again: its stale sentence goes first, so the operator does not read the
+      // old failure as the answer to the retry that is still running.
+      placeFailure = '';
+      landingError = '';
       void compareForPlacement();
     }
   }
@@ -1020,6 +1025,13 @@
       await apiClient.removeWorkflowUnit(asked.projectId, asked.unit.name);
       pendingRemoval = null;
       await loadAll();
+      // The act that opened the confirmation went with the removed row; the heading outlives the
+      // list, so the focus goes there instead of the page body. A control the operator chose while
+      // the removal ran keeps the focus.
+      const active = document.activeElement;
+      if (active === null || active === document.body || !active.isConnected) {
+        unitsHeading?.focus();
+      }
     } catch {
       pendingRemoval = null;
       notice = $t('designer.remove.failed');
@@ -1488,7 +1500,6 @@
   actionLabel={$t('designer.remove.confirm')}
   cancelLabel={$t('common.action.cancel')}
   busy={isRemoving}
-  returnFocusElement={unitsHeading}
   onConfirm={confirmRemoval}
   onClose={() => {
     pendingRemoval = null;
@@ -1577,7 +1588,7 @@
   {:else if placeStage === 'progress'}
     <!-- The landing's steps arrive with the result, which ends this stage. -->
     <p class="text-muted text-sm">{$t('designer.place.starting')}</p>
-  {:else if placeStage === 'failed'}
+  {:else if placeStage === 'failed' && placeFailure !== ''}
     <p class="designer__notice" role="alert" data-testid="designer-place-failed">
       {#if placeFailure === 'compare'}
         {$t('designer.place.compare_failed', { reason: landingError })}
@@ -1640,7 +1651,7 @@
       <Button variant="secondary" onclick={closePlace}>{$t('common.action.close')}</Button>
       <Button
         variant="primary"
-        loading={isPlacing}
+        loading={isPlacing || isComparing}
         onclick={retryPlacement}
         data-testid="place-retry"
       >

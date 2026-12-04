@@ -19,8 +19,11 @@
   let reference = '';
   let observation: PullRequestObservation | null = null;
   let accepted = false;
-  let busy = false;
+  let observing = false;
+  let adopting = false;
   let error = '';
+
+  $: busy = observing || adopting;
 
   $: flagged = observation !== null && observation.screening !== 'clean';
   $: blocked =
@@ -28,8 +31,30 @@
     (!observation.writable || observation.state !== 'open' || observation.rate_limit.limited);
   $: canAdopt = observation !== null && !blocked && (!flagged || accepted);
 
+  /** Why _Observe_ cannot run, or `undefined` while it can (its own request shows `loading`). */
+  $: observeReason = observing
+    ? undefined
+    : adopting
+      ? $t('git_sources.pr.reason.busy')
+      : reference.trim().length === 0
+        ? $t('git_sources.pr.reason.reference')
+        : undefined;
+
+  /** Why _Adopt_ cannot run, or `undefined` while it can. */
+  $: adoptReason = adopting
+    ? undefined
+    : observing
+      ? $t('git_sources.pr.reason.busy')
+      : observation === null
+        ? $t('git_sources.pr.reason.observe')
+        : blocked
+          ? $t('git_sources.pr.reason.blocked')
+          : flagged && !accepted
+            ? $t('git_sources.pr.reason.screening')
+            : undefined;
+
   async function observe(): Promise<void> {
-    busy = true;
+    observing = true;
     error = '';
     observation = null;
     accepted = false;
@@ -38,12 +63,12 @@
     } catch (e) {
       error = actFailureText(e, $t('error.unknown.fix'));
     } finally {
-      busy = false;
+      observing = false;
     }
   }
 
   async function adopt(): Promise<void> {
-    busy = true;
+    adopting = true;
     error = '';
     try {
       const result = await apiClient.adoptPullRequest({
@@ -55,7 +80,7 @@
     } catch (e) {
       error = actFailureText(e, $t('error.unknown.fix'));
     } finally {
-      busy = false;
+      adopting = false;
     }
   }
 </script>
@@ -73,6 +98,8 @@
       variant="secondary"
       data-testid="pr-observe"
       disabled={busy || reference.trim().length === 0}
+      disabledReason={observeReason}
+      loading={observing}
       on:click={observe}
     >
       {$t('git_sources.pr.observe')}
@@ -141,6 +168,8 @@
       variant="secondary"
       data-testid="pr-adopt-submit"
       disabled={busy || !canAdopt}
+      disabledReason={adoptReason}
+      loading={adopting}
       on:click={adopt}
     >
       {$t('git_sources.pr.adopt.action')}

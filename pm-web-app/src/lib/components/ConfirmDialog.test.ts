@@ -88,6 +88,30 @@ describe('ConfirmDialog', () => {
     expect(screen.getByTestId('confirm-dialog-confirm')).toBeDisabled();
   });
 
+  it('names why the confirm cannot run, and stays inert', async () => {
+    const onConfirm = vi.fn();
+    render(ConfirmDialog, {
+      props: {
+        open: true,
+        title: 'Delete plan?',
+        actionLabel: 'Delete',
+        cancelLabel: 'Keep',
+        confirmDisabled: true,
+        confirmDisabledReason: 'Give a reason first.',
+        onConfirm,
+      },
+    });
+
+    const confirm = screen.getByTestId('confirm-dialog-confirm');
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(confirm.getAttribute('aria-describedby') as string),
+    ).toHaveTextContent('Give a reason first.');
+
+    await fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
   it('keeps the act refused until the exact name is typed', async () => {
     const onConfirm = vi.fn();
     render(ConfirmDialog, {

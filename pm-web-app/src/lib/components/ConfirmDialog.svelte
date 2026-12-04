@@ -29,6 +29,8 @@
   export let busy = false;
   /** Whether the act is refused for a reason the dialog's body named, e.g. a missing reason. */
   export let confirmDisabled = false;
+  /** Why the confirm cannot run while `confirmDisabled` holds; it becomes the act's description. */
+  export let confirmDisabledReason: string | undefined = undefined;
   /** The test id of the dialog's own box; a composing dialog names itself. */
   export let testid = 'confirm-dialog';
   /** Optional element focus returns to when the dialog is removed. */
@@ -85,6 +87,7 @@
       variant="danger"
       data-testid="confirm-dialog-confirm"
       disabled={!typedMatches || confirmDisabled}
+      disabledReason={confirmDisabled ? confirmDisabledReason : undefined}
       loading={busy}
       on:click={confirm}
     >

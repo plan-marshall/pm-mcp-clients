@@ -29,12 +29,36 @@ describe('PlanSettingsModal component', () => {
   it('renders the plan title and groups the aspects by kind', () => {
     render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true } });
 
-    expect(screen.getByTestId('settings-title')).toHaveTextContent(/Settings/);
-    expect(screen.getByTestId('settings-title')).toHaveTextContent('fix-relay');
+    const dialog = screen.getByRole('dialog', { name: 'Settings · fix-relay' });
+    expect(dialog).toBeInTheDocument();
     expect(screen.getByTestId('settings-group-plan_defaults')).toBeInTheDocument();
     expect(screen.getByTestId('settings-group-roles')).toBeInTheDocument();
     expect(screen.getByTestId('settings-group-integrations')).toBeInTheDocument();
     expect(screen.getByTestId('settings-group-providers')).toBeInTheDocument();
+  });
+
+  it('takes the focus on open and closes on Escape', async () => {
+    const onClose = vi.fn();
+    render(PlanSettingsModal, {
+      props: { planId: 'fix-relay', settings, open: true, onClose },
+    });
+
+    const dialog = screen.getByRole('dialog', { name: 'Settings · fix-relay' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('names the reason Save cannot run yet', () => {
+    render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true } });
+
+    const save = screen.getByTestId('settings-save');
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(document.getElementById(save.getAttribute('aria-describedby') as string)).toHaveTextContent(
+      'Change a value first.',
+    );
   });
 
   it('shows the value of each aspect and where it comes from', () => {
@@ -49,13 +73,13 @@ describe('PlanSettingsModal component', () => {
     render(PlanSettingsModal, { props: { planId: 'fix-relay', settings, open: true } });
 
     const save = screen.getByTestId('settings-save');
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
 
     await fireEvent.change(screen.getByTestId('settings-value-landing'), {
       target: { value: 'landing.files' },
     });
 
-    expect(save).not.toBeDisabled();
+    expect(save).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('marks a field that changed', async () => {
@@ -182,12 +206,12 @@ describe('PlanSettingsModal component', () => {
       target: { value: 'landing.files' },
     });
     // A conflict is the operator's decision: Save stays disabled until Keep current or Apply again.
-    expect(screen.getByTestId('settings-save')).toBeDisabled();
+    expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
 
     await fireEvent.click(screen.getByTestId('settings-conflict-keep'));
 
     expect(onKeepCurrent).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('settings-save')).toBeDisabled();
+    expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('does not keep an applied inherit pending', async () => {
@@ -214,7 +238,7 @@ describe('PlanSettingsModal component', () => {
       },
     });
 
-    expect(screen.getByTestId('settings-save')).toBeDisabled();
+    expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('calls onClose', async () => {
@@ -296,7 +320,7 @@ describe('PlanSettingsModal component', () => {
     );
     expect(screen.getByTestId('settings-conflict-current')).toHaveTextContent('Main branch');
     // Save is the operator's to resolve: neither Keep current nor Apply again has been chosen.
-    expect(screen.getByTestId('settings-save')).toBeDisabled();
+    expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
 
     await fireEvent.click(screen.getByTestId('settings-conflict-apply-again'));
     expect(onApplyAgain).toHaveBeenCalledWith({
@@ -344,6 +368,6 @@ describe('PlanSettingsModal component', () => {
     });
 
     expect(screen.getByTestId('settings-value-landing')).toHaveValue('landing.main');
-    expect(screen.getByTestId('settings-save')).toBeDisabled();
+    expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
   });
 });

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import GitSourceIntakeModal from './GitSourceIntakeModal.svelte';
+import GitSourceIntakeFixture from '../../test/fixtures/GitSourceIntakeFixture.svelte';
 import {
   apiClient,
   type LocalChangesPreview,
@@ -73,11 +74,98 @@ describe('GitSourceIntakeModal component', () => {
     expect(screen.queryByTestId('git-source-modal')).not.toBeInTheDocument();
   });
 
-  it('titles the modal for the project', () => {
+  it('opens as a modal dialog named by its title, with the focus inside', async () => {
+    render(GitSourceIntakeFixture, {
+      props: { projectId: 'pm-mcp-clients', openLabel: 'Adopt a PR' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Adopt a PR' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Git sources in pm-mcp-clients' });
+
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('keeps Tab inside the dialog', async () => {
     render(GitSourceIntakeModal, { props: { open: true, projectId: 'pm-mcp-clients' } });
-    expect(screen.getByTestId('git-source-title')).toHaveTextContent(
-      'Git sources in pm-mcp-clients',
+    const dialog = await screen.findByTestId('git-source-modal');
+
+    const focusables = dialog.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
+    expect(focusables.length).toBeGreaterThan(1);
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    last.focus();
+
+    await fireEvent.keyDown(window, { key: 'Tab' });
+
+    expect(document.activeElement).toBe(first);
+  });
+
+  it('closes on Escape and reports it once', async () => {
+    const onClose = vi.fn();
+    render(GitSourceIntakeModal, {
+      props: { open: true, projectId: 'pm-mcp-clients', onClose },
+    });
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('gives the focus back to the control that opened it', async () => {
+    render(GitSourceIntakeFixture, {
+      props: { projectId: 'pm-mcp-clients', openLabel: 'Adopt a PR' },
+    });
+    const opener = screen.getByRole('button', { name: 'Adopt a PR' });
+    opener.focus();
+    await fireEvent.click(opener);
+    await screen.findByRole('dialog', { name: 'Git sources in pm-mcp-clients' });
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Git sources in pm-mcp-clients' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('turns the two parts into a tablist whose tabs control their panels', async () => {
+    render(GitSourceIntakeModal, { props: { open: true, projectId: 'pm-mcp-clients' } });
+
+    const list = await screen.findByRole('tablist');
+    const tabs = within(list).getAllByRole('tab');
+    expect(tabs).toHaveLength(2);
+
+    const firstPanel = screen.getByRole('tabpanel');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[0]).toHaveAttribute('aria-controls', firstPanel.id);
+    expect(firstPanel).toHaveAttribute('aria-labelledby', tabs[0].id);
+
+    await fireEvent.click(tabs[1]);
+
+    const localPanel = screen.getByRole('tabpanel');
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    expect(localPanel).toHaveAttribute('aria-labelledby', tabs[1].id);
+  });
+
+  it('moves between the tabs with the arrow keys', async () => {
+    render(GitSourceIntakeModal, { props: { open: true, projectId: 'pm-mcp-clients' } });
+
+    const tabs = await screen.findAllByRole('tab');
+    tabs[0].focus();
+    await fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(tabs[1]);
+
+    await fireEvent.keyDown(tabs[1], { key: 'ArrowLeft' });
+
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(tabs[0]);
   });
 
   it('observes and adopts a clean pull request', async () => {
@@ -111,10 +199,10 @@ describe('GitSourceIntakeModal component', () => {
 
     await waitFor(() => expect(screen.getByTestId('pr-flagged-title')).toBeInTheDocument());
     const adopt = screen.getByTestId('pr-adopt-submit') as HTMLButtonElement;
-    expect(adopt.disabled).toBe(true);
+    expect(adopt).toHaveAttribute('aria-disabled', 'true');
 
     await fireEvent.click(screen.getByTestId('pr-accept-screening'));
-    expect(adopt.disabled).toBe(false);
+    expect(adopt).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('previews and captures the local changes', async () => {
@@ -123,15 +211,15 @@ describe('GitSourceIntakeModal component', () => {
       props: { open: true, projectId: 'pm-mcp-clients', onCompleted },
     });
 
-    await fireEvent.click(screen.getByTestId('git-source-tab-local'));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Local changes' }));
     await waitFor(() => expect(screen.getByTestId('local-preview')).toBeInTheDocument());
     expect(screen.getByTestId('local-files')).toHaveTextContent('GitSourceCommand.java');
 
     const capture = screen.getByTestId('local-capture') as HTMLButtonElement;
-    expect(capture.disabled).toBe(true);
+    expect(capture).toHaveAttribute('aria-disabled', 'true');
 
     await fireEvent.click(screen.getByTestId('local-confirm'));
-    expect(capture.disabled).toBe(false);
+    expect(capture).not.toHaveAttribute('aria-disabled', 'true');
 
     await fireEvent.click(capture);
     await waitFor(() => expect(onCompleted).toHaveBeenCalledWith('capture-local-changes'));
@@ -149,9 +237,9 @@ describe('GitSourceIntakeModal component', () => {
     });
     render(GitSourceIntakeModal, { props: { open: true, projectId: 'pm-core' } });
 
-    await fireEvent.click(screen.getByTestId('git-source-tab-local'));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Local changes' }));
     await waitFor(() => expect(screen.getByTestId('local-ineligible')).toBeInTheDocument());
     expect(screen.getByTestId('local-pm-wf-25')).toHaveTextContent('PM-WF-25');
-    expect((screen.getByTestId('local-capture') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('local-capture')).toHaveAttribute('aria-disabled', 'true');
   });
 });
