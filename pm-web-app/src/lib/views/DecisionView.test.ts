@@ -210,6 +210,67 @@ describe('DecisionView component', () => {
     ],
   };
 
+  const splitThenRecommended: DecisionEnvelope = {
+    id: 'dec-split-dependent',
+    revision: 1,
+    title: 'Where should the relay keep its cursor?',
+    subject: 'plan storage-v2',
+    project: 'pm-mcp-clients',
+    plan: 'storage-v2',
+    scope: 'plan',
+    asking_phase: 'outline',
+    asking_role: 'outline',
+    blocks: 'plan',
+    reversibility: 'reversible',
+    parts: [
+      {
+        part_id: '1',
+        question: 'Which cursor store?',
+        answer_type: 'one_option',
+        recommendation: 'file',
+        recommending_role: 'outline',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          {
+            key: 'file',
+            label: 'A file per plan',
+            quorum_support: {
+              votes_count: 1,
+              total_votes: 3,
+              models_count: 1,
+              band: 'split',
+            },
+          },
+          { key: 'db', label: 'One database for the machine' },
+        ],
+      },
+      {
+        part_id: '2',
+        question: 'How is it migrated?',
+        answer_type: 'one_option',
+        recommendation: 'auto',
+        recommending_role: 'outline',
+        dependency: 'depends on part 1: A file per plan',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          {
+            key: 'auto',
+            label: 'Automatically',
+            quorum_support: {
+              votes_count: 3,
+              total_votes: 3,
+              models_count: 2,
+              band: 'clear_majority',
+            },
+          },
+          { key: 'verb', label: 'By a verb' },
+        ],
+      },
+    ],
+  };
+
   const multipartDecision: DecisionEnvelope = {
     id: 'dec-multipart',
     revision: 1,
@@ -1052,6 +1113,18 @@ describe('DecisionView component', () => {
       expect(within(detail).getByTestId('part-reopened-dec-multipart')).toHaveTextContent(
         'Part 2 was opened again, because part 1 changed.',
       );
+    });
+
+    it('opens a dependent part fresh without saying it was reopened', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([splitThenRecommended]);
+      const detail = await renderOpen('dec-split-dependent');
+
+      // Part 1 is not preselected (split), so part 2 waits; answering part 1 opens it fresh.
+      expect(within(detail).queryByTestId('options-dec-split-dependent-1')).toBeNull();
+      await fireEvent.click(within(detail).getByRole('radio', { name: /A file per plan/ }));
+
+      expect(within(detail).getByTestId('options-dec-split-dependent-1')).toBeInTheDocument();
+      expect(within(detail).queryByTestId('part-reopened-dec-split-dependent')).toBeNull();
     });
 
     it('waits for the part a dependency names by its id', async () => {
