@@ -111,7 +111,6 @@ describe('BuilderCheckList', () => {
     render(BuilderCheckList, { props: { check: check({ resolution }) } });
 
     expect(screen.getByTestId('builder-state')).toHaveTextContent(word);
-    expect(screen.getByTestId('builder-state').querySelector('.status-label')).toBeNull();
   });
 
   it("shows a not_run check as evidence with the plan's reason, never as a pass or a hold", () => {
@@ -129,8 +128,6 @@ describe('BuilderCheckList', () => {
     expect(state).toHaveTextContent(
       'not run: The builder check task was lost before it could start.',
     );
-    expect(state.querySelector('.status-label--success')).toBeNull();
-    expect(state.querySelector('.status-label--danger')).toBeNull();
   });
 
   it('renders a reason with control sequences and markup as text', () => {

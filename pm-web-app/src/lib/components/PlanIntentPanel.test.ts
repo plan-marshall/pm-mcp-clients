@@ -379,4 +379,17 @@ describe('PlanIntentPanel', () => {
     await fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
   });
+
+  it('prefixes the ids it names when a page draws it more than once', async () => {
+    renderPanel(intent(), { idPrefix: 'theme-' });
+
+    const toggle = screen.getByTestId('criterion-reason-AC-002');
+    await fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-controls', 'theme-criterion-reason-AC-002');
+    expect(document.getElementById('theme-criterion-reason-AC-002')).toHaveTextContent(
+      'The compatibility test still fails',
+    );
+    expect(document.getElementById('theme-criterion-AC-002')).not.toBeNull();
+  });
 });
