@@ -2694,13 +2694,31 @@ describe('the focus of a new step (D1)', () => {
   });
 
   it('leaves the focus alone on the first render after a page load', async () => {
-    arrange(onboardingState({ state: 'onboard.mode', summary: 'Choose onboarding mode' }));
+    arrange(
+      onboardingState({
+        state: 'onboard.mode',
+        summary: 'Choose onboarding mode',
+        links: { begin: { href: '/api/v1/onboarding/language', next: 'language.choose' } },
+      }),
+    );
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+      onboardingState({ state: 'language.choose', summary: 'Choose your languages' }),
+    );
 
     render(OnboardingView);
     const heading = await screen.findByRole('heading', { level: 1 });
     await tick();
 
     expect(heading).not.toBe(document.activeElement);
+
+    // The guard alone is not the rule: a step that changes the id does move the focus, so removing
+    // the effect fails here instead of leaving a vacuous "did not move" assertion.
+    await fireEvent.click(screen.getByRole('button', { name: /begin with step 1/i }));
+    await waitFor(() => {
+      const next = screen.getByRole('heading', { level: 1 });
+      expect(next).toHaveTextContent('Choose your languages');
+      expect(document.activeElement).toBe(next);
+    });
   });
 
   it('leaves the focus alone on a refresh of the same state', async () => {
@@ -2710,6 +2728,9 @@ describe('the focus of a new step (D1)', () => {
         summary: 'Set up this machine for plan-marshall',
         links: { begin: { href: '/api/v1/onboarding/language', next: 'language.choose' } },
       }),
+    );
+    vi.spyOn(apiClient, 'stepOnboarding').mockResolvedValue(
+      onboardingState({ state: 'language.choose', summary: 'Choose your languages' }),
     );
 
     render(OnboardingView);
@@ -2725,6 +2746,14 @@ describe('the focus of a new step (D1)', () => {
     await tick();
 
     expect(document.activeElement).toBe(button);
+
+    // The same test proves the effect is what keeps it: a later step does move the focus.
+    await fireEvent.click(button);
+    await waitFor(() => {
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading).toHaveTextContent('Choose your languages');
+      expect(document.activeElement).toBe(heading);
+    });
   });
 });
 
@@ -2986,6 +3015,30 @@ describe('the PLAN-64 residue still on main (D0c)', () => {
 
     // The refusal must never accept what it declines: with nothing but the accepting link, it
     // answers nothing rather than posting that link.
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('declines with no link when the only other link a consent offers remembers an acceptance', async () => {
+    const step = vi
+      .spyOn(apiClient, 'stepOnboarding')
+      .mockResolvedValue(onboardingState({ state: 'harness.consent' }));
+    arrange(
+      onboardingState({
+        state: 'harness.consent',
+        summary: 'Look for harnesses on this machine?',
+        kind: 'scan_harnesses',
+        links: {
+          remember: { href: '/api/v1/onboarding/harness/consent', next: 'harness.consent' },
+          yes: { href: '/api/v1/onboarding/harness/scan', next: 'harness.choose' },
+        },
+      }),
+    );
+
+    render(OnboardingView);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Not now' }));
+    await tick();
+
+    // `remember` is an acceptance too, not a way to decline: the refusal posts nothing.
     expect(step).not.toHaveBeenCalled();
   });
 
