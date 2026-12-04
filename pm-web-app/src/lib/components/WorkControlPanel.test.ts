@@ -129,7 +129,7 @@ describe('WorkControlPanel component', () => {
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 
     await fireEvent.click(await screen.findByTestId('action-pause'));
-    expect(screen.getByTestId('pause-title')).toHaveTextContent('Pause fix-relay?');
+    expect(await screen.findByRole('dialog', { name: 'Pause fix-relay?' })).toBeInTheDocument();
     await fireEvent.click(screen.getByLabelText('After the current phase'));
     await fireEvent.click(screen.getByTestId('pause-confirm'));
 
@@ -151,14 +151,25 @@ describe('WorkControlPanel component', () => {
 
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-cancel'));
-    expect(await screen.findByTestId('end-title')).toHaveTextContent('Cancel fix-relay?');
-    expect(screen.getByTestId('end-confirm')).toBeDisabled();
+    expect(
+      await screen.findByRole('dialog', { name: 'Cancel fix-relay?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('confirm-dialog-confirm')).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(
+        screen.getByTestId('confirm-dialog-confirm').getAttribute('aria-describedby') as string,
+      ),
+    ).toHaveTextContent('Give a reason first.');
 
     await fireEvent.input(screen.getByTestId('end-reason'), {
       target: { value: 'the approach is replaced by plan relay-v2' },
     });
+    expect(screen.getByTestId('confirm-dialog-confirm')).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await fireEvent.click(screen.getByLabelText('Close the pull request with the reason'));
-    await fireEvent.click(screen.getByTestId('end-confirm'));
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     await waitFor(() => {
       expect(apiClient.applyPlanAction).toHaveBeenCalledWith('fix-relay', 'cancel', {
@@ -184,9 +195,11 @@ describe('WorkControlPanel component', () => {
     expect(screen.queryByTestId('action-pause')).not.toBeInTheDocument();
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-abandon'));
-    expect(await screen.findByTestId('end-title')).toHaveTextContent('Abandon relay-metrics?');
+    expect(
+      await screen.findByRole('dialog', { name: 'Abandon relay-metrics?' }),
+    ).toBeInTheDocument();
     await fireEvent.input(screen.getByTestId('end-reason'), { target: { value: 'obsolete' } });
-    await fireEvent.click(screen.getByTestId('end-confirm'));
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     await waitFor(() => {
       expect(apiClient.applyPlanAction).toHaveBeenCalledWith('relay-metrics', 'abandon', {
@@ -210,9 +223,11 @@ describe('WorkControlPanel component', () => {
     const cancel = screen.getByTestId('action-cancel');
     expect(cancel).toHaveTextContent('Abort the plan');
     await fireEvent.click(cancel);
-    expect(await screen.findByTestId('end-title')).toHaveTextContent('Abort relay-cursor-order?');
+    expect(
+      await screen.findByRole('dialog', { name: 'Abort relay-cursor-order?' }),
+    ).toBeInTheDocument();
     await fireEvent.input(screen.getByTestId('end-reason'), { target: { value: 'replaced' } });
-    await fireEvent.click(screen.getByTestId('end-confirm'));
+    await fireEvent.click(screen.getByTestId('confirm-dialog-confirm'));
 
     await waitFor(() => {
       expect(apiClient.applyPlanAction).toHaveBeenCalledWith('relay-cursor-order', 'abort', {
@@ -522,7 +537,7 @@ describe('WorkControlPanel component', () => {
     await fireEvent.click(screen.getByTestId('action-cancel'));
     const dialog = await screen.findByTestId('control-dialog-end');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByTestId('end-consequences')).toHaveTextContent(
+    expect(dialog.querySelector('.dialog__consequences')).toHaveTextContent(
       'the plan is archived as cancelled',
     );
 
@@ -823,7 +838,7 @@ describe('WorkControlPanel component', () => {
     expect(await screen.findByTestId('settings-conflict')).toBeInTheDocument();
 
     // Save stays out of the conflict: only the operator's choice moves it on.
-    expect(screen.getByTestId('settings-save')).toBeDisabled();
+    expect(screen.getByTestId('settings-save')).toHaveAttribute('aria-disabled', 'true');
     await fireEvent.click(screen.getByTestId('settings-conflict-apply-again'));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
     // Apply again carries the conflict's own revision, never the form's token.
@@ -900,9 +915,9 @@ describe('WorkControlPanel component', () => {
 
     await openOverflow();
     await fireEvent.click(screen.getByTestId('action-archive'));
-    expect(await screen.findByTestId('archive-title')).toHaveTextContent(
-      'Archive relay-hardening?',
-    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Archive relay-hardening?' }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('archive-line-control.archive.open_findings')).toBeInTheDocument();
     expect(
       screen
@@ -917,10 +932,112 @@ describe('WorkControlPanel component', () => {
         ?.getAttribute('aria-label'),
     ).toBe('passed');
     expect(screen.getByTestId('archive-carried')).toHaveTextContent('3 kept findings');
-    expect(screen.getByTestId('archive-confirm')).toBeDisabled();
+    expect(screen.getByTestId('archive-confirm')).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      document.getElementById(
+        screen.getByTestId('archive-confirm').getAttribute('aria-describedby') as string,
+      ),
+    ).toHaveTextContent('Resolve the open check first.');
 
     await fireEvent.click(screen.getByTestId('archive-review-findings'));
     expect(onReview).toHaveBeenCalledWith('findings');
+  });
+
+  it('opens the pause as a modal dialog named by its title and gives the focus back on Escape', async () => {
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+
+    const pause = await screen.findByTestId('action-pause');
+    pause.focus();
+    await fireEvent.click(pause);
+    const dialog = await screen.findByRole('dialog', { name: 'Pause fix-relay?' });
+
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByTestId('control-dialog-pause')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(pause);
+  });
+
+  it('opens raise, overlap and archive as modal dialogs that close on Escape', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [
+        { action: 'next', available: true },
+        { action: 'common_files', available: true },
+        { action: 'archive', available: true },
+      ],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockResolvedValue(archiveCheck);
+    render(WorkControlPanel, {
+      props: {
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        scope: 3,
+        running: 3,
+      },
+    });
+
+    const cases = [
+      { act: 'next', name: 'Next plan', inBar: true, openerId: 'action-next' },
+      {
+        act: 'common_files',
+        name: 'Change the common files allowed',
+        inBar: false,
+        openerId: 'action-bar-overflow',
+      },
+      { act: 'archive', name: 'Archive relay-hardening?', inBar: false, openerId: 'action-bar-overflow' },
+    ];
+    for (const entry of cases) {
+      let opener: HTMLElement | null;
+      if (entry.inBar) {
+        opener = await screen.findByTestId(`action-${entry.act}`);
+      } else {
+        const menu = await openOverflow();
+        opener = menu.querySelector<HTMLElement>(`[data-testid="action-${entry.act}"]`);
+      }
+      opener?.focus();
+      await fireEvent.click(opener as HTMLElement);
+
+      const dialog = await screen.findByRole('dialog', { name: entry.name });
+      expect(dialog.contains(document.activeElement)).toBe(true);
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: entry.name })).not.toBeInTheDocument(),
+      );
+      expect(document.activeElement).toBe(screen.getByTestId(entry.openerId));
+    }
+  });
+
+  it('changes nothing on a window Escape while no dialog is open', async () => {
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+    await screen.findByTestId('action-pause');
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(apiClient.applyPlanAction).not.toHaveBeenCalled();
+  });
+
+  it('closes the plan settings on Escape and returns the focus to the overflow trigger', async () => {
+    render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
+    const trigger = await screen.findByTestId('action-bar-overflow');
+
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-settings'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Settings · fix-relay' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    await fireEvent.keyDown(window, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('offers to raise the scope when the epic runs its full scope', async () => {

@@ -4,12 +4,11 @@
   import ActionBar from './ActionBar.svelte';
   import Button from './Button.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import Dialog from './Dialog.svelte';
   import HoldResolutionModal from './HoldResolutionModal.svelte';
   import PlanSettingsModal from './PlanSettingsModal.svelte';
   import ChatPanel from './ChatPanel.svelte';
   import Icon from './Icon.svelte';
-  import { uniqueId } from '../utils/uniqueId';
-  import { actFailureText } from '../api/errors';
   import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import {
     apiClient,
@@ -21,6 +20,7 @@
     type PlanSettingsRecord,
     type WorkActions,
   } from '../api/client';
+  import { actFailureText } from '../api/errors';
   import { openCompletionReport } from '../stores/runtime';
 
   interface SettingsConflict {
@@ -88,6 +88,8 @@
   /** The automatic mode the last act set, so a resource that has not caught up cannot undo it. */
   let autoValue = $state<boolean | null>(null);
   let archiveCheck = $state<ArchiveCheck | null>(null);
+  /** Whether the archive check read failed, so its absence is not "still being read". */
+  let archiveCheckFailed = $state(false);
   let busy = $state(false);
   let notice = $state('');
   let failure = $state('');
@@ -114,9 +116,9 @@
   let chatSubject = $derived(subjectKind === 'epic' ? `epic:${subjectId}` : subjectId);
   let loadedSubject = $state('');
 
-  type Dialog = 'pause' | 'end' | 'raise' | 'overlap' | 'archive' | null;
+  type ControlDialog = 'pause' | 'end' | 'raise' | 'overlap' | 'archive' | null;
 
-  let dialog = $state<Dialog>(null);
+  let dialog = $state<ControlDialog>(null);
   let pausePoint = $state('task');
   let endAction = $state<'cancel' | 'abandon' | 'abort'>('cancel');
   let endReason = $state('');
@@ -136,12 +138,6 @@
 
   /** The control that opened the dialog, so the focus goes back to it when the dialog closes. */
   let opener: HTMLElement | null = null;
-
-  /** The open dialog's box, which takes the focus when it opens. */
-  let dialogElement = $state<HTMLElement | null>(null);
-
-  /** The id of the open dialog's title, for `aria-labelledby`. */
-  const titleId = uniqueId('control-dialog-title');
 
   let automatic = $derived(autoValue ?? autoStart ?? actions?.auto_enabled !== false);
   let commonFiles = $derived(actions?.overlap_max_files ?? 0);
@@ -266,34 +262,24 @@
    *
    * @param next the dialog to show
    */
-  function openDialog(next: Exclude<Dialog, null>): void {
+  function openDialog(next: Exclude<ControlDialog, null>): void {
     const active = document.activeElement;
     opener = active instanceof HTMLElement ? active : null;
     dialog = next;
-    void tick().then(() => dialogElement?.focus());
   }
 
   /**
-   * Closes the dialog and gives the focus back to the control that opened it.
+   * Closes the dialog; its own `Dialog` gives the focus back to the control that opened it.
    *
    * A confirm disables the opener while the action runs, and a disabled control cannot take the
-   * focus; the keyboard then stays in the panel, on the first act that can still run.
+   * focus; the focus then waits for the request to settle, on the first act that can still run.
    */
   async function closeDialog(): Promise<void> {
     const previous = opener;
     dialog = null;
     opener = null;
-    dialogElement = null;
     await tick();
     if (previous?.isConnected && !(previous as HTMLButtonElement).disabled) {
-      previous.focus();
-      return;
-    }
-    const fallback = document.querySelector<HTMLButtonElement>(
-      '[data-testid="control-actions"] button:not([disabled])',
-    );
-    if (fallback) {
-      fallback.focus();
       return;
     }
     // The act that closed the dialog disables the whole bar while it runs. Keep the control to
@@ -318,48 +304,18 @@
       ?.focus();
   });
 
-  /** @param event the key press inside an open dialog, which Tab must not leave */
-  function trapFocus(event: KeyboardEvent): void {
-    if (event.key !== 'Tab' || !dialogElement) {
-      return;
-    }
-    const items = Array.from(
-      dialogElement.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
-          'textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-      ),
-    );
-    if (items.length === 0) {
-      event.preventDefault();
-      dialogElement.focus();
-      return;
-    }
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement;
-    if (!dialogElement.contains(active)) {
-      event.preventDefault();
-      first.focus();
-      return;
-    }
-    if (event.shiftKey && (active === first || active === dialogElement)) {
-      event.preventDefault();
-      last.focus();
-      return;
-    }
-    if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
-  /** @param event the key press anywhere while a dialog is open */
-  function closeOnEscape(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && dialog) {
-      event.stopPropagation();
-      void closeDialog();
-    }
-  }
+  /** Why the archive cannot run, or `undefined` while it can. */
+  let archiveReason = $derived(
+    archiveCheckFailed
+      ? $t('control.archive.reason.unreadable')
+      : archiveCheck === null
+        ? $t('control.archive.reason.unread')
+        : archiveCheck.passed
+          ? undefined
+          : archiveCheck.completion_review_first
+            ? $t('control.archive.reason.review_first')
+            : $t('control.archive.reason.open_check'),
+  );
 
   /**
    * Routes an act the bar reports: the dialogs stay here, and the panel applies the rest.
@@ -534,6 +490,7 @@
     loadedSubject = key;
     actions = null;
     archiveCheck = null;
+    archiveCheckFailed = false;
     holds = [];
     holdLoaded = false;
     holdOpen = false;
@@ -570,9 +527,16 @@
       if (!current()) return;
       actions = next;
       if (subjectKind === 'epic') {
-        const check = await apiClient.getEpicArchiveCheck(subjectId).catch(() => null);
-        if (!current()) return;
-        archiveCheck = check;
+        try {
+          const check = await apiClient.getEpicArchiveCheck(subjectId);
+          if (!current()) return;
+          archiveCheck = check;
+          archiveCheckFailed = false;
+        } catch {
+          if (!current()) return;
+          archiveCheck = null;
+          archiveCheckFailed = true;
+        }
       } else {
         const nextHolds = await apiClient.getPlanHolds(subjectId).catch(() => []);
         if (!current()) return;
@@ -584,6 +548,9 @@
       }
     } catch (err: unknown) {
       if (!current()) return;
+      // For an epic, the archive check is never read when this read fails: it is not "still being
+      // read", so the reason the archive cannot run must say the read failed.
+      if (subjectKind === 'epic') archiveCheckFailed = true;
       failure = $t('control.action.failed', { reason: reasonOf(err) });
     }
   }
@@ -931,8 +898,6 @@
   }
 </script>
 
-<svelte:window on:keydown={closeOnEscape} />
-
 <section
   class="work-control"
   data-testid="work-control"
@@ -964,220 +929,220 @@
     </Button>
   {/if}
 
-  {#if dialog}
-    <div
-      class="control-dialog"
-      data-testid={`control-dialog-${dialog}`}
-      role="dialog"
-      aria-modal={dialog === 'end' ? 'true' : undefined}
-      aria-labelledby={titleId}
-      tabindex="-1"
-      bind:this={dialogElement}
-      onkeydown={dialog === 'end' ? trapFocus : undefined}
-    >
-      {#if dialog === 'pause'}
-        <h4 class="control-dialog__title" id={titleId} data-testid="pause-title">
-          {$t('control.pause.title', { plan: subjectId })}
-        </h4>
-        <fieldset class="control-dialog__choices">
-          <legend class="control-dialog__legend">{$t('control.pause.where')}</legend>
-          {#each ['now', 'task', 'phase'] as point (point)}
-            <label class="control-dialog__choice">
-              <input
-                type="radio"
-                name="pause-point-{subjectId}"
-                value={point}
-                checked={pausePoint === point}
-                onchange={() => (pausePoint = point)}
-              />
-              {point === 'now'
-                ? $t('control.pause.now')
-                : point === 'task'
-                  ? $t('control.pause.after_task')
-                  : $t('control.pause.after_phase')}
-            </label>
-          {/each}
-        </fieldset>
-        <div class="control-dialog__actions">
-          <Button variant="secondary" data-testid="pause-keep" on:click={closeDialog}>
-            {$t('control.pause.keep_running')}
-          </Button>
-          <Button
-            variant="primary"
-            data-testid="pause-confirm"
-            disabled={busy}
-            on:click={confirmPause}
-          >
-            {$t('control.pause.action')}
-          </Button>
-        </div>
-      {:else if dialog === 'end'}
-        <h4 class="control-dialog__title" id={titleId} data-testid="end-title">
-          {$t('control.end.title', { action: endAct(), plan: subjectId })}
-        </h4>
-        {#if pullRequestNumber !== null}
-          <p class="control-dialog__line">
-            {$t('control.end.pr_open', { number: pullRequestNumber })}
-          </p>
-          <label class="control-dialog__choice">
-            <input type="checkbox" bind:checked={closePullRequest} />
-            {$t('control.end.close_pr_choice')}
-          </label>
-        {/if}
-        <label class="control-dialog__field">
-          {$t('control.end.label.reason')}
+  <Dialog
+    open={dialog === 'pause'}
+    title={$t('control.pause.title', { plan: subjectId })}
+    onClose={closeDialog}
+    testid="control-dialog-pause"
+  >
+    <fieldset class="control-body__choices">
+      <legend class="control-body__legend">{$t('control.pause.where')}</legend>
+      {#each ['now', 'task', 'phase'] as point (point)}
+        <label class="control-body__choice">
           <input
-            type="text"
-            data-testid="end-reason"
-            bind:value={endReason}
-            placeholder={$t('control.end.reason_required')}
+            type="radio"
+            name="pause-point-{subjectId}"
+            value={point}
+            checked={pausePoint === point}
+            onchange={() => (pausePoint = point)}
           />
+          {point === 'now'
+            ? $t('control.pause.now')
+            : point === 'task'
+              ? $t('control.pause.after_task')
+              : $t('control.pause.after_phase')}
         </label>
-        {#if !endReason.trim()}
-          <p class="control-dialog__hint">{$t('control.end.reason_required')}</p>
-        {/if}
-        <ul class="control-dialog__consequences" data-testid="end-consequences">
-          <li>{$t('control.end.afterwards', { outcome: endOutcome() })}</li>
-        </ul>
-        <div class="control-dialog__actions">
-          <Button variant="secondary" data-testid="end-keep" on:click={closeDialog}>
-            {$t('control.end.keep', { action: endAct() })}
-          </Button>
-          <Button
-            variant="danger"
-            data-testid="end-confirm"
-            disabled={busy || !endReason.trim()}
-            on:click={confirmEnd}
-          >
-            {$t('control.end.action', { action: endAct() })}
-          </Button>
-        </div>
-      {:else if dialog === 'raise'}
-        <h4 class="control-dialog__title" id={titleId}>{$t('control.epic.next_any')}</h4>
-        <p class="control-dialog__line" data-testid="raise-scope">
-          {#if running === null}
-            {$t('control.epic.scope_unknown', {
-              epic: subjectId,
-              scope,
-              plan: nextPlan,
-            })}
-          {:else}
-            {$t('control.epic.scope_full', {
-              epic: subjectId,
-              running,
-              scope,
-              plan: nextPlan,
-            })}
-          {/if}
-        </p>
-        <div class="control-dialog__actions">
-          <Button variant="secondary" data-testid="raise-leave" on:click={closeDialog}>
-            {$t('control.epic.next_leave')}
-          </Button>
-          <Button
-            variant="primary"
-            data-testid="raise-confirm"
-            disabled={busy}
-            on:click={confirmRaise}
-          >
-            {$t('control.epic.next_raise', { count: scope + 1 })}
-          </Button>
-        </div>
-      {:else if dialog === 'overlap'}
-        <h4 class="control-dialog__title" id={titleId}>
-          {$t('control.epic.overlap_change')}
-        </h4>
-        <p class="control-dialog__line">
-          {$t('control.epic.overlap_means', { count: overlapCount })}
-        </p>
-        <label class="control-dialog__field">
-          {$t('control.epic.overlap_change')}
-          <input type="number" min="0" data-testid="overlap-count" bind:value={overlapCount} />
-        </label>
-        <div class="control-dialog__actions">
-          <Button variant="secondary" data-testid="overlap-leave" on:click={closeDialog}>
-            {$t('control.epic.leave_it')}
-          </Button>
-          <Button
-            variant="primary"
-            data-testid="overlap-confirm"
-            disabled={busy}
-            on:click={confirmOverlap}
-          >
-            {$t('control.epic.overlap_save')}
-          </Button>
-        </div>
-      {:else if dialog === 'archive'}
-        <h4 class="control-dialog__title" id={titleId} data-testid="archive-title">
-          {$t('control.archive.title', { epic: subjectId })}
-        </h4>
-        {#if archiveCheck}
-          {#if archiveCheck.completion_review_first}
-            <p class="control-dialog__line" data-testid="archive-review-first">
-              {$t('control.archive.review_first')}
-            </p>
-          {:else}
-            <ul class="control-dialog__checks">
-              {#each archiveCheck.lines as line (line.label)}
-                <li class="control-dialog__check" data-testid={`archive-line-${line.label}`}>
-                  <span class="control-dialog__check-glyph"
-                    ><Icon
-                      name={line.passed ? 'state.check' : 'state.error'}
-                      size={16}
-                      label={$t(
-                        line.passed
-                          ? 'control.archive.check.passed'
-                          : 'control.archive.check.failed',
-                      )}
-                    /></span
-                  >
-                  <span>{$t(line.label)}</span>
-                  {#if line.note}
-                    <span class="control-dialog__check-note">{line.note}</span>
-                  {/if}
-                  {#if line.action === 'review-findings'}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      class="control-dialog__link"
-                      data-testid="archive-review-findings"
-                      on:click={() => onReview('findings')}
-                    >
-                      {$t('control.archive.review_findings')}
-                    </Button>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-            <p class="control-dialog__line" data-testid="archive-carried">
-              {$t('control.archive.carried', {
-                findings: archiveCheck.carried_findings,
-                watches: archiveCheck.carried_watches,
-              })}
-            </p>
-          {/if}
-        {:else}
-          <p class="control-dialog__line">…</p>
-        {/if}
-        <div class="control-dialog__actions">
-          <Button variant="secondary" data-testid="archive-not-yet" on:click={closeDialog}>
-            {$t('control.archive.not_yet')}
-          </Button>
-          <Button
-            variant="primary"
-            data-testid="archive-confirm"
-            disabled={busy || !archiveCheck?.passed}
-            on:click={() => {
-              void closeDialog();
-              void handleAction('archive');
-            }}
-          >
-            {$t('control.archive.action')}
-          </Button>
-        </div>
+      {/each}
+    </fieldset>
+    <svelte:fragment slot="footer">
+      <Button variant="ghost" data-testid="pause-keep" on:click={closeDialog}>
+        {$t('control.pause.keep_running')}
+      </Button>
+      <Button
+        variant="primary"
+        data-testid="pause-confirm"
+        disabled={busy}
+        loading={busy}
+        on:click={confirmPause}
+      >
+        {$t('control.pause.action')}
+      </Button>
+    </svelte:fragment>
+  </Dialog>
+
+  <ConfirmDialog
+    open={dialog === 'end'}
+    title={$t('control.end.title', { action: endAct(), plan: subjectId })}
+    consequences={[$t('control.end.afterwards', { outcome: endOutcome() })]}
+    actionLabel={$t('control.end.action', { action: endAct() })}
+    cancelLabel={$t('control.end.keep', { action: endAct() })}
+    {busy}
+    confirmDisabled={!endReason.trim()}
+    confirmDisabledReason={$t('control.end.reason_required')}
+    testid="control-dialog-end"
+    onConfirm={confirmEnd}
+    onClose={closeDialog}
+  >
+    {#if pullRequestNumber !== null}
+      <p class="control-body__line">
+        {$t('control.end.pr_open', { number: pullRequestNumber })}
+      </p>
+      <label class="control-body__choice">
+        <input type="checkbox" bind:checked={closePullRequest} />
+        {$t('control.end.close_pr_choice')}
+      </label>
+    {/if}
+    <label class="control-body__field">
+      {$t('control.end.label.reason')}
+      <input
+        type="text"
+        data-testid="end-reason"
+        bind:value={endReason}
+        placeholder={$t('control.end.reason_required')}
+      />
+    </label>
+    {#if !endReason.trim()}
+      <p class="control-body__hint">{$t('control.end.reason_required')}</p>
+    {/if}
+  </ConfirmDialog>
+
+  <Dialog
+    open={dialog === 'raise'}
+    title={$t('control.epic.next_any')}
+    onClose={closeDialog}
+    testid="control-dialog-raise"
+  >
+    <p class="control-body__line" data-testid="raise-scope">
+      {#if running === null}
+        {$t('control.epic.scope_unknown', {
+          epic: subjectId,
+          scope,
+          plan: nextPlan,
+        })}
+      {:else}
+        {$t('control.epic.scope_full', {
+          epic: subjectId,
+          running,
+          scope,
+          plan: nextPlan,
+        })}
       {/if}
-    </div>
-  {/if}
+    </p>
+    <svelte:fragment slot="footer">
+      <Button variant="ghost" data-testid="raise-leave" on:click={closeDialog}>
+        {$t('control.epic.next_leave')}
+      </Button>
+      <Button
+        variant="primary"
+        data-testid="raise-confirm"
+        disabled={busy}
+        loading={busy}
+        on:click={confirmRaise}
+      >
+        {$t('control.epic.next_raise', { count: scope + 1 })}
+      </Button>
+    </svelte:fragment>
+  </Dialog>
+
+  <Dialog
+    open={dialog === 'overlap'}
+    title={$t('control.epic.overlap_change')}
+    onClose={closeDialog}
+    testid="control-dialog-overlap"
+  >
+    <p class="control-body__line">
+      {$t('control.epic.overlap_means', { count: overlapCount })}
+    </p>
+    <label class="control-body__field">
+      {$t('control.epic.overlap_change')}
+      <input type="number" min="0" data-testid="overlap-count" bind:value={overlapCount} />
+    </label>
+    <svelte:fragment slot="footer">
+      <Button variant="ghost" data-testid="overlap-leave" on:click={closeDialog}>
+        {$t('control.epic.leave_it')}
+      </Button>
+      <Button
+        variant="primary"
+        data-testid="overlap-confirm"
+        disabled={busy}
+        loading={busy}
+        on:click={confirmOverlap}
+      >
+        {$t('control.epic.overlap_save')}
+      </Button>
+    </svelte:fragment>
+  </Dialog>
+
+  <Dialog
+    open={dialog === 'archive'}
+    title={$t('control.archive.title', { epic: subjectId })}
+    onClose={closeDialog}
+    testid="control-dialog-archive"
+  >
+    {#if archiveCheck}
+      {#if archiveCheck.completion_review_first}
+        <p class="control-body__line" data-testid="archive-review-first">
+          {$t('control.archive.review_first')}
+        </p>
+      {:else}
+        <ul class="control-body__checks">
+          {#each archiveCheck.lines as line (line.label)}
+            <li class="control-body__check" data-testid={`archive-line-${line.label}`}>
+              <span class="control-body__check-glyph"
+                ><Icon
+                  name={line.passed ? 'state.check' : 'state.error'}
+                  size={16}
+                  label={$t(
+                    line.passed ? 'control.archive.check.passed' : 'control.archive.check.failed',
+                  )}
+                /></span
+              >
+              <span>{$t(line.label)}</span>
+              {#if line.note}
+                <span class="control-body__check-note">{line.note}</span>
+              {/if}
+              {#if line.action === 'review-findings'}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  data-testid="archive-review-findings"
+                  on:click={() => onReview('findings')}
+                >
+                  {$t('control.archive.review_findings')}
+                </Button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+        <p class="control-body__line" data-testid="archive-carried">
+          {$t('control.archive.carried', {
+            findings: archiveCheck.carried_findings,
+            watches: archiveCheck.carried_watches,
+          })}
+        </p>
+      {/if}
+    {:else}
+      <p class="control-body__line">…</p>
+    {/if}
+    <svelte:fragment slot="footer">
+      <Button variant="ghost" data-testid="archive-not-yet" on:click={closeDialog}>
+        {$t('control.archive.not_yet')}
+      </Button>
+      <Button
+        variant="primary"
+        data-testid="archive-confirm"
+        disabled={busy || !archiveCheck?.passed}
+        disabledReason={archiveReason}
+        loading={busy}
+        on:click={() => {
+          void closeDialog();
+          void handleAction('archive');
+        }}
+      >
+        {$t('control.archive.action')}
+      </Button>
+    </svelte:fragment>
+  </Dialog>
 </section>
 
 <ConfirmDialog
@@ -1188,34 +1153,35 @@
   cancelLabel={$t('control.cancel_epic.keep')}
   {busy}
   confirmDisabled={!cancelReason.trim()}
+  confirmDisabledReason={$t('control.end.reason_required')}
   onConfirm={confirmEpicCancel}
   onClose={() => (epicCancelOpen = false)}
 >
   {#if running !== null}
-    <p class="control-dialog__line" data-testid="epic-cancel-plans">
+    <p class="control-body__line" data-testid="epic-cancel-plans">
       {$t('control.cancel_epic.plans_line', { count: running })}
     </p>
   {/if}
-  <fieldset class="control-dialog__choices">
-    <legend class="control-dialog__legend">{$t('control.cancel_epic.label.plans')}</legend>
-    <label class="control-dialog__choice">
+  <fieldset class="control-body__choices">
+    <legend class="control-body__legend">{$t('control.cancel_epic.label.plans')}</legend>
+    <label class="control-body__choice">
       <input type="radio" name="epic-cancel-plans" bind:group={cancelWithPlans} value={true} />
       {$t('control.cancel_epic.plans_too')}
     </label>
-    <label class="control-dialog__choice">
+    <label class="control-body__choice">
       <input type="radio" name="epic-cancel-plans" bind:group={cancelWithPlans} value={false} />
       {$t('control.cancel_epic.plans_on')}
     </label>
   </fieldset>
-  <label class="control-dialog__field">
+  <label class="control-body__field">
     {$t('control.end.label.reason')}
     <input type="text" data-testid="epic-cancel-reason" bind:value={cancelReason} />
   </label>
   {#if !cancelReason.trim()}
-    <p class="control-dialog__hint">{$t('control.end.reason_required')}</p>
+    <p class="control-body__hint">{$t('control.end.reason_required')}</p>
   {/if}
   {#if failure}
-    <p class="control-dialog__hint" role="alert" data-testid="epic-cancel-failure">{failure}</p>
+    <p class="control-body__hint" role="alert" data-testid="epic-cancel-failure">{failure}</p>
   {/if}
 </ConfirmDialog>
 
@@ -1321,22 +1287,7 @@
     color: var(--color-text-muted);
   }
 
-  .control-dialog {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border: 1px solid var(--color-primary);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-subtle);
-  }
-
-  .control-dialog__title {
-    margin: 0;
-    font-size: var(--text-base);
-  }
-
-  .control-dialog__choices {
+  .control-body__choices {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -1345,12 +1296,12 @@
     padding: 0;
   }
 
-  .control-dialog__legend {
+  .control-body__legend {
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
   }
 
-  .control-dialog__choice {
+  .control-body__choice {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -1358,7 +1309,7 @@
     font-size: var(--text-sm);
   }
 
-  .control-dialog__field {
+  .control-body__field {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -1366,7 +1317,7 @@
     color: var(--color-text-secondary);
   }
 
-  .control-dialog__field input {
+  .control-body__field input {
     min-height: 44px;
     padding: var(--space-1) var(--space-2);
     border: 1px solid var(--control-border);
@@ -1375,27 +1326,19 @@
     color: var(--color-text-primary);
   }
 
-  .control-dialog__line {
+  .control-body__line {
     margin: 0;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
   }
 
-  /* A danger act names what it costs in the danger colour, before the act itself. */
-  .control-dialog__consequences {
-    margin: 0;
-    padding-inline-start: var(--space-5);
-    font-size: var(--text-sm);
-    color: var(--color-danger);
-  }
-
-  .control-dialog__hint {
+  .control-body__hint {
     margin: 0;
     font-size: var(--text-xs);
     color: var(--color-warning-text);
   }
 
-  .control-dialog__checks {
+  .control-body__checks {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -1404,7 +1347,7 @@
     gap: var(--space-1);
   }
 
-  .control-dialog__check {
+  .control-body__check {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1412,26 +1355,12 @@
     font-size: var(--text-sm);
   }
 
-  .control-dialog__check-glyph {
+  .control-body__check-glyph {
     font-weight: 700;
   }
 
-  .control-dialog__check-note {
+  .control-body__check-note {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
-  }
-
-  .control-dialog__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    justify-content: flex-end;
-  }
-
-  @media (max-width: 480px) {
-    .control-dialog__actions {
-      flex-direction: column;
-      align-items: stretch;
-    }
   }
 </style>

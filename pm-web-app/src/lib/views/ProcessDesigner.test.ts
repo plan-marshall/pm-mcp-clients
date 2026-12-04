@@ -300,6 +300,21 @@ describe('ProcessDesigner view', () => {
     expect(screen.getByTestId('unit-remove-phase-6-finalize')).toBeInTheDocument();
   });
 
+  it('returns the focus to the remove act that opened the confirmation', async () => {
+    render(ProcessDesigner);
+
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    const opener = screen.getByTestId('unit-remove-phase-6-finalize');
+    opener.focus();
+    await fireEvent.click(opener);
+
+    const dialog = await screen.findByRole('dialog', { name: /Remove/ });
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Remove/ })).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(opener);
+  });
+
   it('validates the text and enables placing for a valid unit', async () => {
     const validateSpy = vi.spyOn(apiClient, 'validateWorkflow');
 
@@ -810,6 +825,63 @@ describe('ProcessDesigner intake, draft, frontmatter, and placing', () => {
     expect(failedNotice).not.toHaveTextContent(/did not confirm/i);
     expect(failedNotice).toHaveTextContent(/The comparison failed/i);
     expect(failedNotice).not.toHaveTextContent(/The landing failed/i);
+  });
+
+  it('shows the comparison retry as running and drops the stale failure', async () => {
+    const getWorkflows = vi.spyOn(apiClient, 'getWorkflows');
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.input(screen.getByTestId('workflow-text'), {
+      target: { value: `${finalizeText}state placed\n` },
+    });
+
+    await openPlacement();
+    await fireEvent.click(screen.getByRole('radio', { name: /pm-mcp-clients/i }));
+    getWorkflows.mockRejectedValueOnce(new Error('network_offline'));
+    await fireEvent.click(screen.getByTestId('place-compare'));
+
+    const failed = await screen.findByTestId('designer-place-failed');
+    expect(failed).toHaveTextContent(/The comparison failed/i);
+
+    // The retry compares again: while it runs, the stale failure is gone and the act says it works.
+    let settle: (value: WorkflowUnit[]) => void = () => {};
+    getWorkflows.mockReturnValue(
+      new Promise<WorkflowUnit[]>((resolve) => {
+        settle = resolve;
+      }),
+    );
+    await fireEvent.click(screen.getByTestId('place-retry'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('place-retry')).toHaveAttribute('aria-busy', 'true'),
+    );
+    expect(screen.queryByTestId('designer-place-failed')).not.toBeInTheDocument();
+
+    settle(units);
+  });
+
+  it('keeps the focus the operator chose while the removal is running', async () => {
+    let settle: (value: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'removeWorkflowUnit').mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      }) as never,
+    );
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+    await fireEvent.click(screen.getByTestId('unit-remove-phase-6-finalize'));
+    const dialog = await screen.findByRole('dialog', { name: /Remove/ });
+    await fireEvent.click(within(dialog).getByTestId('confirm-dialog-confirm'));
+
+    // The reload is slow: the operator moves the focus to the editor while it runs.
+    const editor = screen.getByTestId('workflow-text');
+    editor.focus();
+    expect(document.activeElement).toBe(editor);
+
+    settle({ unit: 'phase-6-finalize', target: 'machine', status: 'landed', steps: [] });
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+
+    expect(document.activeElement).toBe(editor);
   });
 
   it('asks the browser to keep the page only while the draft changed', async () => {

@@ -34,13 +34,11 @@
   import RevokedView from '../lib/views/RevokedView.svelte';
   import UnreachableView from '../lib/views/UnreachableView.svelte';
   import { holdFigure } from '../lib/stores/heldFigure';
-  import LessonSourceModal from '../lib/components/LessonSourceModal.svelte';
   import GitSourceIntakeModal from '../lib/components/GitSourceIntakeModal.svelte';
   import AppShell from '../lib/shell/AppShell.svelte';
   import ActionBar from '../lib/components/ActionBar.svelte';
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
   import { RUNTIME_ACTS } from '../lib/actions/byState';
-  import { lessonSourceModalStore, closeLessonSource } from '../lib/stores/lessonSource';
   import { gitSourceModalStore, closeGitSource } from '../lib/stores/gitSource';
 
   /** What the drain still runs, the count and the line read from the same list. */
@@ -426,13 +424,6 @@
   busy={drainingBusy}
   onConfirm={confirmStopNow}
   onClose={() => (stopNowConfirm = false)}
-/>
-
-<LessonSourceModal
-  open={$lessonSourceModalStore.open}
-  projectId={$lessonSourceModalStore.projectId}
-  onClose={closeLessonSource}
-  onStarted={() => {}}
 />
 
 <GitSourceIntakeModal

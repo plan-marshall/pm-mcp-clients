@@ -44,9 +44,6 @@ const ALLOWLISTED_COLOR_LITERAL_FILES = new Set([
  * each mapped to the part or plan that removes it.
  */
 const ALLOWLISTED_Z_INDEX_FILES: Record<string, string> = {
-  [path.normalize('lib/components/PlanSettingsModal.svelte')]: 'PLAN-55',
-  [path.normalize('lib/components/GitSourceIntakeModal.svelte')]: 'PLAN-53',
-  [path.normalize('lib/components/LessonSourceModal.svelte')]: 'PLAN-53',
   [path.normalize('lib/views/ProjectExplorerView.svelte')]: 'PLAN-59',
   [path.normalize('lib/templates/SideColumn.svelte')]: 'the V parts',
 };
@@ -859,6 +856,22 @@ describe('tokens.css: static scans over the source tree', () => {
     expect(violations).toEqual([]);
   });
 
+  it('keeps the dead lesson-source modal out of the tree: no import and no mount', () => {
+    const srcDir = path.resolve(__dirname, '..');
+    const thisTest = path.resolve(__dirname, 'tokens.test.ts');
+    const sourceFiles = walkFiles(srcDir, ['.svelte', '.ts']).filter(
+      (file) => path.resolve(file) !== thisTest,
+    );
+    const offenders: string[] = [];
+    for (const file of sourceFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      if (/\bLessonSourceModal\b|\blessonSourceModalStore\b|\blessonSource\b/.test(content)) {
+        offenders.push(path.relative(srcDir, file));
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('ensures every allowlisted z-index file has a valid reason', () => {
     for (const [file, reason] of Object.entries(ALLOWLISTED_Z_INDEX_FILES)) {
       expect(typeof reason).toBe('string');
@@ -885,6 +898,16 @@ describe('tokens.css: static scans over the source tree', () => {
     expect(ALLOWLISTED_Z_INDEX_FILES).not.toHaveProperty(
       path.normalize('lib/views/ProjectOnboardingView.svelte'),
     );
+  });
+
+  it('no longer allowlists the modals that moved onto Dialog', () => {
+    for (const file of [
+      'lib/components/PlanSettingsModal.svelte',
+      'lib/components/GitSourceIntakeModal.svelte',
+      'lib/components/LessonSourceModal.svelte',
+    ]) {
+      expect(ALLOWLISTED_Z_INDEX_FILES).not.toHaveProperty(path.normalize(file));
+    }
   });
 
   it('ensures no numeric z-index exists outside the allowlist', () => {

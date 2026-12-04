@@ -2,13 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tick } from 'svelte';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
 import Dialog from './Dialog.svelte';
 import DialogFixture from '../../test/fixtures/DialogFixture.svelte';
 import DialogWithMenuFixture from '../../test/fixtures/DialogWithMenuFixture.svelte';
 import DialogInThemeSectionFixture from '../../test/fixtures/DialogInThemeSectionFixture.svelte';
 import NestedDialogFixture from '../../test/fixtures/NestedDialogFixture.svelte';
 import DialogWithAutofocusFixture from '../../test/fixtures/DialogWithAutofocusFixture.svelte';
+import DialogFooterSwapFixture from '../../test/fixtures/DialogFooterSwapFixture.svelte';
+import DialogRadioFixture from '../../test/fixtures/DialogRadioFixture.svelte';
 
 /**
  * `Dialog` (VD-P-05, VD-S-03): radius 12 px, `--shadow-overlay`, the title in `--text-xl`, and the
@@ -354,7 +356,7 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(field);
   });
 
-  it('an Escape pressed on a menu entry inside the dialog leaves the dialog open and closes the menu', async () => {
+  it('closes on an Escape outside the open menu, and leaves it to the menu when the menu holds the focus', async () => {
     const onClose = vi.fn();
     render(DialogWithMenuFixture, {
       props: {
@@ -368,15 +370,24 @@ describe('Dialog', () => {
         onClose,
       },
     });
-
     const trigger = screen.getByRole('button', { name: 'Actions' });
+
+    // A menu that merely lies in the dialog does not swallow the Escape: the trigger holds the
+    // focus, so the press is the dialog's and it closes.
     await fireEvent.click(trigger);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    trigger.focus();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+
+    // A menu that holds the focus keeps the press: the menu closes, the dialog stays open.
+    if (screen.queryByRole('menu') === null) {
+      await fireEvent.click(trigger);
+    }
     const item = await screen.findByRole('menuitem', { name: 'First' });
     item.focus();
-
     await fireEvent.keyDown(item, { key: 'Escape' });
-
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
@@ -394,38 +405,58 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('an Escape pressed inside the dialog when focus is outside the open menu still closes the dialog', async () => {
-    const onClose = vi.fn();
-    render(DialogWithMenuFixture, {
+  it('takes the focus back into the dialog when the footer act that held it is replaced', async () => {
+    render(DialogFooterSwapFixture, {
+      props: { title: 'Place the unit', firstLabel: 'Compare', secondLabel: 'Retry' },
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Place the unit' });
+    const compare = within(dialog).getByRole('button', { name: 'Compare' });
+    compare.focus();
+
+    await fireEvent.click(compare);
+    await tick();
+
+    // The act is gone with the stage; the focus returns to the box, not to the page behind it.
+    expect(within(dialog).queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+  });
+  it('wraps Shift-Tab from a checked radio group, which is one tab stop', async () => {
+    render(DialogRadioFixture, {
       props: {
-        title: 'Dialog with menu',
-        menuLabel: 'Actions',
-        items: [
-          { id: 'first', label: 'First' },
-          { id: 'second', label: 'Second' },
-        ],
-        open: true,
-        onClose,
+        title: 'Choose the point',
+        legend: 'Where it holds',
+        firstLabel: 'Now',
+        secondLabel: 'After the task',
+        confirmLabel: 'Continue',
       },
     });
+    const dialog = await screen.findByRole('dialog', { name: 'Choose the point' });
+    const checked = within(dialog).getByRole('radio', { name: 'After the task' });
+    const confirm = within(dialog).getByRole('button', { name: 'Continue' });
+    expect(checked).toBeChecked();
 
-    const trigger = screen.getByRole('button', { name: 'Actions' });
-    await fireEvent.click(trigger);
-    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    checked.focus();
+    const shiftTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    checked.dispatchEvent(shiftTab);
 
-    // Focus an element outside the menu (the trigger button)
-    trigger.focus();
-
-    await fireEvent.keyDown(window, { key: 'Escape' });
-
-    expect(onClose).toHaveBeenCalledOnce();
+    // The unchecked radio is no tab stop: Shift-Tab from the checked one wraps to the last act.
+    expect(shiftTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(confirm);
   });
 
-  it('an owner that closes while the dialog is open does not leave the page at overflow: hidden', async () => {
+  it('restores the overflow the page had before the dialog, when its owner closes it', async () => {
+    document.documentElement.style.overflow = 'scroll';
     const { unmount } = render(Dialog, { props: { open: true, title: 'Overflow Dialog' } });
     expect(document.documentElement.style.overflow).toBe('hidden');
 
     unmount();
-    expect(document.documentElement.style.overflow).toBe('');
+    expect(document.documentElement.style.overflow).toBe('scroll');
+    document.documentElement.style.overflow = '';
   });
+
 });
