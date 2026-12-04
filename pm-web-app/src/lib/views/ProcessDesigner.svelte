@@ -2192,7 +2192,7 @@
   }
 
   /* The container holds the blocks pane and a text pane of 20rem: the structure goes below it. */
-  @container designer (min-width: 641px) {
+  @container designer (min-width: calc(40rem + 1px)) {
     .designer__workspace {
       grid-template-columns: 20rem minmax(0, 1fr);
       grid-template-areas:
@@ -2204,7 +2204,7 @@
   }
 
   /* ... and the structure pane beside them: 20rem + 20rem + 22.5rem + the two 1px gaps. */
-  @container designer (min-width: 1002px) {
+  @container designer (min-width: calc(62.5rem + 2px)) {
     .designer__workspace {
       grid-template-columns: 20rem minmax(0, 1fr) 22.5rem;
       grid-template-areas: 'units text structure';
