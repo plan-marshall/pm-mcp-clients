@@ -12,6 +12,7 @@ package de.planmarshall.operator.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -30,8 +31,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.changes.PlanChangesAnswer;
@@ -421,6 +425,46 @@ class OverviewChangesKeysTest {
             assertAll(
                                 () -> assertTrue(header().contains("a1b2c3d"), header()),
                                 () -> assertTrue(header().contains("+340"), header()));
+        }
+
+        @Test
+        @DisplayName("the file read runs outside the application monitor so another thread can take it while the read waits")
+        void fileReadDoesNotHoldApplicationMonitor() throws Exception {
+            open();
+            keys.handle(TuiKeyAction.CHANGES);
+            var acquired = new AtomicBoolean();
+            var completed = new CountDownLatch(1);
+            var probeFailure = new AtomicReference<Throwable>();
+            var probeThreadRef = new AtomicReference<Thread>();
+            onFileRead = () -> {
+                var probe = new Thread(() -> {
+                    synchronized (app) {
+                        acquired.set(true);
+                    }
+                    completed.countDown();
+                }, "monitor-probe");
+                probeThreadRef.set(probe);
+                probe.start();
+                try {
+                    completed.await(1, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    probeFailure.set(e);
+                }
+            };
+            selectNaming("a/B.java");
+
+            keys.handle(TuiKeyAction.OPEN);
+            var probe = probeThreadRef.get();
+            if (probe != null) {
+                probe.join(TimeUnit.SECONDS.toMillis(2));
+            }
+
+            assertAll(
+                                () -> assertTrue(acquired.get(),
+                                                    "another thread must acquire OverviewFullScreenApp monitor while file read waits"),
+                                () -> assertNull(probeFailure.get()),
+                                () -> assertTrue(rowsText().contains("@@"), rowsText()));
         }
     }
 }

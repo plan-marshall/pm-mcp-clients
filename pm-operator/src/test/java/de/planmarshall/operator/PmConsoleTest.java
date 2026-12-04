@@ -48,6 +48,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
@@ -219,6 +220,20 @@ class PmConsoleTest {
                                                 "the option description is German: " + output),
                             () -> assertFalse(output.contains("Hilfe zu plan"), output),
                             () -> assertTrue(output.contains("nosuch ist hier kein Befehl; help listet sie."), output));
+    }
+
+    @ParameterizedTest(name = "{0}: quit is an unknown verb and exit ends the console")
+    @CsvSource(delimiter = '|', value = {
+                        "en_US.UTF-8 | \u2717 quit is not a verb. \u2192 pm-operator --help lists them.",
+                        "de_DE.UTF-8 | \u2717 quit ist kein Verb. \u2192 pm-operator --help listet sie auf."})
+    @DisplayName("quit is an unknown verb while exit leaves the console, in English and German")
+    void quitIsUnknownVerbAndExitEndsConsole(String locale, String expectedNotice) throws Exception {
+        var output = executeConsole(locale, "quit", "exit");
+
+        assertAll(
+                            () -> assertTrue(output.contains(expectedNotice), output),
+                            () -> assertFalse(output.contains("exit is not a verb"), output),
+                            () -> assertFalse(output.contains("exit ist kein Verb"), output));
     }
 
     @Test
