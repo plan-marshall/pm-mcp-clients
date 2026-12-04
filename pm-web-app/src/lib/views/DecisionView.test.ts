@@ -183,6 +183,33 @@ describe('DecisionView component', () => {
     ],
   };
 
+  const severalDecision: DecisionEnvelope = {
+    id: 'dec-several',
+    revision: 1,
+    title: 'Which checks should the gate run?',
+    subject: 'plan gate-config',
+    project: 'pm-mcp-clients',
+    plan: 'gate-config',
+    scope: 'plan',
+    asking_phase: 'outline',
+    asking_role: 'outline',
+    blocks: 'plan',
+    reversibility: 'reversible',
+    parts: [
+      {
+        part_id: '1',
+        question: 'Which checks?',
+        answer_type: 'several_options',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          { key: 'lint', label: 'The lint check' },
+          { key: 'test', label: 'The test check' },
+        ],
+      },
+    ],
+  };
+
   const multipartDecision: DecisionEnvelope = {
     id: 'dec-multipart',
     revision: 1,
@@ -1010,6 +1037,23 @@ describe('DecisionView component', () => {
       expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
     });
 
+    it('reopens a dependent part the recommendation answered when the part before it changes', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...multipartDecision,
+          parts: multipartDecision.parts.map((part) => ({ ...part, recommendation: '1' })),
+        },
+      ]);
+      const detail = await renderOpen('dec-multipart');
+      // Both parts open answered by their recommendation; the operator changes the first.
+      const groups = within(detail).getAllByTestId(/^options-dec-multipart-/);
+      await fireEvent.click(groups[0].querySelector('input[value="2"]')!);
+
+      expect(within(detail).getByTestId('part-reopened-dec-multipart')).toHaveTextContent(
+        'Part 2 was opened again, because part 1 changed.',
+      );
+    });
+
     it('waits for the part a dependency names by its id', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
         {
@@ -1044,6 +1088,22 @@ describe('DecisionView component', () => {
       expect(apiClient.answerDecision).toHaveBeenCalledWith(
         'dec-multipart',
         answerPayload({ part_answers: { '1': '1', '2': '2' } }),
+      );
+    });
+
+    it('answers a several-options part with every option the operator checks', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([severalDecision]);
+      const detail = await renderOpen('dec-several');
+
+      // A part that offers several answers renders the group of check boxes, not one radio.
+      const checks = within(detail).getAllByRole('checkbox');
+      await fireEvent.click(checks[0]);
+      await fireEvent.click(checks[1]);
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-several',
+        answerPayload({ option: 'lint,test', note: undefined }),
       );
     });
 
