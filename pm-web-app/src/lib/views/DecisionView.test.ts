@@ -1135,9 +1135,23 @@ describe('DecisionView component', () => {
       // Replacing the answer with own words changes it: the dependent part is reopened.
       await fireEvent.click(within(detail).getAllByText('in my own words')[0]);
 
+      // While part 1 has no answer the dependent part waits, and nothing says it was reopened.
+      expect(within(detail).queryByTestId('options-dec-multipart-1')).toBeNull();
+      expect(within(detail).queryByTestId('part-reopened-dec-multipart')).toBeNull();
+
+      // Answering part 1 again brings the dependent part back unanswered, and says it reopened.
+      await fireEvent.click(
+        within(detail)
+          .getByTestId('options-dec-multipart-0')
+          .querySelector('input[value="2"]')!,
+      );
+
       expect(within(detail).getByTestId('part-reopened-dec-multipart')).toHaveTextContent(
         'Part 2 was opened again, because part 1 changed.',
       );
+      expect(
+        within(detail).getByTestId('options-dec-multipart-1').querySelector('input:checked'),
+      ).toBeNull();
     });
 
     it('opens a dependent part fresh without saying it was reopened', async () => {
