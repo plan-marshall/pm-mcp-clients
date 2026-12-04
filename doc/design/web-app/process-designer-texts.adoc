@@ -232,7 +232,7 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 
 |`designer.blocks.insert_named`
 |Insert {block}
-|Füge {block} ein
+|Füge ein: {block}
 
 |`designer.blocks.not_here`
 |Not usable in this unit: {reason}

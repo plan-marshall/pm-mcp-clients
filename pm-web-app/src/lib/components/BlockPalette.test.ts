@@ -103,4 +103,3 @@ describe('BlockPalette component', () => {
     expect(screen.getByTestId('block-select-state')).toHaveAttribute('aria-pressed', 'false');
   });
 });
-
