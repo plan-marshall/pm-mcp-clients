@@ -16,6 +16,8 @@ workstream: WS-04
 
 > **Landing note 2026-12-04:** PLAN-218 (#709 `0e07b7b3`) landed: "depends on PLAN-218" is met; the fields it reworked are untouched by this plan as stated; `StartView.svelte:547-557` (`addDocuments`) shifted; re-ground at emit.
 
+> **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `client.ts:1623/1624` is `:1633/1634` (lines 12, 34, 138, 139).
+
 ## Objective
 
 The operator can mark picked documents as written by others: a list a capture tool made from a screen and a voice recording, or a colleague's notes. They are then read as third-party content, not as the operator's own words.

@@ -14,6 +14,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-218 (#709) landed: the 2-file overlap with PLAN-218 is closed; the decomposition block anchors (`StartView.svelte:815-870`, `:1150-1172`) shifted.
 
+> **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `MockRuntimeEngine.java:5055` is about `:5056` (lines 90, 175, 176); `client.ts:2001-2005,3460-3572` is `:2011-2015,3470-3582` (lines 26, 159).
+
 ## Objective
 
 - **Keep does nothing (L3-2):**

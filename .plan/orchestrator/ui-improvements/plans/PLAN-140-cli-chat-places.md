@@ -21,6 +21,8 @@ workstream: WS-07
 
 > **Landing note 2026-12-04:** PLAN-207 (#710) landed: its `WorkControlPanel`/`control.spec.js` overlap is closed and the anchors (`:291`, `:325`) moved.
 
+> **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: "PLAN-163 D0 (staged) corrects the `fix-relay` fixture" (`:431-432`) is stale (`landings/PLAN-163.md` exists) and `fix-relay`'s `change` is now 16/340/27/2, a cut list of 12 plus 4: any fixture of item 1 that names a `change` for it must match or the load is refused as "more than one size of change"; `MockRuntimeEngine.java:1062` still holds.
+
 ## Objective
 
 The dialogue of PLAN-138 and PLAN-139 holds for every place a chat opens; the terminal has the plan's, the epic's and ended work's. This plan adds

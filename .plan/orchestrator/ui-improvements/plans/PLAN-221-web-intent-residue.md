@@ -21,6 +21,10 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-211 (#708) landed: the hypothesis "PLAN-211 has not landed" is false; the intent-panel spinners carry labels (`EpicIntentPanel`, `PlanIntentPanel`, `PlanView`), and the wait states moving into the tab must carry them (a noun label shows as visible text under reduced motion).
 
+> **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `client.ts:2773` is `:2783` (lines 112, 211, 212).
+
+> **Emit note 2026-12-04** (the operator: "analyze, land and emit"; gates at emit: surface declarative, 0 files shared with the running PLAN-204 and PLAN-217, spec-skills `emit_allowed`, 0 done-when findings, no blocking verdict row): grounded before the landings of PLAN-211 (#708), 214 (#715), 235 (#716) and 233 (#714); `client.ts:2773` is `:2783`; the intent-panel spinners carry labels (`EpicIntentPanel`, `PlanIntentPanel`, `PlanView`) and the wait states moving into the tab must carry them (a noun label shows as visible text under reduced motion); merge main and re-read every anchor at start (verify-first).
+
 ## Objective
 
 The plan's Intent tab and the intent panels still carry PLAN-179's residue and three older remainders:

@@ -5,6 +5,8 @@ workstream: WS-02
 
 > Staged plan spec, runbook lane. Grounded at origin/main `1480bb142fd4144654d2f722de70cc5dd1c59111` (short `1480bb14`).
 
+> **Emit note 2026-12-04** (the operator: "analyze, land and emit"; gates at emit: surface declarative, 0 files shared with the running PLAN-204 and PLAN-217, spec-skills `emit_allowed`, 0 done-when findings, no blocking verdict row): grounded at `1480bb14`; since then the web tree changed through many merges (PLAN-211 #708 added `motion-and-breakpoints.test.ts` and its guards, #716 and #715 touched `pm-web-e2e`): re-read `.github/workflows/theme-readability.yml`, its last run and the `pm-web-e2e` scripts at start (verify-first); the workflow stays NON-required.
+
 ## Objective
 
 `.github/workflows/theme-readability.yml` has failed on every one of its 11 runs since PLAN-229 added it, so the audit has never run on a push to `main`. Make it green, keep it NON-required, and close the two test gaps PLAN-222 left in the `pm-web-e2e` scripts: the equal-mtime (tie) case of `fresh-state.js` and the block-comment case of the port guard. Any dependency change, Playwright bump or change to `cuioss/cuioss-organization` is the operator's decision: the lane stops and asks.
