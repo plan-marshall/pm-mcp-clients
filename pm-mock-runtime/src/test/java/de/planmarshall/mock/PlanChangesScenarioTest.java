@@ -934,6 +934,23 @@ class PlanChangesScenarioTest {
         }
 
         @Test
+        @DisplayName("refuses a cut plan whose routes declare different whole sizes")
+        void refusesConflictingDeclarations() throws Exception {
+            var valid = scenarioJson();
+            assertDoesNotThrow(() -> ScenarioLoader.load(valid, StandardScenarios.RUNNING_WORK));
+
+            var root = JsonTree.asObject(JsonTree.parse(valid));
+            var override = new LinkedHashMap<String, Object>();
+            override.put("plan_id", FIX_RELAY);
+            override.put("change", Map.of("files", 16, "insertions", 341, "deletions", 27, "unplanned", 2));
+            var routes = new LinkedHashMap<String, Object>();
+            routes.put("GET /api/v1/plans/fix-relay/process", override);
+            startRuntime(root).put("routes", routes);
+
+            refusesTheLoad(JsonTree.write(root), "more than one size");
+        }
+
+        @Test
         @DisplayName("refuses a list that names more files than the runtime's bound")
         void refusesAListOverTheBound() throws Exception {
             var valid = scenarioJson();
