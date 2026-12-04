@@ -19,6 +19,8 @@ workstream: WS-07
 
 > **Landing note 2026-12-03 (PLAN-213 landed, #699 `1be53b58`; `landings/PLAN-213.md`):** an absent `blocks` reads as unknown in both clients (`NeedsOperatorItem`/`DecisionEnvelope.blocksOf`, `blockWordText`, `AnswerCommand`, `NeedsCommand`); PLAN-213 is no longer running, so its overlap and "run after 213" lines are closed (`client.ts`, `DecisionView.test.ts`, `DecisionRecordsTest`, `NeedsAndFindContractTest`, `AnswerCommand`, `QuestionsCommand`, `ConsoleNotice` are on `main`): re-read the anchors at emit. Its deliverable 5 (the mock's `ChatRegistry.blocksOf`) was NOT taken and `ChatRegistry.java` is untouched.
 
+> **Landing note 2026-12-04:** PLAN-207 (#710) landed: its `WorkControlPanel`/`control.spec.js` overlap is closed and the anchors (`:291`, `:325`) moved.
+
 ## Objective
 
 The dialogue of PLAN-138 and PLAN-139 holds for every place a chat opens; the terminal has the plan's, the epic's and ended work's. This plan adds

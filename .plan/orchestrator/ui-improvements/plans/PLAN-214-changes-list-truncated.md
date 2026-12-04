@@ -16,6 +16,8 @@ workstream: WS-01
 
 > **Landing note 2026-12-03 (PLAN-213 landed, #699 `1be53b58`; `landings/PLAN-213.md`):** an absent `blocks` reads as unknown in both clients (`NeedsOperatorItem`/`DecisionEnvelope.blocksOf`, `blockWordText`, `AnswerCommand`, `NeedsCommand`); PLAN-213 is no longer running, so its overlap and "run after 213" lines are closed (`client.ts`, `DecisionView.test.ts`, `DecisionRecordsTest`, `NeedsAndFindContractTest`, `AnswerCommand`, `QuestionsCommand`, `ConsoleNotice` are on `main`): re-read the anchors at emit. Its deliverable 5 (the mock's `ChatRegistry.blocksOf`) was NOT taken and `ChatRegistry.java` is untouched.
 
+> **Emit note 2026-12-04** (the operator: "analyze, land and emit"; gates at emit: surface declarative, 0 files shared with the running PLAN-204, at most the one `MockRuntimeEngine.java` file shared with the two other plans emitted in this round, spec-skills `emit_allowed`, 0 done-when findings, no blocking verdict row): grounded at `0dad9a66`; PLAN-212 (#696) shifted `MockRuntimeEngine.java` after `:2824` by +8 to +40 lines (the changes sites `:1588`, `:1780`, `:9021-9175` move; 212 edited only the control routes), PLAN-213 (#699) edited `client.ts` (`:119`, `:1202`) and PLAN-211 (#708) `PlanChanges.svelte` (`@media` 767 and transitions): their overlaps are closed, merge main and re-read. Shares `MockRuntimeEngine.java` with PLAN-233 and PLAN-235 (one file, no prompt).
+
 ## Objective
 
 **The engine states the bound** (re-read first, as the decision asks):

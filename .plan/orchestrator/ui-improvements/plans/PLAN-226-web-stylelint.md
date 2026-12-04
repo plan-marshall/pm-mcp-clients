@@ -22,6 +22,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
 
+> **Landing note 2026-12-04:** PLAN-211 (#708) landed: the dependency on it and `Toggle.svelte:92-94` is satisfied; the "duplicated guard" note names `motion-and-breakpoints.test.ts` (`SegmentedControl` is still its own); the three `tokens.test.ts` allowlist rows PLAN-207 (#710) removed are gone; its UA-091 carrier stands.
+
 ## Objective
 
 The operator's decision (`README.adoc:52`) says: "The token rules — no raw colour literal and no old token name in a view or a component — are enforced with stylelint in the Maven build." Today no stylelint exists (`package.json:32-56`). The token rules live as regex scans in `tokens.test.ts` (`:792-833`). UA-093 found what those scans miss:
