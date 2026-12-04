@@ -2834,7 +2834,30 @@
           "aspect": "harness"
           ,"add": "",
           "remove": "",
-          "default": "claude"
+          "default": "claude",
+          "harnesses": [
+            {
+              "harness_id": "claude",
+              "name": "Claude Code",
+              "path": "~/.local/bin/claude",
+              "version": "2.4.1",
+              "found": true,
+              "supported": true,
+              "worker_eligible": true,
+              "token_usage": "complete",
+              "default": true
+            },
+            {
+              "harness_id": "opencode",
+              "name": "OpenCode",
+              "path": "/opt/homebrew/bin/opencode",
+              "version": "1.9.0",
+              "found": true,
+              "supported": true,
+              "worker_eligible": true,
+              "token_usage": "complete"
+            }
+          ]
         },
         "links": [
           {
