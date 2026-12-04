@@ -19,6 +19,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-211 (#708 `e94c4e11`), PLAN-207 (#710 `518f1586`), PLAN-210 (#711 `760ad480`) and PLAN-218 (#709 `0e07b7b3`) landed: the gate "after PLAN-211, 12 shared files" and the PLAN-207 overlap are met; `ProcessDesigner.svelte` CSS anchors moved by about 60 lines or more; `PlanSettingsModal` was rewritten (the `:396,407` borders moved); the vocabulary baseline is 38 findings in 11 files (was 54 in 13); the guard `motion-and-breakpoints.test.ts` exists (bans `max-width: 768px`, 767 is the frame).
 
+> **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `PlanChanges.svelte:569` (`.change-unplanned`) is `:588` (lines 153, 177, 222, 236). PLAN-235 (#716 `79effc72`) landed: the vocabulary baseline stays 38 findings in 11 files and the gate "after PLAN-211, 12 shared files" holds; `OnboardingView.svelte` +3 lines at `:87-96`, `onboarding.spec.js` +89 lines at `:248-335`, `onboarding.adoc` +1 line from `:44`.
+
 ## Objective
 
 Remove the old token aliases and add a stylelint rule that fails on a raw hex value or an old token name in a view (VD-S-08; stylelint approved by the operator).

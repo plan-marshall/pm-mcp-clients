@@ -232,7 +232,8 @@
    * of this load.
    *
    * The line's figures come from the process resource or from the event, never summed here: the
-   * list and the size are one measurement of git (`plan-view.adoc`, Change So Far).
+   * plan's size is the whole change the runtime measured, and a list the runtime cut carries only
+   * its listed files (`plan-view.adoc`, Change So Far).
    */
   let changeFromEvent = $state<ChangeSizeRecord | null>(null);
 

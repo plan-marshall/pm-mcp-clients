@@ -113,6 +113,8 @@ public class ScenarioLoader {
     /** The member a fixture entry uses to name its plan. */
     private static final String FIELD_PLAN_ID = "plan_id";
     private static final String FIXTURE_CONTENTS = "contents";
+    /** The runtime's bound on the files of one list answer ({@code plan_changes_files}). */
+    private static final int PLAN_CHANGES_FILES_BOUND = 1000;
     /** The member a {@code plan.change_captured} payload uses to carry the capture it announces. */
     private static final String FIELD_CAPTURE = "capture";
     /** The suffix of an event's field path, so every error names its field the same way. */
@@ -258,13 +260,13 @@ public class ScenarioLoader {
     }
 
     /**
-     * Holds every captured plan's changes to the plan's size of change, so the list a client reads and
-     * the size the plan carries can only ever be one measurement
-     * ({@code 01-processes-and-transport.adoc#plan-changes}): the files, their lines added and removed
-     * and their count beyond the footprint are added up and compared with every {@code change} the
-     * state serves for that plan — the scenario's static routes and the state's own overrides. The
-     * fixture is decoded with the {@code pm-api} codecs either way, so a malformed changes fixture
-     * fails the load.
+     * Holds every captured plan's changes to the plan's size of change
+     * ({@code 01-processes-and-transport.adoc#plan-changes}): a whole list's files, their lines added
+     * and removed and their count beyond the footprint add up to every {@code change} the state serves
+     * for that plan — the scenario's static routes and the state's own overrides. A cut list answers
+     * the listed files only, so its listed files plus its {@code files_omitted} are the declared count,
+     * and no listed figure stands above the declared one. The fixture is decoded with the
+     * {@code pm-api} codecs either way, so a malformed changes fixture fails the load.
      * <p>
      * A scenario that models no captures at all ({@code reports-and-system} and the other case
      * scenarios) serves sizes without a changes fixture; its plans' changes are not part of what it
@@ -380,8 +382,9 @@ public class ScenarioLoader {
     }
 
     /**
-     * The figures each plan keeps while the sequence runs: the captured answers' totals, and the size a
-     * state declares for a capture that is already gone (the plan's last capture).
+     * The figures each plan keeps while the sequence runs: the size each captured answer stands for (a
+     * whole list's totals, a cut list's declared count), and the size a state declares for a capture
+     * that is already gone (the plan's last capture).
      *
      * @param sizes  the sizes of change the state serves, by plan
      * @param served the answers the sequence serves at its start, by plan
@@ -392,13 +395,47 @@ public class ScenarioLoader {
         var retained = new LinkedHashMap<String, ChangeSize>();
         for (var entry : served.entrySet()) {
             if (entry.getValue() instanceof PlanChangesCaptured captured) {
-                retained.put(entry.getKey(), captured.totals());
+                var declared = sizes.get(entry.getKey());
+                retained.put(entry.getKey(), sizeOf(captured, declared != null ? declared.getFirst() : null));
             }
         }
         for (var entry : sizes.entrySet()) {
             retained.putIfAbsent(entry.getKey(), entry.getValue().getFirst());
         }
         return retained;
+    }
+
+    /**
+     * The size of change a capture stands for. A whole list is its own measurement; a cut list
+     * answers part of its files, so its plan's whole size is the declared one the caller holds.
+     *
+     * @param captured the capture
+     * @param declared the size the plan declares, or {@code null} when it declares none
+     * @return the plan's size of change
+     */
+    private static ChangeSize sizeOf(PlanChangesCaptured captured, @Nullable ChangeSize declared) {
+        return captured.truncated() && declared != null ? declared : captured.totals();
+    }
+
+    /**
+     * Whether a capture can stand for the declared size. A whole list is exactly the declared
+     * measurement; a cut list answers the listed files and names the rest, so the listed files plus
+     * the files left out are the declared count, and no listed figure exceeds the declared one.
+     *
+     * @param captured the capture
+     * @param declared the size the plan declares, or the one an announcement names
+     * @return whether the capture agrees with it
+     */
+    private static boolean agreesWith(PlanChangesCaptured captured, ChangeSize declared) {
+        if (!captured.truncated()) {
+            return captured.totals().equals(declared);
+        }
+        var listed = captured.totals();
+        return (long) listed.files() + captured.filesOmitted() == declared.files()
+                && listed.insertions() <= declared.insertions()
+                && listed.deletions() <= declared.deletions()
+                && listed.unplanned() <= declared.unplanned()
+                && (long) listed.unplanned() + captured.filesOmitted() >= declared.unplanned();
     }
 
     /**
@@ -426,16 +463,17 @@ public class ScenarioLoader {
             applyCarriedScheduledCapture(carried, announced, served, retained, index, scenario, stateId);
             return;
         }
-        if (!(served.get(announced.planId()) instanceof PlanChangesCaptured current)) {
+        if (!(served.get(announced.planId()) instanceof PlanChangesCaptured)) {
             throw new ScenarioValidationException(scenario, stateId, eventField(index),
                     "the plan " + announced.planId()
                             + " has no capture in the state for the announcement to move");
         }
-        if (!current.totals().equals(announced.size())) {
+        var kept = retained.get(announced.planId());
+        if (kept == null || !kept.equals(announced.size())) {
             throw new ScenarioValidationException(scenario, stateId, eventField(index),
                     "the announced size of " + announced.planId() + " ("
-                            + sizeText(announced.size()) + ") contradicts the files the state serves ("
-                            + sizeText(current.totals()) + ")");
+                            + sizeText(announced.size()) + ") contradicts the size the state serves ("
+                            + sizeText(kept) + ")");
         }
     }
 
@@ -492,7 +530,7 @@ public class ScenarioLoader {
         }
         served.put(announced.planId(), carried);
         if (carried instanceof PlanChangesCaptured captured) {
-            retained.put(announced.planId(), captured.totals());
+            retained.put(announced.planId(), sizeOf(captured, announced.size()));
         } else if (carried instanceof PlanChangesNotCaptured) {
             retained.remove(announced.planId());
         }
@@ -687,28 +725,66 @@ public class ScenarioLoader {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
                     "the plan's changes do not decode with the pm-api codec: " + e.getMessage());
         }
-        var contents = new LinkedHashMap<String, PlanChangeFile>();
-        if (answer instanceof PlanChangesCaptured captured) {
-            requirePathOrder(captured, scenario);
-            try {
-                if (entry.containsKey(FIXTURE_CONTENTS)) {
-                    for (var contentEntry : fixtureEntries(entry.get(FIXTURE_CONTENTS), scenario)) {
-                        var content = PlanChangeFile.fromMap(contentEntry);
-                        if (contents.put(content.path(), content) != null) {
-                            throw new ScenarioValidationException(scenario, null,
-                                    "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                                    "the contents of " + captured.planId() + " name " + content.path()
-                                            + " twice");
-                        }
-                    }
-                }
-            } catch (IOException | IllegalArgumentException e) {
-                throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                        "a file's hunks do not decode with the pm-api codec: " + e.getMessage());
-            }
-            requireContentsForEveryFile(captured, contents, scenario);
-        }
+        var contents = answer instanceof PlanChangesCaptured captured
+                ? readContents(entry, captured, scenario)
+                : new LinkedHashMap<String, PlanChangeFile>();
         return new DecodedCapture(answer, contents);
+    }
+
+    /**
+     * Reads the contents of a captured answer and holds them, and the list, to the contract.
+     *
+     * @param entry    the capture entry
+     * @param captured the captured answer
+     * @param scenario the scenario identifier for error reporting
+     * @return the file answers by path
+     */
+    private static Map<String, PlanChangeFile> readContents(Map<String, Object> entry,
+            PlanChangesCaptured captured, String scenario) {
+        requireWithinTheBound(captured, scenario);
+        requirePathOrder(captured, scenario);
+        var contents = new LinkedHashMap<String, PlanChangeFile>();
+        if (entry.containsKey(FIXTURE_CONTENTS)) {
+            addContents(entry.get(FIXTURE_CONTENTS), captured, contents, scenario);
+        }
+        requireContentsForEveryFile(captured, contents, scenario);
+        return contents;
+    }
+
+    /**
+     * @param captured the captured answer
+     * @param scenario the scenario identifier for error reporting
+     */
+    private static void requireWithinTheBound(PlanChangesCaptured captured, String scenario) {
+        if (captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
+            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                    "the changes of " + captured.planId() + " list " + captured.files().size()
+                            + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
+        }
+    }
+
+    /**
+     * @param declared the {@code contents} member
+     * @param captured the captured answer
+     * @param contents the file answers being collected
+     * @param scenario the scenario identifier for error reporting
+     */
+    private static void addContents(Object declared, PlanChangesCaptured captured,
+            Map<String, PlanChangeFile> contents, String scenario) {
+        try {
+            for (var contentEntry : fixtureEntries(declared, scenario)) {
+                var content = PlanChangeFile.fromMap(contentEntry);
+                if (contents.put(content.path(), content) != null) {
+                    throw new ScenarioValidationException(scenario, null,
+                            "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                            "the contents of " + captured.planId() + " name " + content.path()
+                                    + " twice");
+                }
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                    "a file's hunks do not decode with the pm-api codec: " + e.getMessage());
+        }
     }
 
     private static void validateOnePlansChanges(Map<String, Object> entry,
@@ -731,17 +807,38 @@ public class ScenarioLoader {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
                     "the plan " + captured.planId() + " carries no size of change for its list to agree with");
         }
-        var totals = captured.totals();
+        if (declared.stream().distinct().count() > 1) {
+            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                    "the plan " + captured.planId() + " declares more than one size of change");
+        }
         for (var size : declared) {
-            if (!size.equals(totals)) {
+            if (!agreesWith(captured, size)) {
                 throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                        "the changes of " + captured.planId() + " do not add up to the plan's size of change:"
-                                + " files " + totals.files() + "/" + size.files()
-                                + ", insertions " + totals.insertions() + "/" + size.insertions()
-                                + ", deletions " + totals.deletions() + "/" + size.deletions()
-                                + ", unplanned " + totals.unplanned() + "/" + size.unplanned());
+                        changeDisagreement(captured, size));
             }
         }
+    }
+
+    /**
+     * @param captured the capture that disagrees with a size
+     * @param declared the size it disagrees with
+     * @return the refusal naming both sets of figures
+     */
+    private static String changeDisagreement(PlanChangesCaptured captured, ChangeSize declared) {
+        var listed = captured.totals();
+        if (!captured.truncated()) {
+            return "the changes of " + captured.planId() + " do not add up to the plan's size of change:"
+                    + " files " + listed.files() + "/" + declared.files()
+                    + ", insertions " + listed.insertions() + "/" + declared.insertions()
+                    + ", deletions " + listed.deletions() + "/" + declared.deletions()
+                    + ", unplanned " + listed.unplanned() + "/" + declared.unplanned();
+        }
+        return "the cut changes of " + captured.planId() + " do not add up to the plan's size of change:"
+                + " listed files " + listed.files() + " plus " + captured.filesOmitted() + " omitted,"
+                + " the plan names " + declared.files()
+                + "; listed insertions " + listed.insertions() + "/" + declared.insertions()
+                + ", deletions " + listed.deletions() + "/" + declared.deletions()
+                + ", unplanned " + listed.unplanned() + "/" + declared.unplanned();
     }
 
     /**
@@ -1141,12 +1238,14 @@ public class ScenarioLoader {
                         "the announcement of " + announced.planId() + " names the head " + announced.head()
                                 + ", its capture " + captured.head());
             }
-            if (!captured.totals().equals(announced.size())) {
+            if (!agreesWith(captured, announced.size())) {
                 var totals = captured.totals();
                 throw new ScenarioValidationException(scenario, stateId, field,
                         "the changes of " + captured.planId()
                                 + " do not add up to the size the announcement names:"
-                                + " files " + totals.files() + "/" + announced.filesTotal()
+                                + " files " + totals.files()
+                                + (captured.truncated() ? " (+" + captured.filesOmitted() + " omitted)" : "")
+                                + "/" + announced.filesTotal()
                                 + ", insertions " + totals.insertions() + "/" + announced.insertionsTotal()
                                 + ", deletions " + totals.deletions() + "/" + announced.deletionsTotal()
                                 + ", unplanned " + totals.unplanned() + "/" + announced.unplannedTotal());

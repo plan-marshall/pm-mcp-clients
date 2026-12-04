@@ -4,26 +4,22 @@
   import { headingTextsOf, type OnboardingScreenContext } from './screens';
 
   /**
-   * The heading of a screen, the catalogue's title of the current state, and the runtime's summary
-   * as the sentence beneath it.
+   * The heading of a screen: the catalogue's title of the current state, the runtime's summary
+   * where that title is unusable, and the catalogue's untitled line last, with the summary as the
+   * sentence beneath whenever it is not the heading.
    *
-   * The rule lives in `headingTextsOf` (`screens.ts`): the title key with the state's facts, the
-   * screen's own key where the title cannot be filled, and the catalogue's untitled line last. The
-   * summary stands under the heading and is not printed when it repeats it.
+   * The rule lives in `headingTextsOf` (`screens.ts`) and is the terminal's own order.
    *
    * The heading carries `tabindex="-1"` so the host can move the focus to it after a step, and so
    * the focus never falls to the page.
    */
-  let {
-    view,
-    fallback = 'onboard.state.details',
-  }: { view: OnboardingScreenContext; fallback?: string } = $props();
+  let { view }: { view: OnboardingScreenContext } = $props();
 
   /** The active catalogue's translator, so the heading follows a language switch. */
   const translator = fromStore(t);
 
   const texts = $derived(
-    headingTextsOf(view.state, view.field('summary'), fallback, translator.current, hasMessage),
+    headingTextsOf(view.state, view.field('summary'), translator.current, hasMessage),
   );
 </script>
 

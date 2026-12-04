@@ -20,7 +20,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.harness.choose.title" />
+    <StateHeading {view} />
   </div>
   <ul class="completed-list" data-testid="token-reporting">
     {#each view.arrayField<Harness>('harnesses') as harness, idx (harness.harness_id ?? harness.name ?? idx)}

@@ -543,7 +543,17 @@ export interface PlanChangeFile {
  * gone answers `unavailable` with its reason.
  */
 export type PlanChangesAnswer =
-  | { plan_id: string; state: 'captured'; head: string; base_ref: string; files: PlanChangedFile[] }
+  | {
+      plan_id: string;
+      state: 'captured';
+      head: string;
+      base_ref: string;
+      files: PlanChangedFile[];
+      /** Whether the runtime cut the list; an absent mark reads as a whole list. */
+      truncated?: boolean;
+      /** The count of files the runtime left out, present only on a cut list. */
+      files_omitted?: number;
+    }
   | { plan_id: string; state: 'not_captured' }
   | { plan_id: string; state: 'unavailable'; reason: string };
 

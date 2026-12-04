@@ -249,6 +249,85 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("runs a harness Change from auto.result through its consent and back to auto.result")
+        void shouldRunAHarnessChangeThroughItsConsent() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("harness.reconfigure-consent", step(client, auth, "change:harness").get("state"));
+                assertEquals("harness.reconfigure", step(client, auth, "yes").get("state"));
+                assertEquals("auto.result", step(client, auth, "set").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("keeps the harness reconfigure state when the Change's consent is declined")
+        void shouldReturnADeclinedHarnessChangeToItsReconfigureState() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                var consent = step(client, auth, "change:harness");
+                assertEquals("harness.reconfigure-consent", consent.get("state"));
+                // The state serves the two answers the test takes: a client posts the served href.
+                var links = JsonTree.asObject(consent.get("links"));
+                assertEquals("/api/v1/onboarding/harness/decline",
+                        JsonTree.string(JsonTree.asObject(links.get("no")), "href"));
+                assertEquals("/api/v1/onboarding/harness/scan",
+                        JsonTree.string(JsonTree.asObject(links.get("yes")), "href"));
+
+                assertEquals("harness.reconfigure", step(client, auth, "no").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("leaves a harness Change by back to the settings state the scenario names")
+        void shouldLeaveAHarnessChangeByBack() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("harness.reconfigure-consent", step(client, auth, "change:harness").get("state"));
+                assertEquals("harness.reconfigure", step(client, auth, "yes").get("state"));
+                // `back` is the later run's step out, so the scenario's settings return stands.
+                assertEquals("settings.choose", step(client, auth, "back").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("runs a store Change from auto.result through its set and back to auto.result")
+        void shouldRunAStoreChangeThroughItsSet() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("store.reconfigure", step(client, auth, "change:store").get("state"));
+                // The scenario names settings.store-credential for this set. The engine returns a
+                // Change opened from the result to the result instead, skipping that step: the
+                // scenario's settings return is the settings-opened run's, not the result's.
+                assertEquals("auto.result", step(client, auth, "set").get("state"));
+            }
+        }
+
+        @Test
+        @DisplayName("leaves a store Change by back to the settings state the scenario names")
+        void shouldLeaveAStoreChangeByBack() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("store.reconfigure", step(client, auth, "change:store").get("state"));
+                assertEquals("settings.choose", step(client, auth, "back").get("state"));
+            }
+        }
+
+        @Test
         @DisplayName("keeps the settings return of a later run after a Change has settled")
         void shouldKeepTheSettingsReturnAfterAChange() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {

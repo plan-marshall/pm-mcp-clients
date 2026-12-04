@@ -29,7 +29,7 @@
 
 <div class="state-card">
   <div class="state-card__header">
-    <StateHeading {view} fallback="onboard.store.choose.title" />
+    <StateHeading {view} />
   </div>
   {#if stores.length > 0}
     <AspectChoice
