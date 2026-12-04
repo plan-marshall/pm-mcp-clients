@@ -291,7 +291,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByRole('button', { name: 'Not now' }).click();
 
     await expect(page.getByTestId('harness-choose-screen')).toBeVisible();
-    expect(await mockState(request)).toBe('harness.reconfigure');
+    await expect.poll(() => mockState(request)).toBe('harness.reconfigure');
   });
 
   test('leaves a harness Change by Back to the settings state the scenario names', async ({
@@ -306,8 +306,8 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
 
     // The settings frame has no screen in the onboarding; the fallback names the terminal. The
     // runtime's own state is the assertion that Back landed on the settings, not another state.
-    expect(await mockState(request)).toBe('settings.choose');
     await expect(page.getByTestId('missing-screen')).toBeVisible();
+    await expect.poll(() => mockState(request)).toBe('settings.choose');
   });
 
   test('runs a store Change through its set, back to the result', async ({ page, request }) => {
@@ -317,7 +317,7 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByTestId('store-record').click();
 
     await expect(page.getByTestId('auto-result')).toBeVisible();
-    expect(await mockState(request)).toBe('auto.result');
+    await expect.poll(() => mockState(request)).toBe('auto.result');
   });
 
   test('leaves a store Change by Back to the settings state the scenario names', async ({
@@ -329,8 +329,8 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByTestId('auto-result-change-store').click();
     await page.getByTestId('store-action-back').click();
 
-    expect(await mockState(request)).toBe('settings.choose');
     await expect(page.getByTestId('missing-screen')).toBeVisible();
+    await expect.poll(() => mockState(request)).toBe('settings.choose');
   });
 });
 

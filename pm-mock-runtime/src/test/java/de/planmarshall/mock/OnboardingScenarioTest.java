@@ -270,7 +270,15 @@ class OnboardingScenarioTest {
                 var client = new UnixSocketHttpClient(runtime.socketPath());
                 var auth = Map.of("Authorization", "Bearer " + runtime.token());
 
-                assertEquals("harness.reconfigure-consent", step(client, auth, "change:harness").get("state"));
+                var consent = step(client, auth, "change:harness");
+                assertEquals("harness.reconfigure-consent", consent.get("state"));
+                // The state serves the two answers the test takes: a client posts the served href.
+                var links = JsonTree.asObject(consent.get("links"));
+                assertEquals("/api/v1/onboarding/harness/decline",
+                        JsonTree.string(JsonTree.asObject(links.get("no")), "href"));
+                assertEquals("/api/v1/onboarding/harness/scan",
+                        JsonTree.string(JsonTree.asObject(links.get("yes")), "href"));
+
                 assertEquals("harness.reconfigure", step(client, auth, "no").get("state"));
             }
         }
