@@ -894,10 +894,12 @@
     index: number,
     key: string,
   ): void {
+    // Only a part that already had an answer opened its dependants; a first answer opens them fresh.
+    const wasAnswered = Boolean(answerOf(dec, part, index));
     setAnswer(dec, part, index, key);
     ownWordsMode[keyOf(dec, part, index)] = false;
     interpretations[keyOf(dec, part, index)] = null;
-    reopenDependants(dec, index + 1);
+    if (wasAnswered) reopenDependants(dec, index + 1);
   }
 
   /** Opens the parts that depend on the one just changed, and drops their answers. */
@@ -989,8 +991,9 @@
     const option = interp?.mapped_option_key || 'own_words';
     if (dec.parts.length > 1) {
       // Record this part's reading; the Decide button submits all parts together.
+      const wasAnswered = Boolean(answerOf(dec, part, index));
       setAnswer(dec, part, index, option);
-      reopenDependants(dec, index + 1);
+      if (wasAnswered) reopenDependants(dec, index + 1);
       ownWordsMode[key] = false;
       interpretations[key] = null;
       return;
@@ -1844,8 +1847,10 @@
             options={checkOptionsOf(dec, part)}
             testid="options-{dec.id}-{pIdx}"
             onchange={(values) => {
+              // Only a part that already had an answer opened its dependants.
+              const wasAnswered = Boolean(answerOf(dec, part, pIdx));
               setAnswer(dec, part, pIdx, values.join(','));
-              reopenDependants(dec, pIdx + 1);
+              if (wasAnswered) reopenDependants(dec, pIdx + 1);
             }}
           />
         {/if}
