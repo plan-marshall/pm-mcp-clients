@@ -145,42 +145,70 @@ public record PlanChanges(
         if (head == null || baseRef == null) {
             throw new JsonFormatException("A plan's changes name their head and base_ref");
         }
-        var files = new ArrayList<PlanChangedFile>();
-        var paths = new HashSet<String>();
-        var rows = JsonTree.asArray(map.get(FIELD_FILES));
-        if (rows == null && map.containsKey(FIELD_FILES)) {
-            throw new JsonFormatException(FIELD_FILES + " must be an array");
-        }
-        if (rows != null) {
-            for (var row : rows) {
-                var file = JsonTree.asObject(row);
-                if (file == null) {
-                    throw new JsonFormatException("A changed file is a JSON object");
-                }
-                var changed = PlanChangedFile.fromMap(file);
-                if (!paths.add(changed.path())) {
-                    throw new JsonFormatException("The list names " + changed.path() + " twice");
-                }
-                files.add(changed);
-            }
-        }
-        var truncated = false;
-        if (map.containsKey(FIELD_TRUNCATED)) {
-            if (map.get(FIELD_TRUNCATED) instanceof Boolean mark) {
-                truncated = mark;
-            } else {
-                throw new JsonFormatException(FIELD_TRUNCATED + " must be a boolean");
-            }
-        }
-        var filesOmitted = map.containsKey(FIELD_FILES_OMITTED)
-                ? (int) JsonTree.integralNumber(map, FIELD_FILES_OMITTED, 0, Integer.MAX_VALUE)
-                : 0;
+        var files = readFiles(map);
+        var truncated = readTruncated(map);
+        var filesOmitted = readFilesOmitted(map);
         try {
             return new PlanChanges(head, baseRef, files, truncated, filesOmitted);
         } catch (IllegalArgumentException incoherent) {
             // A wire answer that contradicts itself is no answer: it is refused like a malformed one.
             throw new JsonFormatException(incoherent.getMessage(), incoherent);
         }
+    }
+
+    /**
+     * @param map the map representation
+     * @return the files, each path once
+     * @throws IOException if the files are no array or a file does not parse
+     */
+    private static List<PlanChangedFile> readFiles(Map<String, Object> map) throws IOException {
+        var rows = JsonTree.asArray(map.get(FIELD_FILES));
+        var files = new ArrayList<PlanChangedFile>();
+        if (rows == null) {
+            if (map.containsKey(FIELD_FILES)) {
+                throw new JsonFormatException(FIELD_FILES + " must be an array");
+            }
+            return files;
+        }
+        var paths = new HashSet<String>();
+        for (var row : rows) {
+            var file = JsonTree.asObject(row);
+            if (file == null) {
+                throw new JsonFormatException("A changed file is a JSON object");
+            }
+            var changed = PlanChangedFile.fromMap(file);
+            if (!paths.add(changed.path())) {
+                throw new JsonFormatException("The list names " + changed.path() + " twice");
+            }
+            files.add(changed);
+        }
+        return files;
+    }
+
+    /**
+     * @param map the map representation
+     * @return the list's cut, whole when the member is absent
+     * @throws IOException if the member is present and no boolean
+     */
+    private static boolean readTruncated(Map<String, Object> map) throws IOException {
+        if (!map.containsKey(FIELD_TRUNCATED)) {
+            return false;
+        }
+        if (map.get(FIELD_TRUNCATED) instanceof Boolean mark) {
+            return mark;
+        }
+        throw new JsonFormatException(FIELD_TRUNCATED + " must be a boolean");
+    }
+
+    /**
+     * @param map the map representation
+     * @return the count of the files left out, {@code 0} when the member is absent
+     * @throws IOException if the member is present and no in-range integral number
+     */
+    private static int readFilesOmitted(Map<String, Object> map) throws IOException {
+        return map.containsKey(FIELD_FILES_OMITTED)
+                ? (int) JsonTree.integralNumber(map, FIELD_FILES_OMITTED, 0, Integer.MAX_VALUE)
+                : 0;
     }
 
     /**

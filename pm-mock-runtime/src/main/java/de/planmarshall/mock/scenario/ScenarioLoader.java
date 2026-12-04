@@ -723,33 +723,66 @@ public class ScenarioLoader {
             throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
                     "the plan's changes do not decode with the pm-api codec: " + e.getMessage());
         }
-        var contents = new LinkedHashMap<String, PlanChangeFile>();
-        if (answer instanceof PlanChangesCaptured captured) {
-            if (captured.truncated() && captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
-                throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                        "the cut changes of " + captured.planId() + " list " + captured.files().size()
-                                + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
-            }
-            requirePathOrder(captured, scenario);
-            try {
-                if (entry.containsKey(FIXTURE_CONTENTS)) {
-                    for (var contentEntry : fixtureEntries(entry.get(FIXTURE_CONTENTS), scenario)) {
-                        var content = PlanChangeFile.fromMap(contentEntry);
-                        if (contents.put(content.path(), content) != null) {
-                            throw new ScenarioValidationException(scenario, null,
-                                    "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                                    "the contents of " + captured.planId() + " name " + content.path()
-                                            + " twice");
-                        }
-                    }
-                }
-            } catch (IOException | IllegalArgumentException e) {
-                throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
-                        "a file's hunks do not decode with the pm-api codec: " + e.getMessage());
-            }
-            requireContentsForEveryFile(captured, contents, scenario);
-        }
+        var contents = answer instanceof PlanChangesCaptured captured
+                ? readContents(entry, captured, scenario)
+                : new LinkedHashMap<String, PlanChangeFile>();
         return new DecodedCapture(answer, contents);
+    }
+
+    /**
+     * Reads the contents of a captured answer and holds them, and the list, to the contract.
+     *
+     * @param entry    the capture entry
+     * @param captured the captured answer
+     * @param scenario the scenario identifier for error reporting
+     * @return the file answers by path
+     */
+    private static Map<String, PlanChangeFile> readContents(Map<String, Object> entry,
+            PlanChangesCaptured captured, String scenario) {
+        requireWithinTheBound(captured, scenario);
+        requirePathOrder(captured, scenario);
+        var contents = new LinkedHashMap<String, PlanChangeFile>();
+        if (entry.containsKey(FIXTURE_CONTENTS)) {
+            addContents(entry.get(FIXTURE_CONTENTS), captured, contents, scenario);
+        }
+        requireContentsForEveryFile(captured, contents, scenario);
+        return contents;
+    }
+
+    /**
+     * @param captured the captured answer
+     * @param scenario the scenario identifier for error reporting
+     */
+    private static void requireWithinTheBound(PlanChangesCaptured captured, String scenario) {
+        if (captured.truncated() && captured.files().size() > PLAN_CHANGES_FILES_BOUND) {
+            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                    "the cut changes of " + captured.planId() + " list " + captured.files().size()
+                            + " files, more than the runtime's bound of " + PLAN_CHANGES_FILES_BOUND);
+        }
+    }
+
+    /**
+     * @param declared the {@code contents} member
+     * @param captured the captured answer
+     * @param contents the file answers being collected
+     * @param scenario the scenario identifier for error reporting
+     */
+    private static void addContents(Object declared, PlanChangesCaptured captured,
+            Map<String, PlanChangeFile> contents, String scenario) {
+        try {
+            for (var contentEntry : fixtureEntries(declared, scenario)) {
+                var content = PlanChangeFile.fromMap(contentEntry);
+                if (contents.put(content.path(), content) != null) {
+                    throw new ScenarioValidationException(scenario, null,
+                            "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                            "the contents of " + captured.planId() + " name " + content.path()
+                                    + " twice");
+                }
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            throw new ScenarioValidationException(scenario, null, "facts.runtime." + FIXTURE_PLAN_CHANGES,
+                    "a file's hunks do not decode with the pm-api codec: " + e.getMessage());
+        }
     }
 
     private static void validateOnePlansChanges(Map<String, Object> entry,
