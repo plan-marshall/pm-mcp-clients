@@ -616,13 +616,18 @@
 
   async function submitIssue(): Promise<void> {
     if (issueSubmitting) return;
+    // The reference and the entry belong to the moment the operator submitted: a read that
+    // answers later must neither take an edited reference nor post to an entry the view left.
+    const target = entry?.entry_id ?? null;
+    const reference = issueReference;
     issueSubmitting = true;
     issueError = '';
     try {
       // The comparison needs the project's own repository, so a read still in flight is awaited
       // rather than guessed from the project id.
       await (projectRemoteRead ?? Promise.resolve());
-      const parsed = referenceOf(issueReference, projectRemote);
+      if (target === null || entry?.entry_id !== target) return;
+      const parsed = referenceOf(reference, projectRemote);
       if (!parsed) {
         issueError = $t('start.cause.unknown_forge');
         return;
