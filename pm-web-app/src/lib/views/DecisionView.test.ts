@@ -116,6 +116,73 @@ describe('DecisionView component', () => {
     ],
   };
 
+  const splitDecision: DecisionEnvelope = {
+    id: 'dec-split',
+    revision: 1,
+    title: 'Where should the relay keep its cursor?',
+    subject: 'plan storage-v2',
+    project: 'pm-mcp-clients',
+    plan: 'storage-v2',
+    scope: 'plan',
+    asking_phase: 'outline',
+    asking_role: 'outline',
+    blocks: 'plan',
+    reversibility: 'reversible',
+    parts: [
+      {
+        part_id: '1',
+        question: 'Which cursor store?',
+        answer_type: 'one_option',
+        recommendation: 'file',
+        recommending_role: 'outline',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          {
+            key: 'file',
+            label: 'A file per plan',
+            quorum_support: {
+              votes_count: 1,
+              total_votes: 3,
+              models_count: 1,
+              band: 'split',
+            },
+          },
+          { key: 'db', label: 'One database for the machine' },
+        ],
+      },
+    ],
+  };
+
+  const noQuorumDecision: DecisionEnvelope = {
+    id: 'dec-no-quorum',
+    revision: 1,
+    title: 'Which lint profile should the plan use?',
+    subject: 'plan lint-profile',
+    project: 'pm-mcp-clients',
+    plan: 'lint-profile',
+    scope: 'plan',
+    asking_phase: 'outline',
+    asking_role: 'outline',
+    blocks: 'plan',
+    reversibility: 'reversible',
+    parts: [
+      {
+        part_id: '1',
+        question: 'Which profile?',
+        answer_type: 'one_option',
+        recommendation: 'strict',
+        recommending_role: 'outline',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          { key: 'strict', label: 'The strict profile' },
+          { key: 'lenient', label: 'The lenient profile' },
+        ],
+      },
+    ],
+  };
+
   const multipartDecision: DecisionEnvelope = {
     id: 'dec-multipart',
     revision: 1,
@@ -686,9 +753,12 @@ describe('DecisionView component', () => {
     });
 
     it('answers nothing on Enter while no option is chosen', async () => {
-      const detail = await renderOpen();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([multipartDecision]);
+      const detail = await renderOpen('dec-multipart');
 
-      await fireEvent.keyDown(within(detail).getByText('Select merge strategy'), { key: 'Enter' });
+      await fireEvent.keyDown(within(detail).getByText('How should the new store be introduced?'), {
+        key: 'Enter',
+      });
 
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
     });
@@ -997,6 +1067,66 @@ describe('DecisionView component', () => {
         'dec-multipart',
         answerPayload({ part_answers: { '1': '1', '2': '2' }, note: 'Keep the store local' }),
       );
+    });
+  });
+
+  describe('the preselection of a reversible recommendation', () => {
+    it('opens a reversible clear-majority recommendation checked and takes it on Decide', async () => {
+      const detail = await renderOpen();
+
+      expect(within(detail).getByRole('radio', { name: /Rebase onto main/ })).toBeChecked();
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-101',
+        answerPayload({ option: 'rebase', note: undefined }),
+      );
+    });
+
+    it('opens a recommendation without a quorum checked', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([noQuorumDecision]);
+      const detail = await renderOpen('dec-no-quorum');
+
+      expect(within(detail).getByRole('radio', { name: /The strict profile/ })).toBeChecked();
+    });
+
+    it('leaves a split recommendation unchecked', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([splitDecision]);
+      const detail = await renderOpen('dec-split');
+
+      expect(within(detail).getByRole('radio', { name: /A file per plan/ })).not.toBeChecked();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+    });
+
+    it('leaves an irreversible recommendation unchecked', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([costlyDecision]);
+      const detail = await renderOpen('dec-costly');
+
+      expect(within(detail).getByRole('radio', { name: /Deprecate them/ })).not.toBeChecked();
+      await fireEvent.keyDown(
+        within(detail).getByText('Delete published v1 endpoints?'),
+        { key: 'Enter' },
+      );
+      expect(apiClient.answerDecision).not.toHaveBeenCalled();
+    });
+
+    it('keeps the operator’s own choice over the preselection across a list reload', async () => {
+      const emit = captureEvents();
+      const detail = await renderOpen();
+      expect(within(detail).getByRole('radio', { name: /Rebase onto main/ })).toBeChecked();
+
+      await fireEvent.click(
+        within(detail).getByRole('radio', { name: /Merge main into branch/ }),
+      );
+      expect(within(detail).getByRole('radio', { name: /Merge main into branch/ })).toBeChecked();
+
+      // A decision arrives without a payload, so the view reads the list again.
+      await emit('decision.opened', {});
+
+      const reloaded = await switchTo('dec-101');
+      expect(within(reloaded).getByRole('radio', { name: /Merge main into branch/ })).toBeChecked();
+      expect(within(reloaded).getByRole('radio', { name: /Rebase onto main/ })).not.toBeChecked();
     });
   });
 
