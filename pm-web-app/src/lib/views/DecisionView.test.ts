@@ -1858,6 +1858,32 @@ describe('DecisionView component', () => {
     });
   });
 
+  describe('the decision in place beside its plan', () => {
+    it('stays open when its envelope names no plan', async () => {
+      const onClose = vi.fn();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, plan: undefined },
+      ]);
+
+      render(DecisionView, { props: { inPlace: { id: 'dec-101', planId: 'fix-relay', onClose } } });
+
+      const detail = await screen.findByTestId('decision-detail');
+      expect(detail).toHaveAttribute('data-decision-id', 'dec-101');
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes when its envelope names another plan', async () => {
+      const onClose = vi.fn();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, plan: 'another-plan' },
+      ]);
+
+      render(DecisionView, { props: { inPlace: { id: 'dec-101', planId: 'fix-relay', onClose } } });
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+    });
+  });
+
   describe('the notification permission of the browser', () => {
     /** The notifications the page fired, by title. */
     let fired: string[];
