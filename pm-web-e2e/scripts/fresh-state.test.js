@@ -164,6 +164,62 @@ test('mockBuildNeeded: a class newer than the stamp asks for a rebuild', (t) => 
   assert.equal(reason, 'class newer than the last build');
 });
 
+test('mockBuildNeeded: a source file with the same mtime as the stamp asks for no rebuild', (t) => {
+  const root = mockFixture(t);
+  const stampSeconds = STAMP_SECONDS + 10;
+  fs.utimesSync(
+    path.join(root, 'pm-mock-runtime/src/main/resources/scenarios/web-pairing.json'),
+    stampSeconds,
+    stampSeconds,
+  );
+
+  const reason = mockBuildNeeded(root);
+
+  assert.equal(reason, null);
+});
+
+test('mockBuildNeeded: a class with the same mtime as the stamp asks for no rebuild', (t) => {
+  const root = mockFixture(t);
+  const stampSeconds = STAMP_SECONDS + 10;
+  fs.utimesSync(
+    path.join(root, 'pm-api/target/classes/de/planmarshall/api/MockRuntime.class'),
+    stampSeconds,
+    stampSeconds,
+  );
+
+  const reason = mockBuildNeeded(root);
+
+  assert.equal(reason, null);
+});
+
+test('mockBuildNeeded: a source file older than the stamp asks for no rebuild', (t) => {
+  const root = mockFixture(t);
+  const olderSeconds = STAMP_SECONDS - 1_000;
+  fs.utimesSync(
+    path.join(root, 'pm-mock-runtime/src/main/resources/scenarios/web-pairing.json'),
+    olderSeconds,
+    olderSeconds,
+  );
+
+  const reason = mockBuildNeeded(root);
+
+  assert.equal(reason, null);
+});
+
+test('mockBuildNeeded: a class older than the stamp asks for no rebuild', (t) => {
+  const root = mockFixture(t);
+  const olderSeconds = STAMP_SECONDS - 1_000;
+  fs.utimesSync(
+    path.join(root, 'pm-api/target/classes/de/planmarshall/api/MockRuntime.class'),
+    olderSeconds,
+    olderSeconds,
+  );
+
+  const reason = mockBuildNeeded(root);
+
+  assert.equal(reason, null);
+});
+
 /**
  * Builds a fake app directory: a lock file and the hidden lockfile `npm ci` writes.
  *
