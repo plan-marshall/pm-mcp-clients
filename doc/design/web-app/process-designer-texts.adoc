@@ -230,6 +230,10 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |Insert
 |Füge ein
 
+|`designer.blocks.insert_named`
+|Insert {block}
+|Füge ein: {block}
+
 |`designer.blocks.not_here`
 |Not usable in this unit: {reason}
 |In dieser Einheit nicht verwendbar: {reason}
@@ -245,6 +249,14 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |`designer.validate.not_run`
 |not run
 |nicht ausgeführt
+
+|`designer.validate.result.passed`
+|passed
+|bestanden
+
+|`designer.validate.result.failed`
+|failed
+|fehlgeschlagen
 
 |`designer.validate.valid`
 |Valid: the runtime would load it.
@@ -389,6 +401,10 @@ Keys of the area `designer`, which only the web app loads (link:../shared/texts-
 |`designer.remove.action`
 |Remove…
 |Entferne…
+
+|`designer.remove.named`
+|Remove {unit}…
+|Entferne {unit}…
 
 |`designer.remove.title`
 |Remove {level} of {unit}?

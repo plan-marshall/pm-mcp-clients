@@ -78,7 +78,7 @@ The designer is a route of its own, `/designer`, with the project it checks agai
 └──────────────────────────────────────────────────────────────────────────────────┘
 ----
 
-The head names the unit and where it came from, the project it is checked against, and the two acts. Below: the building blocks, the text, and the structure side by side; the validation as a band at the bottom, which opens to the findings or to the composed process (<<validate>>).
+The head names the unit and where it came from, the project it is checked against, and the two acts. Below: the building blocks, the text, and the structure side by side; the validation as a band at the bottom, which opens to the findings or to the composed process (<<validate>>). The three panes stand side by side only while the workspace is wide enough for the building blocks, the structure and a text pane of at least 20 rem; narrower, the structure goes below the text, and narrower still the panes stand in one column — measured on the workspace itself (`@container`), never on the viewport.
 
 [#input]
 == Choosing the Input (`designer.open`, `designer.input`)

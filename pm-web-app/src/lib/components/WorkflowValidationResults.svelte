@@ -16,7 +16,19 @@
     return 'state.dot';
   }
 
-  function statusLabel(status: string): string {
+  /**
+   * @param status a stage's status
+   * @returns the result the glyph carries as its accessible name, empty where the visible word
+   *   already states it
+   */
+  function statusResultLabel(status: string): string {
+    if (status === 'passed') return $t('designer.validate.result.passed');
+    if (status === 'failed') return $t('designer.validate.result.failed');
+    return '';
+  }
+
+  /** @param status a stage's status @returns the visible word of a stage that did not run */
+  function statusNote(status: string): string {
     return status === 'not_run' ? $t('designer.validate.not_run') : '';
   }
 </script>
@@ -25,18 +37,19 @@
   {#if result}
     <ul class="validation__stages" data-testid="validation-stages">
       {#each result.stages as stage (stage.name)}
+        {@const resultLabel = statusResultLabel(stage.status)}
         <li
           class="validation__stage validation__stage--{stage.status}"
           data-testid={`validation-stage-${stage.name}`}
         >
-          <span class="validation__glyph" aria-hidden="true"
-            ><Icon name={statusIcon(stage.status)} size={16} /></span
+          <span class="validation__glyph" aria-hidden={resultLabel ? undefined : 'true'}
+            ><Icon name={statusIcon(stage.status)} size={16} label={resultLabel || undefined} /></span
           >
           <span class="validation__stage-name">
             {$t('designer.validate.stage', { stage: stage.name, project: projectLabel })}
           </span>
-          {#if statusLabel(stage.status)}
-            <span class="validation__stage-note">{statusLabel(stage.status)}</span>
+          {#if statusNote(stage.status)}
+            <span class="validation__stage-note">{statusNote(stage.status)}</span>
           {/if}
         </li>
       {/each}
