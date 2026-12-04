@@ -1284,30 +1284,35 @@ class PlanCommandTest {
         @Test
         @DisplayName("the piped hunks keep their tabs and carry one ASCII marker, so they feed patch")
         void printsPipedHunksWithTabsAndOneMarker() throws Exception {
-            var list = "{\"plan_id\":\"fix-relay\",\"state\":\"captured\",\"head\":\"9f3c2ab41d7e\","
-                                + "\"base_ref\":\"main\",\"files\":[{\"path\":\"a/B.java\",\"status\":\"modified\","
+            var planId = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+            var head = Generators.letterStrings(6, 12).next().toLowerCase(Locale.ROOT);
+            var path = Generators.letterStrings(2, 5).next() + "/" + Generators.letterStrings(2, 6).next() + ".java";
+            var removedText = Generators.letterStrings(4, 16).next();
+            var addedText = Generators.letterStrings(4, 16).next();
+            var list = "{\"plan_id\":\"" + planId + "\",\"state\":\"captured\",\"head\":\"" + head + "\","
+                                + "\"base_ref\":\"main\",\"files\":[{\"path\":\"" + path + "\",\"status\":\"modified\","
                                 + "\"added\":1,\"removed\":1,\"binary\":false,\"unplanned\":false}]}";
-            var file = "{\"path\":\"a/B.java\",\"hunks\":[{\"old_start\":1,\"old_len\":1,\"new_start\":1,"
-                                + "\"new_len\":1,\"lines\":[{\"kind\":\"removed\",\"text\":\"\\tconst x = 1;\"},"
-                                + "{\"kind\":\"added\",\"text\":\"\\tconst x = 2;\"}]}],\"binary\":false,"
+            var file = "{\"path\":\"" + path + "\",\"hunks\":[{\"old_start\":1,\"old_len\":1,\"new_start\":1,"
+                                + "\"new_len\":1,\"lines\":[{\"kind\":\"removed\",\"text\":\"\\t" + removedText + "\"},"
+                                + "{\"kind\":\"added\",\"text\":\"\\t" + addedText + "\"}]}],\"binary\":false,"
                                 + "\"truncated\":false}";
             fixture.start((request, response) -> {
-                if ("/api/v1/plans/fix-relay/changes".equals(request.target())) {
+                if (("/api/v1/plans/" + planId + "/changes").equals(request.target())) {
                     response.json(200, list);
-                } else if (request.target().startsWith("/api/v1/plans/fix-relay/changes/file?")) {
+                } else if (request.target().startsWith("/api/v1/plans/" + planId + "/changes/file?")) {
                     response.json(200, file);
                 } else {
                     response.send(404, null, "");
                 }
             });
 
-            int code = execute("plan", "fix-relay", "--changes", "--file", "a/B.java");
+            int code = execute("plan", planId, "--changes", "--file", path);
             var lines = out.toString().lines().toList();
 
             assertAll(
                                 () -> assertEquals(0, code, err.toString()),
-                                () -> assertTrue(lines.contains("-\tconst x = 1;"), out.toString()),
-                                () -> assertTrue(lines.contains("+\tconst x = 2;"), out.toString()),
+                                () -> assertTrue(lines.contains("-\t" + removedText), out.toString()),
+                                () -> assertTrue(lines.contains("+\t" + addedText), out.toString()),
                                 () -> assertFalse(lines.stream().anyMatch(line -> line.startsWith("  ")),
                                                     "no indent before a hunk line: " + out));
         }
@@ -1315,21 +1320,23 @@ class PlanCommandTest {
         @Test
         @DisplayName("a captured list with no files prints its text, in both languages")
         void printsTheEmptyList() throws Exception {
-            var list = "{\"plan_id\":\"fix-relay\",\"state\":\"captured\",\"head\":\"9f3c2ab41d7e\","
+            var planId = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+            var head = Generators.letterStrings(6, 12).next().toLowerCase(Locale.ROOT);
+            var list = "{\"plan_id\":\"" + planId + "\",\"state\":\"captured\",\"head\":\"" + head + "\","
                                 + "\"base_ref\":\"main\",\"files\":[]}";
             fixture.start((request, response) -> {
-                if ("/api/v1/plans/fix-relay/changes".equals(request.target())) {
+                if (("/api/v1/plans/" + planId + "/changes").equals(request.target())) {
                     response.json(200, list);
                 } else {
                     response.send(404, null, "");
                 }
             });
 
-            var enCode = execute("plan", "fix-relay", "--changes");
+            var enCode = execute("plan", planId, "--changes");
             var enText = out.toString();
             out.getBuffer().setLength(0);
             err.getBuffer().setLength(0);
-            var deCode = executeWithLocale("de", "plan", "fix-relay", "--changes");
+            var deCode = executeWithLocale("de", "plan", planId, "--changes");
             var deText = out.toString();
 
             assertAll(
@@ -1342,13 +1349,14 @@ class PlanCommandTest {
         @Test
         @DisplayName("a blank --file is refused on stderr, as a blank --plan is")
         void refusesABlankFile() throws Exception {
+            var planId = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
             var requests = new ArrayList<String>();
             fixture.start((request, response) -> {
                 requests.add(request.method() + " " + request.target());
                 response.send(404, null, "");
             });
 
-            int code = execute("plan", "fix-relay", "--changes", "--file", "");
+            int code = execute("plan", planId, "--changes", "--file", "");
 
             assertAll(
                                 () -> assertEquals(1, code, out.toString() + err),
@@ -1360,28 +1368,31 @@ class PlanCommandTest {
         @Test
         @DisplayName("--changes with another mode is refused on stderr, never silently won")
         void refusesConflictingModes() throws Exception {
+            var planId = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+            var taskId = "TASK-" + Generators.integers(1, 99).next();
+            var filePath = Generators.letterStrings(2, 5).next() + "/" + Generators.letterStrings(2, 6).next() + ".java";
             var requests = new ArrayList<String>();
             fixture.start((request, response) -> {
                 requests.add(request.method() + " " + request.target());
                 response.send(404, null, "");
             });
 
-            int tokens = execute("plan", "fix-relay", "--changes", "--tokens");
+            int tokens = execute("plan", planId, "--changes", "--tokens");
             var tokensErr = err.toString();
             out.getBuffer().setLength(0);
             err.getBuffer().setLength(0);
-            int activity = execute("plan", "fix-relay", "--changes", "--activity", "TASK-1");
+            int activity = execute("plan", planId, "--changes", "--activity", taskId);
             out.getBuffer().setLength(0);
             err.getBuffer().setLength(0);
-            int components = execute("plan", "fix-relay", "--changes", "--components");
+            int components = execute("plan", planId, "--changes", "--components");
             var componentsErr = err.toString();
             out.getBuffer().setLength(0);
             err.getBuffer().setLength(0);
-            int watch = execute("plan", "fix-relay", "--changes", "--watch");
+            int watch = execute("plan", planId, "--changes", "--watch");
             var watchErr = err.toString();
             out.getBuffer().setLength(0);
             err.getBuffer().setLength(0);
-            int file = execute("plan", "fix-relay", "--file", "src/A.java", "--tokens");
+            int file = execute("plan", planId, "--file", filePath, "--tokens");
             var fileErr = err.toString();
 
             assertAll(

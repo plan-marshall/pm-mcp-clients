@@ -90,7 +90,7 @@ Keys of the area `overview`, shared by both clients.
 
 |`overview.epic.state`
 |{state, select, running {running} waiting {waiting for you} held {held} landing {landing} ended {ended} other {{state}}}
-|{state, select, running {läuft} waiting {wartet auf dich} held {zurückgehalten} landing {landet} ended {beendet} other {{state}}}
+|{state, select, running {läuft} waiting {wartet auf dich} held {aufgehalten} landing {landet} ended {beendet} other {{state}}}
 
 |`overview.epic.at_once`
 |{running} of {scope} at once (where `running` is unknown: `? of {scope} at once`)
@@ -126,11 +126,11 @@ Keys of the area `overview`, shared by both clients.
 
 |`overview.epic.counts.held`
 |{count} held
-|{count} zurückgehalten
+|{count} aufgehalten
 
 |`overview.epic.status`
 |{status, select, staged {staged} running {running} pausing {pausing} paused {paused by you} waiting {waiting for you} handed_back {handed back} shipped {shipped} returned {returned} cancelled {cancelled} abandoned {abandoned} held {held} other {{status}}}
-|{status, select, staged {vorgesehen} running {läuft} pausing {hält an} paused {von dir angehalten} waiting {wartet auf dich} handed_back {übergeben} shipped {ausgeliefert} returned {zurückgegeben} cancelled {abgebrochen} abandoned {aufgegeben} held {zurückgehalten} other {{status}}}
+|{status, select, staged {vorgesehen} running {läuft} pausing {hält an} paused {von dir angehalten} waiting {wartet auf dich} handed_back {übergeben} shipped {ausgeliefert} returned {zurückgegeben} cancelled {abgebrochen} abandoned {aufgegeben} held {aufgehalten} other {{status}}}
 
 |`overview.epic.waits.dependency`
 |after {plan}
@@ -158,7 +158,7 @@ Keys of the area `overview`, shared by both clients.
 
 |`overview.epic.waits.held`
 |waits: held
-|wartet: zurückgehalten
+|wartet: aufgehalten
 
 |`overview.epic.waits.other`
 |waits: {reason}
@@ -178,7 +178,7 @@ Keys of the area `overview`, shared by both clients.
 
 |`overview.epic.event.ended_held`
 |{plan} ended ({outcome}); {plans} held
-|{plan} ist beendet ({outcome}); {plans} zurückgehalten
+|{plan} ist beendet ({outcome}); {plans} aufgehalten
 
 |`overview.epic.event.ended_restaged`
 |{plan} ended ({outcome}); staged again as {row}

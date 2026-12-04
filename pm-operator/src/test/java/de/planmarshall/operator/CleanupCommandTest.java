@@ -1810,8 +1810,12 @@ class CleanupCommandTest {
         var preview = new CleanupCommand.DeletePreview(1, 1, 1, 1, 1, Generators.longs(1L, 1_000_000L).next());
 
         var text = CleanupCommand.previewText(locale, preview, 0);
+        var freesMarker = "de".equals(locale) ? "\nDas gibt " : "\nThis frees ";
+        var question = text.substring(0, text.indexOf(freesMarker));
 
-        assertTrue(text.startsWith(expected + "\n"), text);
+        assertAll(
+                            () -> assertEquals(expected, question.replace('\n', ' '), text),
+                            () -> assertTrue(question.lines().allMatch(line -> line.length() <= 80), text));
     }
 
     @Test
@@ -1825,7 +1829,7 @@ class CleanupCommandTest {
 
         assertAll(
                             () -> assertTrue(text.startsWith(plans + " Pläne, 2 Epics, 3 Protokolle, 4 gelesene Berichte und "
-                                                + projects + " nicht mehr registrierte Projekte löschen?\n"), text),
+                                                + projects + " nicht mehr\nregistrierte Projekte löschen?\n"), text),
                             () -> assertFalse(text.contains("abgemeldete"), text)
         );
     }
@@ -2097,5 +2101,45 @@ class CleanupCommandTest {
                                 () -> assertFalse(output.contains("a-title-far-longer-than-eighteen"), output)
             );
         }
+    }
+
+    @Test
+    @DisplayName("the German cleanup job rows, summary, and delete preview never exceed 80 columns")
+    void germanCleanupRowsSummaryAndPreviewFitEightyColumns() {
+        var plans = Generators.integers(10, 99).next();
+        var epics = Generators.integers(2, 9).next();
+        var logsTotal = Generators.integers(20, 99).next();
+        var reports = Generators.integers(2, 9).next();
+        var projects = Generators.integers(1, 9).next();
+        var clientsItems = List.of(
+                            new CleanupItemEntry("fix-relay", "plan", "fix-relay", "merged (#214)", "12 Sep",
+                                                88080384L, 6, 0, null),
+                            new CleanupItemEntry("docs-typo", "plan", "docs-typo", "no change", "11 Sep",
+                                                2097152L, 1, 0, null),
+                            new CleanupItemEntry("logs-relay-docs", "logs", "logs of relay-docs", null, null,
+                                                32505856L, 14, 0, "plan kept until 24 Oct"),
+                            new CleanupItemEntry("reports-clients", "read_reports", "3 read reports", null, null,
+                                                0L, 0, 3, "read before 13 Sep"));
+        var coreItems = List.of(
+                            new CleanupItemEntry("token-usage", "plan", "token-usage", "merged (#88)", "9 Sep",
+                                                125829120L, 11, 0, null));
+        var prj1 = new CleanupProjectItem("pm-mcp-clients", 2, 0, 21, 3, 122683392L, clientsItems);
+        var prj2 = new CleanupProjectItem("pm-mcp-core", 1, 0, 11, 0, 125829120L, coreItems);
+        var summary = new CleanupSummary(plans, epics, logsTotal, reports, projects, 1997956704L, 4,
+                            "today 03:00", "tomorrow 03:00");
+        var job = new CleanupJob("cln-0012", CleanupJobState.OPEN, "2 Sep", summary, List.of(prj1, prj2), Map.of());
+        var context = new OperatorContext(fixture.environment(), tempDir, true,
+                            new ClientEnvironment("de", false, List.of(), Map.of()));
+        var writer = new StringWriter();
+
+        new CleanupCommand(context).printJob(new PrintWriter(writer), job, Set.of());
+        var preview = new CleanupCommand.DeletePreview(plans, epics, logsTotal, reports, projects, 1997956704L);
+        var previewText = CleanupCommand.previewText("de", preview, 1);
+
+        assertAll(
+                            () -> assertTrue(writer.toString().lines().allMatch(line -> line.length() <= 80),
+                                                () -> "job line exceeds 80 columns: " + writer),
+                            () -> assertTrue(previewText.lines().allMatch(line -> line.length() <= 80),
+                                                () -> "preview line exceeds 80 columns: " + previewText));
     }
 }

@@ -101,7 +101,7 @@ class EpicViewFormattingTest {
                         "en | unreadable | waits: its specification cannot be read",
                         "de | unreadable | wartet: seine Spezifikation ist nicht lesbar",
                         "en | held       | waits: it is held",
-                        "de | held       | wartet: er ist zurückgehalten"})
+                        "de | held       | wartet: er ist aufgehalten"})
     @DisplayName("waitReasonLine names UNREADABLE and HELD in English and German")
     void waitReasonLineNamesUnreadableAndHeld(String locale, String waitReason, String expectedSuffix) {
         var planId = Generators.letterStrings(5, 12).next();
