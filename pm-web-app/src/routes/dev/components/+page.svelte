@@ -292,7 +292,7 @@
       intentRecord = await apiClient.getPlanIntent(INTENT_PLAN_ID);
       builderCheck = intentRecord?.builder_check ?? null;
     } catch {
-      // An unpaired page draws the panel's own empty state; the check then stays a title alone.
+      // An unpaired page draws the panel's own empty state; the check then stays absent.
       intentRecord = null;
       builderCheck = null;
     }

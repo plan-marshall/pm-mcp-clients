@@ -11,7 +11,9 @@ import { loadMessages } from '../../test/catalogue-fixture';
  * the non-goals by their own `NG-n` ids, the choices grouped by who made them, and the open
  * questions and deferred items. Every record text is shown as text, never as HTML.
  *
- * The panel draws the record the plan view hands it; it reads nothing itself.
+ * The panel draws the record the plan view hands it; it reads nothing itself. No case asserts vote
+ * support: `readPlanIntent` builds the record from named members, so a vote member cannot reach the
+ * panel, and the design states the contract carries none (`intent-and-outline.adoc:252`).
  */
 
 /** @param locale the language the catalogue is loaded in */
@@ -377,7 +379,13 @@ describe('PlanIntentPanel', () => {
     const toggle = screen.getByRole('button', { name: 'not met: the reason for AC-002' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await fireEvent.click(toggle);
+
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // With no prefix the ids are the plan view's own.
+    expect(toggle).toHaveAttribute('aria-controls', 'criterion-reason-AC-002');
+    expect(document.getElementById('criterion-reason-AC-002')).toHaveTextContent(
+      'The compatibility test still fails',
+    );
   });
 
   it('prefixes the ids it names when a page draws it more than once', async () => {

@@ -36,7 +36,9 @@
    */
   function questionsOf(sort: string): BuilderQuestionRecord[] {
     return check.questions.filter((question) => question.sort === sort);
-  }  /**
+  }
+
+  /**
    * @returns the sorts that carry at least one question: the design's order first, then any sort of
    *   the contract the design does not name, so an added sort is shown rather than dropped
    */

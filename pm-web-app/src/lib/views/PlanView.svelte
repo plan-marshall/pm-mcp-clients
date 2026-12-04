@@ -1083,7 +1083,11 @@
         fallbackNodeId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
         selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
-      } else if (taskLevelTaskId === null && res.nodes && !isNodeShown(res.nodes, namedNodeIn(res.nodes))) {
+      } else if (
+        taskLevelTaskId === null &&
+        res.nodes &&
+        !isNodeShown(res.nodes, namedNodeIn(res.nodes))
+      ) {
         // Keep the inspected part while it still exists; otherwise fall back deliberately, so a
         // refresh never leaves the narrative on an item the tree no longer shows. At the task level
         // nothing falls back: the return to the plan picks the part the process is at then, never a

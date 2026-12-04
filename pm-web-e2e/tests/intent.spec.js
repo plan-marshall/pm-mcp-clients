@@ -95,14 +95,14 @@ test.describe('The plan intent and outline panels', () => {
     });
     // The foreign event's own process read has been delivered: no intent read belongs to it.
     await expect.poll(() => processReads).toBe(1);
-    const ownProcessRead = page.waitForRequest((request) =>
-      request.url().includes('/api/v1/plans/fix-relay/process'),
+    const ownIntentRead = page.waitForRequest((request) =>
+      request.url().includes('/api/v1/plans/fix-relay/intent'),
     );
     await page.request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
       data: { event: 'phase.changed', data: { plan_id: 'fix-relay' } },
     });
-    // The own event's process read is the barrier; its intent read is recorded before it.
-    await ownProcessRead;
+    // The own event's intent read is the barrier: its request is recorded before the count is read.
+    await ownIntentRead;
     expect(reads).toHaveLength(1);
   });
 

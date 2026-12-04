@@ -4157,7 +4157,8 @@ describe('PlanView on a task’s level', () => {
     expect(await screen.findByTestId('activity-feed')).toHaveTextContent('Reading the relay');
   });
 
-  it('keeps the task’s feed across a refresh of any plan', async () => {    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+  it('keeps the task’s feed across a refresh of any plan', async () => {
+    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
       onRuntimeEvent = handler;
       return () => {};
