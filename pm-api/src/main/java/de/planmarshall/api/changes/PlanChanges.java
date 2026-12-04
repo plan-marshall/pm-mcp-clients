@@ -86,8 +86,8 @@ public record PlanChanges(
      * @return the size, with the files beyond the declared footprint counted as unplanned
      */
     public static ChangeSize totalsOf(List<PlanChangedFile> files) {
-        var added = 0;
-        var removed = 0;
+        long added = 0;
+        long removed = 0;
         var unplanned = 0;
         for (var file : files) {
             added += file.added();
@@ -96,7 +96,10 @@ public record PlanChanges(
                 unplanned++;
             }
         }
-        return new ChangeSize(files.size(), added, removed, unplanned);
+        if (added > Integer.MAX_VALUE || removed > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("A size of change overflows");
+        }
+        return new ChangeSize(files.size(), (int) added, (int) removed, unplanned);
     }
 
     /**

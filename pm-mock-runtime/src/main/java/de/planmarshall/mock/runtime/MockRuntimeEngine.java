@@ -9033,14 +9033,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 return "the plan " + announced.planId()
                         + " has no capture in the fixture for the announcement to move";
             }
-            if (!agreesWith(captured, announced.size())) {
+            var kept = planChangeSizes.get(announced.planId());
+            if (kept == null || !kept.equals(announced.size())) {
                 return "the announced size of " + announced.planId()
-                        + " contradicts the files the mock serves";
+                        + " contradicts the size the mock serves";
             }
             planChanges.put(announced.planId(), new PlanChangesCaptured(captured.planId(),
                     announced.head(), captured.baseRef(), captured.files(),
                     captured.truncated(), captured.filesOmitted()));
-            planChangeSizes.put(announced.planId(), announced.size());
         }
         return null;
     }
@@ -9153,15 +9153,33 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @return the size the plan's process route declares, or {@code null} when it declares none
      */
     private @Nullable ChangeSize declaredChangeOf(String planId) {
+        var runtime = currentRuntimeFixture();
+        if (runtime != null && runtime.get(FIXTURE_ROUTES) instanceof Map<?, ?> overrides) {
+            var declared = sizeDeclaredIn(planId, overrides.values());
+            if (declared != null) {
+                return declared;
+            }
+        }
         for (var route : currentScenario.get().routes().values()) {
             var declared = sizeDeclaredIn(planId, route.representation());
             if (declared != null) {
                 return declared;
             }
         }
-        var runtime = currentRuntimeFixture();
-        if (runtime != null && runtime.get(FIXTURE_ROUTES) instanceof Map<?, ?> overrides) {
-            for (var member : overrides.values()) {
+        return null;
+    }
+
+    /**
+     * @param planId the plan's id
+     * @param value  a route representation, or a collection, list or map of them
+     * @return the size the tree declares for the plan, or {@code null} when it declares none
+     */
+    private static @Nullable ChangeSize sizeDeclaredIn(String planId, @Nullable Object value) {
+        if (value instanceof Map<?, ?> raw) {
+            return sizeDeclaredInMap(planId, JsonTree.asObject(raw));
+        }
+        if (value instanceof Iterable<?> members) {
+            for (var member : members) {
                 var declared = sizeDeclaredIn(planId, member);
                 if (declared != null) {
                     return declared;
@@ -9173,37 +9191,36 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @param planId the plan's id
-     * @param value  a route representation, or a list or map of them
-     * @return the size the tree declares for the plan, or {@code null} when it declares none
+     * @param map    one route representation
+     * @return the size the map, or a tree below it, declares for the plan, or {@code null}
      */
-    private static @Nullable ChangeSize sizeDeclaredIn(String planId, @Nullable Object value) {
-        if (value instanceof Map<?, ?> raw) {
-            var map = JsonTree.asObject(raw);
-            if (planId.equals(JsonTree.string(map, KEY_PLAN_ID))) {
-                try {
-                    var declared = ChangeSize.fromMap(JsonTree.asObject(map.get(FIELD_CHANGE)));
-                    if (declared != null) {
-                        return declared;
-                    }
-                } catch (IllegalArgumentException _) {
-                    // A size the codec refuses is no measurement; a deeper declaration may stand.
-                }
+    private static @Nullable ChangeSize sizeDeclaredInMap(String planId, Map<String, Object> map) {
+        if (planId.equals(JsonTree.string(map, KEY_PLAN_ID))) {
+            var own = sizeOfChangeMember(map);
+            if (own != null) {
+                return own;
             }
-            for (var member : map.values()) {
-                var declared = sizeDeclaredIn(planId, member);
-                if (declared != null) {
-                    return declared;
-                }
-            }
-        } else if (value instanceof List<?> list) {
-            for (var member : list) {
-                var declared = sizeDeclaredIn(planId, member);
-                if (declared != null) {
-                    return declared;
-                }
+        }
+        for (var member : map.values()) {
+            var declared = sizeDeclaredIn(planId, member);
+            if (declared != null) {
+                return declared;
             }
         }
         return null;
+    }
+
+    /**
+     * @param map an object that may carry a {@code change}
+     * @return the size the member names, or {@code null}
+     */
+    private static @Nullable ChangeSize sizeOfChangeMember(Map<String, Object> map) {
+        try {
+            return ChangeSize.fromMap(JsonTree.asObject(map.get(FIELD_CHANGE)));
+        } catch (IllegalArgumentException _) {
+            // A size the codec refuses is no measurement; a deeper declaration may stand.
+            return null;
+        }
     }
 
     /**
@@ -9232,10 +9249,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return captured.totals().equals(declared);
         }
         var listed = captured.totals();
-        return listed.files() + captured.filesOmitted() == declared.files()
+        return (long) listed.files() + captured.filesOmitted() == declared.files()
                 && listed.insertions() <= declared.insertions()
                 && listed.deletions() <= declared.deletions()
-                && listed.unplanned() <= declared.unplanned();
+                && listed.unplanned() <= declared.unplanned()
+                && (long) listed.unplanned() + captured.filesOmitted() >= declared.unplanned();
     }
 
     /**

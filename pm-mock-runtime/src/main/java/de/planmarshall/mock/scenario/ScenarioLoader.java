@@ -431,10 +431,11 @@ public class ScenarioLoader {
             return captured.totals().equals(declared);
         }
         var listed = captured.totals();
-        return listed.files() + captured.filesOmitted() == declared.files()
+        return (long) listed.files() + captured.filesOmitted() == declared.files()
                 && listed.insertions() <= declared.insertions()
                 && listed.deletions() <= declared.deletions()
-                && listed.unplanned() <= declared.unplanned();
+                && listed.unplanned() <= declared.unplanned()
+                && (long) listed.unplanned() + captured.filesOmitted() >= declared.unplanned();
     }
 
     /**
@@ -467,13 +468,13 @@ public class ScenarioLoader {
                     "the plan " + announced.planId()
                             + " has no capture in the state for the announcement to move");
         }
-        if (!agreesWith(current, announced.size())) {
+        var kept = retained.get(announced.planId());
+        if (kept == null || !kept.equals(announced.size())) {
             throw new ScenarioValidationException(scenario, stateId, eventField(index),
                     "the announced size of " + announced.planId() + " ("
-                            + sizeText(announced.size()) + ") contradicts the files the state serves ("
-                            + sizeText(current.totals()) + ")");
+                            + sizeText(announced.size()) + ") contradicts the size the state serves ("
+                            + sizeText(kept) + ")");
         }
-        retained.put(announced.planId(), announced.size());
     }
 
     /**
