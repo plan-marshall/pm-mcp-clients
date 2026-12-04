@@ -610,6 +610,8 @@
    * @param dec the decision this client just answered
    */
   function rememberOwnAnswer(dec: DecisionEnvelope): void {
+    // An event that already dropped the decision owns the answer: no marker to keep for it.
+    if (!seenIds.has(dec.id)) return;
     pendingOwnAnswers.set(dec.id, ownAnswerText(dec));
   }
 
@@ -621,6 +623,7 @@
       // A decision still listed, or one that never arrived, has nothing to announce here.
       if (decisions.some((dec) => dec.id === id) || !seenIds.has(id)) continue;
       pendingOwnAnswers.delete(id);
+      ownRequests.delete(id);
       announcedOwnAnswers.add(id);
       outcome = { tone: 'success', text: $t('decision.outcome.answered', { answer }) };
       removeDecision(id);
@@ -901,13 +904,13 @@
   function reopenDependants(dec: DecisionEnvelope, changedPart: number): void {
     dec.parts.forEach((entry, index) => {
       if (dependencyIndex(dec, entry) !== changedPart) return;
+      // A part the operator answered, or one the recommendation answered for them, is reopened.
+      if (!answerOf(dec, entry, index)) return;
       const partId = entry.part_id || String(index);
-      if (partAnswers[dec.id]?.[partId]) {
-        const next = { ...(partAnswers[dec.id] ?? {}) };
-        delete next[partId];
-        partAnswers[dec.id] = next;
-        reopened[dec.id] = { n: index + 1, m: changedPart };
-      }
+      const next = { ...(partAnswers[dec.id] ?? {}) };
+      delete next[partId];
+      partAnswers[dec.id] = next;
+      reopened[dec.id] = { n: index + 1, m: changedPart };
     });
   }
 
@@ -1068,12 +1071,13 @@
   }
 
   /**
-   * Drops a decision that the runtime reports as answered or closed, and moves on.
+   * Drops a decision that was answered or closed, and moves on.
    *
    * The next decision stands in the object column by a `replaceState`, so the history does not fill
    * with decisions the operator has answered (`#order`); where none is left, the list stands alone.
-   * The removal follows the runtime's event, never the answer's response: the event carries the
-   * option's label and whether the answer was this client's own (`#outcomes`).
+   * The runtime's event carries the option's label and whether the answer was this client's own
+   * (`#outcomes`). A reload that drops the decision before its event is handled first, by
+   * `announceDroppedOwnAnswers`, which names the answer from the words kept at the answer.
    *
    * @param id the decision that left
    */
@@ -1420,7 +1424,9 @@
    * `Enter` decides a decision with a chosen option (`navigation.adoc#keys`).
    *
    * The key keeps every meaning a control of its own gives it: a field, a button or a link under the
-   * focus handles its own `Enter`, and only the decision's own surface decides.
+   * focus handles its own `Enter`, and only the decision's own surface decides. An option radio is
+   * the exception: it is a control, but it stands for the decision's own choice, so `Enter` there
+   * decides once every part is answered.
    *
    * @param event the key press in the object column
    */
