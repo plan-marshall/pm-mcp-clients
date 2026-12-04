@@ -990,6 +990,36 @@ describe('tokens.css: static scans over the source tree', () => {
     }
   });
 
+  it('forbids outline: none/0 and !important declarations in components/ rules', () => {
+    expect(REMOVED_OUTLINE.test('outline: none !important;')).toBe(true);
+    expect(REMOVED_OUTLINE.test('outline: 0 !important;')).toBe(true);
+    expect(
+      collectStyleRules('@container (max-width: 30rem) { .foo:focus-visible { outline: none !important; } }'),
+    ).toHaveLength(1);
+
+    const componentEntries = styleBlocksUnderSrc().filter((entry) =>
+      entry.file.startsWith('lib/components/'),
+    );
+    expect(componentEntries.length).toBeGreaterThanOrEqual(40);
+
+    const offendingOutlines: { file: string; selector: string; body: string }[] = [];
+    const offendingImportant: { file: string; selector: string; body: string }[] = [];
+
+    for (const { file, css } of componentEntries) {
+      for (const rule of collectStyleRules(css)) {
+        if (REMOVED_OUTLINE.test(rule.body)) {
+          offendingOutlines.push({ file, selector: rule.selector, body: rule.body });
+        }
+        if (/!\s*important\b/i.test(rule.body)) {
+          offendingImportant.push({ file, selector: rule.selector, body: rule.body });
+        }
+      }
+    }
+
+    expect(offendingOutlines).toEqual([]);
+    expect(offendingImportant).toEqual([]);
+  });
+
   it('rings the button-like controls on keyboard focus only', () => {
     const rules = focusRingRules();
     for (const file of [
@@ -1109,7 +1139,11 @@ describe('tokens.css: static scans over the source tree', () => {
         i++;
       }
       const body = cleaned.slice(open + 1, i - 1);
-      if (selector.startsWith('@media') || selector.startsWith('@supports')) {
+      if (
+        selector.startsWith('@media') ||
+        selector.startsWith('@supports') ||
+        selector.startsWith('@container')
+      ) {
         rules.push(...collectStyleRules(body));
       } else if (!selector.startsWith('@')) {
         rules.push({ selector, body });
@@ -1277,5 +1311,11 @@ describe('forced colours: the focus mark survives', () => {
     // The mask paints `currentColor`, which forced colours replace on the background; the opt-out
     // keeps that colour, so an icon-only control draws its glyph.
     expect(ruleOf(forced, '.ui-icon')).toMatch(/forced-color-adjust:\s*none\s*;/);
+
+    const workflowForced = blockOf(
+      component('lib/components/WorkflowIcon.svelte'),
+      '@media (forced-colors: active)',
+    );
+    expect(ruleOf(workflowForced, '.workflow-icon')).toMatch(/forced-color-adjust:\s*none\s*;/);
   });
 });

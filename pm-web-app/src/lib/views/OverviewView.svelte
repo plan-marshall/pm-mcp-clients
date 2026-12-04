@@ -1649,6 +1649,7 @@
 
   .project-header__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
   }
@@ -1845,7 +1846,7 @@
   }
 
   /* Responsive Design down to 320px */
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .overview-container {
       flex-direction: column;
     }
