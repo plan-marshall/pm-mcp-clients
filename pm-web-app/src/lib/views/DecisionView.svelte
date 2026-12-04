@@ -1334,15 +1334,18 @@
    * @param event the key press in the object column
    */
   function onDetailKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.key !== 'Enter') return;
+    if (event.defaultPrevented || event.isComposing || event.key !== 'Enter') return;
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const target = event.target as HTMLElement | null;
-    if (
-      target !== null &&
-      (target.closest('button, a, input, textarea, select, summary') !== null ||
-        target.isContentEditable)
-    ) {
-      return;
+    if (target !== null) {
+      const control = target.closest('button, a, input, textarea, select, summary');
+      const isOptionRadio =
+        control instanceof HTMLInputElement &&
+        control.type === 'radio' &&
+        control.closest('[data-testid^="options-"]') !== null;
+      if ((control !== null && !isOptionRadio) || target.isContentEditable) {
+        return;
+      }
     }
     const dec = activeDecision;
     if (dec === null || dec.is_waiver || isChatting(dec) || isSubmittingDecision(dec)) return;
