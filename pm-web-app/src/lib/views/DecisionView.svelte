@@ -598,7 +598,17 @@
     return dec.parts
       .map((part, index) => {
         const key = answerOf(dec, part, index);
-        return key ? optionLabelOf(dec, key, part) : '';
+        if (!key) return '';
+        // Own words map to an option where the read-back named one; otherwise the words are the answer.
+        if (key === 'own_words') {
+          return ownWordsTexts[keyOf(dec, part, index)]?.trim() || optionLabelOf(dec, key, part);
+        }
+        // A several-options answer carries its keys comma-joined; each one names its own label.
+        return key
+          .split(',')
+          .map((entry) => (entry ? optionLabelOf(dec, entry, part) : ''))
+          .filter((label) => label !== '')
+          .join(', ');
       })
       .filter((label) => label !== '')
       .join(', ');
@@ -607,18 +617,21 @@
   /**
    * Keeps the answer's words until its event, its close, or a reload that drops it is handled.
    *
-   * @param dec the decision this client just answered
+   * @param id the decision this client just answered
+   * @param answer the words that name the answer that was sent
    */
-  function rememberOwnAnswer(dec: DecisionEnvelope): void {
+  function rememberOwnAnswer(id: string, answer: string): void {
     // An event that already dropped the decision owns the answer: no marker to keep for it.
-    if (!seenIds.has(dec.id)) return;
-    pendingOwnAnswers.set(dec.id, ownAnswerText(dec));
+    if (!seenIds.has(id)) return;
+    pendingOwnAnswers.set(id, answer);
   }
 
   /**
    * Names an own answer a reload dropped before its event, and moves on, as the event does.
+   *
+   * @param order the list as it stood before the reload, so the successor is the one after it
    */
-  function announceDroppedOwnAnswers(): void {
+  function announceDroppedOwnAnswers(order: DecisionEnvelope[] = decisions): void {
     for (const [id, answer] of pendingOwnAnswers) {
       // A decision still listed, or one that never arrived, has nothing to announce here.
       if (decisions.some((dec) => dec.id === id) || !seenIds.has(id)) continue;
@@ -626,7 +639,7 @@
       ownRequests.delete(id);
       announcedOwnAnswers.add(id);
       outcome = { tone: 'success', text: $t('decision.outcome.answered', { answer }) };
-      removeDecision(id);
+      removeDecision(id, order);
     }
   }
 
@@ -799,10 +812,11 @@
       const loaded = await apiClient.getDecisions();
       // A response an older read started is dropped: a newer list already answers this view.
       if (request !== decisionsRequest) return;
+      // A reload can answer for an own answer before its event arrives: keep the order to move on.
+      const previous = decisions;
       decisions = loaded;
       for (const dec of decisions) seenIds.add(dec.id);
-      // A reload can answer for an own answer before its event arrives: name it here then.
-      announceDroppedOwnAnswers();
+      announceDroppedOwnAnswers(previous);
       hasShownDecisions = true;
       void refreshDecisionsCount();
     } catch (err: unknown) {
@@ -904,15 +918,38 @@
 
   /** Opens the parts that depend on the one just changed, and drops their answers. */
   function reopenDependants(dec: DecisionEnvelope, changedPart: number): void {
+    // Only a part that was answered (by the operator or the recommendation) was open to reopen.
+    const opened = dec.parts
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry, index }) => dependencyIndex(dec, entry) === changedPart)
+      .filter(({ entry, index }) => Boolean(answerOf(dec, entry, index)))
+      .map(({ index }) => index + 1);
+    clearDependants(dec, changedPart);
+    const last = opened.at(-1);
+    if (last !== undefined) reopened[dec.id] = { n: last, m: changedPart };
+  }
+
+  /**
+   * Drops the answers of every part that depends on the given part, transitively.
+   *
+   * An explicit empty answer keeps the recommendation from answering for the operator: a reopened
+   * part is unanswered until the operator picks again.
+   *
+   * @param dec a decision
+   * @param changedPart the 1-based part whose answer changed
+   * @param seen the parts already cleared, so a malformed cycle terminates
+   */
+  function clearDependants(
+    dec: DecisionEnvelope,
+    changedPart: number,
+    seen = new Set<number>(),
+  ): void {
     dec.parts.forEach((entry, index) => {
-      if (dependencyIndex(dec, entry) !== changedPart) return;
-      // A part the operator answered, or one the recommendation answered for them, is reopened.
-      if (!answerOf(dec, entry, index)) return;
+      if (dependencyIndex(dec, entry) !== changedPart || seen.has(index)) return;
+      seen.add(index);
       const partId = entry.part_id || String(index);
-      const next = { ...(partAnswers[dec.id] ?? {}) };
-      delete next[partId];
-      partAnswers[dec.id] = next;
-      reopened[dec.id] = { n: index + 1, m: changedPart };
+      partAnswers[dec.id] = { ...(partAnswers[dec.id] ?? {}), [partId]: '' };
+      clearDependants(dec, index + 1, seen);
     });
   }
 
@@ -1001,6 +1038,11 @@
     const requestId = newRequestId();
     ownRequests.set(dec.id, requestId);
     isSubmitting[key] = true;
+    // The answer that is sent is the one named later, whatever the operator picks meanwhile.
+    const answerText =
+      option === 'own_words'
+        ? ownWordsTexts[key]?.trim() || optionLabelOf(dec, option, part)
+        : optionLabelOf(dec, option, part);
     try {
       await apiClient.answerDecision(dec.id, {
         words: ownWordsTexts[key],
@@ -1010,7 +1052,7 @@
       });
       clearActFailure(`answer:${key}`);
       setAnswer(dec, part, index, option);
-      rememberOwnAnswer(dec);
+      rememberOwnAnswer(dec.id, answerText);
       void loadDecisions(true);
     } catch (err: unknown) {
       ownRequests.delete(dec.id);
@@ -1026,6 +1068,8 @@
     const requestId = newRequestId();
     ownRequests.set(dec.id, requestId);
     isSubmitting[submittingKey] = true;
+    // The answer that is sent is the one named later, whatever the operator picks meanwhile.
+    const answerText = ownAnswerText(dec);
     try {
       if (dec.parts.length === 1) {
         const part = dec.parts[0];
@@ -1050,7 +1094,7 @@
         });
       }
       clearActFailure(`answer:${submittingKey}`);
-      rememberOwnAnswer(dec);
+      rememberOwnAnswer(dec.id, answerText);
       void loadDecisions(true);
     } catch (err: unknown) {
       ownRequests.delete(dec.id);
@@ -1083,16 +1127,18 @@
    * `announceDroppedOwnAnswers`, which names the answer from the words kept at the answer.
    *
    * @param id the decision that left
+   * @param order the order it stood in; the successor is the next open one after it
    */
-  function removeDecision(id: string): void {
-    const ordered = displayedDecisions;
-    const index = ordered.findIndex((dec) => dec.id === id);
+  function removeDecision(id: string, order: DecisionEnvelope[] = displayedDecisions): void {
+    const index = order.findIndex((dec) => dec.id === id);
+    const stillOpen = (dec: DecisionEnvelope) =>
+      dec.id !== id && decisions.some((entry) => entry.id === dec.id);
     const successor =
       index >= 0
-        ? (ordered.slice(index + 1).find((dec) => dec.id !== id) ??
-          ordered.slice(0, Math.max(index, 0)).find((dec) => dec.id !== id) ??
+        ? (order.slice(index + 1).find(stillOpen) ??
+          order.slice(0, Math.max(index, 0)).find(stillOpen) ??
           null)
-        : (ordered.find((dec) => dec.id !== id) ?? null);
+        : (decisions.find((dec) => dec.id !== id) ?? null);
     seenIds.delete(id);
     decisions = decisions.filter((dec) => dec.id !== id);
     if (activeId === id) {
