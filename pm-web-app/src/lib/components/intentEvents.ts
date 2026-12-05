@@ -75,8 +75,8 @@ export function refreshesEpicIntentView(
 /**
  * @param event the event name the stream delivered
  * @param data the payload the stream delivered beside it
- * @param planId the plan whose panel asks
- * @returns `true` when a panel of the plan's intent or outline must read its record again
+ * @param planId the plan whose tab asks
+ * @returns `true` when the plan's Intent tab must read its intent or outline record again
  */
 export function refreshesIntentView(event: string, data?: unknown, planId = ''): boolean {
   if (!INTENT_PLAN_EVENTS.includes(event)) {
@@ -93,14 +93,14 @@ export interface RevisionedRecord {
 }
 
 /**
- * Decides which revision a panel announces as changed.
+ * Decides which revision the Intent tab announces as changed.
  *
  * A first read announces nothing, and so does a reload that answers the same revision; only a reload
  * on a runtime event that answers a new revision is announced, once.
  *
  * @param previous the record on screen before the read, or `null`
  * @param next the record the read answered, or `null`
- * @param initial whether the read was the panel's first
+ * @param initial whether the read was the tab's first
  * @returns the revision to announce, or `null` when there is nothing to say
  */
 export function changedRevision<T extends RevisionedRecord>(

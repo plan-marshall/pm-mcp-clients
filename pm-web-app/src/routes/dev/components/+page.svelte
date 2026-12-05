@@ -5,6 +5,8 @@
     apiClient,
     type BuilderCheckRecord,
     type OutlineDeliverableRecord,
+    type OutlineRecord,
+    type PlanIntentRecord,
   } from '../../../lib/api/client';
   import ActionBar from '../../../lib/components/ActionBar.svelte';
   import RowMenu from '../../../lib/components/RowMenu.svelte';
@@ -277,23 +279,36 @@
   /** The builder check the fixture shows, read from the plan's own record. */
   let builderCheck: BuilderCheckRecord | null = null;
 
+  /** The intent and outline the fixture's panels draw, read once for both. */
+  let intentRecord: PlanIntentRecord | null = null;
+  let outlineRecord: OutlineRecord | null = null;
+
   /** The outline's deliverables, so a criterion names them by number and title. */
   let deliverables: OutlineDeliverableRecord[] = [];
 
+  /** The fixture read that owns the records; a superseded answer never writes them. */
+  let fixtureRequest = 0;
+
   /** @returns the plan's record and outline as the fixture's own parts read them */
   async function readFixtureData(): Promise<void> {
+    const request = ++fixtureRequest;
     try {
       const record = await apiClient.getPlanIntent(INTENT_PLAN_ID);
-      builderCheck = record?.builder_check ?? null;
+      if (request === fixtureRequest) {
+        intentRecord = record;
+        builderCheck = record?.builder_check ?? null;
+      }
     } catch {
-      // An unpaired page draws the panels' own error state; the check then stays a title alone.
-      builderCheck = null;
+      // The records stay: a failed refresh keeps the last successful read.
     }
     try {
       const outline = await apiClient.getPlanOutline(INTENT_PLAN_ID);
-      deliverables = outline?.deliverables ?? [];
+      if (request === fixtureRequest) {
+        outlineRecord = outline;
+        deliverables = outline?.deliverables ?? [];
+      }
     } catch {
-      deliverables = [];
+      // The outline stays on screen.
     }
   }
 
@@ -310,13 +325,13 @@
   });
 
   /** @param number the deliverable's number @returns the address of its row in this fixture */
-  function deliverableHref(number: number): string {
-    return `/dev/components#deliverable-${number}`;
+  function deliverableHref(theme: string, number: number): string {
+    return `/dev/components#${theme}-deliverable-${number}`;
   }
 
   /** @param criterionId the criterion's id @returns the address of its row in this fixture */
-  function criterionHref(criterionId: string): string {
-    return `/dev/components#criterion-${criterionId}`;
+  function criterionHref(theme: string, criterionId: string): string {
+    return `/dev/components#${theme}-criterion-${criterionId}`;
   }
 </script>
 
@@ -837,14 +852,27 @@
       <h3 class="dev__section-title">{$t('intent.tab.title')}</h3>
       <div class="dev__grid" data-testid={`intent-fixture-${theme}`}>
         <Card>
-          <PlanIntentPanel planId={INTENT_PLAN_ID} {deliverables} {deliverableHref} />
+          <PlanIntentPanel
+            planId={INTENT_PLAN_ID}
+            record={intentRecord}
+            {deliverables}
+            deliverableHref={(number) => deliverableHref(theme, number)}
+            idPrefix={`${theme}-`}
+          />
         </Card>
         <Card>
-          <OutlinePanel planId={INTENT_PLAN_ID} {criterionHref} />
+          <OutlinePanel
+            planId={INTENT_PLAN_ID}
+            record={outlineRecord}
+            criterionHref={(criterionId) => criterionHref(theme, criterionId)}
+            idPrefix={`${theme}-`}
+          />
         </Card>
-        <Card>
-          <BuilderCheckList check={builderCheck} />
-        </Card>
+        {#if builderCheck !== null}
+          <Card>
+            <BuilderCheckList check={builderCheck} />
+          </Card>
+        {/if}
         <div class="dev__stack" data-testid={`epic-fixture-${theme}`}>
           <Card>
             <EpicIntentPanel epicId={INTENT_EPIC_ID} />
