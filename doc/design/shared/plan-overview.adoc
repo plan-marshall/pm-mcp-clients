@@ -116,17 +116,17 @@ A plan and an epic differ by three things at once, so that none carries the mean
 |Plan
 |`▸`
 |`>`
-|the plan's tint, `--color-kind-plan` (terminal: cyan)
+|no kind tint; the terminal's five roles only
 
 |Epic
 |`◇`
 |`<>`
-|the epic's tint, `--color-kind-epic` (terminal: magenta)
+|no kind tint; the terminal's five roles only
 
 |Needs the operator
 |`!`
 |`!`
-|the attention colour (terminal: yellow), always with the count
+|the attention role (yellow), always with the count
 |===
 
 [#ended]
