@@ -74,8 +74,35 @@ class ShippedProfileUsageModelTest {
             assertAll(
                     () -> assertTrue(pointer.startsWith("/"), clientId + " usage model is an RFC 6901 pointer"),
                     () -> assertTrue(pointer.length() <= MAX_POINTER_LENGTH,
-                            clientId + " usage model is at most " + MAX_POINTER_LENGTH + " characters"));
+                            clientId + " usage model is at most " + MAX_POINTER_LENGTH + " characters"),
+                    () -> assertTrue(hasOnlyRfc6901Escapes(pointer),
+                            clientId + " usage model escapes ~ only as ~0 or ~1"));
         }
+    }
+
+    static Stream<Arguments> referencePointers() {
+        return Stream.of(
+                Arguments.of("/message/model", true, "a plain pointer of two tokens"),
+                Arguments.of("/a~0b", true, "an escaped tilde"),
+                Arguments.of("/a~1b", true, "an escaped slash"),
+                Arguments.of("/", true, "one empty token"),
+                Arguments.of("", true, "the root pointer"),
+                Arguments.of("/a~", false, "a tilde at the end"),
+                Arguments.of("/a~2b", false, "an escape that is neither ~0 nor ~1"),
+                Arguments.of("/a~~b", false, "a doubled tilde"));
+    }
+
+    /**
+     * The RFC 6901 escape rule the shipped pointer must keep, stated here because its validator lives
+     * in {@code pm-mcp-core} and is not visible from this module: a reference token holds {@code ~}
+     * only as the escape {@code ~0} (a tilde) or {@code ~1} (a slash). A bare or doubled tilde and a
+     * {@code ~2} are not part of any token.
+     */
+    @ParameterizedTest(name = "{0} is valid: {1}")
+    @MethodSource("referencePointers")
+    @DisplayName("a reference token holds ~ only as ~0 or ~1")
+    void checksRfc6901Escapes(String pointer, boolean valid, String why) {
+        assertEquals(valid, hasOnlyRfc6901Escapes(pointer), why);
     }
 
     /**
@@ -90,6 +117,27 @@ class ShippedProfileUsageModelTest {
         var table = EXPECTED_MODELS.stream().map(ExpectedModel::clientId).collect(Collectors.toSet());
 
         assertEquals(Set.copyOf(HostDetection.clientIds()), table);
+    }
+
+    /**
+     * @param pointer a JSON pointer
+     * @return whether every {@code ~} of the pointer starts the escape {@code ~0} or {@code ~1}
+     */
+    private static boolean hasOnlyRfc6901Escapes(String pointer) {
+        for (var i = 0; i < pointer.length(); i++) {
+            if (pointer.charAt(i) != '~') {
+                continue;
+            }
+            if (i + 1 >= pointer.length()) {
+                return false;
+            }
+            var escape = pointer.charAt(i + 1);
+            if (escape != '0' && escape != '1') {
+                return false;
+            }
+            i++;
+        }
+        return true;
     }
 
     private static Map<?, ?> usageOf(String clientId) throws IOException {
