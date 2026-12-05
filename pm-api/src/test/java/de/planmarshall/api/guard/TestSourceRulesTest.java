@@ -35,9 +35,10 @@ import org.junit.jupiter.api.Test;
  * {@code bannedDependencies} because Awaitility brings it transitively; the guard bans the import,
  * not the jar.</li>
  * <li>No test reads a documentation file. ADR {@code 002-tests-read-no-documentation} states that a
- * test reads the {@code src/} of a module and never a file below {@code doc/} or an {@code *.adoc}
- * file. The rule keys on a file-API call whose argument names {@code doc/} or ends {@code .adoc},
- * because a bare mention of a {@code doc/} path is contract data in many tests.</li>
+ * test reads the {@code src/} of a module and never a file below {@code doc/}; this guard also forbids
+ * reading any {@code *.adoc} file. The rule keys on a file-API call whose argument names {@code doc/}
+ * or ends {@code .adoc}, because a bare mention of a {@code doc/} path is contract data in many
+ * tests.</li>
  * <li>Every class carrying {@code @EnableTestLogger} also carries {@code @ResourceLock}. The logger
  * installs a JUL handler and the modules run test classes concurrently, so two logging classes need
  * a shared lock on the JUL root logger.</li>
@@ -207,8 +208,9 @@ class TestSourceRulesTest {
 
     /**
      * A class that carries the logger annotation must carry the resource lock in the same annotation
-     * block, after the logger annotation and before the type declaration. The scan is line-anchored,
-     * so a logger named inside a string or a comment is not a logger class.
+     * block, after the logger annotation and before the type declaration. The scan reads
+     * comment-stripped text and matches the annotation at the start of a line, so a logger named in a
+     * comment is not a logger class.
      */
     private static List<Violation> unlockedLoggers(String stripped) {
         var violations = new ArrayList<Violation>();
