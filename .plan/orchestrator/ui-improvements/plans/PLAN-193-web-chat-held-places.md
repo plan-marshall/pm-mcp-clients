@@ -115,7 +115,8 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-135, PLAN-136, PLAN-137 (the start and decision places), PLAN-194 (fixtures); deliverable 4 also on PLAN-192.
+- Depends on: PLAN-135, PLAN-136, PLAN-137, PLAN-194, PLAN-192
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): PLAN-135, PLAN-136, PLAN-137 (the start and decision places), PLAN-194 (fixtures); deliverable 4 also on PLAN-192.
 - Blocks named per deliverable above.
 
 ## Re-Grounding 2026-11-28 (at `33aed802`)
