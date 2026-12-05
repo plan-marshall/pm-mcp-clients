@@ -43,9 +43,10 @@ import org.junit.jupiter.params.provider.ValueSource;
  * <li>No test reads a documentation file. ADR {@code 002-tests-read-no-documentation} states that a
  * test reads the {@code src/} of a module and never a file below {@code doc/}; this guard also forbids
  * reading any {@code *.adoc} file. The rule keys on a file-API call ({@code Path.of},
- * {@code Paths.get}, {@code Files.read*}, {@code new File}, {@code getResource*}) whose arguments name
- * {@code doc/} or end {@code .adoc}, because a bare mention of a {@code doc/} path is contract data in
- * many tests.</li>
+ * {@code Paths.get}, {@code Files.read*}, {@code Files.lines}, {@code Files.newBufferedReader},
+ * {@code new File}, {@code getResource*}) whose arguments name a path segment {@code doc} or end
+ * {@code .adoc}, because a bare mention of a {@code doc/} path is contract data in many tests and a
+ * literal such as {@code javadoc/} is not the {@code doc} directory.</li>
  * <li>Every class carrying {@code @EnableTestLogger} also carries {@code @ResourceLock} on the shared
  * JUL root logger. The logger installs a JUL handler and the modules run test classes concurrently, so
  * two logging classes need a lock on the same resource for the assertions to stay deterministic.</li>
@@ -166,6 +167,55 @@ class TestSourceRulesTest {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::documentationReads, "mentions-only.txt"),
                     "a doc path that is not a file-API argument is data, not a read");
+        }
+
+        @Test
+        @DisplayName("a split Path.of whose segment is doc is found")
+        void splitPathSegmentIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-pathof-split.txt");
+
+            assertEquals(1, violations.size(), () -> "a split doc path must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.readString"),
+                    violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a split Paths.get whose segment is doc is found")
+        void pathsGetSegmentIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-paths-get-split.txt");
+
+            assertEquals(1, violations.size(), () -> "a split Paths.get doc path must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Paths.get"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.lines read is found")
+        void filesLinesIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-files-lines.txt");
+
+            assertEquals(1, violations.size(), () -> "a Files.lines doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.lines"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.newBufferedReader read is found")
+        void newBufferedReaderIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-new-buffered-reader.txt");
+
+            assertEquals(1, violations.size(), () -> "a buffered doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.newBufferedReader"),
+                    violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a javadoc or adoc segment is not a doc read")
+        void similarSegmentIsIgnored() throws Exception {
+            assertEquals(List.of(),
+                    violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-javadoc.txt"),
+                    "a literal whose segment is javadoc or adoc does not name the doc directory");
         }
     }
 
@@ -364,15 +414,16 @@ class TestSourceRulesTest {
     }
 
     /**
-     * A documentation read is a file-API call whose arguments include a string that names {@code doc/}
-     * or ends {@code .adoc}. The call, not the string, is the violation: a {@code doc/} path that is a
-     * contract value stays data. Matching the call on {@code code} keeps a call written inside a string
-     * or a text block out of the scan; the arguments are read from {@code arguments} at the same offsets.
+     * A documentation read is a file-API call whose arguments include a string that names a path
+     * segment {@code doc} or ends {@code .adoc}. The call, not the string, is the violation: a
+     * {@code doc} path that is a contract value stays data. Matching the call on {@code code} keeps a
+     * call written inside a string or a text block out of the scan; the arguments are read from
+     * {@code arguments} at the same offsets.
      */
     private static List<Violation> documentationReads(Views views) {
         var byLine = new LinkedHashMap<Integer, Violation>();
-        var calls = Pattern.compile("\\b(?:Path\\.of|Paths\\.get|Files\\.read\\w*|new\\s+File"
-                + "|getResource(?:AsStream)?)\\s*\\(").matcher(views.code());
+        var calls = Pattern.compile("\\b(?:Path\\.of|Paths\\.get|Files\\.(?:read\\w*|lines|newBufferedReader)"
+                + "|new\\s+File|getResource(?:AsStream)?)\\s*\\(").matcher(views.code());
         while (calls.find()) {
             var open = calls.end() - 1;
             var close = matchingCloseParen(views.code(), open);
@@ -382,14 +433,30 @@ class TestSourceRulesTest {
             var arguments = views.arguments().substring(open + 1, close);
             var literals = Pattern.compile("\"([^\"]*)\"").matcher(arguments);
             while (literals.find()) {
-                var value = literals.group(1);
-                if (value.contains("doc/") || value.endsWith(".adoc")) {
+                if (namesDocumentation(literals.group(1))) {
                     var line = lineOf(views.code(), calls.start());
                     byLine.putIfAbsent(line, new Violation(line, calls.group().strip()));
                 }
             }
         }
         return new ArrayList<>(byLine.values());
+    }
+
+    /**
+     * Whether a path literal names the {@code doc} directory or an {@code .adoc} file. The match is
+     * on a path segment equal to {@code doc}, so a literal such as {@code javadoc/} or {@code adoc/}
+     * that merely ends in {@code doc/} is not a documentation read.
+     */
+    private static boolean namesDocumentation(String literal) {
+        if (literal.endsWith(".adoc")) {
+            return true;
+        }
+        for (var segment : literal.split("/", -1)) {
+            if (segment.equals("doc")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

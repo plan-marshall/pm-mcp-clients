@@ -1,0 +1,11 @@
+package fixture;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+class SplitPathOfDocReadFixture {
+
+    String reads() {
+        return Files.readString(Path.of("doc", "design", "example.md"));
+    }
+}
