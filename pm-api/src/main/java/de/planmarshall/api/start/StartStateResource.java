@@ -441,7 +441,8 @@ public record StartStateResource(
         return kind == SourceKind.DOCUMENTS ? LINK_PICK : "add_" + kind.wireValue();
     }
 
-    private static List<OperatorLink> readyLinks(EntryResource entry) {        return List.of(
+    private static List<OperatorLink> readyLinks(EntryResource entry) {
+        return List.of(
                 link(LINK_CREATE, OperatorLinkRelation.NEXT, base(entry) + LINK_CREATE, true),
                 backLink(entry),
                 abandonLink(entry));
