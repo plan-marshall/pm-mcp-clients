@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -102,9 +104,9 @@ public final class FindCommand implements Callable<Integer> {
     /** How long a character after an {@code ESC} is still taken as part of its sequence. */
     private static final long PEEK_MILLIS = 20;
 
-    private static final String SEPARATOR = " \u00b7 ";
+    private static final String SEPARATOR = Glyphs.SEP;
 
-    private static final String PATH_SEPARATOR = " \u203a ";
+    private static final String PATH_SEPARATOR = " " + Glyphs.CHEVRON + " ";
 
     private static final String TITLE_LINE = "  %-3s %-12s %s%n";
 

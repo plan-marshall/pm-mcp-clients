@@ -135,9 +135,18 @@ public final class TuiScreenDriver {
      * @param locale   the interface locale
      */
     public TuiScreenDriver(Terminal terminal, String locale) {
+        this(terminal, locale, false);
+    }
+
+    /**
+     * @param terminal the terminal to draw on
+     * @param locale   the interface locale
+     * @param ascii    whether the locale is not UTF-8, so the view renders the ASCII table
+     */
+    public TuiScreenDriver(Terminal terminal, String locale, boolean ascii) {
         this.terminal = Objects.requireNonNull(terminal, "terminal");
         this.locale = MessageCatalogue.normalizeLocale(locale);
-        this.layout = new TuiLayout(this.locale);
+        this.layout = new TuiLayout(this.locale, ascii);
     }
 
     /**

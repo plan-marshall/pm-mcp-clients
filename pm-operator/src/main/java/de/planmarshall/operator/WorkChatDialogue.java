@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Clock;
@@ -74,7 +76,7 @@ final class WorkChatDialogue {
     private static final String FINDING_ALREADY_QUEUED = "chat.finding.already_queued";
     private static final String ROLE_OPERATOR = ChatTurn.AUTHOR_OPERATOR;
     private static final String ON_START = "on_start";
-    private static final String DOT = " \u00b7 ";
+    private static final String DOT = Glyphs.SEP;
 
     private enum ProposalDecision {
         ACCEPT,
@@ -822,7 +824,7 @@ final class WorkChatDialogue {
             return;
         }
         progress.folded = true;
-        var line = "  \u2013 " + foldedNotice(rendered.size());
+        var line = "  " + Glyphs.DASH + " " + foldedNotice(rendered.size());
         if (above) {
             prompt.above(line);
         } else {
@@ -856,7 +858,7 @@ final class WorkChatDialogue {
                 continue;
             }
             var message = ChatMessageKeys.render(new MessageText(line.key(), line.args()));
-            rendered.add("\u2013 " + OutputSafety.stripControlSequences(
+            rendered.add(Glyphs.DASH + " " + OutputSafety.stripControlSequences(
                                 MessageCatalogue.format(prompt.locale(), message.key(), message.args()))
                                 + DOT + Display.eventTime(line.at(), clock));
         }
@@ -1190,7 +1192,7 @@ final class WorkChatDialogue {
         args.putIfAbsent(KEY_PLAN, OutputSafety.stripControlSequences(subjectId));
         args.put("applies", applies.key().endsWith(ON_START) ? ON_START : "after_task");
         var line = MessageCatalogue.format(prompt.locale(), "control.chat.revision_queued", args);
-        printStatusLine("\u21bb", line, openHint());
+        printStatusLine(Glyphs.REFRESH, line, openHint());
         var target = new OpenTarget("plan", subjectId, null);
         loop.statusTargets.put(subjectId, target);
         loop.lastStatusTarget = target;
@@ -1450,7 +1452,7 @@ final class WorkChatDialogue {
         if (envelope != null) {
             parts.add(DecisionBlockWords.text(prompt.locale(), envelope.blocks()));
         }
-        printStatusLine("\u25c6", String.join(DOT, parts), openHint());
+        printStatusLine(Glyphs.DIAMOND, String.join(DOT, parts), openHint());
         var target = new OpenTarget("decision", id, null);
         loop.statusTargets.put(id, target);
         loop.lastStatusTarget = target;
@@ -1469,7 +1471,7 @@ final class WorkChatDialogue {
                 break;
             }
         }
-        printStatusLine("\u2016", String.join(DOT, parts), openHint());
+        printStatusLine(Glyphs.PAUSED, String.join(DOT, parts), openHint());
         var target = new OpenTarget("hold", subjectId, id);
         loop.statusTargets.put(id, target);
         loop.lastStatusTarget = target;
@@ -1491,7 +1493,7 @@ final class WorkChatDialogue {
         var acts = MessageCatalogue.format(prompt.locale(), "control.chat.card.act",
                             Map.of("act", title + " " + subjectIdText, KEY_SUBJECT, subjectIdText));
         var command = actCommand(act, subject);
-        printStatusLine("\u2016", acts, command == null ? "" : command);
+        printStatusLine(Glyphs.PAUSED, acts, command == null ? "" : command);
         var target = new OpenTarget(subject.kind().wireValue(), subject.id(), null);
         loop.statusTargets.put(subject.id(), target);
         loop.lastStatusTarget = target;

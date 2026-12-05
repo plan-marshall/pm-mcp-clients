@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -312,8 +314,8 @@ public final class ConfigCommand implements Callable<Integer> {
     }
 
     private static String providerLine(String locale, MachineCredentialStatus credential) {
-        return TerminalSanitizer.sanitizeLine(credential.provider()) + " \u00b7 "
-                            + TerminalSanitizer.sanitizeLine(credential.kind()) + " \u00b7 " + expiryText(locale, credential);
+        return TerminalSanitizer.sanitizeLine(credential.provider()) + Glyphs.SEP
+                            + TerminalSanitizer.sanitizeLine(credential.kind()) + Glyphs.SEP + expiryText(locale, credential);
     }
 
     /**
@@ -333,7 +335,7 @@ public final class ConfigCommand implements Callable<Integer> {
             out.print(MessageCatalogue.format(locale, "operator.settings.open_prompt",
                                 Map.of(RANGE, "1-" + items.size()))
                                 + "   q) " + MessageCatalogue.format(locale, "operator.devices.leave", Map.of())
-                                + "   ?   \u203a ");
+                                + "   ?   " + Glyphs.CHEVRON + " ");
         } else {
             out.println(MessageCatalogue.format(locale, "operator.settings.none", Map.of()));
         }
@@ -369,7 +371,7 @@ public final class ConfigCommand implements Callable<Integer> {
         if (label.length() <= LABEL_COLUMN) {
             return label;
         }
-        return label.substring(0, LABEL_COLUMN - 1) + "\u2026";
+        return label.substring(0, LABEL_COLUMN - 1) + Glyphs.ELLIPSIS;
     }
 
     private static String rightAligned(String text, int width) {
@@ -1409,7 +1411,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 var line = reader.readLine(MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
                                     Map.of(RANGE, "1-" + settings.consents().size()))
                                     + "   q) " + MessageCatalogue.format(locale, "operator.consents.quit", Map.of())
-                                    + "   ?   \u203a ");
+                                    + "   ?   " + Glyphs.CHEVRON + " ");
                 if (line == null || line.isBlank() || "q".equalsIgnoreCase(line.trim())) {
                     return;
                 }
@@ -1482,7 +1484,7 @@ public final class ConfigCommand implements Callable<Integer> {
                 var text = MessageCatalogue.format(locale,
                                     DOCUMENTS_TEXT_PREFIX + candidate.wireValue() + "_text", Map.of());
                 out.println("  " + idx++ + ") " + name + "            " + text
-                                    + (candidate == current ? " ←" : ""));
+                                    + (candidate == current ? " " + Glyphs.ARROW_LEFT : ""));
             }
             out.flush();
         }

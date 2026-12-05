@@ -317,9 +317,9 @@ A refused request is printed as a `✗` line with the text of its error code fro
 * *Rules for colour*:
 ** *Meaning never by colour alone*: every coloured thing also has a word or a glyph (the design rule of <<dialogue>>).
 ** *No background colours*, except the reverse of the selection.
-** *Switching colour off*: no colour without a TTY, with `NO_COLOR` set (not empty), with `TERM=dumb`, or with `console.colour=false`. Bold and reverse stay unless `TERM=dumb`.
+** *Switching colour off*: no colour without a TTY, with `NO_COLOR` set (not empty), or with `TERM=dumb`. Bold and reverse stay unless `TERM=dumb`.
 ** *One place*: one `Style` class (role → SGR) used by the views, the printed trees, and the dialogues.
-* *Characters and the ASCII fallback*: if the locale is not UTF-8 (`LC_ALL`, `LC_CTYPE`, `LANG`), the client writes ASCII only. Line drawing keeps the terminal's line set. A `Glyphs` class holds both tables; every view takes glyphs from it:
+* *Characters and the ASCII fallback*: if the locale is not UTF-8 (`LC_ALL`, `LC_CTYPE`, `LANG`), the client writes ASCII only, with no byte above `0x7F` in its glyphs and lines (a line is drawn with `-`, `|` and `+`). A `Glyphs` class holds both tables; every view takes glyphs from it:
 
 [cols="1,1,2",options="header"]
 |===
@@ -346,7 +346,7 @@ A refused request is printed as a `✗` line with the text of its error code fro
 |planned / pending state
 
 |`✓`
-|`ok`
+|`+`
 |completed / ready / success check
 
 |`✗`

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Clock;
@@ -182,7 +184,7 @@ public final class ProjectsCommand implements Callable<Integer> {
         }
 
         out.println(MessageCatalogue.format(locale, "project.explorer.title", Map.of()));
-        out.println("─────────────────────────────────────────────────────────────────────────────");
+        out.println(Glyphs.RULE.repeat(77));
 
         if (filter != null && !filter.isBlank()) {
             renderFiltered(out, explorer.allProjects(), filter, locale, clock);
@@ -261,7 +263,7 @@ public final class ProjectsCommand implements Callable<Integer> {
     }
 
     private static void printProjectRow(PrintWriter out, EnrolledProject project, String locale, Clock clock) {
-        var mark = project.isFavourite() ? "  ★ " : "    ";
+        var mark = project.isFavourite() ? "  " + Glyphs.STAR + " " : "    ";
         var name = OutputSafety.stripControlSequences(project.displayName());
         var readiness = switch (project.readiness()) {
             case READY -> MessageCatalogue.format(locale, "project.state.ready", Map.of());
@@ -290,7 +292,7 @@ public final class ProjectsCommand implements Callable<Integer> {
                                 Map.of(KEY_COUNT, project.activeEpicsCount())));
         }
         if (!work.isEmpty()) {
-            sb.append("   ").append(String.join(" · ", work));
+            sb.append("   ").append(String.join(Glyphs.SEP, work));
         }
 
         if (project.lastActive() != null) {

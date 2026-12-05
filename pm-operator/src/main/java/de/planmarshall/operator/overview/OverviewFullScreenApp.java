@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.overview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Clock;
@@ -227,6 +229,7 @@ public final class OverviewFullScreenApp {
     private final OperatorContext context;
     private final Terminal terminal;
     private final String locale;
+    private final boolean ascii;
     private final Clock clock;
     private final OverviewStateStore stateStore;
     private final ConsoleNoticeBuffer noticeBuffer;
@@ -321,6 +324,7 @@ public final class OverviewFullScreenApp {
         this.context = Objects.requireNonNull(context, "context");
         this.terminal = Objects.requireNonNull(terminal, "terminal");
         this.locale = context.clientEnvironment().locale();
+        this.ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         this.clock = Objects.requireNonNull(clock, "clock");
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.noticeBuffer = Objects.requireNonNull(noticeBuffer, "noticeBuffer");
@@ -337,7 +341,7 @@ public final class OverviewFullScreenApp {
      */
     public @Nullable Result run(PrintWriter out) throws IOException {
         if (!TuiScreenDriver.canOpenFullScreen(context, terminal, TuiLayout.MIN_COLUMNS)) {
-            var driver = new TuiScreenDriver(terminal, locale);
+            var driver = new TuiScreenDriver(terminal, locale, ascii);
             return driver.run(this::buildScreen, _ -> false);
         }
 
@@ -351,7 +355,7 @@ public final class OverviewFullScreenApp {
         Thread sseThread = startEventListener();
 
         try {
-            var driver = new TuiScreenDriver(terminal, locale);
+            var driver = new TuiScreenDriver(terminal, locale, ascii);
             activeDriver = driver;
             consoleOut = out;
             var result = driver.run(this::buildScreen, new OverviewKeyHandler());
@@ -3950,7 +3954,7 @@ public final class OverviewFullScreenApp {
             boolean owned = driver == null && context.ownsTerminal(confirmTerminal);
             try {
                 var reader = LineReaderBuilder.builder().terminal(confirmTerminal).build();
-                var answer = reader.readLine(prompt + "  \u203a ");
+                var answer = reader.readLine(prompt + "  " + Glyphs.CHEVRON + " ");
                 return answer != null && ("y".equalsIgnoreCase(answer.trim())
                                     || "yes".equalsIgnoreCase(answer.trim()));
             } catch (EndOfFileException | UserInterruptException _) {

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,8 +31,8 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 public final class ConsolePrompt {
 
     static final String PROMPT_BASE = "pm";
-    static final String PROMPT_SUFFIX = " \u203a ";
-    static final String PROMPT_SEPARATOR = " \u00b7 ";
+    static final String PROMPT_SUFFIX = " " + Glyphs.CHEVRON + " ";
+    static final String PROMPT_SEPARATOR = Glyphs.SEP;
     private static final String DEFAULT_LOCALE = "en";
     private static final String BADGE_QUESTIONS = "operator.console.badge.questions";
     private static final String BADGE_WAIVERS = "operator.console.badge.waivers";

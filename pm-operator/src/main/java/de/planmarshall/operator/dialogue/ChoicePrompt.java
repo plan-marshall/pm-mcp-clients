@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.dialogue;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -59,7 +61,7 @@ public final class ChoicePrompt {
         }
     }
 
-    private static final String PRESELECT_ARROW = " \u2190";
+    private static final String PRESELECT_ARROW = " " + Glyphs.ARROW_LEFT;
     private static final String KEYED_GAP = "   ";
     private static final int MAX_ROW = 80;
     private static final int MIN_CONSEQUENCE_COLUMN = 20;
@@ -683,7 +685,7 @@ public final class ChoicePrompt {
     private void renderMultiFrame(Set<Integer> selected) {
         printTitle();
         for (var i = 0; i < choices.size(); i++) {
-            var mark = selected.contains(i) ? "[\u2713] " : "[ ] ";
+            var mark = selected.contains(i) ? "[" + Glyphs.CHECK + "] " : "[ ] ";
             out.println("  " + (i + 1) + ") " + mark + choices.get(i).label());
         }
         printKeep();
@@ -710,7 +712,7 @@ public final class ChoicePrompt {
         if (hasExplanation()) {
             question = question + "   ?";
         }
-        return question + "   \u203a ";
+        return question + "   " + Glyphs.CHEVRON + " ";
     }
 
     private String nextLine() {

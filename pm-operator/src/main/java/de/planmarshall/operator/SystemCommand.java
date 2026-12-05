@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -45,7 +47,8 @@ import picocli.CommandLine.Spec;
 @Command(name = "system", description = "Shows the system view; never starts the runtime.")
 public final class SystemCommand implements Callable<Integer> {
 
-    private static final String FOOTER = "plans · cleanup · system --window today · system --by role";
+    private static final String FOOTER = "plans" + Glyphs.SEP + "cleanup" + Glyphs.SEP + "system --window today"
+                        + Glyphs.SEP + "system --by role";
 
     private final OperatorContext context;
 

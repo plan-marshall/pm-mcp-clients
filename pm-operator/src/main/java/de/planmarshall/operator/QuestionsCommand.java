@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Clock;
@@ -147,7 +149,7 @@ public final class QuestionsCommand implements Callable<Integer> {
 
         var metaParts = List.of(phaseStr, blocksWord, revWord).stream()
                             .filter(s -> s != null && !s.isBlank()).toList();
-        out.printf("  %-6s %-15s %s%n", id, scope, String.join(" \u00b7 ", metaParts));
+        out.printf("  %-6s %-15s %s%n", id, scope, String.join(Glyphs.SEP, metaParts));
         out.printf("         \"%s\"%s%n", title, waitingStr);
     }
 

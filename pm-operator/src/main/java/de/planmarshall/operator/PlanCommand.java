@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.ZoneId;
@@ -115,7 +117,7 @@ public final class PlanCommand implements Callable<Integer> {
     private static final String KEY_STATE_ROW = "state";
     private static final String KEY_ASPECT = "aspect";
     private static final String PHASE = "phase";
-    private static final String GLYPH_CHECK = "\u2713 ";
+    private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
     private static final String FMT_ACTIVITY_ROW = "  %s  %-9s  %s%n";
     private static final String NODE_ROW_WITH_INFO = "%s%s %s %-30s %s%n";
     private static final String NODE_ROW = "%s%s %s %s%n";
@@ -491,7 +493,7 @@ public final class PlanCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var cleanPlan = OutputSafety.stripControlSequences(planId);
         var cleanTask = OutputSafety.stripControlSequences(act.taskId());
-        out.printf("%s · %s%n", cleanPlan, cleanTask);
+        out.printf("%s" + Glyphs.SEP + "%s%n", cleanPlan, cleanTask);
 
         var duration = Display.duration(locale, act.durationSeconds());
         var tokensStr = MessageCatalogue.format(locale, "report.completion.tokens_count",
@@ -590,7 +592,7 @@ public final class PlanCommand implements Callable<Integer> {
         }
         var url = tree.pullRequestUrl();
         var urlPart = url != null ? " " + OutputSafety.stripControlSequences(url) : "";
-        return " · " + MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
+        return Glyphs.SEP + MessageCatalogue.format(locale, "operator.plan.tree.pull_request",
                             Map.of("number", number)) + urlPart;
     }
 
@@ -601,16 +603,16 @@ public final class PlanCommand implements Callable<Integer> {
 
         if (!projectStr.isEmpty()) {
             if (epicStr != null && !epicStr.isEmpty()) {
-                out.printf("%s › %s › %s%n", projectStr, epicStr, planStr);
+                out.printf("%s " + Glyphs.CHEVRON + " %s " + Glyphs.CHEVRON + " %s%n", projectStr, epicStr, planStr);
             } else {
-                out.printf("%s › %s%n", projectStr, planStr);
+                out.printf("%s " + Glyphs.CHEVRON + " %s%n", projectStr, planStr);
             }
         }
 
         var locale = context.clientEnvironment().locale();
-        var durationStr = tree.durationSeconds() > 0 ? " · " + Display.duration(locale, tree.durationSeconds()) : "";
+        var durationStr = tree.durationSeconds() > 0 ? Glyphs.SEP + Display.duration(locale, tree.durationSeconds()) : "";
         var prStr = pullRequestSuffix(tree, locale);
-        out.printf("%s · %s · %s%s%s%n",
+        out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%s%s%n",
                             planStr,
                             OutputSafety.stripControlSequences(tree.currentPhase()),
                             OutputSafety.stripControlSequences(tree.phaseState()),
@@ -619,7 +621,7 @@ public final class PlanCommand implements Callable<Integer> {
 
         if (!projectStr.isEmpty()) {
             if (epicStr != null && !epicStr.isEmpty()) {
-                out.printf("  %s \u00b7 %s %-20s %s%n",
+                out.printf("  %s" + Glyphs.SEP + "%s %-20s %s%n",
                                     MessageCatalogue.format(locale, "operator.plan.tree.context",
                                                         Map.of(KEY_PROJECT, projectStr)),
                                     MessageCatalogue.format(locale, "common.kind.epic", Map.of()),
@@ -771,7 +773,7 @@ public final class PlanCommand implements Callable<Integer> {
             infoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits",
                                 Map.of("target", OutputSafety.stripControlSequences(node.waitsFor()))));
         }
-        return String.join(" · ", infoParts);
+        return String.join(Glyphs.SEP, infoParts);
     }
 
     private void printLeafTasks(PrintWriter out, String locale, List<LeafTask> tasks, int level) {
@@ -788,7 +790,7 @@ public final class PlanCommand implements Callable<Integer> {
                 taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
                                     Map.of(KEY_SIGNAL, OutputSafety.stripControlSequences(task.offTrack().signal()))));
             }
-            printRow(out, taskIndent, taskGlyph, taskStateCol, taskDesc, String.join(" · ", taskInfoParts));
+            printRow(out, taskIndent, taskGlyph, taskStateCol, taskDesc, String.join(Glyphs.SEP, taskInfoParts));
         }
     }
 
@@ -807,7 +809,7 @@ public final class PlanCommand implements Callable<Integer> {
         if (job.outcome() != null && !job.outcome().isBlank()) {
             jobInfoParts.add(OutputSafety.stripControlSequences(job.outcome()));
         }
-        printRow(out, jobIndent, jobGlyph, jobStateCol, jobDesc, String.join(" · ", jobInfoParts));
+        printRow(out, jobIndent, jobGlyph, jobStateCol, jobDesc, String.join(Glyphs.SEP, jobInfoParts));
     }
 
     private static void printRow(PrintWriter out, String indent, String glyph, String stateCol, String titleCol,
@@ -823,7 +825,7 @@ public final class PlanCommand implements Callable<Integer> {
         if (tokens.noneYet()) {
             return MessageCatalogue.format(locale, "plan.view.tokens_none", Map.of());
         }
-        var prefix = tokens.floor() ? "\u2265 " : "";
+        var prefix = tokens.floor() ? Glyphs.GE + " " : "";
         return prefix + MessageCatalogue.format(locale, "operator.plan.tokens.split", Map.of(
                             KEY_TOTAL, TokenFormat.formatTokens(tokens.total(), false, locale),
                             KEY_INPUT, TokenFormat.formatTokens(tokens.input(), false, locale),
@@ -1292,7 +1294,7 @@ public final class PlanCommand implements Callable<Integer> {
             headParts.add(ended != null && !ended.isBlank()
                                 ? ConsoleNotice.stripControlSequences(ended)
                                 : MessageCatalogue.format(locale, "common.unknown", Map.of()));
-            out.println(String.join(" · ", headParts));
+            out.println(String.join(Glyphs.SEP, headParts));
         }
 
         private static void printReportMetadata(PrintWriter out, PlanCompletionReport report, String locale, @Nullable String ran) {
@@ -1375,7 +1377,7 @@ public final class PlanCommand implements Callable<Integer> {
         private static void printReplanning(PrintWriter out, List<ReplanningRecord> replanningRecords, String locale) {
             if (!replanningRecords.isEmpty()) {
                 var first = replanningRecords.get(0);
-                var repSummary = replanningRecords.size() + " · " + MessageCatalogue.format(locale,
+                var repSummary = replanningRecords.size() + Glyphs.SEP + MessageCatalogue.format(locale,
                                     "report.completion.replanning_entry", Map.of(
                                                         "trigger", ConsoleNotice.stripControlSequences(first.trigger()),
                                                         "time", first.time() != null
@@ -1397,8 +1399,8 @@ public final class PlanCommand implements Callable<Integer> {
                     decText += " (" + decidedBy(d, locale) + ")";
                     decList.add(decText);
                 }
-                out.printf("  %-14s %d · %s%n", text(locale, "report.completion.decisions"),
-                                    decisionRecords.size(), String.join(" · ", decList));
+                out.printf("  %-14s %d" + Glyphs.SEP + "%s%n", text(locale, "report.completion.decisions"),
+                                    decisionRecords.size(), String.join(Glyphs.SEP, decList));
             }
         }
 
@@ -1439,9 +1441,9 @@ public final class PlanCommand implements Callable<Integer> {
                                             Map.of("condition", ConsoleNotice.stripControlSequences(ownCall.endsWhen()))));
                     }
                     details.add(judgment);
-                    out.printf("                   %-19s %s%n", "", String.join(" · ", details));
+                    out.printf("                   %-19s %s%n", "", String.join(Glyphs.SEP, details));
                 } else {
-                    out.printf("                   %-19s %s · %s%n", kind, description, judgment);
+                    out.printf("                   %-19s %s" + Glyphs.SEP + "%s%n", kind, description, judgment);
                 }
             }
         }
@@ -1479,7 +1481,7 @@ public final class PlanCommand implements Callable<Integer> {
             var value = MessageCatalogue.format(locale, "report.completion.change_map_state",
                                 Map.of(KEY_STATE_ROW, changeMap.state().toLowerCase(Locale.ROOT)));
             if (changeMap.cause() != null && !changeMap.cause().isBlank()) {
-                value += " · " + MessageCatalogue.format(locale, "report.completion.change_map_cause",
+                value += Glyphs.SEP + MessageCatalogue.format(locale, "report.completion.change_map_cause",
                                     Map.of("cause", ConsoleNotice.stripControlSequences(changeMap.cause())));
             }
             out.printf(FMT_14S, text(locale, "report.completion.change_map"), value);
@@ -1496,7 +1498,7 @@ public final class PlanCommand implements Callable<Integer> {
                                     KEY_DURATION, ran != null ? ran : "")));
                 printTokensDetail(out, usage, planId, showComponents, locale);
             } else {
-                out.printf(FMT_14S, text(locale, "report.completion.tokens"), totalSplit + " · " + (ran != null ? ran : ""));
+                out.printf(FMT_14S, text(locale, "report.completion.tokens"), totalSplit + Glyphs.SEP + (ran != null ? ran : ""));
                 var covText = MessageCatalogue.format(locale, "report.completion.tokens_scope", Map.of(
                                     "workers", usage.workersCount(),
                                     "models", usage.modelsCount(),
@@ -1518,7 +1520,7 @@ public final class PlanCommand implements Callable<Integer> {
             var pin = " " + ConsoleNotice.stripControlSequences(item.harnessModel());
             var effort = item.effort();
             return effort != null && !effort.isBlank()
-                                ? pin + " · " + ConsoleNotice.stripControlSequences(effort)
+                                ? pin + Glyphs.SEP + ConsoleNotice.stripControlSequences(effort)
                                 : pin;
         }
 
@@ -1927,7 +1929,7 @@ public final class PlanCommand implements Callable<Integer> {
             for (var entry : settings.values()) {
                 out.printf("  %-18s %-28s %s%n",
                                     entry.aspect(),
-                                    entry.value() != null ? OutputSafety.stripControlSequences(entry.value()) : "\u2014",
+                                    entry.value() != null ? OutputSafety.stripControlSequences(entry.value()) : Glyphs.EM_DASH,
                                     MessageCatalogue.format(locale, "control.settings.origin", Map.of("origin", entry.origin())));
             }
             out.flush();

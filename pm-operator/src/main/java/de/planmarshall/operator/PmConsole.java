@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.InetAddress;
@@ -1026,7 +1028,7 @@ public final class PmConsole {
         var title = new StringBuilder("pm-operator");
         if (!badges.get().isEmpty()) {
             title.append(" [")
-                                .append(String.join(" \u00b7 ", badges.get().stream().map(ConsoleBadge::text).toList()))
+                                .append(String.join(Glyphs.SEP, badges.get().stream().map(ConsoleBadge::text).toList()))
                                 .append(']');
         }
         TerminalTitle.set(terminal, title.toString());

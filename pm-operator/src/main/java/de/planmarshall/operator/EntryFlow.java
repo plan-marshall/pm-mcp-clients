@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.InetAddress;
@@ -447,7 +449,7 @@ public final class EntryFlow {
                                         Map.of("count", page.unreadCount(), "time", since));
                     var hint = MessageCatalogue.get(context.clientEnvironment().locale(),
                                         "operator.reports.arrival_hint");
-                    out.println("\u25aa " + arrivalLine + " \u00b7 " + hint);
+                    out.println(Glyphs.SQUARE + " " + arrivalLine + Glyphs.SEP + hint);
                 }
             }
         } catch (IOException _) {

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -391,7 +393,8 @@ public final class AcceptEditCommand implements Callable<Integer> {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             final String line;
             try {
-                line = reader.readLine(MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of()) + " › ");
+                line = reader.readLine(MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of())
+                                    + " " + Glyphs.CHEVRON + " ");
             } catch (UserInterruptException _) {
                 throw new StartPrompt.InterruptException();
             } catch (EndOfFileException | IOError _) {

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.dialogue;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Duration;
@@ -419,7 +421,7 @@ public final class StateDialogue {
         }
         if (!parts.isEmpty()) {
             lines.add(MessageCatalogue.format(locale, "onboard.state.item_line",
-                                Map.of("item", String.join(" \u00b7 ", parts))));
+                                Map.of("item", String.join(Glyphs.SEP, parts))));
         }
     }
 

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.overview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -33,7 +35,7 @@ public final class EndedWorkLevel {
     /** Empty ended work row ID. */
     public static final String EMPTY_ENDED_ROW_ID = "__ended_empty__";
 
-    private static final String DOT_SEPARATOR = " \u00b7 ";
+    private static final String DOT_SEPARATOR = Glyphs.SEP;
 
     private final String projectId;
     private final List<EndedWorkItem> items = new ArrayList<>();

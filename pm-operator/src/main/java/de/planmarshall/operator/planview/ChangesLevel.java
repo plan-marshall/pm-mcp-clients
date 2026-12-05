@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.planview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +55,7 @@ public final class ChangesLevel {
     private static final String HUNK_HEADER = "@@ -";
     private static final String HUNK_MARKER = " @@";
     private static final String RANGE = ",";
-    private static final String REMOVED = "\u2212";
+    private static final String REMOVED = Glyphs.MINUS;
     private static final String ADDED = "+";
     private static final String CONTEXT = " ";
     /** The marker of a printed removed line: an ASCII {@code -}, not the full-screen view's. */
@@ -63,7 +65,7 @@ public final class ChangesLevel {
     private static final String MARK_DELETED = "D";
     private static final String MARK_RENAMED = "R";
     private static final String MARK_BINARY = "B";
-    private static final String ARROW = " \u2190 ";
+    private static final String ARROW = " " + Glyphs.ARROW_LEFT + " ";
     private static final String MARK_SEPARATOR = "  ";
     private static final String COUNT_SEPARATOR = "  ";
     /** The columns the path takes before the counts, so the counts stand in one column. */
@@ -433,7 +435,7 @@ public final class ChangesLevel {
             return abbreviatedName(file.path()) + ARROW + fromName;
         }
         // A move inside the project keeps the name: the row names the directory it came from.
-        return abbreviatedName(file.path()) + ARROW + "\u2026/" + parentName(renamedFrom) + "/\u2026";
+        return abbreviatedName(file.path()) + ARROW + Glyphs.ELLIPSIS + "/" + parentName(renamedFrom) + "/" + Glyphs.ELLIPSIS;
     }
 
     /**
@@ -461,7 +463,7 @@ public final class ChangesLevel {
         if (segments.length <= 3) {
             return safe;
         }
-        return segments[0] + "/\u2026/" + segments[segments.length - 2] + "/" + segments[segments.length - 1];
+        return segments[0] + "/" + Glyphs.ELLIPSIS + "/" + segments[segments.length - 2] + "/" + segments[segments.length - 1];
     }
 
     /**
@@ -471,7 +473,7 @@ public final class ChangesLevel {
     private static String abbreviatedName(String path) {
         var safe = TuiLayout.sanitizeCell(path);
         var cut = safe.lastIndexOf('/');
-        return cut < 0 ? safe : "\u2026/" + safe.substring(cut + 1);
+        return cut < 0 ? safe : Glyphs.ELLIPSIS + "/" + safe.substring(cut + 1);
     }
 
     private static String mark(PlanChangedFile file) {

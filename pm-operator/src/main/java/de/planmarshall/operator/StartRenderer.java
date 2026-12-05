@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -46,10 +48,10 @@ final class StartRenderer {
 
     private static final DateTimeFormatter RESET_FORMAT =
                         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z").withZone(ZoneId.systemDefault());
-    private static final String GLYPH_STORED = "\u2713";
-    private static final String GLYPH_WORKING = "\u25b6";
+    private static final String GLYPH_STORED = Glyphs.CHECK;
+    private static final String GLYPH_WORKING = Glyphs.RUNNING;
     private static final String GLYPH_ATTENTION = "!";
-    private static final String GLYPH_FAILED = "\u2717";
+    private static final String GLYPH_FAILED = Glyphs.CROSS;
     private static final String SEPARATOR = "   ";
     private static final String KEY_CREDENTIAL = "credential";
     private static final String KEY_FORGE = "forge";
@@ -61,7 +63,7 @@ final class StartRenderer {
     private static final String KEY_INDEX = "index";
     private static final String KEY_REASON = "reason";
     private static final String KEY_PROJECT = "project";
-    private static final String MIDDLE_DOT = " \u00b7 ";
+    private static final String MIDDLE_DOT = Glyphs.SEP;
 
     private final StartPrompt prompt;
 

@@ -51,7 +51,7 @@ What the overview of running work shows and in which order is link:../shared/pla
 * *Header*: the full-screen header starts with the product name in bold, then the place:
   `plan-marshall  Running work · pm-mcp-clients · by plan                ● connected`.
 
-* *Greeting*: the console greeting starts with `plan-marshall <version> · runtime running`.
+* *Greeting*: the console greeting stays `✓ Runtime running (pm-mcpd <version>)`; the brand line is the full-screen header's, not the greeting's.
 * *Prompt*: the prompt stays `pm ›`, which is short and typed often.
 * *Mark*: no logo in the terminal. The brand is the name, the colour roles, and the calm layout.
 

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.projects;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -78,8 +80,8 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
     public static final String BEING_ADDED_PREFIX = "being:";
 
     private static final String SEPARATOR = "   ";
-    private static final String DOT_SEPARATOR = " \u00b7 ";
-    private static final String STAR = "\u2605 ";
+    private static final String DOT_SEPARATOR = Glyphs.SEP;
+    private static final String STAR = Glyphs.STAR + " ";
     private static final int NAME_COLUMNS = 20;
 
     /**

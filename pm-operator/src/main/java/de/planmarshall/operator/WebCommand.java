@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.URI;
@@ -608,7 +610,7 @@ public final class WebCommand implements Callable<Integer> {
             var parsed = JsonTree.parse(body);
             if (parsed instanceof List<?> list && !list.isEmpty()) {
                 out.println(MessageCatalogue.format(locale, "devices.list.title", Map.of())
-                                    + " \u00b7 "
+                                    + Glyphs.SEP
                                     + MessageCatalogue.format(locale, "devices.list.subtitle", Map.of()));
                 int idx = 1;
                 for (var item : list) {

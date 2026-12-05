@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOError;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -838,7 +840,7 @@ final class ChatStreamFollower implements AutoCloseable {
             if (!headerPrinted) {
                 headerPrinted = true;
                 var safeRole = OutputSafety.stripControlSequences(role);
-                printAbove("    \u25b6  " + MessageCatalogue.format(locale,
+                printAbove("    " + Glyphs.RUNNING + "  " + MessageCatalogue.format(locale,
                                     "operator.actions.chat.answers", Map.of("role", safeRole)));
             }
         }

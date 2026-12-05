@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.planview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -181,7 +183,7 @@ public final class WorkerActivityLevel {
     private static String asked(String locale, ActivityEntry entry) {
         var text = entry.content() != null && !entry.content().isBlank()
                             ? entry.content()
-                            : String.join(" \u00b7 ", entry.questions());
+                            : String.join(Glyphs.SEP, entry.questions());
         return MessageCatalogue.format(locale, "plan.activity.kind.question", Map.of())
                             + KEY_SEPARATOR + safe(text);
     }

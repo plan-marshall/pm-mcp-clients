@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.LinkedHashMap;
@@ -257,7 +259,7 @@ final class ActionSupport {
         var endpoint = "/api/v1/" + kind + "s/" + OperatorUrlUtil.encodePathSegment(id) + "/" + actionVerb;
         var response = context.runtime(true).send(HttpRequest.json("POST", endpoint, JsonTree.write(payload)));
         if (response.status() == 200 || response.status() == 202) {
-            out.println("✓ " + MessageCatalogue.format(context.clientEnvironment().locale(),
+            out.println(Glyphs.CHECK + " " + MessageCatalogue.format(context.clientEnvironment().locale(),
                                 "operator.actions.result.ended",
                                 Map.of("plan", id, "outcome", endedOutcome(response.bodyText(), act))));
             out.flush();
