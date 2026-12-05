@@ -143,6 +143,50 @@ class StartDialogueTest {
     }
 
     @Test
+    @DisplayName("--by-others marks the documents and their line ends with written by others")
+    void planAddDocumentsByOthers() throws Exception {
+        var rendered = run(StandardScenarios.START_DOCUMENTS, null,
+                            "plan", "add", "--project", PROJECT,
+                            "--document", "doc/concepts/forgejo.adoc", "--by-others", "--copy", "--no-input");
+        assertAll(
+                            () -> assertTrue(rendered.contains("doc/concepts/forgejo.adoc"), rendered),
+                            () -> assertTrue(rendered.contains("written by others"), rendered),
+                            () -> assertTrue(rendered.contains("has started"), rendered));
+    }
+
+    @Test
+    @DisplayName("without --by-others the documents carry no written-by-others line")
+    void planAddDocumentsWithoutTheMark() throws Exception {
+        var rendered = run(StandardScenarios.START_DOCUMENTS, null,
+                            "plan", "add", "--project", PROJECT,
+                            "--document", "doc/concepts/forgejo.adoc", "--copy", "--no-input");
+        assertAll(
+                            () -> assertTrue(rendered.contains("copied"), rendered),
+                            () -> assertFalse(rendered.contains("written by others"), rendered));
+    }
+
+    @Test
+    @DisplayName("--by-others without --document is refused with a catalogue line")
+    void byOthersWithoutDocumentsIsRefused() throws Exception {
+        var outcome = runWithCode(StandardScenarios.START_SOURCES, null,
+                            "plan", "add", "--project", PROJECT, "--by-others", "--no-input");
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("--by-others"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("--document"), outcome.rendered()));
+    }
+
+    @Test
+    @DisplayName("the dialogue's o marks the documents it just picked")
+    void documentsByOthersKey() throws Exception {
+        var rendered = run(StandardScenarios.START_SOURCES, "f\ndoc.md\no\n2\n\n",
+                            "plan", "add", "--project", PROJECT);
+        assertAll(
+                            () -> assertTrue(rendered.contains("written by others"), rendered),
+                            () -> assertTrue(rendered.contains("has started"), rendered));
+    }
+
+    @Test
     @DisplayName("a pull request is stored with its changed files untrusted and the plan starts")
     void planAddPullRequest() throws Exception {
         var rendered = run(StandardScenarios.START_PULL_REQUEST, null,
