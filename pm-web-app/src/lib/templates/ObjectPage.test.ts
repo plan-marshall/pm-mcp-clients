@@ -1,11 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
 import fs from 'node:fs';
 import path from 'node:path';
 import ObjectPageFixture from '../../test/fixtures/ObjectPageFixture.svelte';
 import { reportBox } from '../../lib/test/resizeObserver';
 import { styleOf, ruleOf, rulesOf } from '../../test/templateStyle';
+import { sideColumnStore } from '../stores/sideColumn';
 
 /**
  * `ObjectPage` (UX-P-03, template B): the head with kind, title, id, state and the acts, an
@@ -202,6 +204,23 @@ describe('the side column of the object page', () => {
     expect(screen.queryByTestId('side-column')).toBeNull();
     expect(screen.getByTestId('object-page-main')).not.toHaveAttribute('inert');
     expect(screen.getByTestId('object-page-main')).toBeVisible();
+  });
+
+  it('tells the shell whether its chat takes the screen', async () => {
+    const before = get(sideColumnStore);
+    const props = { ...PROPS, sideBody: 'The chat', sideOpen: true };
+    const rendered = render(ObjectPageFixture, { props });
+    reportBox(screen.getByTestId('object-page'), 1440, 800);
+    await tick();
+    expect(get(sideColumnStore)).toEqual({ shown: before.shown + 1, taken: before.taken });
+
+    reportBox(screen.getByTestId('object-page'), 390, 800);
+    await tick();
+    expect(get(sideColumnStore)).toEqual({ shown: before.shown + 1, taken: before.taken + 1 });
+
+    await rendered.rerender({ ...props, sideOpen: false });
+    await tick();
+    expect(get(sideColumnStore)).toEqual({ shown: before.shown, taken: before.taken });
   });
 
   it('uses the layer token and no viewport unit on the phone', () => {
