@@ -9647,15 +9647,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || previousState.startsWith("language.reconfigure"))) {
             recordInterfaceLanguage(body, previousState, linkName);
         }
-        if (previousState != null && (previousState.endsWith(".reconfigure")
-                || previousState.startsWith("settings.verify-providers"))) {
-            recordAspectAnswer(previousState, linkName, body);
-        }
-        if (previousState != null && previousState.startsWith("harness.")
-                && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
-            // The client posts this path, not the link's own href: the choice is recorded here too.
-            recordHarnessChoice(body);
-        }
+        recordStepAnswer(previousState, linkName, body);
         String newState;
         synchronized (this) {
             transitionTo(onboardingTarget(previousState, linkName, link.next()));
@@ -9778,6 +9770,28 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             if (selected != null && !selected.isBlank()) {
                 machineHarnessDefault = selected;
             }
+        }
+    }
+
+    /**
+     * Records what the step's state keeps through the client's step route: an aspect's own answer, or
+     * the harness choice, which the web client posts here rather than at the link's own href. A step
+     * that changes nothing records nothing.
+     *
+     * @param state    the state the step leaves, or {@code null} when it names none
+     * @param linkName the link the step took
+     * @param body     the step's request body
+     */
+    private void recordStepAnswer(@Nullable String state, @Nullable String linkName,
+            Map<String, Object> body) {
+        if (state == null) {
+            return;
+        }
+        if (state.endsWith(".reconfigure") || state.startsWith("settings.verify-providers")) {
+            recordAspectAnswer(state, linkName, body);
+        }
+        if (state.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
+            recordHarnessChoice(body);
         }
     }
 
