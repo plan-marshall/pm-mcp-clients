@@ -2,6 +2,8 @@
   import { t } from '../i18n';
   import Button from '../components/Button.svelte';
   import MascotFigure, { FIGURE_HEIGHT } from '../components/MascotFigure.svelte';
+  import ThemeChoice from '../shell/ThemeChoice.svelte';
+  import LocaleSwitch from '../shell/LocaleSwitch.svelte';
   import { runtimeStore } from '../stores/runtime';
 
   /**
@@ -18,7 +20,13 @@
   $: time = info?.revoked_at ?? '';
 
   /**
-   * Resolves the reason sentence following entry.adoc (§ #revoked) and web.revoked.reason.*.
+   * Resolves the reason sentence from the facts the wire sends.
+   *
+   * `stream.closed` carries a `reason` of `device_revoked` or `device_expired`, the actor that
+   * revoked it in `revoked_by` (the terminal, or the device's label) and the display-ready moment in
+   * `revoked_at` (StreamClosedEvent). No other reason exists on the wire, so a reason the app does
+   * not know, and one whose actor is missing, keeps the generic sentence instead of an invented
+   * line.
    */
   function resolveReason(
     revokedInfo: typeof info,
@@ -27,50 +35,21 @@
     revokedTime: string,
     translate: typeof $t,
   ): string {
-    const rawReason = revokedInfo?.reason ?? (fallbackKey || '');
-    if (!rawReason || rawReason === 'unknown' || rawReason === 'web.revoked.reason.unknown') {
-      return translate('web.revoked.reason.unknown');
-    }
+    const reason = revokedInfo?.reason ?? (fallbackKey || '');
+    const actor = revokedInfo?.revoked_by || revokedBy || '';
+    const time = revokedInfo?.revoked_at ?? revokedTime;
 
-    const device =
-      revokedInfo?.revoked_by ||
-      (revokedInfo as unknown as Record<string, string>)?.device ||
-      revokedBy ||
-      '';
-    const tVal =
-      revokedInfo?.revoked_at ??
-      (revokedInfo as unknown as Record<string, string>)?.time ??
-      revokedTime;
-
-    if (rawReason === 'device' || rawReason === 'web.revoked.reason.device') {
-      if (!device) {
+    if (reason === 'device_revoked') {
+      if (!actor) {
         return translate('web.revoked.reason.unknown');
       }
-      return translate('web.revoked.reason.device', { device, time: tVal });
-    }
-    if (rawReason === 'terminal' || rawReason === 'web.revoked.reason.terminal') {
-      return translate('web.revoked.reason.terminal', { time: tVal });
-    }
-    if (rawReason === 'others' || rawReason === 'all_others' || rawReason === 'web.revoked.reason.others') {
-      if (!device) {
-        return translate('web.revoked.reason.unknown');
+      if (actor.toLowerCase() === 'terminal') {
+        return translate('web.revoked.reason.terminal', { time });
       }
-      return translate('web.revoked.reason.others', { device, time: tVal });
+      return translate('devices.revoked.reason', { reason, by: actor, time });
     }
-    if (rawReason === 'self' || rawReason === 'this_device' || rawReason === 'web.revoked.reason.self') {
-      return translate('web.revoked.reason.self', { time: tVal });
-    }
-    if (rawReason === 'idle' || rawReason === 'web.revoked.reason.idle') {
-      return translate('web.revoked.reason.idle', { days: 30 });
-    }
-    if (rawReason === 'device_revoked') {
-      if (!device) {
-        return translate('web.revoked.reason.unknown');
-      }
-      return translate('devices.revoked.reason', { reason: rawReason, by: device, time: tVal });
-    }
-    if (rawReason === 'device_expired') {
-      return translate('devices.revoked.reason', { reason: rawReason, by: device, time: tVal });
+    if (reason === 'device_expired') {
+      return translate('devices.revoked.reason', { reason, time });
     }
     return translate('web.revoked.reason.unknown');
   }
@@ -90,6 +69,12 @@
 <div class="revoked-view" data-testid="revoked-view">
   <MascotFigure pose="access-ended" height={FIGURE_HEIGHT} />
   <div class="revoked-card">
+    <!-- Below 768 px the rail is hidden, so this page carries the browser's two choices. -->
+    <div class="entry-preferences" data-testid="revoked-preferences">
+      <ThemeChoice idPrefix="revoked" />
+      <LocaleSwitch idPrefix="revoked" />
+    </div>
+
     <h1 class="revoked-title">{$t('devices.revoked.title')}</h1>
     <hr class="revoked-divider" />
 
@@ -144,6 +129,22 @@
     border-radius: var(--radius-lg);
     padding: var(--space-8);
     box-shadow: var(--shadow-md);
+  }
+
+  /* The page's own choices show on a phone, where the rail is hidden. */
+  .entry-preferences {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-block-end: var(--space-4);
+  }
+
+  @media (min-width: 768px) {
+    .entry-preferences {
+      display: none;
+    }
   }
 
   .revoked-title {

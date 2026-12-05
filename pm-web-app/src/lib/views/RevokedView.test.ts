@@ -56,12 +56,12 @@ describe('RevokedView component', () => {
     expect(screen.getByTestId('pair-browser-button')).toHaveTextContent('Pair this browser');
   });
 
-  describe('reason lines (web.revoked.reason.*)', () => {
-    it('shows reason when revoked from another device (web.revoked.reason.device)', () => {
+  describe('reason lines (the reasons the wire sends)', () => {
+    it('names the device that revoked it (device_revoked with a device label)', () => {
       runtimeStore.update((s) => ({
         ...s,
         revokedInfo: {
-          reason: 'device',
+          reason: 'device_revoked',
           revoked_by: 'iPad (Safari)',
           revoked_at: '14:32',
         },
@@ -69,15 +69,16 @@ describe('RevokedView component', () => {
 
       render(RevokedView);
       expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-        'It was revoked from iPad (Safari) at 14:32.',
+        'It was revoked from iPad (Safari) 14:32.',
       );
     });
 
-    it('shows reason when revoked in the terminal (web.revoked.reason.terminal)', () => {
+    it('names the terminal when the terminal revoked it (device_revoked, revoked_by terminal)', () => {
       runtimeStore.update((s) => ({
         ...s,
         revokedInfo: {
-          reason: 'terminal',
+          reason: 'device_revoked',
+          revoked_by: 'terminal',
           revoked_at: '14:32',
         },
       }));
@@ -88,52 +89,22 @@ describe('RevokedView component', () => {
       );
     });
 
-    it('shows reason when all other devices were revoked (web.revoked.reason.others)', () => {
+    it('shows the expiry line for device_expired', () => {
       runtimeStore.update((s) => ({
         ...s,
         revokedInfo: {
-          reason: 'others',
-          revoked_by: 'Firefox on mbp-oliver',
-          revoked_at: '14:32',
+          reason: 'device_expired',
+          revoked_at: 'yesterday',
         },
       }));
 
       render(RevokedView);
       expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-        'All other devices were revoked from Firefox on mbp-oliver at 14:32.',
+        'It expired after not being used since yesterday.',
       );
     });
 
-    it('shows reason when this device was revoked from itself (web.revoked.reason.self)', () => {
-      runtimeStore.update((s) => ({
-        ...s,
-        revokedInfo: {
-          reason: 'self',
-          revoked_at: '14:32',
-        },
-      }));
-
-      render(RevokedView);
-      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-        'You revoked this browser at 14:32.',
-      );
-    });
-
-    it('shows reason when idle expiry occurred (web.revoked.reason.idle)', () => {
-      runtimeStore.update((s) => ({
-        ...s,
-        revokedInfo: {
-          reason: 'idle',
-        },
-      }));
-
-      render(RevokedView);
-      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-        'It was not used for 30 days, so its pairing expired.',
-      );
-    });
-
-    it('shows fallback reason when reason is unknown (web.revoked.reason.unknown)', () => {
+    it('shows the generic sentence when the reason is unknown', () => {
       runtimeStore.update((s) => ({
         ...s,
         revokedInfo: null,
@@ -146,26 +117,11 @@ describe('RevokedView component', () => {
       );
     });
 
-    it('falls back to unknown reason when actor is missing for device or others reasons', () => {
+    it('falls back to the generic sentence when device_revoked names no actor', () => {
       runtimeStore.update((s) => ({
         ...s,
         revokedInfo: {
-          reason: 'device',
-          revoked_by: '',
-          revoked_at: '14:32',
-        },
-      }));
-
-      const { unmount } = render(RevokedView);
-      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-        'Its pairing is no longer accepted.',
-      );
-      unmount();
-
-      runtimeStore.update((s) => ({
-        ...s,
-        revokedInfo: {
-          reason: 'others',
+          reason: 'device_revoked',
           revoked_by: '',
           revoked_at: '14:32',
         },
@@ -181,7 +137,8 @@ describe('RevokedView component', () => {
       runtimeStore.update((s) => ({
         ...s,
         revokedInfo: {
-          reason: 'terminal',
+          reason: 'device_revoked',
+          revoked_by: 'terminal',
           revoked_at: '14:32',
         },
       }));
@@ -205,22 +162,6 @@ describe('RevokedView component', () => {
         messagesStore.set(loadMessages('en'));
       }
     });
-  });
-
-  it('renders expiration reason when revokedInfo reason is device_expired', () => {
-    runtimeStore.update((s) => ({
-      ...s,
-      revokedInfo: {
-        reason: 'device_expired',
-        revoked_at: 'yesterday',
-      },
-    }));
-
-    render(RevokedView);
-
-    expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-      'It expired after not being used since yesterday.',
-    );
   });
 
   describe('the figure', () => {
