@@ -30,6 +30,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Guards the hygiene rules of the test tree that no compiler enforces, so a regression is a red
@@ -75,6 +77,10 @@ class TestSourceRulesTest {
 
     /** The package marker that makes a module a JSpecify module. */
     private static final Pattern NULL_MARKED = Pattern.compile("@(?:[\\w.]+\\.)?NullMarked\\b");
+
+    /** The declaration modifiers a type may carry between its annotations and its keyword. */
+    private static final Set<String> DECLARATION_MODIFIERS = Set.of("public", "protected", "private", "final",
+            "abstract", "static", "sealed", "non-sealed", "strictfp");
 
     @Test
     @DisplayName("the scan reaches the test sources of every module the root POM declares")
@@ -208,6 +214,29 @@ class TestSourceRulesTest {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::unlockedLoggers, "mentions-only.txt"),
                     "a comment that names the logger annotation is not a logger class");
+        }
+
+        @ParameterizedTest(name = "a {0} logger class without the lock trips the rule")
+        @ValueSource(strings = {"public", "protected", "private", "final", "abstract", "static", "sealed",
+                "non-sealed", "strictfp"})
+        @DisplayName("a logger class declared with any modifier without the lock is found")
+        void modifierWithoutLockIsFound(String modifier) throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::unlockedLoggers,
+                    "modifier-unlocked-" + modifier + ".txt");
+
+            assertEquals(1, violations.size(),
+                    () -> "the " + modifier + " logger must trip the rule: " + violations);
+            assertEquals("ModifierLoggingFixture", violations.getFirst().detail());
+        }
+
+        @ParameterizedTest(name = "a {0} logger class with the lock passes")
+        @ValueSource(strings = {"public", "protected", "private", "final", "abstract", "static", "sealed",
+                "non-sealed", "strictfp"})
+        @DisplayName("a logger class declared with any modifier and the lock passes")
+        void modifierWithLockPasses(String modifier) throws Exception {
+            assertEquals(List.of(),
+                    violationsInFixture(TestSourceRulesTest::unlockedLoggers, "modifier-locked-" + modifier + ".txt"),
+                    "a " + modifier + " class with the lock is clean");
         }
     }
 
@@ -389,12 +418,15 @@ class TestSourceRulesTest {
 
     /**
      * The start of the contiguous annotation run above a type declaration, or the declaration itself
-     * when no annotation precedes it. The scan is backward and annotation-shaped: it steps over an
-     * argument list by matching its parentheses, then over the annotation name to its {@code @}.
+     * when no annotation precedes it. The scan first steps over the declaration modifiers
+     * ({@code public}, {@code final}, …) between the annotations and the type keyword, so a marked
+     * class declared with one reads like one without. Then it is backward and annotation-shaped: it
+     * steps over an argument list by matching its parentheses, then over the annotation name to its
+     * {@code @}.
      */
     private static int annotationBlockStart(String code, int declarationStart) {
-        var start = declarationStart;
-        var cursor = declarationStart;
+        var start = skipDeclarationModifiers(code, declarationStart);
+        var cursor = start;
         while (cursor > 0) {
             var afterWhitespace = cursor;
             while (afterWhitespace > 0 && Character.isWhitespace(code.charAt(afterWhitespace - 1))) {
@@ -422,6 +454,28 @@ class TestSourceRulesTest {
             cursor = start;
         }
         return start;
+    }
+
+    /** The position before the declaration modifiers that precede a type keyword, or the keyword. */
+    private static int skipDeclarationModifiers(String code, int declarationStart) {
+        var cursor = declarationStart;
+        while (cursor > 0) {
+            var afterWhitespace = cursor;
+            while (afterWhitespace > 0 && Character.isWhitespace(code.charAt(afterWhitespace - 1))) {
+                afterWhitespace--;
+            }
+            var nameStart = afterWhitespace;
+            while (nameStart > 0 && (Character.isJavaIdentifierPart(code.charAt(nameStart - 1))
+                    || code.charAt(nameStart - 1) == '-')) {
+                nameStart--;
+            }
+            if (nameStart == afterWhitespace
+                    || !DECLARATION_MODIFIERS.contains(code.substring(nameStart, afterWhitespace))) {
+                return cursor;
+            }
+            cursor = nameStart;
+        }
+        return cursor;
     }
 
     private static int matchingOpenParen(String text, int closeIndex) {
