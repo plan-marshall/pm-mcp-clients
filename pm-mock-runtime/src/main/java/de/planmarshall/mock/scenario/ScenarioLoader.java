@@ -1105,7 +1105,6 @@ public class ScenarioLoader {
             }
             try {
                 failures.add(StateDefinition.ChatFailure.fromMap(failure));
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
             } catch (IllegalArgumentException e) {
                 throw new ScenarioValidationException(scenario, stateId, "chat_failures[" + i + "]", e.getMessage());
             }
@@ -1509,8 +1508,7 @@ public class ScenarioLoader {
                 }
             }
             // every codec refusal, checked or unchecked, is a validation error of the scenario
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | IllegalArgumentException e) {
             throw new ScenarioValidationException(scenario, null, "routes." + routeKey + "." + FIELD_REPRESENTATION,
                     "representation does not decode with the pm-api codec: " + e.getMessage());
         }
