@@ -16,8 +16,8 @@
  * - `entry.*` states have no web screen by the operator's decision of 2026-11-10; the fallback
  *   names the terminal command that shows them (PLAN-64, Operator Decisions);
  * - the states of the settings frame, the decision waits and the pairing page, listed in
- *   `OTHER_FRAME_STATES`. The onboarding frame cannot draw them, so it says so rather than
- *   guessing.
+ *   `OTHER_FRAME_STATES`. A settings state is drawn by the settings frame: the onboarding view
+ *   navigates there (`machine-settings.adoc:65`); the other families are answered by the fallback.
  */
 
 import type { Component } from 'svelte';
@@ -233,9 +233,10 @@ function isWorkingState(stateId: string): boolean {
 }
 
 /**
- * The states of the frames beside the onboarding, which the onboarding frame answers with the
- * fallback. Named one id at a time: a state added to one of those families has to be added here
- * deliberately, and until it is, the registry test is red.
+ * The states of the frames beside the onboarding. A state of the settings frame returns the app to
+ * the settings (`machine-settings.adoc:65`); the other families are answered by the fallback. Named
+ * one id at a time: a state added to one of those families has to be added here deliberately, and
+ * until it is, the registry test is red.
  */
 export const OTHER_FRAME_STATES = new Set([
   'settings.choose',

@@ -1677,6 +1677,36 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
     });
+
+    it('draws the Back of a store Change that still carries the store rows', async () => {
+      arrange(
+        onboardingState({
+          state: 'store.reconfigure',
+          summary: 'The credential store runs again with the recorded values',
+          aspect: 'store',
+          current: 'os',
+          stores: [
+            { kind: 'os', name: 'macOS Keychain', available: true, recommended: true },
+            { kind: 'file', name: 'Files in ~/.plan-marshall-mcp/credentials/', available: true },
+          ],
+          links: {
+            back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+            set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+          },
+        }),
+      );
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(onboardingState({ state: 'settings.choose' }));
+
+      render(OnboardingView);
+      // The stores[] branch draws the Back its state offers, beside the choice.
+      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
+
+      await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
+    });
   });
 
   it('shows the refusal of a refused Change instead of swallowing it', async () => {

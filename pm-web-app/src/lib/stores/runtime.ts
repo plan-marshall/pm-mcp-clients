@@ -757,6 +757,17 @@ export function openAddress(address: Address): void {
 }
 
 /**
+ * Opens an address by replacing the current history entry: Back never returns to the view the
+ * address left. The onboarding uses it when a settings state returns the app to the settings, so
+ * Back does not replay the same navigation into a loop.
+ *
+ * @param address the address to replace the current entry with
+ */
+export function replaceAddress(address: Address): void {
+  show(address, 'replace');
+}
+
+/**
  * @param status the status the runtime reports
  * @returns the lifecycle fields the store keeps, so every read of them agrees
  */

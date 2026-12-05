@@ -4479,9 +4479,14 @@ describe('PlanView chat side column', () => {
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
     expect(screen.queryByTestId('chat')).toBeNull();
 
-    // The ended act keeps its own branch: the follow-up card, not the live chat.
-    await fireEvent.click(screen.getByTestId('action-chat'));
+    // The address (the completion report's Chat act opens `plan … chat: true`) opens the ended
+    // card, the follow-up, never the live chat.
     expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+
+    // Closing it clears the address, so the open does not replay.
+    await fireEvent.click(screen.getByTestId('chat-end'));
+    await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
+    expect(get(runtimeStore).chatOpen).toBe(false);
   });
 
   it('shows the side chat alone, with no chat panel beside it on the plan page', async () => {

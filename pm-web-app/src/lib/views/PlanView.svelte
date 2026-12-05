@@ -2228,6 +2228,8 @@
               subjectKind="plan"
               projectId={plan.project.project_id}
               ended={Boolean(ended)}
+              endedChatOpen={chatOpen && ended !== null}
+              onChatClosed={hidePlanChat}
               pullRequestNumber={plan.pull_request_number ?? null}
               onChat={ended ? null : openPlanChat}
               chatCount={chatHiddenReplies}

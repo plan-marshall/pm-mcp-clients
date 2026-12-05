@@ -4,7 +4,7 @@ import { registerSideColumn, sideColumnStore } from './sideColumn';
 
 /**
  * The templates report the side columns they draw, so the shell can tell a hosted chat from a route
- * that merely carries `?chat=open` (`navigation.blade`'s side columns).
+ * that merely carries `?chat=open` (`navigation.adoc`, Side Columns).
  */
 describe('sideColumnStore', () => {
   it('reports no side column before any template draws one', () => {

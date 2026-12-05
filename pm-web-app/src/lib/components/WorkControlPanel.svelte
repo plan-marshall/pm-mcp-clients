@@ -61,6 +61,13 @@
     chatCount?: number;
     /** Whether the bar is hidden: the panel is a headless act runner, its dialogues only (a row menu's acts). */
     hideBar?: boolean;
+    /**
+     * Whether the address asks for the ended work's chat (`?chat=open` on an ended plan): the panel
+     * then opens its own ended card, the follow-up, as the completion report's Chat act states.
+     */
+    endedChatOpen?: boolean;
+    /** Clears the address's chat when the panel closes it, so the open does not replay. */
+    onChatClosed?: () => void;
   }
 
   let {
@@ -82,6 +89,8 @@
     onChat = null,
     chatCount = 0,
     hideBar = false,
+    endedChatOpen = false,
+    onChatClosed = () => {},
   }: Props = $props();
 
   let actions = $state<WorkActions | null>(null);
@@ -802,7 +811,16 @@
     chatOpen = false;
     chat = null;
     endedProposal = null;
+    onChatClosed();
   }
+
+  // The completion report's Chat act opens the plan with `?chat=open`: on an ended plan that asks
+  // for the ended card, which the address alone cannot reach otherwise (`completion-report.adoc:59`).
+  $effect(() => {
+    if (ended && endedChatOpen && !chatOpen) {
+      void openChat();
+    }
+  });
 
   async function endTheChat(): Promise<void> {
     chatBusy = true;
@@ -813,6 +831,7 @@
       chatOpen = false;
       chat = null;
       endedProposal = null;
+      onChatClosed();
     } catch (err: unknown) {
       chatNoticeIsInfo = false;
       chatNotice = $t('control.action.failed', { reason: reasonOf(err) });

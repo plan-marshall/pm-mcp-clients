@@ -9739,15 +9739,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     }
 
     /**
-     * Records what a later run submitted at its own state: a plan default, the credential store, the
-     * provider check, or nothing the aspect keeps. A run that leaves through {@code back} recorded
-     * nothing, so it changes nothing.
-     *
-     * @param state    the reconfigure state the step left
-     * @param linkName the link the step took
-     * @param body     the step's request body
-     */
-    /**
      * Records the harnesses a harness step chose and the default among them, so a Change is written
      * rather than answered with a state transition alone, and the config read serves it back.
      *
@@ -9774,7 +9765,17 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         }
     }
 
-    private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body) {        if (state.startsWith("settings.verify-providers")) {
+    /**
+     * Records what a later run submitted at its own state: a plan default, the credential store, the
+     * provider check, or nothing the aspect keeps. A run that leaves through {@code back} recorded
+     * nothing, so it changes nothing.
+     *
+     * @param state    the reconfigure state the step left
+     * @param linkName the link the step took
+     * @param body     the step's request body
+     */
+    private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body) {
+        if (state.startsWith("settings.verify-providers")) {
             if ("yes".equals(linkName) || LINK_SET.equals(linkName) || linkName == null) {
                 machineProvidersVerified = providerCheckSucceeds(state);
             }

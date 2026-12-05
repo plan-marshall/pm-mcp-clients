@@ -182,6 +182,8 @@ describe('OverviewView component', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
     runtimeStore.set(
       makeRuntimeState({
         isInitialized: true,

@@ -33,7 +33,7 @@
   export let notice = false;
   /** The side column's content (the chat). */
   export let side: Snippet | undefined = undefined;
-  /** Whether the side column is shown, from `chat=open`. */
+  /** Whether the side column is shown: the page docks it, the address's `chat=open` no longer decides. */
   export let sideOpen = false;
   /** The act that hides the side column; the view replaces the address (`Escape` included). */
   export let onHideSide: () => void = () => {};

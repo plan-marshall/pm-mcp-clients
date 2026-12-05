@@ -20,7 +20,7 @@
     startOnboardingAuto,
     completedStepNumbers,
     requestedOnboardingStep,
-    openAddress,
+    replaceAddress,
   } from '../stores/runtime';
 
   /**
@@ -120,10 +120,11 @@
 
   // A state of the settings frame belongs to the settings view: the onboarding answered a Change
   // (its `set`) or its `back`, so the app returns to the settings rather than drawing a fallback with
-  // no screen of its own (`machine-settings.adoc:65`).
+  // no screen of its own (`machine-settings.adoc:65`). The entry is replaced, so Back never replays
+  // the same navigation into a loop.
   $: if (isSettingsState && returnedFromOnboarding !== stateId) {
     returnedFromOnboarding = stateId;
-    openAddress({ route: 'settings' });
+    replaceAddress({ route: 'settings' });
   }
 
   /**

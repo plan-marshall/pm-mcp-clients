@@ -554,7 +554,7 @@
       case 'next':
         return $t('control.epic.next_any');
       case 'auto':
-        if (availability?.autoEnabled === undefined) return $t('control.epic.auto.title');
+        if (typeof availability?.autoEnabled !== 'boolean') return $t('control.epic.auto.title');
         return $t(availability.autoEnabled ? 'control.epic.auto_off' : 'control.epic.auto_on');
       case 'common_files':
         return $t('control.epic.overlap_change');
