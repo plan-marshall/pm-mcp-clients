@@ -1087,6 +1087,36 @@ describe('DecisionView component', () => {
       );
     });
 
+    it('shows no answer line when the reload drops the decision and the request is rejected', async () => {
+      let list = [mockDecision, mockWaiver];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      let reject: ((err: unknown) => void) | null = null;
+      vi.spyOn(apiClient, 'answerDecision').mockImplementation(
+        () =>
+          new Promise((_resolve, rejectPromise) => {
+            reject = (err) => rejectPromise(err);
+          }),
+      );
+      const emit = captureEvents();
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+
+      // Another client closes the decision: a reload drops it while this answer is in flight.
+      list = [mockWaiver];
+      await emit('decision.opened', {});
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+
+      await act(() => reject!(new Error('conflict')));
+
+      expect(screen.queryByText('Decided: Rebase onto main')).toBeNull();
+      expect(
+        await screen.findByText(
+          'Try again; if it keeps taking this long, check that the runtime is running.',
+        ),
+      ).toBeInTheDocument();
+    });
+
     it('says where and how a decision was answered elsewhere', async () => {
       const emit = captureEvents();
       render(DecisionView);
@@ -1339,6 +1369,32 @@ describe('DecisionView component', () => {
 
       expect(within(detail).getByTestId('options-dec-split-dependent-1')).toBeInTheDocument();
       expect(within(detail).queryByTestId('part-reopened-dec-split-dependent')).toBeNull();
+    });
+
+    it('keeps a chain closed while a hidden prerequisite is unanswered', async () => {
+      const chain: DecisionEnvelope = {
+        ...multipartDecision,
+        parts: [
+          multipartDecision.parts[0],
+          { ...multipartDecision.parts[1], recommendation: '1' },
+          {
+            part_id: '3',
+            question: 'Which format?',
+            answer_type: 'one_option',
+            dependency: 'depends on part 2: Automatically',
+            options: [
+              { key: '1', label: 'JSON lines' },
+              { key: '2', label: 'SQLite' },
+            ],
+          },
+        ],
+      };
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([chain]);
+      const detail = await renderOpen('dec-multipart');
+
+      // Part 1 is unanswered, so part 2 waits; part 3 must wait too, not open on part 2's default.
+      expect(within(detail).queryByTestId('options-dec-multipart-1')).toBeNull();
+      expect(within(detail).queryByTestId('options-dec-multipart-2')).toBeNull();
     });
 
     it('waits for the part a dependency names by its id', async () => {
@@ -2035,6 +2091,44 @@ describe('DecisionView component', () => {
       ).toBe('1');
       expect(screen.getAllByText('How is it migrated?').length).toBeGreaterThan(0);
       expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled();
+    });
+
+    it('sends the typed words of an unmapped own-words part in a multipart answer', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...multipartDecision,
+          parts: multipartDecision.parts.map((part) => ({ ...part, allow_own_words: true })),
+        },
+      ]);
+      const detail = await renderOpen('dec-multipart');
+      vi.spyOn(apiClient, 'interpretDecision').mockResolvedValue({
+        interpretation_type: 'OPTION',
+        mapped_option_key: '',
+        read_back_text: 'Use a file per plan, and say why',
+      });
+
+      await fireEvent.click(within(detail).getAllByText('in my own words')[0]);
+      await fireEvent.input(screen.getByTestId('own-words-dec-multipart-0'), {
+        target: { value: 'Use a file per plan, and say why' },
+      });
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Read back' }));
+      await screen.findByText('I understood: Use a file per plan, and say why');
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Correct' }));
+
+      await waitFor(() =>
+        expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
+      );
+      await fireEvent.click(
+        within(detail).getAllByTestId(/^options-dec-multipart-/)[1].querySelector('input[value="1"]')!,
+      );
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-multipart',
+        answerPayload({
+          part_answers: { '1': 'Use a file per plan, and say why', '2': '1' },
+        }),
+      );
     });
 
     it('asks again when the words could not be read clearly', async () => {
