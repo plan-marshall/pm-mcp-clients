@@ -21,6 +21,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `PlanChanges.svelte:569` (`.change-unplanned`) is `:588` (lines 153, 177, 222, 236). PLAN-235 (#716 `79effc72`) landed: the vocabulary baseline stays 38 findings in 11 files and the gate "after PLAN-211, 12 shared files" holds; `OnboardingView.svelte` +3 lines at `:87-96`, `onboarding.spec.js` +89 lines at `:248-335`, `onboarding.adoc` +1 line from `:44`.
 
+> **Landing note 2026-12-05:** PLAN-221 (#722 `ba3b8b66`) landed: `PlanView.svelte` line shifts about −2 to 0 before `:560`, +24 to +27 across `:560-2470`, +40 after the Intent block (UpLink sites `1947/2114/2126`→`1971/2140/2152`); the Prettier fold re-indented the file (review diffs with `-w`). The attention border `PlanView.svelte:2600` (line 230) is the `.node-item--waiting` border now at `:2847`. PLAN-217 (#720) and PLAN-232 (#721) landed: the theme-readability workflow is green on `main`.
+
 ## Objective
 
 Remove the old token aliases and add a stylelint rule that fails on a raw hex value or an old token name in a view (VD-S-08; stylelint approved by the operator).

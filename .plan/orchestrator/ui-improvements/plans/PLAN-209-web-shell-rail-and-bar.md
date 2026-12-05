@@ -25,6 +25,8 @@ workstream: WS-02
 
 > **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `client.ts:5315-5316` is `:5325-5326` (line 22).
 
+> **Landing note 2026-12-05:** PLAN-221 (#722 `ba3b8b66`) landed: `PlanView.svelte` line shifts about −2 to 0 before `:560`, +24 to +27 across `:560-2470`, +40 after the Intent block (UpLink sites `1947/2114/2126`→`1971/2140/2152`); the Prettier fold re-indented the file (review diffs with `-w`). Its `PlanView.svelte` anchors (lines 18, 36-39, 85-88) were drifted at base and are unrepaired: re-ground at emit.
+
 ## Objective
 
 The frame's rail and bottom bar name, count and link their destinations in ways the design does not allow. The shell's Up comes and goes:

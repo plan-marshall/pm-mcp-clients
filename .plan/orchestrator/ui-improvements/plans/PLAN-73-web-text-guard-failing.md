@@ -18,6 +18,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-210 (#711) landed: the `ProcessDesigner` baseline (de 9 / en 8) is unchanged and holds; the three new `aria-label` and `legend` texts come from the catalogue; PLAN-207 (#710) removed three `tokens.test.ts` allowlist rows.
 
+> **Landing note 2026-12-05:** PLAN-221 (#722) landed: the tool-name and tool-target spans `PlanView.svelte:1869-1871` (lines 136, 149) are `:2057`. PLAN-232 (#721) landed: the theme-readability workflow is green on `main` (line 11: "red on `main`" is stale; `npm run test:theme` stays valid locally); the gate "PLAN-232 and PLAN-192 landed" is met, the plan stays parked on the operator's word.
+
 ## Objective
 
 Switch the text guard to failing mode with an empty baseline, after the view plans replaced the affected screens (CC-S-07).

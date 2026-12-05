@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-232",
+  "slug": "ci-theme-readability-green",
+  "workstream": "WS-02",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-232-ci-theme-readability-green",
+  "pr": "721",
+  "landing": "landings/PLAN-232.md",
+  "seq": 232
+}

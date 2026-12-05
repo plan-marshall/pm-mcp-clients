@@ -24,6 +24,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-211 (#708) landed: the dependency on it and `Toggle.svelte:92-94` is satisfied; the "duplicated guard" note names `motion-and-breakpoints.test.ts` (`SegmentedControl` is still its own); the three `tokens.test.ts` allowlist rows PLAN-207 (#710) removed are gone; its UA-091 carrier stands.
 
+> **Landing note 2026-12-05:** PLAN-221 (#722 `ba3b8b66`) landed: `PlanView.svelte` line shifts about −2 to 0 before `:560`, +24 to +27 across `:560-2470`, +40 after the Intent block (UpLink sites `1947/2114/2126`→`1971/2140/2152`); the Prettier fold re-indented the file (review diffs with `-w`). `PlanView:2835` and `:2730` (lines 18, 100, 216) are `:2985`; drop 221 from the "1 each" overlap (line 267); `NodeNarrative.svelte:353` holds.
+
 ## Objective
 
 The operator's decision (`README.adoc:52`) says: "The token rules — no raw colour literal and no old token name in a view or a component — are enforced with stylelint in the Maven build." Today no stylelint exists (`package.json:32-56`). The token rules live as regex scans in `tokens.test.ts` (`:792-833`). UA-093 found what those scans miss:

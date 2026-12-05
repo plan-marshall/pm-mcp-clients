@@ -20,6 +20,8 @@ workstream: WS-07
 
 > **Landing note 2026-12-04:** PLAN-207 (#710), PLAN-211 (#708), PLAN-218 (#709) landed: the `WorkControlPanel` anchors moved by about 200 lines, the `StartView` anchors (`:907-935`, `:1116-1170`) shifted, and PLAN-207 is no longer an overlap.
 
+> **Landing note 2026-12-05:** PLAN-217 (#720 `a2547b10`) landed: line 15 "217 and 218 first, or merge main" is closed; the anchors into `DecisionView.test.ts` and `decisions.spec.js` (lines 84, 103, 169, 172) all moved (`DecisionView.test.ts` +727 lines, `decisions.spec.js` `:129-142`, `:205+`).
+
 ## Objective
 
 The AGREED design shows the same `Chat` in every place the operator talks to a role: a decision, the start, the decomposition,

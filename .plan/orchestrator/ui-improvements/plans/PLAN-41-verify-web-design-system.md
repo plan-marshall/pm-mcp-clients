@@ -16,6 +16,8 @@ workstream: WS-02
 
 > **Landing note 2026-12-04:** PLAN-207 (#710), PLAN-209 is not landed, PLAN-211 (#708) landed: two of its three predecessors are met; its results age with them.
 
+> **Landing note 2026-12-05:** PLAN-232 (#721) landed: the theme-readability audit is green on `main` and can be cited from the workflow (line 13 says "red on `main` since PLAN-229; a check that cannot run is `not verified`"): revisit the rewording of CC-V-01, CC-V-07 and VD-V-02 to `npm run test:theme` at emit.
+
 ## Objective
 
 Run the design-system checks against the merged code and record the result. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20410`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
