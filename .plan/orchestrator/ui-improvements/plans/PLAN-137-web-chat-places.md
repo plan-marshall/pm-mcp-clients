@@ -181,7 +181,8 @@ Specification: `doc/design/web-app/chat.adoc` § `#everywhere`, `#placement`, `#
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-136` (and through it C1, B3); `PLAN-142` (the side column on `WizardPage` and `TriagePage`; D6); the operator's answers to O3 (who adopts the chat in the views) and O10 (the two chat addresses). `PLAN-143` is soft: the `open=` forms of status cards and reference chips are written only once it has landed; until then the pushed address is the only form.
+- Depends on: PLAN-136, PLAN-142, PLAN-143
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-136` (and through it C1, B3); `PLAN-142` (the side column on `WizardPage` and `TriagePage`; D6); the operator's answers to O3 (who adopts the chat in the views) and O10 (the two chat addresses). `PLAN-143` is soft: the `open=` forms of status cards and reference chips are written only once it has landed; until then the pushed address is the only form.
 - Overlaps with:
   - `PLAN-51` (parked): `DecisionView.svelte`; this plan supersedes its deliverable 6 ("chat guards") and the chat line of its design-review amendment.
   - `PLAN-53` (parked): `StartView.svelte`; its chat line of the amendment is superseded.

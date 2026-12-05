@@ -78,7 +78,8 @@ Run the checks of the inbox, running work, start, epic, projects, reports, desig
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-49` (`web-attention-inbox`), `PLAN-52` (`web-running-work`), `PLAN-53` (`web-start-wizard`), `PLAN-58` (`web-epic-page`), `PLAN-59` (`web-projects-and-onboarding`), `PLAN-54` (`web-reports-and-designer`, reports only now), `PLAN-88` (`web-designer-panes`), `PLAN-60` (`web-settings-one-place`), `PLAN-76` (`shared-port-assignment`, shipped), and, from the former `PLAN-61` and `PLAN-67` (superseded), `PLAN-39` (shipped), `PLAN-43`, `PLAN-45`, `PLAN-47`, `PLAN-46`, `PLAN-55`, `PLAN-62`, `PLAN-51`, `PLAN-83`, `PLAN-85`
+- Depends on: PLAN-49, PLAN-52, PLAN-53, PLAN-58, PLAN-59, PLAN-54, PLAN-88, PLAN-60, PLAN-76, PLAN-39, PLAN-43, PLAN-45, PLAN-47, PLAN-46, PLAN-55, PLAN-62, PLAN-51, PLAN-85
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-49` (`web-attention-inbox`), `PLAN-52` (`web-running-work`), `PLAN-53` (`web-start-wizard`), `PLAN-58` (`web-epic-page`), `PLAN-59` (`web-projects-and-onboarding`), `PLAN-54` (`web-reports-and-designer`, reports only now), `PLAN-88` (`web-designer-panes`), `PLAN-60` (`web-settings-one-place`), `PLAN-76` (`shared-port-assignment`, shipped), and, from the former `PLAN-61` and `PLAN-67` (superseded), `PLAN-39` (shipped), `PLAN-43`, `PLAN-45`, `PLAN-47`, `PLAN-46`, `PLAN-55`, `PLAN-62`, `PLAN-51`, `PLAN-83`, `PLAN-85`
 - Overlaps with: other verification plans may update the same analysis matrix (one shared file)
 - Adjacent to: the plans verified; their code stays untouched
 

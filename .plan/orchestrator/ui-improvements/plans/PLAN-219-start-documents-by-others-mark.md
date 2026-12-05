@@ -182,7 +182,8 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 
 ## Dependencies and Sequencing
 
-- **Depends on:** PLAN-218 (part 1). It runs after PLAN-218 lands, because both change the sources step of `StartView.svelte`.
+- Depends on: PLAN-218
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): PLAN-218 (part 1). It runs after PLAN-218 lands, because both change the sources step of `StartView.svelte`.
 - **The package's dependencies** (`start-contract`, `cli-start`, `web-start`) are `done` (`doc/plans/README.adoc:234-250`).
 - **Size:** about 19 code files, above the 15 the drafting rule prefers. If the outline counts more, the web half (deliverable 3) may go to a part 3 on the operator's word. The contract and the terminal stay together.
 - **Overlaps** (code files; none reaches 5):

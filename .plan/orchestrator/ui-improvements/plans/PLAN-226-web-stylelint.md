@@ -256,7 +256,8 @@ The plan also carries:
 
 ## Dependencies and Sequencing
 
-- **Depends on:**
+- Depends on: PLAN-72, PLAN-211
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged):
   - PLAN-72 (re-scoped, "old tokens out"). The old-name and dot-token rules fail the lint while the old names or the ten UA-084 uses stand, and both plans share `tokens.test.ts`, `theme-readability.adoc` and four of the five transition files.
   - PLAN-211 through PLAN-72, which waits for it: `Toggle.svelte:92-94` fails the duration rule until PLAN-211 lands.
 - **Overlaps** (code files shared; none reaches 5, so none blocks):

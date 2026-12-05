@@ -77,7 +77,8 @@ Run the closing checks of the web review: the guard in failing mode, the visual 
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-73` (`web-text-guard-failing`), `PLAN-72` (`web-token-cleanup-lint`), `PLAN-74` (`web-design-docs-closure`), `PLAN-76` (`shared-port-assignment`)
+- Depends on: PLAN-73, PLAN-72, PLAN-74, PLAN-76
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-73` (`web-text-guard-failing`), `PLAN-72` (`web-token-cleanup-lint`), `PLAN-74` (`web-design-docs-closure`), `PLAN-76` (`shared-port-assignment`)
 - Overlaps with: other verification plans may update the same analysis matrix (one shared file)
 - Adjacent to: the plans verified; their code stays untouched
 

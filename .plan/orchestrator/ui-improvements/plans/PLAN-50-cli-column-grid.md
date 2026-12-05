@@ -87,7 +87,8 @@ Source of this plan (read before scoping):
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-44` (`cli-colour-roles-and-brand`)
+- Depends on: PLAN-44
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-44` (`cli-colour-roles-and-brand`)
 - Overlaps with: none known at staging
 - Adjacent to: none
 

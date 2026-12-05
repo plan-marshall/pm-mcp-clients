@@ -158,7 +158,8 @@ Source of this plan (read before scoping):
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-07` (`cli-terminal-design-docs`, shipped), `PLAN-34` (`cli-display-layer`), `PLAN-15` (`cli-footer-and-help-overlay`, shipped)
+- Depends on: PLAN-07, PLAN-34, PLAN-15
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-07` (`cli-terminal-design-docs`, shipped), `PLAN-34` (`cli-display-layer`), `PLAN-15` (`cli-footer-and-help-overlay`, shipped)
 - Overlaps with: touches every view package: runs after `cli-display-layer`; `PLAN-50` (the column grid) follows it
 - Adjacent to: none
 

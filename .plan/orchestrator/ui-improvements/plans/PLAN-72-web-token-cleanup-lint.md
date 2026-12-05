@@ -95,7 +95,8 @@ Source of this plan (read before scoping):
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-70` (`web-light-theme-pass`), `PLAN-76` (`shared-port-assignment`)
+- Depends on: PLAN-70, PLAN-76
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-70` (`web-light-theme-pass`), `PLAN-76` (`shared-port-assignment`)
 - Overlaps with: none known at staging
 - Adjacent to: none
 

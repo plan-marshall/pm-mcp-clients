@@ -80,7 +80,8 @@ Run the presentation checks and the key-task walk of the terminal client against
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-07` (`cli-terminal-design-docs`), `PLAN-44` (`cli-colour-roles-and-brand`, with the style and glyph classes of the former `PLAN-38`), `PLAN-50` (`cli-column-grid`), and, from the former `PLAN-40` and `PLAN-56` (superseded), `PLAN-14` (shipped), `PLAN-30`, `PLAN-34`, `PLAN-05` (shipped), `PLAN-24`, `PLAN-15` (shipped), `PLAN-36`, `PLAN-42`, `PLAN-48`, `PLAN-84`, `PLAN-86`, `PLAN-76` (`shared-port-assignment`)
+- Depends on: PLAN-07, PLAN-44, PLAN-50, PLAN-14, PLAN-30, PLAN-34, PLAN-05, PLAN-24, PLAN-15, PLAN-36, PLAN-48, PLAN-84, PLAN-86, PLAN-76
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-07` (`cli-terminal-design-docs`), `PLAN-44` (`cli-colour-roles-and-brand`, with the style and glyph classes of the former `PLAN-38`), `PLAN-50` (`cli-column-grid`), and, from the former `PLAN-40` and `PLAN-56` (superseded), `PLAN-14` (shipped), `PLAN-30`, `PLAN-34`, `PLAN-05` (shipped), `PLAN-24`, `PLAN-15` (shipped), `PLAN-36`, `PLAN-42`, `PLAN-48`, `PLAN-84`, `PLAN-86`, `PLAN-76` (`shared-port-assignment`)
 - Overlaps with: other verification plans may update the same analysis matrix (one shared file)
 - Adjacent to: the plans verified; their code stays untouched
 

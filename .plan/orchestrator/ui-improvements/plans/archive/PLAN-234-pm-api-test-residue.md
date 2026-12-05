@@ -56,6 +56,7 @@ Close the test-suite hygiene items the landings left open: the two log-asserting
 ## Claim Labels
 
 - OBSERVED: `@EnableTestLogger` is used only by `ChatProposalsTest` and `MockRuntimeExtensionLoggingTest`, both in `pm-mock-runtime`; no `@ResourceLock` exists in Java code — read by repository search at `1480bb14`
+  - verdict: contradicted | checked_at: 3564a181892a9d766beef63329011e68cf6e46f6 | by: ui-improvements/analyze | rescoped: no | evidence: five @ResourceLock users exist in pm-operator at 1480bb14 (ExitCodesTest, PicocliLanguageTest, PmOperatorTest, RefusalStreamTest, StartDialogueTest: git grep -c ResourceLock 1480bb14 -- pm-operator/src/test = 2 each); the two @EnableTestLogger users in pm-mock-runtime claim holds
 - OBSERVED: `junit-platform.properties` with `parallel.enabled=true`, `mode.default=same_thread`, `mode.classes.default=concurrent` in `pm-api`, `pm-mock-runtime`, `pm-operator` test resources
 - OBSERVED: root `pom.xml:183` bans `org.hamcrest:hamcrest:*:jar:test` for `pm-api`; no `org.hamcrest` import exists
 - OBSERVED: `ShippedProfileUsageModelTest.java:73-78` checks a leading `/` and length only
@@ -63,7 +64,9 @@ Close the test-suite hygiene items the landings left open: the two log-asserting
 - OBSERVED: ADR `doc/adr/002-tests-read-no-documentation.adoc` states "A test never reads a file below `doc/`"
 - HYPOTHESIS: the recorded coverage (0.72, 0.73) still holds at `1480bb14` — confirm by the first measurement (verify-at-outline); refutation re-scopes deliverable 4
 - HYPOTHESIS: a single guard in `pm-api` can scan test sources of every module through a relative path; if the build runs `pm-api` without the sibling sources on disk, one guard per module is needed — confirm at `pm-api/pom.xml` and the scan helper (verify-at-outline)
+  - verdict: corroborated | checked_at: 3564a181892a9d766beef63329011e68cf6e46f6 | by: ui-improvements/analyze | rescoped: n/a | evidence: TestSourceRulesTest.java:502-522 resolves the repository root from the code source and discovers every top-level module src/test/java; asserted against the root pom module set at :78
 - HYPOTHESIS: a `ResourceLock` on one shared key per class is enough because the two classes only share the JUL root logger — confirm by running the module with the lock removed (the two classes fail or flake)
+  - verdict: unverifiable | checked_at: 3564a181892a9d766beef63329011e68cf6e46f6 | by: ui-improvements/analyze | rescoped: n/a | evidence: sufficiency of one shared lock key is not shown by reading (the confirming run with the lock removed is a run); the JUL handler is JVM-global
 - Verify-first clause: re-run the search for `@EnableTestLogger`, `org.hamcrest` and `nonEmptyStrings` at outline; new users since `1480bb14` extend the sweep.
 
 ## Expected Surface

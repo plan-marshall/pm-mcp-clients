@@ -180,7 +180,8 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-138`, `PLAN-139`; `PLAN-123` landing; the operator's answer to O10.
+- Depends on: PLAN-138, PLAN-139, PLAN-123
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-138`, `PLAN-139`; `PLAN-123` landing; the operator's answer to O10.
 - Overlaps with:
   - `PLAN-123` (running): `AnswerCommand.java`.
   - `PLAN-30` (staged): `AnswerCommand`, `WorkActionDialogue`, `operator.*.properties`, `LiteralTextGuardTest`.

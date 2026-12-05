@@ -214,7 +214,8 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 
 ## Dependencies and Sequencing
 
-- **Depends on:** PLAN-205 (launched), which changes the focus rules of `BottomBar.svelte` and `NavRail.svelte` that this plan's markup sits under.
+- Depends on: PLAN-205
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): PLAN-205 (launched), which changes the focus rules of `BottomBar.svelte` and `NavRail.svelte` that this plan's markup sits under.
 - **Overlaps:**
 - **PLAN-85 (staged, waits): 5**, `BottomBar.svelte`, `BottomBar.test.ts`, `NavRail.svelte`, `runtime.ts` and `runtime.test.ts`. **This blocks: the two never run at the same time.**
 - PLAN-208 (staged with this one): 4, `PlanView.svelte`, `PlanView.test.ts`, `runtime.ts` and `runtime.test.ts`. Run after PLAN-208.
