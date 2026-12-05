@@ -318,6 +318,15 @@ The chat's shared keys, both clients', are `control.chat.*` (link:../shared/work
 |Dictate with your system: {platform, select, mac {Fn Fn} windows {Win+H} other {the microphone of your keyboard}}
 |Diktiere mit deinem System: {platform, select, mac {Fn Fn} windows {Win+H} other {das Mikrofon deiner Tastatur}}
 
+|===
+
+The dictation choice of this browser belongs to a package this design does not build yet. It is design text until the plan that builds dictation adds the key to a catalogue file and a pack; no test reads it.
+
+.Texts to add
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
 |`web.voice.browser_choice`
 |Dictation in this browser
 |Diktieren in diesem Browser
