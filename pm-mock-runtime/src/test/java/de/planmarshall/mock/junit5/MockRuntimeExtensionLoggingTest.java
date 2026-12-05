@@ -20,6 +20,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 import de.cuioss.test.juli.LogAsserts;
 import de.cuioss.test.juli.TestLogLevel;
@@ -31,6 +32,7 @@ import de.cuioss.test.juli.junit5.EnableTestLogger;
  */
 @DisplayName("MockRuntimeExtension logging")
 @EnableTestLogger
+@ResourceLock("jul-root-logger")
 class MockRuntimeExtensionLoggingTest {
 
     @Test

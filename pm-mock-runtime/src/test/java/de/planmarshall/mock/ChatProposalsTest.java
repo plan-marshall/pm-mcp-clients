@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -87,6 +88,7 @@ import de.planmarshall.mock.scenario.StateDefinition;
 @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @EnableGeneratorController
 @EnableTestLogger
+@ResourceLock("jul-root-logger")
 class ChatProposalsTest {
 
     private static final String AUTH_HEADER = "Authorization";
