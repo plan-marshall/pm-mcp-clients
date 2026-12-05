@@ -18,6 +18,8 @@ workstream: WS-04
 
 > **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `client.ts:1623/1624` is `:1633/1634` (lines 12, 34, 138, 139).
 
+> **Handle-open note 2026-12-05** (handle-open, orchestrator, threshold 70 set by the operator: "handle-open. auto-decide at 70%+ confidence"; see `epic.md` Decisions 2026-12-05): no further operator word is needed to emit: the carrier is decided (the engine's `pick` link of `source-documents.pick`, 2026-12-03) and the engine spec holds it (`pm-mcp-core` `state-catalogue/09-bootstrap-and-lessons.adoc:183`). It waits only for a free slot and never beside PLAN-140; it shares `StartView.svelte` and its test with the running PLAN-236 (2 files, under the five-file rule). Re-ground the `client.ts` (+10 after `:553`) and `StartView` (`:547-557`) anchors at emit. The engine question that `add_documents` takes no `by_others` argument is now question 14 of `briefs/engine-contract-questions.md`.
+
 ## Objective
 
 The operator can mark picked documents as written by others: a list a capture tool made from a screen and a voice recording, or a colleague's notes. They are then read as third-party content, not as the operator's own words.
@@ -180,7 +182,8 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 
 ## Dependencies and Sequencing
 
-- **Depends on:** PLAN-218 (part 1). It runs after PLAN-218 lands, because both change the sources step of `StartView.svelte`.
+- Depends on: PLAN-218
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): PLAN-218 (part 1). It runs after PLAN-218 lands, because both change the sources step of `StartView.svelte`.
 - **The package's dependencies** (`start-contract`, `cli-start`, `web-start`) are `done` (`doc/plans/README.adoc:234-250`).
 - **Size:** about 19 code files, above the 15 the drafting rule prefers. If the outline counts more, the web half (deliverable 3) may go to a part 3 on the operator's word. The contract and the terminal stay together.
 - **Overlaps** (code files; none reaches 5):

@@ -199,7 +199,8 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 
 ## Dependencies and Sequencing
 
-- **Depends on:** PLAN-204 (staged). **It runs strictly after PLAN-204 lands** (the operator's decision). They share `EpicDecompositionView.svelte`, `EpicDecompositionView.test.ts` and `decomposition.spec.js` (3 code files). PLAN-204 drops `?project=` from `decomposition.spec.js:8,95` and resolves the epic's project at `EpicDecompositionView.svelte:22`. The run re-grounds every line after that landing.
+- Depends on: PLAN-204
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): PLAN-204 (staged). **It runs strictly after PLAN-204 lands** (the operator's decision). They share `EpicDecompositionView.svelte`, `EpicDecompositionView.test.ts` and `decomposition.spec.js` (3 code files). PLAN-204 drops `?project=` from `decomposition.spec.js:8,95` and resolves the epic's project at `EpicDecompositionView.svelte:22`. The run re-grounds every line after that landing.
 - **D0 can stop deliverable 1.** The orchestrator may put D0's question to the operator before the emit, so that the run does not stop there.
 - **Overlaps** (code files; none reaches 5):
 - PLAN-218 (staged with this run): 2, `StartView.svelte` and `StartView.test.ts`, in different blocks (decomposition against sources).

@@ -14,6 +14,10 @@ workstream: WS-03
 
 > **Landing note 2026-12-05:** PLAN-232 (#721) landed: re-check line 97 ("The suite is red on `main`", CC-V-01) and line 12 against the green theme-readability workflow (a `-Pe2e` redness is a different claim from the workflow's).
 
+> **Handle-open note 2026-12-05** (handle-open, orchestrator, threshold 70 set by the operator: "handle-open. auto-decide at 70%+ confidence"; see `epic.md` Decisions 2026-12-05): stays `parked` (the last of the chain 72, 226, 73, 74). Line 99 ("The suite is red on `main`: route the red tests as findings") is STALE: the theme-readability workflow is green on `main` since #721; re-measure `-Pe2e` at the re-ground and route only a red that is still there. VD-V-10 and T1-T5 are recorded `not verified (operator)` at emit, as the cleanup note says.
+
+> **Operator decision 2026-12-05** (the operator, on the walk of the open items: "2: But the plan guide me through the screens"; binds over the body and the earlier note that records VD-V-10 and T1-T5 as `not verified (operator)`): the operator runs VD-V-10 (the eye review) and T1-T5 (the task test, with a second person) IN the plan, and the plan GUIDES them through the screens: for each check the lane prepares a screen-by-screen script (the route and the state to open in the mock, what to look at, the exact question to answer, the expected result from the design document, one screen at a time) and waits for the operator's answer before the next one; it records each answer as the check's result (pass, fail with the operator's words, or skipped by the operator). The mock is started by the lane, never by hand. The plan is therefore emitted only when the operator names a time for it (it holds a slot while it waits), after 72, 226, 73 and 74 have landed; it still fixes nothing. Add the guided script to the Done-whens as the first deliverable of the operator-run part.
+
 ## Objective
 
 Run the closing checks of the web review: the guard in failing mode, the visual checks over all views, the design documents, and the key tasks with a person who has not seen the app. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20750`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -73,7 +77,8 @@ Run the closing checks of the web review: the guard in failing mode, the visual 
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-73` (`web-text-guard-failing`), `PLAN-72` (`web-token-cleanup-lint`), `PLAN-74` (`web-design-docs-closure`), `PLAN-76` (`shared-port-assignment`)
+- Depends on: PLAN-73, PLAN-72, PLAN-74, PLAN-76
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-73` (`web-text-guard-failing`), `PLAN-72` (`web-token-cleanup-lint`), `PLAN-74` (`web-design-docs-closure`), `PLAN-76` (`shared-port-assignment`)
 - Overlaps with: other verification plans may update the same analysis matrix (one shared file)
 - Adjacent to: the plans verified; their code stays untouched
 

@@ -27,6 +27,8 @@ workstream: WS-02
 
 > **Landing note 2026-12-05:** PLAN-221 (#722 `ba3b8b66`) landed: `PlanView.svelte` line shifts about −2 to 0 before `:560`, +24 to +27 across `:560-2470`, +40 after the Intent block (UpLink sites `1947/2114/2126`→`1971/2140/2152`); the Prettier fold re-indented the file (review diffs with `-w`). Its `PlanView.svelte` anchors (lines 18, 36-39, 85-88) were drifted at base and are unrepaired: re-ground at emit.
 
+> **Handle-open note 2026-12-05** (handle-open, orchestrator, threshold 70 set by the operator: "handle-open. auto-decide at 70%+ confidence"; see `epic.md` Decisions 2026-12-05): AT EMIT add the stream-residue fold as a deliverable, not only as a decision note: PLAN-203's `retryRuntime()` drops a live stream (`runtime.ts:307`, `setInterval(() => void retryRuntime(), …)` with no `keepLive`), `stream.closed` with a null payload is read unguarded (`client.ts:5327-5328`), and the six dispatch literals. It shares `runtime.ts` with the running PLAN-204. PLAN-190 L3-4 (task rows are links, UA-039) is D2.
+
 ## Objective
 
 The frame's rail and bottom bar name, count and link their destinations in ways the design does not allow. The shell's Up comes and goes:
@@ -212,7 +214,8 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 
 ## Dependencies and Sequencing
 
-- **Depends on:** PLAN-205 (launched), which changes the focus rules of `BottomBar.svelte` and `NavRail.svelte` that this plan's markup sits under.
+- Depends on: PLAN-205
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): PLAN-205 (launched), which changes the focus rules of `BottomBar.svelte` and `NavRail.svelte` that this plan's markup sits under.
 - **Overlaps:**
 - **PLAN-85 (staged, waits): 5**, `BottomBar.svelte`, `BottomBar.test.ts`, `NavRail.svelte`, `runtime.ts` and `runtime.test.ts`. **This blocks: the two never run at the same time.**
 - PLAN-208 (staged with this one): 4, `PlanView.svelte`, `PlanView.test.ts`, `runtime.ts` and `runtime.test.ts`. Run after PLAN-208.
