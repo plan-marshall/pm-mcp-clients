@@ -19,8 +19,8 @@ describe('BrowserSettingsView component', () => {
     messagesStore.set(loadMessages('en'));
     themeChoiceStore.set('system');
     forgetVisitChoice();
-    vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: 'en' | 'de') =>
-      loadMessages(locale),
+    vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
+      loadMessages(locale as 'en' | 'de'),
     );
     await setLocale('en');
   });
