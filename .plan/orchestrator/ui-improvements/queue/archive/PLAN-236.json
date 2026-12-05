@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-236",
+  "slug": "landing-residue-of-the-chat-and-overview-wave",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-236-landing-residue-of-the-chat-and-overview-wave",
+  "pr": "731",
+  "landing": "landings/PLAN-236.md",
+  "seq": 236
+}
