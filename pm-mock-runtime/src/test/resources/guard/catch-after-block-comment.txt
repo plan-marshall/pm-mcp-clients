@@ -1,0 +1,9 @@
+class AfterBlockComment {
+    void run() {
+        try {
+            call();
+        /* explanation */ } catch (RuntimeException e) {
+            report(e);
+        }
+    }
+}

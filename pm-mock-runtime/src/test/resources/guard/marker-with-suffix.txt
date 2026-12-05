@@ -1,10 +1,10 @@
 class MarkerWithSuffix {
-    void boundary() {
+    void specific() {
         try {
             run();
             // a reason above the broken marker
             // cui-rewrite:disable InvalidExceptionUsageRecipe: a suffix the recipe rewrites
-        } catch (IOException | RuntimeException e) {
+        } catch (IllegalArgumentException e) {
             report(e);
         }
     }

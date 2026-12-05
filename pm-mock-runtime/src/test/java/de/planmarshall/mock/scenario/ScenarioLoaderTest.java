@@ -655,6 +655,20 @@ class ScenarioLoaderTest {
     }
 
     @Test
+    @DisplayName("rejects a completion route whose from is a bare separator")
+    void rejectsSeparatorOnlyCompletionFrom() {
+        var json = """
+                {"format_version":1,"name":"x","start":"a",
+                 "routes":{"GET /api/v1/plans/fix-relay/completion":{"representation":
+                  {"plan_id":"fix-relay","from":">"}}},
+                 "states":{"a":{"representation":{}}}}
+                """;
+        var ex = assertThrows(ScenarioValidationException.class,
+                () -> ScenarioLoader.load(json, "completion-from.json"));
+        assertEquals("routes.GET /api/v1/plans/fix-relay/completion.representation", ex.field());
+    }
+
+    @Test
     @DisplayName("rejects a workflows list whose element is no object")
     void rejectsNonObjectWorkflowUnit() {
         var json = """

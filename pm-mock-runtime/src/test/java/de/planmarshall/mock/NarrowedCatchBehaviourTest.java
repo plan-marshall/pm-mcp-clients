@@ -11,7 +11,9 @@ package de.planmarshall.mock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.Map;
 
 
@@ -83,19 +85,34 @@ class NarrowedCatchBehaviourTest {
     void broadcastWithMalformedEnvelopeFallbacks() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.STATUS_ONLY)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
             var event = "test." + Generators.letterStrings(2, 10).next();
+            var marker = Generators.letterStrings(4, 10).next();
             var data = Map.of(
                     "at", Generators.letterStrings(2, 10).next(),
-                    "scope", Map.of("kind", Generators.letterStrings(2, 10).next()));
+                    "scope", Map.of("kind", Generators.letterStrings(2, 10).next()),
+                    "marker", marker);
             var body = JsonTree.write(Map.of("event", event, "data", data));
 
-            var response = client.send(HttpRequest.json("POST", "/mock/broadcast", body)
-                    .withHeader("Authorization", "Bearer " + runtime.token()));
+            try (var exchange = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                assertTrue(exchange.isEventStream());
 
-            assertEquals(200, response.status());
-            var echoed = JsonTree.asObject(JsonTree.parse(response.bodyText()));
-            assertEquals("broadcasted", JsonTree.string(echoed, "status"));
-            assertEquals(event, JsonTree.string(echoed, "event"));
+                var response = client.send(HttpRequest.json("POST", "/mock/broadcast", body)
+                        .withHeader("Authorization", auth));
+                assertEquals(200, response.status());
+                var echoed = JsonTree.asObject(JsonTree.parse(response.bodyText()));
+                assertEquals("broadcasted", JsonTree.string(echoed, "status"));
+
+                var frame = exchange.events().next();
+                assertNotNull(frame, "the broadcast reaches the runtime-wide stream");
+                assertEquals(event, frame.event());
+                var envelope = JsonTree.asObject(JsonTree.parse(frame.data()));
+                assertNotNull(Instant.parse(JsonTree.string(envelope, "at")),
+                        "a malformed at falls back to a valid instant");
+                assertEquals("runtime", JsonTree.string(JsonTree.object(envelope, "scope"), "kind"),
+                        "a malformed scope falls back to the runtime scope");
+                assertEquals(marker, JsonTree.string(envelope, "marker"), "a payload member is preserved");
+            }
         }
     }
 

@@ -1,0 +1,6 @@
+class InLiteral {
+    void run() {
+        var example = "catch (RuntimeException e)";
+        report(example);
+    }
+}

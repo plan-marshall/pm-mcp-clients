@@ -31,16 +31,19 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * Guards the exception-marker rule of the mock runtime's main sources: a kept
  * {@code cui-rewrite:disable InvalidExceptionUsageRecipe} marker must be the EXACT plain comment
- * (a suffix after the recipe name makes the OpenRewrite recipe rewrite the catch), it must carry its
- * reason as a non-marker comment on the nearest preceding non-blank line, and no {@code catch} of
- * {@code RuntimeException} or {@code Exception} — alone or in a multi-catch — may appear without one.
+ * (a prefix or suffix makes the OpenRewrite recipe rewrite the catch), it must carry its reason as a
+ * non-marker comment on the nearest preceding non-blank line, and no {@code catch} of
+ * {@code RuntimeException} or {@code Exception} — alone, in a multi-catch, or across a line break —
+ * may appear without one.
  * <p>
  * The exact plain form is not a style choice: a {@code -Ppre-commit} run rewrites a marker that
  * carries a reason on the same comment, so the reason travels above it. The scan reads
- * {@code src/main/java} text, which ADR 002 allows, and never {@code doc/}. A broad type is matched
- * inside the {@code catch (...)} parentheses only, so a subclass such as
- * {@code ScenarioValidationException} is not a broad catch. The number of kept markers is not fixed
- * here; each one must simply carry its reason.
+ * {@code src/main/java} text, which ADR 002 allows, and never {@code doc/}. It masks string, char and
+ * text-block literals and both comment forms before it looks for a catch, so a {@code catch} in a
+ * literal or a comment never trips the rule and a catch after a block comment is still seen; then it
+ * matches every {@code catch (...)} across the source and keeps its line number. A broad type is
+ * matched inside the parentheses only, so a subclass such as {@code ScenarioValidationException} is
+ * not a broad catch. The number of kept markers is not fixed here; each one must carry its reason.
  */
 @DisplayName("exception-marker guard")
 class ExceptionMarkerGuardTest {
@@ -54,16 +57,19 @@ class ExceptionMarkerGuardTest {
     /** The recipe name that opens a suppression marker. */
     private static final String MARKER = "cui-rewrite:disable InvalidExceptionUsageRecipe";
 
-    /** The rule a plain marker without a reason on the line above trips. */
+    /** The one comment that the recipe honours. */
+    private static final String PLAIN_MARKER = "// " + MARKER;
+
+    /** The rule an exact plain marker without a reason on the line above trips. */
     private static final String RULE_MARKER_REASON = "marker-without-reason";
 
-    /** The rule a marker with text after the recipe name trips: the recipe rewrites it. */
-    private static final String RULE_MARKER_SUFFIX = "marker-suffix-breaks-suppression";
+    /** The rule a marker with a prefix or suffix trips: the recipe does not honour it. */
+    private static final String RULE_MARKER_FORM = "marker-not-the-exact-plain-comment";
 
     /** The rule a broad catch without a preceding marker trips. */
     private static final String RULE_UNMARKED_BROAD_CATCH = "unmarked-broad-catch";
 
-    /** A catch clause, on one line, whose type list continues after it when needed. */
+    /** A catch clause; {@code \s} matches the line break between {@code catch} and its type list. */
     private static final Pattern CATCH_OPEN = Pattern.compile("\\bcatch\\s*\\(");
 
     /** A catch of the generic type, not a subclass whose name merely ends in {@code Exception}. */
@@ -77,7 +83,7 @@ class ExceptionMarkerGuardTest {
         @DisplayName("every marker is plain with a reason above, and every broad catch is marked")
         void treeIsClean() throws Exception {
             assertEquals(List.of(), scan(MAIN_SOURCES),
-                    "a marker lacks a reason above it, carries a suffix, or a broad catch lacks a marker");
+                    "a marker lacks a reason above it, is not the exact plain comment, or a broad catch lacks a marker");
         }
 
         @Test
@@ -109,17 +115,18 @@ class ExceptionMarkerGuardTest {
     }
 
     @Nested
-    @DisplayName("a marker with a suffix")
-    class MarkerWithSuffix {
+    @DisplayName("a marker that is not the exact plain comment")
+    class MarkerForm {
 
-        @Test
+        @ParameterizedTest(name = "trips on {0}")
+        @ValueSource(strings = {"marker-with-suffix.txt", "marker-with-prefix.txt"})
         @DisplayName("trips the rule even with a reason above, because the recipe rewrites it")
-        void trips() throws Exception {
-            var violations = scan(FIXTURES.resolve("marker-with-suffix.txt"));
+        void trips(String fixture) throws Exception {
+            var violations = scan(FIXTURES.resolve(fixture));
 
             assertAll(
                     () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
-                    () -> assertEquals(RULE_MARKER_SUFFIX, violations.getFirst().rule()),
+                    () -> assertEquals(RULE_MARKER_FORM, violations.getFirst().rule()),
                     () -> assertEquals(6, violations.getFirst().line(), "the marker sits on line 6"));
         }
     }
@@ -130,7 +137,7 @@ class ExceptionMarkerGuardTest {
 
         @ParameterizedTest(name = "trips on {0}")
         @ValueSource(strings = {"catch-without-marker.txt", "catch-with-multicatch-exception.txt",
-                "catch-runtime-exception.txt"})
+                "catch-runtime-exception.txt", "catch-multiline.txt", "catch-after-block-comment.txt"})
         @DisplayName("trips the rule for every broad-catch shape")
         void trips(String fixture) throws Exception {
             var violations = scan(FIXTURES.resolve(fixture));
@@ -143,14 +150,21 @@ class ExceptionMarkerGuardTest {
     }
 
     @Nested
-    @DisplayName("the negative control")
+    @DisplayName("the negative controls")
     class NegativeControl {
 
         @Test
         @DisplayName("stays silent on a plain marker with a reason above and a specific-type catch")
-        void staysSilent() throws Exception {
+        void staysSilentOnMarks() throws Exception {
             assertEquals(List.of(), scan(FIXTURES.resolve("clean.txt")),
                     "a plain marker with a reason above and a specific-type catch must pass");
+        }
+
+        @Test
+        @DisplayName("stays silent on a catch inside a string literal")
+        void staysSilentOnLiteral() throws Exception {
+            assertEquals(List.of(), scan(FIXTURES.resolve("catch-in-literal.txt")),
+                    "a catch inside a string literal is not a catch");
         }
     }
 
@@ -181,35 +195,42 @@ class ExceptionMarkerGuardTest {
     }
 
     private static List<Violation> scanFile(Path file) throws IOException {
-        var lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-        var violations = new ArrayList<Violation>();
-        for (var index = 0; index < lines.size(); index++) {
-            var line = lines.get(index);
-            if (line.contains(MARKER)) {
-                if (!suffixAfterMarker(line).isEmpty()) {
-                    violations.add(new Violation(file, index + 1, RULE_MARKER_SUFFIX));
-                } else if (!hasReasonAbove(lines, index)) {
-                    violations.add(new Violation(file, index + 1, RULE_MARKER_REASON));
-                }
-            }
-            if (isCommentLine(line)) {
-                continue;
-            }
-            var matcher = CATCH_OPEN.matcher(line);
-            if (matcher.find()) {
-                var types = catchTypes(lines, index, matcher.end() - 1);
-                if (BROAD_TYPE.matcher(types).find() && !hasMarkerAbove(lines, index)) {
-                    violations.add(new Violation(file, index + 1, RULE_UNMARKED_BROAD_CATCH));
-                }
+        var text = Files.readString(file, StandardCharsets.UTF_8);
+        var lines = text.lines().toList();
+        var violations = new ArrayList<Violation>(markerViolations(file, lines));
+        var masked = maskNonCode(text);
+        var matcher = CATCH_OPEN.matcher(masked);
+        while (matcher.find()) {
+            var open = matcher.end() - 1;
+            var types = masked.substring(open, matchingParen(masked, open) + 1);
+            var catchLine = lineNumber(text, matcher.start());
+            if (BROAD_TYPE.matcher(types).find() && !hasMarkerAbove(lines, catchLine - 1)) {
+                violations.add(new Violation(file, catchLine, RULE_UNMARKED_BROAD_CATCH));
             }
         }
         return violations;
     }
 
-    /** The text after the recipe name; only blank means the plain form the recipe honours. */
-    private static String suffixAfterMarker(String line) {
-        var end = line.indexOf(MARKER) + MARKER.length();
-        return line.substring(end).strip();
+    private static List<Violation> markerViolations(Path file, List<String> lines) {
+        var violations = new ArrayList<Violation>();
+        for (var index = 0; index < lines.size(); index++) {
+            var comment = lineCommentContent(lines.get(index));
+            if (comment == null || !comment.contains(MARKER)) {
+                continue;
+            }
+            if (!MARKER.equals(comment)) {
+                violations.add(new Violation(file, index + 1, RULE_MARKER_FORM));
+            } else if (!hasReasonAbove(lines, index)) {
+                violations.add(new Violation(file, index + 1, RULE_MARKER_REASON));
+            }
+        }
+        return violations;
+    }
+
+    /** The text of a {@code //} comment line, or {@code null} when the line is no line comment. */
+    private static String lineCommentContent(String line) {
+        var stripped = line.strip();
+        return stripped.startsWith("//") ? stripped.substring(2).strip() : null;
     }
 
     /** The marker carries its reason in the non-marker comment on the nearest preceding line. */
@@ -219,69 +240,150 @@ class ExceptionMarkerGuardTest {
             if (candidate.isEmpty()) {
                 continue;
             }
-            return isCommentLine(candidate) && !candidate.contains(MARKER) && hasCommentText(candidate);
+            var comment = commentText(candidate);
+            return comment != null && !comment.contains(MARKER) && !comment.isBlank();
         }
         return false;
     }
 
-    /** The text a comment line carries once its delimiter is stripped. */
-    private static boolean hasCommentText(String comment) {
-        var text = comment
-                .replaceFirst("^//", "")
-                .replaceFirst("^/\\*", "")
-                .replaceFirst("^\\*", "")
-                .replaceFirst("\\*/$", "")
-                .strip();
-        return !text.isEmpty();
-    }
-
-    /** A comment line carries no catch, so a mention of one in prose never trips the rule. */
-    private static boolean isCommentLine(String line) {
-        var stripped = line.strip();
-        return stripped.startsWith("//") || stripped.startsWith("*") || stripped.startsWith("/*");
-    }
-
-    /** Reads from the opening parenthesis to its matching one, across lines. */
-    private static String catchTypes(List<String> lines, int startLine, int openColumn) {
-        var text = new StringBuilder();
-        var depth = 0;
-        for (var lineIndex = startLine; lineIndex < lines.size(); lineIndex++) {
-            var line = lines.get(lineIndex);
-            var from = lineIndex == startLine ? openColumn : 0;
-            for (var column = from; column < line.length(); column++) {
-                var character = line.charAt(column);
-                if (character == '(') {
-                    depth++;
-                } else if (character == ')') {
-                    depth--;
-                }
-                text.append(character);
-                if (depth == 0) {
-                    return text.toString();
-                }
-            }
-            text.append('\n');
+    /** The text a comment line carries, or {@code null} when the line is no comment. */
+    private static String commentText(String stripped) {
+        if (stripped.startsWith("//")) {
+            return stripped.substring(2).strip();
         }
-        return text.toString();
+        if (stripped.startsWith("/*")) {
+            return stripped.replaceFirst("^/\\*", "").replaceFirst("\\*/$", "").strip();
+        }
+        if (stripped.startsWith("*")) {
+            return stripped.replaceFirst("^\\*", "").strip();
+        }
+        return null;
     }
 
-    /** The marker is the nearest preceding non-blank line, so a blank line between still counts. */
+    /** The marker is the nearest preceding non-blank line, and it is the exact plain comment. */
     private static boolean hasMarkerAbove(List<String> lines, int catchLine) {
         for (var index = catchLine - 1; index >= 0; index--) {
             var candidate = lines.get(index).strip();
             if (candidate.isEmpty()) {
                 continue;
             }
-            return candidate.contains(MARKER);
+            return PLAIN_MARKER.equals(candidate);
         }
         return false;
+    }
+
+    /** Masks comments, string/char literals and text blocks, keeping offsets and newlines. */
+    private static String maskNonCode(String text) {
+        var masked = new StringBuilder(text.length());
+        var index = 0;
+        while (index < text.length()) {
+            var character = text.charAt(index);
+            if (character == '/' && index + 1 < text.length() && text.charAt(index + 1) == '/') {
+                index = maskUntilNewline(text, index, masked);
+            } else if (character == '/' && index + 1 < text.length() && text.charAt(index + 1) == '*') {
+                index = maskBlockComment(text, index, masked);
+            } else if (character == '"' && index + 2 < text.length() && text.charAt(index + 1) == '"'
+                    && text.charAt(index + 2) == '"') {
+                index = maskTextBlock(text, index, masked);
+            } else if (character == '"' || character == '\'') {
+                index = maskLiteral(text, index, character, masked);
+            } else {
+                masked.append(character);
+                index++;
+            }
+        }
+        return masked.toString();
+    }
+
+    private static int maskUntilNewline(String text, int index, StringBuilder masked) {
+        while (index < text.length() && text.charAt(index) != '\n') {
+            masked.append(' ');
+            index++;
+        }
+        return index;
+    }
+
+    private static int maskBlockComment(String text, int index, StringBuilder masked) {
+        masked.append(' ').append(' ');
+        index += 2;
+        while (index < text.length()
+                && !(text.charAt(index) == '*' && index + 1 < text.length() && text.charAt(index + 1) == '/')) {
+            masked.append(text.charAt(index) == '\n' ? '\n' : ' ');
+            index++;
+        }
+        if (index < text.length()) {
+            masked.append(' ').append(' ');
+            index += 2;
+        }
+        return index;
+    }
+
+    private static int maskTextBlock(String text, int index, StringBuilder masked) {
+        masked.append("   ");
+        index += 3;
+        while (index < text.length()) {
+            if (text.charAt(index) == '"' && index + 2 < text.length() && text.charAt(index + 1) == '"'
+                    && text.charAt(index + 2) == '"') {
+                masked.append("   ");
+                return index + 3;
+            }
+            masked.append(text.charAt(index) == '\n' ? '\n' : ' ');
+            index++;
+        }
+        return index;
+    }
+
+    private static int maskLiteral(String text, int index, char delimiter, StringBuilder masked) {
+        masked.append(' ');
+        index++;
+        while (index < text.length()) {
+            var character = text.charAt(index);
+            if (character == '\\' && index + 1 < text.length()) {
+                masked.append(' ').append(' ');
+                index += 2;
+                continue;
+            }
+            if (character == delimiter) {
+                masked.append(' ');
+                return index + 1;
+            }
+            masked.append(character == '\n' ? '\n' : ' ');
+            index++;
+        }
+        return index;
+    }
+
+    private static int matchingParen(String masked, int open) {
+        var depth = 0;
+        for (var index = open; index < masked.length(); index++) {
+            var character = masked.charAt(index);
+            if (character == '(') {
+                depth++;
+            } else if (character == ')') {
+                depth--;
+                if (depth == 0) {
+                    return index;
+                }
+            }
+        }
+        return masked.length() - 1;
+    }
+
+    private static int lineNumber(String text, int offset) {
+        var line = 1;
+        for (var index = 0; index < offset && index < text.length(); index++) {
+            if (text.charAt(index) == '\n') {
+                line++;
+            }
+        }
+        return line;
     }
 
     /** One rule break, named by file, line and rule. */
     private record Violation(Path file, int line, String rule) {
         @Override
         public String toString() {
-            return file + ":" + line + ": " + rule;
+            return file + ":" + line + ":" + rule;
         }
     }
 }

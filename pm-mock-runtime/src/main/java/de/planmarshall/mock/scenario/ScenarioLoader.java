@@ -1509,7 +1509,7 @@ public class ScenarioLoader {
                 }
             }
             // every codec refusal, checked or unchecked, is a validation error of the scenario
-        } catch (IOException | IllegalArgumentException | DateTimeException e) {
+        } catch (IOException | IllegalArgumentException | DateTimeException | IndexOutOfBoundsException e) {
             throw new ScenarioValidationException(scenario, null, "routes." + routeKey + "." + FIELD_REPRESENTATION,
                     "representation does not decode with the pm-api codec: " + e.getMessage());
         }
