@@ -20,6 +20,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-05:** PLAN-221 (#722) landed: the tool-name and tool-target spans `PlanView.svelte:1869-1871` (lines 136, 149) are `:2057`. PLAN-232 (#721) landed: the theme-readability workflow is green on `main` (line 11: "red on `main`" is stale; `npm run test:theme` stays valid locally); the gate "PLAN-232 and PLAN-192 landed" is met, the plan stays parked on the operator's word.
 
+> **Handle-open note 2026-12-05** (handle-open, orchestrator, threshold 70 set by the operator: "handle-open. auto-decide at 70%+ confidence"; see `epic.md` Decisions 2026-12-05): UNPARKED, now `staged`: its gates are met (Q-28 decided, PLAN-232 and PLAN-192 landed; "never beside PLAN-210" is moot, 210 landed). Lines 11 and 155 ("the theme-readability workflow is red on `main`", "the e2e suite is red on `main` (`designer.spec.js:264/272`, `chrome.spec.js:31`)") are STALE: the workflow is green on `main` since #721 (push runs `47463027413`, `47477398278`, `47507053998`, `47510768847`); a `-Pe2e` redness is a different claim, to be re-measured at the re-ground. Emit only into a free slot; it shares `control.{en,de}.properties` with the running PLAN-236 (2 files, under the five-file rule); the chain stays 73, 74, 75.
+
 ## Objective
 
 Switch the text guard to failing mode with an empty baseline, after the view plans replaced the affected screens (CC-S-07).

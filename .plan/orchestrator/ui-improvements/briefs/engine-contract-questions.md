@@ -57,6 +57,9 @@ The engine's line numbers come from the landing records; read them against the c
 
 13. **The fresh-mount case of the onboarding harness.** (D-53, PLAN-169)
 
+14. **`add_documents` takes no `by_others` argument.** (PLAN-219, decided 2026-12-03: the carrier of the by-others mark is the `pick` link of `source-documents.pick`)
+   - The engine specification has `pick` take `paths` and `by_others` (`state-catalogue/09-bootstrap-and-lessons.adoc:183`), but `add_documents` has no such argument, so a document added through it cannot be marked. Confirm that the mark rides on `pick` only, and that the runtime echoes it back in the documents the start state lists.
+
 ## Related, decided in the clients
 
 - **The list-level `truncated`** (the 1,000-file bound) is specified by the engine. The clients build it in `changes-list-truncated`, whose grounding re-reads that passage first. BUILT 2026-12-04 (PLAN-214, #715 `bbbe0b4f`): the wire names are `truncated` (a boolean, written always, absent reads whole) and `files_omitted` (a non-negative count, written only when cut; a cut without a count, a count without a cut and a negative count are refused on decode). OPEN for the engine: confirm the name `files_omitted` and that `truncated` is a boolean beside the count, not the count itself.

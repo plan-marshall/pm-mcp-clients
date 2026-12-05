@@ -14,6 +14,8 @@ workstream: WS-03
 
 > **Landing note 2026-12-05:** PLAN-232 (#721) landed: re-check line 97 ("The suite is red on `main`", CC-V-01) and line 12 against the green theme-readability workflow (a `-Pe2e` redness is a different claim from the workflow's).
 
+> **Handle-open note 2026-12-05** (handle-open, orchestrator, threshold 70 set by the operator: "handle-open. auto-decide at 70%+ confidence"; see `epic.md` Decisions 2026-12-05): stays `parked` (the last of the chain 72, 226, 73, 74). Line 99 ("The suite is red on `main`: route the red tests as findings") is STALE: the theme-readability workflow is green on `main` since #721; re-measure `-Pe2e` at the re-ground and route only a red that is still there. VD-V-10 and T1-T5 are recorded `not verified (operator)` at emit, as the cleanup note says.
+
 ## Objective
 
 Run the closing checks of the web review: the guard in failing mode, the visual checks over all views, the design documents, and the key tasks with a person who has not seen the app. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20750`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
