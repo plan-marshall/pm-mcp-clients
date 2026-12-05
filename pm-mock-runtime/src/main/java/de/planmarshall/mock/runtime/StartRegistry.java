@@ -615,13 +615,12 @@ final class StartRegistry {
             chooseRecipe(entry, linkId.substring("choose:".length()));
         } else if (linkId.startsWith("documents_mode:")) {
             documentsMode(entry, linkId.substring("documents_mode:".length()));
-        } else if (StartStateResource.LINK_PICK.equals(linkId)) {
-            addDocuments(entry, body);
         } else if (linkId.startsWith(ADD_PREFIX)) {
             addSourceAct(entry, linkId.substring(ADD_PREFIX.length()), body);
         } else {
             switch (linkId) {
                 case StartStateResource.LINK_SOURCES -> leaveRecipe(entry);
+                case StartStateResource.LINK_PICK -> addDocuments(entry, body);
                 case StartStateResource.LINK_RECIPE ->
                     entry.state = entry.recipes.isEmpty() ? STATE_SOURCES : STATE_RECIPE;
                 case StartStateResource.LINK_START -> continueToReady(entry);

@@ -374,9 +374,8 @@ final class StartDialogue {
      * others, Enter adds them unmarked (design <em>Starting Work</em>, Documents).
      *
      * @return {@code true} if the operator marked the documents they just picked
-     * @throws IOException on transport failure
      */
-    private boolean askByOthers() throws IOException {
+    private boolean askByOthers() {
         if (!prompt.asks()) {
             return false;
         }
