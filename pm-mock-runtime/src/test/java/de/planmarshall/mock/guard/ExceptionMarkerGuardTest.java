@@ -25,6 +25,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Guards the exception-marker rule of the mock runtime's main sources: a kept
@@ -126,32 +128,12 @@ class ExceptionMarkerGuardTest {
     @DisplayName("a broad catch without a marker")
     class BroadCatchWithoutMarker {
 
-        @Test
-        @DisplayName("trips the rule")
-        void trips() throws Exception {
-            var violations = scan(FIXTURES.resolve("catch-without-marker.txt"));
-
-            assertAll(
-                    () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
-                    () -> assertEquals(RULE_UNMARKED_BROAD_CATCH, violations.getFirst().rule()),
-                    () -> assertEquals(5, violations.getFirst().line(), "the catch sits on line 5"));
-        }
-
-        @Test
-        @DisplayName("trips the rule inside a multi-catch that names Exception")
-        void tripsInsideMultiCatch() throws Exception {
-            var violations = scan(FIXTURES.resolve("catch-with-multicatch-exception.txt"));
-
-            assertAll(
-                    () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
-                    () -> assertEquals(RULE_UNMARKED_BROAD_CATCH, violations.getFirst().rule()),
-                    () -> assertEquals(5, violations.getFirst().line(), "the catch sits on line 5"));
-        }
-
-        @Test
-        @DisplayName("trips the rule for a single RuntimeException catch")
-        void tripsOnSingleType() throws Exception {
-            var violations = scan(FIXTURES.resolve("catch-runtime-exception.txt"));
+        @ParameterizedTest(name = "trips on {0}")
+        @ValueSource(strings = {"catch-without-marker.txt", "catch-with-multicatch-exception.txt",
+                "catch-runtime-exception.txt"})
+        @DisplayName("trips the rule for every broad-catch shape")
+        void trips(String fixture) throws Exception {
+            var violations = scan(FIXTURES.resolve(fixture));
 
             assertAll(
                     () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
