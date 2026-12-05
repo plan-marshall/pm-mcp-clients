@@ -154,9 +154,10 @@ class StartContractTest {
         @Test
         @DisplayName("third_party is a trust of the closed list and round-trips through a source")
         void thirdPartyRoundTrips() throws Exception {
+            var reference = Generators.nonBlankStrings().next();
             var thirdParty = SourceTrust.fromWire("third_party");
 
-            var source = new SourceResource("src-docs-1", SourceKind.DOCUMENTS, "doc/concepts/forgejo.adoc",
+            var source = new SourceResource("src-docs-1", SourceKind.DOCUMENTS, reference,
                     null, SourceState.COPIED, thirdParty, null, null, List.of(), null, null, List.of(), null);
 
             assertEquals("third_party", thirdParty.wireValue());
