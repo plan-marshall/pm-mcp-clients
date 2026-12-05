@@ -4460,6 +4460,40 @@ describe('PlanView chat side column', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
   });
 
+  it('docks no live chat beside an ended plan, and its chat act opens the ended follow-up', async () => {
+    runtimeStore.update((s) => ({
+      ...s,
+      chatOpen: true,
+      chatTurn: null,
+      selectedPlanEnded: {
+        plan_id: 'fix-relay',
+        outcome: 'merged',
+        reason: null,
+        ended_at: '2026-10-16T11:20:00Z',
+      },
+    }));
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+    expect(screen.queryByTestId('chat')).toBeNull();
+
+    // The ended act keeps its own branch: the follow-up card, not the live chat.
+    await fireEvent.click(screen.getByTestId('action-chat'));
+    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+  });
+
+  it('shows the side chat alone, with no chat panel beside it on the plan page', async () => {
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(PlanView);
+    await screen.findByTestId('side-column');
+
+    expect(screen.getByTestId('chat')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-panel')).toBeNull();
+  });
+
   it('counts the replies that arrive while the plan chat is hidden on its act', async () => {
     let emit: (event: string, data: unknown) => void = () => {};
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
