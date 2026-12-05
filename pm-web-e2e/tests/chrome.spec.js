@@ -110,6 +110,29 @@ test.describe('Web chrome, navigation and action advisories', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 
+  test('reaches This browser from the Settings destination and keeps light and German through a reload', async ({
+    page,
+  }) => {
+    await page.getByTestId('nav-settings-btn').click();
+    await expect(page).toHaveURL(/\/settings/);
+
+    await page.getByRole('tab', { name: 'This browser' }).click();
+    await expect(page).toHaveURL(/tab=browser/);
+
+    await page.getByTestId('browser-theme-light').click();
+    await page.getByTestId('browser-language-de').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(page.getByRole('tab', { name: 'Dieser Browser' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
   test('draws the project mark in the rail head at desktop width', async ({ page }) => {
     const rail = page.getByTestId('nav-rail');
     const mark = rail.getByTestId('brand-mark');

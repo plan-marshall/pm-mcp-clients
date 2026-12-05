@@ -308,7 +308,14 @@ describe('the address model', () => {
   });
 
   it('names every tab of the settings, and writes every one of them', () => {
-    expect(SETTINGS_TABS).toEqual(['setup', 'access', 'credentials', 'consents', 'retention']);
+    expect(SETTINGS_TABS).toEqual([
+      'setup',
+      'access',
+      'credentials',
+      'consents',
+      'retention',
+      'browser',
+    ]);
     // Unlike a plan's first tab, the settings' first tab is written too: one spelling per tab.
     for (const tab of SETTINGS_TABS) {
       expect(canonicalAddress(`/settings?tab=${tab}`)).toBe(`/settings?tab=${tab}`);

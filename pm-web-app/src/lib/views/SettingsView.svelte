@@ -12,6 +12,7 @@
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import LanListenerModal from '../components/LanListenerModal.svelte';
   import CredentialEntry from '../components/CredentialEntry.svelte';
+  import BrowserSettingsView from './BrowserSettingsView.svelte';
   import { DEVICE_ACTS, type ActSpec } from '../actions/byState';
   import {
     apiClient,
@@ -54,6 +55,7 @@
     credentials: 'web.settings.tab.credentials',
     consents: 'web.settings.tab.consents',
     retention: 'web.settings.tab.retention',
+    browser: 'web.settings.tab.browser',
   };
 
   /** The aspects the credentials tab shows: the store the tokens live in, and the providers. */
@@ -1494,6 +1496,17 @@
           {/if}
         </section>
       {/if}
+    </div>
+  {:else if activeTab === 'browser'}
+    <div
+      class="settings-panel"
+      id="settings-panel-browser"
+      role="tabpanel"
+      aria-label={$t('web.settings.tab.browser')}
+      data-testid="settings-panel-browser"
+      tabindex="0"
+    >
+      <BrowserSettingsView />
     </div>
   {:else}
     <div
