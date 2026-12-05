@@ -87,7 +87,8 @@ Source of this plan (read before scoping):
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-44
+- Depends on: PLAN-240
+- Dependency notes (2026-12-05, PLAN-44 landed as 44a only, #733; the second half is PLAN-240): the column grid builds on the styled-segment row model, which PLAN-240 delivers, so the dependency moved from PLAN-44 (shipped) to PLAN-240.
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-44` (`cli-colour-roles-and-brand`)
 - Overlaps with: none known at staging
 - Adjacent to: none
