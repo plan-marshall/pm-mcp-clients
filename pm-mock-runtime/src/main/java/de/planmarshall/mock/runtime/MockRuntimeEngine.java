@@ -2802,7 +2802,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * Derives the envelope scope from the payload: a plan, epic, or entry identifier the event
      * names, else the project's workspace scope, else the machine's reports, else the runtime.
      */
-    private static EventScope scopeOf(String event, Map<String, Object> payload) {
+    static EventScope scopeOf(String event, Map<String, Object> payload) {
         if (payload.get(EventEnvelope.FIELD_SCOPE) instanceof Map<?, ?> declared) {
             @SuppressWarnings("unchecked")
             var typed = (Map<String, Object>) declared;
@@ -6098,7 +6098,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (STATE_ENDED.equals(state)) {
             actions.add(ActionAvailability.enabled(ACTION_CHAT));
         } else {
-            if (controlEpics.get(epicId) == null) {
+            var resource = controlEpics.get(epicId);
+            if (resource == null || epicRows(resource).isEmpty()) {
                 actions.add(ActionAvailability.disabled(ACTION_NEXT, "the epic lists no row"));
             } else {
                 actions.add(ActionAvailability.enabled(ACTION_NEXT));
@@ -6461,7 +6462,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var planId : epicPlanIds(epicId)) {
             if (planEnded(epicId, planId)) {
                 if (!rowEnded(epicId, planId)) {
-                    setRowStatus(epicId, planId, STATUS_CANCELLED);
+                    setRowStatus(epicId, planId, endedRowStatus(planId));
                 }
                 clearHoldsOf(planId).forEach(cleared ->
                         transitions.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
@@ -6478,6 +6479,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlPlanEpics.putIfAbsent(planId, epicId);
         }
         return transitions;
+    }
+
+    /**
+     * The row status of a plan that ended before the epic's cancel: the outcome it ended with, so a
+     * shipped or failed plan keeps its own result; a plan that ended without a recorded outcome falls
+     * back to the cancel's word.
+     *
+     * @param planId the ended plan
+     * @return the row status
+     */
+    private String endedRowStatus(String planId) {
+        var outcome = startRegistry.endedOutcome(planId);
+        return outcome == null ? STATUS_CANCELLED : outcome;
     }
 
     /**
