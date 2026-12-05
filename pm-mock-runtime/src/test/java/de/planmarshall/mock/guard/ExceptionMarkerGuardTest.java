@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -72,14 +73,14 @@ class ExceptionMarkerGuardTest {
 
         @Test
         @DisplayName("every marker is plain with a reason above, and every broad catch is marked")
-        void treeIsClean() throws IOException {
+        void treeIsClean() throws Exception {
             assertEquals(List.of(), scan(MAIN_SOURCES),
                     "a marker lacks a reason above it, carries a suffix, or a broad catch lacks a marker");
         }
 
         @Test
         @DisplayName("the scan reaches the production sources")
-        void scanReachesTheSources() throws IOException {
+        void scanReachesTheSources() throws Exception {
             var names = filesUnder(MAIN_SOURCES).stream().map(path -> path.getFileName().toString()).toList();
 
             assertAll(
@@ -95,7 +96,7 @@ class ExceptionMarkerGuardTest {
 
         @Test
         @DisplayName("trips the rule at its own line")
-        void trips() throws IOException {
+        void trips() throws Exception {
             var violations = scan(FIXTURES.resolve("marker-without-reason.txt"));
 
             assertAll(
@@ -111,7 +112,7 @@ class ExceptionMarkerGuardTest {
 
         @Test
         @DisplayName("trips the rule even with a reason above, because the recipe rewrites it")
-        void trips() throws IOException {
+        void trips() throws Exception {
             var violations = scan(FIXTURES.resolve("marker-with-suffix.txt"));
 
             assertAll(
@@ -127,7 +128,7 @@ class ExceptionMarkerGuardTest {
 
         @Test
         @DisplayName("trips the rule")
-        void trips() throws IOException {
+        void trips() throws Exception {
             var violations = scan(FIXTURES.resolve("catch-without-marker.txt"));
 
             assertAll(
@@ -138,7 +139,7 @@ class ExceptionMarkerGuardTest {
 
         @Test
         @DisplayName("trips the rule inside a multi-catch that names Exception")
-        void tripsInsideMultiCatch() throws IOException {
+        void tripsInsideMultiCatch() throws Exception {
             var violations = scan(FIXTURES.resolve("catch-with-multicatch-exception.txt"));
 
             assertAll(
@@ -149,7 +150,7 @@ class ExceptionMarkerGuardTest {
 
         @Test
         @DisplayName("trips the rule for a single RuntimeException catch")
-        void tripsOnSingleType() throws IOException {
+        void tripsOnSingleType() throws Exception {
             var violations = scan(FIXTURES.resolve("catch-runtime-exception.txt"));
 
             assertAll(
@@ -165,7 +166,7 @@ class ExceptionMarkerGuardTest {
 
         @Test
         @DisplayName("stays silent on a plain marker with a reason above and a specific-type catch")
-        void staysSilent() throws IOException {
+        void staysSilent() throws Exception {
             assertEquals(List.of(), scan(FIXTURES.resolve("clean.txt")),
                     "a plain marker with a reason above and a specific-type catch must pass");
         }
