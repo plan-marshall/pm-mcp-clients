@@ -130,7 +130,7 @@
   let chatConnected: ChatStore | null = null;
 
   $effect(() => {
-    if (!chatOpen) {
+    if (!chatDocked) {
       return;
     }
     const key = subjectKeyFor(chatTarget);
@@ -159,7 +159,7 @@
 
   $effect(() => {
     const store = chatStore;
-    if (store === null || !chatOpen || store === chatConnected) {
+    if (store === null || !chatDocked || store === chatConnected) {
       return;
     }
     chatConnected = store;
@@ -180,7 +180,7 @@
   });
 
   $effect(() => {
-    chatStore?.setVisible(chatOpen);
+    chatStore?.setVisible(chatDocked);
   });
 
   onDestroy(() => {
@@ -311,6 +311,13 @@
         : null) ??
       null,
   );
+
+  /**
+   * Whether the live chat docks beside the page. An ended plan never docks it: its chat act opens
+   * the ended follow-up card instead, which the plan page's own control panel draws
+   * (`chat.adoc#placement`).
+   */
+  const chatDocked = $derived(chatOpen && ended === null);
 
   /** The plan waits for the operator: the strip and the decision head link belong to that state. */
   const waiting = $derived(
@@ -2185,7 +2192,7 @@
           </div>
         {/if}
       {:else}
-        <ObjectPage side={planChatSide} sideOpen={chatOpen} onHideSide={hidePlanChat}>
+        <ObjectPage side={planChatSide} sideOpen={chatDocked} onHideSide={hidePlanChat}>
           <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
           <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
           <span slot="id" data-testid="plan-id-chip"><Chip value={plan.plan_id} /></span>
@@ -2221,8 +2228,10 @@
               subjectKind="plan"
               projectId={plan.project.project_id}
               ended={Boolean(ended)}
+              endedChatOpen={chatOpen && ended !== null}
+              onChatClosed={hidePlanChat}
               pullRequestNumber={plan.pull_request_number ?? null}
-              onChat={openPlanChat}
+              onChat={ended ? null : openPlanChat}
               chatCount={chatHiddenReplies}
               onChanged={() => void loadPlanProcess(false)}
             />

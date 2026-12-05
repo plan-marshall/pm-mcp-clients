@@ -580,12 +580,14 @@ public final class ConsoleNotice {
                             || textOr(source, ID, "").startsWith("WR-");
     }
 
-    private static @Nullable String summaryOf(String locale, Map<String, Object> source) {
-        var blocks = stringOf(source, "blocks");
-        if (blocks != null) {
-            return DecisionBlockWords.text(locale, blocks);
-        }
-        return firstText(source, source, "summary", "title", null);
+    /**
+     * @param locale the interface locale
+     * @param source the decision envelope
+     * @return the decision's word for what it blocks — the unknown word where the wire omits it,
+     *         never a summary or a title standing in for a missing value
+     */
+    private static String summaryOf(String locale, Map<String, Object> source) {
+        return DecisionBlockWords.text(locale, stringOf(source, "blocks"));
     }
 
     private static @Nullable String recommendationOf(Map<String, Object> source) {

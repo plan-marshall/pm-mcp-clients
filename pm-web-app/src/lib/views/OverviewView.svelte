@@ -23,6 +23,7 @@
   import { formatDuration, formatTime } from '../display/format';
   import {
     apiClient,
+    type ActionAvailability,
     type ProjectSummary,
     type ProjectDetailResponse,
     type ActivePlanSummary,
@@ -508,27 +509,103 @@
   }
 
   /**
-   * The row menu's entries of one subject, from the acts-by-state table.
+   * The availability the server states for one row, read when its menu opens: the acts it offers,
+   * and an epic's automatic mode where it reports one.
+   */
+  interface RowAvailability {
+    actions?: ActionAvailability[];
+    autoEnabled?: boolean | null;
+  }
+
+  /** What the server offered per subject, so a row menu shows a refused act with its reason. */
+  let rowAvailability: Record<string, RowAvailability> = {};
+
+  /** The read that owns each subject's entry, so an older answer never replaces or drops a newer one. */
+  const latestOfferRead: Record<string, object> = {};
+
+  /**
+   * Reads the acts the server offers for a row. A row whose acts cannot be read drops its cached
+   * offer, so the table's entries stand in again. An answer that is no longer the latest read for the
+   * row changes nothing: closing and reopening a menu starts a new read, and the older one must not
+   * win.
+   *
+   * @param kind the subject's kind
+   * @param id the plan or epic
+   */
+  async function loadRowAvailability(kind: 'plan' | 'epic', id: string): Promise<void> {
+    const key = `${kind}:${id}`;
+    const owner = {};
+    latestOfferRead[key] = owner;
+    try {
+      const answer =
+        kind === 'epic' ? await apiClient.getEpicActions(id) : await apiClient.getPlanActions(id);
+      if (latestOfferRead[key] !== owner) return;
+      rowAvailability = {
+        ...rowAvailability,
+        [key]: { actions: answer.actions, autoEnabled: answer.auto_enabled },
+      };
+    } catch {
+      if (latestOfferRead[key] !== owner) return;
+      // The table's entries stand in again: a plan that meanwhile became pausable still offers `start`.
+      const remaining = { ...rowAvailability };
+      delete remaining[key];
+      rowAvailability = remaining;
+    }
+  }
+
+  /**
+   * The label of one act as a row menu draws it: an act whose catalogue key needs a value the row
+   * does not carry uses the catalogue's neutral form, never a message template.
+   *
+   * @param act the act's table entry
+   * @param availability what the server offered for the row, when its menu read it
+   * @returns the label
+   */
+  function rowActLabel(act: ActSpec, availability: RowAvailability | undefined): string {
+    switch (act.id) {
+      case 'next':
+        return $t('control.epic.next_any');
+      case 'auto':
+        if (typeof availability?.autoEnabled !== 'boolean') return $t('control.epic.auto.title');
+        return $t(availability.autoEnabled ? 'control.epic.auto_off' : 'control.epic.auto_on');
+      case 'common_files':
+        return $t('control.epic.overlap_change');
+      default:
+        return $t(act.labelKey);
+    }
+  }
+
+  /**
+   * The row menu's entries of one subject, from the acts-by-state table and the server's offer.
    *
    * Only the acts the shared runner can execute reach the menu (`handledActIds`), so the plan page's
-   * `decision` act is not offered here. An epic's parameterised labels (`next`, `auto`, `common_files`)
-   * need values a summary does not carry; they stay on the epic's own bar rather than show a template
-   * or a guessed figure in a row.
+   * `decision` act is not offered here. An act the server marks unavailable shows disabled with the
+   * reason it states, never as a control-failure detached from the row.
    *
    * @param kind the subject's kind
    * @param state the state key the table knows
    * @param id the plan or epic
    * @returns the menu's entries, most important first
    */
-  function rowMenuItems(kind: 'plan' | 'epic', state: string, id: string) {
+  function rowMenuItems(
+    kind: 'plan' | 'epic',
+    state: string,
+    id: string,
+    availabilities: Record<string, RowAvailability>,
+  ) {
     const handled = handledActIds(kind);
-    const parameterised = kind === 'epic' ? new Set(['next', 'auto', 'common_files']) : new Set<string>();
-    const specs: ActSpec[] = actsFor(kind, state).filter(
-      (act) => handled.has(act.id) && !parameterised.has(act.id),
-    );
+    const availability = availabilities[`${kind}:${id}`];
+    const offered = actsFor(kind, state, availability?.actions).filter((act) => handled.has(act.id));
+    // An offer that leaves nothing the runner can run (an empty list, or only acts of another page)
+    // falls back to the table: a row without a menu could never read its offer again, because the
+    // menu is what asks for it.
+    const specs: ActSpec[] =
+      offered.length > 0 || availability === undefined
+        ? offered
+        : actsFor(kind, state).filter((act) => handled.has(act.id));
     return specs.map((act) => ({
       id: act.id,
-      label: $t(act.labelKey),
+      label: rowActLabel(act, availability),
       advisory: act.advisoryKey ? $t(act.advisoryKey) : undefined,
       destructive: act.destructive === true,
       disabled: act.disabled,
@@ -541,18 +618,26 @@
 
   /**
    * @param plan a running plan
+   * @param availabilities what the server offered per subject, read as the menus open
    * @returns its row menu's entries
    */
-  function planRowMenuItems(plan: ActivePlanSummary) {
-    return rowMenuItems('plan', planActState(plan), planIdOf(plan));
+  function planRowMenuItems(
+    plan: ActivePlanSummary,
+    availabilities: Record<string, RowAvailability>,
+  ) {
+    return rowMenuItems('plan', planActState(plan), planIdOf(plan), availabilities);
   }
 
   /**
    * @param epic a running epic
+   * @param availabilities what the server offered per subject, read as the menus open
    * @returns its row menu's entries
    */
-  function epicRowMenuItems(epic: ActiveEpicSummary) {
-    return rowMenuItems('epic', 'running', epicIdOf(epic));
+  function epicRowMenuItems(
+    epic: ActiveEpicSummary,
+    availabilities: Record<string, RowAvailability>,
+  ) {
+    return rowMenuItems('epic', 'running', epicIdOf(epic), availabilities);
   }
 
   /**
@@ -1360,8 +1445,9 @@
                       />
                     {/if}
                     <RowMenu
-                      items={planRowMenuItems(plan)}
+                      items={planRowMenuItems(plan, rowAvailability)}
                       label={planRowMenuLabel(plan)}
+                      onopen={() => void loadRowAvailability('plan', planIdOf(plan))}
                       advisory={$t('web.common.more.title')}
                       confirmDestructive={false}
                       data-testid="overview-actions-{plan.plan_id}"
@@ -1452,8 +1538,9 @@
                             {/snippet}
                             {#snippet acts()}
                               <RowMenu
-                                items={epicRowMenuItems(epic)}
+                                items={epicRowMenuItems(epic, rowAvailability)}
                                 label={epicRowMenuLabel(epic)}
+                                onopen={() => void loadRowAvailability('epic', epicIdOf(epic))}
                                 advisory={$t('web.common.more.title')}
                                 confirmDestructive={false}
                                 data-testid="overview-actions-epic-{epicIdOf(epic)}"

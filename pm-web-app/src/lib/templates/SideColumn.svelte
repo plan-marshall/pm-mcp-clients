@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Button from '../components/Button.svelte';
+  import { registerSideColumn } from '../stores/sideColumn';
   import { t } from '../i18n';
 
   /**
@@ -23,6 +24,13 @@
   }
 
   let { side, width, takesSpace = false, onHide = () => {} }: Props = $props();
+
+  // The shell leaves its regions reachable unless a page's chat truly takes the screen: the column
+  // reports itself here, and a change of `takesSpace` re-registers, so the shell follows the layout
+  // rather than the address's `?chat=open` (`navigation.adoc#side-columns`).
+  $effect(() => {
+    return registerSideColumn({ taken: takesSpace });
+  });
 </script>
 
 <aside
