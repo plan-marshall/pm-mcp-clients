@@ -1523,6 +1523,8 @@ describe('OnboardingView against the mock runtime states', () => {
     it('leaves a harness Change by Back to the settings state the scenario names', async () => {
       const result = scenarioState('auto.result');
       arrange(result);
+      // A known starting address, so the entry count below measures this landing alone.
+      window.history.replaceState({}, '', '/onboarding');
       const stepSpy = vi
         .spyOn(apiClient, 'stepOnboarding')
         .mockResolvedValueOnce(scenarioState(scenarioNext('auto.result', 'change:harness')))
@@ -1538,15 +1540,15 @@ describe('OnboardingView against the mock runtime states', () => {
         within(screen.getByTestId('auto-result')).getByTestId('auto-result-change-harness'),
       );
       await fireEvent.click(await screen.findByRole('button', { name: 'Look for harnesses' }));
+      // The settings frame's own state returns the app to the settings: the design's rule
+      // (`machine-settings.adoc:65`), never the "not available" card. The landing replaces the history
+      // entry, so the count is the one it had before the act and Back cannot replay the navigation.
+      const historyBefore = window.history.length;
       await fireEvent.click(
         await screen.findByRole('button', { name: 'Back to the settings' }),
       );
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'back', {}));
-      // The settings frame's own state returns the app to the settings: the design's rule
-      // (`machine-settings.adoc:65`), never the "not available" card. The entry is replaced, so
-      // Back cannot replay the same navigation.
-      const historyBefore = window.history.length;
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(window.history.length).toBe(historyBefore);
       expect(get(runtimeStore).isOnboarded).toBe(true);
