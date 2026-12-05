@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t, currentLocale, setLocale } from '../i18n';
+  import { get } from 'svelte/store';
+  import { t, currentLocale, setLocale, type Locale } from '../i18n';
   import Button from '../components/Button.svelte';
   import RadioGroup from '../components/RadioGroup.svelte';
 
@@ -28,17 +29,35 @@
     { value: 'de', label: $t('onboard.value.de') },
   ]);
   const other = $derived($currentLocale === 'en' ? 'de' : 'en');
+
+  /** The language the choice form marks; it always follows the language the screen really shows. */
+  let chosen = $state<Locale>(get(currentLocale));
+
+  $effect(() => {
+    chosen = $currentLocale;
+  });
+
+  /**
+   * Switches the language and puts the radio back on the language in effect, so a catalogue that
+   * could not be loaded never leaves the control marking a language the page does not show.
+   *
+   * @param value the language the person chose
+   */
+  async function chooseLanguage(value: string): Promise<void> {
+    await setLocale(value as Locale);
+    chosen = get(currentLocale);
+  }
 </script>
 
 {#if variant === 'choice'}
   <RadioGroup
     legend={legend ?? $t('web.frame.toggle_language')}
     name={`${prefix}language`}
-    value={$currentLocale}
+    bind:value={chosen}
     options={languages}
     testid={`${prefix}language-choice`}
     optionTestIdPrefix={`${prefix}language`}
-    onchange={(value) => void setLocale(value as 'en' | 'de')}
+    onchange={(value) => void chooseLanguage(value)}
   />
 {:else}
   <Button

@@ -85,8 +85,8 @@ The reason names what the runtime reported. The client turns the wire's `device_
 |revoked by a device (`device_revoked`, `revoked_by` a device label)
 |`It was revoked from iPad (Safari) 14:32.`
 
-|revoked in the terminal (`device_revoked`, `revoked_by` `terminal`)
-|`It was revoked in the terminal at 14:32.`
+|revoked in the terminal (`device_revoked`, `revoked_by` `terminal` or `the terminal client`)
+|`It was revoked in the terminal 14:32.`
 
 |expired (`device_expired`)
 |`It expired after not being used since yesterday.`

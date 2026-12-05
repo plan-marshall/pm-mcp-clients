@@ -50,7 +50,7 @@ describe('RevokedView component', () => {
       'This browser is no longer paired',
     );
     expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-      'It was revoked from the terminal client today at 14:10.',
+      'It was revoked in the terminal today at 14:10.',
     );
     expect(
       screen.getByText(/To use the web app here again, pair it with a new code/i),
@@ -95,7 +95,12 @@ describe('RevokedView component', () => {
       [
         'the terminal (device_revoked, revoked_by terminal)',
         { reason: 'device_revoked', revoked_by: 'terminal', revoked_at: '14:32' },
-        'It was revoked in the terminal at 14:32.',
+        'It was revoked in the terminal 14:32.',
+      ],
+      [
+        'the terminal client label the mock sends',
+        { reason: 'device_revoked', revoked_by: 'the terminal client', revoked_at: 'today at 14:10' },
+        'It was revoked in the terminal today at 14:10.',
       ],
       [
         'expiry (device_expired)',
@@ -106,6 +111,16 @@ describe('RevokedView component', () => {
       [
         'a device_revoked with no actor',
         { reason: 'device_revoked', revoked_by: '', revoked_at: '14:32' },
+        'Its pairing is no longer accepted.',
+      ],
+      [
+        'a device_revoked with no time',
+        { reason: 'device_revoked', revoked_by: 'Firefox' },
+        'Its pairing is no longer accepted.',
+      ],
+      [
+        'an expired device with no time',
+        { reason: 'device_expired' },
         'Its pairing is no longer accepted.',
       ],
     ];
@@ -131,14 +146,14 @@ describe('RevokedView component', () => {
         messagesStore.set(loadMessages('en'));
         render(RevokedView);
         expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-          'It was revoked in the terminal at 14:32.',
+          'It was revoked in the terminal 14:32.',
         );
 
         currentLocale.set('de');
         messagesStore.set(loadMessages('de'));
         await tick();
         expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-          'Er wurde um 14:32 im Terminal entfernt.',
+          'Er wurde 14:32 im Terminal entfernt.',
         );
       } finally {
         currentLocale.set('en');

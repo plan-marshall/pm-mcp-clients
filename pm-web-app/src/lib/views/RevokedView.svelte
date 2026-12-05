@@ -40,10 +40,12 @@
     const time = revokedInfo?.revoked_at ?? revokedTime;
 
     if (reason === 'device_revoked') {
-      if (!actor) {
+      if (!actor || !time) {
         return translate('web.revoked.reason.unknown');
       }
-      if (actor.toLowerCase() === 'terminal') {
+      // The engine names the terminal `terminal`; the mock and an older emitter say
+      // `the terminal client`, so the word, not the exact label, decides the sentence.
+      if (actor.toLowerCase().includes('terminal')) {
         return translate('web.revoked.reason.terminal', { time });
       }
       return translate('devices.revoked.reason', { reason, by: actor, time });

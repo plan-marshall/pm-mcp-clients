@@ -65,6 +65,21 @@ describe('BrowserSettingsView component', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the radio on the language the screen shows when a switch cannot load its catalogue', async () => {
+    vi.mocked(apiClient.getMessages).mockRejectedValue(new Error('offline'));
+    render(BrowserSettingsView);
+
+    await fireEvent.click(screen.getByRole('radio', { name: 'Deutsch' }));
+
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('radio', { name: 'English' }) as HTMLInputElement).checked,
+      ).toBe(true),
+    );
+    expect((screen.getByRole('radio', { name: 'Deutsch' }) as HTMLInputElement).checked).toBe(false);
+    expect(get(currentLocale)).toBe('en');
+  });
+
   it('announces the sentence that the choice is kept in this browser', () => {
     render(BrowserSettingsView);
 

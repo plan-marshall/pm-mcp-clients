@@ -335,6 +335,15 @@
 </script>
 
 {#if isProjectOnboarding}
+  <!-- The project onboarding branch carries the same phone header: the rail is hidden there too. -->
+  <header class="onboarding__brand" data-testid="onboarding-brand">
+    <BrandMark rendering="colour" size={28} />
+    <span class="onboarding__wordmark">{$t('web.frame.brand')}</span>
+    <div class="onboarding__preferences" data-testid="onboarding-preferences">
+      <ThemeChoice idPrefix="onboarding" />
+      <LocaleSwitch idPrefix="onboarding" />
+    </div>
+  </header>
   <ProjectOnboardingView
     projectId={$runtimeStore.selectedProjectId ?? null}
     onboardingId={$runtimeStore.selectedOnboardingId ?? null}
@@ -444,11 +453,6 @@
   }
 
   @media (max-width: 767px) {
-    /* The frame's bottom bar is sticky; the content ends above it, never under it. */
-    .onboarding {
-      padding-block-end: var(--space-16);
-    }
-
     .onboarding__brand {
       display: flex;
     }
