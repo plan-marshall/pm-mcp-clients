@@ -30,6 +30,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param recipeId   the recipe the plan runs, or {@code null} for a plan from sources
  * @param parameters the recipe's resolved parameter values (key to value)
  * @param documents  the paths or directories brought in as documents
+ * @param byOthers   whether the documents were written by others, {@code false} when absent
  * @param issue      the issue reference (a number or a URL), or {@code null}
  * @param title      the proposed title, or {@code null} to derive it from the sources
  */
@@ -39,6 +40,7 @@ public record StartPlanRequest(
         @Nullable String recipeId,
         Map<String, String> parameters,
         List<String> documents,
+        boolean byOthers,
         @Nullable String issue,
         @Nullable String title
 ) {
@@ -48,6 +50,7 @@ public record StartPlanRequest(
     private static final String FIELD_RECIPE_ID = "recipe_id";
     private static final String FIELD_PARAMETERS = "parameters";
     private static final String FIELD_DOCUMENTS = "documents";
+    private static final String FIELD_BY_OTHERS = "by_others";
     private static final String FIELD_ISSUE = "issue";
     private static final String FIELD_TITLE = "title";
 
@@ -74,6 +77,9 @@ public record StartPlanRequest(
         }
         if (!documents.isEmpty()) {
             map.put(FIELD_DOCUMENTS, documents);
+        }
+        if (byOthers) {
+            map.put(FIELD_BY_OTHERS, true);
         }
         if (issue != null) {
             map.put(FIELD_ISSUE, issue);
@@ -104,6 +110,7 @@ public record StartPlanRequest(
         }
         return new StartPlanRequest(projectId, JsonTree.string(map, FIELD_OBJECTIVE),
                 JsonTree.string(map, FIELD_RECIPE_ID), readParameters(map), readDocuments(map),
+                Boolean.TRUE.equals(JsonTree.bool(map, FIELD_BY_OTHERS)),
                 JsonTree.string(map, FIELD_ISSUE), JsonTree.string(map, FIELD_TITLE));
     }
 

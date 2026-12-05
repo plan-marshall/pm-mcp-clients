@@ -580,7 +580,7 @@
 
   async function addDocuments(paths: string[]): Promise<void> {
     pickerOpen = false;
-    const result = await act('add_documents', { documents: paths });
+    const result = await act('pick', { paths });
     if (
       result?.entry?.sources.some(
         (source) => source.kind === 'documents' && source.state === 'checking',

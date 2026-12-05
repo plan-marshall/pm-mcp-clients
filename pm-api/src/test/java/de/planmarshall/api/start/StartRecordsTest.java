@@ -78,7 +78,7 @@ class StartRecordsTest {
         var objective = Generators.nonBlankStrings().next();
         var title = Generators.nonBlankStrings().next();
         var request = new StartPlanRequest("pm-mcp-clients", objective, "code-review", Map.of("depth", "deep"),
-                List.of("doc/concepts/forgejo.adoc"), "4711", title);
+                List.of("doc/concepts/forgejo.adoc"), false, "4711", title);
 
         var roundTrip = StartPlanRequest.fromJson(request.toJson());
 
@@ -88,7 +88,7 @@ class StartRecordsTest {
     @Test
     @DisplayName("StartPlanRequest defaults its collections and omits absent fields")
     void startPlanRequestDefaults() throws Exception {
-        var minimal = new StartPlanRequest("pm-mcp-clients", null, null, null, null, null, null);
+        var minimal = new StartPlanRequest("pm-mcp-clients", null, null, null, null, false, null, null);
 
         assertTrue(minimal.parameters().isEmpty());
         assertTrue(minimal.documents().isEmpty());

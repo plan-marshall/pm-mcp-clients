@@ -117,6 +117,12 @@ public record StartStateResource(
     /** The link id that opens the chat. */
     public static final String LINK_CHAT = "chat";
 
+    /**
+     * The link id that picks documents; it carries their paths and the mark of documents written by
+     * others (State Catalogue, Documents Written by Others).
+     */
+    public static final String LINK_PICK = "pick";
+
     private static final String ITEM_SOURCE_ID = "source_id";
     private static final String ITEM_KIND = "kind";
     private static final String ITEM_REFERENCE = "reference";
@@ -411,7 +417,7 @@ public record StartStateResource(
     private static List<OperatorLink> sourcesLinks(EntryResource entry, @Nullable StartChatResource chat) {
         var links = new ArrayList<OperatorLink>();
         entry.kindOffers().stream().filter(SourceKindOffer::available).forEach(offer -> {
-            var id = "add_" + offer.kind().wireValue();
+            var id = sourceLinkId(offer.kind());
             links.add(link(id, OperatorLinkRelation.NEXT, base(entry) + id, false));
         });
         entry.sources().stream().map(source -> "remove:" + source.sourceId())
@@ -425,8 +431,17 @@ public record StartStateResource(
         return links;
     }
 
-    private static List<OperatorLink> readyLinks(EntryResource entry) {
-        return List.of(
+    /**
+     * @param kind the source kind
+     * @return the id of the link that adds a source of that kind; documents are picked on the
+     *         engine's {@code pick} link, which carries their paths and the mark of documents
+     *         written by others
+     */
+    private static String sourceLinkId(SourceKind kind) {
+        return kind == SourceKind.DOCUMENTS ? LINK_PICK : "add_" + kind.wireValue();
+    }
+
+    private static List<OperatorLink> readyLinks(EntryResource entry) {        return List.of(
                 link(LINK_CREATE, OperatorLinkRelation.NEXT, base(entry) + LINK_CREATE, true),
                 backLink(entry),
                 abandonLink(entry));

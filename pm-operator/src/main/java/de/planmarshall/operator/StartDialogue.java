@@ -60,7 +60,7 @@ final class StartDialogue {
     private static final String KEY_TITLE = "title";
     private static final String KEY_TEXT = "text";
     private static final String KEY_REFERENCE = "reference";
-    private static final String KEY_PATH = "path";
+    private static final String KEY_PATHS = "paths";
     private static final String KEY_PARAMETERS = "parameters";
     private static final String KEY_PLAN_ID = "plan_id";
     private static final String KEY_INDEX = "index";
@@ -505,10 +505,12 @@ final class StartDialogue {
             return;
         }
         var body = new LinkedHashMap<String, Object>();
-        var link = "add_" + intent.kind().wireValue();
+        var link = intent.kind() == SourceKind.DOCUMENTS ? "pick"
+                            : "add_" + intent.kind().wireValue();
         switch (intent.kind()) {
             case DESCRIPTION -> body.put(KEY_TEXT, intent.value() != null ? intent.value() : "");
-            case DOCUMENTS -> body.put(KEY_PATH, intent.value() != null ? intent.value() : "");
+            case DOCUMENTS -> body.put(KEY_PATHS,
+                                List.of(intent.value() != null ? intent.value() : ""));
             case ISSUE, LESSON, PULL_REQUEST -> body.put(KEY_REFERENCE,
                                 intent.value() != null ? intent.value() : "");
             default -> {

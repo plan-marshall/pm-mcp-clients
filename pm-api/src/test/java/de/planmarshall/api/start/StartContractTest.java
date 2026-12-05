@@ -610,7 +610,7 @@ class StartContractTest {
             assertEquals("ent-1", state.entryId());
             assertNotNull(state.link(StartStateResource.LINK_START));
             assertNotNull(state.link(StartStateResource.LINK_CHAT));
-            assertNotNull(state.link("add_documents"));
+            assertNotNull(state.link("pick"));
             assertFalse(entryOperatorFields(state.toMap()).isEmpty());
 
             var roundTrip = StartStateResource.fromJson(state.toJson());

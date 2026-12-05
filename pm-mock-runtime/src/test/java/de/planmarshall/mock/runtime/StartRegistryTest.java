@@ -126,7 +126,7 @@ class StartRegistryTest {
     void documentsModeAskedThenMoved() throws Exception {
         var entryId = seedPlanEntry();
 
-        var asked = registry.act(entryId, "add_documents", Map.of());
+        var asked = registry.act(entryId, "pick", Map.of());
         assertNotNull(asked);
         assertEquals(SourceState.CHECKING, asked.entry().sources().getFirst().state());
 
@@ -140,7 +140,7 @@ class StartRegistryTest {
     @DisplayName("refuses a documents mode that is neither copy nor move with invalid_arguments")
     void refusesAnUnknownDocumentsMode() throws Exception {
         var entryId = seedPlanEntry();
-        registry.act(entryId, "add_documents", Map.of());
+        registry.act(entryId, "pick", Map.of());
         var unknownMode = Generators.letterStrings(4, 10).next().toLowerCase();
 
         var refused = assertThrows(StartRegistry.ActRefused.class,
