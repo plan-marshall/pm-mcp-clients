@@ -1107,7 +1107,7 @@ describe('DecisionView component', () => {
       await emit('decision.opened', {});
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
 
-      await act(() => reject!(new Error('conflict')));
+      await act(() => reject!(new ClientError('timeout')));
 
       expect(screen.queryByText('Decided: Rebase onto main')).toBeNull();
       expect(
