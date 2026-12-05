@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.overview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,7 +45,7 @@ public final class ProjectWorkLevel {
     /** Empty project row ID. */
     public static final String EMPTY_PROJECT_ROW_ID = "__project_empty__";
 
-    private static final String DOT_SEPARATOR = " \u00b7 ";
+    private static final String DOT_SEPARATOR = Glyphs.SEP;
     private static final String RUNNING = "running";
     private static final String KEY_DURATION = "duration";
 
@@ -153,7 +155,7 @@ public final class ProjectWorkLevel {
                 var child = childSummaries.get(i);
                 var fullPlan = planMap.getOrDefault(child.planId(), child);
                 boolean lastChild = i == childSummaries.size() - 1;
-                var prefix = lastChild ? "\u2514\u2500" : "\u251c\u2500";
+                var prefix = lastChild ? Glyphs.TREE_LAST : Glyphs.TREE_BRANCH;
                 rows.add(formatPlanRow(fullPlan, locale, clock, helpVisible, prefix, true));
             }
         }

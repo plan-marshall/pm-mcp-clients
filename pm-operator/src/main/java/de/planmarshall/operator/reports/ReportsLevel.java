@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.reports;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,10 +53,10 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
     public static final String EMPTY_ROW_ID = "__empty__";
 
     private static final String MACHINE_GROUP = "__machine__";
-    private static final String DOT = " · ";
-    private static final String PLAN_GLYPH = "\u25b8 ";
-    private static final String PROJECT_GLYPH = "\u25aa ";
-    private static final String EPIC_GLYPH = "\u25c7 ";
+    private static final String DOT = Glyphs.SEP;
+    private static final String PLAN_GLYPH = Glyphs.PLAN + " ";
+    private static final String PROJECT_GLYPH = Glyphs.SQUARE + " ";
+    private static final String EPIC_GLYPH = Glyphs.EPIC + " ";
     private static final String PROJECT_INDENT = "  ";
     private static final String REPORT_INDENT = "    ";
 

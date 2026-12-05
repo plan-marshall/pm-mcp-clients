@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.actions;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -36,7 +38,7 @@ public final class ActionMenus {
 
     private static final String KEY_PREFIX = "operator.actions.key.";
     private static final String KEY_PLAN_CHAT = "control.plan.chat";
-    private static final String ELLIPSIS = "\u2026";
+    private static final String ELLIPSIS = Glyphs.ELLIPSIS;
     private static final String ACTION_CHAT = "chat";
     private static final String ACTION_DECIDE = "decide";
     private static final String ACTION_CANCEL = "cancel";

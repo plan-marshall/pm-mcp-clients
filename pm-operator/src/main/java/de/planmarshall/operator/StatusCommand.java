@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Clock;
@@ -333,7 +335,7 @@ final class StatusCommand implements Callable<Integer> {
                                 ? MessageCatalogue.format(locale, "overview.ended.epic_end", Map.of("end", Objects.toString(item.terminalReason(), "ended")))
                                 : MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", Objects.toString(item.outcome(), "ended")));
             var time = formatRelativeTime(locale, item.endedAt(), context.clock());
-            out.printf("  %-4s  %-30s   %s \u00b7 %s%n", kind, title, outcome, time);
+            out.printf("  %-4s  %-30s   %s" + Glyphs.SEP + "%s%n", kind, title, outcome, time);
 
             if (item.pullRequestNumber() != null) {
                 var prText = MessageCatalogue.format(locale, "operator.status.pull_request", Map.of(
@@ -408,7 +410,7 @@ final class StatusCommand implements Callable<Integer> {
 
         var pName = OutputSafety.stripControlSequences(p.displayName() != null ? p.displayName() : p.projectId());
         var counts = countsPart(p, locale);
-        out.printf("%s%s \u00b7 %s%n", markerCol, pName, counts);
+        out.printf("%s%s " + Glyphs.DOT + " %s%n", markerCol, pName, counts);
 
         ProjectDetailResponse detail = null;
         try {
@@ -485,10 +487,10 @@ final class StatusCommand implements Callable<Integer> {
                             ? MessageCatalogue.format(locale, "overview.state." + stateKey, Map.of())
                             : RUNNING;
         var timeInPhase = Display.duration(locale, plan.phaseEnteredAt(), context.clock());
-        var timePart = timeInPhase.isEmpty() ? "" : " \u00b7 " + timeInPhase;
+        var timePart = timeInPhase.isEmpty() ? "" : Glyphs.SEP + timeInPhase;
 
         var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
-        out.printf("%s%s%s  %-30s   %s \u00b7 %s%s%n",
+        out.printf("%s%s%s  %-30s   %s" + Glyphs.SEP + "%s%s%n",
                             baseIndent, marker, planWord, title, phase, state, timePart);
 
         // Details line
@@ -508,7 +510,7 @@ final class StatusCommand implements Callable<Integer> {
         }
 
         if (!details.isEmpty()) {
-            out.printf("%s                       %s%n", baseIndent, String.join(" \u00b7 ", details));
+            out.printf("%s                       %s%n", baseIndent, String.join(Glyphs.SEP, details));
         }
         if (plan.pullRequestNumber() != null) {
             var prText = MessageCatalogue.format(locale, "operator.status.pull_request", Map.of(
@@ -554,7 +556,7 @@ final class StatusCommand implements Callable<Integer> {
             for (int i = 0; i < childPlans.size(); i++) {
                 var child = childPlans.get(i);
                 boolean last = i == childPlans.size() - 1;
-                String branch = last ? "       \u2514\u2500  " : "       \u251c\u2500  ";
+                String branch = last ? "       " + Glyphs.TREE_LAST + "  " : "       " + Glyphs.TREE_BRANCH + "  ";
                 renderPlanRow(out, child, branch, locale);
             }
         }

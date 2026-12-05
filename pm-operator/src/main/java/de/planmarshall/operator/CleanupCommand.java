@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Instant;
@@ -259,7 +261,7 @@ public final class CleanupCommand implements Callable<Integer> {
         if (items.isEmpty()) {
             out.println(MessageCatalogue.format(locale, "system.cleanup.kept.none", Map.of()));
         } else {
-            out.printf("%s · %d%n", MessageCatalogue.format(locale, "system.cleanup.kept.title", Map.of()),
+            out.printf("%s" + Glyphs.SEP + "%d%n", MessageCatalogue.format(locale, "system.cleanup.kept.title", Map.of()),
                                 items.size());
             int idx = 1;
             for (var item : items) {
@@ -397,7 +399,7 @@ public final class CleanupCommand implements Callable<Integer> {
     }
 
     private void printReleased(PrintWriter out, int count) {
-        out.println("✓ " + MessageCatalogue.format(context.clientEnvironment().locale(),
+        out.println(Glyphs.CHECK + " " + MessageCatalogue.format(context.clientEnvironment().locale(),
                             "system.cleanup.kept.released", Map.of(COUNT_PARAM, count)));
         out.flush();
     }
@@ -720,7 +722,7 @@ public final class CleanupCommand implements Callable<Integer> {
      */
     private void printNothingDue(PrintWriter out, Map<String, Object> state) throws IOException {
         var locale = context.clientEnvironment().locale();
-        out.println(MessageCatalogue.format(locale, "system.cleanup.title", Map.of()) + " · "
+        out.println(MessageCatalogue.format(locale, "system.cleanup.title", Map.of()) + Glyphs.SEP
                             + nothingDue(state, "cleanup"));
         var parts = new ArrayList<String>();
         var keptCount = JsonTree.integer(state, "kept_count");
@@ -732,7 +734,7 @@ public final class CleanupCommand implements Callable<Integer> {
                                 Map.of(DURATIONS_KEY, durationsText(locale, durations))));
         }
         if (!parts.isEmpty()) {
-            out.println(String.join(" · ", parts));
+            out.println(String.join(Glyphs.SEP, parts));
         }
         printResidue(out, residuesOf(state), locale);
         out.flush();
@@ -852,17 +854,17 @@ public final class CleanupCommand implements Callable<Integer> {
         var sweeps = residues.stream().map(CleanupResidue::lastSweep).distinct().toList();
         var common = sweeps.size() == 1 ? sweeps.getFirst() : null;
         var title = MessageCatalogue.format(locale, "system.cleanup.residue.title", Map.of());
-        out.println(common != null ? title + " · " + lastSweepText(locale, common) : title);
+        out.println(common != null ? title + Glyphs.SEP + lastSweepText(locale, common) : title);
         for (var residue : residues) {
             var line = new StringBuilder(String.format("  %-37s %3d",
                                 MessageCatalogue.format(locale, "system.cleanup.residue.step",
                                                     Map.of("step", OutputSafety.stripControlSequences(residue.step()))),
                                 residue.count()));
             if (residue.bytes() > 0) {
-                line.append(" · ").append(SystemCommand.formatBytes(residue.bytes()));
+                line.append(Glyphs.SEP).append(SystemCommand.formatBytes(residue.bytes()));
             }
             if (common == null) {
-                line.append(" · ").append(lastSweepText(locale, residue.lastSweep()));
+                line.append(Glyphs.SEP).append(lastSweepText(locale, residue.lastSweep()));
             }
             out.println(line);
         }
@@ -1011,11 +1013,11 @@ public final class CleanupCommand implements Callable<Integer> {
         var footer = new StringBuilder(MessageCatalogue.format(locale, "operator.cleanup.kept_for_good",
                             Map.of(COUNT_PARAM, s.keptForGoodCount())));
         if (durations != null) {
-            footer.append(" \u00b7 ").append(MessageCatalogue.format(locale, "operator.cleanup.durations_in_force",
+            footer.append(Glyphs.SEP).append(MessageCatalogue.format(locale, "operator.cleanup.durations_in_force",
                                 Map.of(DURATIONS_KEY, durationsText(locale, durations))));
         }
         if (s.lastSweepAt() != null) {
-            footer.append(" · ").append(lastSweepText(locale, s.lastSweepAt()));
+            footer.append(Glyphs.SEP).append(lastSweepText(locale, s.lastSweepAt()));
         }
         out.println(footer);
         out.flush();
@@ -1058,7 +1060,7 @@ public final class CleanupCommand implements Callable<Integer> {
      */
     private void printMore(PrintWriter out, int remaining, String projectId) {
         var command = "cleanup --project " + OutputSafety.stripControlSequences(projectId);
-        out.println("   …  " + MessageCatalogue.format(context.clientEnvironment().locale(),
+        out.println("   " + Glyphs.ELLIPSIS + "  " + MessageCatalogue.format(context.clientEnvironment().locale(),
                             "operator.cleanup.more", Map.of(COUNT_PARAM, remaining, "command", command)));
     }
 
@@ -1136,7 +1138,7 @@ public final class CleanupCommand implements Callable<Integer> {
      */
     private static String titleText(String title) {
         var text = OutputSafety.stripControlSequences(title);
-        return text.length() > TITLE_WIDTH ? text.substring(0, TITLE_WIDTH - 1) + "…" : text;
+        return text.length() > TITLE_WIDTH ? text.substring(0, TITLE_WIDTH - 1) + Glyphs.ELLIPSIS : text;
     }
 
     private static String stripTrailing(String text) {
@@ -1504,9 +1506,9 @@ public final class CleanupCommand implements Callable<Integer> {
      */
     static String glyphForKind(String kind) {
         return switch (CleanupKind.fromValue(kind)) {
-            case PLAN -> "▸";
-            case EPIC -> "◇";
-            case UNENROLLED_PROJECT -> "▪";
+            case PLAN -> Glyphs.PLAN;
+            case EPIC -> Glyphs.EPIC;
+            case UNENROLLED_PROJECT -> Glyphs.SQUARE;
             case LOGS, READ_REPORTS -> " ";
             case null -> " ";
         };

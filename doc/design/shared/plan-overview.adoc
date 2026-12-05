@@ -62,8 +62,8 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 |Element |Plan |Epic
 
 |Kind
-|its kind mark: the plan's icon in its tint and the word `plan` (`common.kind.plan`); in the web app a `KindMark` (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark])
-|its kind mark: the epic's icon in its tint and the word `epic` (`common.kind.epic`)
+|its kind mark: in the web app a `KindMark`, the icon in the plan's tint beside the word `plan` (`common.kind.plan`) (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]); in the terminal the glyph `▸` and the word `plan`, with no kind tint
+|its kind mark: in the web app the icon in the epic's tint beside the word `epic` (`common.kind.epic`); in the terminal the glyph `◇` and the word `epic`, with no kind tint
 
 |Needs the operator
 |the marker: `!`, the count where there is more than one, and the reason of the first, from one closed list: `decision`, `waiver`, `waits for you` (any other operator wait), the holds `stalled`, `overdue`, `needs a fix` (a condition), `integrity hold`, `held`, `landing failed`, and `setup` (`! 2 · decision`, `! stalled`, `! overdue`); in the web app a `ReasonBadge`, the first of the row's right-hand group (link:../web-app/components-tags.adoc#reason-badge[Web App, ReasonBadge]); the machine's own items, `credential` and `cleanup due`, belong to no plan and show in the list of everything that waits and in the terminal's badges
@@ -107,7 +107,7 @@ Order: as the runtime serves it, projects that need the operator first, then by 
 [#distinction]
 == Telling Them Apart
 
-A plan and an epic differ by three things at once, so that none carries the meaning alone: an icon, a colour, and a word. The web app draws them as a `KindMark`, the icon in the kind's tint beside its word (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]); the terminal uses a glyph, with ASCII where UTF-8 is missing:
+A plan and an epic differ by an icon and a word, so that neither carries the meaning alone. The web app draws them as a `KindMark`, the icon in the kind's tint beside its word (link:../web-app/components-tags.adoc#kind-mark[Web App, KindMark]); the terminal uses a glyph and a word, with ASCII where UTF-8 is missing, and no kind tint (its five roles only):
 
 [cols="1,1,1,2",options="header"]
 |===
@@ -116,17 +116,17 @@ A plan and an epic differ by three things at once, so that none carries the mean
 |Plan
 |`▸`
 |`>`
-|the plan's tint, `--color-kind-plan` (terminal: cyan)
+|no kind tint; the terminal's five roles only
 
 |Epic
 |`◇`
 |`<>`
-|the epic's tint, `--color-kind-epic` (terminal: magenta)
+|no kind tint; the terminal's five roles only
 
 |Needs the operator
 |`!`
 |`!`
-|the attention colour (terminal: yellow), always with the count
+|the attention role (yellow), always with the count
 |===
 
 [#ended]

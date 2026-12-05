@@ -45,30 +45,47 @@ public final class TuiLayout {
     private static final int HEADER_LINES = 2;
     private static final int FOOTER_LINES = 2;
     private static final int MIN_HEIGHT = HEADER_LINES + FOOTER_LINES;
-    private static final String CURSOR = "\u25b6 ";
+    private static final String CURSOR = Glyphs.RUNNING + " ";
     private static final String INDENT = "  ";
     private static final String MENU_INDENT = "      ";
     private static final String DETAIL_INDENT = "    ";
-    private static final String ELLIPSIS = "\u2026";
-    private static final String RULE = "\u2500";
-    private static final String RULE_START = "\u250c";
-    private static final String RULE_END = "\u2510";
-    private static final String CELL_START = "\u2502";
-    private static final String CELL_END = "\u2502";
-    private static final String CELL_BOTTOM_START = "\u2514";
+    private static final String RULE = Glyphs.RULE;
+    private static final String RULE_START = Glyphs.BOX_TOP_LEFT;
+    private static final String RULE_END = Glyphs.BOX_TOP_RIGHT;
+    private static final String CELL_START = Glyphs.BOX_VERTICAL;
+    private static final String CELL_END = Glyphs.BOX_VERTICAL;
+    private static final String CELL_BOTTOM_START = Glyphs.BOX_BOTTOM_LEFT;
     /** How far a wrapped line of the help overlay is indented under the group's keys. */
     private static final int CONTINUATION_INDENT = 4;
-    private static final String CELL_BOTTOM_END = "\u2518";
-    private static final String CONNECTED = "\u25cf ";
-    private static final String DISCONNECTED = "\u25cb ";
+    private static final String CELL_BOTTOM_END = Glyphs.BOX_BOTTOM_RIGHT;
+    private static final String CONNECTED = Glyphs.CONNECTED + " ";
+    private static final String DISCONNECTED = Glyphs.PLANNED + " ";
 
     private final String locale;
+    private final boolean ascii;
 
     /**
      * @param locale the interface locale
      */
     public TuiLayout(String locale) {
+        this(locale, false);
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param ascii  whether the locale is not UTF-8, so the screen is rendered through the ASCII table
+     */
+    public TuiLayout(String locale, boolean ascii) {
         this.locale = MessageCatalogue.normalizeLocale(locale);
+        this.ascii = ascii;
+    }
+
+    /**
+     * @param value a text of the screen
+     * @return the text rendered through the ASCII table when the locale is not UTF-8, else unchanged
+     */
+    private String text(String value) {
+        return ascii ? Glyphs.ascii(value) : value;
     }
 
     /**
@@ -88,7 +105,7 @@ public final class TuiLayout {
         int bodyHeight = height - HEADER_LINES - FOOTER_LINES;
         var banner = screen.banner();
         if (banner != null && !banner.isBlank() && height > MIN_HEIGHT) {
-            lines.add(new AttributedString(pad(INDENT + banner, width)));
+            lines.add(new AttributedString(padLine(INDENT + text(banner), width)));
             bodyHeight--;
         }
         lines.addAll(body(screen, width, columns, bodyHeight));
@@ -98,11 +115,21 @@ public final class TuiLayout {
     }
 
     /**
-     * @param text         the raw text
-     * @param maxColumns   the columns the text may use
+     * @param text       the raw text
+     * @param maxColumns the columns the text may use
      * @return the sanitized text, cut at a code-point boundary with a trailing {@code …}
      */
     public static String truncate(String text, int maxColumns) {
+        return truncate(text, maxColumns, Glyphs.ELLIPSIS);
+    }
+
+    /**
+     * @param text       the raw text
+     * @param maxColumns the columns the text may use
+     * @param suffix     the suffix that marks the cut, in the table of the current locale
+     * @return the sanitized text, cut at a code-point boundary with the suffix
+     */
+    private static String truncate(String text, int maxColumns, String suffix) {
         var safe = sanitizeCell(text);
         if (maxColumns <= 0) {
             return "";
@@ -110,9 +137,9 @@ public final class TuiLayout {
         if (displayWidth(safe) <= maxColumns) {
             return safe;
         }
-        int budget = maxColumns - displayWidth(ELLIPSIS);
+        int budget = maxColumns - displayWidth(suffix);
         if (budget <= 0) {
-            return ELLIPSIS;
+            return displayWidth(suffix) <= maxColumns ? suffix : "";
         }
         var sb = new StringBuilder();
         int used = 0;
@@ -127,7 +154,7 @@ public final class TuiLayout {
             used += cellWidth;
             index += Character.charCount(codePoint);
         }
-        return sb.append(ELLIPSIS).toString();
+        return sb.append(suffix).toString();
     }
 
     /**
@@ -164,24 +191,44 @@ public final class TuiLayout {
         return padding <= 0 ? safe : safe + " ".repeat(padding);
     }
 
+    /**
+     * @param value   the text of the current table
+     * @param columns the columns the line may use
+     * @return the value cut with the current locale's cut suffix
+     */
+    private String fitLine(String value, int columns) {
+        return truncate(value, columns, ascii ? "..." : Glyphs.ELLIPSIS);
+    }
+
+    /**
+     * @param value   the text of the current table
+     * @param columns the columns the line may use
+     * @return the value padded to exactly {@code columns}, cut with the current locale's suffix
+     */
+    private String padLine(String value, int columns) {
+        var safe = fitLine(value, columns);
+        int padding = columns - displayWidth(safe);
+        return padding <= 0 ? safe : safe + " ".repeat(padding);
+    }
+
     private AttributedString header(TuiScreen screen, int width) {
-        var badgeText = screen.connected()
+        var badgeText = text(screen.connected()
                             ? CONNECTED + MessageCatalogue.format(locale, "operator.overview.connected", Map.of())
                             : DISCONNECTED + MessageCatalogue.format(locale, "operator.console.badge.reconnecting",
-                            Map.of());
-        var left = truncate(screen.breadcrumb(), Math.max(0, width - displayWidth(badgeText) - 1));
+                            Map.of()));
+        var left = fitLine(text(screen.breadcrumb()), Math.max(0, width - displayWidth(badgeText) - 1));
         int gap = Math.max(1, width - displayWidth(left) - displayWidth(badgeText));
         return new AttributedString(left + " ".repeat(gap) + badgeText);
     }
 
     private AttributedString rule(int width) {
-        return new AttributedString(RULE.repeat(Math.max(0, width)));
+        return new AttributedString(text(RULE.repeat(Math.max(0, width))));
     }
 
     private AttributedString footer(TuiScreen screen, int width) {
         // Padded like every other row: a shorter footer must not leave the tail of a longer one on
         // the cells the terminal already holds.
-        return new AttributedString(pad(footerText(screen, width), width));
+        return new AttributedString(padLine(footerText(screen, width), width));
     }
 
     /**
@@ -191,16 +238,17 @@ public final class TuiLayout {
      */
     private String footerText(TuiScreen screen, int width) {
         if (screen.help()) {
-            return TuiKeyRegistry.helpFooter(locale);
+            return text(TuiKeyRegistry.helpFooter(locale));
         }
         if (screen.menu() != null) {
-            return MessageCatalogue.format(locale, "operator.actions.menu.footer", Map.of());
+            return text(MessageCatalogue.format(locale, "operator.actions.menu.footer", Map.of()));
         }
         if (screen.footerText() != null) {
-            return TuiKeyRegistry.fit(List.of(screen.footerText().split(TuiKeyRegistry.SEPARATOR)),
-                                width, locale);
+            var cells = List.of(screen.footerText().split(TuiKeyRegistry.SEPARATOR));
+            var converted = ascii ? cells.stream().map(Glyphs::ascii).toList() : cells;
+            return TuiKeyRegistry.fit(converted, width, locale);
         }
-        return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width);
+        return TuiKeyRegistry.footer(screen.kind(), locale, screen.reportsCount(), width, ascii);
     }
 
     private List<AttributedString> body(TuiScreen screen, int width, int columns, int height) {
@@ -243,9 +291,9 @@ public final class TuiLayout {
         var content = new ArrayList<String>();
         var interior = Math.max(1, width - 4);
         for (var group : TuiKeyRegistry.helpGroups(screen.kind(), locale)) {
-            content.addAll(wrap(group, interior));
+            content.addAll(wrap(text(group), interior));
         }
-        var details = rowDetails(screen);
+        var details = rowDetails(screen).stream().map(this::text).toList();
         var room = height - 2;
         if (!details.isEmpty() && room > content.size() + 1) {
             content.add("");
@@ -256,11 +304,11 @@ public final class TuiLayout {
         if (content.size() > room) {
             content = new ArrayList<>(content.subList(0, room));
         }
-        lines.add(new AttributedString(pad(boxTop(width), width)));
-        for (var text : content) {
-            lines.add(new AttributedString(pad(boxMiddle(text, width), width)));
+        lines.add(new AttributedString(padLine(text(boxTop(width)), width)));
+        for (var contentLine : content) {
+            lines.add(new AttributedString(padLine(text(boxMiddle(contentLine, width)), width)));
         }
-        lines.add(new AttributedString(pad(boxBottom(width), width)));
+        lines.add(new AttributedString(padLine(text(boxBottom(width)), width)));
         while (lines.size() < height) {
             lines.add(blank);
         }
@@ -361,8 +409,8 @@ public final class TuiLayout {
      * @param width   the line width
      * @return one line of the help overlay's interior, exactly {@code width} columns wide
      */
-    private static String boxMiddle(String content, int width) {
-        return CELL_START + " " + pad(content, Math.max(0, width - 4)) + " " + CELL_END;
+    private String boxMiddle(String content, int width) {
+        return CELL_START + " " + padLine(content, Math.max(0, width - 4)) + " " + CELL_END;
     }
 
     /**
@@ -376,7 +424,7 @@ public final class TuiLayout {
     private List<BodyLine> rowLines(TuiScreen screen, int width, int columns) {
         var lines = new ArrayList<BodyLine>();
         if (!screen.filter().isEmpty()) {
-            lines.add(new BodyLine(new AttributedString(pad("/ " + screen.filter(), width)), -1));
+            lines.add(new BodyLine(new AttributedString(padLine(text("/ " + screen.filter()), width)), -1));
         }
         var rows = screen.rows();
         var menu = screen.menu();
@@ -384,15 +432,15 @@ public final class TuiLayout {
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             boolean selected = index == screen.selectedIndex();
-            var text = cursor(selected) + row.line();
+            var line = text(cursor(selected) + row.line());
             if (selected) {
-                lines.add(new BodyLine(new AttributedString(pad(text, width), AttributedStyle.DEFAULT.inverse()), index));
+                lines.add(new BodyLine(new AttributedString(padLine(line, width), AttributedStyle.DEFAULT.inverse()), index));
             } else {
-                lines.add(new BodyLine(new AttributedString(pad(text, width)), index));
+                lines.add(new BodyLine(new AttributedString(padLine(line, width)), index));
             }
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
-                    lines.add(new BodyLine(new AttributedString(pad(DETAIL_INDENT + detail, width)), index));
+                    lines.add(new BodyLine(new AttributedString(padLine(text(DETAIL_INDENT + detail), width)), index));
                 }
             }
             if (menu != null && index == menuAfter) {
@@ -431,16 +479,17 @@ public final class TuiLayout {
     private void appendMenu(List<BodyLine> lines, TuiMenu menu, int width, int rowIndex) {
         for (int index = 0; index < menu.entries().size(); index++) {
             var entry = menu.entries().get(index);
-            var text = MENU_INDENT + entry.trigger() + "  " + entry.label();
+            var label = MENU_INDENT + entry.trigger() + "  " + entry.label();
             if (!entry.enabled() && entry.reason() != null) {
-                text += MessageCatalogue.format(locale, "operator.actions.disabled_suffix",
+                label += MessageCatalogue.format(locale, "operator.actions.disabled_suffix",
                                     Map.of("reason", entry.reason()));
             }
+            var rendered = text(label);
             if (index == menu.selectedIndex()) {
-                lines.add(new BodyLine(new AttributedString(pad(text, width), AttributedStyle.DEFAULT.inverse()),
+                lines.add(new BodyLine(new AttributedString(padLine(rendered, width), AttributedStyle.DEFAULT.inverse()),
                                     rowIndex));
             } else {
-                lines.add(new BodyLine(new AttributedString(pad(text, width)), rowIndex));
+                lines.add(new BodyLine(new AttributedString(padLine(rendered, width)), rowIndex));
             }
         }
     }
@@ -464,16 +513,16 @@ public final class TuiLayout {
         int inner = indicators ? height - 2 : height;
         if (indicators) {
             int above = rowsAbove(lines, offset);
-            view.add(new AttributedString(pad(above > 0
-                                ? indicator("operator.overview.more_above", above) : "", width)));
+            view.add(new AttributedString(padLine(text(above > 0
+                                ? indicator("operator.overview.more_above", above) : ""), width)));
         }
         for (int i = 0; i < inner; i++) {
             view.add(lines.get(offset + i).text);
         }
         if (indicators) {
             int below = rowsBelow(lines, offset + inner, total);
-            view.add(new AttributedString(pad(below > 0
-                                ? indicator("operator.overview.more_below", below) : "", width)));
+            view.add(new AttributedString(padLine(text(below > 0
+                                ? indicator("operator.overview.more_below", below) : ""), width)));
         }
         return view;
     }

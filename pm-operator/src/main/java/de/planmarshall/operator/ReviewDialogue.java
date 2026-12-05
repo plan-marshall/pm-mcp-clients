@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -341,7 +343,7 @@ final class ReviewDialogue {
 
     private static String firstLine(String text) {
         var clean = OutputSafety.stripControlSequences(text).replace('\n', ' ').trim();
-        return clean.length() > 60 ? clean.substring(0, 60) + "\u2026" : clean;
+        return clean.length() > 60 ? clean.substring(0, 60) + Glyphs.ELLIPSIS : clean;
     }
 
     private static List<String> cleanAll(List<String> values) {
