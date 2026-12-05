@@ -14,6 +14,8 @@ import java.util.Objects;
 
 import lombok.experimental.UtilityClass;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The single home of the client's glyphs (CLI-VD-P-02): the UTF-8 table and the ASCII fallback it
  * is rendered through when the operator's locale is not UTF-8.
@@ -149,45 +151,58 @@ public class Glyphs {
         return rendered.toString();
     }
 
+    /** The ASCII fallback of every glyph of the UTF-8 table. */
+    private static final Map<Integer, String> FALLBACK = Map.ofEntries(
+                        Map.entry((int) '\u00b7', "-"),
+                        Map.entry((int) '\u203a', ">"),
+                        Map.entry((int) '\u2026', "..."),
+                        Map.entry((int) '\u2713', "+"),
+                        Map.entry((int) '\u2717', "x"),
+                        Map.entry((int) '\u25b8', ">"),
+                        Map.entry((int) '\u25be', "v"),
+                        Map.entry((int) '\u25c7', "<>"),
+                        Map.entry((int) '\u25b6', ">"),
+                        Map.entry((int) '\u25cb', "o"),
+                        Map.entry((int) '\u2605', "*"),
+                        Map.entry((int) '\u26a0', "!"),
+                        Map.entry((int) '\u2265', ">="),
+                        Map.entry((int) '\u21b3', "\\->"),
+                        Map.entry((int) '\u25cf', "*"),
+                        Map.entry((int) '\u2191', "^"),
+                        Map.entry((int) '\u2193', "v"),
+                        Map.entry((int) '\u2192', "->"),
+                        Map.entry((int) '\u2190', "<-"),
+                        Map.entry((int) '\u2013', "-"),
+                        Map.entry((int) '\u2014', "-"),
+                        Map.entry((int) '\u2022', "*"),
+                        Map.entry((int) '\u2016', "||"),
+                        Map.entry((int) '\u23f8', "||"),
+                        Map.entry((int) '\u21bb', "~"),
+                        Map.entry((int) '\u25c6', "<>"),
+                        Map.entry((int) '\u25aa', "*"),
+                        Map.entry((int) '\u2212', "-"),
+                        Map.entry((int) '\u2839', "|"),
+                        Map.entry((int) '\u2500', "-"),
+                        Map.entry((int) '\u2502', "|"),
+                        Map.entry((int) '\u250c', "+"),
+                        Map.entry((int) '\u2510', "+"),
+                        Map.entry((int) '\u2514', "+"),
+                        Map.entry((int) '\u2518', "+"),
+                        Map.entry((int) '\u251c', "+"),
+                        Map.entry((int) '\u2524', "+"),
+                        Map.entry((int) '\u252c', "+"),
+                        Map.entry((int) '\u2534', "+"),
+                        Map.entry((int) '\u253c', "+"));
+
     private static String fallback(int codePoint) {
-        return switch (codePoint) {
-            case '\u00b7' -> "-";
-            case '\u203a' -> ">";
-            case '\u2026' -> "...";
-            case '\u2713' -> "+";
-            case '\u2717' -> "x";
-            case '\u25b8' -> ">";
-            case '\u25be' -> "v";
-            case '\u25c7' -> "<>";
-            case '\u25b6' -> ">";
-            case '\u25cb' -> "o";
-            case '\u2605' -> "*";
-            case '\u26a0' -> "!";
-            case '\u2265' -> ">=";
-            case '\u21b3' -> "\\->";
-            case '\u25cf' -> "*";
-            case '\u2191' -> "^";
-            case '\u2193' -> "v";
-            case '\u2192' -> "->";
-            case '\u2190' -> "<-";
-            case '\u2013' -> "-";
-            case '\u2014' -> "-";
-            case '\u2022' -> "*";
-            case '\u2016' -> "||";
-            case '\u23f8' -> "||";
-            case '\u21bb' -> "~";
-            case '\u25c6' -> "<>";
-            case '\u25aa' -> "*";
-            case '\u2212' -> "-";
-            case '\u2839' -> "|";
-            case '\u2500' -> "-";
-            case '\u2502' -> "|";
-            case '\u250c', '\u2510', '\u2514', '\u2518', '\u251c', '\u2524', '\u252c', '\u2534', '\u253c' -> "+";
-            default -> codePoint <= 0x7F ? new String(Character.toChars(codePoint)) : "?";
-        };
+        var mapped = FALLBACK.get(codePoint);
+        if (mapped != null) {
+            return mapped;
+        }
+        return codePoint <= 0x7F ? new String(Character.toChars(codePoint)) : "?";
     }
 
-    private static String firstNonBlank(String... values) {
+    private static @Nullable String firstNonBlank(String... values) {
         for (var value : values) {
             if (value != null && !value.isBlank()) {
                 return value;
