@@ -42,6 +42,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 
 import org.junit.jupiter.api.AfterEach;
@@ -1407,7 +1408,7 @@ class MockRuntimeEngineTest {
     /**
      * @return the terminal statuses and outcomes, taken from the one definition the mock uses
      */
-    private static java.util.stream.Stream<String> terminalRowStatuses() {
+    private static Stream<String> terminalRowStatuses() {
         return MockRuntimeEngine.TERMINAL_ROW_STATUSES.stream();
     }
 
