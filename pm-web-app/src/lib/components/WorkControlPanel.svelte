@@ -898,10 +898,11 @@
   }
 </script>
 
-<section
+<svelte:element
+  this={hideBar ? 'div' : 'section'}
   class="work-control"
   data-testid="work-control"
-  aria-label={$t('control.actions.title', { subject: subjectId })}
+  aria-label={hideBar ? undefined : $t('control.actions.title', { subject: subjectId })}
 >
   {#if !hideBar}
     {#if ended}
@@ -1143,7 +1144,7 @@
       </Button>
     </svelte:fragment>
   </Dialog>
-</section>
+</svelte:element>
 
 <ConfirmDialog
   open={epicCancelOpen}

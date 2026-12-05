@@ -1372,6 +1372,19 @@ describe('WorkControlPanel component', () => {
     }
   });
 
+  it('draws no named landmark while it runs a row menu’s act without a bar', async () => {
+    render(WorkControlPanel, {
+      props: { subjectId: 'fix-relay', subjectKind: 'plan', hideBar: true },
+    });
+    await waitFor(() => expect(apiClient.getPlanActions).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('work-control')).toBeInTheDocument());
+
+    // The headless runner is a bare host for the dialogues: an empty "Actions · id" region would be
+    // a landmark that names no content (`control.actions.title`).
+    expect(screen.getByTestId('work-control').tagName).not.toBe('SECTION');
+    expect(screen.queryByRole('region', { name: /Actions/ })).toBeNull();
+  });
+
   it('derives handled act ids from the action tables and posts a dynamically added table act', async () => {
     expect(handledActIds('plan')).toEqual(tableActIds(PLAN_ACTS, ['decision']));
     expect(handledActIds('epic')).toEqual(tableActIds(EPIC_ACTS, ['decision']));

@@ -404,4 +404,30 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
 
     await expect(page.getByTestId('action-pause')).toBeVisible();
   });
+
+  test('gives the focus back to a row’s menu trigger after its pause and chat acts', async ({
+    page,
+    request,
+  }) => {
+    await pairBrowser(page, request);
+    await page.getByRole('button', { name: /Running work/i }).click();
+
+    const trigger = page.getByTestId('overview-actions-fix-relay');
+
+    // The pause dialogue returns the focus to the control that opened it, which is the row's menu
+    // trigger the menu hands it back to when it closes.
+    await trigger.click();
+    await page.getByTestId('action-pause').click();
+    await expect(page.getByRole('dialog', { name: 'Pause fix-relay?' })).toBeVisible();
+    await page.getByTestId('pause-keep').click();
+    await expect(trigger).toBeFocused();
+
+    // The chat panel takes no focus of its own: the trigger keeps it while the panel stands.
+    await trigger.click();
+    await page.getByTestId('action-chat').click();
+    await expect(page.getByTestId('chat-panel')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('chat-panel')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
 });
