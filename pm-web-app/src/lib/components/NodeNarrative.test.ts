@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { tick } from 'svelte';
@@ -6,6 +7,7 @@ import NodeNarrative from './NodeNarrative.svelte';
 import type { ProcessNode, ProcessTree } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 describe('NodeNarrative component', () => {
   const plan: ProcessTree = {
@@ -408,5 +410,12 @@ describe('NodeNarrative component', () => {
     expect(screen.getByTestId('node-narrative-prune').textContent).not.toContain('\u001b');
     expect(screen.getByTestId('node-narrative-waits').textContent).toContain('Q-031');
     expect(screen.getByTestId('node-narrative-waits').textContent).not.toContain('\u001b');
+  });
+
+  it('keeps a child task’s id on one line', () => {
+    // jsdom applies no component style, so the rule is read from the component's own stylesheet.
+    const css = stylesheetOf(path.resolve(__dirname, './NodeNarrative.svelte'));
+
+    expect(ruleOf(css, '.child-task__id')).toContain('white-space: nowrap;');
   });
 });

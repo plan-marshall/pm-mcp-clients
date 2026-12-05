@@ -162,7 +162,7 @@ Before a deep-lane plan leaves refine, a builder reads the record as someone who
 
 * *The recommendation*: an operator question may carry the builder's recommendation, shown with the question as `recommended: <answer>`. It is marked as the builder's, never as the operator's, and it preselects nothing.
 * *The resolution state*: `open`, `answered`, or `deferred`. An `operator` question that could not be asked within the relaunch stays open and is shown with the outline review, not as a failure of the plan; an answered question shows the operator's answer beside it. A deferred question says the plan continues without it.
-* *The check's state*: `pending` while questions wait, `answered` once resolved, and `not_run` with the plan's reason where the check could not run. `not_run` is shown as evidence, never as a pass and never as a hold.
+* *The check's state*: `pending` while questions wait, `answered` once resolved, and `not_run` with the plan's reason where the check could not run. A `pending` check that carries no question says that no question has been asked yet. `not_run` is shown as evidence, never as a pass and never as a hold.
 
 [#outline]
 == The Outline Record

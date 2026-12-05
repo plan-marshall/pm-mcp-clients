@@ -371,6 +371,11 @@
     color: var(--color-text-secondary);
   }
 
+  /* The task id is one token: it never wraps into a second line of the row. */
+  .child-task__id {
+    white-space: nowrap;
+  }
+
   .child-task__model,
   .child-task__attempt,
   .child-task__duration,
