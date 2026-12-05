@@ -200,7 +200,7 @@ class NeedsOneCountTest {
     @DisplayName("every kind no other event announces is announced by the change")
     void everyUnannouncedKindRaisesOneNotice(NeedsOperatorKind kind) {
         var differ = new NeedsOperatorNotices();
-        var link = "/api/v1/items/" + Generators.nonEmptyStrings().next();
+        var link = "/api/v1/items/" + Generators.letterStrings(1, 12).next();
         differ.noticesOf("en", "needs_operator.changed",
                             Map.of("kind", "none", "count", 0,
                                                 "needs_operator", Map.of("count", 0, "items", List.of())));

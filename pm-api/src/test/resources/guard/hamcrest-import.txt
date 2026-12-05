@@ -1,0 +1,6 @@
+package fixture;
+
+import org.hamcrest.MatcherAssert;
+
+class HamcrestImportFixture {
+}
