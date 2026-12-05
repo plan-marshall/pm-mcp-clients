@@ -36,7 +36,7 @@ describe('DecisionView component', () => {
       {
         part_id: 'part-1',
         question: 'How should the branch be updated?',
-        answer_type: 'single_choice',
+        answer_type: 'one_option',
         recommendation: 'rebase',
         recommending_role: 'outline',
         allow_own_words: true,
@@ -111,6 +111,161 @@ describe('DecisionView component', () => {
         options: [
           { key: '1', label: 'Delete them now' },
           { key: '2', label: 'Deprecate them' },
+        ],
+      },
+    ],
+  };
+
+  const splitDecision: DecisionEnvelope = {
+    id: 'dec-split',
+    revision: 1,
+    title: 'Where should the relay keep its cursor?',
+    subject: 'plan storage-v2',
+    project: 'pm-mcp-clients',
+    plan: 'storage-v2',
+    scope: 'plan',
+    asking_phase: 'outline',
+    asking_role: 'outline',
+    blocks: 'plan',
+    reversibility: 'reversible',
+    parts: [
+      {
+        part_id: '1',
+        question: 'Which cursor store?',
+        answer_type: 'one_option',
+        recommendation: 'file',
+        recommending_role: 'outline',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          {
+            key: 'file',
+            label: 'A file per plan',
+            quorum_support: {
+              votes_count: 1,
+              total_votes: 3,
+              models_count: 1,
+              band: 'split',
+            },
+          },
+          { key: 'db', label: 'One database for the machine' },
+        ],
+      },
+    ],
+  };
+
+  const noQuorumDecision: DecisionEnvelope = {
+    id: 'dec-no-quorum',
+    revision: 1,
+    title: 'Which lint profile should the plan use?',
+    subject: 'plan lint-profile',
+    project: 'pm-mcp-clients',
+    plan: 'lint-profile',
+    scope: 'plan',
+    asking_phase: 'outline',
+    asking_role: 'outline',
+    blocks: 'plan',
+    reversibility: 'reversible',
+    parts: [
+      {
+        part_id: '1',
+        question: 'Which profile?',
+        answer_type: 'one_option',
+        recommendation: 'strict',
+        recommending_role: 'outline',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          { key: 'strict', label: 'The strict profile' },
+          { key: 'lenient', label: 'The lenient profile' },
+        ],
+      },
+    ],
+  };
+
+  const severalDecision: DecisionEnvelope = {
+    id: 'dec-several',
+    revision: 1,
+    title: 'Which checks should the gate run?',
+    subject: 'plan gate-config',
+    project: 'pm-mcp-clients',
+    plan: 'gate-config',
+    scope: 'plan',
+    asking_phase: 'outline',
+    asking_role: 'outline',
+    blocks: 'plan',
+    reversibility: 'reversible',
+    parts: [
+      {
+        part_id: '1',
+        question: 'Which checks?',
+        answer_type: 'several_options',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          { key: 'lint', label: 'The lint check' },
+          { key: 'test', label: 'The test check' },
+        ],
+      },
+    ],
+  };
+
+  const splitThenRecommended: DecisionEnvelope = {
+    id: 'dec-split-dependent',
+    revision: 1,
+    title: 'Where should the relay keep its cursor?',
+    subject: 'plan storage-v2',
+    project: 'pm-mcp-clients',
+    plan: 'storage-v2',
+    scope: 'plan',
+    asking_phase: 'outline',
+    asking_role: 'outline',
+    blocks: 'plan',
+    reversibility: 'reversible',
+    parts: [
+      {
+        part_id: '1',
+        question: 'Which cursor store?',
+        answer_type: 'one_option',
+        recommendation: 'file',
+        recommending_role: 'outline',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          {
+            key: 'file',
+            label: 'A file per plan',
+            quorum_support: {
+              votes_count: 1,
+              total_votes: 3,
+              models_count: 1,
+              band: 'split',
+            },
+          },
+          { key: 'db', label: 'One database for the machine' },
+        ],
+      },
+      {
+        part_id: '2',
+        question: 'How is it migrated?',
+        answer_type: 'one_option',
+        recommendation: 'auto',
+        recommending_role: 'outline',
+        dependency: 'depends on part 1: A file per plan',
+        allow_own_words: false,
+        allow_note: false,
+        options: [
+          {
+            key: 'auto',
+            label: 'Automatically',
+            quorum_support: {
+              votes_count: 3,
+              total_votes: 3,
+              models_count: 2,
+              band: 'clear_majority',
+            },
+          },
+          { key: 'verb', label: 'By a verb' },
         ],
       },
     ],
@@ -686,9 +841,12 @@ describe('DecisionView component', () => {
     });
 
     it('answers nothing on Enter while no option is chosen', async () => {
-      const detail = await renderOpen();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([multipartDecision]);
+      const detail = await renderOpen('dec-multipart');
 
-      await fireEvent.keyDown(within(detail).getByText('Select merge strategy'), { key: 'Enter' });
+      await fireEvent.keyDown(within(detail).getByText('How should the new store be introduced?'), {
+        key: 'Enter',
+      });
 
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
     });
@@ -700,6 +858,31 @@ describe('DecisionView component', () => {
       await fireEvent.keyDown(within(detail).getByRole('button', { name: 'Decide' }), {
         key: 'Enter',
       });
+
+      expect(apiClient.answerDecision).not.toHaveBeenCalled();
+    });
+
+    it('decides on Enter fired on the chosen radio option', async () => {
+      const detail = await renderOpen();
+      const radio = within(detail).getByRole('radio', { name: /Rebase onto main/ });
+      await fireEvent.click(radio);
+
+      await fireEvent.keyDown(radio, { key: 'Enter' });
+
+      expect(apiClient.answerDecision).toHaveBeenCalledTimes(1);
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-101',
+        answerPayload({ option: 'rebase', note: undefined }),
+      );
+    });
+
+    it('posts nothing on Enter inside the own-words text area', async () => {
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByText('in my own words'));
+      const textarea = screen.getByTestId('own-words-dec-101-0');
+      await fireEvent.input(textarea, { target: { value: 'Use rebase please' } });
+
+      await fireEvent.keyDown(textarea, { key: 'Enter' });
 
       expect(apiClient.answerDecision).not.toHaveBeenCalled();
     });
@@ -723,6 +906,215 @@ describe('DecisionView component', () => {
       expect(next).toHaveTextContent('fix-relay asks for a waiver');
       expect(window.location.pathname).toBe('/decisions/WR-001');
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+    });
+
+    it('names the answer and moves on when the reload drops the decision before any event', async () => {
+      let list = [mockDecision, mockWaiver];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+
+      // The answer's reload resolves without the decision, and no `decision.answered` arrives.
+      list = [mockWaiver];
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      const outcomeLine = await screen.findByTestId('decision-outcome');
+      expect(outcomeLine).toHaveTextContent('Decided: Rebase onto main');
+      const next = await switchTo('WR-001');
+      expect(next).toHaveTextContent('fix-relay asks for a waiver');
+      expect(window.location.pathname).toBe('/decisions/WR-001');
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+    });
+
+    it('names every label of a several-options answer the reload drops', async () => {
+      let list = [severalDecision];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      const detail = await renderOpen('dec-several');
+      const checks = within(detail).getAllByRole('checkbox');
+      await fireEvent.click(checks[0]);
+      await fireEvent.click(checks[1]);
+
+      list = [];
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
+        'Decided: The lint check, The test check',
+      );
+    });
+
+    it('names the answer that was sent when the choice changes while it is pending', async () => {
+      let list = [mockDecision, mockWaiver];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      let release: (() => void) | null = null;
+      vi.spyOn(apiClient, 'answerDecision').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ status: 'answered' });
+          }),
+      );
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+      // The operator picks another option while the sent answer is still in flight.
+      await fireEvent.click(within(detail).getByRole('radio', { name: /Merge main into branch/ }));
+
+      list = [mockWaiver];
+      await act(() => release!());
+
+      await waitFor(() =>
+        expect(screen.getByTestId('decision-outcome')).toHaveTextContent(
+          'Decided: Rebase onto main',
+        ),
+      );
+    });
+
+    it('selects the next decision after the answered one, not the first of the list', async () => {
+      const middle: DecisionEnvelope = {
+        ...mockDecision,
+        id: 'dec-middle',
+        title: 'A middle decision',
+        delivered_at: '2026-10-14T08:30:00Z',
+      };
+      let list = [mockDecision, middle, mockWaiver];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      const detail = await renderOpen('dec-middle');
+
+      list = [mockDecision, mockWaiver];
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      // The answer's reload drops the middle decision; the next one after it is the waiver.
+      await switchTo('WR-001');
+      expect(window.location.pathname).toBe('/decisions/WR-001');
+    });
+
+
+    it('keeps the own answer’s line when a late event for the dropped decision arrives', async () => {
+      const emit = captureEvents();
+      let list = [mockDecision, mockWaiver];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+
+      list = [mockWaiver];
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      expect(await screen.findByTestId('decision-outcome')).toHaveTextContent(
+        'Decided: Rebase onto main',
+      );
+      await switchTo('WR-001');
+
+      // The reload handled the own answer already: the late event is stale and takes no second line.
+      await emit('decision.answered', {
+        id: 'dec-101',
+        answer: 'rebase',
+        channel: 'cli',
+        device: 'terminal-01',
+      });
+
+      const outcomeLine = screen.getByTestId('decision-outcome');
+      expect(outcomeLine).toHaveTextContent('Decided: Rebase onto main');
+      expect(outcomeLine).not.toHaveTextContent('answered in the console');
+    });
+
+    it('selects the displayed successor when groups interleave projects', async () => {
+      const a: DecisionEnvelope = {
+        ...mockDecision,
+        id: 'dec-a',
+        title: 'First in X',
+        project: 'X',
+        delivered_at: '2026-10-14T08:00:00Z',
+      };
+      const b: DecisionEnvelope = {
+        ...mockDecision,
+        id: 'dec-b',
+        title: 'Only in Y',
+        project: 'Y',
+        delivered_at: '2026-10-14T08:10:00Z',
+      };
+      const c: DecisionEnvelope = {
+        ...mockDecision,
+        id: 'dec-c',
+        title: 'Second in X',
+        project: 'X',
+        delivered_at: '2026-10-14T08:20:00Z',
+      };
+      // Grouped by project the list shows X: a, c, then Y: b.
+      let list = [a, b, c];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      const detail = await renderOpen('dec-a');
+
+      list = [b, c];
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      await switchTo('dec-c');
+      expect(window.location.pathname).toBe('/decisions/dec-c');
+    });
+
+    it('names the answer when its event arrives before the request resolves', async () => {
+      const emit = captureEvents();
+      let list: DecisionEnvelope[] = [
+        { ...multipartDecision, parts: multipartDecision.parts.map((part) => ({ ...part })) },
+      ];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      let release: (() => void) | null = null;
+      vi.spyOn(apiClient, 'answerDecision').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ status: 'answered' });
+          }),
+      );
+      const detail = await renderOpen('dec-multipart');
+      const groups = () => within(detail).getAllByTestId(/^options-dec-multipart-/);
+      await fireEvent.click(groups()[0].querySelector('input[value="1"]')!);
+      await waitFor(() => expect(groups()).toHaveLength(2));
+      await fireEvent.click(groups()[1].querySelector('input[value="1"]')!);
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+      const sent = vi.mocked(apiClient.answerDecision).mock.calls[0][1];
+
+      // The event is handled first, while the answer request is still in flight.
+      list = [];
+      await emit('decision.answered', {
+        id: 'dec-multipart',
+        answer: '1',
+        request_id: sent.request_id,
+      });
+      await act(() => release!());
+
+      await waitFor(() =>
+        expect(screen.getByTestId('decision-outcome')).toHaveTextContent(
+          'Decided: A file per plan, Automatically',
+        ),
+      );
+    });
+
+    it('shows no answer line when the reload drops the decision and the request is rejected', async () => {
+      let list = [mockDecision, mockWaiver];
+      vi.spyOn(apiClient, 'getDecisions').mockImplementation(async () => list);
+      let reject: ((err: unknown) => void) | null = null;
+      vi.spyOn(apiClient, 'answerDecision').mockImplementation(
+        () =>
+          new Promise((_resolve, rejectPromise) => {
+            reject = (err) => rejectPromise(err);
+          }),
+      );
+      const emit = captureEvents();
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+
+      // Another client closes the decision: a reload drops it while this answer is in flight.
+      list = [mockWaiver];
+      await emit('decision.opened', {});
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+
+      await act(() => reject!(new ClientError('timeout')));
+
+      expect(screen.queryByText('Decided: Rebase onto main')).toBeNull();
+      expect(
+        await screen.findByText(
+          'Try again; if it keeps taking this long, check that the runtime is running.',
+        ),
+      ).toBeInTheDocument();
     });
 
     it('says where and how a decision was answered elsewhere', async () => {
@@ -870,6 +1262,141 @@ describe('DecisionView component', () => {
       expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
     });
 
+    it('reopens a dependent part the recommendation answered when the part before it changes', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...multipartDecision,
+          parts: multipartDecision.parts.map((part) => ({ ...part, recommendation: '1' })),
+        },
+      ]);
+      const detail = await renderOpen('dec-multipart');
+      // Both parts open answered by their recommendation; the operator changes the first.
+      const groups = within(detail).getAllByTestId(/^options-dec-multipart-/);
+      await fireEvent.click(groups[0].querySelector('input[value="2"]')!);
+
+      expect(within(detail).getByTestId('part-reopened-dec-multipart')).toHaveTextContent(
+        'Part 2 was opened again, because part 1 changed.',
+      );
+      // The reopened part is unanswered: the recommendation must not answer for the operator.
+      expect(
+        within(detail).getByTestId('options-dec-multipart-1').querySelector('input:checked'),
+      ).toBeNull();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+    });
+
+    it('drops the answers of a chain below the part that changed', async () => {
+      const chain: DecisionEnvelope = {
+        ...multipartDecision,
+        parts: [
+          multipartDecision.parts[0],
+          multipartDecision.parts[1],
+          {
+            part_id: '3',
+            question: 'Which format?',
+            answer_type: 'one_option',
+            dependency: 'depends on part 2: Automatically',
+            options: [
+              { key: '1', label: 'JSON lines' },
+              { key: '2', label: 'SQLite' },
+            ],
+          },
+        ],
+      };
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([chain]);
+      const detail = await renderOpen('dec-multipart');
+      const groups = () => within(detail).getAllByTestId(/^options-dec-multipart-/);
+      await fireEvent.click(groups()[0].querySelector('input[value="1"]')!);
+      await waitFor(() => expect(groups()).toHaveLength(2));
+      await fireEvent.click(groups()[1].querySelector('input[value="1"]')!);
+      await waitFor(() => expect(groups()).toHaveLength(3));
+      await fireEvent.click(groups()[2].querySelector('input[value="1"]')!);
+
+      // Changing part 1 drops part 2 and, with it, the answer part 3 carried.
+      await fireEvent.click(groups()[0].querySelector('input[value="2"]')!);
+      await waitFor(() => expect(groups()).toHaveLength(2));
+      await fireEvent.click(groups()[1].querySelector('input[value="1"]')!);
+
+      expect(groups()[2].querySelector('input:checked')).toBeNull();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+    });
+
+    it('reopens a dependent part when the own-words toggle clears an answered part', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...multipartDecision,
+          parts: multipartDecision.parts.map((part) => ({ ...part, allow_own_words: true })),
+        },
+      ]);
+      const detail = await renderOpen('dec-multipart');
+      const groups = within(detail).getAllByTestId(/^options-dec-multipart-/);
+      await fireEvent.click(groups[0].querySelector('input[value="1"]')!);
+      await waitFor(() =>
+        expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
+      );
+      await fireEvent.click(
+        within(detail).getAllByTestId(/^options-dec-multipart-/)[1].querySelector('input[value="1"]')!,
+      );
+
+      // Replacing the answer with own words changes it: the dependent part is reopened.
+      await fireEvent.click(within(detail).getAllByText('in my own words')[0]);
+
+      // While part 1 has no answer the dependent part waits, and nothing says it was reopened.
+      expect(within(detail).queryByTestId('options-dec-multipart-1')).toBeNull();
+      expect(within(detail).queryByTestId('part-reopened-dec-multipart')).toBeNull();
+
+      // Answering part 1 again brings the dependent part back unanswered, and says it reopened.
+      await fireEvent.click(
+        within(detail)
+          .getByTestId('options-dec-multipart-0')
+          .querySelector('input[value="2"]')!,
+      );
+
+      expect(within(detail).getByTestId('part-reopened-dec-multipart')).toHaveTextContent(
+        'Part 2 was opened again, because part 1 changed.',
+      );
+      expect(
+        within(detail).getByTestId('options-dec-multipart-1').querySelector('input:checked'),
+      ).toBeNull();
+    });
+
+    it('opens a dependent part fresh without saying it was reopened', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([splitThenRecommended]);
+      const detail = await renderOpen('dec-split-dependent');
+
+      // Part 1 is not preselected (split), so part 2 waits; answering part 1 opens it fresh.
+      expect(within(detail).queryByTestId('options-dec-split-dependent-1')).toBeNull();
+      await fireEvent.click(within(detail).getByRole('radio', { name: /A file per plan/ }));
+
+      expect(within(detail).getByTestId('options-dec-split-dependent-1')).toBeInTheDocument();
+      expect(within(detail).queryByTestId('part-reopened-dec-split-dependent')).toBeNull();
+    });
+
+    it('keeps a chain closed while a hidden prerequisite is unanswered', async () => {
+      const chain: DecisionEnvelope = {
+        ...multipartDecision,
+        parts: [
+          multipartDecision.parts[0],
+          { ...multipartDecision.parts[1], recommendation: '1' },
+          {
+            part_id: '3',
+            question: 'Which format?',
+            answer_type: 'one_option',
+            dependency: 'depends on part 2: Automatically',
+            options: [
+              { key: '1', label: 'JSON lines' },
+              { key: '2', label: 'SQLite' },
+            ],
+          },
+        ],
+      };
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([chain]);
+      const detail = await renderOpen('dec-multipart');
+
+      // Part 1 is unanswered, so part 2 waits; part 3 must wait too, not open on part 2's default.
+      expect(within(detail).queryByTestId('options-dec-multipart-1')).toBeNull();
+      expect(within(detail).queryByTestId('options-dec-multipart-2')).toBeNull();
+    });
+
     it('waits for the part a dependency names by its id', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
         {
@@ -907,6 +1434,22 @@ describe('DecisionView component', () => {
       );
     });
 
+    it('answers a several-options part with every option the operator checks', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([severalDecision]);
+      const detail = await renderOpen('dec-several');
+
+      // A part that offers several answers renders the group of check boxes, not one radio.
+      const checks = within(detail).getAllByRole('checkbox');
+      await fireEvent.click(checks[0]);
+      await fireEvent.click(checks[1]);
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-several',
+        answerPayload({ option: 'lint,test', note: undefined }),
+      );
+    });
+
     it('sends the notes of every part with a multi-part answer', async () => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
         {
@@ -927,6 +1470,70 @@ describe('DecisionView component', () => {
         'dec-multipart',
         answerPayload({ part_answers: { '1': '1', '2': '2' }, note: 'Keep the store local' }),
       );
+    });
+  });
+
+  describe('the preselection of a reversible recommendation', () => {
+    it('opens a reversible clear-majority recommendation checked and takes it on Decide', async () => {
+      const detail = await renderOpen();
+
+      expect(within(detail).getByRole('radio', { name: /Rebase onto main/ })).toBeChecked();
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-101',
+        answerPayload({ option: 'rebase', note: undefined }),
+      );
+    });
+
+    it('opens a recommendation without a quorum checked', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([noQuorumDecision]);
+      const detail = await renderOpen('dec-no-quorum');
+
+      expect(within(detail).getByRole('radio', { name: /The strict profile/ })).toBeChecked();
+    });
+
+    it('leaves a split recommendation unchecked', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([splitDecision]);
+      const detail = await renderOpen('dec-split');
+
+      expect(within(detail).getByRole('radio', { name: /A file per plan/ })).not.toBeChecked();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).toBeDisabled();
+    });
+
+    it('leaves an irreversible recommendation unchecked', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([costlyDecision]);
+      const detail = await renderOpen('dec-costly');
+
+      expect(within(detail).getByRole('radio', { name: /Deprecate them/ })).not.toBeChecked();
+      await fireEvent.keyDown(
+        within(detail).getByText('Delete published v1 endpoints?'),
+        { key: 'Enter' },
+      );
+      expect(apiClient.answerDecision).not.toHaveBeenCalled();
+    });
+
+    it('keeps the operator’s own choice over the preselection across a list reload', async () => {
+      const emit = captureEvents();
+      const decisions = vi.spyOn(apiClient, 'getDecisions');
+      const list = [mockDecision, mockWaiver];
+      decisions.mockImplementation(async () => list);
+      const detail = await renderOpen();
+      expect(within(detail).getByRole('radio', { name: /Rebase onto main/ })).toBeChecked();
+
+      await fireEvent.click(
+        within(detail).getByRole('radio', { name: /Merge main into branch/ }),
+      );
+      expect(within(detail).getByRole('radio', { name: /Merge main into branch/ })).toBeChecked();
+
+      // A decision arrives without a payload, so the view reads the list again.
+      await emit('decision.opened', {});
+      await waitFor(() => expect(decisions).toHaveBeenCalledTimes(2));
+
+      const reloaded = await switchTo('dec-101');
+      expect(within(reloaded).getByRole('radio', { name: /Merge main into branch/ })).toBeChecked();
+      expect(within(reloaded).getByRole('radio', { name: /Rebase onto main/ })).not.toBeChecked();
     });
   });
 
@@ -1243,6 +1850,56 @@ describe('DecisionView component', () => {
       await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
     });
 
+    it('keeps the busy marker of the first decision when the second turn finishes first', async () => {
+      // Arrange: a wide window, and two decisions whose chat turns both stay in flight.
+      widenWindow();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([mockDecision, multipartDecision]);
+      const releases: Array<() => void> = [];
+      vi.spyOn(apiClient, 'decisionChatTurn').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            releases.push(() => resolve(decisionChat));
+          }),
+      );
+      vi.spyOn(apiClient, 'getDecisionChat').mockImplementation(async (id) => ({
+        ...decisionChat,
+        subject_id: id,
+      }));
+      const detail = await renderOpen();
+      await fireEvent.click(within(detail).getByText('chat about it first'));
+      await screen.findByTestId('chat-transcript');
+      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'First?' } });
+      await fireEvent.click(screen.getByTestId('chat-send'));
+      await waitFor(() => expect(screen.getByTestId('chat-send')).toBeDisabled());
+
+      // Act: the route moves to the second decision, sends a turn, and the second turn finishes
+      // first while the first decision's turn is still in flight; then the operator switches back.
+      runtimeStore.update((state) => ({ ...state, selectedDecisionId: 'dec-multipart' }));
+      const other = await switchTo('dec-multipart');
+      await fireEvent.click(within(other).getByText('chat about it first'));
+      await waitFor(() =>
+        expect(screen.getByTestId('chat-panel')).toHaveAttribute('aria-label', 'dec-multipart'),
+      );
+      await screen.findByTestId('chat-transcript');
+      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'Second?' } });
+      await fireEvent.click(screen.getByTestId('chat-send'));
+      await act(() => releases[1]());
+      await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
+
+      runtimeStore.update((state) => ({ ...state, selectedDecisionId: 'dec-101' }));
+      const back = await switchTo('dec-101');
+      await fireEvent.click(within(back).getByText('chat about it first'));
+      await waitFor(() =>
+        expect(screen.getByTestId('chat-panel')).toHaveAttribute('aria-label', 'dec-101'),
+      );
+      await screen.findByTestId('chat-transcript');
+
+      // Assert: the first decision's chat is still busy until its own turn finishes.
+      expect(screen.getByTestId('chat-send')).toBeDisabled();
+      await act(() => releases[0]());
+      await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
+    });
+
     it('does not put a late chat answer into another decision’s panel', async () => {
       widenWindow();
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([mockDecision, multipartDecision]);
@@ -1436,6 +2093,44 @@ describe('DecisionView component', () => {
       expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled();
     });
 
+    it('sends the typed words of an unmapped own-words part in a multipart answer', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...multipartDecision,
+          parts: multipartDecision.parts.map((part) => ({ ...part, allow_own_words: true })),
+        },
+      ]);
+      const detail = await renderOpen('dec-multipart');
+      vi.spyOn(apiClient, 'interpretDecision').mockResolvedValue({
+        interpretation_type: 'OPTION',
+        mapped_option_key: '',
+        read_back_text: 'Use a file per plan, and say why',
+      });
+
+      await fireEvent.click(within(detail).getAllByText('in my own words')[0]);
+      await fireEvent.input(screen.getByTestId('own-words-dec-multipart-0'), {
+        target: { value: 'Use a file per plan, and say why' },
+      });
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Read back' }));
+      await screen.findByText('I understood: Use a file per plan, and say why');
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Correct' }));
+
+      await waitFor(() =>
+        expect(within(detail).getAllByTestId(/^options-dec-multipart-/)).toHaveLength(2),
+      );
+      await fireEvent.click(
+        within(detail).getAllByTestId(/^options-dec-multipart-/)[1].querySelector('input[value="1"]')!,
+      );
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-multipart',
+        answerPayload({
+          part_answers: { '1': 'Use a file per plan, and say why', '2': '1' },
+        }),
+      );
+    });
+
     it('asks again when the words could not be read clearly', async () => {
       const detail = await renderOpen();
       vi.spyOn(apiClient, 'interpretDecision').mockResolvedValue({
@@ -1605,6 +2300,32 @@ describe('DecisionView component', () => {
         'answered in the console: waive',
       );
       await waitFor(() => expect(rowOf('WR-001')).toBeNull());
+    });
+  });
+
+  describe('the decision in place beside its plan', () => {
+    it('stays open when its envelope names no plan', async () => {
+      const onClose = vi.fn();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, plan: undefined },
+      ]);
+
+      render(DecisionView, { props: { inPlace: { id: 'dec-101', planId: 'fix-relay', onClose } } });
+
+      const detail = await screen.findByTestId('decision-detail');
+      expect(detail).toHaveAttribute('data-decision-id', 'dec-101');
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes when its envelope names another plan', async () => {
+      const onClose = vi.fn();
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        { ...mockDecision, plan: 'another-plan' },
+      ]);
+
+      render(DecisionView, { props: { inPlace: { id: 'dec-101', planId: 'fix-relay', onClose } } });
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
     });
   });
 
