@@ -1544,8 +1544,11 @@ describe('OnboardingView against the mock runtime states', () => {
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'back', {}));
       // The settings frame's own state returns the app to the settings: the design's rule
-      // (`machine-settings.adoc:65`), never the "not available" card.
+      // (`machine-settings.adoc:65`), never the "not available" card. The entry is replaced, so
+      // Back cannot replay the same navigation.
+      const historyBefore = window.history.length;
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(window.history.length).toBe(historyBefore);
       expect(get(runtimeStore).isOnboarded).toBe(true);
       expect(screen.queryByTestId('missing-screen')).toBeNull();
       expect(document.querySelector('[role="alert"]')).toBeNull();

@@ -4460,7 +4460,7 @@ describe('PlanView chat side column', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
   });
 
-  it('docks no live chat beside an ended plan, and its chat act opens the ended follow-up', async () => {
+  it('docks no live chat on an ended plan, and the address opens its ended follow-up', async () => {
     runtimeStore.update((s) => ({
       ...s,
       chatOpen: true,
