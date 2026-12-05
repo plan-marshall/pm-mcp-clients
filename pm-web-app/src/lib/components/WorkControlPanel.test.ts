@@ -1373,11 +1373,15 @@ describe('WorkControlPanel component', () => {
   });
 
   it('draws no named landmark while it runs a row menu’s act without a bar', async () => {
-    render(WorkControlPanel, {
+    const rendered = render(WorkControlPanel, {
       props: { subjectId: 'fix-relay', subjectKind: 'plan', hideBar: true },
     });
     await waitFor(() => expect(apiClient.getPlanActions).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByTestId('work-control')).toBeInTheDocument());
+
+    // The row menu runs its act here: the panel then stands as the dialogues' host and nothing else.
+    await rendered.component.runAct('pause');
+    await waitFor(() => expect(screen.getByTestId('control-dialog-pause')).toBeInTheDocument());
 
     // The headless runner is a bare host for the dialogues: an empty "Actions · id" region would be
     // a landmark that names no content (`control.actions.title`).

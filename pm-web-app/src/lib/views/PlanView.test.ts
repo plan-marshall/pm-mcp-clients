@@ -4497,6 +4497,11 @@ describe('PlanView chat side column', () => {
 
     expect(screen.getByTestId('chat')).toBeInTheDocument();
     expect(screen.queryByTestId('chat-panel')).toBeNull();
+
+    // The page's chat act keeps the side column: the live panel never appears beside it.
+    await fireEvent.click(await screen.findByTestId('action-chat'));
+    expect(screen.getByTestId('side-column')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-panel')).toBeNull();
   });
 
   it('counts the replies that arrive while the plan chat is hidden on its act', async () => {
