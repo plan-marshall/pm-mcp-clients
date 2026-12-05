@@ -86,80 +86,34 @@ describe('RevokedView component', () => {
   });
 
   describe('reason lines (the reasons the wire sends)', () => {
-    it('names the device that revoked it (device_revoked with a device label)', () => {
-      runtimeStore.update((s) => ({
-        ...s,
-        revokedInfo: {
-          reason: 'device_revoked',
-          revoked_by: 'iPad (Safari)',
-          revoked_at: '14:32',
-        },
-      }));
-
-      render(RevokedView);
-      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
+    const reasonCases: Array<[string, Record<string, string> | null, string]> = [
+      [
+        'a device (device_revoked, revoked_by a device label)',
+        { reason: 'device_revoked', revoked_by: 'iPad (Safari)', revoked_at: '14:32' },
         'It was revoked from iPad (Safari) 14:32.',
-      );
-    });
-
-    it('names the terminal when the terminal revoked it (device_revoked, revoked_by terminal)', () => {
-      runtimeStore.update((s) => ({
-        ...s,
-        revokedInfo: {
-          reason: 'device_revoked',
-          revoked_by: 'terminal',
-          revoked_at: '14:32',
-        },
-      }));
-
-      render(RevokedView);
-      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
+      ],
+      [
+        'the terminal (device_revoked, revoked_by terminal)',
+        { reason: 'device_revoked', revoked_by: 'terminal', revoked_at: '14:32' },
         'It was revoked in the terminal at 14:32.',
-      );
-    });
-
-    it('shows the expiry line for device_expired', () => {
-      runtimeStore.update((s) => ({
-        ...s,
-        revokedInfo: {
-          reason: 'device_expired',
-          revoked_at: 'yesterday',
-        },
-      }));
-
-      render(RevokedView);
-      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
+      ],
+      [
+        'expiry (device_expired)',
+        { reason: 'device_expired', revoked_at: 'yesterday' },
         'It expired after not being used since yesterday.',
-      );
-    });
-
-    it('shows the generic sentence when the reason is unknown', () => {
-      runtimeStore.update((s) => ({
-        ...s,
-        revokedInfo: null,
-        revokedReason: '',
-      }));
-
-      render(RevokedView);
-      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
+      ],
+      ['no reason (the page was not open)', null, 'Its pairing is no longer accepted.'],
+      [
+        'a device_revoked with no actor',
+        { reason: 'device_revoked', revoked_by: '', revoked_at: '14:32' },
         'Its pairing is no longer accepted.',
-      );
-    });
+      ],
+    ];
 
-    it('falls back to the generic sentence when device_revoked names no actor', () => {
-      runtimeStore.update((s) => ({
-        ...s,
-        revokedInfo: {
-          reason: 'device_revoked',
-          revoked_by: '',
-          revoked_at: '14:32',
-        },
-      }));
-
+    it.each(reasonCases)('shows the line for %s', (_label, revokedInfo, expected) => {
+      runtimeStore.update((s) => ({ ...s, revokedInfo, revokedReason: '' }));
       render(RevokedView);
-      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(
-        'Its pairing is no longer accepted.',
-      );
+      expect(screen.getByTestId('revoked-reason')).toHaveTextContent(expected);
     });
 
     it('updates reason text when locale messages change dynamically', async () => {
