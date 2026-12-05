@@ -52,6 +52,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -1396,18 +1397,31 @@ class MockRuntimeEngineTest {
                 () -> assertEquals(projectId, unknown.projectId()));
     }
 
+    @ParameterizedTest
+    @MethodSource("terminalRowStatuses")
+    @DisplayName("planStateOf maps every terminal row status and outcome to ended")
+    void planStateOfMapsTerminalStatuses(String status) {
+        assertEquals("ended", MockRuntimeEngine.planStateOf(status));
+    }
+
+    /**
+     * @return the terminal statuses and outcomes, taken from the one definition the mock uses
+     */
+    private static java.util.stream.Stream<String> terminalRowStatuses() {
+        return MockRuntimeEngine.TERMINAL_ROW_STATUSES.stream();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"running", "staged", "held"})
+    @DisplayName("planStateOf keeps a row that has not ended")
+    void planStateOfKeepsOpenRows(String status) {
+        assertNotEquals("ended", MockRuntimeEngine.planStateOf(status));
+    }
+
     @Test
-    @DisplayName("planStateOf maps every terminal row outcome to ended, and keeps a running row")
-    void planStateOfMapsTerminalOutcomes() {
-        assertAll("a terminal outcome ends the plan, whatever word the row carries",
-                () -> assertEquals("ended", MockRuntimeEngine.planStateOf("failed")),
-                () -> assertEquals("ended", MockRuntimeEngine.planStateOf("shipped")),
-                () -> assertEquals("ended", MockRuntimeEngine.planStateOf("cancelled")),
-                () -> assertEquals("ended", MockRuntimeEngine.planStateOf("merged")),
-                () -> assertEquals("running", MockRuntimeEngine.planStateOf("running")),
-                () -> assertEquals("staged", MockRuntimeEngine.planStateOf("staged")),
-                () -> assertEquals("waiting_for_you",
-                        MockRuntimeEngine.planStateOf("waiting for you")));
+    @DisplayName("planStateOf keeps the vocabulary spelling of a waiting row")
+    void planStateOfKeepsTheWaitingSpelling() {
+        assertEquals("waiting_for_you", MockRuntimeEngine.planStateOf("waiting for you"));
     }
 
     @Test

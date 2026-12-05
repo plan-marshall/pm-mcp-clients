@@ -520,25 +520,33 @@
   /** What the server offered per subject, so a row menu shows a refused act with its reason. */
   let rowAvailability: Record<string, RowAvailability> = {};
 
+  /** The read that owns each subject's entry, so an older answer never replaces or drops a newer one. */
+  const latestOfferRead: Record<string, object> = {};
+
   /**
-   * Reads the acts the server offers for a row. A row whose acts cannot be read keeps the table's
-   * entries: the act itself reports the refusal rather than the menu guessing one.
+   * Reads the acts the server offers for a row. A row whose acts cannot be read drops its cached
+   * offer, so the table's entries stand in again. An answer that is no longer the latest read for the
+   * row changes nothing: closing and reopening a menu starts a new read, and the older one must not
+   * win.
    *
    * @param kind the subject's kind
    * @param id the plan or epic
    */
   async function loadRowAvailability(kind: 'plan' | 'epic', id: string): Promise<void> {
     const key = `${kind}:${id}`;
+    const owner = {};
+    latestOfferRead[key] = owner;
     try {
       const answer =
         kind === 'epic' ? await apiClient.getEpicActions(id) : await apiClient.getPlanActions(id);
+      if (latestOfferRead[key] !== owner) return;
       rowAvailability = {
         ...rowAvailability,
         [key]: { actions: answer.actions, autoEnabled: answer.auto_enabled },
       };
     } catch {
-      // A row whose acts cannot be read drops its cached offer: the table's entries stand in again,
-      // so a plan that meanwhile became pausable still offers `start` (`actsFor` without an offer).
+      if (latestOfferRead[key] !== owner) return;
+      // The table's entries stand in again: a plan that meanwhile became pausable still offers `start`.
       const remaining = { ...rowAvailability };
       delete remaining[key];
       rowAvailability = remaining;
