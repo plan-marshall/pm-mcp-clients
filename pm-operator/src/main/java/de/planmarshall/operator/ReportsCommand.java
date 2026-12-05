@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -44,7 +46,7 @@ import picocli.CommandLine.Spec;
 public final class ReportsCommand implements Callable<Integer> {
 
     private static final String REPORTS_API = "/api/v1/reports/";
-    private static final String GLYPH_CHECK = "\u2713 ";
+    private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
     private static final String KEY_COUNT = "count";
     private static final String KEY_READ_DONE = "report.read.done";
 
@@ -167,7 +169,7 @@ public final class ReportsCommand implements Callable<Integer> {
         var subject = ConsoleNotice.stripControlSequences(item.subject());
         var created = ConsoleNotice.stripControlSequences(item.created());
         var timeStr = item.isSentLater()
-                            ? created + " · " + MessageCatalogue.format(locale, "report.list.sent_at",
+                            ? created + Glyphs.SEP + MessageCatalogue.format(locale, "report.list.sent_at",
                             Map.of("time", ConsoleNotice.stripControlSequences(item.sent())))
                             : created;
 

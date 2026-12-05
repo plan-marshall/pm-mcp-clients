@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.epicview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -79,11 +81,11 @@ public final class EpicViewLevel {
     /** The event prefix. */
     public static final String EVENT_PREFIX = "event:";
 
-    private static final String OPEN = "\u25be ";
-    private static final String CLOSED = "\u25b8 ";
+    private static final String OPEN = Glyphs.EXPANDED + " ";
+    private static final String CLOSED = Glyphs.PLAN + " ";
     private static final String NO_CHILDREN = "  ";
     private static final String CHILD_INDENT = "    ";
-    private static final String DOT = " \u00b7 ";
+    private static final String DOT = Glyphs.SEP;
     private static final String STAGED = "staged";
     private static final String REGISTER_FINDINGS = "findings";
     private static final String REGISTER_WATCHES = "watches";
@@ -201,14 +203,14 @@ public final class EpicViewLevel {
     public String footer(String locale) {
         var parts = new ArrayList<String>();
         // Priority order: a narrower terminal drops the tail, never a key that matters more.
-        parts.add("\u2191\u2193 " + MessageCatalogue.format(locale, "operator.overview.keys.move", Map.of()));
-        parts.add("Enter/\u2192 " + MessageCatalogue.format(locale, "operator.epic.keys.open", Map.of()));
+        parts.add(Glyphs.ARROW_UP + Glyphs.ARROW_DOWN + " " + MessageCatalogue.format(locale, "operator.overview.keys.move", Map.of()));
+        parts.add("Enter/" + Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.epic.keys.open", Map.of()));
         parts.add("Esc " + MessageCatalogue.format(locale, "operator.overview.keys.back", Map.of()));
         parts.add("a " + MessageCatalogue.format(locale, "operator.epic.keys.actions", Map.of()));
         parts.add("? " + MessageCatalogue.format(locale, "operator.overview.keys.help", Map.of()));
         parts.add("q " + MessageCatalogue.format(locale, "operator.overview.keys.leave", Map.of()));
         parts.add("p " + MessageCatalogue.format(locale, "operator.epic.keys.project", Map.of()));
-        parts.add("\u2190 " + MessageCatalogue.format(locale, "operator.epic.keys.close", Map.of()));
+        parts.add(Glyphs.ARROW_LEFT + " " + MessageCatalogue.format(locale, "operator.epic.keys.close", Map.of()));
         return String.join("   ", parts);
     }
 
@@ -614,7 +616,7 @@ public final class EpicViewLevel {
 
     private TuiRow summaryRow(String locale) {
         var state = EpicViewFormatting.stateText(locale, epic);
-        var line = EpicViewFormatting.clean(epic.epicId()) + " \u00b7 epic   " + state
+        var line = EpicViewFormatting.clean(epic.epicId()) + Glyphs.SEP + "epic   " + state
                             + DOT + EpicViewFormatting.modeText(locale, epic)
                             + DOT + EpicViewFormatting.atOnce(locale, epic.running(), epic.scope());
         if (epic.findings().newCount() > 0) {

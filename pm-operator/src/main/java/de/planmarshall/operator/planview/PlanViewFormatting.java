@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.planview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -30,8 +32,8 @@ import de.planmarshall.operator.tui.TuiLayout;
  */
 final class PlanViewFormatting {
 
-    static final String DOT_SEPARATOR = " \u00b7 ";
-    static final String PATH_SEPARATOR = " \u203a ";
+    static final String DOT_SEPARATOR = Glyphs.SEP;
+    static final String PATH_SEPARATOR = " " + Glyphs.CHEVRON + " ";
 
     private PlanViewFormatting() {
     }

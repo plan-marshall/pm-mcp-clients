@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.system;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -70,7 +72,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
     public static final String LEVEL_ID = "system";
 
     private static final String SECTION_LEVEL_PREFIX = "system:";
-    private static final String DOT = " \u00b7 ";
+    private static final String DOT = Glyphs.SEP;
     private static final String FOOTER_SEPARATOR = "   ";
     private static final String GROUP_MODEL = SystemView.GROUP_MODEL;
     private static final String GROUP_ROLE = SystemView.GROUP_ROLE;
@@ -292,7 +294,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
                             ? "operator.system.keys.per_project" : "operator.system.keys.all_projects";
         // Priority order: a narrower terminal drops the tail, never a key that matters more.
         return String.join(FOOTER_SEPARATOR,
-                            key(locale, "↑↓", "operator.overview.keys.move"),
+                            key(locale, Glyphs.ARROW_UP + Glyphs.ARROW_DOWN, "operator.overview.keys.move"),
                             key(locale, "Enter", "operator.overview.keys.open"),
                             key(locale, "a", "operator.overview.keys.actions"),
                             key(locale, "?", "operator.overview.keys.help"),

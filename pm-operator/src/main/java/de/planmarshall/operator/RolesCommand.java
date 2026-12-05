@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Collections;
@@ -174,7 +176,7 @@ public final class RolesCommand implements Callable<Integer> {
         private static String pad(String locale, @Nullable String value, int width) {
             var safe = OutputSafety.stripControlSequences(value == null ? text(locale, KEY_NONE) : value);
             if (safe.length() > width) {
-                safe = width <= 1 ? safe.substring(0, width) : safe.substring(0, width - 1) + "…";
+                safe = width <= 1 ? safe.substring(0, width) : safe.substring(0, width - 1) + Glyphs.ELLIPSIS;
             }
             var padded = new StringBuilder(safe);
             while (padded.length() < width) {
@@ -288,7 +290,7 @@ public final class RolesCommand implements Callable<Integer> {
             if (narrowed.description() == null) {
                 return text;
             }
-            return text + " — " + OutputSafety.stripControlSequences(narrowed.description());
+            return text + " " + Glyphs.EM_DASH + " " + OutputSafety.stripControlSequences(narrowed.description());
         }
     }
 
@@ -411,7 +413,7 @@ public final class RolesCommand implements Callable<Integer> {
         private Consent confirm(PrintWriter out, String locale) throws IOException {
             var yesKey = locale.toLowerCase(Locale.ROOT).startsWith("de") ? "j" : "y";
             var prompt = text(locale, "operator.roles.qualify.confirm") + "  "
-                                + text(locale, "operator.dialogue.consent.prompt_yn") + " › ";
+                                + text(locale, "operator.dialogue.consent.prompt_yn") + " " + Glyphs.CHEVRON + " ";
             try (var lease = context.openTerminal()) {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 while (true) {

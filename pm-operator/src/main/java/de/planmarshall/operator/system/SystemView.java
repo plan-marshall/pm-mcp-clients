@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.system;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,7 +51,7 @@ import de.planmarshall.operator.OutputSafety;
 public final class SystemView {
 
     /** The separator between two facts of one line. */
-    public static final String DOT = " \u00b7 ";
+    public static final String DOT = Glyphs.SEP;
 
     /** The column of a figure's label in the printed view. */
     private static final String LABEL_FORMAT = "%-9s ";

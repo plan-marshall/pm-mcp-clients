@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.LinkedHashMap;
@@ -293,7 +295,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         var hasConsent = settings != null
                             && settings.consents().stream().anyMatch(c -> c.kind() == ConsentKind.VERIFY_PROVIDERS);
         if (hasConsent) {
-            out.println("\u2713 " + MessageCatalogue.format(locale, "common.consent.remembered",
+            out.println(Glyphs.CHECK + " " + MessageCatalogue.format(locale, "common.consent.remembered",
                                 Map.of("action", MessageCatalogue.format(locale,
                                                     "common.consent.kind.verify_providers", Map.of()))));
             out.flush();
@@ -323,11 +325,11 @@ public final class CredentialsCommand implements Callable<Integer> {
             if (cause.isEmpty()) {
                 cause = MessageCatalogue.format(locale, "operator.credentials.verify_no_cause", Map.of());
             }
-            return ConfigCommand.refuse(err, "\u2717 " + MessageCatalogue.format(locale,
+            return ConfigCommand.refuse(err, Glyphs.CROSS + " " + MessageCatalogue.format(locale,
                                 "operator.credentials.verify_failed", Map.of(REASON, cause)));
         }
         var plans = reported.get("plans") instanceof String text ? TerminalSanitizer.sanitizeLine(text) : "";
-        var line = new StringBuilder("\u2713 ").append(MessageCatalogue.format(locale,
+        var line = new StringBuilder(Glyphs.CHECK + " ").append(MessageCatalogue.format(locale,
                             "onboard.settings.credential.verified", Map.of(KEY, key)));
         if (!plans.isBlank()) {
             line.append(' ').append(MessageCatalogue.format(locale,

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.planview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -60,8 +62,8 @@ public final class PlanViewLevel {
 
     private static final String DETAIL_PREFIX = "detail:";
     private static final String TOKENS_PREFIX = "tokens:";
-    private static final String EXPANDED_MARKER = "\u25be ";
-    private static final String COLLAPSED = "\u25b8 ";
+    private static final String EXPANDED_MARKER = Glyphs.EXPANDED + " ";
+    private static final String COLLAPSED = Glyphs.PLAN + " ";
     private static final String NO_CHILDREN = "  ";
     private static final String KIND_PHASE = "phase";
     private static final String KIND_SUB_WORKFLOW = "sub_workflow";
@@ -197,9 +199,9 @@ public final class PlanViewLevel {
     public String footer(String locale) {
         var parts = new ArrayList<String>();
         // Priority order: a narrower terminal drops the tail, never a key that matters more.
-        parts.add("\u2191\u2193 " + TuiKeyRegistry.label(TuiKeyAction.MOVE_UP, TuiLevel.Kind.PLAN, locale, 0));
+        parts.add(Glyphs.ARROW_UP + Glyphs.ARROW_DOWN + " " + TuiKeyRegistry.label(TuiKeyAction.MOVE_UP, TuiLevel.Kind.PLAN, locale, 0));
         parts.add("Enter " + MessageCatalogue.format(locale, "operator.plan.keys.details", Map.of()));
-        parts.add("\u2192 " + MessageCatalogue.format(locale, "operator.plan.keys.open", Map.of()));
+        parts.add(Glyphs.ARROW_RIGHT + " " + MessageCatalogue.format(locale, "operator.plan.keys.open", Map.of()));
         parts.add("Esc " + MessageCatalogue.format(locale, "operator.overview.keys.back", Map.of()));
         parts.add("a " + MessageCatalogue.format(locale, "operator.plan.keys.actions", Map.of()));
         parts.add("? " + MessageCatalogue.format(locale, "operator.overview.keys.help", Map.of()));
@@ -211,7 +213,7 @@ public final class PlanViewLevel {
             parts.add("c " + MessageCatalogue.format(locale, "operator.plan.keys.completion", Map.of()));
         }
         parts.add("p " + MessageCatalogue.format(locale, "operator.plan.keys.project", Map.of()));
-        parts.add("\u2190 " + MessageCatalogue.format(locale, "operator.plan.keys.close", Map.of()));
+        parts.add(Glyphs.ARROW_LEFT + " " + MessageCatalogue.format(locale, "operator.plan.keys.close", Map.of()));
         parts.add(". " + MessageCatalogue.format(locale, "operator.plan.keys.where", Map.of()));
         parts.add("* " + MessageCatalogue.format(locale, "operator.plan.keys.all", Map.of()));
         parts.add("n " + MessageCatalogue.format(locale, "operator.plan.keys.not_in_plan", Map.of()));
@@ -689,7 +691,7 @@ public final class PlanViewLevel {
             return MessageCatalogue.format(locale, "plan.node.kind.phase", Map.of()) + " " + title;
         }
         if (KIND_SUB_WORKFLOW.equals(node.kind())) {
-            return "\u21b3 " + MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of()) + " " + title;
+            return Glyphs.CHILD + " " + MessageCatalogue.format(locale, "plan.node.kind.sub_workflow", Map.of()) + " " + title;
         }
         return title;
     }

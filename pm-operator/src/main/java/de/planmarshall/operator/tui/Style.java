@@ -1,0 +1,99 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.tui;
+
+import java.util.Map;
+import java.util.Objects;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The client's colour roles and weights (CLI-VD-P-01): five roles on the 16 ANSI colours and two
+ * weights, with no background colour except the selection's reverse.
+ *
+ * <p>The switch-off rules: no colour without a TTY, with {@code NO_COLOR} set to a non-empty value,
+ * or with {@code TERM=dumb}. Bold, dim and reverse stay unless {@code TERM=dumb}.
+ * {@code console.colour} is not consulted (the operator's decision of 2026-12-03).
+ */
+public record Style(boolean colourEnabled, boolean attributesEnabled) {
+
+    /** The escape sequence introducer of the SGR sequences. */
+    private static final String CSI = "\u001b[";
+
+    /** The SGR reset. */
+    private static final String RESET = CSI + "0m";
+
+    /** The roles and weights of the design and the SGR code each one sets. */
+    public enum Role {
+        /** The attention colour, yellow. */
+        ATTENTION(33),
+        /** The running colour, cyan. */
+        RUNNING(36),
+        /** The done colour, green. */
+        DONE(32),
+        /** The danger colour, red. */
+        DANGER(31),
+        /** The muted weight, dim. */
+        MUTED(2),
+        /** The place weight, bold. */
+        PLACE(1),
+        /** The selection weight, reverse. */
+        SELECTION(7);
+
+        private final int sgr;
+
+        Role(int sgr) {
+            this.sgr = sgr;
+        }
+
+        /**
+         * @return whether the role is a colour, which the colour switch-off rules govern
+         */
+        boolean coloured() {
+            return this == ATTENTION || this == RUNNING || this == DONE || this == DANGER;
+        }
+    }
+
+    /**
+     * @param tty           whether the process is attached to a terminal
+     * @param environment   the process environment
+     * @param terminalType  the terminal type ({@code TERM}), or {@code null}
+     * @return the style those conditions allow
+     */
+    public static Style forEnvironment(boolean tty, Map<String, String> environment,
+                        @Nullable String terminalType) {
+        Objects.requireNonNull(environment, "environment");
+        var dumb = "dumb".equals(terminalType) || "dumb-color".equals(terminalType);
+        var noColor = environment.containsKey("NO_COLOR") && !environment.get("NO_COLOR").isEmpty();
+        return new Style(tty && !noColor && !dumb, !dumb);
+    }
+
+    /**
+     * @param role the role or weight to apply
+     * @param text the text to paint
+     * @return the text wrapped in the role's SGR and a reset, or unchanged when the role is switched off
+     */
+    public String paint(Role role, String text) {
+        Objects.requireNonNull(role, "role");
+        Objects.requireNonNull(text, "text");
+        if (role.coloured() ? !colourEnabled : !attributesEnabled) {
+            return text;
+        }
+        return CSI + role.sgr + "m" + text + RESET;
+    }
+
+    /**
+     * @param text the text to keep plain
+     * @return the text, unchanged
+     */
+    public String plain(String text) {
+        return Objects.requireNonNull(text, "text");
+    }
+}

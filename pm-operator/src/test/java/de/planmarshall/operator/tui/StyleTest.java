@@ -1,0 +1,120 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.tui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Map;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+/**
+ * The colour roles of {@link Style} and every switch-off rule of the design: each role's SGR, the
+ * rules that keep the colour off without a TTY, with {@code NO_COLOR} and with {@code TERM=dumb},
+ * and the attribute weights that survive a disabled colour.
+ */
+@DisplayName("colour roles and switch-off rules")
+class StyleTest {
+
+    private static final String ESC = "\u001b[";
+
+    @ParameterizedTest(name = "{0} is SGR {1}")
+    @CsvSource({
+        "ATTENTION,33",
+        "RUNNING,36",
+        "DONE,32",
+        "DANGER,31",
+        "MUTED,2",
+        "PLACE,1",
+        "SELECTION,7",
+    })
+    @DisplayName("each role wraps its text in its SGR and resets it")
+    void eachRoleWrapsItsText(Style.Role role, int sgr) {
+        var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
+
+        var painted = style.paint(role, "text");
+
+        assertEquals(ESC + sgr + "mtext" + ESC + "0m", painted);
+    }
+
+    @Test
+    @DisplayName("no TTY switches the colours off but keeps the attribute weights")
+    void noTtyKeepsAttributes() {
+        var style = Style.forEnvironment(false, Map.of(), "xterm-256color");
+
+        assertFalse(style.colourEnabled(), "no colour without a TTY");
+        assertTrue(style.attributesEnabled(), "bold, dim and reverse stay without a TTY");
+        assertEquals("text", style.paint(Style.Role.DANGER, "text"));
+        assertEquals(ESC + "1mtext" + ESC + "0m", style.paint(Style.Role.PLACE, "text"));
+    }
+
+    @Test
+    @DisplayName("NO_COLOR switches the colours off and leaves the weights")
+    void noColorDisablesColourOnly() {
+        var style = Style.forEnvironment(true, Map.of("NO_COLOR", "1"), "xterm-256color");
+
+        assertFalse(style.colourEnabled());
+        assertTrue(style.attributesEnabled(), "NO_COLOR switches colour off, not the weights");
+        assertEquals("text", style.paint(Style.Role.ATTENTION, "text"));
+        assertEquals(ESC + "2mtext" + ESC + "0m", style.paint(Style.Role.MUTED, "text"));
+    }
+
+    @Test
+    @DisplayName("an empty NO_COLOR keeps the colours")
+    void emptyNoColorKeepsColour() {
+        var style = Style.forEnvironment(true, Map.of("NO_COLOR", ""), "xterm-256color");
+
+        assertTrue(style.colourEnabled(), "NO_COLOR set to the empty string is not a switch-off");
+    }
+
+    @Test
+    @DisplayName("TERM=dumb switches colours and attributes off")
+    void dumbTerminalSwitchesAllOff() {
+        var style = Style.forEnvironment(true, Map.of(), "dumb");
+
+        assertFalse(style.colourEnabled());
+        assertFalse(style.attributesEnabled());
+        assertEquals("text", style.paint(Style.Role.PLACE, "text"));
+        assertEquals("text", style.paint(Style.Role.RUNNING, "text"));
+    }
+
+    @Test
+    @DisplayName("no background colour is emitted, only the selection's reverse")
+    void noBackgroundColour() {
+        var style = Style.forEnvironment(true, Map.of(), "xterm");
+
+        for (var role : Style.Role.values()) {
+            var painted = style.paint(role, "x");
+            assertFalse(painted.contains(ESC + "4"), role + " emits a background: " + painted);
+        }
+        assertTrue(style.paint(Style.Role.SELECTION, "x").contains(ESC + "7m"));
+    }
+
+    @Test
+    @DisplayName("plain text is unchanged")
+    void plainTextIsUnchanged() {
+        var style = Style.forEnvironment(true, Map.of(), "xterm");
+
+        assertEquals("plain", style.plain("plain"));
+    }
+
+    @Test
+    @DisplayName("console.colour is not a switch-off rule")
+    void consoleColourIsNotConsulted() {
+        var style = Style.forEnvironment(true, Map.of("console.colour", "false"), "xterm");
+
+        assertTrue(style.colourEnabled(), "colour is switched off by NO_COLOR, TERM=dumb or no TTY only");
+    }
+}

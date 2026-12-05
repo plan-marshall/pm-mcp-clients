@@ -114,13 +114,13 @@ public final class TuiKeyRegistry {
     private record LevelKeys(List<Binding> bindings, List<FooterEntry> footer) {
     }
 
-    private static final String UP = "\u2191";
-    private static final String DOWN = "\u2193";
+    private static final String UP = Glyphs.ARROW_UP;
+    private static final String DOWN = Glyphs.ARROW_DOWN;
     private static final String ESC = "\u001b";
     private static final String ENTER = "\r";
     private static final String NEWLINE = "\n";
-    private static final String RIGHT = "\u2192";
-    private static final String LEFT = "\u2190";
+    private static final String RIGHT = Glyphs.ARROW_RIGHT;
+    private static final String LEFT = Glyphs.ARROW_LEFT;
     private static final String PAGE_UP = "\u001b[5~";
     private static final String PAGE_DOWN = "\u001b[6~";
     private static final String TAB = "\t";
@@ -129,7 +129,7 @@ public final class TuiKeyRegistry {
     private static final String ENTER_LABEL = "Enter";
     private static final String ESC_LABEL = "Esc";
     private static final String TAB_LABEL = "Tab";
-    private static final String MOVE_LABEL = "\u2191\u2193";
+    private static final String MOVE_LABEL = Glyphs.ARROW_UP + Glyphs.ARROW_DOWN;
 
     /**
      * The separator between two footer cells, so that a caller which fits its own footer line
@@ -632,7 +632,8 @@ public final class TuiKeyRegistry {
         var planNavigation = planNavigation();
         registry.put(TuiLevel.Kind.PLAN, level(planNavigation,
                             footer(MOVE_LABEL, TuiKeyAction.MOVE_UP), footer(ENTER_LABEL, TuiKeyAction.OPEN),
-                            footer("→", TuiKeyAction.OPEN), footer("←", TuiKeyAction.CLOSE),
+                            footer(Glyphs.ARROW_RIGHT, TuiKeyAction.OPEN),
+                            footer(Glyphs.ARROW_LEFT, TuiKeyAction.CLOSE),
                             footer(".", TuiKeyAction.WHERE), footer("*", TuiKeyAction.EXPAND_ALL),
                             footer("n", TuiKeyAction.NON_LANE), footer("t", TuiKeyAction.TOKENS),
                             footer("d", TuiKeyAction.CHANGES),
