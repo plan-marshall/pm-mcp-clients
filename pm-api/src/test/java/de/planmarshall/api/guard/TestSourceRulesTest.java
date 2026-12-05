@@ -19,6 +19,7 @@ import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -46,9 +47,13 @@ import org.junit.jupiter.api.Test;
  * <li>Every class carrying {@code @EnableTestLogger} also carries {@code @ResourceLock} on the shared
  * JUL root logger. The logger installs a JUL handler and the modules run test classes concurrently, so
  * two logging classes need a lock on the same resource for the assertions to stay deterministic.</li>
+ * <li>A module whose main tree marks at least one package {@code @NullMarked} is a JSpecify module,
+ * and in it every {@code package-info.java} carries the marker and every package that holds a class
+ * has one. A module that marks no package is not a JSpecify module and passes.</li>
  * </ul>
  * <p>
- * The scan reads {@code src/test/java} text, which ADR 002 allows. It finds the repository root from
+ * The scan reads {@code src/test/java} text and the main {@code package-info.java} files, which ADR
+ * 002 allows. It finds the repository root from
  * the code source of this class, so it needs no system property and no copy of a sibling tree: a full
  * checkout holds the test sources of every module and a conforming build scans them all from this one
  * test. The module list comes from the root POM's {@code <module>} declarations, never a copy. Each
@@ -67,6 +72,9 @@ class TestSourceRulesTest {
 
     /** The resource key both logging classes lock: the JUL root logger. */
     private static final String SHARED_LOGGER_LOCK = "jul-root-logger";
+
+    /** The package marker that makes a module a JSpecify module. */
+    private static final Pattern NULL_MARKED = Pattern.compile("@(?:[\\w.]+\\.)?NullMarked\\b");
 
     @Test
     @DisplayName("the scan reaches the test sources of every module the root POM declares")
@@ -203,6 +211,51 @@ class TestSourceRulesTest {
         }
     }
 
+    @Nested
+    @DisplayName("every package of a JSpecify module carries @NullMarked")
+    class NullMarkedPackages {
+
+        @Test
+        @DisplayName("the tree is clean")
+        void treeIsClean() throws Exception {
+            assertEquals(List.of(), nullMarkedViolationsIn(moduleMainRoots()),
+                    "a package of a JSpecify module lacks @NullMarked or its package-info.java");
+        }
+
+        @Test
+        @DisplayName("a module with one marked and one unmarked package trips on the unmarked one")
+        void partiallyMarkedModuleTrips() throws Exception {
+            var violations = nullMarkedViolationsIn(fixtureMainRoots("jspecify-partial"));
+
+            assertEquals(1, violations.size(), () -> "the unmarked package must trip the rule: " + violations);
+            assertTrue(violations.getFirst().contains("unmarked/package-info.java"), violations.getFirst());
+        }
+
+        @Test
+        @DisplayName("a fully marked module passes")
+        void fullyMarkedModulePasses() throws Exception {
+            assertEquals(List.of(), nullMarkedViolationsIn(fixtureMainRoots("jspecify-complete")),
+                    "a module whose every package is marked is clean");
+        }
+
+        @Test
+        @DisplayName("a module with no marker at all passes")
+        void unmarkedModulePasses() throws Exception {
+            assertEquals(List.of(), nullMarkedViolationsIn(fixtureMainRoots("jspecify-absent")),
+                    "a module that marks no package is not a JSpecify module");
+        }
+
+        @Test
+        @DisplayName("a package that holds a class without a package-info.java trips")
+        void classWithoutPackageInfoTrips() throws Exception {
+            var violations = nullMarkedViolationsIn(fixtureMainRoots("jspecify-missing-info"));
+
+            assertEquals(1, violations.size(), () -> "a class without a package-info.java must trip the rule: "
+                    + violations);
+            assertTrue(violations.getFirst().contains("uncovered"), violations.getFirst());
+        }
+    }
+
     private static List<String> violationsInTree(Function<Views, List<Violation>> rule) throws IOException {
         var violations = new ArrayList<String>();
         for (var file : testSources()) {
@@ -218,6 +271,56 @@ class TestSourceRulesTest {
             throws IOException {
         var file = REPOSITORY.resolve(FIXTURES).resolve(fixture);
         return rule.apply(views(readText(file)));
+    }
+
+    /** The {@code src/main/java} root of one fixture module below the fixtures directory. */
+    private static List<Path> fixtureMainRoots(String module) {
+        return List.of(REPOSITORY.resolve(FIXTURES).resolve(module).resolve("src/main/java"));
+    }
+
+    /**
+     * The null-marked rule reads whole modules, not one file: a module whose main tree marks at least
+     * one package is a JSpecify module, and in it every {@code package-info.java} carries the marker
+     * and every package that holds a class has one. A module with no marker at all passes, because it
+     * is not a JSpecify module yet.
+     */
+    private static List<String> nullMarkedViolationsIn(Collection<Path> moduleMainRoots) throws IOException {
+        var violations = new ArrayList<String>();
+        for (var root : moduleMainRoots) {
+            var packageInfos = new ArrayList<Path>();
+            var packagesHoldingClasses = new LinkedHashSet<Path>();
+            try (var files = Files.walk(root)) {
+                for (var file : files.filter(Files::isRegularFile).toList()) {
+                    var name = file.getFileName().toString();
+                    if (name.equals("package-info.java")) {
+                        packageInfos.add(file);
+                    } else if (name.endsWith(".java")) {
+                        packagesHoldingClasses.add(file.getParent());
+                    }
+                }
+            }
+            var marked = new ArrayList<Path>();
+            for (var info : packageInfos) {
+                if (NULL_MARKED.matcher(readText(info)).find()) {
+                    marked.add(info);
+                }
+            }
+            if (marked.isEmpty()) {
+                continue;
+            }
+            for (var info : packageInfos) {
+                if (!marked.contains(info)) {
+                    violations.add(root.relativize(info) + " lacks @NullMarked");
+                }
+            }
+            for (var directory : packagesHoldingClasses) {
+                if (!Files.isRegularFile(directory.resolve("package-info.java"))) {
+                    violations.add(root.relativize(directory) + " holds a class but has no package-info.java");
+                }
+            }
+        }
+        violations.sort(Comparator.naturalOrder());
+        return violations;
     }
 
     /** {@code org.hamcrest} reaches a test only through an import statement, never a comment or a literal. */
@@ -493,6 +596,20 @@ class TestSourceRulesTest {
             var tests = REPOSITORY.resolve(matcher.group(1)).resolve("src/test/java");
             if (Files.isDirectory(tests)) {
                 modules.add(tests);
+            }
+        }
+        return modules;
+    }
+
+    /** The {@code src/main/java} roots of the modules the root POM declares. */
+    private static Set<Path> moduleMainRoots() throws IOException {
+        var modules = new LinkedHashSet<Path>();
+        var pom = Files.readString(REPOSITORY.resolve("pom.xml"), StandardCharsets.UTF_8);
+        var matcher = Pattern.compile("<module>\\s*([^<\\s]+)\\s*</module>").matcher(pom);
+        while (matcher.find()) {
+            var main = REPOSITORY.resolve(matcher.group(1)).resolve("src/main/java");
+            if (Files.isDirectory(main)) {
+                modules.add(main);
             }
         }
         return modules;
