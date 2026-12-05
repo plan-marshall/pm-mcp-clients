@@ -1,0 +1,16 @@
+package fixture;
+
+// A comment mentions org.hamcrest.MatcherAssert and Files.readString("doc/design/x.adoc").
+/*
+ * It also mentions @EnableTestLogger without a lock, which must not count.
+ */
+class MentionsOnlyFixture {
+
+    String data() {
+        return "doc/specification/example.adoc";
+    }
+
+    Object notAFileApi() {
+        return new ChangedFile("doc/design/x.adoc");
+    }
+}
