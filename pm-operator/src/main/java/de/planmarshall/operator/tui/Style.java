@@ -70,7 +70,7 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
     public static Style forEnvironment(boolean tty, Map<String, String> environment,
                         @Nullable String terminalType) {
         Objects.requireNonNull(environment, "environment");
-        var dumb = "dumb".equals(terminalType) || "dumb-color".equals(terminalType);
+        var dumb = "dumb".equals(terminalType);
         var noColor = environment.containsKey("NO_COLOR") && !environment.get("NO_COLOR").isEmpty();
         return new Style(tty && !noColor && !dumb, !dumb);
     }

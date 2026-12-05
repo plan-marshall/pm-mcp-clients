@@ -205,6 +205,19 @@ public final class TuiKeyRegistry {
     }
 
     /**
+     * @param kind         the kind of level
+     * @param locale       the interface locale
+     * @param reportsCount the number of unread reports
+     * @param width        the columns the footer may use
+     * @param ascii        whether the cells are rendered through the ASCII table before they are fitted
+     * @return the footer line, without a leading or trailing separator
+     */
+    public static String footer(TuiLevel.Kind kind, String locale, int reportsCount, int width, boolean ascii) {
+        var cells = footerCells(kind, locale, reportsCount);
+        return fit(ascii ? cells.stream().map(Glyphs::ascii).toList() : cells, width, locale);
+    }
+
+    /**
      * The lines of the help overlay, one per group the level binds a key in: the group's label and
      * the keys that reach it, so that every binding of the level is named, whether the footer had
      * room for it or not.

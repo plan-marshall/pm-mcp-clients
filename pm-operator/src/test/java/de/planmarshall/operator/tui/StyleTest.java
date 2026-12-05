@@ -18,7 +18,7 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The colour roles of {@link Style} and every switch-off rule of the design: each role's SGR, the
@@ -30,23 +30,31 @@ class StyleTest {
 
     private static final String ESC = "\u001b[";
 
-    @ParameterizedTest(name = "{0} is SGR {1}")
-    @CsvSource({
-        "ATTENTION,33",
-        "RUNNING,36",
-        "DONE,32",
-        "DANGER,31",
-        "MUTED,2",
-        "PLACE,1",
-        "SELECTION,7",
-    })
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(Style.Role.class)
     @DisplayName("each role wraps its text in its SGR and resets it")
-    void eachRoleWrapsItsText(Style.Role role, int sgr) {
+    void eachRoleWrapsItsText(Style.Role role) {
         var style = Style.forEnvironment(true, Map.of(), "xterm-256color");
 
         var painted = style.paint(role, "text");
 
-        assertEquals(ESC + sgr + "mtext" + ESC + "0m", painted);
+        assertEquals(ESC + sgr(role) + "mtext" + ESC + "0m", painted);
+    }
+
+    /**
+     * @param role a role of the style
+     * @return the SGR code the design gives it
+     */
+    private static int sgr(Style.Role role) {
+        return switch (role) {
+            case ATTENTION -> 33;
+            case RUNNING -> 36;
+            case DONE -> 32;
+            case DANGER -> 31;
+            case MUTED -> 2;
+            case PLACE -> 1;
+            case SELECTION -> 7;
+        };
     }
 
     @Test
@@ -88,6 +96,15 @@ class StyleTest {
         assertFalse(style.attributesEnabled());
         assertEquals("text", style.paint(Style.Role.PLACE, "text"));
         assertEquals("text", style.paint(Style.Role.RUNNING, "text"));
+    }
+
+    @Test
+    @DisplayName("TERM=dumb-color keeps the colours and the weights")
+    void dumbColorKeepsColourAndAttributes() {
+        var style = Style.forEnvironment(true, Map.of(), "dumb-color");
+
+        assertTrue(style.colourEnabled());
+        assertTrue(style.attributesEnabled());
     }
 
     @Test

@@ -106,12 +106,6 @@ public class Glyphs {
     public static final String TREE_LAST = "\u2514\u2500";
 
     /**
-     * The glyph values of the state table the client absorbed from {@code NodeState}: done,
-     * running, waiting for the operator, failed, planned, not taken and not in plan.
-     */
-    private static final String STATE_TABLE = CHECK + RUNNING + "!" + CROSS + PLANNED + DASH + DOT;
-
-    /**
      * @param environment the process environment
      * @return {@code true} when the locale is not UTF-8, so the client renders the ASCII table
      */
@@ -126,14 +120,12 @@ public class Glyphs {
     }
 
     /**
-     * @return every glyph of the UTF-8 table, joined in one string
+     * @return every glyph of the fallback catalog, joined in one string
      */
     public static String utf8Table() {
-        return String.join("", DOT, ELLIPSIS, CHEVRON, PLAN, EXPANDED, EPIC, RUNNING, PLANNED, CHECK, CROSS,
-                            STAR, WARN, GE, CHILD, CONNECTED, ARROW_LEFT, ARROW_RIGHT, ARROW_UP, ARROW_DOWN,
-                            DASH, EM_DASH, BULLET, PAUSED, PAUSED_BARS, REFRESH, DIAMOND, SQUARE, MINUS, SPINNER,
-                            RULE, BOX_TOP_LEFT, BOX_TOP_RIGHT, BOX_BOTTOM_LEFT, BOX_BOTTOM_RIGHT, BOX_VERTICAL,
-                            TREE_BRANCH, TREE_LAST, STATE_TABLE);
+        var table = new StringBuilder();
+        FALLBACK.keySet().stream().sorted().forEach(table::appendCodePoint);
+        return table.toString();
     }
 
     /**

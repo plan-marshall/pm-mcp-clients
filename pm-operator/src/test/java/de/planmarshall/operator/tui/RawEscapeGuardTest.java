@@ -50,14 +50,17 @@ class RawEscapeGuardTest {
     /** A {@code \}{@code uXXXX} escape. */
     private static final Pattern UNICODE_ESCAPE = Pattern.compile("\\\\u([0-9a-fA-F]{4})");
 
-    /** A raw CSI sequence: {@code \}{@code u001b[} or the octal {@code \}{@code 033[}. */
-    private static final Pattern RAW_CSI = Pattern.compile("\\\\u001[bB]\\[|\\\\033\\[");
+    /** A raw CSI sequence: {@code \}{@code u001b[}, the octal {@code \}{@code 033[} or {@code \}{@code 33[}. */
+    private static final Pattern RAW_CSI = Pattern.compile("\\\\u001[bB]\\[|\\\\033\\[|\\\\33\\[");
 
     /** The class the glyph table lives in; glyph literals are its own. */
     private static final Set<String> GLYPH_EXEMPT = Set.of("Glyphs.java");
 
-    /** The style class and the input-key constants, where a raw CSI is not a colour. */
-    private static final Set<String> CSI_EXEMPT = Set.of("Style.java", "TuiKeyRegistry.java");
+    /** The style class, where a raw CSI is the style itself. */
+    private static final Set<String> CSI_EXEMPT = Set.of("Style.java");
+
+    /** The input-key constants of the registry, which are keys and not styling. */
+    private static final Set<String> INPUT_KEY_CSI = Set.of("\\u001b[5~", "\\u001b[6~");
 
     @Test
     @DisplayName("no main source carries a glyph literal outside Glyphs")
@@ -72,7 +75,7 @@ class RawEscapeGuardTest {
     @DisplayName("no main source carries a raw CSI sequence outside Style")
     void noRawCsi() throws IOException {
         var violations = collect(file -> !CSI_EXEMPT.contains(file.getFileName().toString()),
-                            literal -> RAW_CSI.matcher(literal).find());
+                            literal -> !INPUT_KEY_CSI.contains(literal) && carriesCsi(literal));
 
         assertTrue(violations.isEmpty(),
                             () -> "raw CSI sequences belong in Style:\n" + String.join("\n", violations));
@@ -83,9 +86,13 @@ class RawEscapeGuardTest {
     void failsOnPlantedLiteral() {
         var glyph = scan("class S { String a = \"" + "\\" + "u2713\"; }", "Sample.java");
         var csi = scan("class S { String a = \"" + "\\" + "u001b[31m\"; }", "Sample.java");
+        var octal = scan("class S { String a = \"" + "\\" + "33[31m\"; }", "Sample.java");
+        var literalEsc = scan("class S { String a = \"" + Character.toString(27) + "[31m\"; }", "Sample.java");
 
         assertFalse(glyph.isEmpty(), "a planted glyph literal is flagged");
         assertFalse(csi.isEmpty(), "a planted raw CSI is flagged");
+        assertFalse(octal.isEmpty(), "the octal spelling of a raw CSI is flagged");
+        assertFalse(literalEsc.isEmpty(), "a literal ESC character is flagged");
     }
 
     @Test
@@ -124,10 +131,14 @@ class RawEscapeGuardTest {
         return false;
     }
 
+    private static boolean carriesCsi(String literal) {
+        return RAW_CSI.matcher(literal).find() || literal.contains("\u001b[");
+    }
+
     private static List<String> scan(String text, String name) {
         var violations = new ArrayList<String>();
         for (var literal : literals(text)) {
-            if (carriesGlyph(literal.text()) || RAW_CSI.matcher(literal.text()).find()) {
+            if (carriesGlyph(literal.text()) || carriesCsi(literal.text())) {
                 violations.add(name + ":" + literal.line() + "  \"" + literal.text() + "\"");
             }
         }
