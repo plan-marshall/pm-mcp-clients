@@ -568,6 +568,35 @@ describe('DecisionView component', () => {
       expect(rows).toEqual(['dec-old', 'dec-new', 'WR-1']);
     });
 
+    it('sorts an absent blocks with the unknown, after a blocker', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...mockDecision,
+          id: 'v-absent',
+          blocks: undefined,
+          delivered_at: '2026-10-01T08:00:00Z',
+        },
+        {
+          ...mockDecision,
+          id: 'v-outside',
+          blocks: 'landing-train',
+          delivered_at: '2026-10-02T08:00:00Z',
+        },
+        { ...mockDecision, id: 'v-blocker', blocks: 'plan', delivered_at: '2026-10-30T08:00:00Z' },
+        { ...mockWaiver, id: 'WR-1', blocks: 'nothing', delivered_at: '2026-09-01T08:00:00Z' },
+      ]);
+      render(DecisionView);
+      await screen.findByText('Decisions');
+
+      const rows = [
+        ...document.querySelectorAll<HTMLElement>('.decisions-tree [data-decision-id]'),
+      ].map((element) => element.dataset['decisionId']);
+
+      // The blocker first, though it is the newest; the unknown values after it, oldest first; what
+      // blocks nothing last.
+      expect(rows).toEqual(['v-blocker', 'v-absent', 'v-outside', 'WR-1']);
+    });
+
     it('groups by project, each head with the count of its open decisions', async () => {
       render(DecisionView);
       await screen.findByText('Decisions');

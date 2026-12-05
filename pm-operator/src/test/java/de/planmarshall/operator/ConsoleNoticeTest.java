@@ -597,19 +597,25 @@ class ConsoleNoticeTest {
         }
 
         @Test
-        @DisplayName("words nothing as blocks nothing and keeps the summary of a decision that carries no blocks")
-        void absentBlocksKeepsTheSummary() {
+        @DisplayName("words an absent blocks as unknown in both languages, never a summary or a title")
+        void absentBlocksShowsUnknown() {
             var nothing = ConsoleNotice.fromEventMap("en", "decision.opened", Map.of("decision", Map.of(
                                 "id", "Q-010", "subject", "plan fix-relay", "blocks", "nothing")));
             var absent = ConsoleNotice.fromEventMap("en", "decision.opened", Map.of("decision", Map.of(
-                                "id", "Q-011", "subject", "plan fix-relay", "summary", "Needs a word")));
+                                "id", "Q-011", "subject", "plan fix-relay", "summary", "Needs a word",
+                                "title", "A title")));
+            var absentDe = ConsoleNotice.fromEventMap("de", "decision.opened", Map.of("decision", Map.of(
+                                "id", "Q-012", "subject", "plan fix-relay")));
 
             assertAll(
                                 () -> assertNotNull(nothing),
                                 () -> assertTrue(nothing.contains("blocks nothing"), nothing),
                                 () -> assertNotNull(absent),
-                                () -> assertTrue(absent.contains("Needs a word"), absent),
-                                () -> assertFalse(absent.contains("blocks the plan"), absent));
+                                () -> assertTrue(absent.contains("unknown"), absent),
+                                () -> assertFalse(absent.contains("Needs a word"), absent),
+                                () -> assertFalse(absent.contains("A title"), absent),
+                                () -> assertNotNull(absentDe),
+                                () -> assertTrue(absentDe.contains("unbekannt"), absentDe));
         }
 
         @Test
