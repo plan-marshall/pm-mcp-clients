@@ -25,6 +25,8 @@
   export let disabled = false;
   /** Whether a destructive entry asks for its confirmation before it runs (a caller that confirms itself passes `false`). */
   export let confirmDestructive = true;
+  /** Called as the menu opens, so a caller can read what the server offers for the row. */
+  export let onopen: (() => void) | undefined = undefined;
 
   /**
    * The advisory the trigger carries: the catalogue's `X.title` only where it says more than the
@@ -112,6 +114,7 @@
     }
     above = false;
     open = true;
+    onopen?.();
     await tick();
     place();
     await tick();

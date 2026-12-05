@@ -11,6 +11,7 @@ package de.planmarshall.mock.scenario;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,7 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 
 @DisplayName("StateDefinition")
@@ -35,5 +37,24 @@ class StateDefinitionTest {
         var state = new StateDefinition(Map.of(), links, List.of(), null);
 
         assertEquals(List.of("back", "set"), List.copyOf(state.links().keySet()));
+    }
+
+    @Test
+    @DisplayName("keeps the declared order of many links, so a randomized map never passes this guard")
+    void shouldKeepManyDeclaredLinksInOrder() {
+        // Two keys are too few: under a randomized map a two-key order survives about half the runs,
+        // so the guard would miss the regression it exists for. Many generated keys make the order
+        // discriminating in every run.
+        var links = new LinkedHashMap<String, LinkDefinition>();
+        var declared = new ArrayList<String>();
+        for (var index = 0; index < 32; index++) {
+            var key = "link-" + index + "-" + Generators.letterStrings(6, 10).next();
+            links.put(key, LinkDefinition.of("state-" + index));
+            declared.add(key);
+        }
+
+        var state = new StateDefinition(Map.of(), links, List.of(), null);
+
+        assertEquals(declared, List.copyOf(state.links().keySet()));
     }
 }

@@ -759,6 +759,17 @@ export function openAddress(address: Address): void {
 }
 
 /**
+ * Opens an address by replacing the current history entry: Back never returns to the view the
+ * address left. The onboarding uses it when a settings state returns the app to the settings, so
+ * Back does not replay the same navigation into a loop.
+ *
+ * @param address the address to replace the current entry with
+ */
+export function replaceAddress(address: Address): void {
+  show(address, 'replace');
+}
+
+/**
  * @param status the status the runtime reports
  * @returns the lifecycle fields the store keeps, so every read of them agrees
  */
@@ -2098,7 +2109,12 @@ function applyOnboardingState(state: OnboardingState, seq: number): boolean {
     activeStep,
     completedSteps: completed,
     onboardingRefusal: clearsRefusal ? null : s.onboardingRefusal,
-    isOnboarded: state.state === 'onboard.completed' ? true : s.isOnboarded,
+    // The runtime serves the settings frame only to an onboarded machine: its own status says so
+    // for a `settings.*` state, so the settings view may draw as soon as the state arrives.
+    isOnboarded:
+      state.state === 'onboard.completed' || (state.state?.startsWith('settings.') ?? false)
+        ? true
+        : s.isOnboarded,
   }));
   return true;
 }
