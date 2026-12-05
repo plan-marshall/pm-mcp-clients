@@ -8,6 +8,8 @@ import { runtimeStore } from '../stores/runtime';
 import { ClientError } from '../api/errors';
 import { makeRuntimeState } from '../test/runtimeState';
 import { get } from 'svelte/store';
+import { currentLocale, messagesStore } from '../i18n';
+import { loadMessages } from '../../test/catalogue-fixture';
 import {
   apiClient,
   type ProjectOverviewResponse,
@@ -180,6 +182,8 @@ describe('OverviewView component', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
     runtimeStore.set(
       makeRuntimeState({
         isInitialized: true,
@@ -256,7 +260,12 @@ describe('OverviewView component', () => {
       subject_kind: 'plan',
       state: 'running',
       pausing_point: 'task',
-      actions: [],
+      actions: [
+        { action: 'pause', available: true },
+        { action: 'chat', available: true },
+        { action: 'settings', available: true },
+        { action: 'cancel', available: true },
+      ],
     });
     vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
 
@@ -297,6 +306,111 @@ describe('OverviewView component', () => {
       .map((item) => item.textContent ?? '');
     expect(labels.length).toBeGreaterThan(0);
     for (const label of labels) expect(label).not.toContain('{');
+  });
+
+  it('offers an epic row the acts it used to drop, with the catalogue’s neutral words', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'epc-client-work',
+      subject_kind: 'epic',
+      state: 'running',
+      auto_enabled: true,
+      actions: [
+        { action: 'next', available: true },
+        { action: 'auto', available: true },
+        { action: 'common_files', available: true },
+      ],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+
+    const epicCard = await screen.findByTestId('epic-card');
+    await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByTestId('action-next')).toHaveTextContent('Next plan');
+    // A row carries no mode of its own: the label names the act, and the mode follows the action
+    // read the menu made when it opened (automatic is on, so the act would turn it off).
+    await waitFor(() =>
+      expect(within(menu).getByTestId('action-auto')).toHaveTextContent('Turn automatic off'),
+    );
+    expect(within(menu).getByTestId('action-common_files')).toHaveTextContent(
+      'Change the common files allowed',
+    );
+  });
+
+  it('names the dropped epic acts in German too', async () => {
+    currentLocale.set('de');
+    messagesStore.set(loadMessages('de'));
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'epc-client-work',
+      subject_kind: 'epic',
+      state: 'running',
+      auto_enabled: false,
+      actions: [
+        { action: 'next', available: true },
+        { action: 'auto', available: true },
+        { action: 'common_files', available: true },
+      ],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+
+    const epicCard = await screen.findByTestId('epic-card');
+    await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByTestId('action-next')).toHaveTextContent('Nächster Plan');
+    await waitFor(() =>
+      expect(within(menu).getByTestId('action-auto')).toHaveTextContent('Schalte Automatik ein'),
+    );
+    expect(within(menu).getByTestId('action-common_files')).toHaveTextContent(
+      'Ändere die erlaubten gemeinsamen Dateien',
+    );
+  });
+
+  it('shows a row menu act the server refuses as disabled, with the reason it states', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'epc-client-work',
+      subject_kind: 'epic',
+      state: 'running',
+      auto_enabled: true,
+      actions: [
+        { action: 'next', available: false, reason: 'the epic lists no row' },
+        { action: 'auto', available: true },
+        { action: 'common_files', available: true },
+      ],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+
+    const epicCard = await screen.findByTestId('epic-card');
+    await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+
+    const next = await screen.findByTestId('action-next');
+    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'true'));
+    expect(next).toHaveTextContent('the epic lists no row');
+    expect(within(await screen.findByRole('menu')).getByTestId('action-auto')).not.toHaveAttribute(
+      'aria-disabled',
+    );
+  });
+
+  it('keeps a row menu when the server’s offer lists nothing the runner can run', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'epc-client-work',
+      subject_kind: 'epic',
+      state: 'running',
+      auto_enabled: true,
+      actions: [],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+
+    const epicCard = await screen.findByTestId('epic-card');
+    await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+
+    // The table's entries stand in: a row whose offer yields no runnable act keeps its menu, which
+    // is the only place the offer is read again.
+    expect(await screen.findByTestId('action-chat')).toBeInTheDocument();
   });
 
   it('carries the plan’s queued chat revision on its overview row', async () => {
@@ -1224,12 +1338,15 @@ describe('OverviewView component', () => {
     expect(screen.queryByTestId('running-none-active')).toBeNull();
   });
 
-  it('refuses an act the server marks unavailable, with its reason', async () => {
+  it('refuses an act the server marks unavailable up front, with the reason it states', async () => {
     vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
       subject_id: 'pln-console-history',
       subject_kind: 'plan',
       state: 'running',
-      actions: [{ action: 'pause', available: false, reason: 'not now' }],
+      actions: [
+        { action: 'pause', available: false, reason: 'not now' },
+        { action: 'chat', available: true },
+      ],
     });
     vi.spyOn(apiClient, 'getPlanHolds').mockResolvedValue([]);
 
@@ -1237,10 +1354,15 @@ describe('OverviewView component', () => {
     await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
     const row = screen.getAllByTestId('plan-card')[0];
     await fireEvent.click(within(row).getByRole('button', { name: /Console history of answers/ }));
-    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Pause' }));
 
-    expect(await screen.findByTestId('control-failure')).toHaveTextContent('not now');
+    // The row carries the server's offer, so a refused act is disabled with its reason instead of
+    // showing a control-failure only after the click.
+    const pause = await screen.findByTestId('action-pause');
+    await waitFor(() => expect(pause).toHaveAttribute('aria-disabled', 'true'));
+    expect(pause).toHaveTextContent('not now');
+    await fireEvent.click(pause);
     expect(screen.queryByTestId('control-dialog-pause')).toBeNull();
+    expect(screen.queryByTestId('control-failure')).toBeNull();
   });
 
   it('shows a second overview address changing the view', async () => {

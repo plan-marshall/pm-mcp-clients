@@ -25,9 +25,9 @@
   <HarnessChoice
     harnesses={view.arrayField('harnesses')}
     busy={view.busy}
-    onCheck={() => {
+    onCheck={(chosen, defaultId) => {
       const target = view.linkBy('choose', 'check') ?? view.links[view.links.length - 1];
-      if (target) view.onLink(target.id);
+      if (target) view.onLink(target.id, { harnesses: chosen, default: defaultId });
     }}
   />
   {#if backLink}

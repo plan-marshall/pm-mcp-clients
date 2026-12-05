@@ -572,12 +572,22 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATUS_SHIPPED = "shipped";
     /** The row status a row whose plan merged carries; it names shipped work, as {@code merged} does. */
     private static final String STATUS_COMPLETED = "completed";
+    /** The row status of a plan whose landing failed. */
+    private static final String STATUS_FAILED = "failed";
+    /** The outcome a recipe reports when it found nothing to change. */
+    private static final String OUTCOME_NO_CHANGE = "no change";
+    /** The word `released`: a plan's outcome and a released project's readiness. */
+    private static final String WORD_RELEASED = "released";
     private static final String STATUS_LANDED = "landed";
     private static final String STATUS_RETURNED = "returned";
     private static final String STATUS_HANDED_BACK = "handed back";
     private static final String STATUS_HELD = "held";
     /** The row status a plan waits in for the operator, with the spaces the queue row carries. */
     private static final String STATUS_WAITING_FOR_YOU = "waiting for you";
+    /** The row statuses and outcomes that name a plan that has ended, whatever word they carry. */
+    static final Set<String> TERMINAL_ROW_STATUSES = Set.of(STATUS_SHIPPED, STATUS_FAILED, STATE_MERGED,
+            STATUS_COMPLETED, STATUS_LANDED, STATUS_CANCELLED, STATUS_ABANDONED, STATUS_RETURNED,
+            STATUS_HANDED_BACK, OUTCOME_NO_CHANGE, WORD_RELEASED, "aborted");
     /** The member an epic's {@code next} answer names the plan it started with. */
     private static final String FIELD_STARTED_PLAN = "started_plan";
     /** The member an epic's {@code next} answer names the rows it could not start with. */
@@ -592,6 +602,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String CHANNEL_CLI = "cli";
     /** The member the chat registry marks its own announcements with; it never reaches the wire. */
     private static final String INTERNAL_KEY = "$internal";
+    /** The body member a harness step names its chosen harnesses with. */
+    private static final String KEY_CHOSEN_HARNESSES = "harnesses";
+    /** The fact and body member that names the default harness. */
+    private static final String KEY_DEFAULT_HARNESS = "default";
     private static final String FIXTURE_DECISIONS = "decisions";
     private static final String FIXTURE_DECOMPOSITIONS = "decompositions";
     private static final String FIXTURE_PLAN_CHANGES = "plan_changes";
@@ -940,6 +954,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** The credential store a later run of the store aspect chose. */
     private String machineCredentialStore = "os";
+    /** The harnesses a harness step recorded; empty until one answers. */
+    private final Set<String> machineHarnesses = new LinkedHashSet<>();
+    /** The harness a harness step made the default; {@code null} until one answers. */
+    private @Nullable String machineHarnessDefault;
     /** Whether the providers' later run verified them. */
     private volatile boolean machineProvidersVerified;
 
@@ -2802,7 +2820,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * Derives the envelope scope from the payload: a plan, epic, or entry identifier the event
      * names, else the project's workspace scope, else the machine's reports, else the runtime.
      */
-    private static EventScope scopeOf(String event, Map<String, Object> payload) {
+    static EventScope scopeOf(String event, Map<String, Object> payload) {
         if (payload.get(EventEnvelope.FIELD_SCOPE) instanceof Map<?, ?> declared) {
             @SuppressWarnings("unchecked")
             var typed = (Map<String, Object>) declared;
@@ -3337,6 +3355,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var answerBody = answer != null ? answer : Map.<String, Object>of();
         if (activeStateId.startsWith("language.")) {
             recordInterfaceLanguage(answerBody, activeStateId, linkName);
+        }
+        // The harness choice is a machine setting, recorded before the transition and outside the
+        // state lock, as the language write is.
+        if (activeStateId.startsWith("harness.")
+                && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
+            recordHarnessChoice(answerBody);
         }
         synchronized (this) {
             if (!Objects.equals(this.currentStateId.get(), activeStateId)) {
@@ -6098,7 +6122,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (STATE_ENDED.equals(state)) {
             actions.add(ActionAvailability.enabled(ACTION_CHAT));
         } else {
-            if (controlEpics.get(epicId) == null) {
+            var resource = controlEpics.get(epicId);
+            if (resource == null || epicRows(resource).isEmpty()) {
                 actions.add(ActionAvailability.disabled(ACTION_NEXT, "the epic lists no row"));
             } else {
                 actions.add(ActionAvailability.enabled(ACTION_NEXT));
@@ -6320,7 +6345,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleGetEpicActions(MockHttpResponse response, String epicId) throws IOException {
         synchronized (controlLock) {
-            response.json(200, buildEpicActions(epicId).toMap());
+            // The mode and the overlap limit ride beside the acts, as the operators of the epic's bar
+            // read them: without them the panel cannot flip the mode it does not know.
+            var body = new LinkedHashMap<String, Object>(buildEpicActions(epicId).toMap());
+            body.put("auto_enabled", controlEpicAuto.getOrDefault(epicId, true));
+            body.put(FIELD_OVERLAP_MAX_FILES, controlEpicOverlap.getOrDefault(epicId, 0));
+            response.json(200, body);
         }
     }
 
@@ -6461,7 +6491,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var planId : epicPlanIds(epicId)) {
             if (planEnded(epicId, planId)) {
                 if (!rowEnded(epicId, planId)) {
-                    setRowStatus(epicId, planId, STATUS_CANCELLED);
+                    setRowStatus(epicId, planId, endedRowStatus(planId));
                 }
                 clearHoldsOf(planId).forEach(cleared ->
                         transitions.add(Map.entry(HoldChangedEvent.EVENT_CLEARED, cleared)));
@@ -6478,6 +6508,19 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             controlPlanEpics.putIfAbsent(planId, epicId);
         }
         return transitions;
+    }
+
+    /**
+     * The row status of a plan that ended before the epic's cancel: the outcome it ended with, so a
+     * shipped or failed plan keeps its own result; a plan that ended without a recorded outcome falls
+     * back to the cancel's word.
+     *
+     * @param planId the ended plan
+     * @return the row status
+     */
+    private String endedRowStatus(String planId) {
+        var outcome = startRegistry.endedOutcome(planId);
+        return outcome == null ? STATUS_CANCELLED : outcome;
     }
 
     /**
@@ -7094,7 +7137,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         new ReportFrom(CONST_PM_MCP_CLIENTS, null, CONST_DOCS_TYPO),
                         ReportKind.PLAN_ENDED,
                         "docs-typo ended: no change",
-                        Map.of("plan", CONST_DOCS_TYPO, CONST_OUTCOME, "no change"),
+                        Map.of("plan", CONST_DOCS_TYPO, CONST_OUTCOME, OUTCOME_NO_CHANGE),
                         null,
                         Instant.parse("2026-10-16T09:02:00Z"),
                         Instant.parse("2026-10-16T09:40:00Z"),
@@ -8084,7 +8127,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var row : rowsOfRoute("GET", PATH_PROJECTS, CONST_PROJECTS)) {
             var id = JsonTree.string(row, KEY_PROJECT_ID);
             var isReleased = Boolean.TRUE.equals(JsonTree.bool(row, "is_released"))
-                    || "released".equals(JsonTree.string(row, "readiness"));
+                    || WORD_RELEASED.equals(JsonTree.string(row, "readiness"));
             if (id != null && !seen.contains(id) && !isReleased) {
                 var title = JsonTree.string(row, KEY_DISPLAY_NAME);
                 if (matchesText(text, id, title, null)) {
@@ -9364,6 +9407,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineLanguageModel = LANGUAGE_CODE_ENGLISH;
             machineCredentialStore = "os";
             machineProvidersVerified = false;
+            machineHarnesses.clear();
+            machineHarnessDefault = null;
             onboardingAuto = false;
             // A later run of another scenario starts no Change: the origin never outlives its run.
             onboardingChangeFromResult = false;
@@ -9606,10 +9651,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 || previousState.startsWith("language.reconfigure"))) {
             recordInterfaceLanguage(body, previousState, linkName);
         }
-        if (previousState != null && (previousState.endsWith(".reconfigure")
-                || previousState.startsWith("settings.verify-providers"))) {
-            recordAspectAnswer(previousState, linkName, body);
-        }
+        recordStepAnswer(previousState, linkName, body);
         String newState;
         synchronized (this) {
             transitionTo(onboardingTarget(previousState, linkName, link.next()));
@@ -9706,6 +9748,55 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private static boolean choiceSame(@Nullable String code) {
         return LANGUAGE_CODE_SAME.equals(code);
+    }
+
+    /**
+     * Records the harnesses a harness step chose and the default among them, so a Change is written
+     * rather than answered with a state transition alone, and the config read serves it back.
+     *
+     * @param body the step's request body: {@code harnesses} and the {@code default} among them
+     */
+    private void recordHarnessChoice(Map<String, Object> body) {
+        var chosen = new LinkedHashSet<String>();
+        if (body.get(KEY_CHOSEN_HARNESSES) instanceof List<?> ids) {
+            for (var id : ids) {
+                if (id instanceof String text && !text.isBlank()) {
+                    chosen.add(text);
+                }
+            }
+        }
+        var selected = JsonTree.string(body, KEY_DEFAULT_HARNESS);
+        synchronized (onboardingLock) {
+            if (!chosen.isEmpty()) {
+                machineHarnesses.clear();
+                machineHarnesses.addAll(chosen);
+            }
+            if (selected != null && !selected.isBlank()) {
+                machineHarnessDefault = selected;
+            }
+        }
+    }
+
+    /**
+     * Records what the step's state keeps through the client's step route: an aspect's own answer, or
+     * the harness choice, which the web client posts here rather than at the link's own href. A step
+     * that changes nothing records nothing.
+     *
+     * @param state    the state the step leaves, or {@code null} when it names none
+     * @param linkName the link the step took
+     * @param body     the step's request body
+     */
+    private void recordStepAnswer(@Nullable String state, @Nullable String linkName,
+            Map<String, Object> body) {
+        if (state == null) {
+            return;
+        }
+        if (state.endsWith(".reconfigure") || state.startsWith("settings.verify-providers")) {
+            recordAspectAnswer(state, linkName, body);
+        }
+        if (state.startsWith("harness.") && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
+            recordHarnessChoice(body);
+        }
     }
 
     /**
@@ -9882,7 +9973,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             values.put("sources.documents_mode", machineDocumentsMode);
             machinePlanDefaults.forEach((key, value) -> values.put("plan_defaults." + key, value));
             machineCleanupDurations.forEach((key, value) -> values.put("cleanup." + key, value));
-            values.put("harness.default", CONST_CLAUDE);
+            values.put("harness.default", machineHarnessDefault != null ? machineHarnessDefault : CONST_CLAUDE);
+            if (!machineHarnesses.isEmpty()) {
+                values.put("harness.enrolled", String.join(", ", machineHarnesses));
+            }
             values.put("models.allowed", "4");
             values.put("roles.assigned", "31");
             values.put("credentials.store", machineCredentialStore);
@@ -10227,7 +10321,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
             var clientsEntries = List.of(
                     new CleanupItemEntry(CONST_FIX_RELAY, CLEANUP_KIND_PLAN, CONST_FIX_RELAY, "merged (#214)", "12 Sep", 88080384L, 6, 0, null),
-                    new CleanupItemEntry(CONST_DOCS_TYPO, CLEANUP_KIND_PLAN, CONST_DOCS_TYPO, "no change", "11 Sep", 2097152L, 1, 0, null),
+                    new CleanupItemEntry(CONST_DOCS_TYPO, CLEANUP_KIND_PLAN, CONST_DOCS_TYPO, OUTCOME_NO_CHANGE, "11 Sep", 2097152L, 1, 0, null),
                     new CleanupItemEntry(CONST_RELAY_HARDENING, CLEANUP_KIND_EPIC, CONST_RELAY_HARDENING, FIELD_COMPLETED, "10 Sep", 12582912L, 0, 0, null),
                     new CleanupItemEntry("logs-relay-docs", "logs", "logs of relay-docs", null, null, 32505856L, 14, 0, "plan kept until 24 Oct"),
                     new CleanupItemEntry("reports-clients", KIND_READ_REPORTS, "3 read reports", null, null, 0L, 0, 3, "read before 13 Sep")
@@ -11336,7 +11430,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
             var result = new ProjectReleaseResult(projectId, plans, epics, 0, Instant.now(), reason, ReleaseWaitStatus.NONE);
             broadcastEvent(ProjectReleasedEvent.EVENT_NAME, result.toMap());
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, projectId, "readiness", "released"));
+            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, projectId, "readiness", WORD_RELEASED));
             response.json(200, result.toMap());
         }
     }
@@ -13038,13 +13132,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param status the row's status as the epic lists it
      * @return the plan's activity state, one wire value of the closed {@code PlanActivity} set
      */
-    private static String planStateOf(String status) {
-        return switch (status) {
-            case STATUS_WAITING_FOR_YOU -> STATE_WAITING_FOR_YOU;
-            case STATUS_SHIPPED, STATE_MERGED, STATUS_COMPLETED, STATUS_LANDED, STATUS_CANCELLED, STATUS_ABANDONED,
-                STATUS_RETURNED, STATUS_HANDED_BACK -> STATE_ENDED;
-            default -> status;
-        };
+    static String planStateOf(String status) {
+        if (STATUS_WAITING_FOR_YOU.equals(status)) {
+            return STATE_WAITING_FOR_YOU;
+        }
+        // Every terminal outcome a row can carry ends the plan: an outcome the activity set does not
+        // know (a `failed` landing, a `merged` scope end) is still an ended plan.
+        return TERMINAL_ROW_STATUSES.contains(status) ? STATE_ENDED : status;
     }
 
     /**

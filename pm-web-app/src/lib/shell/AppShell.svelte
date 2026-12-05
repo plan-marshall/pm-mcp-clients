@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from 'svelte';
   import type { ThemeChoice } from '../theme';
   import { runtimeStore } from '../stores/runtime';
+  import { sideColumnStore } from '../stores/sideColumn';
   import NavRail from './NavRail.svelte';
   import TopBar from './TopBar.svelte';
   import BottomBar from './BottomBar.svelte';
@@ -51,7 +52,12 @@
     if (root === null) {
       return;
     }
-    const inert = phone && ($runtimeStore.chatOpen ?? false);
+    // The bars' roots appear with the runtime's own flags: read the store so a region created while
+    // the chat takes the screen is marked too (`BottomBar`'s and `TopBar`'s conditional roots).
+    void $runtimeStore;
+    // Only a side column that takes the screen is a chat to dismiss: the address's `?chat=open`
+    // alone leaves routes that host none reachable (`navigation.adoc#side-columns`).
+    const inert = phone && $sideColumnStore.taken > 0;
     for (const region of root.querySelectorAll(
       '.nav-rail, [data-testid="top-bar"], [data-testid="bottom-bar"]',
     )) {

@@ -179,10 +179,10 @@
         ),
   );
 
-  /** The matching decisions in the order the list shows them: blocking first, then oldest. */
+  /** The matching decisions in the order the list shows them: blocking first, then unknown, then oldest. */
   const orderedDecisions = $derived.by(() =>
     [...matchingDecisions].sort((left, right) => {
-      const blocking = Number(isBlocking(right)) - Number(isBlocking(left));
+      const blocking = blockingRank(left) - blockingRank(right);
       if (blocking !== 0) return blocking;
       const leftAt = left.delivered_at ? Date.parse(left.delivered_at) : Number.POSITIVE_INFINITY;
       const rightAt = right.delivered_at ? Date.parse(right.delivered_at) : Number.POSITIVE_INFINITY;
@@ -268,12 +268,30 @@
     };
   });
 
+  /** The values a decision blocks its subject with; `nothing` and `task` hold nothing up. */
+  const BLOCKING_VALUES: ReadonlySet<string> = new Set(['plan', 'epic', 'setup', 'entry']);
+  /** The closed vocabulary of `blocks`; a value outside it is worded as the unknown word. */
+  const BLOCK_VOCABULARY: ReadonlySet<string> = new Set([
+    'plan',
+    'epic',
+    'setup',
+    'entry',
+    'task',
+    'nothing',
+  ]);
+
   /**
    * @param dec a decision
-   * @returns whether it blocks its subject, which the list orders first
+   * @returns its place in the list: a blocker first, an unknown value next, what holds nothing up last
    */
-  function isBlocking(dec: DecisionEnvelope): boolean {
-    return dec.blocks !== '' && dec.blocks !== 'nothing' && dec.blocks !== 'task';
+  function blockingRank(dec: DecisionEnvelope): number {
+    const value = (dec.blocks ?? '').trim().toLowerCase();
+    if (!BLOCK_VOCABULARY.has(value)) {
+      // The wire may omit `blocks`, and a value outside the vocabulary words as the unknown word:
+      // neither is a claim that the decision blocks its subject (`needs-and-find.adoc`, What It Blocks).
+      return 1;
+    }
+    return BLOCKING_VALUES.has(value) ? 0 : 2;
   }
 
   /**

@@ -490,6 +490,31 @@ class ControlScenarioTest {
 
         @Test
         @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+        @DisplayName("an epic cancel keeps the outcome of a plan that ended by a scope.ended event")
+        void cancelKeepsTheOutcomeOfAnEndedPlan() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {
+                runtime.engine().broadcast("scope.ended",
+                        Map.of("plan_id", "relay-cursor-order", "outcome", "failed",
+                                "scope", Map.of("kind", "plan", "id", "relay-cursor-order",
+                                        "project_id", "pm-mcp-clients")));
+
+                var cancelled = post(runtime, "/api/v1/epics/relay-hardening/actions/cancel",
+                        JsonTree.write(Map.of("reason", Generators.letterStrings(4, 12).next(), "with_plans",
+                                true)));
+                assertEquals(200, cancelled.status());
+
+                var cursorRow = epic(runtime, "relay-hardening").workstreams().stream()
+                        .flatMap(workspace -> workspace.rows().stream())
+                        .filter(row -> "relay-cursor-order".equals(row.planId()))
+                        .findFirst()
+                        .orElseThrow();
+                assertEquals("failed", cursorRow.status(),
+                        "a plan that ended by scope.ended keeps the outcome it ended with");
+            }
+        }
+
+        @Test
+        @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
         @DisplayName("epic cancel with with_plans announces hold.cleared for a held plan")
         void epicCancelAnnouncesHoldCleared() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.epic")) {

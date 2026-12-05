@@ -304,9 +304,11 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByRole('button', { name: 'Look for harnesses' }).click();
     await page.getByRole('button', { name: 'Back to the settings' }).click();
 
-    // The settings frame has no screen in the onboarding; the fallback names the terminal. The
-    // runtime's own state is the assertion that Back landed on the settings, not another state.
-    await expect(page.getByTestId('missing-screen')).toBeVisible();
+    // Back leaves the onboarding for the settings, as the design states (`machine-settings.adoc:65`);
+    // the fallback's "not available" card is not the landing.
+    await expect(page).toHaveURL(/\/settings/);
+    await expect(page.getByTestId('settings-view')).toBeVisible();
+    await expect(page.getByTestId('missing-screen')).toHaveCount(0);
     await expect.poll(() => mockState(request)).toBe('settings.choose');
   });
 
@@ -329,7 +331,9 @@ test.describe('The Change round trips of the harness and the store (D2)', () => 
     await page.getByTestId('auto-result-change-store').click();
     await page.getByTestId('store-action-back').click();
 
-    await expect(page.getByTestId('missing-screen')).toBeVisible();
+    await expect(page).toHaveURL(/\/settings/);
+    await expect(page.getByTestId('settings-view')).toBeVisible();
+    await expect(page.getByTestId('missing-screen')).toHaveCount(0);
     await expect.poll(() => mockState(request)).toBe('settings.choose');
   });
 });
