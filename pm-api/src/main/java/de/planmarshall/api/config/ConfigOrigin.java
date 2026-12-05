@@ -11,6 +11,7 @@ package de.planmarshall.api.config;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of the levels an effective configuration value is resolved from, from the
@@ -83,7 +84,7 @@ public enum ConfigOrigin {
      * @param wire the wire representation
      * @return the matching level, or {@code null} if none matches
      */
-    public static ConfigOrigin fromWireOrNull(String wire) {
+    public static @Nullable ConfigOrigin fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

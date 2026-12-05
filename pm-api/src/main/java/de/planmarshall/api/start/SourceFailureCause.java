@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the causes a source of a start fails with (State Catalogue, Source Units;
@@ -117,7 +118,7 @@ public enum SourceFailureCause {
      * @param value the wire value
      * @return the matching cause, or {@code null} if none matches
      */
-    public static SourceFailureCause fromWireOrNull(String value) {
+    public static @Nullable SourceFailureCause fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

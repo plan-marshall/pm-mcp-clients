@@ -96,7 +96,7 @@ public record BuilderQuestion(
          * @param value the wire value
          * @return the matching sort, or {@code null}
          */
-        public static Sort fromWireOrNull(String value) {
+        public static @Nullable Sort fromWireOrNull(@Nullable String value) {
             if (value == null) {
                 return null;
             }
@@ -158,7 +158,7 @@ public record BuilderQuestion(
          * @param value the wire value
          * @return the matching state, or {@code null}
          */
-        public static State fromWireOrNull(String value) {
+        public static @Nullable State fromWireOrNull(@Nullable String value) {
             if (value == null) {
                 return null;
             }

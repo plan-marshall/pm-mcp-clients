@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of kinds a source of a start can be (UC-STA-1 to UC-STA-5).
@@ -142,7 +143,7 @@ public enum SourceKind {
      * @param value the wire value
      * @return the matching kind, or {@code null} if none matches
      */
-    public static SourceKind fromWireOrNull(String value) {
+    public static @Nullable SourceKind fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

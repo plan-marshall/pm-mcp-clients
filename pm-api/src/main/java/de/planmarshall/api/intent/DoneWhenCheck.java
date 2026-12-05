@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -79,7 +80,7 @@ public record DoneWhenCheck(String text, Verdict verdict, List<String> evidence)
          * @param value the wire value
          * @return the matching verdict, or {@code null}
          */
-        public static Verdict fromWireOrNull(String value) {
+        public static @Nullable Verdict fromWireOrNull(@Nullable String value) {
             if (value == null) {
                 return null;
             }

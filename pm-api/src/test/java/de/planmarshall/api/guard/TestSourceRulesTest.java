@@ -60,9 +60,10 @@ import org.junit.jupiter.params.provider.ValueSource;
  * the code source of this class, so it needs no system property and no copy of a sibling tree: a full
  * checkout holds the test sources of every module and a conforming build scans them all from this one
  * test. The module list comes from the root POM's {@code <module>} declarations, never a copy. Each
- * rule names the offending file and line. The fixtures below {@code pm-api/src/test/resources/guard}
- * prove that a rule trips on a positive control and stays silent on a mention in a comment, on a
- * string that is not a file-API argument, and on a text-block example.
+ * rule names the offending file, and the line where it reads one. The fixtures below
+ * {@code pm-api/src/test/resources/guard} prove that a rule trips on a positive control and stays
+ * silent on a mention in a comment, on a string that is not a file-API argument, and on a text-block
+ * example.
  */
 @DisplayName("test-source rules of the repository")
 class TestSourceRulesTest {
@@ -288,6 +289,16 @@ class TestSourceRulesTest {
                     violationsInFixture(TestSourceRulesTest::unlockedLoggers, "modifier-locked-" + modifier + ".txt"),
                     "a " + modifier + " class with the lock is clean");
         }
+
+        @Test
+        @DisplayName("an annotation between the modifiers does not hide the logger")
+        void interleavedAnnotationIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::unlockedLoggers,
+                    "modifier-unlocked-interleaved.txt");
+
+            assertEquals(1, violations.size(), () -> "the interleaved logger must trip the rule: " + violations);
+            assertEquals("ModifierLoggingFixture", violations.getFirst().detail());
+        }
     }
 
     @Nested
@@ -380,7 +391,7 @@ class TestSourceRulesTest {
             }
             var marked = new ArrayList<Path>();
             for (var info : packageInfos) {
-                if (NULL_MARKED.matcher(readText(info)).find()) {
+                if (NULL_MARKED.matcher(views(readText(info)).code()).find()) {
                     marked.add(info);
                 }
             }
@@ -389,12 +400,13 @@ class TestSourceRulesTest {
             }
             for (var info : packageInfos) {
                 if (!marked.contains(info)) {
-                    violations.add(root.relativize(info) + " lacks @NullMarked");
+                    violations.add(REPOSITORY.relativize(info) + " lacks @NullMarked");
                 }
             }
             for (var directory : packagesHoldingClasses) {
                 if (!Files.isRegularFile(directory.resolve("package-info.java"))) {
-                    violations.add(root.relativize(directory) + " holds a class but has no package-info.java");
+                    violations.add(REPOSITORY.relativize(directory)
+                            + " holds a class but has no package-info.java");
                 }
             }
         }
@@ -484,16 +496,16 @@ class TestSourceRulesTest {
     }
 
     /**
-     * The start of the contiguous annotation run above a type declaration, or the declaration itself
-     * when no annotation precedes it. The scan first steps over the declaration modifiers
-     * ({@code public}, {@code final}, …) between the annotations and the type keyword, so a marked
-     * class declared with one reads like one without. Then it is backward and annotation-shaped: it
-     * steps over an argument list by matching its parentheses, then over the annotation name to its
-     * {@code @}.
+     * The start of the contiguous annotation-and-modifier run above a type declaration, or the
+     * declaration itself when none precedes it. The scan is backward and token-shaped: it steps over
+     * an argument list by matching its parentheses, then over a name to its {@code @} or over a
+     * declaration modifier ({@code public}, {@code final}, …). Both are stepped over, in any order,
+     * so a marked class declared with a modifier — or with an annotation between its modifiers —
+     * reads like one without.
      */
     private static int annotationBlockStart(String code, int declarationStart) {
-        var start = skipDeclarationModifiers(code, declarationStart);
-        var cursor = start;
+        var start = declarationStart;
+        var cursor = declarationStart;
         while (cursor > 0) {
             var afterWhitespace = cursor;
             while (afterWhitespace > 0 && Character.isWhitespace(code.charAt(afterWhitespace - 1))) {
@@ -502,6 +514,7 @@ class TestSourceRulesTest {
             if (afterWhitespace <= 0) {
                 break;
             }
+            var nameEnd = afterWhitespace;
             var before = afterWhitespace;
             if (code.charAt(before - 1) == ')') {
                 before = matchingOpenParen(code, before - 1);
@@ -511,38 +524,21 @@ class TestSourceRulesTest {
             }
             var nameStart = before;
             while (nameStart > 0 && (Character.isJavaIdentifierPart(code.charAt(nameStart - 1))
-                    || code.charAt(nameStart - 1) == '.')) {
+                    || code.charAt(nameStart - 1) == '.' || code.charAt(nameStart - 1) == '-')) {
                 nameStart--;
             }
-            if (nameStart <= 0 || code.charAt(nameStart - 1) != '@') {
-                break;
+            if (nameStart > 0 && code.charAt(nameStart - 1) == '@') {
+                start = nameStart - 1;
+                cursor = start;
+                continue;
             }
-            start = nameStart - 1;
-            cursor = start;
+            if (nameEnd == before && DECLARATION_MODIFIERS.contains(code.substring(nameStart, nameEnd))) {
+                cursor = nameStart;
+                continue;
+            }
+            break;
         }
         return start;
-    }
-
-    /** The position before the declaration modifiers that precede a type keyword, or the keyword. */
-    private static int skipDeclarationModifiers(String code, int declarationStart) {
-        var cursor = declarationStart;
-        while (cursor > 0) {
-            var afterWhitespace = cursor;
-            while (afterWhitespace > 0 && Character.isWhitespace(code.charAt(afterWhitespace - 1))) {
-                afterWhitespace--;
-            }
-            var nameStart = afterWhitespace;
-            while (nameStart > 0 && (Character.isJavaIdentifierPart(code.charAt(nameStart - 1))
-                    || code.charAt(nameStart - 1) == '-')) {
-                nameStart--;
-            }
-            if (nameStart == afterWhitespace
-                    || !DECLARATION_MODIFIERS.contains(code.substring(nameStart, afterWhitespace))) {
-                return cursor;
-            }
-            cursor = nameStart;
-        }
-        return cursor;
     }
 
     private static int matchingOpenParen(String text, int closeIndex) {

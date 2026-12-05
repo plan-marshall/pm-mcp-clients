@@ -12,6 +12,7 @@ package de.planmarshall.api.start;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the operator states of a start (State Catalogue, Starting from the Clients,
@@ -82,7 +83,7 @@ public enum StartState {
      * @param value the wire value
      * @return the matching state, or {@code null} if none matches
      */
-    public static StartState fromWireOrNull(String value) {
+    public static @Nullable StartState fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

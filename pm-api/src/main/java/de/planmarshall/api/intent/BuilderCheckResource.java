@@ -76,7 +76,7 @@ public record BuilderCheckResource(Resolution resolution, List<BuilderQuestion> 
          * @param value the wire value
          * @return the matching resolution, or {@code null}
          */
-        public static Resolution fromWireOrNull(String value) {
+        public static @Nullable Resolution fromWireOrNull(@Nullable String value) {
             if (value == null) {
                 return null;
             }
