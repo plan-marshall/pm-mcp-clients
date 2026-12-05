@@ -292,7 +292,9 @@ final class StartRenderer {
                             : text("start.source.line", Map.of("glyph", glyph(source.state()),
                             "kind", label, "reference", sanitize(source.reference())));
         line += text("start.source.suffix", Map.of("state", stateLabel(source.state())));
-        if (source.trust() == SourceTrust.UNTRUSTED) {
+        if (source.trust() == SourceTrust.THIRD_PARTY) {
+            line += SEPARATOR + text("start.state.by_others", Map.of());
+        } else if (source.trust() == SourceTrust.UNTRUSTED) {
             line += SEPARATOR + text("start.state.untrusted", Map.of());
         }
         if (source.dispositionReason() != null) {

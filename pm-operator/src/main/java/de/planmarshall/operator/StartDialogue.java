@@ -61,6 +61,7 @@ final class StartDialogue {
     private static final String KEY_TEXT = "text";
     private static final String KEY_REFERENCE = "reference";
     private static final String KEY_PATHS = "paths";
+    private static final String KEY_BY_OTHERS = "by_others";
     private static final String KEY_PARAMETERS = "parameters";
     private static final String KEY_PLAN_ID = "plan_id";
     private static final String KEY_INDEX = "index";
@@ -126,6 +127,10 @@ final class StartDialogue {
         var dialogue = new StartDialogue(context, out, err, kind, answers);
         if (answers.copy && answers.move) {
             dialogue.prompt.refusalLine("start.documents.mode.conflict", Map.of());
+            return EXIT_FAILURE;
+        }
+        if (answers.byOthers && answers.documents.isEmpty()) {
+            dialogue.prompt.refusalLine("start.documents.by_others_requires_documents", Map.of());
             return EXIT_FAILURE;
         }
         try {
@@ -358,8 +363,36 @@ final class StartDialogue {
     private void addDocument() throws IOException {
         var path = prompt.askRaw(text(KEY_DOCUMENTS, Map.of()), KEY_STATE_SOURCES,
                             text(KEY_DOCUMENTS, Map.of()), entry().entryId());
-        if (!path.isEmpty()) {
-            addSource(new SourceIntent(SourceKind.DOCUMENTS, path));
+        if (path.isEmpty()) {
+            return;
+        }
+        addSource(new SourceIntent(SourceKind.DOCUMENTS, path, answers.byOthers || askByOthers()));
+    }
+
+    /**
+     * Asks the check the pick carries: {@code o} marks the documents of this run as written by
+     * others, Enter adds them unmarked (design <em>Starting Work</em>, Documents).
+     *
+     * @return {@code true} if the operator marked the documents they just picked
+     * @throws IOException on transport failure
+     */
+    private boolean askByOthers() throws IOException {
+        if (!prompt.asks()) {
+            return false;
+        }
+        var option = text("start.documents.by_others_option", Map.of());
+        while (true) {
+            var answer = prompt.askRaw(option, KEY_STATE_SOURCES, option, entry().entryId());
+            if (answer.isEmpty()) {
+                return false;
+            }
+            if ("o".equalsIgnoreCase(answer)) {
+                return true;
+            }
+            if (leaves(answer)) {
+                throw new StartPrompt.StartLeftException();
+            }
+            notOffered(answer, "o, " + leaveKey());
         }
     }
 
@@ -516,6 +549,9 @@ final class StartDialogue {
             default -> {
                 // no body
             }
+        }
+        if (intent.byOthers()) {
+            body.put(KEY_BY_OTHERS, true);
         }
         state = act(link, body);
     }
@@ -877,7 +913,8 @@ final class StartDialogue {
         if (answers.description != null && !answers.description.isBlank()) {
             pending.add(new SourceIntent(SourceKind.DESCRIPTION, answers.description));
         }
-        answers.documents.forEach(path -> pending.add(new SourceIntent(SourceKind.DOCUMENTS, path)));
+        answers.documents.forEach(path -> pending.add(
+                            new SourceIntent(SourceKind.DOCUMENTS, path, answers.byOthers)));
         answers.issues.forEach(issue -> pending.add(new SourceIntent(SourceKind.ISSUE, issue)));
         if (answers.lesson != null) {
             pending.add(new SourceIntent(SourceKind.LESSON, answers.lesson));
@@ -1023,7 +1060,14 @@ final class StartDialogue {
                             Objects.requireNonNull(args, "args"));
     }
 
-    /** One source the verb carries, applied in the order the command line names them. */
-    private record SourceIntent(SourceKind kind, @Nullable String value) {
+    /**
+     * One source the verb carries, applied in the order the command line names them. A document
+     * carries the mark of documents written by others on its pick.
+     */
+    private record SourceIntent(SourceKind kind, @Nullable String value, boolean byOthers) {
+
+        SourceIntent(SourceKind kind, @Nullable String value) {
+            this(kind, value, false);
+        }
     }
 }

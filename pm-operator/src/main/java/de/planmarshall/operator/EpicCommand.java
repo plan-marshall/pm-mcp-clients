@@ -431,6 +431,9 @@ public final class EpicCommand implements Callable<Integer> {
         @Option(names = "--document", description = "Input documents")
         List<String> documents = new ArrayList<>();
 
+        @Option(names = "--by-others", description = "The documents are written by others")
+        boolean byOthers;
+
         @Option(names = "--issue", description = "Input issue URL or number")
         List<String> issues = new ArrayList<>();
 
@@ -465,6 +468,7 @@ public final class EpicCommand implements Callable<Integer> {
             answers.id = common.id;
             answers.adopt = adopt;
             answers.documents.addAll(documents);
+            answers.byOthers = byOthers;
             answers.issues.addAll(issues);
             answers.copy = copy;
             answers.move = move;

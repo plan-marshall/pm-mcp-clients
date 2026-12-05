@@ -61,9 +61,9 @@ class StartDialogueNotOfferedTest {
     @Test
     @DisplayName("copy or move takes only 1, 2, a and Enter: the wire word is not a key and q copies nothing")
     void documentsMode() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, "f\ndoc.md\nmove\n1\nq\n",
+        var rendered = run(StandardScenarios.START_SOURCES, "f\ndoc.md\n\nmove\n1\nq\n",
                             "plan", "add", "--project", PROJECT);
-        var left = run(StandardScenarios.START_SOURCES, "f\ndoc.md\nq\n",
+        var left = run(StandardScenarios.START_SOURCES, "f\ndoc.md\n\nq\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("move is not offered here: 1-2, a, q"), rendered),

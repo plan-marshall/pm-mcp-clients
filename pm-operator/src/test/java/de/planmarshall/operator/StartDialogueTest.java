@@ -179,7 +179,7 @@ class StartDialogueTest {
     @Test
     @DisplayName("the dialogue's o marks the documents it just picked")
     void documentsByOthersKey() throws Exception {
-        var rendered = run(StandardScenarios.START_SOURCES, "f\ndoc.md\no\n2\n\n",
+        var rendered = run(StandardScenarios.START_SOURCES, "f\ndoc.md\no\n2\n\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("written by others"), rendered),
@@ -330,7 +330,7 @@ class StartDialogueTest {
     @DisplayName("the list asks copy or move, removes one source, and starts")
     void documentsModeAndRemove() throws Exception {
         var rendered = run(StandardScenarios.START_SOURCES,
-                            "f\ndoc.md\n2\nx\n1\nd\nA change\n\n\n\n",
+                            "f\ndoc.md\n\n2\nx\n1\nd\nA change\n\n\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains("moved"), rendered),
