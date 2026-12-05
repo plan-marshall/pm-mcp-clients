@@ -100,7 +100,7 @@ class StartContractTest {
         @Test
         @DisplayName("the trusts, verdicts, and dispositions are the closed lists")
         void trustVerdictDisposition() {
-            assertEquals(List.of("trusted", "untrusted"), SourceTrust.wireValues());
+            assertEquals(List.of("trusted", "third_party", "untrusted"), SourceTrust.wireValues());
             assertEquals(List.of("clean", "flagged", "unscreened"), ScreeningVerdict.wireValues());
             assertEquals(List.of("try_again", "remove", "accept_untrusted"), UnscreenedDisposition.wireValues());
             assertTrue(ScreeningVerdict.FLAGGED.needsAcceptance());
@@ -144,6 +144,38 @@ class StartContractTest {
             assertEquals(List.of("checkout", "home"), ConfinedRoot.wireValues());
             assertTrue(ConfinedRoot.HOME.loopbackOnly());
             assertEquals(List.of("with_entry", "moved", "deleted"), StartTranscriptState.wireValues());
+        }
+    }
+
+    @Nested
+    @DisplayName("The mark of documents written by others")
+    class WrittenByOthers {
+
+        @Test
+        @DisplayName("third_party is a trust of the closed list and round-trips through a source")
+        void thirdPartyRoundTrips() throws Exception {
+            var thirdParty = SourceTrust.fromWire("third_party");
+
+            var source = new SourceResource("src-docs-1", SourceKind.DOCUMENTS, "doc/concepts/forgejo.adoc",
+                    null, SourceState.COPIED, thirdParty, null, null, List.of(), null, null, List.of(), null);
+
+            assertEquals("third_party", thirdParty.wireValue());
+            assertTrue(SourceTrust.wireValues().contains("third_party"));
+            assertEquals(thirdParty, SourceResource.fromJson(source.toJson()).trust());
+        }
+
+        @Test
+        @DisplayName("a documents request carries by_others, and an absent one reads as no mark")
+        void requestCarriesByOthers() throws Exception {
+            var marked = StartPlanRequest.fromJson(
+                    "{\"project_id\":\"pm-mcp-clients\",\"documents\":[\"doc/a.adoc\"],\"by_others\":true}");
+
+            assertTrue(marked.toJson().contains("\"by_others\":true"), marked.toJson());
+            assertEquals(marked, StartPlanRequest.fromJson(marked.toJson()));
+
+            var unmarked = StartPlanRequest.fromJson(
+                    "{\"project_id\":\"pm-mcp-clients\",\"documents\":[\"doc/a.adoc\"]}");
+            assertFalse(unmarked.toJson().contains("\"by_others\":true"), unmarked.toJson());
         }
     }
 

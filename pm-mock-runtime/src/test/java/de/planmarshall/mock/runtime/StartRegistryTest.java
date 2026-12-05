@@ -151,6 +151,29 @@ class StartRegistryTest {
                 "a refused mode leaves the document waiting for the operator's choice");
     }
 
+    @Test
+    @DisplayName("documents picked with by_others are third_party, without it trusted, with the same paths and state")
+    void pickedDocumentsCarryTheMark() throws Exception {
+        var entryId = seedPlanEntry();
+        registry.act(entryId, "pick",
+                Map.of("paths", List.of("doc/concepts/forgejo.adoc"), "by_others", true));
+        var marked = registry.act(entryId, "documents_mode:copy", Map.of()).entry().sources().getFirst();
+
+        var unmarkedEntry = seedPlanEntry();
+        registry.act(unmarkedEntry, "pick", Map.of("paths", List.of("doc/concepts/forgejo.adoc")));
+        var unmarked = registry.act(unmarkedEntry, "documents_mode:copy", Map.of()).entry().sources().getFirst();
+
+        assertAll(
+                () -> assertEquals(SourceKind.DOCUMENTS, marked.kind()),
+                () -> assertEquals("doc/concepts/forgejo.adoc", marked.reference()),
+                () -> assertEquals("third_party", marked.trust().wireValue()),
+                () -> assertEquals("trusted", unmarked.trust().wireValue()),
+                () -> assertEquals(marked.reference(), unmarked.reference(),
+                        "the marked and the unmarked pick carry the same paths"),
+                () -> assertEquals(marked.state(), unmarked.state(),
+                        "the marked and the unmarked pick carry the same state"));
+    }
+
     @Nested
     @DisplayName("Adopting an epic from elsewhere")
     class Adopting {
