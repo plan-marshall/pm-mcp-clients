@@ -23,6 +23,8 @@ workstream: WS-07
 
 > **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: "PLAN-163 D0 (staged) corrects the `fix-relay` fixture" (`:431-432`) is stale (`landings/PLAN-163.md` exists) and `fix-relay`'s `change` is now 16/340/27/2, a cut list of 12 plus 4: any fixture of item 1 that names a `change` for it must match or the load is refused as "more than one size of change"; `MockRuntimeEngine.java:1062` still holds.
 
+> **Handle-open note 2026-12-05** (handle-open, orchestrator, threshold 70 set by the operator: "handle-open. auto-decide at 70%+ confidence"; see `epic.md` Decisions 2026-12-05): Q1-Q4 are already decided (the operator's "do it all as proposed" of 2026-12-03, the Operator decision above); the line "it waits on the operator's Q1-Q4" in the cleanup note is stale. What holds it is a free slot and "never beside PLAN-219" (5 shared files) and the split at six deliverables. Re-ground at emit.
+
 ## Objective
 
 The dialogue of PLAN-138 and PLAN-139 holds for every place a chat opens; the terminal has the plan's, the epic's and ended work's. This plan adds
@@ -178,7 +180,8 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-138`, `PLAN-139`; `PLAN-123` landing; the operator's answer to O10.
+- Depends on: PLAN-138, PLAN-139, PLAN-123
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-138`, `PLAN-139`; `PLAN-123` landing; the operator's answer to O10.
 - Overlaps with:
   - `PLAN-123` (running): `AnswerCommand.java`.
   - `PLAN-30` (staged): `AnswerCommand`, `WorkActionDialogue`, `operator.*.properties`, `LiteralTextGuardTest`.

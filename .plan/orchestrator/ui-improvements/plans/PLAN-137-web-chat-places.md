@@ -22,6 +22,8 @@ workstream: WS-07
 
 > **Landing note 2026-12-05:** PLAN-217 (#720 `a2547b10`) landed: line 15 "217 and 218 first, or merge main" is closed; the anchors into `DecisionView.test.ts` and `decisions.spec.js` (lines 84, 103, 169, 172) all moved (`DecisionView.test.ts` +727 lines, `decisions.spec.js` `:129-142`, `:205+`).
 
+> **Handle-open note 2026-12-05** (handle-open, orchestrator, threshold 70 set by the operator: "handle-open. auto-decide at 70%+ confidence"; see `epic.md` Decisions 2026-12-05): UNPARKED, now `staged`: its gate (PLAN-192 merged, #700) is met; PLAN-213, 217, 218, 207 and 211 have landed too, so "217 and 218 first, or merge main" is closed. D3 is plan and workspace scope only (PLAN-140's Q1). Emit AFTER PLAN-236 lands: it shares 4 files with it (`StartView.svelte` and its test, `DecisionView.svelte` and its test), 2 with PLAN-85 (`routes.ts`, `runtime.ts`) and 1 with PLAN-204 (`runtime.ts`); re-ground every anchor at emit (`DecisionView.svelte` +18 and `isBlocking` at `:275-277` since PLAN-217; the e2e lines of `decisions.spec.js` moved: `:129-142`, `:205+`). PLAN-193 D1 waits for this plan.
+
 ## Objective
 
 The AGREED design shows the same `Chat` in every place the operator talks to a role: a decision, the start, the decomposition,
@@ -179,7 +181,8 @@ Specification: `doc/design/web-app/chat.adoc` § `#everywhere`, `#placement`, `#
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-136` (and through it C1, B3); `PLAN-142` (the side column on `WizardPage` and `TriagePage`; D6); the operator's answers to O3 (who adopts the chat in the views) and O10 (the two chat addresses). `PLAN-143` is soft: the `open=` forms of status cards and reference chips are written only once it has landed; until then the pushed address is the only form.
+- Depends on: PLAN-136, PLAN-142, PLAN-143
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-136` (and through it C1, B3); `PLAN-142` (the side column on `WizardPage` and `TriagePage`; D6); the operator's answers to O3 (who adopts the chat in the views) and O10 (the two chat addresses). `PLAN-143` is soft: the `open=` forms of status cards and reference chips are written only once it has landed; until then the pushed address is the only form.
 - Overlaps with:
   - `PLAN-51` (parked): `DecisionView.svelte`; this plan supersedes its deliverable 6 ("chat guards") and the chat line of its design-review amendment.
   - `PLAN-53` (parked): `StartView.svelte`; its chat line of the amendment is superseded.

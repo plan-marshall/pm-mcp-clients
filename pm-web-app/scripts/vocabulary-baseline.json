@@ -1,7 +1,6 @@
 {
   "src/lib/shell/BottomBar.svelte": {
-    "button": 5,
-    "input": 2
+    "button": 3
   },
   "src/lib/shell/CommandPalette.svelte": {
     "input": 1

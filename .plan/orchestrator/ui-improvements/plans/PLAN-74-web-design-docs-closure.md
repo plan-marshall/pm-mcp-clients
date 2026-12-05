@@ -87,7 +87,8 @@ Source of this plan (read before scoping):
 
 ## Dependencies and Sequencing
 
-- Depends on: `PLAN-72` (`web-token-cleanup-lint`), `PLAN-73` (`web-text-guard-failing`)
+- Depends on: PLAN-72, PLAN-73
+- Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-72` (`web-token-cleanup-lint`), `PLAN-73` (`web-text-guard-failing`)
 - Overlaps with: none known at staging
 - Adjacent to: none
 
