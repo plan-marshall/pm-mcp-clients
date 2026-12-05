@@ -103,6 +103,11 @@ describe('RevokedView component', () => {
         'It was revoked in the terminal today at 14:10.',
       ],
       [
+        'a device whose label contains terminal',
+        { reason: 'device_revoked', revoked_by: 'Terminal Mac', revoked_at: '14:32' },
+        'It was revoked from Terminal Mac 14:32.',
+      ],
+      [
         'expiry (device_expired)',
         { reason: 'device_expired', revoked_at: 'yesterday' },
         'It expired after not being used since yesterday.',

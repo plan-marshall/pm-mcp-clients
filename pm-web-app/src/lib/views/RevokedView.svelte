@@ -20,6 +20,13 @@
   $: time = info?.revoked_at ?? '';
 
   /**
+   * The actor labels that name the terminal: the engine's `terminal` and the `the terminal client`
+   * that the mock and an older emitter send. A device label is never matched by a substring, so a
+   * device called `Terminal Mac` keeps its own sentence.
+   */
+  const TERMINAL_ACTORS = new Set(['terminal', 'the terminal client']);
+
+  /**
    * Resolves the reason sentence from the facts the wire sends.
    *
    * The revocation reasons the client handles are `device_revoked` and `device_expired`; the other
@@ -43,9 +50,7 @@
       if (!actor || !time) {
         return translate('web.revoked.reason.unknown');
       }
-      // The engine names the terminal `terminal`; the mock and an older emitter say
-      // `the terminal client`, so the word, not the exact label, decides the sentence.
-      if (actor.toLowerCase().includes('terminal')) {
+      if (TERMINAL_ACTORS.has(actor.trim().toLowerCase())) {
         return translate('web.revoked.reason.terminal', { time });
       }
       return translate('devices.revoked.reason', { reason, by: actor, time });
