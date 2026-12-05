@@ -574,6 +574,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATUS_COMPLETED = "completed";
     /** The row status of a plan whose landing failed. */
     private static final String STATUS_FAILED = "failed";
+    /** The outcome a recipe reports when it found nothing to change. */
+    private static final String OUTCOME_NO_CHANGE = "no change";
+    /** The word `released`: a plan's outcome and a released project's readiness. */
+    private static final String WORD_RELEASED = "released";
     private static final String STATUS_LANDED = "landed";
     private static final String STATUS_RETURNED = "returned";
     private static final String STATUS_HANDED_BACK = "handed back";
@@ -583,7 +587,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     /** The row statuses and outcomes that name a plan that has ended, whatever word they carry. */
     static final Set<String> TERMINAL_ROW_STATUSES = Set.of(STATUS_SHIPPED, STATUS_FAILED, STATE_MERGED,
             STATUS_COMPLETED, STATUS_LANDED, STATUS_CANCELLED, STATUS_ABANDONED, STATUS_RETURNED,
-            STATUS_HANDED_BACK, "no change", "released", "aborted");
+            STATUS_HANDED_BACK, OUTCOME_NO_CHANGE, WORD_RELEASED, "aborted");
     /** The member an epic's {@code next} answer names the plan it started with. */
     private static final String FIELD_STARTED_PLAN = "started_plan";
     /** The member an epic's {@code next} answer names the rows it could not start with. */
@@ -7133,7 +7137,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         new ReportFrom(CONST_PM_MCP_CLIENTS, null, CONST_DOCS_TYPO),
                         ReportKind.PLAN_ENDED,
                         "docs-typo ended: no change",
-                        Map.of("plan", CONST_DOCS_TYPO, CONST_OUTCOME, "no change"),
+                        Map.of("plan", CONST_DOCS_TYPO, CONST_OUTCOME, OUTCOME_NO_CHANGE),
                         null,
                         Instant.parse("2026-10-16T09:02:00Z"),
                         Instant.parse("2026-10-16T09:40:00Z"),
@@ -8123,7 +8127,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         for (var row : rowsOfRoute("GET", PATH_PROJECTS, CONST_PROJECTS)) {
             var id = JsonTree.string(row, KEY_PROJECT_ID);
             var isReleased = Boolean.TRUE.equals(JsonTree.bool(row, "is_released"))
-                    || "released".equals(JsonTree.string(row, "readiness"));
+                    || WORD_RELEASED.equals(JsonTree.string(row, "readiness"));
             if (id != null && !seen.contains(id) && !isReleased) {
                 var title = JsonTree.string(row, KEY_DISPLAY_NAME);
                 if (matchesText(text, id, title, null)) {
@@ -10317,7 +10321,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
             var clientsEntries = List.of(
                     new CleanupItemEntry(CONST_FIX_RELAY, CLEANUP_KIND_PLAN, CONST_FIX_RELAY, "merged (#214)", "12 Sep", 88080384L, 6, 0, null),
-                    new CleanupItemEntry(CONST_DOCS_TYPO, CLEANUP_KIND_PLAN, CONST_DOCS_TYPO, "no change", "11 Sep", 2097152L, 1, 0, null),
+                    new CleanupItemEntry(CONST_DOCS_TYPO, CLEANUP_KIND_PLAN, CONST_DOCS_TYPO, OUTCOME_NO_CHANGE, "11 Sep", 2097152L, 1, 0, null),
                     new CleanupItemEntry(CONST_RELAY_HARDENING, CLEANUP_KIND_EPIC, CONST_RELAY_HARDENING, FIELD_COMPLETED, "10 Sep", 12582912L, 0, 0, null),
                     new CleanupItemEntry("logs-relay-docs", "logs", "logs of relay-docs", null, null, 32505856L, 14, 0, "plan kept until 24 Oct"),
                     new CleanupItemEntry("reports-clients", KIND_READ_REPORTS, "3 read reports", null, null, 0L, 0, 3, "read before 13 Sep")
@@ -11426,7 +11430,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
             var result = new ProjectReleaseResult(projectId, plans, epics, 0, Instant.now(), reason, ReleaseWaitStatus.NONE);
             broadcastEvent(ProjectReleasedEvent.EVENT_NAME, result.toMap());
-            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, projectId, "readiness", "released"));
+            broadcastEvent(ProjectChangedEvent.EVENT_NAME, Map.of(KEY_EVENT, EVENT_PROJECT_CHANGED, KEY_PROJECT_ID, projectId, "readiness", WORD_RELEASED));
             response.json(200, result.toMap());
         }
     }
