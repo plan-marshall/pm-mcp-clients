@@ -975,9 +975,10 @@ describe('tokens.css: static scans over the source tree', () => {
 
     // The population is derived from the source, and the floor is every ring rule the tree carries
     // today: the spec's 17 (base.css and the 16 component/view rules), the six fields that already
-    // set the outline, the rail's theme-choice rule and the More sheet's new rule. A deleted rule
-    // cannot shrink the population below it.
-    expect(rules.length).toBeGreaterThanOrEqual(25);
+    // set the outline, and the rail's theme-choice rule. The More sheet's rule left with the phone
+    // bar's theme and language controls (PLAN-85), so the floor is one lower. A deleted rule cannot
+    // shrink the population below it.
+    expect(rules.length).toBeGreaterThanOrEqual(24);
     for (const rule of rules) {
       expect(
         rule.body,
@@ -1280,7 +1281,6 @@ describe('forced colours: the focus mark survives', () => {
   const component = (relPath: string): string => stylesheetOf(path.resolve(__dirname, '..', relPath));
 
   it.each([
-    ['lib/shell/BottomBar.svelte', '.sheet-theme__input:focus-visible + .sheet-theme__option'],
     ['lib/shell/NavRail.svelte', '.theme-choice__input:focus-visible + .theme-choice__option'],
   ])('rings %s’s theme choice on its label, with the transparent outline', (file, selector) => {
     // The radio itself is clipped to a pixel, so the mark is drawn on its visible label; the

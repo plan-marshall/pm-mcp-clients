@@ -47,6 +47,7 @@ The URL the terminal client opens or shows carries the code in its fragment (`ht
 
 * The code is accepted with or without the dash and in any case; the button is enabled once eight characters are typed.
 * *The brand block.* Above the heading the page carries the brand icon at `28` px beside the wordmark `plan-marshall`, as the rail head does; where the hero figure is hidden, the icon stands at `64` px above the wordmark (link:brand-mark.adoc#uses[Brand Mark and Mascot, Where the Icon Is Used]).
+* *The two choices.* A phone has no rail, so the pairing page carries the theme choice (light, dark, system) and the language switch; both apply at once and are kept in this browser (`pm_theme`, `pm_locale`). A desktop carries them in the rail foot, so no screen shows two.
 * *The hero figure.* Beside the card stands the mascot, full figure, `280`–`360` px tall, in the pose `welcome` (the source figure until that pose is accepted). The page is the first screen a buyer sees, and the figure is its one large drawing; it is loaded eagerly, enters with one fade and rise of at most `300 ms` (none with reduced motion), and is decorative: the heading and the sentence say everything. It is hidden on a phone and where the page's free height is below the figure's (link:brand-mark-mascot.adoc#surfaces[The Mascot, Surfaces]). While the page shows the reason of a revoked or expired device above the form (<<revoked>>), the figure takes the pose `access-ended` instead (the source figure until that pose is accepted), quieter: `160`–`200` px beside the text.
 * *Waits on this page* use the neutral `Spinner` (`Pairing this browser …`), never the waiting mark, because the page shows a figure (link:brand-mark.adoc#waiting-uses[Brand Mark and Mascot, The Waiting Mark]).
 * *The QR code.* Once eight code characters are in the field, the page also shows the same pairing URL as a QR code, drawn locally. Its caption names what the code carries and, on the local address, points at the machine's network address, because a phone cannot reach a loopback page.
@@ -56,7 +57,7 @@ The URL the terminal client opens or shows carries the code in its fragment (`ht
 [#revoked]
 == A Revoked Device
 
-When the device is revoked, its open pages are told at once (the runtime ends its event streams with the last event `stream.closed`, reason `device_revoked` with the channel and device that revoked it and when, or `device_expired`); a page opened later gets the refusal on its first request. Either way the app deletes the stored device secret and shows the pairing page with the reason above it:
+When the device is revoked, its open pages are told at once (the runtime ends its event streams with the last event `stream.closed`, reason `device_revoked` with the terminal or the device that revoked it in `revoked_by` and the moment in `revoked_at`, or `device_expired`); a page opened later gets the refusal on its first request. Either way the app deletes the stored device secret and shows the pairing page with the reason above it:
 
 [source,text]
 ----
@@ -75,34 +76,29 @@ When the device is revoked, its open pages are told at once (the runtime ends it
                                                     [ Pair this browser ]
 ----
 
-The reason names what the runtime reported:
+The reason names what the runtime reported. The client turns the wire's `device_revoked` and `device_expired` into these lines (other `stream.closed` reasons — the network listener, a stop — have their own pages); a line the wire cannot tell apart is not drawn:
 
 [cols="1,2",options="header"]
 |===
 |Reason |Line
 
-|revoked from another device
-|`It was revoked from iPad (Safari) at 14:32.`
+|revoked by a device (`device_revoked`, `revoked_by` a device label)
+|`It was revoked from iPad (Safari) 14:32.`
 
-|revoked in the terminal
-|`It was revoked in the terminal at 14:32.`
+|revoked in the terminal (`device_revoked`, `revoked_by` `terminal` or `the terminal client`)
+|`It was revoked in the terminal 14:32.`
 
-|all other devices revoked
-|`All other devices were revoked from Firefox on mbp-oliver at 14:32.`
-
-|this device revoked from itself
-|`You revoked this browser at 14:32.`
-
-|idle expiry
-|`It was not used for 30 days, so its pairing expired.`
+|expired (`device_expired`)
+|`It expired after not being used since yesterday.`
 
 |no reason known (the page was not open)
 |`Its pairing is no longer accepted.`
 |===
 
 * *The figure*: the one the pairing page names for a page with a reason (<<pairing>>), quieter than its hero.
+* *The two choices*: on a phone the page carries the same theme choice and language switch as the pairing page, applied at once; a desktop carries them in the rail foot.
 * Nothing typed in an open form survives the revocation: the page that was open is replaced, not covered.
-* Revoking the device the operator acts from asks first (link:../shared/paired-devices.adoc[Paired Devices]) and then lands here with `You revoked this browser`.
+* Revoking the device the operator acts from asks first (link:../shared/paired-devices.adoc[Paired Devices]) and then lands here with the revocation the runtime reported; the wire carries one actor, so the line names the actor it sends rather than claiming a self-revocation on its own.
 
 [#listener-off]
 == The Network Listener Turned Off

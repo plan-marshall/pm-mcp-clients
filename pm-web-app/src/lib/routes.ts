@@ -96,7 +96,14 @@ export type ProjectTab = (typeof PROJECT_TABS)[number];
  * The tabs of the one settings view (`/settings?tab=…`); the first is the default. Unlike a
  * plan's or an epic's tab, every settings tab is written, so the page has one spelling.
  */
-export const SETTINGS_TABS = ['setup', 'access', 'credentials', 'consents', 'retention'] as const;
+export const SETTINGS_TABS = [
+  'setup',
+  'access',
+  'credentials',
+  'consents',
+  'retention',
+  'browser',
+] as const;
 
 /** One tab of the settings view, derived from the list so the two can never drift. */
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
@@ -759,10 +766,13 @@ export function replaceLegacyAddress(url: string): string | null {
   if (path === '/epics/decompose') {
     return '/decomposition';
   }
-  // The two settings pages are one view with a tab per part: the machine settings' content is the
-  // setup tab. `browser` arrives with `PLAN-85`.
+  // The old settings pages are one view with a tab per part: the machine settings' content is the
+  // setup tab, and a browser's own settings became the "This browser" tab.
   if (path === '/settings/machine') {
     return '/settings?tab=setup';
+  }
+  if (path === '/settings/browser') {
+    return '/settings?tab=browser';
   }
   if (path === '/decisions') {
     const decision = valueOf(split.query, 'decision');

@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import path from 'node:path';
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { get } from 'svelte/store';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/svelte';
 import PairingView from './PairingView.svelte';
 import { runtimeStore } from '../stores/runtime';
+import { currentLocale, messagesStore } from '../i18n';
+import { apiClient } from '../api/client';
+import { themeChoiceStore } from '../shell/preferences';
+import { loadMessages } from '../../test/catalogue-fixture';
 import { makeRuntimeState } from '../test/runtimeState';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 
@@ -50,6 +55,36 @@ describe('PairingView component', () => {
         activeStep: 1,
       }),
     );
+  });
+
+  it('offers the theme and language choices and applies them at once', async () => {
+    currentLocale.set('en');
+    messagesStore.set(loadMessages('en'));
+    themeChoiceStore.set('system');
+    vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
+      loadMessages(locale as 'en' | 'de'),
+    );
+
+    try {
+      render(PairingView);
+
+      expect(screen.getByTestId('pairing-preferences')).toBeInTheDocument();
+      expect(screen.getByTestId('pairing-theme-dark')).toBeInTheDocument();
+      expect(screen.getByTestId('pairing-language-toggle')).toBeInTheDocument();
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+      expect(get(themeChoiceStore)).toBe('dark');
+      expect(document.documentElement.dataset.theme).toBe('dark');
+
+      await fireEvent.click(screen.getByTestId('pairing-language-toggle'));
+      await waitFor(() => expect(get(currentLocale)).toBe('de'));
+      // The texts are in the other language now: the theme option reads German.
+      expect(screen.getByTestId('pairing-theme-dark')).toHaveTextContent('Dunkel');
+    } finally {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+      themeChoiceStore.set('system');
+    }
   });
 
   it('renders pairing page title and input with CodeField', () => {

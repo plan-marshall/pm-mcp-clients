@@ -15,7 +15,7 @@ const settings: MachineSettingsRecord = {
     { aspect: 'language', step: 1, summary: 'Deutsch, models English', current: 'de' },
     { aspect: 'harness', step: 2, summary: 'Claude Code 2.4.1 (default)', current: 'claude' },
     { aspect: 'catalogue', step: 3, summary: '3 models on 2 harnesses', current: '3' },
-    { aspect: 'roles', step: 4, summary: '36 roles', current: '36' },
+    { aspect: 'roles', step: 4, summary: '31 roles', current: '31' },
     { aspect: 'store', step: 5, summary: 'macOS Keychain', current: 'os' },
     { aspect: 'providers', step: 6, summary: 'GitHub (gh)', current: 'github' },
     { aspect: 'defaults', step: 7, summary: 'Pull Request · Test first', current: 'landing' },

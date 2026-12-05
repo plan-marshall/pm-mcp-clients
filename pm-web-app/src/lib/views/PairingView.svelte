@@ -8,6 +8,8 @@
   import MascotFigure from '../components/MascotFigure.svelte';
   import CodeField from '../components/CodeField.svelte';
   import Chip from '../components/Chip.svelte';
+  import ThemeChoice from '../shell/ThemeChoice.svelte';
+  import LocaleSwitch from '../shell/LocaleSwitch.svelte';
   import { pairBrowser, runtimeStore, navigateTo } from '../stores/runtime';
 
   /**
@@ -103,6 +105,13 @@
 <div class="pairing-frame" bind:this={pairingFrame}>
   <div class="pairing-page">
     <div class="pair-card" data-testid="pairing-view">
+      <!-- Below 768 px the rail is hidden, so this page carries the browser's two choices; from
+           768 px up the rail foot carries them, and two controls never stand on one screen. -->
+      <div class="entry-preferences" data-testid="pairing-preferences">
+        <ThemeChoice idPrefix="pairing" />
+        <LocaleSwitch idPrefix="pairing" />
+      </div>
+
       {#if $runtimeStore.isRevoked}
         <div class="revoked-banner" role="alert">
           <h2 class="revoked-banner__title">{$t('web.revoked.page.title')}</h2>
@@ -188,6 +197,16 @@
    */
   .pairing-frame {
     container: pairing-page / inline-size;
+  }
+
+  /* The phone's own choices: the rail hides below 768 px, so this page carries them there. */
+  .entry-preferences {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6) 0;
   }
 
   .pairing-page {
@@ -402,6 +421,11 @@
   }
 
   @media (max-width: 767px) {
+    .entry-preferences {
+      display: flex;
+      padding-inline: var(--space-4);
+    }
+
     .pair-card {
       border-radius: 0;
       border-left: none;

@@ -9,7 +9,7 @@
   import { readRailCollapsed, writeRailCollapsed } from './nav';
 
   interface Props {
-    /** The theme this browser chose. */
+    /** The theme this browser chose, for the rail's foot. */
     themeChoice: ThemeChoice;
     /** Applies a theme the person picked. */
     onChooseTheme: (choice: ThemeChoice) => void;
@@ -77,7 +77,7 @@
     <main class="app-body">{@render content()}</main>
   </div>
 
-  <BottomBar {themeChoice} {onChooseTheme} />
+  <BottomBar />
 
   <!-- The onboarding fills the whole app and offers no search: the palette opens no page yet. -->
   {#if $runtimeStore.isOnboarded}

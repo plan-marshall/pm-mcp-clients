@@ -376,6 +376,8 @@ export function createReconnectLoop(
 
   function start(): void {
     mounted = true;
+    // A second start neither leaks the first interval nor replaces it: the loop is one timer.
+    if (interval !== null) return;
     interval = setInterval(() => void reconnect(), RECONNECT_INTERVAL_MS);
   }
 

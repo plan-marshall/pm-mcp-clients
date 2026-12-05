@@ -18,13 +18,8 @@
   import { attentionStore } from '../lib/stores/attention';
   import { ROUTE_TITLES, parseAddress, replaceLegacyAddress, type AppRoute } from '../lib/routes';
   import { writeAddress } from '../lib/navigation/history';
-  import {
-    applyTheme,
-    readThemeChoice,
-    watchSystemTheme,
-    writeThemeChoice,
-    type ThemeChoice,
-  } from '../lib/theme';
+  import { applyTheme, watchSystemTheme } from '../lib/theme';
+  import { themeChoiceStore, chooseTheme, currentThemeChoice } from '../lib/shell/preferences';
   import { installAdvisoryTitles } from '../lib/utils/advisoryTitle';
   import { applyFavicon } from '../lib/favicon';
   import Spinner from '../lib/components/Spinner.svelte';
@@ -203,10 +198,6 @@
     typeof window !== 'undefined' &&
     (window.location.pathname === '/dev' || window.location.pathname.startsWith('/dev/'));
 
-  // The theme this browser chose. `app.html` already applied it before the first paint; the
-  // control reads the same choice so the pressed option and the document agree.
-  let themeChoice = $state<ThemeChoice>(readThemeChoice());
-
   onMount(() => {
     // Native buttons and the views rendered later get their hover advisory from the observer.
     const stopAdvisoryTitles = installAdvisoryTitles();
@@ -217,7 +208,7 @@
     // The theme was set before the first paint; applying it again keeps the document and the
     // stored choice in step after hydration, and the listener below lets `system` follow the
     // machine while the app runs.
-    applyTheme(themeChoice);
+    applyTheme(currentThemeChoice());
 
     // The address bar is the route: a reload, a bookmark, or the browser's back returns here.
     adoptRouteFromLocation();
@@ -236,7 +227,7 @@
     onDestroy(() => window.removeEventListener('popstate', onPop));
     onDestroy(
       watchSystemTheme(() => {
-        if (themeChoice === 'system') applyTheme('system');
+        if (currentThemeChoice() === 'system') applyTheme('system');
       }),
     );
     // A start that fails leaves the store retrying the initialization until one succeeds; the
@@ -274,17 +265,6 @@
     // The URL the popstate handler just adopted is already in the address bar; the writer leaves
     // it, and a write always replaces the entry the view stands on.
     writeAddress(address, 'replace');
-  }
-
-  /**
-   * Applies a theme the person picked and keeps it for the next visit.
-   *
-   * @param choice the picked theme
-   */
-  function chooseTheme(choice: ThemeChoice): void {
-    themeChoice = choice;
-    writeThemeChoice(choice);
-    applyTheme(choice);
   }
 
   // The tab title counts what waits, so an operator in another tab sees it without opening the
@@ -331,7 +311,7 @@
     <Spinner size="3rem" label={$t('web.frame.initializing')} />
   </div>
 {:else}
-  <AppShell {themeChoice} onChooseTheme={chooseTheme}>
+  <AppShell themeChoice={$themeChoiceStore} onChooseTheme={chooseTheme}>
     {#snippet notices()}
       {#if $runtimeStore.isDraining}
         <div class="draining-banner" role="status" data-testid="draining-banner">

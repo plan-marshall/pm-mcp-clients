@@ -1054,6 +1054,23 @@ describe('the recovery of a failed start', () => {
       loop.stop();
       vi.useRealTimers();
     });
+
+    it('starts one interval even when started twice', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      stubLoadedRuntime();
+
+      const mod = await import('./runtime');
+      const loop = mod.createReconnectLoop();
+      loop.start();
+      loop.start();
+
+      // A second start neither leaks the first interval nor installs a second one.
+      expect(vi.getTimerCount()).toBe(1);
+
+      loop.stop();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.useRealTimers();
+    });
   });
 
   it('stops retrying when the runtime refuses the stored pairing', async () => {

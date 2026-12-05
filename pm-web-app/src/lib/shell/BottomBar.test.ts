@@ -27,10 +27,10 @@ function openRoute(route: AppRoute): void {
 }
 
 /** @returns the bar, rendered against the English catalogue */
-function renderBar(onChooseTheme: (choice: string) => void = () => {}) {
+function renderBar() {
   currentLocale.set('en');
   messagesStore.set(loadMessages('en'));
-  return render(BottomBar, { props: { themeChoice: 'system', onChooseTheme } });
+  return render(BottomBar);
 }
 
 describe('BottomBar component', () => {
@@ -77,18 +77,15 @@ describe('BottomBar component', () => {
     expect(getByTestId('bottom-more-count')).toHaveTextContent('5');
   });
 
-  it('shows theme and language controls in the More sheet', async () => {
+  it('shows neither theme nor language in the More sheet', async () => {
     openRoute('overview');
-    const onChooseTheme = vi.fn();
-    const { getByTestId } = renderBar(onChooseTheme);
+    const { getByTestId, queryByTestId } = renderBar();
 
     await fireEvent.click(getByTestId('bottom-more'));
 
-    expect(getByTestId('sheet-group-frame')).toBeInTheDocument();
-    expect(getByTestId('sheet-language-toggle')).toBeInTheDocument();
-    expect(getByTestId('sheet-theme-light')).toBeInTheDocument();
-    expect(getByTestId('sheet-theme-dark')).toBeInTheDocument();
-    expect(getByTestId('sheet-theme-system')).toBeInTheDocument();
+    expect(queryByTestId('sheet-group-frame')).toBeNull();
+    expect(queryByTestId('sheet-language-toggle')).toBeNull();
+    expect(queryByTestId('sheet-theme-light')).toBeNull();
     expect(getByTestId('sheet-reports')).toBeInTheDocument();
   });
 
