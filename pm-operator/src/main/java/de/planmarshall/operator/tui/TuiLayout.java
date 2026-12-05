@@ -139,7 +139,7 @@ public final class TuiLayout {
         }
         int budget = maxColumns - displayWidth(suffix);
         if (budget <= 0) {
-            return suffix;
+            return displayWidth(suffix) <= maxColumns ? suffix : "";
         }
         var sb = new StringBuilder();
         int used = 0;
