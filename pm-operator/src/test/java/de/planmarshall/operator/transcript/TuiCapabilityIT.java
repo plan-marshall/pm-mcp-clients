@@ -577,7 +577,7 @@ class TuiCapabilityIT {
     static void assertNoHighByte(String surface, String text) {
         var highByte = text.codePoints().filter(codePoint -> codePoint > 0x7F).findFirst();
         assertTrue(highByte.isEmpty(), surface + " carries U+"
-                            + highByte.map(codePoint -> Integer.toHexString(codePoint)).orElse("")
+                            + (highByte.isPresent() ? Integer.toHexString(highByte.getAsInt()) : "")
                             + " under LANG=C:\n" + text);
     }
 
