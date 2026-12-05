@@ -16,7 +16,12 @@ jobs:
     uses: cuioss/cuioss-organization/.github/workflows/reusable-maven-integration-tests.yml@62f33838540c8f837a66de6c3d0dd644c0f3d5da # v0.47.0
     with:
       report-name: theme-readability
-      install-playwright: true
+      # The reusable workflow's own browser install reads the Playwright version out of the
+      # `^1.50.0` range in pm-web-e2e/package.json and fails on the runner image ("Playwright does
+      # not support chromium on ubuntu26.04-x64"). With this off, the lock-resolved 1.64.1 installs
+      # chromium through the `install-playwright-browsers` exec of pm-web-e2e/pom.xml, which runs
+      # under -Pe2e anyway.
+      install-playwright: false
       playwright-browsers: chromium
       skip-upstream-checks: true
       skip-on-docs-only: false

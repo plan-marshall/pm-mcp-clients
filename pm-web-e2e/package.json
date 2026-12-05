@@ -11,7 +11,7 @@
   "scripts": {
     "test": "playwright test",
     "test:theme": "playwright test --project=theme-readability",
-    "test:ports-guard": "node scripts/guard-ports.js",
+    "test:ports-guard": "node scripts/guard-ports.js && node --test scripts/guard-ports.test.js",
     "test:setup": "node --test scripts/fresh-state.test.js",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
