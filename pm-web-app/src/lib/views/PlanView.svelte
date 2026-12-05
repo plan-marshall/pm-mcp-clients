@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { CHAT_SUBJECT_KINDS, type ChatSubjectKind } from '../chat/types';
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
@@ -39,8 +39,8 @@
     type ActivityEntry,
     type ChangeSizeRecord,
     type OffTrackInfo,
-    type BuilderCheckRecord,
-    type OutlineDeliverableRecord,
+    type OutlineRecord,
+    type PlanIntentRecord,
   } from '../api/client';
   import {
     runtimeStore,
@@ -53,7 +53,7 @@
     setChatOpen,
   } from '../stores/runtime';
   import { refreshesPlanProcess } from '../stores/refreshEvents';
-  import { refreshesIntentView } from '../components/intentEvents';
+  import { refreshesIntentView, changedRevision } from '../components/intentEvents';
   import {
     dateOnRead,
     formatSplit,
@@ -73,13 +73,7 @@
   } from '../utils/processNode';
   import { displayPruneReason, displayState, displayError, formatChangeSize } from '../display';
   import { buildChain, upOf } from '../navigation/chain';
-  import {
-    formatAddress,
-    pathForRoute,
-    PLAN_TABS,
-    type Address,
-    type PlanTab,
-  } from '../routes';
+  import { formatAddress, pathForRoute, PLAN_TABS, type Address, type PlanTab } from '../routes';
   import { writeAddress } from '../navigation/history';
   import CompletionReportView from './CompletionReportView.svelte';
   import DecisionView from './DecisionView.svelte';
@@ -106,10 +100,12 @@
       intentLoading = false;
       intentSettled = false;
       intentError = null;
+      outlineError = null;
       intentRequest += 1;
-      intentHasRecord = false;
-      intentCheck = null;
-      intentDeliverables = [];
+      intentRecord = null;
+      outlineRecord = null;
+      intentAnnounced = null;
+      outlineAnnounced = null;
       void loadPlanProcess(true);
     } else if (current && lastLoadedPlanId === null) {
       lastLoadedPlanId = current;
@@ -117,7 +113,9 @@
   });
 
   let plan = $state<ProcessTree | null>(null);
-  const planProjectId = $derived(plan?.project?.project_id ?? $runtimeStore.selectedProjectId ?? '');
+  const planProjectId = $derived(
+    plan?.project?.project_id ?? $runtimeStore.selectedProjectId ?? '',
+  );
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
 
@@ -553,8 +551,7 @@
     }
     // The side column is inside this view: the main region is what actually narrows when the chat
     // docks, so the side-by-side layout is measured on the main, not on the outer column.
-    const target =
-      host.querySelector<HTMLElement>('[data-testid="object-page-main"]') ?? host;
+    const target = host.querySelector<HTMLElement>('[data-testid="object-page-main"]') ?? host;
     const observer = new ResizeObserver((entries) => {
       columnWidth = entries[entries.length - 1].contentRect.width;
     });
@@ -562,7 +559,9 @@
     return () => observer.disconnect();
   });
 
-  /** The intent record the Intent tab needs beyond what its own panel reads, and whether one exists. */
+  /** The intent record the tab draws, and the outline it reads beside it. */
+  let intentRecord = $state<PlanIntentRecord | null>(null);
+  let outlineRecord = $state<OutlineRecord | null>(null);
   let intentLoading = $state(false);
   /**
    * Whether the Intent read answered at least once for this plan.
@@ -571,20 +570,43 @@
    * written yet" in that moment; it waits in its loading state until the first answer arrives.
    */
   let intentSettled = $state(false);
+  /** The failure of each record's read, until the next answer clears it. */
   let intentError = $state<string | null>(null);
-  let intentHasRecord = $state(false);
-  let intentCheck = $state<BuilderCheckRecord | null>(null);
-  let intentDeliverables = $state<OutlineDeliverableRecord[]>([]);
-  /** The intent read that owns the tab; a superseded answer never writes it. */
+  let outlineError = $state<string | null>(null);
+  /** The revision each record announced on a runtime event, so `the record changed` is said once. */
+  let intentAnnounced = $state<number | null>(null);
+  let outlineAnnounced = $state<number | null>(null);
+  /** The intent read that owns the tab; a superseded answer never writes a record. */
   let intentRequest = 0;
 
+  /** The builder check the record carries, `null` where it carries none. */
+  const intentCheck = $derived(intentRecord?.builder_check ?? null);
+
   /**
-   * Reads the intent record for its builder check and its deliverables, and the outline for the
-   * deliverable labels; the panels read their own records again, as the development page's fixture
-   * does.
+   * The failure a refresh answers, said once at the top of the tab. A first read draws its own
+   * place instead: the tab's `ErrorState` for the intent, the outline's place for the outline.
+   */
+  const refreshError = $derived(
+    intentError !== null && intentRecord !== null
+      ? intentError
+      : outlineError !== null && outlineRecord !== null
+        ? outlineError
+        : null,
+  );
+
+  /** Whether a refresh answered a new revision of either record. */
+  const intentChanged = $derived(
+    (intentAnnounced !== null && intentAnnounced === intentRecord?.revision) ||
+      (outlineAnnounced !== null && outlineAnnounced === outlineRecord?.revision),
+  );
+
+  /**
+   * Reads the intent record and the outline for the whole tab, the one reader of both in the plan
+   * view: the panels draw what it hands them.
    *
    * The tab reads again whenever it is opened and whenever the runtime reports a change of the
-   * records, so a record refine writes while the tab is closed reaches it.
+   * records, so a record refine writes while the tab is closed reaches it. A failed refresh keeps
+   * both records on screen and is said once at the top of the tab.
    */
   async function loadIntent(): Promise<void> {
     if (!planId) {
@@ -593,26 +615,27 @@
     const request = ++intentRequest;
     const currentId = planId;
     intentLoading = true;
+    // The tab's own effect reads this function: a state read before the first await would make
+    // the settle of the read re-run the effect, and every open would cost a second read.
+    const first = untrack(() => !intentSettled);
     try {
       const record = await apiClient.getPlanIntent(currentId);
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
+      intentAnnounced = changedRevision(intentRecord, record, first);
+      intentRecord = record;
       intentError = null;
-      intentHasRecord = record !== null;
-      intentCheck = record?.builder_check ?? null;
-      if (record === null) {
-        // Nothing exists, so no outline read can change the tab; the empty state stands at once.
-        intentLoading = false;
-        intentSettled = true;
-        return;
-      }
     } catch (err: unknown) {
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
       // A failed read is not "refine wrote nothing": it says so and offers the read again.
       intentError = errorCodeOf(err);
+    }
+    if (intentRecord === null) {
+      // Nothing stands to keep, so no outline read can change the tab: the tab's own state shows
+      // the empty answer or the first read's failure, and the empty state stands at once.
       intentLoading = false;
       intentSettled = true;
       return;
@@ -622,12 +645,15 @@
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
-      intentDeliverables = outline?.deliverables ?? [];
-    } catch {
+      outlineAnnounced = changedRevision(outlineRecord, outline, first);
+      outlineRecord = outline;
+      outlineError = null;
+    } catch (err: unknown) {
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
-      intentDeliverables = [];
+      // The records stay: a failed refresh is said beside them, never as a blank tab.
+      outlineError = errorCodeOf(err);
     }
     if (request === intentRequest && currentId === planId) {
       intentLoading = false;
@@ -692,9 +718,7 @@
         : []),
       ...(() => {
         const position = plan ? runningTaskPosition(plan.nodes) : null;
-        return position
-          ? [$t('plan.view.task_position', { n: position.n, m: position.m })]
-          : [];
+        return position ? [$t('plan.view.task_position', { n: position.n, m: position.m })] : [];
       })(),
     ].join(' · '),
   );
@@ -723,7 +747,7 @@
     openDecisionId === null
       ? ''
       : (formatAddress({ ...callerAddress(), open: { kind: 'decision', id: openDecisionId } }) ??
-        ''),
+          ''),
   );
 
   /** The head link that opens the ended plan's completion report in place beside it. */
@@ -746,8 +770,7 @@
    * plan's report is not this page's object.
    */
   const inPlaceReportId = $derived(
-    $runtimeStore.openObject?.kind === 'completion-report' &&
-      $runtimeStore.openObject.id === planId
+    $runtimeStore.openObject?.kind === 'completion-report' && $runtimeStore.openObject.id === planId
       ? $runtimeStore.openObject.id
       : null,
   );
@@ -1050,7 +1073,11 @@
         fallbackNodeId = null;
         // An address that names another tab keeps it; the node waits for the return to Process.
         selectPlanNode(addressed, { keepTab: activeTab !== 'process' });
-      } else if (taskLevelTaskId === null && res.nodes && !isNodeShown(res.nodes, namedNodeIn(res.nodes))) {
+      } else if (
+        taskLevelTaskId === null &&
+        res.nodes &&
+        !isNodeShown(res.nodes, namedNodeIn(res.nodes))
+      ) {
         // Keep the inspected part while it still exists; otherwise fall back deliberately, so a
         // refresh never leaves the narrative on an item the tree no longer shows. At the task level
         // nothing falls back: the return to the plan picks the part the process is at then, never a
@@ -1794,10 +1821,7 @@
           {:else}
             <span class="toggle-spacer" aria-hidden="true"></span>
           {/if}
-          <span
-            class="node-glyph"
-            aria-hidden="true"
-            data-testid="node-state-icon-{node.node_id}"
+          <span class="node-glyph" aria-hidden="true" data-testid="node-state-icon-{node.node_id}"
             ><Icon name={getNodeStateIcon(node.state)} size={16} /></span
           >
 
@@ -2014,7 +2038,10 @@
                 {#if label}
                   <div class="activity-day mono" data-testid="activity-day">{label}</div>
                 {/if}
-                <div class="activity-entry activity-entry--{entry.kind}" data-testid="activity-entry">
+                <div
+                  class="activity-entry activity-entry--{entry.kind}"
+                  data-testid="activity-entry"
+                >
                   <span class="entry-time mono">{entryClock(entry.timestamp)}</span>
                   <span
                     class="entry-kind"
@@ -2028,8 +2055,7 @@
                     {#if entry.kind === 'tool' || entry.kind === 'tool_call'}
                       <div class="tool-call mono">
                         <span class="tool-name">{entry.tool_name}</span>
-                        <span class="tool-target">{stripControlSequences(entry.tool_target)}</span
-                        >
+                        <span class="tool-target">{stripControlSequences(entry.tool_target)}</span>
                         {#if entry.tool_failed}
                           <span class="badge badge--danger" data-testid="tool-failed"
                             >{entry.size
@@ -2109,418 +2135,434 @@
     />
   {/if}
   <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
-  {#if $narrowLayout && !isLoading && !taskLevelTaskId && upParent?.kind && upParent.address}
-    <div class="plan-view__up" data-testid="plan-view-up">
-      <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
-    </div>
-  {/if}
-  {#if isLoading}
-    <div class="plan-view__loading" data-testid="plan-loading">
-      <Skeleton shape="card" rows={3} label={$t('plan.view.loading')} />
-    </div>
-  {:else if errorCode !== null && !plan}
-    {#if $narrowLayout && taskLevelTaskId && upParent?.kind && upParent.address}
-      <!-- The task's column carries the Up; a failed first read shows no column, so the error
-           keeps the way back to the plan. -->
+    {#if $narrowLayout && !isLoading && !taskLevelTaskId && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
     {/if}
-    <div class="plan-view__error" data-testid="plan-error">
-      <ErrorState
-        code={errorCode}
-        actionLabel={$t('common.action.retry')}
-        onAct={() => loadPlanProcess(true)}
-        titleLevel={2}
-        announce={plan !== null}
-      />
-    </div>
-  {:else if plan}
-    {#if errorCode !== null}
+    {#if isLoading}
+      <div class="plan-view__loading" data-testid="plan-loading">
+        <Skeleton shape="card" rows={3} label={$t('plan.view.loading')} />
+      </div>
+    {:else if errorCode !== null && !plan}
+      {#if $narrowLayout && taskLevelTaskId && upParent?.kind && upParent.address}
+        <!-- The task's column carries the Up; a failed first read shows no column, so the error
+           keeps the way back to the plan. -->
+        <div class="plan-view__up" data-testid="plan-view-up">
+          <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
+        </div>
+      {/if}
       <div class="plan-view__error" data-testid="plan-error">
         <ErrorState
           code={errorCode}
           actionLabel={$t('common.action.retry')}
-          onAct={() => loadPlanProcess(false)}
+          onAct={() => loadPlanProcess(true)}
           titleLevel={2}
+          announce={plan !== null}
         />
       </div>
-    {/if}
-    {#if taskLevelTaskId}
-      <!-- The task level: the plan is the list column, the task the object column beside it, and
-           the level before the plan is one Up away where the columns are one
-           (`plan-view-interaction.adoc#layout`). -->
-      {#if $narrowLayout}
-        {@render taskColumn(taskLevelTaskId)}
-      {:else}
-        <div class="plan-view__levels" data-testid="plan-view-levels">
-          {@render planListColumn(plan)}
-          {@render taskColumn(taskLevelTaskId)}
-        </div>
-      {/if}
-    {:else}
-    <ObjectPage side={planChatSide} sideOpen={chatOpen} onHideSide={hidePlanChat}>
-      <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
-      <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
-      <span slot="id" data-testid="plan-id-chip"><Chip value={plan.plan_id} /></span>
-
-      <span slot="state" class="plan-state-line" data-testid="plan-state-line">
-        {#if plan.pull_request_number}
-          <span data-testid="plan-pr-chip">
-            <PrChip number={plan.pull_request_number} href={plan.pull_request_url ?? undefined} />
-          </span>
-        {/if}
-        <span data-testid="plan-phase"><PhaseLabel phase={plan.current_phase} /></span>
-        <span data-testid="plan-state">
-          <StatusLabel
-            tone={stateTone(plan.phase_state)}
-            label={displayState('plan', plan.phase_state, $t)}
-          />
-        </span>
-        {#if stateSentence !== ''}
-          <span class="plan-state__sep" aria-hidden="true">·</span>
-          <span class="plan-state__sentence" data-testid="plan-state-sentence"
-            >{stateSentence}</span
-          >
-        {/if}
-      </span>
-
-      <div slot="primary" class="plan-acts">
-        <!-- The plan's own actions, settings, holds, and chats -->
-        <WorkControlPanel
-          subjectId={plan.plan_id}
-          subjectKind="plan"
-          projectId={plan.project.project_id}
-          ended={Boolean(ended)}
-          pullRequestNumber={plan.pull_request_number ?? null}
-          onChat={openPlanChat}
-          chatCount={chatHiddenReplies}
-          onChanged={() => void loadPlanProcess(false)}
-        />
-      </div>
-
-      <div slot="secondary" class="plan-head-links">
-        <Link
-          href={designerHref}
-          label={$t('designer.plan.open')}
-          advisory={$t('designer.plan.open.title')}
-          testid="design-process-link"
-        />
-        {#if ended}
-          <Link
-            href={completionHref}
-            label={$t('report.action.details')}
-            advisory={$t('report.action.details.title')}
-            testid="completion-report-link"
-            onactivate={() => openInPlace('completion-report', planId)}
-          />
-        {/if}
-        {#if waiting && openDecisionId}
-          <Link
-            href={decisionHref}
-            label={$t('control.plan.decision')}
-            advisory={$t('control.plan.decision.title')}
-            testid="plan-decision-link"
-            onactivate={() => openInPlace('decision', openDecisionId)}
-          />
-        {/if}
-      </div>
-
-      <div slot="attention" class="plan-attention">
-        {#if waiting && openDecisionId}
-          <div data-testid="plan-attention-strip">
-            <AttentionStrip message={$t('plan.view.waits_for_decision')} />
-          </div>
-        {/if}
-
-        {#if planOffTrack}
-          <div class="off-track-banner" data-testid="plan-off-track" role="alert">
-            <span class="warning-icon"><Icon name="state.alert" size={16} /></span>
-            <span class="off-track-msg">
-              {$t('plan.view.off_track', {
-                signal: displayState('signal', planOffTrack.signal, $t),
-              })}
-            </span>
-          </div>
-        {/if}
-
-        {#if queuedRevision}
-          {@const revisionChat = revisionChatHref(queuedRevision)}
-          <div class="plan-revision" data-testid="plan-revision-queued">
-            {#if queuedRevision.applies === 'unknown'}
-              <span>{$t('control.chat.revision_queued_unscheduled')}</span>
-            {:else}
-              <span>
-                {$t('control.chat.revision_queued', {
-                  applies: queuedRevision.applies,
-                  plan: plan.plan_id,
-                  task_id: queuedRevision.taskId ?? '',
-                })}
-              </span>
-            {/if}
-            {#if revisionChat}
-              <Link look="text" href={revisionChat} label={$t('control.chat.card.open')} />
-            {:else}
-              <span class="plan-revision__origin">{revisionOriginOf(queuedRevision)}</span>
-            {/if}
-          </div>
-        {/if}
-
-        {#if plan.origin}
-          <p class="plan-version" data-testid="plan-version-from-chat">
-            {$t('plan.view.version', { version: plan.instance_version })} ·
-            {$t('control.chat.from_chat')}
-          </p>
-        {/if}
-
-        {#if ended}
-          <div class="ended-banner" data-testid="plan-ended">
-            <div class="ended-banner__text">
-              <span class="ended-outcome">
-                {#if ended.outcome}
-                  {$t('plan.view.ended', {
-                    outcome: $t('overview.ended.outcome', { outcome: ended.outcome }),
-                  })}
-                {:else}
-                  {$t('plan.view.ended_none')}
-                {/if}
-              </span>
-              {#if ended.ended_at}
-                <span class="ended-time text-muted">
-                  {$t('overview.ended.time', { time: formatEndedAt(ended.ended_at) })}
-                </span>
-              {/if}
-              {#if ended.reason}
-                <span class="ended-reason text-muted">
-                  {$t('overview.ended.reason', { reason: ended.reason })}
-                </span>
-              {/if}
-            </div>
-          </div>
-        {/if}
-      </div>
-
-      <div slot="tabs" class="plan-tabstrip">
-        <!-- Tokens So Far -->
-        <div class="plan-tokens mono" data-testid="plan-tokens">
-          <span class="tokens-label">{$t('plan.view.tokens')}</span>
-          <span class="tokens-value">{formatTokensLine(plan.tokens_so_far, $currentLocale)}</span>
-          {#if !plan.tokens_so_far.none_yet}
-            <button
-              class="tokens-toggle"
-              aria-expanded={showTokenBreakdown}
-              aria-controls="plan-token-breakdown"
-              onclick={toggleTokenBreakdown}
-              data-testid="tokens-toggle"
-            >
-              {showTokenBreakdown
-                ? $t('plan.view.tokens_detail_hide')
-                : $t('plan.view.tokens_detail')}
-            </button>
-          {/if}
-        </div>
-
-        {#if showTokenBreakdown}
-          <div class="token-breakdown" id="plan-token-breakdown" data-testid="token-breakdown">
-            {#if isLoadingBreakdown}
-              <div class="token-breakdown__empty">
-                <Spinner size="1rem" label={$t('plan.view.tokens_detail')} />
-              </div>
-            {:else if tokenBreakdown.byPhase.length === 0 && tokenBreakdown.byRole.length === 0}
-              <p class="token-breakdown__empty text-muted">
-                {$t('plan.view.tokens_detail_waiting')}
-              </p>
-            {:else}
-              {#if tokenBreakdown.byPhase.length > 0}
-                <section class="token-breakdown__group" data-testid="token-breakdown-phase">
-                  <h3 class="token-breakdown__title">{$t('report.completion.by_phase')}</h3>
-                  <table class="token-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">{$t('report.completion.by_phase')}</th>
-                        <th scope="col">{$t('plan.tokens.col.input')}</th>
-                        <th scope="col">{$t('plan.tokens.col.cached')}</th>
-                        <th scope="col">{$t('plan.tokens.col.output')}</th>
-                        <th scope="col">{$t('plan.tokens.col.total')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {#each tokenBreakdown.byPhase as item (item.name)}
-                        <tr data-testid="token-phase-{item.name}">
-                          <th scope="row" class="mono">{item.name}</th>
-                          <td class="mono">{formatBreakdownValue(item.input)}</td>
-                          <td class="mono">{formatComponent(cachedOf(item))}</td>
-                          <td class="mono">{formatBreakdownValue(item.output)}</td>
-                          <td class="mono">{formatBreakdownValue(item.total)}</td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
-                </section>
-              {/if}
-
-              {#if tokenBreakdown.byRole.length > 0}
-                <section class="token-breakdown__group" data-testid="token-breakdown-role">
-                  <h3 class="token-breakdown__title">{$t('report.completion.by_role')}</h3>
-                  <table class="token-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">{$t('report.completion.by_role')}</th>
-                        <th scope="col">{$t('plan.tokens.col.input')}</th>
-                        <th scope="col">{$t('plan.tokens.col.cached')}</th>
-                        <th scope="col">{$t('plan.tokens.col.output')}</th>
-                        <th scope="col">{$t('plan.tokens.col.total')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {#each tokenBreakdown.byRole as item (item.name)}
-                        <tr data-testid="token-role-{item.name}">
-                          <th scope="row" class="mono">{item.name}</th>
-                          <td class="mono">{formatBreakdownValue(item.input)}</td>
-                          <td class="mono">{formatComponent(cachedOf(item))}</td>
-                          <td class="mono">{formatBreakdownValue(item.output)}</td>
-                          <td class="mono">{formatBreakdownValue(item.total)}</td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
-                </section>
-              {/if}
-            {/if}
-          </div>
-        {/if}
-        <!-- The size line of the change: it opens the Changes tab, and is absent before the first capture -->
-        {#if changeSize}
-          <div class="plan-change-size" data-testid="plan-change-size-row">
-            <span class="tokens-label">{$t('plan.change.so_far')}</span>
-            <button
-              type="button"
-              class="change-size-link mono"
-              data-testid="plan-change-size"
-              onclick={() => {
-                if (activeTab !== 'changes') {
-                  selectObjectTab('changes');
-                }
-              }}
-            >
-              {changeText(changeSize)}
-            </button>
-          </div>
-        {/if}
-
-        <Tabs tabs={tabItems} active={activeTab} label={$t('plan.tabs')} onSelect={selectTab} />
-      </div>
-
-    <div
-      class="plan-panel-host"
-      data-testid="plan-panel-host"
-      data-layout={wideColumn ? 'side' : 'stacked'}
-    >
-
-    {#if activeTab === 'changes' && changeSize}
-      <div
-        class="plan-changes-panel"
-        id="plan-panel-changes"
-        role="tabpanel"
-        aria-label={$t('plan.tab.changes')}
-        data-testid="plan-changes-panel"
-      >
-        <PlanChanges
-          planId={plan.plan_id}
-          change={changeSize}
-          selectedFile={$runtimeStore.changeFile ?? null}
-          onSelectFile={selectPlanChangeFile}
-          reloadToken={changesReloadToken}
-          wide={wideColumn}
-        />
-      </div>
-    {:else if activeTab === 'intent'}
-      <div
-        class="plan-intent-panel"
-        id="plan-panel-intent"
-        role="tabpanel"
-        aria-label={$t('intent.tab.title')}
-        data-testid="plan-intent-panel-tab"
-      >
-        {#if intentError !== null && !intentHasRecord}
+    {:else if plan}
+      {#if errorCode !== null}
+        <div class="plan-view__error" data-testid="plan-error">
           <ErrorState
-            code={intentError}
+            code={errorCode}
             actionLabel={$t('common.action.retry')}
-            onAct={() => void loadIntent()}
+            onAct={() => loadPlanProcess(false)}
             titleLevel={2}
           />
-        {:else if !intentSettled || (intentLoading && !intentHasRecord)}
-          <div class="plan-intent-panel__loading" data-testid="plan-intent-loading">
-            <Spinner size="1.5rem" label={$t('intent.tab.title')} />
-          </div>
-        {:else if !intentHasRecord}
-          <p class="text-muted" data-testid="plan-intent-none">{$t('intent.plan.none')}</p>
+        </div>
+      {/if}
+      {#if taskLevelTaskId}
+        <!-- The task level: the plan is the list column, the task the object column beside it, and
+           the level before the plan is one Up away where the columns are one
+           (`plan-view-interaction.adoc#layout`). -->
+        {#if $narrowLayout}
+          {@render taskColumn(taskLevelTaskId)}
         {:else}
-          {#if intentError !== null}
-            <p class="text-muted" data-testid="plan-intent-refresh-failed" role="status">
-              <span>
-                {$t('intent.record.read_failed', {
-                  reason: displayError(intentError, $t).title,
-                })}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                loading={intentLoading}
-                data-testid="plan-intent-refresh-retry"
-                onclick={() => void loadIntent()}
-              >
-                {$t('common.action.retry')}
-              </Button>
-            </p>
-          {/if}
-          <PlanIntentPanel
-            planId={plan.plan_id}
-            deliverables={intentDeliverables}
-            deliverableHref={(number) => `#deliverable-${number}`}
-          />
-          <BuilderCheckList check={intentCheck} />
-          <OutlinePanel planId={plan.plan_id} />
+          <div class="plan-view__levels" data-testid="plan-view-levels">
+            {@render planListColumn(plan)}
+            {@render taskColumn(taskLevelTaskId)}
+          </div>
         {/if}
-      </div>
-    {:else if activeTab === 'process'}
-      <!-- Two-Panel Main Layout -->
-      <div
-        class="plan-content"
-        id="plan-panel-process"
-        role="tabpanel"
-        aria-label={$t('plan.tab.process')}
-      >
-      <!-- Left: Process Tree -->
-      {@render planTree(plan)}
+      {:else}
+        <ObjectPage side={planChatSide} sideOpen={chatOpen} onHideSide={hidePlanChat}>
+          <span slot="kind" data-testid="plan-kind"><KindMark kind="plan" /></span>
+          <span slot="title" data-testid="plan-title">{stripControlSequences(plan.title)}</span>
+          <span slot="id" data-testid="plan-id-chip"><Chip value={plan.plan_id} /></span>
 
-      <!-- Right: the narrative of the part the tree points at. A task is a level of its own, so
-           its activity stands in the task's column, never here (`plan-view-interaction.adoc#layout`). -->
-      <section
-        class="plan-detail-panel"
-        aria-label={$t('plan.node.narrative')}
-        data-testid="node-panel"
-      >
-        {#if selectedNode}
-          <NodeNarrative
-            node={selectedNode}
-            {plan}
-            onSelectTask={selectTask}
-            onSelectNode={selectNode}
-          />
-        {:else}
-          <div class="no-task-selected text-muted" data-testid="nothing-selected">
-            <p>{$t('plan.activity.select_item')}</p>
+          <span slot="state" class="plan-state-line" data-testid="plan-state-line">
+            {#if plan.pull_request_number}
+              <span data-testid="plan-pr-chip">
+                <PrChip
+                  number={plan.pull_request_number}
+                  href={plan.pull_request_url ?? undefined}
+                />
+              </span>
+            {/if}
+            <span data-testid="plan-phase"><PhaseLabel phase={plan.current_phase} /></span>
+            <span data-testid="plan-state">
+              <StatusLabel
+                tone={stateTone(plan.phase_state)}
+                label={displayState('plan', plan.phase_state, $t)}
+              />
+            </span>
+            {#if stateSentence !== ''}
+              <span class="plan-state__sep" aria-hidden="true">·</span>
+              <span class="plan-state__sentence" data-testid="plan-state-sentence"
+                >{stateSentence}</span
+              >
+            {/if}
+          </span>
+
+          <div slot="primary" class="plan-acts">
+            <!-- The plan's own actions, settings, holds, and chats -->
+            <WorkControlPanel
+              subjectId={plan.plan_id}
+              subjectKind="plan"
+              projectId={plan.project.project_id}
+              ended={Boolean(ended)}
+              pullRequestNumber={plan.pull_request_number ?? null}
+              onChat={openPlanChat}
+              chatCount={chatHiddenReplies}
+              onChanged={() => void loadPlanProcess(false)}
+            />
           </div>
-        {/if}
-      </section>
-      </div>
+
+          <div slot="secondary" class="plan-head-links">
+            <Link
+              href={designerHref}
+              label={$t('designer.plan.open')}
+              advisory={$t('designer.plan.open.title')}
+              testid="design-process-link"
+            />
+            {#if ended}
+              <Link
+                href={completionHref}
+                label={$t('report.action.details')}
+                advisory={$t('report.action.details.title')}
+                testid="completion-report-link"
+                onactivate={() => openInPlace('completion-report', planId)}
+              />
+            {/if}
+            {#if waiting && openDecisionId}
+              <Link
+                href={decisionHref}
+                label={$t('control.plan.decision')}
+                advisory={$t('control.plan.decision.title')}
+                testid="plan-decision-link"
+                onactivate={() => openInPlace('decision', openDecisionId)}
+              />
+            {/if}
+          </div>
+
+          <div slot="attention" class="plan-attention">
+            {#if waiting && openDecisionId}
+              <div data-testid="plan-attention-strip">
+                <AttentionStrip message={$t('plan.view.waits_for_decision')} />
+              </div>
+            {/if}
+
+            {#if planOffTrack}
+              <div class="off-track-banner" data-testid="plan-off-track" role="alert">
+                <span class="warning-icon"><Icon name="state.alert" size={16} /></span>
+                <span class="off-track-msg">
+                  {$t('plan.view.off_track', {
+                    signal: displayState('signal', planOffTrack.signal, $t),
+                  })}
+                </span>
+              </div>
+            {/if}
+
+            {#if queuedRevision}
+              {@const revisionChat = revisionChatHref(queuedRevision)}
+              <div class="plan-revision" data-testid="plan-revision-queued">
+                {#if queuedRevision.applies === 'unknown'}
+                  <span>{$t('control.chat.revision_queued_unscheduled')}</span>
+                {:else}
+                  <span>
+                    {$t('control.chat.revision_queued', {
+                      applies: queuedRevision.applies,
+                      plan: plan.plan_id,
+                      task_id: queuedRevision.taskId ?? '',
+                    })}
+                  </span>
+                {/if}
+                {#if revisionChat}
+                  <Link look="text" href={revisionChat} label={$t('control.chat.card.open')} />
+                {:else}
+                  <span class="plan-revision__origin">{revisionOriginOf(queuedRevision)}</span>
+                {/if}
+              </div>
+            {/if}
+
+            {#if plan.origin}
+              <p class="plan-version" data-testid="plan-version-from-chat">
+                {$t('plan.view.version', { version: plan.instance_version })} ·
+                {$t('control.chat.from_chat')}
+              </p>
+            {/if}
+
+            {#if ended}
+              <div class="ended-banner" data-testid="plan-ended">
+                <div class="ended-banner__text">
+                  <span class="ended-outcome">
+                    {#if ended.outcome}
+                      {$t('plan.view.ended', {
+                        outcome: $t('overview.ended.outcome', { outcome: ended.outcome }),
+                      })}
+                    {:else}
+                      {$t('plan.view.ended_none')}
+                    {/if}
+                  </span>
+                  {#if ended.ended_at}
+                    <span class="ended-time text-muted">
+                      {$t('overview.ended.time', { time: formatEndedAt(ended.ended_at) })}
+                    </span>
+                  {/if}
+                  {#if ended.reason}
+                    <span class="ended-reason text-muted">
+                      {$t('overview.ended.reason', { reason: ended.reason })}
+                    </span>
+                  {/if}
+                </div>
+              </div>
+            {/if}
+          </div>
+
+          <div slot="tabs" class="plan-tabstrip">
+            <!-- Tokens So Far -->
+            <div class="plan-tokens mono" data-testid="plan-tokens">
+              <span class="tokens-label">{$t('plan.view.tokens')}</span>
+              <span class="tokens-value"
+                >{formatTokensLine(plan.tokens_so_far, $currentLocale)}</span
+              >
+              {#if !plan.tokens_so_far.none_yet}
+                <button
+                  class="tokens-toggle"
+                  aria-expanded={showTokenBreakdown}
+                  aria-controls="plan-token-breakdown"
+                  onclick={toggleTokenBreakdown}
+                  data-testid="tokens-toggle"
+                >
+                  {showTokenBreakdown
+                    ? $t('plan.view.tokens_detail_hide')
+                    : $t('plan.view.tokens_detail')}
+                </button>
+              {/if}
+            </div>
+
+            {#if showTokenBreakdown}
+              <div class="token-breakdown" id="plan-token-breakdown" data-testid="token-breakdown">
+                {#if isLoadingBreakdown}
+                  <div class="token-breakdown__empty">
+                    <Spinner size="1rem" label={$t('plan.view.tokens_detail')} />
+                  </div>
+                {:else if tokenBreakdown.byPhase.length === 0 && tokenBreakdown.byRole.length === 0}
+                  <p class="token-breakdown__empty text-muted">
+                    {$t('plan.view.tokens_detail_waiting')}
+                  </p>
+                {:else}
+                  {#if tokenBreakdown.byPhase.length > 0}
+                    <section class="token-breakdown__group" data-testid="token-breakdown-phase">
+                      <h3 class="token-breakdown__title">{$t('report.completion.by_phase')}</h3>
+                      <table class="token-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">{$t('report.completion.by_phase')}</th>
+                            <th scope="col">{$t('plan.tokens.col.input')}</th>
+                            <th scope="col">{$t('plan.tokens.col.cached')}</th>
+                            <th scope="col">{$t('plan.tokens.col.output')}</th>
+                            <th scope="col">{$t('plan.tokens.col.total')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {#each tokenBreakdown.byPhase as item (item.name)}
+                            <tr data-testid="token-phase-{item.name}">
+                              <th scope="row" class="mono">{item.name}</th>
+                              <td class="mono">{formatBreakdownValue(item.input)}</td>
+                              <td class="mono">{formatComponent(cachedOf(item))}</td>
+                              <td class="mono">{formatBreakdownValue(item.output)}</td>
+                              <td class="mono">{formatBreakdownValue(item.total)}</td>
+                            </tr>
+                          {/each}
+                        </tbody>
+                      </table>
+                    </section>
+                  {/if}
+
+                  {#if tokenBreakdown.byRole.length > 0}
+                    <section class="token-breakdown__group" data-testid="token-breakdown-role">
+                      <h3 class="token-breakdown__title">{$t('report.completion.by_role')}</h3>
+                      <table class="token-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">{$t('report.completion.by_role')}</th>
+                            <th scope="col">{$t('plan.tokens.col.input')}</th>
+                            <th scope="col">{$t('plan.tokens.col.cached')}</th>
+                            <th scope="col">{$t('plan.tokens.col.output')}</th>
+                            <th scope="col">{$t('plan.tokens.col.total')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {#each tokenBreakdown.byRole as item (item.name)}
+                            <tr data-testid="token-role-{item.name}">
+                              <th scope="row" class="mono">{item.name}</th>
+                              <td class="mono">{formatBreakdownValue(item.input)}</td>
+                              <td class="mono">{formatComponent(cachedOf(item))}</td>
+                              <td class="mono">{formatBreakdownValue(item.output)}</td>
+                              <td class="mono">{formatBreakdownValue(item.total)}</td>
+                            </tr>
+                          {/each}
+                        </tbody>
+                      </table>
+                    </section>
+                  {/if}
+                {/if}
+              </div>
+            {/if}
+            <!-- The size line of the change: it opens the Changes tab, and is absent before the first capture -->
+            {#if changeSize}
+              <div class="plan-change-size" data-testid="plan-change-size-row">
+                <span class="tokens-label">{$t('plan.change.so_far')}</span>
+                <button
+                  type="button"
+                  class="change-size-link mono"
+                  data-testid="plan-change-size"
+                  onclick={() => {
+                    if (activeTab !== 'changes') {
+                      selectObjectTab('changes');
+                    }
+                  }}
+                >
+                  {changeText(changeSize)}
+                </button>
+              </div>
+            {/if}
+
+            <Tabs tabs={tabItems} active={activeTab} label={$t('plan.tabs')} onSelect={selectTab} />
+          </div>
+
+          <div
+            class="plan-panel-host"
+            data-testid="plan-panel-host"
+            data-layout={wideColumn ? 'side' : 'stacked'}
+          >
+            {#if activeTab === 'changes' && changeSize}
+              <div
+                class="plan-changes-panel"
+                id="plan-panel-changes"
+                role="tabpanel"
+                aria-label={$t('plan.tab.changes')}
+                data-testid="plan-changes-panel"
+              >
+                <PlanChanges
+                  planId={plan.plan_id}
+                  change={changeSize}
+                  selectedFile={$runtimeStore.changeFile ?? null}
+                  onSelectFile={selectPlanChangeFile}
+                  reloadToken={changesReloadToken}
+                  wide={wideColumn}
+                />
+              </div>
+            {:else if activeTab === 'intent'}
+              <div
+                class="plan-intent-panel"
+                id="plan-panel-intent"
+                role="tabpanel"
+                aria-label={$t('intent.tab.title')}
+                data-testid="plan-intent-panel-tab"
+              >
+                {#if intentError !== null && intentRecord === null}
+                  <ErrorState
+                    code={intentError}
+                    actionLabel={$t('common.action.retry')}
+                    onAct={() => void loadIntent()}
+                    titleLevel={2}
+                  />
+                {:else if !intentSettled || (intentLoading && intentRecord === null)}
+                  <div class="plan-intent-panel__loading" data-testid="plan-intent-loading">
+                    <Spinner size="1.5rem" label={$t('intent.tab.title')} />
+                  </div>
+                {:else if intentRecord === null}
+                  <p class="text-muted" data-testid="plan-intent-none">{$t('intent.plan.none')}</p>
+                {:else}
+                  {#if refreshError !== null}
+                    <p class="text-muted" data-testid="plan-intent-refresh-failed" role="status">
+                      <span>
+                        {$t('intent.record.read_failed', {
+                          reason: displayError(refreshError, $t).title,
+                        })}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        loading={intentLoading}
+                        data-testid="plan-intent-refresh-retry"
+                        onclick={() => void loadIntent()}
+                      >
+                        {$t('common.action.retry')}
+                      </Button>
+                    </p>
+                  {/if}
+                  {#if intentChanged}
+                    <p class="text-muted" data-testid="plan-intent-changed" role="status">
+                      {$t('intent.record.changed')}
+                    </p>
+                  {/if}
+                  <PlanIntentPanel
+                    planId={plan.plan_id}
+                    record={intentRecord}
+                    deliverables={outlineRecord?.deliverables ?? []}
+                    deliverableHref={(number) => `#deliverable-${number}`}
+                  />
+                  {#if intentCheck !== null}
+                    <BuilderCheckList check={intentCheck} />
+                  {/if}
+                  {#if outlineError !== null && outlineRecord === null}
+                    <ErrorState code={outlineError} announce={false} titleLevel={2} />
+                  {:else}
+                    <OutlinePanel planId={plan.plan_id} record={outlineRecord} />
+                  {/if}
+                {/if}
+              </div>
+            {:else if activeTab === 'process'}
+              <!-- Two-Panel Main Layout -->
+              <div
+                class="plan-content"
+                id="plan-panel-process"
+                role="tabpanel"
+                aria-label={$t('plan.tab.process')}
+              >
+                <!-- Left: Process Tree -->
+                {@render planTree(plan)}
+
+                <!-- Right: the narrative of the part the tree points at. A task is a level of its own, so
+           its activity stands in the task's column, never here (`plan-view-interaction.adoc#layout`). -->
+                <section
+                  class="plan-detail-panel"
+                  aria-label={$t('plan.node.narrative')}
+                  data-testid="node-panel"
+                >
+                  {#if selectedNode}
+                    <NodeNarrative
+                      node={selectedNode}
+                      {plan}
+                      onSelectTask={selectTask}
+                      onSelectNode={selectNode}
+                    />
+                  {:else}
+                    <div class="no-task-selected text-muted" data-testid="nothing-selected">
+                      <p>{$t('plan.activity.select_item')}</p>
+                    </div>
+                  {/if}
+                </section>
+              </div>
+            {/if}
+          </div>
+        </ObjectPage>
+      {/if}
     {/if}
-    </div>
-    </ObjectPage>
-    {/if}
-  {/if}
-</div>
+  </div>
   {#if inPlaceDecisionId !== null || inPlaceReportId !== null}
     <aside class="plan-view-object" data-testid="plan-in-place">
       <header class="plan-view-object__head">
@@ -2531,9 +2573,7 @@
       <div class="plan-view-object__body">
         {#if inPlaceDecisionId !== null}
           {#key inPlaceDecisionId}
-            <DecisionView
-              inPlace={{ id: inPlaceDecisionId, planId, onClose: closeInPlace }}
-            />
+            <DecisionView inPlace={{ id: inPlaceDecisionId, planId, onClose: closeInPlace }} />
           {/key}
         {:else if inPlaceReportId !== null}
           {#key inPlaceReportId}

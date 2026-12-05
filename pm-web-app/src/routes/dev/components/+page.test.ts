@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/svelte';
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/svelte';
 import DevComponentsPage from './+page.svelte';
 import { KIND_ICONS, type Kind } from '../../../lib/components/KindMark.svelte';
 import { REASONS } from '../../../lib/components/ReasonBadge.svelte';
@@ -313,6 +313,7 @@ describe('/dev/components page fixture', () => {
           text: 'When a relay connection drops, the relay shall reconnect within five seconds.',
           satisfies: [1],
           status: 'met',
+          status_reason: 'The reconnect test covers the drop.',
         },
       ],
       non_goals: [{ id: 'NG-1', text: 'Change the on-disk queue format.' }],
@@ -386,22 +387,62 @@ describe('/dev/components page fixture', () => {
         const block = document.querySelector(`[data-theme="${theme}"]`) as HTMLElement;
         const fixture = within(block).getByTestId(`intent-fixture-${theme}`);
 
+        // The fixture reads both records once for its panels: wait for the outline's rows, then
+        // assert the intent beside them.
         await waitFor(() =>
-          expect(within(fixture).getByTestId('plan-intent-panel')).toBeInTheDocument(),
+          expect(within(fixture).getByTestId('outline-deliverable-1')).toBeInTheDocument(),
         );
+        expect(within(fixture).getByTestId('plan-intent-panel')).toBeInTheDocument();
         expect(within(fixture).getByTestId('outline-panel')).toBeInTheDocument();
         expect(within(fixture).getByTestId('intent-head')).toHaveTextContent('fix-relay');
-        expect(within(fixture).getByTestId('outline-deliverable-1')).toBeInTheDocument();
         // A criterion names the deliverable that satisfies it by number and title, one step away.
         await waitFor(() =>
           expect(within(fixture).getByTestId('criterion-deliverables-AC-001')).toHaveTextContent(
             '1 · Reconnect the relay',
           ),
         );
-        // The criterion and the deliverable point at each other, one step away.
+        // The criterion and the deliverable point at each other, one step away: at this theme's ids.
         expect(
           within(fixture).getByTestId('outline-satisfies-1').querySelector('a'),
-        ).toHaveAttribute('href', '/dev/components#criterion-AC-001');
+        ).toHaveAttribute('href', `/dev/components#${theme}-criterion-AC-001`);
+      }
+    });
+
+    it('keeps every panel id unique across the themes, and each link inside its own theme', async () => {
+      vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(PLAN_INTENT);
+      vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(PLAN_OUTLINE);
+      render(DevComponentsPage);
+
+      for (const theme of ['light', 'dark']) {
+        const block = document.querySelector(`[data-theme="${theme}"]`) as HTMLElement;
+        const fixture = within(block).getByTestId(`intent-fixture-${theme}`);
+        await waitFor(() =>
+          expect(within(fixture).getByTestId('outline-deliverable-1')).toBeInTheDocument(),
+        );
+        await fireEvent.click(within(fixture).getByTestId('criterion-reason-AC-001'));
+        expect(within(fixture).getByTestId('criterion-reason-text-AC-001')).toBeInTheDocument();
+      }
+
+      // One id per element the panel draws: the second theme never reuses the first theme's ids.
+      const panelIds = Array.from(document.querySelectorAll('[id]'))
+        .map((element) => element.getAttribute('id') ?? '')
+        .filter((id) => id.includes('criterion-') || id.includes('deliverable-'));
+      expect(panelIds.length).toBeGreaterThan(0);
+      expect(new Set(panelIds).size).toBe(panelIds.length);
+
+      // Each link lands inside its own theme's fixture, never on the other theme's copy.
+      for (const theme of ['light', 'dark']) {
+        const block = document.querySelector(`[data-theme="${theme}"]`) as HTMLElement;
+        const fixture = within(block).getByTestId(`intent-fixture-${theme}`);
+        const anchors = Array.from(fixture.querySelectorAll('a[href*="#"]'));
+        expect(anchors.length).toBeGreaterThan(0);
+        for (const anchor of anchors) {
+          const href = anchor.getAttribute('href') ?? '';
+          const fragment = decodeURIComponent(new URL(href, 'http://fixture').hash.slice(1));
+          const target = document.getElementById(fragment);
+          expect(target, `${theme}: ${href}`).not.toBeNull();
+          expect(fixture.contains(target), `${theme}: ${href}`).toBe(true);
+        }
       }
     });
   });

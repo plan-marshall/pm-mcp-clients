@@ -905,7 +905,9 @@ describe('PlanView component', () => {
       ),
     );
     expect(screen.getByTestId('task-title')).toHaveTextContent('TASK-001');
-    expect(screen.getByTestId('activity-feed')).not.toHaveTextContent('Reading the relay transport');
+    expect(screen.getByTestId('activity-feed')).not.toHaveTextContent(
+      'Reading the relay transport',
+    );
   });
 
   it('shows the empty feed for a done task whose explicit activity route is empty', async () => {
@@ -2228,7 +2230,11 @@ describe('PlanView’s Changes tab', () => {
   it('shows both models of a model_differs entry and keeps the launch model in the head', async () => {
     // Arrange: the PLAN-162 fixture's entry, pinned to the two models it names.
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
     vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
       task_id: 'TASK-003',
       role: 'implement',
@@ -2261,7 +2267,11 @@ describe('PlanView’s Changes tab', () => {
   it('shows both models of a model_differs entry the live stream reports', async () => {
     // Arrange: the activity's live stream carries the entry's own fields, not the fetched list's.
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
     let emit: ((event: string, data: unknown) => void) | null = null;
     vi.spyOn(apiClient, 'subscribeTaskActivity').mockImplementation((_planId, _taskId, handler) => {
       emit = handler;
@@ -3316,6 +3326,22 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     deliverables: [],
   };
 
+  /**
+   * @param overrides the members this case changes
+   * @returns the plan intent record the runtime serves, with those members
+   */
+  function intent(overrides: Partial<PlanIntentRecord> = {}): PlanIntentRecord {
+    return { ...intentRecord, ...overrides };
+  }
+
+  /**
+   * @param overrides the members this case changes
+   * @returns the outline record the runtime serves, with those members
+   */
+  function outline(overrides: Partial<OutlineRecord> = {}): OutlineRecord {
+    return { ...outlineRecord, ...overrides };
+  }
+
   beforeEach(() => {
     vi.restoreAllMocks();
     runtimeStore.set(makeRuntimeState({ currentRoute: 'plan', selectedPlanId: 'fix-relay' }));
@@ -3450,6 +3476,278 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(before));
   });
 
+  it('draws one failed-read notice and one retry when both reads fail on a live event', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    const intentRead = vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(intentRecord);
+    const outlineRead = vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(outlineRecord);
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+
+    intentRead.mockReset();
+    outlineRead.mockReset();
+    intentRead.mockRejectedValue(new ClientError('network_offline'));
+    outlineRead.mockRejectedValue(new ClientError('network_offline'));
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    await Promise.resolve();
+    await Promise.resolve();
+    await tick();
+
+    // One outage, one notice: the tab says it once, whichever record failed.
+    const notices = screen.getAllByTestId(/refresh-failed/);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toHaveTextContent('The record could not be read');
+    expect(screen.getAllByTestId(/refresh-retry/)).toHaveLength(1);
+    // Both records stay on screen: a failed refresh is said beside them, never as a blank tab.
+    expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('outline-panel')).toBeInTheDocument();
+
+    intentRead.mockClear();
+    outlineRead.mockClear();
+    intentRead.mockResolvedValue(intentRecord);
+    outlineRead.mockResolvedValue(outlineRecord);
+    await fireEvent.click(screen.getByTestId('plan-intent-refresh-retry'));
+    await waitFor(() => expect(screen.queryByTestId('plan-intent-refresh-failed')).toBeNull());
+    expect(intentRead).toHaveBeenCalledTimes(1);
+    expect(outlineRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads each record once for one phase change of the plan', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    const intentRead = vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(intentRecord);
+    const outlineRead = vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(outlineRecord);
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+    intentRead.mockClear();
+    outlineRead.mockClear();
+
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+
+    await waitFor(() => expect(intentRead).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(outlineRead).toHaveBeenCalledTimes(1));
+    await tick();
+    expect(intentRead).toHaveBeenCalledTimes(1);
+    expect(outlineRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws no builder-check section for a record that carries none', async () => {
+    vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue({
+      ...intentRecord,
+      builder_check: undefined,
+    });
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('builder-check')).toBeNull();
+  });
+
+  it('draws the one notice when only the outline fails on a refresh', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    const intentRead = vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(intentRecord);
+    const outlineRead = vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(outlineRecord);
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+    intentRead.mockClear();
+    outlineRead.mockClear();
+
+    outlineRead.mockRejectedValue(new ClientError('network_offline'));
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    await waitFor(() => expect(outlineRead).toHaveBeenCalledTimes(1));
+
+    // The intent refresh succeeded, so the notice is the outline's; the outline's read ran.
+    const notices = await screen.findAllByTestId(/refresh-failed/);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toHaveTextContent('The machine is not reachable');
+    expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('outline-panel')).toBeInTheDocument();
+
+    outlineRead.mockResolvedValue(outlineRecord);
+    intentRead.mockClear();
+    outlineRead.mockClear();
+    await fireEvent.click(screen.getByTestId('plan-intent-refresh-retry'));
+    await waitFor(() => expect(screen.queryByTestId('plan-intent-refresh-failed')).toBeNull());
+    expect(intentRead).toHaveBeenCalledTimes(1);
+    expect(outlineRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the outline’s error state when its first read fails and the intent answered', async () => {
+    vi.spyOn(apiClient, 'getPlanOutline')
+      .mockRejectedValueOnce(new ClientError('network_offline'))
+      .mockResolvedValue(outlineRecord);
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    // The error stands in the outline's place, inside the Intent tab and not in the intent panel.
+    const tab = screen.getByTestId('plan-intent-panel-tab');
+    const error = await within(tab).findByTestId('error-state');
+    expect(screen.getByTestId('plan-intent-panel').contains(error)).toBe(false);
+    expect(screen.queryByText('The outline has not been written yet.')).toBeNull();
+    expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
+  });
+
+  it('says the record changed once at the tab when a refresh answers new revisions', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    vi.spyOn(apiClient, 'getPlanIntent')
+      .mockResolvedValueOnce(intentRecord)
+      .mockResolvedValue({ ...intentRecord, revision: 4 });
+    vi.spyOn(apiClient, 'getPlanOutline')
+      .mockResolvedValueOnce(outlineRecord)
+      .mockResolvedValue({ ...outlineRecord, revision: 3 });
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+
+    const changed = await screen.findByTestId('plan-intent-changed');
+    expect(changed).toHaveTextContent('the record changed');
+    expect(screen.getAllByText('the record changed')).toHaveLength(1);
+  });
+
+  it('keeps the newer records when the older read answers after a newer one', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    let intentFirst: ((value: PlanIntentRecord | null) => void) | undefined;
+    let intentSecond: ((value: PlanIntentRecord | null) => void) | undefined;
+    let intentThird: ((value: PlanIntentRecord | null) => void) | undefined;
+    let outlineSecond: ((value: OutlineRecord | null) => void) | undefined;
+    let outlineThird: ((value: OutlineRecord | null) => void) | undefined;
+    const intentRead = vi
+      .spyOn(apiClient, 'getPlanIntent')
+      .mockResolvedValueOnce(intentRecord)
+      .mockReturnValueOnce(new Promise((resolve) => (intentFirst = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (intentSecond = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (intentThird = resolve)))
+      .mockResolvedValue(intentRecord);
+    const outlineRead = vi
+      .spyOn(apiClient, 'getPlanOutline')
+      .mockResolvedValueOnce(outlineRecord)
+      .mockReturnValueOnce(new Promise((resolve) => (outlineSecond = resolve)))
+      .mockReturnValueOnce(new Promise((resolve) => (outlineThird = resolve)))
+      .mockResolvedValue(outlineRecord);
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+
+    // Two refreshes start before either intent read answers.
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    await waitFor(() => expect(intentRead).toHaveBeenCalledTimes(3));
+
+    // The newer read answers first: the accepted record, then its outline read.
+    intentSecond?.(intent({ revision: 5 }));
+    await waitFor(() => expect(outlineRead).toHaveBeenCalledTimes(2));
+    // The older intent read answers last; its continuation must not overwrite the newer record.
+    intentFirst?.(intent({ revision: 4 }));
+    await Promise.resolve();
+    await Promise.resolve();
+    await tick();
+    expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 5');
+
+    // A third refresh supersedes the second one's outline read.
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    await waitFor(() => expect(intentRead).toHaveBeenCalledTimes(4));
+    intentThird?.(intent({ revision: 6 }));
+    await waitFor(() => expect(outlineRead).toHaveBeenCalledTimes(3));
+    outlineThird?.(
+      outline({
+        revision: 6,
+        deliverables: [
+          {
+            number: 1,
+            title: 'The newest outline.',
+            intent_gloss: 'newest',
+            affected_files: [],
+            depends_on: [],
+            satisfies: [],
+          },
+        ],
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('outline-deliverable-1')).toHaveTextContent('The newest outline.'),
+    );
+
+    // The second refresh's older outline answers last: its continuation is dropped.
+    outlineSecond?.(
+      outline({
+        revision: 5,
+        deliverables: [
+          {
+            number: 1,
+            title: 'The older outline.',
+            intent_gloss: 'older',
+            affected_files: [],
+            depends_on: [],
+            satisfies: [],
+          },
+        ],
+      }),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    await tick();
+    expect(screen.getByTestId('intent-head')).toHaveTextContent('revision 6');
+    expect(screen.getByTestId('outline-deliverable-1')).toHaveTextContent('The newest outline.');
+    expect(screen.queryByText('The older outline.')).toBeNull();
+  });
+
   it('lays the process side by side at a 720 px column and stacked at 719 px', async () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
@@ -3575,7 +3873,11 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     const unsubscribe = vi.fn();
     const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
@@ -3797,7 +4099,11 @@ describe('PlanView on a task’s level', () => {
 
   it('returns to the plan’s tabs when the plan’s head is selected', async () => {
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
 
@@ -3832,7 +4138,11 @@ describe('PlanView on a task’s level', () => {
 
   it('closes the task and keeps the part’s node when a part of the list is selected', async () => {
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
 
@@ -3846,7 +4156,11 @@ describe('PlanView on a task’s level', () => {
 
   it('stands the activity rows and the off-track banner in the task’s column, not in the plan’s', async () => {
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
 
@@ -3874,7 +4188,11 @@ describe('PlanView on a task’s level', () => {
   it('opens no activity stream while the task’s column cannot render', async () => {
     vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(new Error('scope_not_found'));
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
 
@@ -3896,7 +4214,11 @@ describe('PlanView on a task’s level', () => {
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValue(mockTaskActivityForLevel);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('task-column');
@@ -3911,7 +4233,8 @@ describe('PlanView on a task’s level', () => {
     expect(await screen.findByTestId('activity-feed')).toHaveTextContent('Reading the relay');
   });
 
-  it('keeps the task’s feed across a refresh of any plan', async () => {    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
+  it('keeps the task’s feed across a refresh of any plan', async () => {
+    let onRuntimeEvent: ((event: string, data: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
       onRuntimeEvent = handler;
       return () => {};
@@ -3920,7 +4243,11 @@ describe('PlanView on a task’s level', () => {
     const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
     const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
@@ -3941,7 +4268,11 @@ describe('PlanView on a task’s level', () => {
     const subscribe = vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(unsubscribe);
     const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('activity-feed');
@@ -3986,7 +4317,11 @@ describe('PlanView on a task’s level', () => {
     };
     const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(mockPlanForTask);
     window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
-    runtimeStore.update((state) => ({ ...state, currentRoute: 'task', selectedTaskId: 'TASK-003' }));
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'task',
+      selectedTaskId: 'TASK-003',
+    }));
 
     render(PlanView);
     await screen.findByTestId('task-column');

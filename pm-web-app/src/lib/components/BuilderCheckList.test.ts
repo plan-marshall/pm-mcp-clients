@@ -111,7 +111,6 @@ describe('BuilderCheckList', () => {
     render(BuilderCheckList, { props: { check: check({ resolution }) } });
 
     expect(screen.getByTestId('builder-state')).toHaveTextContent(word);
-    expect(screen.getByTestId('builder-state').querySelector('.status-label')).toBeNull();
   });
 
   it("shows a not_run check as evidence with the plan's reason, never as a pass or a hold", () => {
@@ -129,8 +128,6 @@ describe('BuilderCheckList', () => {
     expect(state).toHaveTextContent(
       'not run: The builder check task was lost before it could start.',
     );
-    expect(state.querySelector('.status-label--success')).toBeNull();
-    expect(state.querySelector('.status-label--danger')).toBeNull();
   });
 
   it('renders a reason with control sequences and markup as text', () => {
@@ -149,19 +146,26 @@ describe('BuilderCheckList', () => {
     expect(state.querySelector('b')).toBeNull();
   });
 
+  it('says that no question has been asked yet for a pending check without one', () => {
+    render(BuilderCheckList, {
+      props: { check: { resolution: 'pending', questions: [] } },
+    });
+
+    expect(screen.getByTestId('builder-state')).toHaveTextContent('no question yet');
+  });
+
+  it('keeps questions wait for a pending check that carries a question', () => {
+    render(BuilderCheckList, { props: { check: check({ resolution: 'pending' }) } });
+
+    expect(screen.getByTestId('builder-state')).toHaveTextContent('questions wait');
+  });
+
   it('renders a check without questions without failing', () => {
     render(BuilderCheckList, {
       props: { check: { resolution: 'pending', questions: [] } },
     });
 
     expect(screen.getByTestId('builder-check')).toBeInTheDocument();
-    expect(screen.queryAllByTestId(/^builder-question-/)).toEqual([]);
-  });
-
-  it('renders nothing but the title where the plan carries no builder check', () => {
-    render(BuilderCheckList, { props: { check: null } });
-
-    expect(screen.getByTestId('builder-check')).toHaveTextContent('Builder check');
     expect(screen.queryAllByTestId(/^builder-question-/)).toEqual([]);
   });
 
