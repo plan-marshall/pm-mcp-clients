@@ -142,6 +142,14 @@
   /** The decisions whose own outcome line the reload already wrote; a late event adds no second one. */
   const announcedOwnAnswers = new Set<string>();
 
+  /**
+   * The answer words of a request still in flight, by decision, with the request they belong to.
+   *
+   * They stand before the request settles, so a `decision.answered` that arrives first names the
+   * answer. A failed or settled request removes only its own entry.
+   */
+  const inFlightAnswers = new Map<string, { requestId: string; answer: string }>();
+
   /** Invalidates every chat continuation still in flight, as closing the panel does. */
   function invalidateChat(): void {
     chatGeneration += 1;
@@ -627,6 +635,24 @@
   }
 
   /**
+   * @param id the decision an answer is sent for
+   * @param requestId the request the answer belongs to
+   * @param answer the words that name the answer
+   */
+  function rememberInFlightAnswer(id: string, requestId: string, answer: string): void {
+    if (!seenIds.has(id)) return;
+    inFlightAnswers.set(id, { requestId, answer });
+  }
+
+  /**
+   * @param id the decision an answer was sent for
+   * @param requestId the request that settled
+   */
+  function forgetInFlightAnswer(id: string, requestId: string): void {
+    if (inFlightAnswers.get(id)?.requestId === requestId) inFlightAnswers.delete(id);
+  }
+
+  /**
    * Names an own answer a reload dropped before its event, and moves on, as the event does.
    *
    * @param order the list as it stood before the reload, so the successor is the one after it
@@ -706,10 +732,13 @@
         const optionKey = answer.answer || '';
         const own = isOwnAnswer(id, answer.request_id, answer.channel);
         // A reload can drop the decision before this event: the words kept at the answer name it.
-        const kept = own ? pendingOwnAnswers.get(id) : undefined;
+        const kept = own
+          ? (pendingOwnAnswers.get(id) ?? inFlightAnswers.get(id)?.answer)
+          : undefined;
         const label = kept ?? optionLabelOf(answered, optionKey);
         const announced = announcedOwnAnswers.delete(id);
         pendingOwnAnswers.delete(id);
+        inFlightAnswers.delete(id);
         // The reload that already named this answer owns the line; a late event adds none.
         if (!announced) {
           outcome = own
@@ -750,6 +779,7 @@
         ownRequests.delete(id);
         pendingOwnAnswers.delete(id);
         announcedOwnAnswers.delete(id);
+        inFlightAnswers.delete(id);
         if (chatDecisionId === id) {
           // A revision that removed the need for the decision withdraws it; every other outcome
           // (answered, waived, declined) is an answer, and the chat ends with it as answered.
@@ -883,13 +913,24 @@
     return byId >= 0 ? byId + 1 : null;
   }
 
-  function partAvailable(dec: DecisionEnvelope, part: DecisionPart, index: number): boolean {
+  function partAvailable(
+    dec: DecisionEnvelope,
+    part: DecisionPart,
+    index: number,
+    seen = new Set<number>(),
+  ): boolean {
     if (!part.dependency) return true;
     const dependency = dependencyIndex(dec, part);
     if (dependency === null) return true;
     const earlier = dec.parts[dependency - 1];
     if (!earlier) return true;
-    return Boolean(answerOf(dec, earlier, dependency - 1));
+    // A part waits for its prerequisite to be available too: a hidden part opens no chain.
+    if (seen.has(index)) return false;
+    seen.add(index);
+    return (
+      partAvailable(dec, earlier, dependency - 1, seen) &&
+      Boolean(answerOf(dec, earlier, dependency - 1))
+    );
   }
 
   /** The answer of the part a dependency names, for the line that names it. */
@@ -1044,7 +1085,7 @@
         ? ownWordsTexts[key]?.trim() || optionLabelOf(dec, option, part)
         : optionLabelOf(dec, option, part);
     // The words stand before the request waits, so an event that arrives first can name the answer.
-    rememberOwnAnswer(dec.id, answerText);
+    rememberInFlightAnswer(dec.id, requestId, answerText);
     try {
       await apiClient.answerDecision(dec.id, {
         words: ownWordsTexts[key],
@@ -1054,11 +1095,13 @@
       });
       clearActFailure(`answer:${key}`);
       setAnswer(dec, part, index, option);
+      rememberOwnAnswer(dec.id, answerText);
+      forgetInFlightAnswer(dec.id, requestId);
       void loadDecisions(true);
     } catch (err: unknown) {
-      ownRequests.delete(dec.id);
-      // A failed answer must not be named by a reload that drops the decision.
-      pendingOwnAnswers.delete(dec.id);
+      // Clear only this attempt's record: a newer confirmation keeps its own.
+      if (ownRequests.get(dec.id) === requestId) ownRequests.delete(dec.id);
+      forgetInFlightAnswer(dec.id, requestId);
       showActFailure(`answer:${key}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
       isSubmitting[key] = false;
@@ -1074,7 +1117,7 @@
     // The answer that is sent is the one named later, whatever the operator picks meanwhile.
     const answerText = ownAnswerText(dec);
     // The words stand before the request waits, so an event that arrives first can name the answer.
-    rememberOwnAnswer(dec.id, answerText);
+    rememberInFlightAnswer(dec.id, requestId, answerText);
     try {
       if (dec.parts.length === 1) {
         const part = dec.parts[0];
@@ -1088,7 +1131,12 @@
         const notes: string[] = [];
         for (const [index, part] of dec.parts.entries()) {
           const partId = part.part_id || String(index);
-          answers[partId] = answerOf(dec, part, index);
+          const answer = answerOf(dec, part, index);
+          // Own words are sent as the typed text; the runtime never reads the sentinel.
+          answers[partId] =
+            answer === 'own_words'
+              ? ownWordsTexts[keyOf(dec, part, index)]?.trim() || answer
+              : answer;
           const note = partNotes[keyOf(dec, part, index)]?.trim();
           if (note) notes.push(note);
         }
@@ -1099,11 +1147,13 @@
         });
       }
       clearActFailure(`answer:${submittingKey}`);
+      rememberOwnAnswer(dec.id, answerText);
+      forgetInFlightAnswer(dec.id, requestId);
       void loadDecisions(true);
     } catch (err: unknown) {
-      ownRequests.delete(dec.id);
-      // A failed answer must not be named by a reload that drops the decision.
-      pendingOwnAnswers.delete(dec.id);
+      // Clear only this attempt's record: a newer attempt keeps its own.
+      if (ownRequests.get(dec.id) === requestId) ownRequests.delete(dec.id);
+      forgetInFlightAnswer(dec.id, requestId);
       showActFailure(`answer:${submittingKey}`, actFailureText(err, $t('decision.answer.failed')));
     } finally {
       isSubmitting[submittingKey] = false;
