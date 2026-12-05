@@ -655,6 +655,19 @@ class ScenarioLoaderTest {
     }
 
     @Test
+    @DisplayName("rejects a workflows list whose element is no object")
+    void rejectsNonObjectWorkflowUnit() {
+        var json = """
+                {"format_version":1,"name":"x","start":"a",
+                 "routes":{"GET /api/v1/workflows":{"representation":[1]}},
+                 "states":{"a":{"representation":{}}}}
+                """;
+        var ex = assertThrows(ScenarioValidationException.class,
+                () -> ScenarioLoader.load(json, "workflows-unit.json"));
+        assertEquals("routes.GET /api/v1/workflows.representation", ex.field());
+    }
+
+    @Test
     @DisplayName("rejects an overview route whose malformed instant the codec refuses")
     void rejectsMalformedOverviewInstant() {
         var json = """
