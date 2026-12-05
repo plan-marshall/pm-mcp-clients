@@ -49,7 +49,6 @@ public final class TuiLayout {
     private static final String INDENT = "  ";
     private static final String MENU_INDENT = "      ";
     private static final String DETAIL_INDENT = "    ";
-    private static final String ELLIPSIS = Glyphs.ELLIPSIS;
     private static final String RULE = Glyphs.RULE;
     private static final String RULE_START = Glyphs.BOX_TOP_LEFT;
     private static final String RULE_END = Glyphs.BOX_TOP_RIGHT;
