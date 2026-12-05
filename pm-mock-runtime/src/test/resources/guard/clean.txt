@@ -1,0 +1,23 @@
+class Clean {
+    void boundary() {
+        try {
+            run();
+            // a boundary catch that must not die
+            // cui-rewrite:disable InvalidExceptionUsageRecipe
+        } catch (IOException | RuntimeException e) {
+            report(e);
+        }
+    }
+
+    void specific() {
+        try {
+            parse();
+        } catch (ScenarioValidationException e) {
+            report(e);
+        }
+    }
+
+    // cui-rewrite:disable InvalidExceptionUsageRecipe: a same-line reason stays clean
+    void documented() {
+    }
+}
