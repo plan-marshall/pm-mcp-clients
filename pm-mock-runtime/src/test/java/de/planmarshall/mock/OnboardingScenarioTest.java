@@ -284,6 +284,37 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("records the harness choice a Change's set posts, and serves it back in the config")
+        void shouldRecordTheHarnessChoiceOfASet() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("harness.reconfigure-consent", step(client, auth, "change:harness").get("state"));
+                assertEquals("harness.reconfigure", step(client, auth, "yes").get("state"));
+
+                var chosen = Map.<String, Object>of(
+                        "harnesses", List.of("opencode"),
+                        "default", "opencode");
+                var set = client.send(HttpRequest.json("POST", "/api/v1/onboarding/harness/set",
+                                JsonTree.write(chosen))
+                        .withHeader("Authorization", "Bearer " + runtime.token()));
+                assertEquals(200, set.status());
+
+                var config = client.send(HttpRequest.get("/api/v1/config")
+                        .withHeader("Authorization", "Bearer " + runtime.token()));
+                assertEquals(200, config.status());
+                var values = JsonTree.asArray(JsonTree.parse(config.body()));
+                assertNotNull(values);
+                assertEquals("opencode", configValue(values, "harness.default"),
+                        "the default the set recorded is served back");
+                assertEquals("opencode", configValue(values, "harness.enrolled"),
+                        "the harnesses the set recorded are served back");
+            }
+        }
+
+        @Test
         @DisplayName("leaves a harness Change by back to the settings state the scenario names")
         void shouldLeaveAHarnessChangeByBack() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
@@ -1020,6 +1051,22 @@ class OnboardingScenarioTest {
             throws Exception {
         return client.send(HttpRequest.json("POST", "/api/v1/onboarding/step", body)
                 .withHeader("Authorization", auth)).status();
+    }
+
+    /**
+     * @param values the configuration resources a config read serves
+     * @param key    the effective configuration key
+     * @return the value served for that key, or {@code null} when the read carries none
+     */
+    private static String configValue(List<Object> values, String key) {
+        for (var item : values) {
+            var entry = JsonTree.asObject(item);
+            if (entry != null && key.equals(JsonTree.string(entry, "key"))) {
+                var value = entry.get("value");
+                return value == null ? null : String.valueOf(value);
+            }
+        }
+        return null;
     }
 
     /**

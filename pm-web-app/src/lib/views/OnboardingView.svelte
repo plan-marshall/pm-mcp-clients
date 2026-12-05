@@ -20,6 +20,7 @@
     startOnboardingAuto,
     completedStepNumbers,
     requestedOnboardingStep,
+    openAddress,
   } from '../stores/runtime';
 
   /**
@@ -109,6 +110,20 @@
       if (found) return found;
     }
     return undefined;
+  }
+
+  /** The settings state whose frame the view returned to, so its own answer is not replayed. */
+  let returnedFromOnboarding = '';
+
+  /** Whether the state belongs to the settings frame, whose own view draws it. */
+  $: isSettingsState = stateId.startsWith('settings.');
+
+  // A state of the settings frame belongs to the settings view: the onboarding answered a Change
+  // (its `set`) or its `back`, so the app returns to the settings rather than drawing a fallback with
+  // no screen of its own (`machine-settings.adoc:65`).
+  $: if (isSettingsState && returnedFromOnboarding !== stateId) {
+    returnedFromOnboarding = stateId;
+    openAddress({ route: 'settings' });
   }
 
   /**
@@ -367,6 +382,8 @@
               </Button>
             </div>
           </div>
+        {:else if isSettingsState}
+          <!-- The settings frame draws this state; the app is on its way there (`machine-settings.adoc:65`). -->
         {:else}
           {#if $runtimeStore.onboardingRefusal}
             <p

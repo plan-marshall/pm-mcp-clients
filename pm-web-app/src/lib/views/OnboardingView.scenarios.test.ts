@@ -1481,7 +1481,14 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'yes', { remember: false }));
 
       await fireEvent.click(await screen.findByTestId('harness-check'));
-      await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'set', {}));
+      // The set carries the choice: the scenario's harness.reconfigure lists claude (its default)
+      // and opencode as the two a worker may run on.
+      await waitFor(() =>
+        expect(stepSpy).toHaveBeenNthCalledWith(3, 'set', {
+          harnesses: ['claude', 'opencode'],
+          default: 'claude',
+        }),
+      );
 
       // The engine returns a Change opened from the result to that result once its aspect is done.
       await waitFor(() => expect(screen.getByTestId('auto-result')).toBeInTheDocument());
@@ -1536,10 +1543,11 @@ describe('OnboardingView against the mock runtime states', () => {
       );
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'back', {}));
-      // The settings frame has no screen of its own here: the view applies the named state and the
-      // fallback names the terminal. The literal is the scenario's contract for `back`.
-      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
-      await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
+      // The settings frame's own state returns the app to the settings: the design's rule
+      // (`machine-settings.adoc:65`), never the "not available" card.
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
+      expect(document.querySelector('[role="alert"]')).toBeNull();
     });
 
     it('runs a store Change from the result through its set', async () => {
@@ -1581,8 +1589,9 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByTestId('store-action-back'));
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
-      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
-      await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
+      expect(document.querySelector('[role="alert"]')).toBeNull();
     });
 
     it('leaves a language Change by Back to the settings state the scenario names', async () => {
@@ -1604,8 +1613,68 @@ describe('OnboardingView against the mock runtime states', () => {
       );
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(2, 'back', {}));
-      expect(get(runtimeStore).onboarding?.state).toBe('settings.choose');
-      await waitFor(() => expect(screen.getByTestId('missing-screen')).toBeInTheDocument());
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
+      expect(document.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('draws the Back of a catalogue Change, and it returns to the settings', async () => {
+      arrange(scenarioState('catalogue.reconfigure'));
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState('settings.choose'));
+
+      render(OnboardingView);
+      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
+
+      await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
+    });
+
+    it('draws the Back of a providers Change, and it returns to the settings', async () => {
+      arrange(scenarioState('providers.reconfigure'));
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(scenarioState('settings.choose'));
+
+      render(OnboardingView);
+      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the settings' }));
+
+      await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('back', {}));
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
+    });
+
+    it('records the store a Change picks through its set, and draws its Back', async () => {
+      arrange(
+        onboardingState({
+          state: 'store.reconfigure',
+          summary: 'The credential store runs again with the recorded values',
+          aspect: 'store',
+          current: 'os',
+          stores: [
+            { kind: 'os', name: 'macOS Keychain', available: true, recommended: true },
+            { kind: 'file', name: 'Files in ~/.plan-marshall-mcp/credentials/', available: true },
+          ],
+          links: {
+            back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+            set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+          },
+        }),
+      );
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValueOnce(onboardingState({ state: 'settings.store-credential' }));
+
+      render(OnboardingView);
+      await fireEvent.click(await screen.findByTestId('store-file'));
+      await fireEvent.click(await screen.findByTestId('store-record'));
+
+      // A later run offers `set`, not the first run's per-kind links: the choice is its body.
+      await waitFor(() => expect(stepSpy).toHaveBeenCalledWith('set', { current: 'file' }));
+      await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
     });
   });
 
@@ -3051,7 +3120,7 @@ describe('the PLAN-64 residue still on main (D0c)', () => {
     const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
     const read = vi.spyOn(apiClient, 'getOnboardingState');
     arrange(
-      onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
+      onboardingState({ state: 'unknown.mystery', summary: 'No screen claims it', links: {} }),
     );
 
     render(OnboardingView);
@@ -3067,7 +3136,7 @@ describe('the PLAN-64 residue still on main (D0c)', () => {
 
   it('prints the error pattern’s command without the literal shell prompt', async () => {
     arrange(
-      onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
+      onboardingState({ state: 'unknown.mystery', summary: 'No screen claims it', links: {} }),
     );
 
     render(OnboardingView);

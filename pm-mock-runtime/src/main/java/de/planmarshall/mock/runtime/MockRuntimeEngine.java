@@ -592,6 +592,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String CHANNEL_CLI = "cli";
     /** The member the chat registry marks its own announcements with; it never reaches the wire. */
     private static final String INTERNAL_KEY = "$internal";
+    /** The body member a harness step names its chosen harnesses with. */
+    private static final String KEY_CHOSEN_HARNESSES = "harnesses";
+    /** The fact and body member that names the default harness. */
+    private static final String KEY_DEFAULT_HARNESS = "default";
     private static final String FIXTURE_DECISIONS = "decisions";
     private static final String FIXTURE_DECOMPOSITIONS = "decompositions";
     private static final String FIXTURE_PLAN_CHANGES = "plan_changes";
@@ -940,6 +944,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** The credential store a later run of the store aspect chose. */
     private String machineCredentialStore = "os";
+    /** The harnesses a harness step recorded; empty until one answers. */
+    private final Set<String> machineHarnesses = new LinkedHashSet<>();
+    /** The harness a harness step made the default; {@code null} until one answers. */
+    private @Nullable String machineHarnessDefault;
     /** Whether the providers' later run verified them. */
     private volatile boolean machineProvidersVerified;
 
@@ -3337,6 +3345,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var answerBody = answer != null ? answer : Map.<String, Object>of();
         if (activeStateId.startsWith("language.")) {
             recordInterfaceLanguage(answerBody, activeStateId, linkName);
+        }
+        // The harness choice is a machine setting, recorded before the transition and outside the
+        // state lock, as the language write is.
+        if (activeStateId.startsWith("harness.")
+                && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
+            recordHarnessChoice(answerBody);
         }
         synchronized (this) {
             if (!Objects.equals(this.currentStateId.get(), activeStateId)) {
@@ -9378,6 +9392,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             machineLanguageModel = LANGUAGE_CODE_ENGLISH;
             machineCredentialStore = "os";
             machineProvidersVerified = false;
+            machineHarnesses.clear();
+            machineHarnessDefault = null;
             onboardingAuto = false;
             // A later run of another scenario starts no Change: the origin never outlives its run.
             onboardingChangeFromResult = false;
@@ -9731,8 +9747,34 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param linkName the link the step took
      * @param body     the step's request body
      */
-    private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body) {
-        if (state.startsWith("settings.verify-providers")) {
+    /**
+     * Records the harnesses a harness step chose and the default among them, so a Change is written
+     * rather than answered with a state transition alone, and the config read serves it back.
+     *
+     * @param body the step's request body: {@code harnesses} and the {@code default} among them
+     */
+    private void recordHarnessChoice(Map<String, Object> body) {
+        var chosen = new LinkedHashSet<String>();
+        if (body.get(KEY_CHOSEN_HARNESSES) instanceof List<?> ids) {
+            for (var id : ids) {
+                if (id instanceof String text && !text.isBlank()) {
+                    chosen.add(text);
+                }
+            }
+        }
+        var selected = JsonTree.string(body, KEY_DEFAULT_HARNESS);
+        synchronized (onboardingLock) {
+            if (!chosen.isEmpty()) {
+                machineHarnesses.clear();
+                machineHarnesses.addAll(chosen);
+            }
+            if (selected != null && !selected.isBlank()) {
+                machineHarnessDefault = selected;
+            }
+        }
+    }
+
+    private void recordAspectAnswer(String state, @Nullable String linkName, Map<String, Object> body) {        if (state.startsWith("settings.verify-providers")) {
             if ("yes".equals(linkName) || LINK_SET.equals(linkName) || linkName == null) {
                 machineProvidersVerified = providerCheckSucceeds(state);
             }
@@ -9896,7 +9938,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             values.put("sources.documents_mode", machineDocumentsMode);
             machinePlanDefaults.forEach((key, value) -> values.put("plan_defaults." + key, value));
             machineCleanupDurations.forEach((key, value) -> values.put("cleanup." + key, value));
-            values.put("harness.default", CONST_CLAUDE);
+            values.put("harness.default", machineHarnessDefault != null ? machineHarnessDefault : CONST_CLAUDE);
+            if (!machineHarnesses.isEmpty()) {
+                values.put("harness.enrolled", String.join(", ", machineHarnesses));
+            }
             values.put("models.allowed", "4");
             values.put("roles.assigned", "31");
             values.put("credentials.store", machineCredentialStore);

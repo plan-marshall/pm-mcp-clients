@@ -10,16 +10,27 @@
 
   let stores = $derived(view.arrayField<StoreRow>('stores'));
 
+  /** The later run's step out, when the state offers one. */
+  const backLink = $derived(view.linkBy('back'));
+
   /**
    * Records the link of the kind the operator chose: `os` for an available OS store, `file` for the
    * file store, and `os_unavailable` for an OS store that is not available now — the catalogue's
-   * way into `store.unavailable` (`19-onboarding-aspects-models-providers.adoc:185-191`). A kind
-   * the state offers no link for records nothing; the screen never falls back to another link.
+   * way into `store.unavailable` (`19-onboarding-aspects-models-providers.adoc:185-191`).
+   *
+   * A later run offers its one `set` instead of the first run's per-kind links: the chosen store is
+   * that link's own body, which the runtime records. A kind the state offers no link for records
+   * nothing; the screen never falls back to another link.
    *
    * @param choice the kind the operator chose
    */
   function record(choice: unknown): void {
     const kind = String(choice);
+    const set = view.linkBy('set');
+    if (set) {
+      view.onLink(set.id, { current: kind });
+      return;
+    }
     const store = stores.find((s) => s.kind === kind);
     const linkId = kind === 'os' && store && !store.available ? 'os_unavailable' : kind;
     const target = view.linkBy(linkId);
@@ -38,6 +49,13 @@
       busy={view.busy}
       onRecord={record}
     />
+    {#if backLink}
+      <div class="state-card__actions">
+        <Button variant="secondary" loading={view.busy} on:click={() => view.onLink(backLink.id)}>
+          {view.linkLabel(backLink.id)}
+        </Button>
+      </div>
+    {/if}
   {:else if view.links.length === 0}
     <p class="state-card__next">{$t('onboard.state.no_links')}</p>
   {:else}
