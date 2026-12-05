@@ -15,7 +15,7 @@ import { t } from '../i18n';
    * carries. The reports moved into the sheet, so "More" carries their unread count; each item
    * keeps a visible label: a phone has no hover for a tooltip. The theme and language controls
    * live in the rail on a desktop and on the entry pages and the settings page on a phone; the
-   * sheet and the frame bar carry neither.
+   * sheet carries neither, and a page with no destination carries no bar at all.
    */
 
   const active = $derived(activeNavRoute($runtimeStore.currentRoute));

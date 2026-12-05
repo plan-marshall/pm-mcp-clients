@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import path from 'node:path';
-import { render, screen, fireEvent, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import RevokedView from './RevokedView.svelte';
 import { currentLocale, messagesStore } from '../i18n';
+import { apiClient } from '../api/client';
+import { themeChoiceStore } from '../shell/preferences';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
@@ -54,6 +56,33 @@ describe('RevokedView component', () => {
       screen.getByText(/To use the web app here again, pair it with a new code/i),
     ).toBeInTheDocument();
     expect(screen.getByTestId('pair-browser-button')).toHaveTextContent('Pair this browser');
+  });
+
+  it('offers the theme and language choices and applies them at once', async () => {
+    themeChoiceStore.set('system');
+    vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
+      loadMessages(locale as 'en' | 'de'),
+    );
+
+    try {
+      render(RevokedView);
+
+      expect(screen.getByTestId('revoked-preferences')).toBeInTheDocument();
+      expect(screen.getByTestId('revoked-theme-dark')).toBeInTheDocument();
+      expect(screen.getByTestId('revoked-language-toggle')).toBeInTheDocument();
+
+      await fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+      expect(get(themeChoiceStore)).toBe('dark');
+      expect(document.documentElement.dataset.theme).toBe('dark');
+
+      await fireEvent.click(screen.getByTestId('revoked-language-toggle'));
+      await waitFor(() => expect(get(currentLocale)).toBe('de'));
+      expect(screen.getByTestId('revoked-theme-dark')).toHaveTextContent('Dunkel');
+    } finally {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+      themeChoiceStore.set('system');
+    }
   });
 
   describe('reason lines (the reasons the wire sends)', () => {

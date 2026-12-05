@@ -22,11 +22,11 @@
   /**
    * Resolves the reason sentence from the facts the wire sends.
    *
-   * `stream.closed` carries a `reason` of `device_revoked` or `device_expired`, the actor that
-   * revoked it in `revoked_by` (the terminal, or the device's label) and the display-ready moment in
-   * `revoked_at` (StreamClosedEvent). No other reason exists on the wire, so a reason the app does
-   * not know, and one whose actor is missing, keeps the generic sentence instead of an invented
-   * line.
+   * The revocation reasons the client handles are `device_revoked` and `device_expired`; the other
+   * `stream.closed` reasons (the network listener, a stop) have their own pages. The actor is
+   * `revoked_by` (the terminal, or the device's label) and the moment is `revoked_at`, which the
+   * runtime ships display-ready. A reason the app does not know, and one whose actor is missing,
+   * keeps the generic sentence instead of an invented line.
    */
   function resolveReason(
     revokedInfo: typeof info,
@@ -49,6 +49,9 @@
       return translate('devices.revoked.reason', { reason, by: actor, time });
     }
     if (reason === 'device_expired') {
+      if (!time) {
+        return translate('web.revoked.reason.unknown');
+      }
       return translate('devices.revoked.reason', { reason, time });
     }
     return translate('web.revoked.reason.unknown');

@@ -76,7 +76,7 @@ When the device is revoked, its open pages are told at once (the runtime ends it
                                                     [ Pair this browser ]
 ----
 
-The reason names what the runtime reported. The wire carries only two reasons, and one actor; a line the wire cannot tell apart is not drawn:
+The reason names what the runtime reported. The client turns the wire's `device_revoked` and `device_expired` into these lines (other `stream.closed` reasons — the network listener, a stop — have their own pages); a line the wire cannot tell apart is not drawn:
 
 [cols="1,2",options="header"]
 |===
@@ -98,7 +98,7 @@ The reason names what the runtime reported. The wire carries only two reasons, a
 * *The figure*: the one the pairing page names for a page with a reason (<<pairing>>), quieter than its hero.
 * *The two choices*: on a phone the page carries the same theme choice and language switch as the pairing page, applied at once; a desktop carries them in the rail foot.
 * Nothing typed in an open form survives the revocation: the page that was open is replaced, not covered.
-* Revoking the device the operator acts from asks first (link:../shared/paired-devices.adoc[Paired Devices]) and then lands here with `You revoked this browser`.
+* Revoking the device the operator acts from asks first (link:../shared/paired-devices.adoc[Paired Devices]) and then lands here with the revocation the runtime reported; the wire carries one actor, so the line names the actor it sends rather than claiming a self-revocation on its own.
 
 [#listener-off]
 == The Network Listener Turned Off

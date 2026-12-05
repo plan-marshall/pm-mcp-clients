@@ -119,10 +119,14 @@ test.describe('Web chrome, navigation and action advisories', () => {
     await page.getByRole('tab', { name: 'This browser' }).click();
     await expect(page).toHaveURL(/tab=browser/);
 
+    // Dark first, so the light choice below is a real change and not the system default.
+    await page.getByTestId('browser-theme-dark').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByTestId('browser-theme-light').click();
     await page.getByTestId('browser-language-de').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    expect(await page.evaluate(() => localStorage.getItem('pm_theme'))).toBe('light');
 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

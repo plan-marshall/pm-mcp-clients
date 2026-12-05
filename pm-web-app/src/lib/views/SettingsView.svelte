@@ -43,9 +43,10 @@
    *
    * The tabs follow the design's mapping of the settings aspects onto the page: the setup carries
    * what the onboarding recorded, the access the paired devices and the network listener, the
-   * credentials the store, the providers and the tokens, the consents the remembered ones, and the
-   * retention the cleanup's durations. The tab is part of the address (`?tab=…`), so a reload and a
-   * bookmark open the same part.
+   * credentials the store, the providers and the tokens, the consents the remembered ones, the
+   * retention the cleanup's durations, and the browser the theme and the language this browser
+   * keeps. The tab is part of the address (`?tab=…`), so a reload and a bookmark open the same
+   * part.
    */
 
   /** The catalogue key of each tab's visible label. */
