@@ -155,11 +155,11 @@ test.describe('Mobile viewports (WEB-1)', () => {
     await expect(page.getByTestId('sheet-group-records')).toBeVisible();
     await expect(page.getByTestId('sheet-group-machine')).toBeVisible();
 
-    // The language switch and the theme choice of the rail's foot stay reachable on a phone.
-    await expect(page.getByTestId('sheet-language-toggle')).toBeVisible();
-    await expect(page.getByTestId('sheet-theme-light')).toBeVisible();
-    await expect(page.getByTestId('sheet-theme-dark')).toBeVisible();
-    await expect(page.getByTestId('sheet-theme-system')).toBeVisible();
+    // The theme and the language are no longer in the sheet: on a phone they live on the entry
+    // pages and in Settings → This browser.
+    await expect(page.getByTestId('sheet-language-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('sheet-theme-light')).toHaveCount(0);
+    await expect(page.getByTestId('sheet-group-frame')).toHaveCount(0);
 
     await page.getByTestId('sheet-system').click();
     await expect(page).toHaveURL(/\/system$/);
@@ -225,7 +225,7 @@ test.describe('Mobile viewports (WEB-1)', () => {
     }
   });
 
-  test('keeps the language and theme at the foot of a page with no destinations', async ({
+  test('shows the pairing page’s own language and theme choices on a phone', async ({
     page,
     request,
   }) => {
@@ -235,12 +235,11 @@ test.describe('Mobile viewports (WEB-1)', () => {
     await page.evaluate(() => localStorage.clear());
     await page.goto('/pair');
 
-    const bar = page.getByTestId('bottom-bar');
-    await expect(bar).toBeVisible();
-    await expect(page.getByTestId('frame-language-toggle')).toBeVisible();
-    await expect(page.getByTestId('frame-theme-dark')).toBeVisible();
-    // Nothing to open yet: no destination pretends there is one.
-    await expect(page.getByTestId('bottom-running')).toHaveCount(0);
+    // A page with no destination carries no bottom bar; the page itself carries the two choices.
+    await expect(page.getByTestId('bottom-bar')).toHaveCount(0);
+    await expect(page.getByTestId('pairing-preferences')).toBeVisible();
+    await expect(page.getByTestId('pairing-language-toggle')).toBeVisible();
+    await expect(page.getByTestId('pairing-theme-dark')).toBeVisible();
   });
 
   test.afterAll(async ({ request }) => {

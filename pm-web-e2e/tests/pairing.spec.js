@@ -30,6 +30,28 @@ test.describe('Web Client Pairing Flow', () => {
     await page.reload();
   });
 
+  test('chooses dark and German on the phone pairing page and keeps both through pairing and a reload', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto('/pair');
+
+    // The phone has no rail, so the page carries the two choices itself.
+    await expect(page.getByTestId('pairing-preferences')).toBeVisible();
+    await page.getByTestId('pairing-theme-dark').click();
+    await page.getByTestId('pairing-language-toggle').click();
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+
+    // The code pairs from the same page; both choices survive the change of page and a reload.
+    await page.goto('/pair#code=KXQB-MRTN');
+    await expect(page).not.toHaveURL(/#code=/);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  });
+
   test('displays pairing form when not paired, accepts code in any case and with/without dash, and copies command chips', async ({
     page,
   }) => {

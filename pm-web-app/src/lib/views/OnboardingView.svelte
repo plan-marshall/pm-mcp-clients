@@ -4,6 +4,8 @@
   import Button from '../components/Button.svelte';
   import BrandMark from '../components/BrandMark.svelte';
   import StepBar from '../components/StepBar.svelte';
+  import ThemeChoice from '../shell/ThemeChoice.svelte';
+  import LocaleSwitch from '../shell/LocaleSwitch.svelte';
   import ProjectOnboardingView from './ProjectOnboardingView.svelte';
   import ScreenHost from './onboarding/ScreenHost.svelte';
   import {
@@ -346,6 +348,12 @@
     <header class="onboarding__brand" data-testid="onboarding-brand">
       <BrandMark rendering="colour" size={28} />
       <span class="onboarding__wordmark">{$t('web.frame.brand')}</span>
+      <!-- The header shows below 768 px only, so the phone's own choices stand here; from 768 px
+           up the rail foot carries them and no screen has two controls. -->
+      <div class="onboarding__preferences" data-testid="onboarding-preferences">
+        <ThemeChoice idPrefix="onboarding" />
+        <LocaleSwitch idPrefix="onboarding" />
+      </div>
     </header>
 
     <StepBar
@@ -404,6 +412,15 @@
     color: var(--color-text-primary);
     font-size: var(--text-base);
     font-weight: var(--weight-semibold);
+    margin-inline-end: auto;
+  }
+
+  /* The phone's own choices, beside the mark; the header itself is hidden from 768 px up. */
+  .onboarding__preferences {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .onboarding__main {
