@@ -32,6 +32,8 @@
     disabled?: boolean;
     /** Test id. */
     testid?: string;
+    /** When set, each option's label carries `${optionTestIdPrefix}-${value}` as its test id. */
+    optionTestIdPrefix?: string;
     /** Event handler for value change. */
     onchange?: (value: string) => void;
   }
@@ -44,6 +46,7 @@
     variant = 'row',
     disabled = false,
     testid,
+    optionTestIdPrefix,
     onchange,
   }: Props = $props();
 
@@ -119,6 +122,7 @@
         class="radio-option radio-{variant}"
         class:radio-option--selected={isSelected}
         class:radio-option--disabled={isDisabled}
+        data-testid={optionTestIdPrefix ? `${optionTestIdPrefix}-${opt.value}` : undefined}
       >
         <div class="radio-option__header">
           <input

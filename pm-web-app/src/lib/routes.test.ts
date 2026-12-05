@@ -308,7 +308,14 @@ describe('the address model', () => {
   });
 
   it('names every tab of the settings, and writes every one of them', () => {
-    expect(SETTINGS_TABS).toEqual(['setup', 'access', 'credentials', 'consents', 'retention']);
+    expect(SETTINGS_TABS).toEqual([
+      'setup',
+      'access',
+      'credentials',
+      'consents',
+      'retention',
+      'browser',
+    ]);
     // Unlike a plan's first tab, the settings' first tab is written too: one spelling per tab.
     for (const tab of SETTINGS_TABS) {
       expect(canonicalAddress(`/settings?tab=${tab}`)).toBe(`/settings?tab=${tab}`);
@@ -363,6 +370,8 @@ describe('the address model', () => {
       '/projects/pm-mcp-clients',
     );
     expect(replaceLegacyAddress('/epics/decompose')).toBe('/decomposition');
+    // The browser's own settings became the "This browser" tab of the one settings view.
+    expect(replaceLegacyAddress('/settings/browser')).toBe('/settings?tab=browser');
     expect(replaceLegacyAddress('/reports?plan=fix-relay')).toBe('/reports');
     // The plan a `/reports?plan=` address named stays readable, so the view can open its detail.
     expect(parseAddress('/reports?plan=fix-relay')?.legacyReportPlanId).toBe('fix-relay');
