@@ -23,6 +23,8 @@ workstream: WS-07
 
 > **Landing note 2026-12-04:** PLAN-207 (#710), PLAN-211 (#708), PLAN-218 (#709) landed: the `WorkControlPanel` anchors moved by about 200 lines, the `StartView` anchors shifted; PLAN-207 and PLAN-218 are no longer overlaps.
 
+> **Landing note 2026-12-05:** PLAN-217 (#720) landed: the `decisions.spec.js` line numbers (line 110) moved.
+
 ## Objective
 
 Every chat place of the web app uses `Chat`, and `ChatPanel` with the old chat client goes. Blocks at staging: the project setup step has no
