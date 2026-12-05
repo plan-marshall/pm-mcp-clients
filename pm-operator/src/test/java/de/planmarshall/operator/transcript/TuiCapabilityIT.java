@@ -553,6 +553,34 @@ class TuiCapabilityIT {
         }
     }
 
+    @Test
+    @DisplayName("LANG=C renders the overview and the plan view in ASCII, with no byte above 0x7F")
+    void langCRendersAscii() throws Exception {
+        try (var session = start(List.of("plans"), Map.of("LANG", "C"), 120, 30)) {
+            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertNoHighByte("overview", session.screenText());
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+        }
+        try (var session = start(List.of("plan", "fix-relay"), Map.of("LANG", "C"), 120, 30)) {
+            assertTrue(session.awaitText("fix-relay", TIMEOUT), session.rawOutput());
+            assertNoHighByte("plan view", session.screenText());
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+        }
+    }
+
+    static void assertNoHighByte(String surface, String text) {
+        var highByte = text.codePoints().filter(codePoint -> codePoint > 0x7F).findFirst();
+        assertTrue(highByte.isEmpty(), surface + " carries U+"
+                            + highByte.map(codePoint -> Integer.toHexString(codePoint)).orElse("")
+                            + " under LANG=C:\n" + text);
+    }
+
     private PtySession start(List<String> arguments, Map<String, String> extraEnvironment,
                         int columns, int rows) throws IOException {
         var environment = new HashMap<>(runtime.environment());

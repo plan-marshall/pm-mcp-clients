@@ -1,0 +1,14 @@
+# The PLAN-44a terminal check: the running-work overview and plan view with LANG=C (ASCII, no byte
+# above 0x7F), with NO_COLOR and with TERM=dumb, at both documented sizes and in both languages.
+#
+# One capture per line, pipe separated:
+#   name | scenario | states | command | keys | columns x rows | locale | environment
+overview-120-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | -
+overview-120-de | running-work | - | plans | q | 120x30 | de_DE.UTF-8 | -
+overview-120-c | running-work | - | plans | q | 120x30 | C | -
+overview-80-c | running-work | - | plans | q | 80x24 | C | -
+overview-120-nocolor | running-work | - | plans | q | 120x30 | en_US.UTF-8 | NO_COLOR=1
+overview-120-dumb | running-work | - | plans | - | 120x30 | en_US.UTF-8 | TERM=dumb
+plan-view-120-en | running-work | - | plan fix-relay | q | 120x30 | en_US.UTF-8 | -
+plan-view-120-c | running-work | - | plan fix-relay | q | 120x30 | C | -
+plan-view-80-c | running-work | - | plan fix-relay | q | 80x24 | C | -
