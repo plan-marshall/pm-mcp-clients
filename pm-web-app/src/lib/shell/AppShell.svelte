@@ -52,6 +52,9 @@
     if (root === null) {
       return;
     }
+    // The bars' roots appear with the runtime's own flags: read the store so a region created while
+    // the chat takes the screen is marked too (`BottomBar`'s and `TopBar`'s conditional roots).
+    void $runtimeStore;
     // Only a side column that takes the screen is a chat to dismiss: the address's `?chat=open`
     // alone leaves routes that host none reachable (`navigation.adoc#side-columns`).
     const inert = phone && $sideColumnStore.taken > 0;

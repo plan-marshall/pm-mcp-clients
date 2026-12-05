@@ -315,6 +315,31 @@ class OnboardingScenarioTest {
         }
 
         @Test
+        @DisplayName("records the harness choice a client posts at the onboarding step route")
+        void shouldRecordTheHarnessChoiceAtTheStepRoute() throws Exception {
+            try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {
+                runtime.goToState("auto.result");
+                var client = new UnixSocketHttpClient(runtime.socketPath());
+                var auth = Map.of("Authorization", "Bearer " + runtime.token());
+
+                assertEquals("harness.reconfigure-consent", step(client, auth, "change:harness").get("state"));
+                assertEquals("harness.reconfigure", step(client, auth, "yes").get("state"));
+
+                var body = JsonTree.write(Map.of("link", "set", "harnesses", List.of("opencode"),
+                        "default", "opencode"));
+                assertEquals(200, stepStatus(client, auth.get("Authorization"), body));
+
+                var config = client.send(HttpRequest.get("/api/v1/config")
+                        .withHeader("Authorization", "Bearer " + runtime.token()));
+                assertEquals(200, config.status());
+                var values = JsonTree.asArray(JsonTree.parse(config.body()));
+                assertNotNull(values);
+                assertEquals("opencode", configValue(values, "harness.default"),
+                        "the default the web client's step path recorded is served back");
+            }
+        }
+
+        @Test
         @DisplayName("leaves a harness Change by back to the settings state the scenario names")
         void shouldLeaveAHarnessChangeByBack() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.ONBOARDING)) {

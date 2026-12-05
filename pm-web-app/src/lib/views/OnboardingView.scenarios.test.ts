@@ -1542,15 +1542,17 @@ describe('OnboardingView against the mock runtime states', () => {
       await fireEvent.click(await screen.findByRole('button', { name: 'Look for harnesses' }));
       // The settings frame's own state returns the app to the settings: the design's rule
       // (`machine-settings.adoc:65`), never the "not available" card. The landing replaces the history
-      // entry, so the count is the one it had before the act and Back cannot replay the navigation.
-      const historyBefore = window.history.length;
+      // entry — a push would let Back replay the navigation — so no push may be issued.
+      const pushed = vi.spyOn(window.history, 'pushState');
+      const replaced = vi.spyOn(window.history, 'replaceState');
       await fireEvent.click(
         await screen.findByRole('button', { name: 'Back to the settings' }),
       );
 
       await waitFor(() => expect(stepSpy).toHaveBeenNthCalledWith(3, 'back', {}));
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
-      expect(window.history.length).toBe(historyBefore);
+      expect(pushed).not.toHaveBeenCalled();
+      expect(replaced).toHaveBeenCalled();
       expect(get(runtimeStore).isOnboarded).toBe(true);
       expect(screen.queryByTestId('missing-screen')).toBeNull();
       expect(document.querySelector('[role="alert"]')).toBeNull();
@@ -1622,6 +1624,48 @@ describe('OnboardingView against the mock runtime states', () => {
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
       expect(screen.queryByTestId('missing-screen')).toBeNull();
       expect(document.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('opens the requested step of a Change even with a stale settings state', async () => {
+      arrange(
+        onboardingState({ state: 'settings.choose', summary: 'Machine settings', links: {} }),
+      );
+      // A Change keeps the settings frame's state in the store while it opens its own step.
+      runtimeStore.update((s) => ({ ...s, onboardingStep: 2 }));
+      vi.spyOn(apiClient, 'getOnboardingState').mockResolvedValue(
+        scenarioState('harness.reconfigure'),
+      );
+
+      render(OnboardingView);
+
+      await screen.findByTestId('harness-choose-screen');
+      expect(get(runtimeStore).currentRoute).toBe('onboarding');
+      expect(screen.queryByTestId('missing-screen')).toBeNull();
+    });
+
+    it('records no unusable OS store on a later run', async () => {
+      arrange(
+        onboardingState({
+          state: 'store.reconfigure',
+          summary: 'The credential store runs again',
+          stores: [{ kind: 'os', name: 'macOS Keychain', available: false }],
+          links: {
+            back: { href: '/api/v1/onboarding/settings', next: 'settings.choose' },
+            set: { href: '/api/v1/onboarding/store/set', next: 'settings.store-credential' },
+          },
+        }),
+      );
+      const stepSpy = vi
+        .spyOn(apiClient, 'stepOnboarding')
+        .mockResolvedValue(onboardingState({ state: 'store.reconfigure' }));
+
+      render(OnboardingView);
+      await fireEvent.click(await screen.findByTestId('store-os'));
+      await fireEvent.click(await screen.findByTestId('store-record'));
+      await tick();
+
+      // A later run offers no `os_unavailable` route: the unusable store is never written.
+      expect(stepSpy).not.toHaveBeenCalled();
     });
 
     it('draws the Back of a catalogue Change, and it returns to the settings', async () => {

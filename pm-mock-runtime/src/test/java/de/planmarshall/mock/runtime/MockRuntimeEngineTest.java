@@ -1397,6 +1397,20 @@ class MockRuntimeEngineTest {
     }
 
     @Test
+    @DisplayName("planStateOf maps every terminal row outcome to ended, and keeps a running row")
+    void planStateOfMapsTerminalOutcomes() {
+        assertAll("a terminal outcome ends the plan, whatever word the row carries",
+                () -> assertEquals("ended", MockRuntimeEngine.planStateOf("failed")),
+                () -> assertEquals("ended", MockRuntimeEngine.planStateOf("shipped")),
+                () -> assertEquals("ended", MockRuntimeEngine.planStateOf("cancelled")),
+                () -> assertEquals("ended", MockRuntimeEngine.planStateOf("merged")),
+                () -> assertEquals("running", MockRuntimeEngine.planStateOf("running")),
+                () -> assertEquals("staged", MockRuntimeEngine.planStateOf("staged")),
+                () -> assertEquals("waiting_for_you",
+                        MockRuntimeEngine.planStateOf("waiting for you")));
+    }
+
+    @Test
     @DisplayName("a concurrent find during an enrol does not throw")
     void concurrentFindDuringEnrolDoesNotThrow() throws Exception {
         engine.switchScenario(StandardScenarios.PROJECTS_AND_START);

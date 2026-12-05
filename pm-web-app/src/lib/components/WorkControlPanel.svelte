@@ -816,10 +816,20 @@
 
   // The completion report's Chat act opens the plan with `?chat=open`: on an ended plan that asks
   // for the ended card, which the address alone cannot reach otherwise (`completion-report.adoc:59`).
+  // A browser Back that clears the flag closes the card the address opened, so it never stands in a
+  // state the address no longer names.
+  let wasEndedChatOpen = false;
   $effect(() => {
-    if (ended && endedChatOpen && !chatOpen) {
-      void openChat();
+    if (!ended) {
+      wasEndedChatOpen = endedChatOpen;
+      return;
     }
+    if (endedChatOpen && !chatOpen) {
+      void openChat();
+    } else if (!endedChatOpen && wasEndedChatOpen && chatOpen) {
+      closeChat();
+    }
+    wasEndedChatOpen = endedChatOpen;
   });
 
   async function endTheChat(): Promise<void> {

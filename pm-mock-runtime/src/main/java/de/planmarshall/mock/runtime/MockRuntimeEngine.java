@@ -572,12 +572,18 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
     private static final String STATUS_SHIPPED = "shipped";
     /** The row status a row whose plan merged carries; it names shipped work, as {@code merged} does. */
     private static final String STATUS_COMPLETED = "completed";
+    /** The row status of a plan whose landing failed. */
+    private static final String STATUS_FAILED = "failed";
     private static final String STATUS_LANDED = "landed";
     private static final String STATUS_RETURNED = "returned";
     private static final String STATUS_HANDED_BACK = "handed back";
     private static final String STATUS_HELD = "held";
     /** The row status a plan waits in for the operator, with the spaces the queue row carries. */
     private static final String STATUS_WAITING_FOR_YOU = "waiting for you";
+    /** The row statuses that name a plan that has ended, whatever outcome they carry. */
+    private static final Set<String> TERMINAL_ROW_STATUSES = Set.of(STATUS_SHIPPED, STATUS_FAILED, STATE_MERGED,
+            STATUS_COMPLETED, STATUS_LANDED, STATUS_CANCELLED, STATUS_ABANDONED, STATUS_RETURNED,
+            STATUS_HANDED_BACK);
     /** The member an epic's {@code next} answer names the plan it started with. */
     private static final String FIELD_STARTED_PLAN = "started_plan";
     /** The member an epic's {@code next} answer names the rows it could not start with. */
@@ -6335,7 +6341,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleGetEpicActions(MockHttpResponse response, String epicId) throws IOException {
         synchronized (controlLock) {
-            response.json(200, buildEpicActions(epicId).toMap());
+            // The mode and the overlap limit ride beside the acts, as the operators of the epic's bar
+            // read them: without them the panel cannot flip the mode it does not know.
+            var body = new LinkedHashMap<String, Object>(buildEpicActions(epicId).toMap());
+            body.put("auto_enabled", controlEpicAuto.getOrDefault(epicId, true));
+            body.put(FIELD_OVERLAP_MAX_FILES, controlEpicOverlap.getOrDefault(epicId, 0));
+            response.json(200, body);
         }
     }
 
@@ -9639,6 +9650,11 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (previousState != null && (previousState.endsWith(".reconfigure")
                 || previousState.startsWith("settings.verify-providers"))) {
             recordAspectAnswer(previousState, linkName, body);
+        }
+        if (previousState != null && previousState.startsWith("harness.")
+                && ("choose".equals(linkName) || LINK_SET.equals(linkName))) {
+            // The client posts this path, not the link's own href: the choice is recorded here too.
+            recordHarnessChoice(body);
         }
         String newState;
         synchronized (this) {
@@ -13098,13 +13114,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      * @param status the row's status as the epic lists it
      * @return the plan's activity state, one wire value of the closed {@code PlanActivity} set
      */
-    private static String planStateOf(String status) {
-        return switch (status) {
-            case STATUS_WAITING_FOR_YOU -> STATE_WAITING_FOR_YOU;
-            case STATUS_SHIPPED, STATE_MERGED, STATUS_COMPLETED, STATUS_LANDED, STATUS_CANCELLED, STATUS_ABANDONED,
-                STATUS_RETURNED, STATUS_HANDED_BACK -> STATE_ENDED;
-            default -> status;
-        };
+    static String planStateOf(String status) {
+        if (STATUS_WAITING_FOR_YOU.equals(status)) {
+            return STATE_WAITING_FOR_YOU;
+        }
+        // Every terminal outcome a row can carry ends the plan: an outcome the activity set does not
+        // know (a `failed` landing, a `merged` scope end) is still an ended plan.
+        return TERMINAL_ROW_STATUSES.contains(status) ? STATE_ENDED : status;
     }
 
     /**

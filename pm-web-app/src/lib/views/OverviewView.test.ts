@@ -394,6 +394,25 @@ describe('OverviewView component', () => {
     );
   });
 
+  it('keeps a row menu when the server’s offer lists nothing the runner can run', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'epc-client-work',
+      subject_kind: 'epic',
+      state: 'running',
+      auto_enabled: true,
+      actions: [],
+    });
+    runtimeStore.update((s) => ({ ...s, lensGroup: 'epic' }));
+    render(OverviewView);
+
+    const epicCard = await screen.findByTestId('epic-card');
+    await fireEvent.click(within(epicCard).getByRole('button', { name: /client work/ }));
+
+    // The table's entries stand in: a row whose offer yields no runnable act keeps its menu, which
+    // is the only place the offer is read again.
+    expect(await screen.findByTestId('action-chat')).toBeInTheDocument();
+  });
+
   it('carries the plan’s queued chat revision on its overview row', async () => {
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
       ...mockDetailClients,

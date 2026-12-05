@@ -26,12 +26,15 @@
    */
   function record(choice: unknown): void {
     const kind = String(choice);
+    const store = stores.find((s) => s.kind === kind);
     const set = view.linkBy('set');
     if (set) {
+      // A later run offers no `os_unavailable` route: an OS store that is not available now is not
+      // recorded there, never written as the credential store.
+      if (kind === 'os' && store && !store.available) return;
       view.onLink(set.id, { current: kind });
       return;
     }
-    const store = stores.find((s) => s.kind === kind);
     const linkId = kind === 'os' && store && !store.available ? 'os_unavailable' : kind;
     const target = view.linkBy(linkId);
     if (target) view.onLink(target.id);

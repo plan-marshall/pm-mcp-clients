@@ -52,6 +52,9 @@
       // The step is consumed once, so a later visit opens the onboarding where it stands.
       runtimeStore.update((s) => ({ ...s, onboardingStep: null }));
     }
+    // The mount read has answered: a settings state from here on is a fresh return, not the stale
+    // one the store still held while a Change opened its requested step.
+    stateSettled = true;
   });
 
   $: isProjectOnboarding = $runtimeStore.currentRoute === 'project-onboarding';
@@ -115,14 +118,26 @@
   /** The settings state whose frame the view returned to, so its own answer is not replayed. */
   let returnedFromOnboarding = '';
 
+  /**
+   * Whether the mount read has answered. A stale settings state the store still holds must not drive
+   * the return: the requested step of a Change opens before that state is replaced.
+   */
+  let stateSettled = false;
+
   /** Whether the state belongs to the settings frame, whose own view draws it. */
   $: isSettingsState = stateId.startsWith('settings.');
 
   // A state of the settings frame belongs to the settings view: the onboarding answered a Change
   // (its `set`) or its `back`, so the app returns to the settings rather than drawing a fallback with
-  // no screen of its own (`machine-settings.adoc:65`). The entry is replaced, so Back never replays
-  // the same navigation into a loop.
-  $: if (isSettingsState && returnedFromOnboarding !== stateId) {
+  // no screen of its own (`machine-settings.adoc:65`). Only a state that arrives after the mount read
+  // counts, and only on the onboarding's own route: the entry is replaced, so Back never replays the
+  // navigation into a loop.
+  $: if (
+    stateSettled &&
+    isSettingsState &&
+    $runtimeStore.currentRoute === 'onboarding' &&
+    returnedFromOnboarding !== stateId
+  ) {
     returnedFromOnboarding = stateId;
     replaceAddress({ route: 'settings' });
   }

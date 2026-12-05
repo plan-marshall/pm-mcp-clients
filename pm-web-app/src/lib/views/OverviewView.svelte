@@ -537,7 +537,11 @@
         [key]: { actions: answer.actions, autoEnabled: answer.auto_enabled },
       };
     } catch {
-      // A failed read leaves the table's entries in place.
+      // A row whose acts cannot be read drops its cached offer: the table's entries stand in again,
+      // so a plan that meanwhile became pausable still offers `start` (`actsFor` without an offer).
+      const remaining = { ...rowAvailability };
+      delete remaining[key];
+      rowAvailability = remaining;
     }
   }
 
@@ -583,9 +587,14 @@
   ) {
     const handled = handledActIds(kind);
     const availability = availabilities[`${kind}:${id}`];
-    const specs: ActSpec[] = actsFor(kind, state, availability?.actions).filter((act) =>
-      handled.has(act.id),
-    );
+    const offered = actsFor(kind, state, availability?.actions).filter((act) => handled.has(act.id));
+    // An offer that leaves nothing the runner can run (an empty list, or only acts of another page)
+    // falls back to the table: a row without a menu could never read its offer again, because the
+    // menu is what asks for it.
+    const specs: ActSpec[] =
+      offered.length > 0 || availability === undefined
+        ? offered
+        : actsFor(kind, state).filter((act) => handled.has(act.id));
     return specs.map((act) => ({
       id: act.id,
       label: rowActLabel(act, availability),

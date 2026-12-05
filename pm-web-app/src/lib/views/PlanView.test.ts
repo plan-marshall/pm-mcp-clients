@@ -4483,7 +4483,13 @@ describe('PlanView chat side column', () => {
     // card, the follow-up, never the live chat.
     expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
 
-    // Closing it clears the address, so the open does not replay.
+    // A browser Back clears the flag: the card the address opened closes with it.
+    runtimeStore.update((s) => ({ ...s, chatOpen: false }));
+    await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
+
+    // The address opens it again, and closing the card clears the address, so it does not replay.
+    runtimeStore.update((s) => ({ ...s, chatOpen: true }));
+    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
     await fireEvent.click(screen.getByTestId('chat-end'));
     await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
     expect(get(runtimeStore).chatOpen).toBe(false);
