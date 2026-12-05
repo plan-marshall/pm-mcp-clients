@@ -578,9 +578,9 @@
     await act(step === 'recipe' ? 'sources' : 'back');
   }
 
-  async function addDocuments(paths: string[]): Promise<void> {
+  async function addDocuments(paths: string[], byOthers: boolean): Promise<void> {
     pickerOpen = false;
-    const result = await act('pick', { paths });
+    const result = await act('pick', { paths, by_others: byOthers });
     if (
       result?.entry?.sources.some(
         (source) => source.kind === 'documents' && source.state === 'checking',

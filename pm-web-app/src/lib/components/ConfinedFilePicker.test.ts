@@ -121,7 +121,7 @@ describe('ConfinedFilePicker', () => {
     await fireEvent.click(readme);
     await fireEvent.click(add);
 
-    expect(onAdd).toHaveBeenCalledWith(['README.md']);
+    expect(onAdd).toHaveBeenCalledWith(['README.md'], false);
     expect(add).toBeDisabled();
   });
 

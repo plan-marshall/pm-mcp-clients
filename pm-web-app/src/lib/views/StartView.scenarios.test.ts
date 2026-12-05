@@ -229,6 +229,7 @@ describe('start-documents: copied, moved, a directory, a tracked file and a refu
 
     expect(add).toHaveBeenCalledWith('ent-3f9a2c41', 'pick', {
       paths: ['pom.xml'],
+      by_others: false,
     });
     expect(await screen.findByTestId('documents-mode')).toBeInTheDocument();
     expect(screen.getByTestId('documents-mode')).toHaveTextContent(
