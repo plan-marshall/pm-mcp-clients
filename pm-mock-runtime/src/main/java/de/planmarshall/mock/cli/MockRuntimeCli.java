@@ -263,10 +263,9 @@ public final class MockRuntimeCli {
         MockRuntime runtime;
         try {
             runtime = MockRuntime.start(config);
-            // cui-rewrite:disable InvalidExceptionUsageRecipe: CLI startup boundary; a failure to start is reported and exits 1 instead of killing the process
-        }
-        /*TODO: Catch specific not RuntimeException. Suppress: // cui-rewrite:disable InvalidExceptionUsageRecipe*/
-        catch (IOException | RuntimeException e) {
+            // CLI startup boundary: a failure to start is reported and exits 1 instead of killing the process
+            // cui-rewrite:disable InvalidExceptionUsageRecipe
+        } catch (IOException | RuntimeException e) {
             err.println("Error starting mock runtime: " + e.getMessage());
             return 1;
         }
