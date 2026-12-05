@@ -177,7 +177,9 @@ class LiteralTextGuardTest {
         assertFalse(isUserFacing("scan_harnesses"), "a wire value is no text");
         assertFalse(isUserFacing("system --by role"), "a command line of verbs and options is no text");
         assertTrue(isUserFacing("Projects"), "a single word is text");
-        assertTrue(isUserFacing("browser"), "a lowercase word that is no verb, option, key or wire value is text");
+        // `browser` became the leaf of `web.settings.tab.browser` (PLAN-85), so the sample word is
+        // one no catalogue key carries: the guard reads the last segment of every key as a value.
+        assertTrue(isUserFacing("quokka"), "a lowercase word that is no verb, option, key or wire value is text");
         assertTrue(isUserFacing("{status} No paired devices."), "a brace alone does not make a literal a JSON fragment");
         assertFalse(isUserFacing("{\"running\":false}"), "a JSON fragment is no text");
     }

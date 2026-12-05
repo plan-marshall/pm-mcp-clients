@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import { get, type Writable } from 'svelte/store';
 import { messagesStore } from '../lib/i18n';
 import Layout from './+layout.svelte';
@@ -102,7 +102,12 @@ describe('the app shell', () => {
     expect(get(runtimeStore).currentRoute).toBe('designer');
   });
 
-  it('exercises shellGone by unmounting while the catalogue wait is unresolved', async () => {
+  it('does not start the runtime when the shell unmounts while the catalogue loads', async () => {
+    // The catalogue the load itself produces is the condition to wait on: it is set just before the
+    // shell would hand over to `initRuntime`. With the `shellGone` guard the runtime never starts;
+    // without it, `isInitialized` flips and the top bar asks for the connection status.
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    messagesStore.set({});
     let resolveMessages!: (messages: Record<string, string>) => void;
     const pendingMessages = new Promise<Record<string, string>>((resolve) => {
       resolveMessages = resolve;
@@ -117,9 +122,10 @@ describe('the app shell', () => {
 
     resolveMessages(loadMessages('en'));
     await waitFor(() => expect(get(messagesStore)['web.frame.brand']).toBeDefined());
+    await tick();
 
-    expect(getConnSpy).not.toHaveBeenCalled();
     expect(get(runtimeStore).isInitialized).toBe(false);
+    expect(getConnSpy).not.toHaveBeenCalled();
   });
 
   it('gives the header actions a hover advisory that adds to their label', async () => {
