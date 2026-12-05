@@ -10,12 +10,10 @@
 package de.planmarshall.api.guard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
@@ -25,7 +23,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Pattern;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -64,7 +61,7 @@ class TestSourceRulesTest {
 
     @Test
     @DisplayName("the scan reaches the test sources of every Java module")
-    void scanReachesEveryModule() throws IOException {
+    void scanReachesEveryModule() throws Exception {
         var names = testSources().stream().map(path -> path.getFileName().toString()).toList();
 
         assertTrue(names.contains("HarnessIsolationArchTest.java"),
@@ -81,14 +78,14 @@ class TestSourceRulesTest {
 
         @Test
         @DisplayName("the tree is clean")
-        void treeIsClean() throws IOException {
+        void treeIsClean() throws Exception {
             assertEquals(List.of(), violationsInTree(TestSourceRulesTest::hamcrestImports),
                     "a test source imports org.hamcrest");
         }
 
         @Test
         @DisplayName("the control import is found at its line")
-        void controlImportIsFound() throws IOException {
+        void controlImportIsFound() throws Exception {
             var violations = violationsInFixture(TestSourceRulesTest::hamcrestImports, "hamcrest-import.txt");
 
             assertEquals(1, violations.size(), () -> "the control's import must trip the rule: " + violations);
@@ -97,7 +94,7 @@ class TestSourceRulesTest {
 
         @Test
         @DisplayName("a mention in a comment is ignored")
-        void mentionInCommentIsIgnored() throws IOException {
+        void mentionInCommentIsIgnored() throws Exception {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::hamcrestImports, "mentions-only.txt"),
                     "a comment that names org.hamcrest is not an import");
@@ -110,14 +107,14 @@ class TestSourceRulesTest {
 
         @Test
         @DisplayName("the tree is clean")
-        void treeIsClean() throws IOException {
+        void treeIsClean() throws Exception {
             assertEquals(List.of(), violationsInTree(TestSourceRulesTest::documentationReads),
                     "a test reads a file below doc/ or an *.adoc file");
         }
 
         @Test
         @DisplayName("the control read is found at its line")
-        void controlReadIsFound() throws IOException {
+        void controlReadIsFound() throws Exception {
             var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read.txt");
 
             assertEquals(1, violations.size(), () -> "the control's doc read must trip the rule: " + violations);
@@ -126,7 +123,7 @@ class TestSourceRulesTest {
 
         @Test
         @DisplayName("a doc path at rest and a comment that names a read are ignored")
-        void dataAndCommentAreIgnored() throws IOException {
+        void dataAndCommentAreIgnored() throws Exception {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::documentationReads, "mentions-only.txt"),
                     "a doc path in a string that is not a file-API argument is data, not a read");
@@ -139,14 +136,14 @@ class TestSourceRulesTest {
 
         @Test
         @DisplayName("the tree is clean")
-        void treeIsClean() throws IOException {
+        void treeIsClean() throws Exception {
             assertEquals(List.of(), violationsInTree(TestSourceRulesTest::unlockedLoggers),
                     "a class carries @EnableTestLogger without @ResourceLock");
         }
 
         @Test
         @DisplayName("the control class is found at its declaration")
-        void controlClassIsFound() throws IOException {
+        void controlClassIsFound() throws Exception {
             var violations = violationsInFixture(TestSourceRulesTest::unlockedLoggers, "unlocked-logger.txt");
 
             assertEquals(1, violations.size(), () -> "the control's logger must trip the rule: " + violations);
@@ -156,7 +153,7 @@ class TestSourceRulesTest {
 
         @Test
         @DisplayName("a logger named in a comment is ignored")
-        void loggerInCommentIsIgnored() throws IOException {
+        void loggerInCommentIsIgnored() throws Exception {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::unlockedLoggers, "mentions-only.txt"),
                     "a comment that names the logger annotation is not a logger class");
