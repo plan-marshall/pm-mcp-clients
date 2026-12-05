@@ -2096,7 +2096,12 @@ function applyOnboardingState(state: OnboardingState, seq: number): boolean {
     activeStep,
     completedSteps: completed,
     onboardingRefusal: clearsRefusal ? null : s.onboardingRefusal,
-    isOnboarded: state.state === 'onboard.completed' ? true : s.isOnboarded,
+    // The runtime serves the settings frame only to an onboarded machine: its own status says so
+    // for a `settings.*` state, so the settings view may draw as soon as the state arrives.
+    isOnboarded:
+      state.state === 'onboard.completed' || (state.state?.startsWith('settings.') ?? false)
+        ? true
+        : s.isOnboarded,
   }));
   return true;
 }

@@ -1546,6 +1546,7 @@ describe('OnboardingView against the mock runtime states', () => {
       // The settings frame's own state returns the app to the settings: the design's rule
       // (`machine-settings.adoc:65`), never the "not available" card.
       await waitFor(() => expect(get(runtimeStore).currentRoute).toBe('settings'));
+      expect(get(runtimeStore).isOnboarded).toBe(true);
       expect(screen.queryByTestId('missing-screen')).toBeNull();
       expect(document.querySelector('[role="alert"]')).toBeNull();
     });
