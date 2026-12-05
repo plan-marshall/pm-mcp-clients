@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.BufferedReader;
 import java.io.IOError;
 import java.io.IOException;
@@ -623,7 +625,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 printReleaseBlock(out, locale, project);
                 if (reason == null || reason.isBlank()) {
-                    var prompt = text(locale, "project.release.reason") + "  \u203a ";
+                    var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
                     var line = readLineSafe(reader, prompt);
                     reason = line != null && !line.isBlank() ? line.trim()
                                         : text(locale, "project.release.reason_default");
@@ -872,7 +874,7 @@ public final class ProjectCommand implements Callable<Integer> {
                         String explanation) {
         var yesText = MessageCatalogue.format(locale, "operator.project.detail.yes", Map.of());
         var keepItText = MessageCatalogue.format(locale, "operator.projects.keep_it", Map.of());
-        var prompt = question + "? " + yesKey(locale) + ") " + yesText + "   n) " + keepItText + "   ?   \u203a ";
+        var prompt = question + "? " + yesKey(locale) + ") " + yesText + "   n) " + keepItText + "   ?   " + Glyphs.CHEVRON + " ";
         while (true) {
             var line = readLineSafe(reader, prompt);
             if (line == null) {

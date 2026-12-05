@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Map;
@@ -137,14 +139,14 @@ final class ReviewCommand implements Callable<Integer> {
             // The tree above names each failing check; the refusal of the agreement goes to stderr.
             out.flush();
             var err = spec.commandLine().getErr();
-            err.println("✗ " + MessageCatalogue.format(locale, "decomposition.checks_fail",
+            err.println(Glyphs.CROSS + " " + MessageCatalogue.format(locale, "decomposition.checks_fail",
                                 Map.of("count", cut.findings().size())));
             err.flush();
             return 1;
         }
         // a commit the runtime refuses is its refusal, with the reason it gives
         DecompositionSupport.commit(context, projectId, epicId);
-        out.println("✓ " + MessageCatalogue.format(locale, "decomposition.committed",
+        out.println(Glyphs.CHECK + " " + MessageCatalogue.format(locale, "decomposition.committed",
                             Map.of("epic", OutputSafety.stripControlSequences(cut.epicId()),
                                                 "workstreams", cut.workstreams().size(),
                                                 "plans", cut.stagedPlanCount())));
@@ -362,7 +364,7 @@ final class DecompositionSupport {
             printWorkstream(out, locale, workstream);
         }
         for (var finding : cut.findings()) {
-            var mark = finding.severity() == CheckSeverity.ERROR ? "✗" : "!";
+            var mark = finding.severity() == CheckSeverity.ERROR ? Glyphs.CROSS : "!";
             out.printf("  %s %s%n", mark, OutputSafety.stripControlSequences(finding.message()));
         }
         if (cut.everyCheckPasses()) {

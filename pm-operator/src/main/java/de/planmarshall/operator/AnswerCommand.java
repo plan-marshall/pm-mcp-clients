@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.LinkedHashMap;
@@ -755,7 +757,7 @@ public final class AnswerCommand implements Callable<Integer> {
     private static String promptWaiverReason(LineReader reader, PrintWriter out, String locale) {
         String reqReason = "";
         while (reqReason.isBlank()) {
-            var line = readLineSafe(reader, getMessage(locale, "operator.decision.reason_prompt") + " › ");
+            var line = readLineSafe(reader, getMessage(locale, "operator.decision.reason_prompt") + " " + Glyphs.CHEVRON + " ");
             if (line.isBlank()) {
                 out.println(getMessage(locale, "operator.decision.reason_required"));
                 out.flush();
@@ -1103,7 +1105,7 @@ public final class AnswerCommand implements Callable<Integer> {
         for (var opt : part.options()) {
             var isRec = stake != DecisionStake.COSTLY
                                 && recommended != null && opt.key().equalsIgnoreCase(recommended.key());
-            var recMark = isRec ? " ←" : "  ";
+            var recMark = isRec ? " " + Glyphs.ARROW_LEFT : "  ";
             var supportStr = formatOptionSupport(opt, isRec, part, locale);
             out.printf("    %s) %-25s%s  %s", opt.key(), TerminalSanitizer.sanitizeLine(opt.label()), recMark, supportStr);
             out.println();
@@ -1316,7 +1318,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         sb.append("   ").append(getMessage(locale, "operator.decision.prompt.none_fits"));
         sb.append("   ").append(getMessage(locale, "operator.decision.prompt.later"));
-        sb.append("   ").append(getMessage(locale, "operator.decision.prompt.help")).append("   › ");
+        sb.append("   ").append(getMessage(locale, "operator.decision.prompt.help")).append("   " + Glyphs.CHEVRON + " ");
         return sb.toString();
     }
 
@@ -1383,7 +1385,7 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     private static @Nullable String promptNote(LineReader reader, String locale, @Nullable String currentNote) {
-        var noteInput = readLineSafe(reader, getMessage(locale, "operator.decision.note_prompt") + " › ");
+        var noteInput = readLineSafe(reader, getMessage(locale, "operator.decision.note_prompt") + " " + Glyphs.CHEVRON + " ");
         if (!noteInput.isBlank()) {
             return noteInput.trim();
         }
@@ -1546,7 +1548,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var confirmPrompt = MessageCatalogue.format(locale, "operator.decision.none_fits_confirm", Map.of(
                             SCOPE_KEY, scopeSelector(envelope),
                             PROJECT_KEY, projectNoun(envelope, locale)
-        )) + " [Enter]   " + getMessage(locale, "operator.decision.prompt.back") + "   › ";
+        )) + " [Enter]   " + getMessage(locale, "operator.decision.prompt.back") + "   " + Glyphs.CHEVRON + " ";
         while (true) {
             var confirm = readLineSafe(reader, confirmPrompt);
             var choice = confirm.trim();
@@ -1618,7 +1620,7 @@ public final class AnswerCommand implements Callable<Integer> {
 
     private @Nullable PartAnswer readOwnWords(DialogueSession session, DecisionEnvelope envelope,
                         String locale) throws IOException {
-        var wordsPrompt = getMessage(locale, "operator.decision.own_words_prompt") + " › ";
+        var wordsPrompt = getMessage(locale, "operator.decision.own_words_prompt") + " " + Glyphs.CHEVRON + " ";
         while (true) {
             var wordsInput = readLineSafe(session.reader(), wordsPrompt).trim();
             if (wordsInput.isEmpty()) {
@@ -1687,7 +1689,7 @@ public final class AnswerCommand implements Callable<Integer> {
                             ROLE_KEY, "interpret",
                             "question", TerminalSanitizer.sanitizeLine(question)
         )));
-        var reply = readLineSafe(session.reader(), getMessage(locale, "operator.decision.reply_prompt") + " › ");
+        var reply = readLineSafe(session.reader(), getMessage(locale, "operator.decision.reply_prompt") + " " + Glyphs.CHEVRON + " ");
         var combinedWords = words + ". " + reply.trim();
         var clarifiedInterp = interpret(session, envelope, combinedWords);
         if (clarifiedInterp.interpretationType() != InterpretationType.UNCLEAR) {

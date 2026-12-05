@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -498,7 +500,7 @@ final class WorkActionDialogue {
         var label = label(line.label());
         var note = line.note() != null ? OutputSafety.stripControlSequences(line.note()) : null;
         return MessageCatalogue.format(prompt.locale(), "operator.actions.archive.check",
-                            Map.of("mark", line.passed() ? "\u2713" : "\u2717", "label", label,
+                            Map.of("mark", line.passed() ? Glyphs.CHECK : Glyphs.CROSS, "label", label,
                                                 "note", note != null ? note : ""));
     }
 

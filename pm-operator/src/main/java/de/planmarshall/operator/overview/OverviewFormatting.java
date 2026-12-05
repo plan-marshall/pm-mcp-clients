@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.overview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -35,10 +37,10 @@ import de.planmarshall.operator.OutputSafety;
 public final class OverviewFormatting {
 
     /** Glyph for a plan row ({@code ▸}). */
-    public static final String PLAN_GLYPH = "\u25b8";
+    public static final String PLAN_GLYPH = Glyphs.PLAN;
 
     /** Glyph for an epic row ({@code ◇}). */
-    public static final String EPIC_GLYPH = "\u25c7";
+    public static final String EPIC_GLYPH = Glyphs.EPIC;
 
     private static final String KIND_PAUSED = "paused";
     private static final String CMD_ANSWER = "answer";
@@ -203,7 +205,7 @@ public final class OverviewFormatting {
         var label = MessageCatalogue.format(locale, labelKey, Map.of());
         if (count > 1) {
             var countPrefix = MessageCatalogue.format(locale, "overview.needs.count", Map.of("count", count));
-            return countPrefix + " \u00b7 " + label;
+            return countPrefix + Glyphs.SEP + label;
         }
         return key != null
                             ? label

@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-44",
-  "slug": "cli-colour-roles-and-brand",
+  "id": "PLAN-240",
+  "slug": "cli-roles-applied-and-brand-line",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 44
+  "seq": 240
 }
