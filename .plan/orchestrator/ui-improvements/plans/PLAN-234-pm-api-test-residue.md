@@ -7,6 +7,8 @@ workstream: WS-01
 
 > **Landing note 2026-12-03 (PLAN-213 landed, #699 `1be53b58`; `landings/PLAN-213.md`):** an absent `blocks` reads as unknown in both clients (`NeedsOperatorItem`/`DecisionEnvelope.blocksOf`, `blockWordText`, `AnswerCommand`, `NeedsCommand`); PLAN-213 is no longer running, so its overlap and "run after 213" lines are closed (`client.ts`, `DecisionView.test.ts`, `DecisionRecordsTest`, `NeedsAndFindContractTest`, `AnswerCommand`, `QuestionsCommand`, `ConsoleNotice` are on `main`): re-read the anchors at emit. Its deliverable 5 (the mock's `ChatRegistry.blocksOf`) was NOT taken and `ChatRegistry.java` is untouched.
 
+> **Emit note 2026-12-05** (the operator: "analyze, land and emit"; gates at emit: surface declarative, spec-skills `emit_allowed`, 0 done-when findings, no blocking verdict row; 0 files shared with the running PLAN-204): grounded at `1480bb14`; since then PLAN-213 (#699), 214 (#715), 233 (#714), 235 (#716) and 232 (#721) landed (`StateDefinitionTest.java` was touched by #716 and #722; PLAN-232 reports the flaky `EntryRecordsTest.runtimeEntryResourceRefusesAMalformedLegacyPort[2]`: an unseeded `Generators.nonBlankStrings()` can parse as a port, seed `-7288650270389524023L`; a letter-only generator or a seed fixes it, optional here): re-read every anchor at start (verify-first).
+
 ## Objective
 
 Close the test-suite hygiene items the landings left open: the two log-asserting classes run concurrently with no `@ResourceLock`, nothing fails a test on a Hamcrest import or on a test that reads a documentation file (ADR 002), the shipped-profile test does not check the JSON-pointer escape rule, and one `Generators.nonEmptyStrings()` flake source remains. Last, raise `pm-api` branch coverage to the 0.80 the project requires.

@@ -9,6 +9,10 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-214 (#715 `bbbe0b4f`) landed: line shifts `client.ts` +10 after `:553`, `MockRuntimeEngine.java` +1 after about `:1580` and about +3 after `:9044`, `PlanChanges.svelte` about +19 after `:400`, `running-work.json` +2 after `:3608`; `fix-relay`'s `change` is now 16/340/27/2 (a cut list of 12 plus 4). `MockRuntimeEngine.java:6100-6104` is `:6101-6105` (line 39).
 
+> **Landing note 2026-12-05:** PLAN-217 (#720 `a2547b10`) and PLAN-221 (#722 `ba3b8b66`) landed and their overlaps with this plan are closed; `PlanView.svelte` moved +24 to +27 lines across `:560-2470` and +40 after the Intent block (the Prettier fold re-indented the hot file: review its diffs with `-w`), `DecisionView.svelte` +18 (`isBlocking` `:275-277`; the fixture `answer_type` is now `one_option`), `DecisionView.test.ts` +727; `isBlocking` was never fixed by PLAN-217 (D4 below is still open). Re-read every anchor at start.
+
+> **Emit note 2026-12-05** (the operator: "analyze, land and emit"; gates at emit: surface declarative, spec-skills `emit_allowed`, 0 done-when findings, no blocking verdict row; 2 files shared with the running PLAN-204 (`EpicView.svelte`, `EpicView.test.ts`, deliverable 2), below the five code files of the overlap rule; 0 with 217 and 221, which have landed; 1 file with the emitted PLAN-85 (`onboarding.spec.js`)): eight deliverables after R22.3 (7 and 8 are the onboarding majors of PLAN-235); merge main first, re-read every anchor at start (verify-first); PLAN-204 edits `EpicView` and `EpicIntentPanel`: take its change as the base for deliverable 2 and connect no store with a list column.
+
 ## Objective
 
 Close the defects and gaps the four landings of the chat and overview wave named and nobody owns: the phone shell goes inert on routes that host no chat; an ended plan docks the live chat; the overview's row menu has lost the epic's `next`, `auto` and `common_files` acts and shows every act as available; two readers still break the rule "an absent `blocks` is unknown, never a default"; and the mock's epic cancel and `next` leave three small gaps. Every deliverable is small and independent; none changes a contract. Deliverables 7 and 8 close what the PLAN-235 landing (#716) left: the onboarding's harness Change writes nothing, Back from a Change lands on the "not available" error card, two reconfigure states draw no Back, and the engine-order guard test passes about half the time.
@@ -21,7 +25,7 @@ Close the defects and gaps the four landings of the chat and overview wave named
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Persona: implementer
 2. An ended plan and an epic in a list column host no live chat (`landings/PLAN-192.md` L3-2, L3-3, L3-4).
-   - `PlanView.svelte:2161` passes `sideOpen={chatOpen}` regardless of `ended`; `CompletionReportView.svelte:359` opens `plan … chat: true` ("chat_ended") and now docks the live `Chat` store beside the ended follow-up, which used to be a no-op. Decide at outline (default: an ended plan never docks the live chat; the ended act keeps `openChat()` and the `ChatPanel` ended branch).
+   - `PlanView.svelte:2188` passes `sideOpen={chatOpen}` regardless of `ended`; `CompletionReportView.svelte:359` opens `plan … chat: true` ("chat_ended") and now docks the live `Chat` store beside the ended follow-up, which used to be a no-op. Decide at outline (default: an ended plan never docks the live chat; the ended act keeps `openChat()` and the `ChatPanel` ended branch).
    - `EpicView.svelte:78-135` connects a store whenever `chatOpen`, also with `listColumn` (`:188`), where `ObjectPage` draws no side column and `onChat` is null (`:898`): a hidden store connects. Connect only when the side column is drawn.
    - Add the missing view test that the live `ChatPanel` is absent beside the side `Chat` on the plan page.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
@@ -89,11 +93,11 @@ Close the defects and gaps the four landings of the chat and overview wave named
 ## Claim Labels
 
 - OBSERVED: `AppShell.svelte:54` reads `$runtimeStore.chatOpen` for the phone inert — read at `44455911`
-- OBSERVED: `PlanView.svelte:2161` `<ObjectPage side={planChatSide} sideOpen={chatOpen} onHideSide={hidePlanChat}>`, `:454-480` `revisionChatHref` writes `/decisions/…?chat=open` and `/entries/…?chat=open`
+- OBSERVED: `PlanView.svelte:2188` `<ObjectPage side={planChatSide} sideOpen={chatOpen} onHideSide={hidePlanChat}>`, `:453-479` `revisionChatHref` writes `/decisions/…?chat=open` and `/entries/…?chat=open`
 - OBSERVED: `EpicView.svelte:78` `chatOpen`, `:188` `listColumn`, `:898-899` `onChat={listColumn ? null : openEpicChat}`
 - OBSERVED: `CompletionReportView.svelte:358-359` opens `plan … chat: true` for `control.plan.chat_ended.title`
 - OBSERVED: `OverviewView.svelte:525-527` the `parameterised` set `next`, `auto`, `common_files`
-- OBSERVED: `ConsoleNotice.java:581-587` `summaryOf` and `DecisionView.svelte:257-259` `isBlocking`
+- OBSERVED: `ConsoleNotice.java:581-587` `summaryOf` and `DecisionView.svelte:275-277` `isBlocking`
 - OBSERVED: `MockRuntimeEngine.java` `cancelEpicPlans` `:6457-6481`, `scopeOf` `:2804`, the `next` refusal `:6100-6104`, `:6522-6525`
 - HYPOTHESIS: a store flag set by the `ObjectPage` that draws the `SideColumn` on a phone is enough for `AppShell` (a context or a prop are the alternatives) — decide at outline; verify with a route that writes `chat=open` and hosts none
 - HYPOTHESIS: the epic acts' neutral labels exist in both packs at `control.en.properties` and `control.de.properties` under the names given — confirm by search; a missing key is added in both languages
@@ -135,7 +139,7 @@ Close the defects and gaps the four landings of the chat and overview wave named
 - OBSERVED: `pm-web-app/src/lib/views/OnboardingView.scenarios.test.ts`
 - OBSERVED: `pm-web-e2e/tests/onboarding.spec.js`
 - OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/scenario/StateDefinitionTest.java`
-- HYPOTHESIS: `pm-api/src/main/resources/messages/control.en.properties` and `control.de.properties` — the epic acts' labels and the dead `control.actions.open*` keys
+- HYPOTHESIS: `pm-api/src/main/resources/messages/control.en.properties` and `pm-api/src/main/resources/messages/control.de.properties` — the epic acts' labels and the dead `control.actions.open*` keys
 - OBSERVED: `pm-web-app/src/lib/views/onboarding/HarnessChooseScreen.svelte:28-33` `onCheck` ignores `chosen`/`defaultId` (`HarnessChoice.svelte:38`), `OnboardingView.scenarios.test.ts:1461-1488` pins `set` with `{}`; `screens.ts:240-242` `OTHER_FRAME_STATES` holds `settings.choose`; `ModelsScreen.svelte:45`, `ProvidersScreen.svelte:19` draw no Back — read at `79effc72`
 - HYPOTHESIS: the settings route is reachable from the onboarding view by `goto` and `machine-settings.adoc:65` is the rule to follow (decide at outline; the settings route name is in `AppRouter`)
 - HYPOTHESIS: `doc/design/shared/needs-and-find.adoc` — only if the sort rule needs a word
@@ -144,7 +148,7 @@ Close the defects and gaps the four landings of the chat and overview wave named
 
 - Depends on: none; PLAN-192, 213, 216 and 212 have merged.
 - Overlaps with the running plan PLAN-204 (the other overlaps of this list, PLAN-207, 211 and 218, have landed and are closed; the plan emits when 204 has merged, or the operator accepts the overlap): PLAN-204 (`EpicView.svelte`, `EpicView.test.ts`: deliverable 2), PLAN-207 (`WorkControlPanel.svelte`, its test, `control.spec.js`: deliverable 3 and the dialog conversion), PLAN-211 (`OverviewView.svelte`, `PlanChanges`, components: deliverable 3), PLAN-218 (none expected). Re-read the cross-check at emit.
-- Overlaps with the staged plans: PLAN-209 (`EpicView.svelte`, `PlanView.svelte`), PLAN-221 (`PlanView.svelte`, `PlanIntentPanel`), PLAN-137 and PLAN-193 (parked; `WorkControlPanel`, `control.spec.js`, `workspace.spec.js`). Never beside PLAN-137 or 193.
+- Overlaps with the staged plans: PLAN-209 (`EpicView.svelte`, `PlanView.svelte`), PLAN-137 and PLAN-193 (parked; `WorkControlPanel`, `control.spec.js`, `workspace.spec.js`). Never beside PLAN-137 or 193.
 - Adjacent to: PLAN-234 (the pm-api test residue; no shared file expected).
 
 ## Hand-Off Command
