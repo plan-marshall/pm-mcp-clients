@@ -10,6 +10,16 @@ class MentionsOnlyFixture {
         return "doc/specification/example.adoc";
     }
 
+    String example = "Files.readString(\"doc/design/x.adoc\")";
+
+    String block = """
+            import org.hamcrest.MatcherAssert;
+            @EnableTestLogger
+            class Example {
+                String read() { return Files.readString(Path.of("doc/x.adoc")); }
+            }
+            """;
+
     Object notAFileApi() {
         return new ChangedFile("doc/design/x.adoc");
     }
