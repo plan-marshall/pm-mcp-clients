@@ -59,8 +59,8 @@ import org.junit.jupiter.params.provider.ValueSource;
  * 002 allows. It finds the repository root from
  * the code source of this class, so it needs no system property and no copy of a sibling tree: a full
  * checkout holds the test sources of every module and a conforming build scans them all from this one
- * test. The module list comes from the root POM's {@code <module>} declarations, never a copy. Each
- * rule names the offending file, and the line where it reads one. The fixtures below
+ * test. The module list comes from the root POM's {@code <module>} declarations, never a copy. The
+ * file-and-line rules name both; the package rule names the file. The fixtures below
  * {@code pm-api/src/test/resources/guard} prove that a rule trips on a positive control and stays
  * silent on a mention in a comment, on a string that is not a file-API argument, and on a text-block
  * example.
