@@ -21,25 +21,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Guards the exception-marker rule of the mock runtime's main sources: every
- * {@code cui-rewrite:disable InvalidExceptionUsageRecipe} marker carries a reason, and no
- * {@code catch} of {@code RuntimeException} or {@code Exception} — alone or in a multi-catch —
- * appears without one.
+ * Guards the exception-marker rule of the mock runtime's main sources: a kept
+ * {@code cui-rewrite:disable InvalidExceptionUsageRecipe} marker must be the EXACT plain comment
+ * (a suffix after the recipe name makes the OpenRewrite recipe rewrite the catch), it must carry its
+ * reason as a non-marker comment on the nearest preceding non-blank line, and no {@code catch} of
+ * {@code RuntimeException} or {@code Exception} — alone or in a multi-catch — may appear without one.
  * <p>
- * The scan reads {@code src/main/java} text, which ADR 002 allows, and never {@code doc/}. It
- * works line by line: a marker is clean when it carries a reason — either a colon and non-blank
- * text after the recipe name, or a non-marker comment on the nearest preceding non-blank line
- * (the recipe itself only honours the exact plain marker, so a kept catch puts its reason on the
- * line above). A broad catch is clean when the nearest preceding non-blank line carries a marker.
- * A broker is matched inside the {@code catch (...)} parentheses only, so a subclass such as
- * {@code ScenarioValidationException} is not a broad catch. The number of kept markers is not
- * fixed here; each one must simply carry its reason.
+ * The exact plain form is not a style choice: a {@code -Ppre-commit} run rewrites a marker that
+ * carries a reason on the same comment, so the reason travels above it. The scan reads
+ * {@code src/main/java} text, which ADR 002 allows, and never {@code doc/}. A broad type is matched
+ * inside the {@code catch (...)} parentheses only, so a subclass such as
+ * {@code ScenarioValidationException} is not a broad catch. The number of kept markers is not fixed
+ * here; each one must simply carry its reason.
  */
 @DisplayName("exception-marker guard")
 class ExceptionMarkerGuardTest {
@@ -47,14 +45,17 @@ class ExceptionMarkerGuardTest {
     /** The module's production sources, relative to the module working directory. */
     private static final Path MAIN_SOURCES = Path.of("src/main/java");
 
-    /** The positive and negative controls of the two rules. */
+    /** The positive and negative controls of the rules. */
     private static final Path FIXTURES = Path.of("src/test/resources/guard");
 
     /** The recipe name that opens a suppression marker. */
     private static final String MARKER = "cui-rewrite:disable InvalidExceptionUsageRecipe";
 
-    /** The rule a marker line without a reason trips. */
+    /** The rule a plain marker without a reason on the line above trips. */
     private static final String RULE_MARKER_REASON = "marker-without-reason";
+
+    /** The rule a marker with text after the recipe name trips: the recipe rewrites it. */
+    private static final String RULE_MARKER_SUFFIX = "marker-suffix-breaks-suppression";
 
     /** The rule a broad catch without a preceding marker trips. */
     private static final String RULE_UNMARKED_BROAD_CATCH = "unmarked-broad-catch";
@@ -65,23 +66,20 @@ class ExceptionMarkerGuardTest {
     /** A catch of the generic type, not a subclass whose name merely ends in {@code Exception}. */
     private static final Pattern BROAD_TYPE = Pattern.compile("(?<![\\w$])(RuntimeException|Exception)(?![\\w$])");
 
-    /** The marker followed by a colon and a non-blank reason on the same line. */
-    private static final Pattern MARKER_WITH_REASON = Pattern.compile(Pattern.quote(MARKER) + ":\\s*\\S");
-
     @Nested
     @DisplayName("the main sources")
     class MainSources {
 
         @Test
-        @DisplayName("every marker carries a reason and every broad catch carries a marker")
-        void treeIsClean() throws Exception {
+        @DisplayName("every marker is plain with a reason above, and every broad catch is marked")
+        void treeIsClean() throws IOException {
             assertEquals(List.of(), scan(MAIN_SOURCES),
-                    "a marker lacks a reason, or a catch of RuntimeException/Exception lacks a marker");
+                    "a marker lacks a reason above it, carries a suffix, or a broad catch lacks a marker");
         }
 
         @Test
         @DisplayName("the scan reaches the production sources")
-        void scanReachesTheSources() throws Exception {
+        void scanReachesTheSources() throws IOException {
             var names = filesUnder(MAIN_SOURCES).stream().map(path -> path.getFileName().toString()).toList();
 
             assertAll(
@@ -92,12 +90,12 @@ class ExceptionMarkerGuardTest {
     }
 
     @Nested
-    @DisplayName("a marker without a reason")
+    @DisplayName("a plain marker without a reason above")
     class MarkerWithoutReason {
 
         @Test
         @DisplayName("trips the rule at its own line")
-        void trips() throws Exception {
+        void trips() throws IOException {
             var violations = scan(FIXTURES.resolve("marker-without-reason.txt"));
 
             assertAll(
@@ -108,12 +106,28 @@ class ExceptionMarkerGuardTest {
     }
 
     @Nested
+    @DisplayName("a marker with a suffix")
+    class MarkerWithSuffix {
+
+        @Test
+        @DisplayName("trips the rule even with a reason above, because the recipe rewrites it")
+        void trips() throws IOException {
+            var violations = scan(FIXTURES.resolve("marker-with-suffix.txt"));
+
+            assertAll(
+                    () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
+                    () -> assertEquals(RULE_MARKER_SUFFIX, violations.getFirst().rule()),
+                    () -> assertEquals(6, violations.getFirst().line(), "the marker sits on line 6"));
+        }
+    }
+
+    @Nested
     @DisplayName("a broad catch without a marker")
     class BroadCatchWithoutMarker {
 
         @Test
         @DisplayName("trips the rule")
-        void trips() throws Exception {
+        void trips() throws IOException {
             var violations = scan(FIXTURES.resolve("catch-without-marker.txt"));
 
             assertAll(
@@ -124,8 +138,19 @@ class ExceptionMarkerGuardTest {
 
         @Test
         @DisplayName("trips the rule inside a multi-catch that names Exception")
-        void tripsInsideMultiCatch() throws Exception {
+        void tripsInsideMultiCatch() throws IOException {
             var violations = scan(FIXTURES.resolve("catch-with-multicatch-exception.txt"));
+
+            assertAll(
+                    () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
+                    () -> assertEquals(RULE_UNMARKED_BROAD_CATCH, violations.getFirst().rule()),
+                    () -> assertEquals(5, violations.getFirst().line(), "the catch sits on line 5"));
+        }
+
+        @Test
+        @DisplayName("trips the rule for a single RuntimeException catch")
+        void tripsOnSingleType() throws IOException {
+            var violations = scan(FIXTURES.resolve("catch-runtime-exception.txt"));
 
             assertAll(
                     () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
@@ -139,10 +164,10 @@ class ExceptionMarkerGuardTest {
     class NegativeControl {
 
         @Test
-        @DisplayName("stays silent on a reason-bearing marker and a specific-type catch")
-        void staysSilent() throws Exception {
+        @DisplayName("stays silent on a plain marker with a reason above and a specific-type catch")
+        void staysSilent() throws IOException {
             assertEquals(List.of(), scan(FIXTURES.resolve("clean.txt")),
-                    "a reason-bearing marker and a specific-type catch must pass");
+                    "a plain marker with a reason above and a specific-type catch must pass");
         }
     }
 
@@ -177,8 +202,12 @@ class ExceptionMarkerGuardTest {
         var violations = new ArrayList<Violation>();
         for (var index = 0; index < lines.size(); index++) {
             var line = lines.get(index);
-            if (line.contains(MARKER) && !hasReason(lines, index)) {
-                violations.add(new Violation(file, index + 1, RULE_MARKER_REASON));
+            if (line.contains(MARKER)) {
+                if (!suffixAfterMarker(line).isEmpty()) {
+                    violations.add(new Violation(file, index + 1, RULE_MARKER_SUFFIX));
+                } else if (!hasReasonAbove(lines, index)) {
+                    violations.add(new Violation(file, index + 1, RULE_MARKER_REASON));
+                }
             }
             if (isCommentLine(line)) {
                 continue;
@@ -194,14 +223,14 @@ class ExceptionMarkerGuardTest {
         return violations;
     }
 
-    /**
-     * A marker carries its reason on its own line after a colon, or in the comment immediately
-     * above it — the form the recipe leaves intact, since it only honours the exact plain marker.
-     */
-    private static boolean hasReason(List<String> lines, int markerLine) {
-        if (MARKER_WITH_REASON.matcher(lines.get(markerLine)).find()) {
-            return true;
-        }
+    /** The text after the recipe name; only blank means the plain form the recipe honours. */
+    private static String suffixAfterMarker(String line) {
+        var end = line.indexOf(MARKER) + MARKER.length();
+        return line.substring(end).strip();
+    }
+
+    /** The marker carries its reason in the non-marker comment on the nearest preceding line. */
+    private static boolean hasReasonAbove(List<String> lines, int markerLine) {
         for (var index = markerLine - 1; index >= 0; index--) {
             var candidate = lines.get(index).strip();
             if (candidate.isEmpty()) {

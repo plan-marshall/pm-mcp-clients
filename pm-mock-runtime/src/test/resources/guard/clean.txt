@@ -16,8 +16,4 @@ class Clean {
             report(e);
         }
     }
-
-    // cui-rewrite:disable InvalidExceptionUsageRecipe: a same-line reason stays clean
-    void documented() {
-    }
 }

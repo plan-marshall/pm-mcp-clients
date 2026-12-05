@@ -655,6 +655,20 @@ class ScenarioLoaderTest {
     }
 
     @Test
+    @DisplayName("rejects an overview route whose malformed instant the codec refuses")
+    void rejectsMalformedOverviewInstant() {
+        var json = """
+                {"format_version":1,"name":"x","start":"a",
+                 "routes":{"GET /api/v1/overview":{"representation":{"projects":[
+                  {"project_id":"p","last_activity_at":"not-an-instant"}]}}},
+                 "states":{"a":{"representation":{}}}}
+                """;
+        var ex = assertThrows(ScenarioValidationException.class,
+                () -> ScenarioLoader.load(json, "overview-instant.json"));
+        assertEquals("routes.GET /api/v1/overview.representation", ex.field());
+    }
+
+    @Test
     @DisplayName("rejects a parameterized plan process route the ProcessTree codec refuses")
     void rejectsMalformedPlanProcessRoute() {
         var json = """

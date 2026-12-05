@@ -1,0 +1,9 @@
+class SingleTypeBroadCatch {
+    void run() {
+        try {
+            call();
+        } catch (RuntimeException e) {
+            report(e);
+        }
+    }
+}
