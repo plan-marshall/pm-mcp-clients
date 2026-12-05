@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -33,6 +31,7 @@ import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
+import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;

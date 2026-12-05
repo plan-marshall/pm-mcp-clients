@@ -371,7 +371,7 @@ class TestSourceRulesTest {
             try (var files = Files.walk(root)) {
                 for (var file : files.filter(Files::isRegularFile).toList()) {
                     var name = file.getFileName().toString();
-                    if (name.equals("package-info.java")) {
+                    if ("package-info.java".equals(name)) {
                         packageInfos.add(file);
                     } else if (name.endsWith(".java")) {
                         packagesHoldingClasses.add(file.getParent());
@@ -452,7 +452,7 @@ class TestSourceRulesTest {
             return true;
         }
         for (var segment : literal.split("/", -1)) {
-            if (segment.equals("doc")) {
+            if ("doc".equals(segment)) {
                 return true;
             }
         }

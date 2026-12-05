@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Map;
@@ -22,6 +20,7 @@ import org.jline.reader.UserInterruptException;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * The input and output surface of the starting dialogue: every line the operator reads comes from

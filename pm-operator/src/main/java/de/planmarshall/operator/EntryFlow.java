@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.InetAddress;
@@ -51,6 +49,7 @@ import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.dialogue.OnboardingSource;
 import de.planmarshall.operator.dialogue.StateDialogue;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Evaluates the runtime and machine onboarding status upon entering {@code pm-operator}

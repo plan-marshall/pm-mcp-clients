@@ -11,7 +11,6 @@ package de.planmarshall.operator.tui;
 
 import java.util.Map;
 import java.util.Objects;
-
 import org.jspecify.annotations.Nullable;
 
 /**

@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -38,6 +36,7 @@ import de.planmarshall.api.start.StartRefusal;
 import de.planmarshall.api.start.StartRefusalReason;
 import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Renders the starting dialogue of the terminal client (design <em>Terminal Client: Starting

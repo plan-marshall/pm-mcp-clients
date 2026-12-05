@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.Serial;
 import java.util.ArrayList;
@@ -26,6 +24,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * The runtime answered an operator request with an unexpected status, or a local operator check
