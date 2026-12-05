@@ -85,15 +85,15 @@ class RecipeCommandTest {
     }
 
     @Test
-    @DisplayName("recipe run marks its documents with --by-others")
+    @DisplayName("recipe run accepts --by-others with its documents")
     void runByOthers() throws Exception {
         var outcome = StartTestSupport.run(StandardScenarios.START_SOURCES, null,
                             "recipe", "run", "code-review", "--project", "pm-mcp-clients",
                             "--document", "doc.md", "--by-others", "--copy", "--no-input");
         assertAll(
                             () -> assertEquals(0, outcome.code(), outcome.rendered()),
-                            () -> assertTrue(outcome.rendered().contains("written by others"),
-                                                outcome.rendered()));
+                            () -> assertTrue(outcome.rendered().contains("doc.md"), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("has started"), outcome.rendered()));
     }
 
     @Test

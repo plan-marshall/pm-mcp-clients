@@ -863,14 +863,16 @@ final class StartRegistry {
     }
 
     private void addDocuments(StartEntry entry, Map<String, Object> body) throws ActRefused {
+        var marked = Boolean.TRUE.equals(JsonTree.bool(body, KEY_BY_OTHERS));
         var outcome = entry.addOutcomes.get(SourceKind.DOCUMENTS);
         if (outcome != null) {
-            entry.sources.add(sourceFrom(outcome));
+            var scripted = sourceFrom(outcome);
+            entry.sources.add(marked && scripted.trust() == SourceTrust.TRUSTED
+                    ? withTrust(scripted, SourceTrust.THIRD_PARTY) : scripted);
             return;
         }
         var reference = documentReference(body);
-        var trust = Boolean.TRUE.equals(JsonTree.bool(body, KEY_BY_OTHERS))
-                ? SourceTrust.THIRD_PARTY : SourceTrust.TRUSTED;
+        var trust = marked ? SourceTrust.THIRD_PARTY : SourceTrust.TRUSTED;
         if (DocumentsMode.ASK.wireValue().equals(documentsMode)) {
             entry.documentsModeAsked = true;
             entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, reference, null,
@@ -882,6 +884,17 @@ final class StartRegistry {
         entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, reference, null,
                 moved ? SourceState.MOVED : SourceState.COPIED,
                 trust, null, null, List.of(), null, null, List.of(), null));
+    }
+
+    /**
+     * @param source the source whose trust is replaced
+     * @param trust  the trust to record
+     * @return the same source with another trust
+     */
+    private static SourceResource withTrust(SourceResource source, SourceTrust trust) {
+        return new SourceResource(source.sourceId(), source.kind(), source.reference(), source.title(),
+                source.state(), trust, source.verdict(), source.failure(), source.spans(),
+                source.disposition(), source.dispositionReason(), source.changedFiles(), source.digest());
     }
 
     /**
