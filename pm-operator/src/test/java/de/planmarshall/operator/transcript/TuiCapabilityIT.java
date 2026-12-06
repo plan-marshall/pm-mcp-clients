@@ -40,6 +40,7 @@ import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.PmOperator;
 import de.planmarshall.operator.tui.AnsiScreen;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -672,6 +673,53 @@ class TuiCapabilityIT {
         assertTrue(screen.cellStyles().stream().flatMap(List::stream)
                             .allMatch(cell -> cell.colour() < 0 && !cell.bold() && !cell.dim() && !cell.reverse()),
                             surface + " writes an attribute:\n" + String.join("\n", screen.lines()));
+    }
+
+    @Test
+    @DisplayName("every full-screen header carries the brand line and the console greeting stays as shipped")
+    void brandLineInEveryHeader() throws Exception {
+        startScenario(StandardScenarios.RUNNING_WORK);
+        try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
+            assertTrue(session.awaitText("plan-marshall  Running work", TIMEOUT), session.rawOutput());
+
+            session.send("R");
+            assertTrue(session.awaitText("plan-marshall  Reports", TIMEOUT), session.rawOutput());
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        try (var session = start(List.of("plan", "fix-relay"), Map.of(), 120, 30)) {
+            assertTrue(session.awaitText("plan-marshall  pm-mcp-clients \u203a relay-hardening \u203a fix-relay", TIMEOUT),
+                                session.rawOutput());
+
+            session.send("e");
+            assertTrue(session.awaitText("plan-marshall  pm-mcp-clients \u203a relay-hardening", TIMEOUT),
+                                session.rawOutput());
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        try (var session = start(List.of("projects"), Map.of(), 120, 30)) {
+            assertTrue(session.awaitText("plan-marshall  Projects", TIMEOUT), session.rawOutput());
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        try (var session = start(List.of(), Map.of(), 120, 30)) {
+            assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
+            var greeting = session.screenText();
+            assertTrue(greeting.contains("Runtime running (pm-mcpd"), greeting);
+            assertFalse(greeting.contains("plan-marshall  " + Glyphs.RUNNING + " Runtime running"),
+                                "the greeting is not the brand line: " + greeting);
+
+            session.send("system\n");
+            assertTrue(session.awaitText("plan-marshall  System", TIMEOUT), session.rawOutput());
+            session.send("q");
+            assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
+
+            session.send("exit\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
     }
 
     @Test

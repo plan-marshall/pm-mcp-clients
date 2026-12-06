@@ -61,11 +61,11 @@ class TuiLayoutTest {
     }
 
     @Test
-    @DisplayName("the header carries the breadcrumb and the connected badge")
+    @DisplayName("the header carries the brand, the breadcrumb and the connected badge")
     void headerAndBadge() {
         var header = layout.render(screen(0, 3), 120, 10).getFirst().toString();
         assertAll(
-                            () -> assertTrue(header.startsWith("Running work \u00b7 projects"), header),
+                            () -> assertTrue(header.startsWith("plan-marshall  Running work \u00b7 projects"), header),
                             () -> assertTrue(header.endsWith("\u25cf connected"), header)
         );
     }
