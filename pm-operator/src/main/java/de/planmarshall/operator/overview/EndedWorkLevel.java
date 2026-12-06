@@ -24,6 +24,7 @@ import de.planmarshall.api.overview.EndedWorkPage;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * Ended work level of the full-screen overview ({@code doc/design/terminal-client/15-overview.adoc#ended-work}).
@@ -143,7 +144,7 @@ public final class EndedWorkLevel {
         if (items.isEmpty()) {
             var emptyText = MessageCatalogue.format(locale, "overview.ended.empty",
                                 Map.of("project", OverviewFormatting.clean(projectId)));
-            return List.of(new TuiRow(EMPTY_ENDED_ROW_ID, emptyText, null, false, false));
+            return List.of(TuiRow.leaf(EMPTY_ENDED_ROW_ID, emptyText));
         }
 
         return items.stream()
@@ -163,7 +164,7 @@ public final class EndedWorkLevel {
         var line = String.format("%s  %-36s %-12s %s", kindText, title, outcomeText, right).stripTrailing();
         var details = formatDetails(item, helpVisible);
 
-        return new TuiRow(item.id(), line, details, false, true);
+        return new TuiRow(item.id(), List.of(TuiSegment.plain(line)), details, false, true);
     }
 
     private static String formatKind(String locale, boolean isEpic) {

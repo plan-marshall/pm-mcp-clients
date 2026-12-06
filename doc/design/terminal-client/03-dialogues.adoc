@@ -402,6 +402,12 @@ A refused request is printed as a `✗` line with the text of its error code fro
 |progress spinner
 |===
 
+* The state glyphs of the plan view are a table keyed by the node's state, listed once in
+  link:../shared/plan-view.adoc#states[Plan View, The State of a Node]: the state "not in this plan" and
+  the separator share the code point `·` but keep their own ASCII fallbacks (`.` for the state,
+  `-` for the separator), and `–` (not taken) stays `-`. The rows above that name a state glyph name
+  the glyph as it appears in a line; where they differ from that table, the table is authoritative.
+
 * *Copying*: `web copy` and `web copy ssh` write the terminal's clipboard sequence (OSC 52), which reaches the clipboard of the operator's own computer also over SSH; on a local terminal the platform's clipboard tool where one is found (`pbcopy`, `wl-copy`, `xclip`). Whether a terminal honours OSC 52 cannot be detected, so after a copy the client says `Copied, if your terminal allows it; the text is above.` and the text stays on the screen to select. Where neither path exists (no terminal for OSC 52, no tool locally) the command says so and the text stays on the screen.
 
 [#language]

@@ -131,7 +131,8 @@ public final class PmOperator implements Callable<Integer> {
             if (!TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS).available()) {
                 return null;
             }
-            var out = new PrintWriter(terminal.writer(), true);
+            var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
+                                context.clientEnvironment().buildEnvironment());
             var app = new OverviewFullScreenApp(context, terminal, null, null, false);
             app.run(out);
             return app.interrupted() ? StartPrompt.EXIT_INTERRUPTED : 0;
@@ -172,18 +173,23 @@ public final class PmOperator implements Callable<Integer> {
      * @return the exit code
      */
     public static int execute(OperatorContext context, PrintWriter out, PrintWriter err, String... args) {
-        var selection = ProjectSelector.rewrite(context, out, err, args);
+        var environment = context.clientEnvironment().buildEnvironment();
+        // A machine-readable document is never glyph-substituted: its escapes carry meaning.
+        var machineReadable = java.util.Arrays.asList(args).contains("--json");
+        var stdout = AsciiOutput.of(out, environment, machineReadable);
+        var stderr = AsciiOutput.of(err, environment);
+        var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
         if (!selection.proceed()) {
             return selection.exitCode();
         }
-        var commandLine = rootCommandLine(context, out, err);
+        var commandLine = rootCommandLine(context, stdout, stderr);
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, command, _) ->
-                            handleExecutionException(exception, command, context, err));
+                            handleExecutionException(exception, command, context, stderr));
         var code = commandLine.execute(selection.args().toArray(String[]::new));
-        out.flush();
-        err.flush();
+        stdout.flush();
+        stderr.flush();
         return code;
     }
 

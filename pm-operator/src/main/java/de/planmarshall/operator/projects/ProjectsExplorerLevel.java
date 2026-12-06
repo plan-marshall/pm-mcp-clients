@@ -31,6 +31,7 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * The explorer's view model ({@code doc/design/terminal-client/17-projects.adoc#explorer}): the
@@ -323,7 +324,7 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
     }
 
     private static TuiRow header(String id, String title) {
-        return new TuiRow(id, title, null, false, false);
+        return TuiRow.leaf(id, title);
     }
 
     private TuiRow projectRow(String locale, EnrolledProject project, Clock clock, String group) {
@@ -344,7 +345,8 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
         if (!active.isEmpty()) {
             line.append(SEPARATOR).append(active);
         }
-        return new TuiRow(projectRowId(group, project.projectId()), line.toString().stripTrailing(), null,
+        return new TuiRow(projectRowId(group, project.projectId()),
+                            List.of(TuiSegment.plain(line.toString().stripTrailing())), null,
                             project.needsOperatorCount() > 0, true);
     }
 
