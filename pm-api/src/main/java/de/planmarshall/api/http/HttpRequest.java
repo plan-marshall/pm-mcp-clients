@@ -15,7 +15,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import org.jspecify.annotations.Nullable;
 
 /**
  * One HTTP/1.1 request to the runtime's socket.
@@ -39,7 +38,7 @@ public record HttpRequest(String method, String target, Map<String, String> head
      * @param headers the request headers
      * @param body    the request body
      */
-    public HttpRequest(String method, String target, Map<String, String> headers, @Nullable byte[] body) {
+    public HttpRequest(String method, String target, Map<String, String> headers, byte[] body) {
         Objects.requireNonNull(method, "method");
         Objects.requireNonNull(target, "target");
         if (!target.startsWith("/")) {
@@ -50,7 +49,7 @@ public record HttpRequest(String method, String target, Map<String, String> head
         this.method = method;
         this.target = target;
         this.headers = Collections.unmodifiableMap(copy);
-        this.body = body == null ? new byte[0] : body.clone();
+        this.body = body.clone();
     }
 
     /**
@@ -58,7 +57,7 @@ public record HttpRequest(String method, String target, Map<String, String> head
      * @return a {@code GET} request without headers
      */
     public static HttpRequest get(String target) {
-        return new HttpRequest("GET", target, Map.of(), null);
+        return new HttpRequest("GET", target, Map.of(), new byte[0]);
     }
 
     /**
@@ -77,7 +76,7 @@ public record HttpRequest(String method, String target, Map<String, String> head
      * @return a {@code POST} request without body
      */
     public static HttpRequest post(String target) {
-        return new HttpRequest("POST", target, Map.of(), null);
+        return new HttpRequest("POST", target, Map.of(), new byte[0]);
     }
 
     /**
@@ -85,7 +84,7 @@ public record HttpRequest(String method, String target, Map<String, String> head
      * @return a {@code DELETE} request without body
      */
     public static HttpRequest delete(String target) {
-        return new HttpRequest("DELETE", target, Map.of(), null);
+        return new HttpRequest("DELETE", target, Map.of(), new byte[0]);
     }
 
     /**
@@ -93,7 +92,7 @@ public record HttpRequest(String method, String target, Map<String, String> head
      * @return a {@code PUT} request without body
      */
     public static HttpRequest put(String target) {
-        return new HttpRequest("PUT", target, Map.of(), null);
+        return new HttpRequest("PUT", target, Map.of(), new byte[0]);
     }
 
     /**

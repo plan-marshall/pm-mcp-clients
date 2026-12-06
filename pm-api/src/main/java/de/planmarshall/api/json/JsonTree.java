@@ -53,7 +53,7 @@ public class JsonTree {
      * @return the tree
      * @throws IOException on malformed JSON or trailing content
      */
-    public static Object parse(String json) throws IOException {
+    public static @Nullable Object parse(String json) throws IOException {
         try (var parser = FACTORY.createParser(json)) {
             return parseWhole(parser);
         }
@@ -66,7 +66,7 @@ public class JsonTree {
      * @return the tree
      * @throws IOException on malformed JSON or trailing content
      */
-    public static Object parse(byte[] json) throws IOException {
+    public static @Nullable Object parse(byte[] json) throws IOException {
         try (var parser = FACTORY.createParser(json)) {
             return parseWhole(parser);
         }
@@ -93,7 +93,7 @@ public class JsonTree {
      * @return the tree value
      * @throws IOException on malformed JSON
      */
-    public static Object readValue(JsonParser parser) throws IOException {
+    public static @Nullable Object readValue(JsonParser parser) throws IOException {
         if (parser.currentToken() == null && parser.nextToken() == null) {
             throw new JsonFormatException("Empty JSON input");
         }
@@ -183,7 +183,7 @@ public class JsonTree {
         return out.toString();
     }
 
-    private static void write(JsonGenerator generator, Object value) throws IOException {
+    private static void write(JsonGenerator generator, @Nullable Object value) throws IOException {
         switch (value) {
             case null -> generator.writeNull();
             case Map<?, ?> map -> {

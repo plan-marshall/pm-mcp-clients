@@ -264,7 +264,7 @@ public record PlanCompletionReport(
         return new PlanCompletionReport(planId, title, from, outcome, termReason, prNumber, prUrl, reason, startedAt, ended.instant(), duration, paused, pausedBy, deliverables, replan, decisions, tokenUsage, ownCalls, changeMap, ended.raw(), rawRan, change);
     }
 
-    private static ReportFrom parseFrom(Object fromObj, String planId) throws IOException {
+    private static ReportFrom parseFrom(@Nullable Object fromObj, String planId) throws IOException {
         if (fromObj instanceof String path) {
             var parts = path.split("[>›]");
             var proj = parts[0].trim();
