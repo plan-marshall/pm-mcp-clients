@@ -1152,7 +1152,10 @@ describe('start-chat: the chat in the wizard’s side column', () => {
       expect(screen.getByTestId('source-chat')).toHaveAttribute('aria-disabled', 'true'),
     );
 
-    runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+    await act(() => {
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+    });
+    await waitFor(() => expect(get(runtimeStore).chatOpen).toBe(true));
     expect(screen.queryByTestId('side-column')).toBeNull();
   });
 

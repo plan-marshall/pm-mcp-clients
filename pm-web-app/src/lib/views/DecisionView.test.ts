@@ -1965,18 +1965,18 @@ describe('DecisionView component', () => {
       expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
     });
 
-    it('drops a proposal that stood before a revision, and the revised line says why', async () => {
+    it('retires the chat about the old question when the decision is revised', async () => {
       const proposal = openAnswerProposal;
+      let reads = 0;
       const request = arrangeChat(chatResource({ proposal, turns: [proposalTurn] }));
       request.mockImplementation((_method, path) => {
         const target = String(path);
-        if (target.endsWith('/proposal/accept')) {
-          return Promise.resolve(
-            chatResource({ state: 'chat.carried', proposal: { ...proposal, state: 'applied' } }),
-          ) as never;
-        }
         if (target.endsWith('/chat')) {
-          return Promise.resolve(chatResource({ proposal, turns: [proposalTurn] })) as never;
+          reads += 1;
+          // The second read is the reopen after the revision: the runtime carried the old proposal.
+          return Promise.resolve(
+            reads > 1 ? chatResource() : chatResource({ proposal, turns: [proposalTurn] }),
+          ) as never;
         }
         return Promise.resolve({}) as never;
       });
@@ -1985,12 +1985,11 @@ describe('DecisionView component', () => {
       await emit('decision.changed', { decision: { ...mockDecision, revision: 2 } });
       await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
 
-      // The same chat is docked again from the address; its proposal stood on revision 1.
+      // The same decision is opened again: its chat is a new one, without the old proposal.
       runtimeStore.update((state) => ({ ...state, chatOpen: true }));
-      const card = await screen.findByTestId('proposal-card');
-      await fireEvent.click(within(card).getByRole('button', { name: 'Answer in these words' }));
+      await screen.findByTestId('chat');
 
-      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      await waitFor(() => expect(screen.queryByTestId('proposal-card')).toBeNull());
       expect(apiClient.interpretDecision).not.toHaveBeenCalled();
       expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
     });

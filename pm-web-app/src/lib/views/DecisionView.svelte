@@ -34,7 +34,7 @@
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
-  import type { ChatProposal, ChatTarget } from '../chat/types';
+  import { isChatEndedState, type ChatProposal, type ChatTarget } from '../chat/types';
   import { writeAddress } from '../navigation/history';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
 
@@ -124,6 +124,8 @@
   let seededSnapshot = $state(false);
   /** The proposal turn whose open state named the decision revision it was made against. */
   let watchedProposalTurn = $state<string | null>(null);
+  /** Whether that revision is known: a proposal already open at first read carries none. */
+  let proposalRevisionKnown = $state(false);
   /** The revision the proposal stands on; an answer to an earlier revision applies nothing. */
   let openedRevision = $state(1);
   /** The replies that arrived while the chat was hidden, which the act counts. */
@@ -291,6 +293,7 @@
     consumedProposal = null;
     seededSnapshot = false;
     watchedProposalTurn = null;
+    proposalRevisionKnown = false;
     openedRevision = activeDecision?.revision ?? 1;
     chatHiddenReplies = 0;
   });
@@ -303,21 +306,32 @@
     }
     return store.subscribe((value) => {
       chatHiddenReplies = value.hiddenReplies;
-      const proposal = value.chat?.proposal;
+      const chat = value.chat;
+      const proposal = chat?.proposal;
       const streaming = value.turns.some(
         (turn) => turn.author !== 'operator' && turn.status === 'streaming',
       );
+      // An ended chat holds nothing back: its proposal can no longer be answered.
+      const ended = chat !== null && isChatEndedState(chat.state);
       chatHold =
-        proposal && (proposal.state === 'open' || proposal.state === 'refused')
+        !ended && proposal && (proposal.state === 'open' || proposal.state === 'refused')
           ? 'proposal'
-          : streaming
+          : !ended && streaming
             ? 'reply'
             : null;
-      if (proposal && (proposal.state === 'open' || proposal.state === 'refused')) {
+      if (!ended && proposal && (proposal.state === 'open' || proposal.state === 'refused')) {
         // The revision the proposal was made against, for an answer that arrives after a revision.
         if (proposal.turn_id !== watchedProposalTurn) {
           watchedProposalTurn = proposal.turn_id;
-          openedRevision = activeDecision?.revision ?? openedRevision;
+          // A proposal already open in the chat's first snapshot was made before this page read
+          // it, so its revision is unknown here and only the runtime's `changed_since` check guards
+          // it; a proposal this page watched open is bound to the revision it stood on.
+          if (seededSnapshot) {
+            openedRevision = activeDecision?.revision ?? openedRevision;
+            proposalRevisionKnown = true;
+          } else {
+            proposalRevisionKnown = false;
+          }
         }
       }
       if (proposal && proposal.kind === 'answer' && proposal.state === 'applied') {
@@ -330,10 +344,11 @@
         }
         if (proposal.turn_id !== consumedProposal) {
           consumedProposal = proposal.turn_id;
-          takeProposedAnswer(proposal);
+          // The acceptance belongs to the chat's own decision, never to whichever is shown now.
+          takeProposedAnswer(proposal, value.target.id);
         }
       }
-      if (value.chat !== null) {
+      if (chat !== null) {
         seededSnapshot = true;
       }
     });
@@ -352,14 +367,7 @@
   $effect(() => {
     const key = chatTarget === null ? '' : subjectKeyFor(chatTarget);
     if (chatStoreKey !== '' && key !== chatStoreKey) {
-      if (chatStore !== null) {
-        releaseChatStoreByKey(chatStoreKey, chatStore);
-      }
-      chatStore = null;
-      chatStoreKey = '';
-      chatConnected = null;
-      chatHold = null;
-      consumedProposal = null;
+      retireChat();
     }
   });
 
@@ -368,10 +376,7 @@
   });
 
   onDestroy(() => {
-    if (chatStore !== null) {
-      releaseChatStoreByKey(chatStoreKey, chatStore);
-      chatStore = null;
-    }
+    retireChat();
   });
 
   /**
@@ -650,8 +655,12 @@
       change: change || $t('decision.changed'),
     });
     clearDecisionState(revised.id);
-    // A proposal the chat made for the old question must not be taken for the revised one.
-    if (ownsChatOf(revised.id)) hideDecisionChat();
+    // A proposal the chat made for the old question must not be taken for the revised one, and the
+    // chat about the old question is retired with it.
+    if (ownsChatOf(revised.id)) {
+      hideDecisionChat();
+      retireChat();
+    }
     decisions = decisions.map((entry) => (entry.id === revised.id ? revised : entry));
   }
 
@@ -1320,6 +1329,8 @@
       clearActFailure(`answer:${submittingKey}`);
       rememberOwnAnswer(dec.id, answerText);
       forgetInFlightAnswer(dec.id, requestId);
+      // An answer closes the decision, and its chat ends with it: the next decision inherits none.
+      if (ownsChatOf(dec.id)) hideDecisionChat();
       void loadDecisions(true);
     } catch (err: unknown) {
       // Clear only this attempt's record: a newer attempt keeps its own.
@@ -1376,6 +1387,22 @@
   /** Hides the chat; the address loses `chat` and the decision keeps the space. */
   function hideDecisionChat(): void {
     setChatOpen(false);
+  }
+
+  /** Forgets the page's chat store, so the next open reads a fresh chat for the decision. */
+  function retireChat(): void {
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+    }
+    chatStore = null;
+    chatStoreKey = '';
+    chatConnected = null;
+    chatHold = null;
+    consumedProposal = null;
+    seededSnapshot = false;
+    watchedProposalTurn = null;
+    proposalRevisionKnown = false;
+    chatHiddenReplies = 0;
   }
 
   /**
@@ -1448,18 +1475,17 @@
    *
    * @param proposal the accepted `answer` proposal
    */
-  function takeProposedAnswer(proposal: ChatProposal): void {
-    const decisionId = chatTarget?.id;
-    if (!decisionId || !proposal.after) {
+  function takeProposedAnswer(proposal: ChatProposal, decisionId: string): void {
+    if (!proposal.after) {
       return;
     }
     const dec = decisions.find((entry) => entry.id === decisionId);
     if (!dec || dec.parts.length === 0) {
       return;
     }
-    // A proposal made before a revision of the decision no longer answers it: the chat ends and the
-    // revised decision's own line says why (`decision.outcome.revised`).
-    if ((dec.revision ?? 1) !== openedRevision) {
+    // A proposal this page watched open knows the revision it stood on; one already open at the
+    // first read does not, and there the runtime's own `changed_since` check decides.
+    if (proposalRevisionKnown && (dec.revision ?? 1) !== openedRevision) {
       setChatOpen(false);
       return;
     }
@@ -1594,10 +1620,13 @@
     activeId = id;
     if (id === null) {
       syncedRouteDecision = null;
+      // The list address carries no chat: the flag that docked one decision's chat ends here.
       runtimeStore.update((s) => ({
         ...s,
         currentRoute: 'decisions',
         selectedDecisionId: null,
+        chatOpen: false,
+        chatTurn: null,
       }));
       writeAddress({ route: 'decisions' }, intent);
       return;

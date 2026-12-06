@@ -141,7 +141,7 @@
   let chatConnecting: Promise<void> | null = null;
   /** Whether the chat has stayed open continuously, so a hide is a new open the rule governs. */
   let chatKeptDocked = false;
-  let chatOpenSeen = false;
+  let chatTargetId = '';
   /** Whether the next loaded chat snapshot is read as a new open, which starts a chat when it ended. */
   let startFreshChat = false;
   /** The proposal turn already consumed, so one applied description reads the entry once. */
@@ -214,14 +214,18 @@
    */
   $: chatDocked =
     chatOpen && chatTarget !== null && (chatKeptDocked || (entry?.chat_available ?? false));
-  // A hide ends the session the rule allowed; the next open asks the rule again.
+  // Latch the continuous session as soon as the rule allows it, so an availability change cannot
+  // hide a chat that is open; a hide or a new entry ends the latch.
+  $: if (chatOpen && !chatKeptDocked && (entry?.chat_available ?? false)) {
+    chatKeptDocked = true;
+  }
   $: if (!chatOpen) {
-    chatOpenSeen = false;
     chatKeptDocked = false;
   }
-  $: if (chatOpen && !chatOpenSeen) {
-    chatOpenSeen = true;
-    chatKeptDocked = entry?.chat_available ?? false;
+  // A new entry is a new session: the latch does not carry over from the one before.
+  $: if (chatTargetId !== chatTargetIdOf(chatTarget)) {
+    chatTargetId = chatTargetIdOf(chatTarget);
+    chatKeptDocked = false;
   }
 
   // The target is an argument, not only a dependency of the statement: a subject change while the
@@ -311,6 +315,14 @@
    */
   function chatTargetOf(id: string | undefined): ChatTarget | null {
     return id ? { kind: 'entry', id } : null;
+  }
+
+  /**
+   * @param target the chat's subject
+   * @returns the subject's identity, so a new entry is seen as a new session
+   */
+  function chatTargetIdOf(target: ChatTarget | null): string {
+    return target === null ? '' : target.id;
   }
 
   /**
@@ -844,8 +856,14 @@
   }
 
   async function create(): Promise<void> {
-    if (!entry?.entry_id) return;
-    await endLiveChat();
+    if (!entry?.entry_id || busy) return;
+    // Ending the chat holds the acts too, so a second press cannot submit the start twice.
+    busy = true;
+    try {
+      await endLiveChat();
+    } finally {
+      busy = false;
+    }
     const body: Record<string, unknown> = { title: readyTitle };
     if (ready?.id_editable) {
       body['plan_id'] = readyId;
