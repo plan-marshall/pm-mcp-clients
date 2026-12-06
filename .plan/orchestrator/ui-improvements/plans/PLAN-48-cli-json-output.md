@@ -21,6 +21,8 @@ workstream: WS-05
 
 > **Landing note 2026-12-04:** PLAN-233 (#714 `9a0b4478`) landed: 11 `pm-operator.plan.<sub>.usage.description` keys were added at the end of `operator.de|en.properties` (after `:887`); `PlanCommand.java` itself was not touched; expect a line-level conflict at the end of both catalogues.
 
+> **Operator decision 2026-12-06** (handle-open, decision (g), the operator: "1"): deliverable 4 is folded in: the console `--json` bypass of PLAN-240's landing (L2-1). `AsciiOutput.java` and `AsciiOutputTest.java` join the surface. D1 still ships alone first.
+
 > **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped (claim 1 contradicted, already re-scoped). D1 (`plans --json`) alone is emit-ready; D2 and D3 wait on the Q-26 decision. Facts that bind over the body once it is emitted:
 >
 > - **Anchors moved:** `StatusCommand` option `:78`, json print `:136-151` (`printStatusJson`); `SystemCommand` option `:72`, not-running `:83-88`; `PmConsole` `--json` check `:547`; `TuiCapabilityIT` pin `:355-365`; `PmOperatorProcessIT` system json `:402-422`; `NeedsCommandTest` `:129,148`; `NeedsOneCountTest` `:121,171`; `OverviewCommandTest` `:570-583`; `PmOperatorTest` `:274,301`. Unchanged: `PlansCommand:44,93`, `NeedsCommand:45,69-73`.
@@ -59,6 +61,10 @@ Source of this plan (read before scoping):
    - Skills: pm-documents:ref-asciidoc, pm-documents:ref-documentation
    - Done when:
      - The document passes `doc-review` (under the runbook lane its checker `trace.py` does not run, so `pm-documents:ref-documentation` `docs review` and `pm-documents:ref-asciidoc` `validate` and `verify-links` stand in for it, clean, as PLAN-06 and PLAN-07 ran them) (evidence order: `none`)
+4. **The console never glyph-substitutes machine-readable output** (PLAN-240 L2-1, major; folded in by the operator on 2026-12-06, handle-open decision (g)). In the interactive console `PmConsole.java:160` wraps the writer in `AsciiOutput.of`, `:534` and `:555` hand it to `PmOperator.execute` as stdout AND stderr, and `PmOperator.java:178-180` returns that already-wrapped writer for a `--json` run (`AsciiOutput.java:50-54`), so `status --json`, `plans --json`, `needs --json` and `system --json` typed in a `LANG=C` console are glyph-substituted while the one-shot `pm-mcp status --json` is correct. A machine-readable run gets the raw terminal writer (unwrap in the console, or give `execute` the unwrapped writer), the JSON error stream of deliverable 2 is exempt as well (`PmOperator.java:180` wraps stderr unconditionally), and the spec states that in the console stdout and stderr are one stream, so "errors as JSON on stderr" cannot be separate there. Done-when: a test drives the console path (`PmConsole.run`) with `status --json`, `plans --json`, `needs --json` and `system --json` under `LANG=C` and asserts the captured bytes equal the one-shot output of the same verb (evidence order: `test-first`); a test of a refused `--json` request in the console asserts the JSON error body is unconverted under `LANG=C`.
+   - What: One writer rule for machine-readable runs, in the console as in the one-shot path.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:java-lombok, pm-dev-java:javadoc, pm-dev-java:java-null-safety, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
 
 ## Standing Constraints
 
@@ -118,7 +124,8 @@ Source of this plan (read before scoping):
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PmOperatorTest.java` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/operator.en.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/operator.de.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
-
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/AsciiOutput.java` — present at `89d3df45` (added by decision (g), 2026-12-06)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AsciiOutputTest.java` — present at `89d3df45` (added by decision (g), 2026-12-06)
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-224

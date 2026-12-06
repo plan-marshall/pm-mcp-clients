@@ -16,6 +16,8 @@ workstream: WS-05
 
 > **Landing note 2026-12-04:** PLAN-233 (#714 `9a0b4478`) landed: the cleanup row formats changed (`%-17s`→`%-15s`, `%-32s`→`%-30s`) and the German summary and preview wrap at 80 columns; the `CleanupCommand:707-709` anchor was already stale: re-read at start.
 
+> **Operator decision 2026-12-06** (handle-open, decision (g), the operator: "1"): deliverable 3 is folded in: the roles of the reports, system and explorer views, the printed process tree and the plan-view task rows (PLAN-240 L1-1). The design-amendment deliverable named below is still to be added at emit as the first deliverable (decision of 2026-12-03).
+
 > **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped. No deliverable is done. Facts that bind over the body once it is emitted:
 >
 > - **PLAN-240 shipped (#745), PLAN-44a (#733):** "TuiRow is one plain string", "needs PLAN-44's styled-segment row model", "state glyphs come from NodeState" and "`‖` belongs in PLAN-44's glyph table" are all stale. `TuiRow` is `(id, List<TuiSegment> segments, details, needsOperator, openable)` (`TuiRow.java:36`); `Glyphs.stateGlyph(NodeState[, ascii])` (`Glyphs.java:117,136`), `Glyphs.PAUSED` `:83`; `TuiLayout.rowLine` `:541-548`, `styledLine` `:566-580`, `fitRuns` `:591-627`.
@@ -51,6 +53,10 @@ Source of this plan (read before scoping):
    - Done when:
      - No row repeats a fact of its own row or its details line (transcripts) (evidence order: `test-first`)
      - Terminal check (screen capture) shows this deliverable's change as specified on: `running-work` at 120 × 30, 100 × 30 and 80 × 24: plan view (task and phase state columns), overview, system, reports; before and after captures recorded (evidence order: `none`)
+3. **The remaining views carry the colour roles** (PLAN-240 L1-1, major; folded in by the operator on 2026-12-06, handle-open decision (g)). PLAN-240 applied the roles in the overview, the plan view, the epic view and the headers only: the reports, system and projects explorer views draw plain segments and get only the header's bold and the details' dim, the printed process tree (`PlanCommand.renderNode`) uses `Glyphs.stateGlyph` without a role, and the plan-view task rows (`PlanViewLevel.java:606`) are plain `leaf` rows, so a task's `✓` is not green. The RowLayout of deliverable 1 returns `List<TuiSegment>` with a role per cell (the state glyph by its state, the need, the id, the facts dim), so these views take their roles from the layout and not from a second pass. Done-when: a test per view (reports, system, projects explorer, printed process tree, plan-view task row) asserts the role of the state cell and of the need cell of one `done`, one `failed` and one `attention` row (evidence order: `test-first`); under `NO_COLOR` the plain text of each is byte-identical to before (the PLAN-240 capture set is the reference); a terminal check shows each of the five views before and after.
+   - What: Roles from the layout on every row path.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:java-null-safety, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
 
 ## Standing Constraints
 
