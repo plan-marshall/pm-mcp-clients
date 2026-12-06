@@ -12,4 +12,7 @@
  * by {@code pm-mcp} and {@code pm-operator}: JDK {@code SocketChannel} on a
  * {@code UnixDomainSocketAddress}, one connection per exchange, unbuffered event delivery.
  */
+@NullMarked
 package de.planmarshall.api.http;
+
+import org.jspecify.annotations.NullMarked;

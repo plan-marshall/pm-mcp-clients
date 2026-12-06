@@ -10,4 +10,7 @@
 /**
  * Data contracts, event payloads, and completion report representations for operator reports (UC-PLN-6).
  */
+@NullMarked
 package de.planmarshall.api.report;
+
+import org.jspecify.annotations.NullMarked;

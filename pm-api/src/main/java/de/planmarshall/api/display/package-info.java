@@ -15,4 +15,7 @@
  * duration format of its own; it reads every one of them through {@link
  * de.planmarshall.api.display.Display}.
  */
+@NullMarked
 package de.planmarshall.api.display;
+
+import org.jspecify.annotations.NullMarked;
