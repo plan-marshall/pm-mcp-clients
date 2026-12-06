@@ -45,8 +45,10 @@ import org.junit.jupiter.params.provider.ValueSource;
  * <li>No test reads a documentation file. ADR {@code 002-tests-read-no-documentation} states that a
  * test reads the {@code src/} of a module and never a file below {@code doc/}; this guard also forbids
  * reading any {@code *.adoc} file. The rule keys on a file-API call ({@code Path.of},
- * {@code Paths.get}, {@code Files.read*}, {@code Files.lines}, {@code Files.newBufferedReader},
- * {@code new File}, {@code getResource*}) whose arguments name a path segment {@code doc} or end
+ * {@code Paths.get}, {@code .resolve(}, {@code Files.read*}, {@code Files.lines},
+ * {@code Files.newBufferedReader}, {@code Files.newInputStream}, {@code Files.walk},
+ * {@code Files.list}, {@code new File}, {@code new FileReader}, {@code new Scanner},
+ * {@code getPath(}, {@code getResource*}) whose arguments name a path segment {@code doc} or end
  * {@code .adoc}, because a bare mention of a {@code doc/} path is contract data in many tests and a
  * literal such as {@code javadoc/} is not the {@code doc} directory.</li>
  * <li>Every class carrying {@code @EnableTestLogger} also carries {@code @ResourceLock} on the shared
@@ -573,8 +575,10 @@ class TestSourceRulesTest {
      */
     private static List<Violation> documentationReads(Views views) {
         var byLine = new LinkedHashMap<Integer, Violation>();
-        var calls = Pattern.compile("\\b(?:Path\\.of|Paths\\.get|Files\\.(?:read\\w*|lines|newBufferedReader)"
-                + "|new\\s+File|getResource(?:AsStream)?)\\s*\\(").matcher(views.code());
+        var calls = Pattern.compile("(?:\\b(?:Path\\.of|Paths\\.get"
+                + "|Files\\.(?:read\\w*|lines|newBufferedReader|newInputStream|walk|list)"
+                + "|new\\s+(?:File(?:Reader)?|Scanner)|getPath|getResource(?:AsStream)?)"
+                + "|\\.resolve)\\s*\\(").matcher(views.code());
         while (calls.find()) {
             var open = calls.end() - 1;
             var close = matchingCloseParen(views.code(), open);
