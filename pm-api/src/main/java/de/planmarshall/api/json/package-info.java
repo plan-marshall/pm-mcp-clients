@@ -11,4 +11,7 @@
  * The minimal JSON tree of {@code pm-api} on the {@code jackson-core} streaming API, used where a
  * client binary must read or rewrite a JSON body; no data binding and no reflection.
  */
+@NullMarked
 package de.planmarshall.api.json;
+
+import org.jspecify.annotations.NullMarked;

@@ -17,4 +17,7 @@
  * {@code plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc}
  * (Events per Scope).
  */
+@NullMarked
 package de.planmarshall.api.event;
+
+import org.jspecify.annotations.NullMarked;
