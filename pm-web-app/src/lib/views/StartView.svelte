@@ -3,7 +3,6 @@
   import { t } from '../i18n';
   import {
     apiClient,
-    type ChatReadBack,
     type EpicDecomposition,
     type LocalChangesPreview,
     type RecipeRef,
@@ -19,12 +18,17 @@
     openPlanView,
     openProjectOnboarding,
     runtimeStore,
+    setChatOpen,
   } from '../stores/runtime';
   import { refreshesEntry } from '../stores/refreshEvents';
   import SourceList from '../components/SourceList.svelte';
   import ConfinedFilePicker from '../components/ConfinedFilePicker.svelte';
   import GrantModal from '../components/GrantModal.svelte';
-  import ChatPanel from '../components/ChatPanel.svelte';
+  import Chat from '../components/Chat.svelte';
+  import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
+  import { subjectKeyFor } from '../chat/routes';
+  import type { ChatStore } from '../chat/store';
+  import type { ChatTarget } from '../chat/types';
   import RecipeReadyView from './RecipeReadyView.svelte';
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
@@ -124,16 +128,16 @@
   let lessonsLoading = false;
   let lessons: UnclaimedLessonSummary[] = [];
 
-  let chatOpen = false;
-  /** The entry's chat, read from its own `ChatRoutes` address rather than from the start state. */
-  let chat: ChatReadBack | null = null;
   /**
-   * Counts the chat operations: a refresh that started before a send, an end or an answer is not
-   * applied over the newer state those produced.
+   * The chat belongs to the entry, held by the page: the side column docks `Chat`, and hiding it
+   * keeps the store — its stream, its draft and the turns that arrive meanwhile
+   * (`chat.adoc#placement`, `navigation.adoc#side-columns`).
    */
-  let chatGeneration = 0;
-  /** Counts the chat reads, so two event refreshes cannot apply out of order. */
-  let chatReadSeq = 0;
+  let chatStore: ChatStore | null = null;
+  let chatStoreKey = '';
+  let chatConnected: ChatStore | null = null;
+  /** The proposal turn already consumed, so one applied description reads the entry once. */
+  let appliedProposal: string | null = null;
 
   let readyTitle = '';
   let readyId = '';
@@ -187,6 +191,17 @@
     decompositionCommitted,
     justCreated,
   );
+
+  /** The chat's subject: the entry the start opened. */
+  $: chatTarget = chatTargetOf(entry?.entry_id);
+  /** `chat=open` opens the chat; the wizard owns the act that hides it (`navigation.adoc#side-columns`). */
+  $: chatOpen = $runtimeStore.chatOpen ?? false;
+  /** The chat docks only where it is offered: the sources step, once its offering rule allows it. */
+  $: chatDocked =
+    chatOpen && step === 'sources' && (entry?.chat_available ?? false) && chatTarget !== null;
+
+  $: if (mounted && chatDocked) ensureChatStore();
+  $: if (mounted) chatStore?.setVisible(chatDocked);
 
   /** The forge and repository the typed issue reference names, for the field's hint. */
   $: issueParsed = referenceOf(issueReference, projectRemote);
@@ -264,6 +279,64 @@
     step === 'recipe' ||
     step === 'parameters';
 
+  /**
+   * @param id the entry the start opened
+   * @returns the chat's subject, or `null` before an entry exists
+   */
+  function chatTargetOf(id: string | undefined): ChatTarget | null {
+    return id ? { kind: 'entry', id } : null;
+  }
+
+  /**
+   * Holds the entry's chat store and connects it, so a hide and a second open reach the same chat.
+   */
+  function ensureChatStore(): void {
+    const target = chatTarget;
+    if (target === null) return;
+    const key = subjectKeyFor(target);
+    if (key !== chatStoreKey) {
+      if (chatStore !== null) {
+        releaseChatStoreByKey(chatStoreKey, chatStore);
+      }
+      chatStoreKey = key;
+      chatStore = chatStoreFor(target);
+      chatConnected = null;
+      appliedProposal = null;
+      watchAppliedProposal(chatStore);
+    }
+    const store = chatStore;
+    if (store === null || store === chatConnected) return;
+    chatConnected = store;
+    void store.connect({ turnId: $runtimeStore.chatTurn });
+  }
+
+  /**
+   * Reads the entry again once the chat applied a description proposal: the store is the chat's
+   * single read, so the entry's own sources follow the change without a second chat read.
+   *
+   * @param store the entry's chat store
+   */
+  function watchAppliedProposal(store: ChatStore): void {
+    store.subscribe((value) => {
+      const proposal = value.chat?.proposal;
+      if (!proposal || proposal.state !== 'applied' || proposal.turn_id === appliedProposal) {
+        return;
+      }
+      appliedProposal = proposal.turn_id;
+      void refresh();
+    });
+  }
+
+  /** Opens the start's chat in the wizard's side column, replacing the address. */
+  function openStartChat(): void {
+    setChatOpen(true);
+  }
+
+  /** Hides the chat, replacing the address without `chat`. */
+  function hideStartChat(): void {
+    setChatOpen(false);
+  }
+
   onMount(() => {
     mounted = true;
     if (projectId === null && entryId === null) {
@@ -278,10 +351,15 @@
     loadedEntryId = entryId;
     unsubscribeEntry?.();
     unsubscribeEntry = null;
-    // The chat belongs to the entry it was read for: a new entry starts without one, so a cached
-    // transcript or proposal turn can never travel to it.
-    chat = null;
-    chatOpen = false;
+    // The chat belongs to the entry it was read for: a new entry never reuses the old store, or a
+    // cached transcript or proposal turn could travel to it.
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+      appliedProposal = null;
+    }
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
     abandonOpen = false;
     void load(++entryGeneration);
@@ -294,6 +372,10 @@
     gateRequest = null;
     unsubscribeEntry?.();
     unsubscribeEntry = null;
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+    }
   });
 
   async function load(generation: number): Promise<void> {
@@ -380,48 +462,13 @@
   function subscribeEntry(id: string): void {
     if (destroyed) return;
     unsubscribeEntry?.();
+    // The chat's turns and proposals reach the chat's own store, never this stream: the entry is
+    // read again only for what the entry itself holds (`chat.adoc#placement`).
     unsubscribeEntry = apiClient.subscribeEntryEvents(id, (event) => {
       if (refreshesEntry(event)) {
         void refresh();
-      } else if (event === 'chat.ended') {
-        void refresh();
-        void refreshChat(id);
-      } else if (
-        event === 'chat.turn.started' ||
-        event === 'chat.turn.completed' ||
-        event === 'chat.proposal'
-      ) {
-        // Another device's turn or proposal reaches this panel through the chat's own route.
-        void refreshChat(id);
       }
     });
-  }
-
-  /**
-   * Reads the open chat again after an event that changes it.
-   *
-   * @param target the entry whose chat is open
-   */
-  async function refreshChat(target: string): Promise<void> {
-    if (!chatOpen || chat === null || chat.state === 'chat.end' || chat.state === 'chat.carried') {
-      return;
-    }
-    // A refresh is applied only while no other read is newer and no send, end or answer overtook it.
-    const generation = chatGeneration;
-    const read = ++chatReadSeq;
-    try {
-      const opened = await apiClient.getEntryChat(target);
-      if (
-        destroyed ||
-        read !== chatReadSeq ||
-        generation !== chatGeneration ||
-        (entryId !== null && target !== entryId)
-      )
-        return;
-      chat = opened;
-    } catch {
-      // A failed read leaves the shown chat as it is.
-    }
   }
 
   async function refresh(): Promise<void> {
@@ -492,6 +539,18 @@
    */
   function messageOf(error: unknown): string {
     return actFailureText(error, $t('system.action.failed'));
+  }
+
+  /**
+   * @param resource the answer of an entry call
+   * @param target the entry the call addressed
+   * @param generation the selection generation the call was made under
+   * @returns whether the answer may still be applied
+   */
+  function accepts(resource: StartStateResource, target: string, generation: number): boolean {
+    return (
+      !destroyed && generation === entryGeneration && resource.start.entry?.entry_id === target
+    );
   }
 
   async function act(link: string, body: Record<string, unknown> = {}): Promise<StartState | null> {
@@ -715,100 +774,6 @@
     await act('add_lesson', { lesson_id: lesson.lesson_id });
   }
 
-  async function openChat(): Promise<void> {
-    const target = entry?.entry_id;
-    if (!target) return;
-    if (chatOpen) return;
-    const generation = ++chatGeneration;
-    busy = true;
-    try {
-      // The chat is its own resource, read on its route: a cached one is read again, so a proposal
-      // answered or a reply completed while the panel was closed is shown as it stands. An ended
-      // chat is opened again instead, which starts a new one.
-      const opened =
-        chat === null || chat.state === 'chat.end' || chat.state === 'chat.carried'
-          ? await apiClient.openEntryChat(target)
-          : await apiClient.getEntryChat(target);
-      if (destroyed || generation !== chatGeneration || (entryId !== null && target !== entryId))
-        return;
-      chat = opened;
-      chatOpen = true;
-    } catch (e) {
-      actionError = messageOf(e);
-    } finally {
-      busy = false;
-    }
-  }
-
-  /**
-   * @param resource the answer of an entry call
-   * @param target the entry the call addressed
-   * @param generation the selection generation the call was made under
-   * @returns whether the answer may still be applied
-   */
-  function accepts(resource: StartStateResource, target: string, generation: number): boolean {
-    return (
-      !destroyed && generation === entryGeneration && resource.start.entry?.entry_id === target
-    );
-  }
-
-  async function sendChat(text: string): Promise<void> {
-    const target = entry?.entry_id;
-    if (!target) return;
-    const generation = ++chatGeneration;
-    busy = true;
-    try {
-      // The turn is answered at once; the client reads on until the reply turn is complete.
-      const answered = await apiClient.chatTurn(target, text);
-      if (destroyed || generation !== chatGeneration || (entryId !== null && target !== entryId))
-        return;
-      chat = answered;
-    } catch (e) {
-      actionError = messageOf(e);
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function endChat(): Promise<void> {
-    const target = entry?.entry_id;
-    if (!target) return;
-    const generation = ++chatGeneration;
-    busy = true;
-    try {
-      const closed = await apiClient.endEntryChat(target);
-      if (destroyed || generation !== chatGeneration || (entryId !== null && target !== entryId))
-        return;
-      chat = closed;
-      chatOpen = false;
-    } catch (e) {
-      actionError = messageOf(e);
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function answerProposal(accept: boolean): Promise<void> {
-    const target = entry?.entry_id;
-    const turnId = chat?.proposal?.turn_id;
-    if (!target || !turnId) return;
-    const generation = ++chatGeneration;
-    busy = true;
-    try {
-      // The answer names the proposal the operator saw, by its own turn.
-      const answered = await apiClient.answerChatProposal(target, turnId, accept);
-      if (destroyed || generation !== chatGeneration || (entryId !== null && target !== entryId))
-        return;
-      chat = answered;
-      // An accepted proposal stores the description, so the entry is read again.
-      await refresh();
-    } catch (e) {
-      actionError = messageOf(e);
-    } finally {
-      busy = false;
-    }
-  }
-
   async function chooseRecipe(recipe: RecipeRef): Promise<void> {
     await act(`choose:${recipe.key}`);
   }
@@ -819,8 +784,8 @@
 
   async function create(): Promise<void> {
     if (!entry?.entry_id) return;
-    if (chat && chat.state !== 'chat.end' && chat.state !== 'chat.carried') {
-      await endChat();
+    if (chatStore !== null) {
+      await chatStore.end().catch(() => undefined);
     }
     const body: Record<string, unknown> = { title: readyTitle };
     if (ready?.id_editable) {
@@ -836,8 +801,8 @@
 
   async function abandon(): Promise<void> {
     abandonOpen = false;
-    if (chat && chat.state !== 'chat.end' && chat.state !== 'chat.carried') {
-      await endChat();
+    if (chatStore !== null) {
+      await chatStore.end().catch(() => undefined);
     }
     // The route is left only once the entry is gone: a failed act names its failure on the step,
     // and the operator stays where the entry still is.
@@ -961,32 +926,28 @@
 
 {#snippet sidePane()}
   <div class="start-view__chat" data-testid="start-chat">
-    <ChatPanel
-      open={chatOpen}
-      role={chat?.role ?? (epic ? 'decompose' : 'refine')}
-      subject={$t('start.chat.subject', {
-        kind: epic ? 'epic' : 'plan',
-        project: currentProject,
-      })}
-      turns={chat?.turns ?? []}
-      proposal={chat?.proposal ?? null}
-      available={entry?.chat_available ?? false}
-      disabledReason={entry?.chat_disabled_reason ?? 'start.chat.waits'}
-      {busy}
-      onSend={sendChat}
-      onEnd={endChat}
-      onAccept={() => void answerProposal(true)}
-      onReject={() => void answerProposal(false)}
-      onToggle={openChat}
-      onClose={() => (chatOpen = false)}
-    />
+    {#if chatStore}
+      <Chat
+        subject={{
+          kind: 'entry' as const,
+          id: entry?.entry_id ?? '',
+          title: entry?.title ?? '',
+        }}
+        scope="entry"
+        archive={false}
+        store={chatStore}
+        turnId={$runtimeStore.chatTurn}
+        hideAct={false}
+        onhide={hideStartChat}
+      />
+    {/if}
   </div>
 {/snippet}
 
 <div class="start-view" data-testid="start-view">
   <WizardPage
-    sideOpen={chatOpen}
-    onHideSide={() => (chatOpen = false)}
+    sideOpen={chatDocked}
+    onHideSide={hideStartChat}
     side={entry !== null ? sidePane : undefined}
   >
     <div slot="steps" class="start-view__steps" data-testid="start-step-trail">
@@ -1228,7 +1189,7 @@
           onDiscard={discardReadBack}
           onDraftAgain={(instruction) => void instructDecomposition(null, instruction, 'rewrite')}
           onAgree={commitDecomposition}
-          onChat={() => (chatOpen = true)}
+          onChat={() => setChatOpen(true)}
         />
         {#if decompositionError}
           <p class="start-view__error" data-testid="decomposition-error">{decompositionError}</p>
@@ -1277,7 +1238,7 @@
           onRemove={removeSource}
           onRetry={retrySource}
           onAccept={acceptSource}
-          onChat={openChat}
+          onChat={openStartChat}
         />
 
         {#if addDescriptionOpen || (entry?.sources.length ?? 0) === 0}
