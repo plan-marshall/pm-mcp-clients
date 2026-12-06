@@ -1,0 +1,9 @@
+class ErrorCatch {
+    void run() {
+        try {
+            call();
+        } catch (Error e) {
+            report(e);
+        }
+    }
+}

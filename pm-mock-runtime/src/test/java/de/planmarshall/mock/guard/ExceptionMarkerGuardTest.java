@@ -139,7 +139,8 @@ class ExceptionMarkerGuardTest {
 
         @ParameterizedTest(name = "trips on {0}")
         @ValueSource(strings = {"catch-without-marker.txt", "catch-with-multicatch-exception.txt",
-                "catch-runtime-exception.txt", "catch-multiline.txt", "catch-after-block-comment.txt"})
+                "catch-runtime-exception.txt", "catch-throwable.txt", "catch-error.txt",
+                "catch-multiline.txt", "catch-after-block-comment.txt"})
         @DisplayName("trips the rule for every broad-catch shape")
         void trips(String fixture) throws Exception {
             var violations = scan(FIXTURES.resolve(fixture));
