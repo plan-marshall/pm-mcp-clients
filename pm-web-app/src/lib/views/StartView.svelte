@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import { t } from '../i18n';
   import {
     apiClient,
@@ -28,7 +29,7 @@
   import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
   import { subjectKeyFor } from '../chat/routes';
   import type { ChatStore } from '../chat/store';
-  import type { ChatTarget } from '../chat/types';
+  import { isChatEndedState, type ChatTarget } from '../chat/types';
   import RecipeReadyView from './RecipeReadyView.svelte';
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
@@ -138,6 +139,8 @@
   let chatConnected: ChatStore | null = null;
   /** The proposal turn already consumed, so one applied description reads the entry once. */
   let appliedProposal: string | null = null;
+  /** The replies that arrived while the chat was hidden, which the act counts. */
+  let chatHiddenReplies = 0;
 
   let readyTitle = '';
   let readyId = '';
@@ -196,9 +199,12 @@
   $: chatTarget = chatTargetOf(entry?.entry_id);
   /** `chat=open` opens the chat; the wizard owns the act that hides it (`navigation.adoc#side-columns`). */
   $: chatOpen = $runtimeStore.chatOpen ?? false;
-  /** The chat docks only where it is offered: the sources step, once its offering rule allows it. */
+  /**
+   * The chat docks at `chat=open`, once the entry offers it: the offering rule is the runtime's
+   * (`entry.chat_available`), and a chat already open stays docked when a later source is screened.
+   */
   $: chatDocked =
-    chatOpen && step === 'sources' && (entry?.chat_available ?? false) && chatTarget !== null;
+    chatOpen && chatTarget !== null && ((entry?.chat_available ?? false) || chatStore !== null);
 
   $: if (mounted && chatDocked) ensureChatStore();
   $: if (mounted) chatStore?.setVisible(chatDocked);
@@ -302,6 +308,7 @@
       chatStore = chatStoreFor(target);
       chatConnected = null;
       appliedProposal = null;
+      chatHiddenReplies = 0;
       watchAppliedProposal(chatStore);
     }
     const store = chatStore;
@@ -311,13 +318,14 @@
   }
 
   /**
-   * Reads the entry again once the chat applied a description proposal: the store is the chat's
-   * single read, so the entry's own sources follow the change without a second chat read.
+   * Reads the entry again once the chat applied a description proposal, and keeps the count of the
+   * replies that arrived while the chat was hidden (`chat.adoc#placement`).
    *
    * @param store the entry's chat store
    */
   function watchAppliedProposal(store: ChatStore): void {
     store.subscribe((value) => {
+      chatHiddenReplies = value.hiddenReplies;
       const proposal = value.chat?.proposal;
       if (!proposal || proposal.state !== 'applied' || proposal.turn_id === appliedProposal) {
         return;
@@ -359,6 +367,7 @@
       chatStoreKey = '';
       chatConnected = null;
       appliedProposal = null;
+      chatHiddenReplies = 0;
     }
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
     abandonOpen = false;
@@ -782,11 +791,18 @@
     await act('set', { parameters });
   }
 
+  /** Ends the live chat, if there is one; an ended chat is never ended twice. */
+  async function endLiveChat(): Promise<void> {
+    const store = chatStore;
+    if (store === null) return;
+    const current = get(store).chat;
+    if (current === null || isChatEndedState(current.state)) return;
+    await store.end().catch(() => undefined);
+  }
+
   async function create(): Promise<void> {
     if (!entry?.entry_id) return;
-    if (chatStore !== null) {
-      await chatStore.end().catch(() => undefined);
-    }
+    await endLiveChat();
     const body: Record<string, unknown> = { title: readyTitle };
     if (ready?.id_editable) {
       body['plan_id'] = readyId;
@@ -801,9 +817,7 @@
 
   async function abandon(): Promise<void> {
     abandonOpen = false;
-    if (chatStore !== null) {
-      await chatStore.end().catch(() => undefined);
-    }
+    await endLiveChat();
     // The route is left only once the entry is gone: a failed act names its failure on the step,
     // and the operator stays where the entry still is.
     const result = await act('abandon');
@@ -931,7 +945,7 @@
         subject={{
           kind: 'entry' as const,
           id: entry?.entry_id ?? '',
-          title: entry?.title ?? '',
+          title: entry?.title || entry?.entry_id || '',
         }}
         scope="entry"
         archive={false}
@@ -1233,6 +1247,7 @@
           canContinue={entry?.can_continue ?? false}
           chatAvailable={entry?.chat_available ?? false}
           chatDisabledReason={entry?.chat_disabled_reason ?? ''}
+          chatCount={chatHiddenReplies}
           {busy}
           onAdd={addSource}
           onRemove={removeSource}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/svelte';
 import StartView from './StartView.svelte';
 import { apiClient, type ConfinedFileList } from '../api/client';
 import { resetChatStores } from '../chat/registry';
@@ -979,8 +979,8 @@ describe('start-chat: the chat in the wizard’s side column', () => {
           state: 'start.recipe',
           sources: [source({ title: 'A description' })],
           can_continue: true,
-          chat_available: true,
-          chat_disabled_reason: null,
+          chat_available: false,
+          chat_disabled_reason: 'start.chat.waits',
         }),
         recipes: RECIPES,
       }),
@@ -993,6 +993,83 @@ describe('start-chat: the chat in the wizard’s side column', () => {
     await screen.findByTestId('recipe-code-review');
     expect(screen.queryByTestId('source-chat')).toBeNull();
     expect(screen.queryByTestId('side-column')).toBeNull();
+  });
+
+  it('counts the replies that arrive while the chat is hidden on its act', async () => {
+    arrangeOpen(
+      sources({
+        sources: [source({ title: 'Add a Codeberg provider for issues' })],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+    arrangeChat();
+    let stream: ((event: string, data: unknown) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      stream = callback as (event: string, data: unknown) => void;
+      return () => {};
+    });
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(screen.getByTestId('source-chat'));
+    await screen.findByTestId('chat');
+    await fireEvent.click(
+      within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+
+    // A reply that completes while the chat is hidden is counted on the act that opens it.
+    await act(() =>
+      stream?.('chat.turn.completed', {
+        chat_id: 'C-0001',
+        turn_id: 'T-9',
+        kind: 'message',
+        status: 'complete',
+        untrusted: false,
+        text: 'The answer while hidden',
+        at: '2026-10-19T10:05:00Z',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('source-chat')).getByTestId('count-badge'),
+      ).toHaveTextContent('1'),
+    );
+  });
+
+  it('keeps a chat that is open docked when the wizard moves past the sources step', async () => {
+    arrangeOpen(
+      representation({
+        entry: entry({
+          state: 'start.ready',
+          sources: [source({ title: 'Add a Codeberg provider for issues' })],
+          can_continue: true,
+          chat_available: true,
+          chat_disabled_reason: null,
+        }),
+        ready: {
+          title: 'Add a Codeberg provider for issues',
+          plan_id: 'codeberg-provider-issues',
+          id_editable: true,
+          id_from_title: true,
+          parameters: [],
+          landing: 'landing.pull-request',
+          landing_asked: false,
+        },
+      }),
+    );
+    arrangeChat();
+    runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+
+    // The decomposition and ready steps keep the chat the entry already holds: its act opens it there.
+    await screen.findByTestId('ready-title');
+    expect(screen.getByTestId('side-column')).toBeInTheDocument();
+    expect(screen.getByTestId('chat')).toBeInTheDocument();
   });
 
   it('holds the chat back while a source is not yet screened', async () => {

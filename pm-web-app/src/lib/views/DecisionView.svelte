@@ -121,8 +121,14 @@
   let chatNotice = $state('');
   /** The proposal turn already taken, so one accepted answer reaches the decision once. */
   let consumedProposal = $state<string | null>(null);
-  /** The revision the chat was opened on; an answer to an earlier revision applies nothing. */
+  /** The first chat snapshot is read as settled: an applied answer it already carries is not taken. */
+  let seededSnapshot = $state(false);
+  /** The proposal turn whose open state named the decision revision it was made against. */
+  let watchedProposalTurn = $state<string | null>(null);
+  /** The revision the proposal stands on; an answer to an earlier revision applies nothing. */
   let openedRevision = $state(1);
+  /** The replies that arrived while the chat was hidden, which the act counts. */
+  let chatHiddenReplies = $state(0);
 
   /**
    * The request ids this client sent that the runtime has not answered yet, by decision. A
@@ -245,19 +251,11 @@
    * The chat's subject: the decision's own, addressed in its plan or its project's workspace. Only a
    * decision whose envelope names a plan or a project has a chat (`decisions.adoc#chat`, PLAN-140's Q1).
    */
-  const chatTarget = $derived.by<ChatTarget | null>(() => {
-    const dec = activeDecision;
-    if (dec === null || dec.is_waiver) {
-      return null;
-    }
-    if (dec.plan) {
-      return { kind: 'decision', id: dec.id, scope: { kind: 'plan', id: dec.plan } };
-    }
-    if (dec.project && dec.scope !== 'epic' && dec.scope !== 'machine') {
-      return { kind: 'decision', id: dec.id, scope: { kind: 'workspace', projectId: dec.project } };
-    }
-    return null;
-  });
+  const chatTarget = $derived(
+    activeDecision === null || activeDecision.is_waiver
+      ? null
+      : chatTargetFor(activeDecision),
+  );
 
   /** `chat=open` docks the chat beside the decision; in place, the decision's own address hosts it. */
   const chatOpen = $derived($runtimeStore.chatOpen ?? false);
@@ -273,7 +271,7 @@
     if (!chatOpen || inPlace || dec === null || chatTarget !== null) {
       return '';
     }
-    return dec.is_waiver ? $t('decision.chat.none_for_waiver') : $t('decision.chat.no_role');
+    return $t(chatNotOfferedKey(dec));
   });
 
   $effect(() => {
@@ -291,8 +289,11 @@
     }
     chatStoreKey = key;
     chatStore = chatStoreFor(target);
-    openedRevision = activeDecision?.revision ?? 1;
     consumedProposal = null;
+    seededSnapshot = false;
+    watchedProposalTurn = null;
+    openedRevision = activeDecision?.revision ?? 1;
+    chatHiddenReplies = 0;
   });
 
   $effect(() => {
@@ -302,6 +303,7 @@
       return;
     }
     return store.subscribe((value) => {
+      chatHiddenReplies = value.hiddenReplies;
       const proposal = value.chat?.proposal;
       const streaming = value.turns.some(
         (turn) => turn.author !== 'operator' && turn.status === 'streaming',
@@ -312,14 +314,28 @@
           : streaming
             ? 'reply'
             : null;
-      if (
-        proposal &&
-        proposal.kind === 'answer' &&
-        proposal.state === 'applied' &&
-        proposal.turn_id !== consumedProposal
-      ) {
-        consumedProposal = proposal.turn_id;
-        takeProposedAnswer(proposal);
+      if (proposal && (proposal.state === 'open' || proposal.state === 'refused')) {
+        // The revision the proposal was made against, for an answer that arrives after a revision.
+        if (proposal.turn_id !== watchedProposalTurn) {
+          watchedProposalTurn = proposal.turn_id;
+          openedRevision = activeDecision?.revision ?? openedRevision;
+        }
+      }
+      if (proposal && proposal.kind === 'answer' && proposal.state === 'applied') {
+        if (!seededSnapshot) {
+          // An answer proposal the chat already carries when it opens was answered before this
+          // page saw it: it is read as settled, never taken as this page's own answer.
+          seededSnapshot = true;
+          consumedProposal = proposal.turn_id;
+          return;
+        }
+        if (proposal.turn_id !== consumedProposal) {
+          consumedProposal = proposal.turn_id;
+          takeProposedAnswer(proposal);
+        }
+      }
+      if (value.chat !== null) {
+        seededSnapshot = true;
       }
     });
   });
@@ -1353,13 +1369,8 @@
    */
   function openDecisionChat(dec: DecisionEnvelope): void {
     chatNotice = '';
-    if (dec.is_waiver) {
-      chatNotice = $t('decision.chat.none_for_waiver');
-      return;
-    }
-    const target = chatTargetFor(dec);
-    if (target === null) {
-      chatNotice = $t('decision.chat.no_role');
+    if (chatTargetFor(dec) === null) {
+      chatNotice = $t(chatNotOfferedKey(dec));
       return;
     }
     if (chatTarget?.id !== dec.id) {
@@ -1378,8 +1389,13 @@
     if (activeId === id) closeDetail();
   }
 
-  function reasonOf(err: unknown): string {
-    return actFailureText(err, $t('error.unknown.fix'));
+  /**
+   * @param dec a decision
+   * @returns the catalogue key of why the decision has no chat: a waiver, or a scope whose address the
+   *   contract does not name yet (`decisions.adoc#chat`, PLAN-140's Q1)
+   */
+  function chatNotOfferedKey(dec: DecisionEnvelope): string {
+    return dec.is_waiver ? 'decision.chat.none_for_waiver' : 'decision.chat.no_role';
   }
 
   /**
@@ -1387,10 +1403,15 @@
    * @returns the chat's subject for the decision, or `null` where the runtime names no plan or project
    */
   function chatTargetFor(dec: DecisionEnvelope): ChatTarget | null {
+    if (dec.is_waiver) {
+      return null;
+    }
     if (dec.plan) {
       return { kind: 'decision', id: dec.id, scope: { kind: 'plan', id: dec.plan } };
     }
-    if (dec.project && dec.scope !== 'epic' && dec.scope !== 'machine') {
+    // Only a plan or a workspace decision has an address today; epic, entry and machine wait for the
+    // envelope to name their ids (`decisions.adoc#chat`).
+    if (dec.project && dec.scope !== 'epic' && dec.scope !== 'entry' && dec.scope !== 'machine') {
       return { kind: 'decision', id: dec.id, scope: { kind: 'workspace', projectId: dec.project } };
     }
     return null;
@@ -2153,19 +2174,9 @@
 
   {#if answersHeld(dec)}
     <p class="decision-chat__hold" data-testid="decision-chat-hold" role="status">
-      <span>
-        {$t('web.chat.answers_wait', {
-          reason: chatHold === 'proposal' ? 'proposal' : 'other',
-        })}
-      </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        data-testid="decision-chat-open"
-        onclick={() => openDecisionChat(dec)}
-      >
-        {$t('decision.chat.open')}
-      </Button>
+      {$t('web.chat.answers_wait', {
+        reason: chatHold === 'proposal' ? 'proposal' : 'other',
+      })}
     </p>
   {/if}
 
@@ -2178,20 +2189,35 @@
     >
       {$t('decision.confirm.action')}
     </Button>
-    {#if inPlace && !dec.is_waiver}
-      <Link
-        look="button"
-        href={`/decisions/${encodeURIComponent(dec.id)}?chat=open`}
-        label={$t('decision.answer.chat')}
-      />
+    {#if inPlace && chatTargetFor(dec) !== null}
+      <span class="decision-chat-act">
+        <Link
+          look="button"
+          href={`/decisions/${encodeURIComponent(dec.id)}?chat=open`}
+          label={$t('decision.answer.chat')}
+        />
+        {#if chatHiddenReplies > 0}
+          <CountBadge
+            count={chatHiddenReplies}
+            label={$t('control.chat.replies', { count: chatHiddenReplies })}
+          />
+        {/if}
+      </span>
     {:else}
       <Button
         variant="secondary"
-        disabled={answersHeld(dec) || isSubmittingDecision(dec)}
+        disabled={isSubmittingDecision(dec) || chatTargetFor(dec) === null}
+        disabledReason={chatTargetFor(dec) === null ? $t(chatNotOfferedKey(dec)) : undefined}
         onclick={() => openDecisionChat(dec)}
         data-advisory={$t('decision.answer.chat.title')}
       >
         {$t('decision.answer.chat')}
+        {#if chatHiddenReplies > 0}
+          <CountBadge
+            count={chatHiddenReplies}
+            label={$t('control.chat.replies', { count: chatHiddenReplies })}
+          />
+        {/if}
       </Button>
     {/if}
     <Button
@@ -2574,6 +2600,12 @@
     margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
+  }
+
+  .decision-chat-act {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   @media (max-width: 767px) {

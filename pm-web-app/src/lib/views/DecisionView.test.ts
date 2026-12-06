@@ -1787,6 +1787,39 @@ describe('DecisionView component', () => {
       expect(within(detail).queryByTestId('decision-chat-hold')).toBeNull();
     });
 
+    it('counts the replies that arrive while the chat is hidden on its act', async () => {
+      arrangeChat();
+      let stream: ((event: string, data: unknown) => void) | null = null;
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+        stream = callback as (event: string, data: unknown) => void;
+        return () => {};
+      });
+
+      const detail = await renderOpen();
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await screen.findByTestId('chat');
+      await fireEvent.click(
+        within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+      );
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+
+      await act(() =>
+        stream?.('chat.turn.completed', {
+          chat_id: 'C-0001',
+          turn_id: 'T-9',
+          kind: 'message',
+          status: 'complete',
+          untrusted: false,
+          text: 'The answer while hidden',
+          at: '2026-10-14T10:05:00Z',
+        }),
+      );
+
+      await waitFor(() =>
+        expect(within(detail).getByTestId('count-badge')).toHaveTextContent('1'),
+      );
+    });
+
     it('holds the answers with the line while the role writes a reply', async () => {
       arrangeChat(chatResource({ turns: [streamingReply] }));
 
@@ -1798,7 +1831,24 @@ describe('DecisionView component', () => {
       expect(within(detail).getByTestId('decision-chat-hold')).toHaveTextContent(
         'Answer once the reply has finished.',
       );
-      expect(within(detail).getByTestId('decision-chat-open')).toBeInTheDocument();
+      // The act that opens the chat stays available while the answers are held.
+      expect(within(detail).getByRole('button', { name: 'chat about it first' })).not.toBeDisabled();
+    });
+
+    it('opens the chat from its own act at the decision’s address', async () => {
+      const request = arrangeChat();
+
+      const detail = await renderOpen();
+      expect(screen.queryByTestId('chat')).toBeNull();
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'chat about it first' }));
+
+      await screen.findByTestId('chat');
+      expect(get(runtimeStore).chatOpen).toBe(true);
+      expect(request).toHaveBeenCalledWith(
+        'GET',
+        '/api/v1/plans/fix-relay/decisions/dec-101/chat',
+      );
     });
 
     it('holds the answers while a proposal waits and gives them back after the reject', async () => {
@@ -1830,6 +1880,8 @@ describe('DecisionView component', () => {
 
       await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).not.toBeDisabled());
       expect(within(detail).queryByTestId('decision-chat-hold')).toBeNull();
+      // A rejected proposal answers nothing: its words never reach the decision.
+      expect(apiClient.interpretDecision).not.toHaveBeenCalled();
     });
 
     it('takes _Answer in these words_ through the decision and ends the chat', async () => {
@@ -1893,6 +1945,27 @@ describe('DecisionView component', () => {
       );
     });
 
+    it('dismisses the notice an ended chat left', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+
+      await emit('decision.answered', { id: 'dec-101', answer: 'rebase', channel: 'cli' });
+      const notices = await screen.findByTestId('decision-notices');
+      await fireEvent.click(within(notices).getByRole('button', { name: 'Close' }));
+
+      expect(screen.queryByTestId('decision-notices')).toBeNull();
+    });
+
+    it('closes the chat when the decision is revised', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+
+      await emit('decision.changed', { decision: { ...mockDecision, revision: 2 } });
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
+    });
+
     it('ends the chat when the decision is closed by a revision', async () => {
       arrangeChat();
       const emit = await openTheChat();
@@ -1909,6 +1982,16 @@ describe('DecisionView component', () => {
       [mockWaiver, 'A waiver request offers no chat'],
       [
         { ...mockDecision, id: 'dec-epic', plan: undefined, project: undefined, scope: 'epic' },
+        'no planning role can chat about it',
+      ],
+      [
+        {
+          ...mockDecision,
+          id: 'dec-entry',
+          plan: undefined,
+          project: 'pm-mcp-clients',
+          scope: 'entry',
+        },
         'no planning role can chat about it',
       ],
     ])('offers no chat for a decision it cannot address %#', async (decision, line) => {
