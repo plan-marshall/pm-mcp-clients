@@ -651,7 +651,7 @@
     });
     clearDecisionState(revised.id);
     // A proposal the chat made for the old question must not be taken for the revised one.
-    if (chatTarget?.id === revised.id) hideDecisionChat();
+    if (ownsChatOf(revised.id)) hideDecisionChat();
     decisions = decisions.map((entry) => (entry.id === revised.id ? revised : entry));
   }
 
@@ -660,6 +660,9 @@
    * drop and answers after it belongs to a question that no longer stands.
    */
   const stateEpochs: Record<string, number> = {};
+
+  /** Counts each part's readings, so only the latest one publishes its read-back or its failure. */
+  const interpretSeq: Record<string, number> = {};
 
   /** Drops every answer, note, interpretation, and submission the decision carried. */
   function clearDecisionState(id: string): void {
@@ -719,7 +722,7 @@
    * @param line the line that says why
    */
   function endChatOf(id: string, line: string): void {
-    if (chatTarget?.id !== id) {
+    if (!ownsChatOf(id)) {
       return;
     }
     setChatOpen(false);
@@ -1151,14 +1154,26 @@
   }
 
   /**
-   * Whether the decision's answers are held back: its chat is docked and the role is writing a reply
-   * or a proposal waits for _Accept_ or _Reject_ (`chat.adoc`, `decisions.adoc#chat`).
+   * Whether this page holds the decision's own chat: the decision stands at its own address and its
+   * store is the one the page holds. An in-place decision owns none of the caller's chat.
+   *
+   * @param id the decision
+   * @returns `true` when the page's chat session belongs to that decision
+   */
+  function ownsChatOf(id: string): boolean {
+    return !inPlace && chatStoreKey !== '' && chatTarget?.id === id;
+  }
+
+  /**
+   * Whether the decision's answers are held back: the page holds its chat and the role is writing a
+   * reply or a proposal waits for _Accept_ or _Reject_ (`chat.adoc`, `decisions.adoc#chat`). A hidden
+   * chat with an open proposal holds them too, and its line opens the chat.
    *
    * @param dec a decision
    * @returns `true` while an answer would cut into the chat's work
    */
   function answersHeld(dec: DecisionEnvelope): boolean {
-    return chatDocked && chatTarget?.id === dec.id && chatHold !== null;
+    return ownsChatOf(dec.id) && chatHold !== null;
   }
 
   /** A new client request id, so the answered event can be attributed to this client's answer. */
@@ -1196,18 +1211,22 @@
     const words = ownWordsTexts[key]?.trim() || '';
     if (!words) return;
     const epoch = stateEpochs[dec.id] ?? 0;
+    // The latest reading of a part is the one that publishes: an older answer cannot replace it.
+    const seq = (interpretSeq[key] ?? 0) + 1;
+    interpretSeq[key] = seq;
     isInterpreting[key] = true;
     try {
       const interpretation = await apiClient.interpretDecision(dec.id, words);
-      // A revision dropped this decision's state while the request ran: its answer is stale.
-      if ((stateEpochs[dec.id] ?? 0) !== epoch) return;
+      if ((stateEpochs[dec.id] ?? 0) !== epoch || (interpretSeq[key] ?? 0) !== seq) return;
       interpretations[key] = interpretation;
       clearActFailure(`interpret:${key}`);
     } catch (err: unknown) {
-      if ((stateEpochs[dec.id] ?? 0) !== epoch) return;
+      if ((stateEpochs[dec.id] ?? 0) !== epoch || (interpretSeq[key] ?? 0) !== seq) return;
       showActFailure(`interpret:${key}`, actFailureText(err, $t('decision.interpret.failed')));
     } finally {
-      if ((stateEpochs[dec.id] ?? 0) === epoch) isInterpreting[key] = false;
+      if ((stateEpochs[dec.id] ?? 0) === epoch && (interpretSeq[key] ?? 0) === seq) {
+        isInterpreting[key] = false;
+      }
     }
   }
 
@@ -1381,8 +1400,7 @@
 
   /** Moves the focus into the docked chat's composer. */
   function focusChat(): void {
-    const chat = document.querySelector<HTMLElement>('[data-testid="chat"]');
-    const field = chat?.querySelector<HTMLElement>('textarea, [role="textbox"], button');
+    const field = document.querySelector<HTMLElement>('[data-testid="chat"] .chat__composer textarea');
     field?.focus();
   }
 

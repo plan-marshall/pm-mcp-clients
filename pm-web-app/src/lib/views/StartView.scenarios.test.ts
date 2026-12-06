@@ -1114,6 +1114,73 @@ describe('start-chat: the chat in the wizard’s side column', () => {
     expect(screen.getByTestId('chat')).toBeInTheDocument();
   });
 
+  it('does not reopen a withheld chat after a hide', async () => {
+    arrangeOpen(
+      sources({
+        sources: [source({ title: 'Add a Codeberg provider for issues' })],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+    arrangeChat();
+    let entryListener: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEntryEvents').mockImplementation((_id, callback) => {
+      entryListener = callback as (event: string) => void;
+      return () => {};
+    });
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(screen.getByTestId('source-chat'));
+    await screen.findByTestId('chat');
+    await fireEvent.click(
+      within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+
+    // The rule now withholds the chat; the address alone must not reopen the cached one.
+    vi.spyOn(apiClient, 'getEntry').mockResolvedValue(
+      sources({
+        sources: [source({ source_id: 'src-issue-2', kind: 'issue', state: 'screening' })],
+        chat_available: false,
+        chat_disabled_reason: 'start.chat.waits',
+      }),
+    );
+    await act(() => entryListener?.('source.added'));
+    await waitFor(() =>
+      expect(screen.getByTestId('source-chat')).toHaveAttribute('aria-disabled', 'true'),
+    );
+
+    runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+    expect(screen.queryByTestId('side-column')).toBeNull();
+  });
+
+  it('starts a new chat when the cached one has ended', async () => {
+    arrangeOpen(
+      sources({
+        sources: [source({ title: 'Add a Codeberg provider for issues' })],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+    const ended = chat({ state: 'chat.end' });
+    const request = vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
+      if (String(path).endsWith('/chat')) {
+        return Promise.resolve(method === 'POST' ? chat() : ended) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(screen.getByTestId('source-chat'));
+
+    await screen.findByTestId('chat');
+    expect(request).toHaveBeenCalledWith('POST', '/api/v1/entries/ent-3f9a2c41/chat');
+  });
+
   it('holds the chat back while a source is not yet screened', async () => {
     arrangeOpen(
       sources({

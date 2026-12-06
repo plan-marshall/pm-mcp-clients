@@ -2041,14 +2041,14 @@ describe('DecisionView component', () => {
     });
 
     it.each([
-      [mockWaiver, 'A waiver request offers no chat'],
+      [mockWaiver, 'A waiver request offers no chat: the waiver is your override, not an answer to its content.'],
       [
         { ...mockDecision, id: 'dec-epic', plan: undefined, project: undefined, scope: 'epic' },
-        'no planning role can chat about it',
+        'This question comes from the setup itself: no planning role can chat about it.',
       ],
       [
         { ...mockDecision, id: 'dec-machine', plan: undefined, project: undefined, scope: 'machine' },
-        'no planning role can chat about it',
+        'This question comes from the setup itself: no planning role can chat about it.',
       ],
     ])('offers no chat for a decision it cannot address %#', async (decision, line) => {
       vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([decision]);
@@ -2063,6 +2063,60 @@ describe('DecisionView component', () => {
       // The notice can be closed, so a chat=open the decision cannot honour does not stay forever.
       await fireEvent.click(within(detail).getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(get(runtimeStore).chatOpen).toBe(false));
+    });
+
+    it('holds the answers while a hidden chat has a proposal waiting', async () => {
+      const proposal = openAnswerProposal;
+      const request = arrangeChat(chatResource({ proposal, turns: [proposalTurn] }));
+      request.mockImplementation((_method, path) => {
+        if (String(path).endsWith('/chat')) {
+          return Promise.resolve(chatResource({ proposal, turns: [proposalTurn] })) as never;
+        }
+        return Promise.resolve({}) as never;
+      });
+
+      const detail = await renderOpen();
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await screen.findByTestId('chat');
+      await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).toBeDisabled());
+
+      // The operator hides the chat; the proposal still waits, so the answers stay held with the line.
+      await fireEvent.click(
+        within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+      );
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(within(detail).getByDisplayValue('rebase')).toBeDisabled();
+      expect(within(detail).getByTestId('decision-chat-hold')).toHaveTextContent(
+        'Answer once the proposal is accepted or rejected.',
+      );
+
+      // The line is the act: it opens the chat again.
+      await fireEvent.click(within(detail).getByTestId('decision-chat-hold'));
+      await screen.findByTestId('side-column');
+    });
+
+    it('leaves the plan’s own chat alone for a decision shown in place', async () => {
+      const emit = captureEvents();
+      runtimeStore.update((state) => ({
+        ...state,
+        chatOpen: true,
+        chatTurn: null,
+        currentRoute: 'plan',
+        selectedPlanId: 'fix-relay',
+      }));
+      window.history.replaceState(null, '', '/plans/fix-relay?chat=open');
+
+      render(DecisionView, {
+        props: { inPlace: { id: 'dec-101', planId: 'fix-relay', onClose: () => {} } },
+      });
+      await screen.findByTestId('decision-detail');
+      expect(screen.queryByTestId('side-column')).toBeNull();
+
+      await emit('decision.answered', { id: 'dec-101', answer: 'rebase', channel: 'cli' });
+
+      // The caller's plan hosts the chat: answering in place neither hides nor rewrites it.
+      expect(get(runtimeStore).chatOpen).toBe(true);
+      expect(window.location.search).toContain('chat=open');
     });
   });
 

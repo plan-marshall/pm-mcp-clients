@@ -137,6 +137,13 @@
   let chatStore: ChatStore | null = null;
   let chatStoreKey = '';
   let chatConnected: ChatStore | null = null;
+  /** The open the store still answers, so an entry act never races it (`endLiveChat`). */
+  let chatConnecting: Promise<void> | null = null;
+  /** Whether the chat has stayed open continuously, so a hide is a new open the rule governs. */
+  let chatKeptDocked = false;
+  let chatOpenSeen = false;
+  /** Whether the next loaded chat snapshot is read as a new open, which starts a chat when it ended. */
+  let startFreshChat = false;
   /** The proposal turn already consumed, so one applied description reads the entry once. */
   let appliedProposal: string | null = null;
   /** The replies that arrived while the chat was hidden, which the act counts. */
@@ -202,13 +209,24 @@
   /** `chat=open` opens the chat; the wizard owns the act that hides it (`navigation.adoc#side-columns`). */
   $: chatOpen = $runtimeStore.chatOpen ?? false;
   /**
-   * The chat docks at `chat=open`, once the entry offers it: the offering rule is the runtime's
-   * (`entry.chat_available`), and a chat already open stays docked when a later source is screened.
+   * The chat docks while it is open: the entry's offering rule decides a new open, and a chat that is
+   * already docked stays docked when a later source is screened (`entry.chat_available`).
    */
   $: chatDocked =
-    chatOpen && chatTarget !== null && ((entry?.chat_available ?? false) || chatStore !== null);
+    chatOpen && chatTarget !== null && (chatKeptDocked || (entry?.chat_available ?? false));
+  // A hide ends the session the rule allowed; the next open asks the rule again.
+  $: if (!chatOpen) {
+    chatOpenSeen = false;
+    chatKeptDocked = false;
+  }
+  $: if (chatOpen && !chatOpenSeen) {
+    chatOpenSeen = true;
+    chatKeptDocked = entry?.chat_available ?? false;
+  }
 
-  $: if (mounted && chatDocked) ensureChatStore();
+  // The target is an argument, not only a dependency of the statement: a subject change while the
+  // chat stays docked must acquire the new entry's store.
+  $: if (mounted && chatDocked) ensureChatStore(chatTarget);
   $: if (mounted) chatStore?.setVisible(chatDocked);
 
   /** The forge and repository the typed issue reference names, for the field's hint. */
@@ -297,9 +315,10 @@
 
   /**
    * Holds the entry's chat store and connects it, so a hide and a second open reach the same chat.
+   *
+   * @param target the chat's subject, the entry the start opened
    */
-  function ensureChatStore(): void {
-    const target = chatTarget;
+  function ensureChatStore(target: ChatTarget | null): void {
     if (target === null) return;
     const key = subjectKeyFor(target);
     if (key !== chatStoreKey) {
@@ -311,6 +330,7 @@
       chatConnected = null;
       appliedProposal = null;
       chatHiddenReplies = 0;
+      chatConnecting = null;
       unsubscribeChat?.();
       unsubscribeChat = null;
       watchAppliedProposal(chatStore);
@@ -318,7 +338,7 @@
     const store = chatStore;
     if (store === null || store === chatConnected) return;
     chatConnected = store;
-    void store.connect({ turnId: $runtimeStore.chatTurn });
+    chatConnecting = store.connect({ turnId: $runtimeStore.chatTurn });
   }
 
   /**
@@ -331,6 +351,13 @@
     unsubscribeChat?.();
     unsubscribeChat = store.subscribe((value) => {
       chatHiddenReplies = value.hiddenReplies;
+      if (startFreshChat && value.chat !== null) {
+        // An ended chat is not re-shown: opening the start's chat starts the next one.
+        startFreshChat = false;
+        if (isChatEndedState(value.chat.state)) {
+          chatConnecting = store.openNew().then(() => undefined);
+        }
+      }
       const proposal = value.chat?.proposal;
       if (!proposal || proposal.state !== 'applied' || proposal.turn_id === appliedProposal) {
         return;
@@ -343,11 +370,13 @@
   /** Opens the start's chat in the wizard's side column, replacing the address. */
   function openStartChat(): void {
     setChatOpen(true);
+    startFreshChat = true;
   }
 
   /** Hides the chat, replacing the address without `chat`. */
   function hideStartChat(): void {
     setChatOpen(false);
+    startFreshChat = false;
   }
 
   onMount(() => {
@@ -802,6 +831,11 @@
 
   /** Ends the live chat, if there is one; an ended chat is never ended twice. */
   async function endLiveChat(): Promise<void> {
+    // An open a press started is settled first, so a chat the runtime opened is not left behind.
+    if (chatConnecting !== null) {
+      await chatConnecting.catch(() => undefined);
+      chatConnecting = null;
+    }
     const store = chatStore;
     if (store === null) return;
     const current = get(store).chat;
