@@ -18,6 +18,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -34,13 +36,14 @@ import org.junit.jupiter.params.provider.ValueSource;
  * {@code cui-rewrite:disable InvalidExceptionUsageRecipe} marker must be the EXACT plain comment
  * (a prefix or suffix makes the OpenRewrite recipe rewrite the catch), it must carry its reason as a
  * non-marker comment on the nearest preceding non-blank line, and no {@code catch} of
- * {@code RuntimeException} or {@code Exception} — alone, in a multi-catch, or across a line break —
- * may appear without one.
+ * {@code Throwable}, {@code Error}, {@code RuntimeException} or {@code Exception} — alone, in a
+ * multi-catch, or across a line break — may appear without one.
  * <p>
  * The exact plain form is not a style choice: a {@code -Ppre-commit} run rewrites a marker that
- * carries a reason on the same comment, so the reason travels above it. The scan reads
- * {@code src/main/java} text, which ADR 002 allows, and never {@code doc/}. It masks string, char and
- * text-block literals and both comment forms before it looks for a catch, so a {@code catch} in a
+ * carries a reason on the same comment, so the reason travels above it. The scan reads every main
+ * Java source root of the module (excluding {@code target/}), which ADR 002 allows, and never
+ * {@code doc/}. It masks string, char and text-block literals and both comment forms before it
+ * looks for a catch, so a {@code catch} in a
  * literal or a comment never trips the rule and a catch after a block comment is still seen; then it
  * matches every {@code catch (...)} across the source and keeps its line number. A broad type is
  * matched inside the parentheses only, so a subclass such as {@code ScenarioValidationException} is
@@ -49,8 +52,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("exception-marker guard")
 class ExceptionMarkerGuardTest {
 
-    /** The module's production sources, relative to the module working directory. */
-    private static final Path MAIN_SOURCES = Path.of("src/main/java");
+    /** All main source roots of the module, relative to the module working directory. */
+    private static final List<Path> MAIN_SOURCE_ROOTS = List.of(Path.of("src/main/java"));
 
     /** The positive and negative controls of the rules. */
     private static final Path FIXTURES = Path.of("src/test/resources/guard");
@@ -73,8 +76,9 @@ class ExceptionMarkerGuardTest {
     /** A catch clause; {@code \s} matches the line break between {@code catch} and its type list. */
     private static final Pattern CATCH_OPEN = Pattern.compile("\\bcatch\\s*\\(");
 
-    /** A catch of the generic type, not a subclass whose name merely ends in {@code Exception}. */
-    private static final Pattern BROAD_TYPE = Pattern.compile("(?<![\\w$])(RuntimeException|Exception)(?![\\w$])");
+    /** A catch of a broad type, not a subclass whose name merely ends in {@code Exception} or {@code Error}. */
+    private static final Pattern BROAD_TYPE = Pattern.compile(
+            "(?<![\\w$])(Throwable|Error|RuntimeException|Exception)(?![\\w$])");
 
     @Nested
     @DisplayName("the main sources")
@@ -83,16 +87,24 @@ class ExceptionMarkerGuardTest {
         @Test
         @DisplayName("every marker is plain with a reason above, and every broad catch is marked")
         void treeIsClean() throws Exception {
-            assertEquals(List.of(), scan(MAIN_SOURCES),
+            assertEquals(List.of(), scan(MAIN_SOURCE_ROOTS),
                     "a marker lacks a reason above it, is not the exact plain comment, or a broad catch lacks a marker");
         }
 
         @Test
-        @DisplayName("the scan reaches the production sources")
+        @DisplayName("the scan reaches every main source root and its production sources")
         void scanReachesTheSources() throws Exception {
-            var names = filesUnder(MAIN_SOURCES).stream().map(path -> path.getFileName().toString()).toList();
+            var expectedRoots = discoveredMainSourceRoots();
+            var names = new ArrayList<String>();
+            for (var root : MAIN_SOURCE_ROOTS) {
+                var files = filesUnder(root);
+                assertTrue(!files.isEmpty(), () -> "expected at least one source file under " + root);
+                files.stream().map(path -> path.getFileName().toString()).forEach(names::add);
+            }
 
             assertAll(
+                    () -> assertEquals(expectedRoots, MAIN_SOURCE_ROOTS,
+                            "every main source root of the module is scanned"),
                     () -> assertTrue(names.contains("MockRuntimeEngine.java"), "the scan reaches the engine"),
                     () -> assertTrue(names.contains("MockHttpServer.java"), "the scan reaches the HTTP server"),
                     () -> assertTrue(names.contains("ScenarioLoader.java"), "the scan reaches the loader"));
@@ -168,6 +180,36 @@ class ExceptionMarkerGuardTest {
         void staysSilentOnLiteral() throws Exception {
             assertEquals(List.of(), scan(FIXTURES.resolve("catch-in-literal.txt")),
                     "a catch inside a string literal is not a catch");
+        }
+    }
+
+    private static List<Violation> scan(List<Path> roots) throws IOException {
+        var violations = new ArrayList<Violation>();
+        for (var root : roots) {
+            violations.addAll(scan(root));
+        }
+        return violations;
+    }
+
+    private static List<Path> discoveredMainSourceRoots() throws IOException {
+        var roots = new LinkedHashSet<Path>();
+        var mainDir = Path.of("src/main");
+        if (Files.isDirectory(mainDir)) {
+            try (var children = Files.list(mainDir)) {
+                for (var child : children.filter(Files::isDirectory).sorted(Comparator.naturalOrder()).toList()) {
+                    if (containsJavaSources(child)) {
+                        roots.add(child);
+                    }
+                }
+            }
+        }
+        return List.copyOf(roots);
+    }
+
+    private static boolean containsJavaSources(Path root) throws IOException {
+        try (var walk = Files.walk(root)) {
+            return walk.filter(Files::isRegularFile)
+                    .anyMatch(path -> path.getFileName().toString().endsWith(".java"));
         }
     }
 
