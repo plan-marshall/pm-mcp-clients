@@ -92,6 +92,18 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
     }
 
     /**
+     * The style of the process's own terminal: a console is a TTY, and the process environment
+     * carries {@code NO_COLOR} and {@code TERM}. A dialogue that was handed a writer and no context
+     * resolves its roles this way.
+     *
+     * @return the style the process's terminal allows
+     */
+    public static Style forProcess() {
+        var console = System.console();
+        return forEnvironment(console != null && console.isTerminal(), System.getenv());
+    }
+
+    /**
      * @param role the role or weight to apply
      * @param text the text to paint
      * @return the text wrapped in the role's SGR and a reset, or unchanged when the role is switched off
