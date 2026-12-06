@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.HashMap;
+import java.util.List;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -240,6 +241,7 @@ class OverviewCommandTest {
     private StringWriter out;
     private StringWriter err;
     private String activeLocale = "en";
+    private String langOverride;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -259,8 +261,25 @@ class OverviewCommandTest {
     }
 
     private int run(Clock clock, String... args) {
+        return execute(clock, args);
+    }
+
+    /**
+     * Runs a verb with the writers this test captures into. The context says the process is not
+     * attached to a terminal ({@code interactiveTerminal=false}), which is what a captured writer
+     * is, so the printed paths paint no role and the cases compare the plain text. The coloured
+     * form is the terminal check's (`screen-captures/PLAN-240.txt`, whose attribute files show the
+     * marker's yellow and the state's cyan).
+     *
+     * @param clock the clock, or {@code null} for the system clock
+     * @param args  the verb and its arguments
+     * @return the exit code
+     */
+    private int execute(Clock clock, String... args) {
         var env = new HashMap<>(fixture.environment());
-        if ("de".equals(activeLocale)) {
+        if (langOverride != null) {
+            env.put("LANG", langOverride);
+        } else if ("de".equals(activeLocale)) {
             env.put("LANG", "de_DE.UTF-8");
         } else {
             env.put("LANG", "en_US.UTF-8");
@@ -268,7 +287,7 @@ class OverviewCommandTest {
         var context = new OperatorContext(
                             env,
                             fixture.base().getParent(),
-                            true,
+                            false,
                             ClientEnvironment.capture(env),
                             null,
                             _ -> {
@@ -276,6 +295,34 @@ class OverviewCommandTest {
                             clock
         );
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @Test
+    @DisplayName("LANG=C prints every printed path in ASCII, with no byte above 0x7F")
+    void langCPrintsAsciiOnEveryPrintedPath() {
+        langOverride = "C";
+        var paths = List.of(
+                            List.of("status"),
+                            List.of("plans"),
+                            List.of("plan", "fix-relay"),
+                            List.of("projects", "--list"),
+                            List.of("needs"),
+                            List.of("system"),
+                            List.of("find", "fix-relay"),
+                            List.of("runtime"),
+                            List.of("reports"));
+
+        for (var path : paths) {
+            out.getBuffer().setLength(0);
+            err.getBuffer().setLength(0);
+            run(path.toArray(String[]::new));
+            var printed = out.toString() + err;
+            var highByte = printed.codePoints().filter(codePoint -> codePoint > 0x7F).findFirst();
+            assertTrue(highByte.isEmpty(),
+                                path + " carries U+"
+                                                    + (highByte.isPresent() ? Integer.toHexString(highByte.getAsInt()) : "")
+                                                    + " under LANG=C:\n" + printed);
+        }
     }
 
     private void writeLiveRecord() throws IOException {

@@ -68,6 +68,7 @@ import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.api.system.SystemWindow;
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.ConsoleNotice;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.LoadRefusal;
@@ -98,6 +99,7 @@ import de.planmarshall.operator.reports.ReportsLevel;
 import de.planmarshall.operator.system.SystemLevel;
 import de.planmarshall.operator.system.SystemView;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -229,6 +231,7 @@ public final class OverviewFullScreenApp {
     private final Terminal terminal;
     private final String locale;
     private final boolean ascii;
+    private final Style style;
     private final Clock clock;
     private final OverviewStateStore stateStore;
     private final ConsoleNoticeBuffer noticeBuffer;
@@ -324,6 +327,8 @@ public final class OverviewFullScreenApp {
         this.terminal = Objects.requireNonNull(terminal, "terminal");
         this.locale = context.clientEnvironment().locale();
         this.ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
+        this.style = Style.forEnvironment(context.isInteractiveTerminal(),
+                            context.clientEnvironment().buildEnvironment(), terminal.getType());
         this.clock = Objects.requireNonNull(clock, "clock");
         this.stateStore = Objects.requireNonNull(stateStore, "stateStore");
         this.noticeBuffer = Objects.requireNonNull(noticeBuffer, "noticeBuffer");
@@ -340,7 +345,7 @@ public final class OverviewFullScreenApp {
      */
     public @Nullable Result run(PrintWriter out) throws IOException {
         if (!TuiScreenDriver.canOpenFullScreen(context, terminal, TuiLayout.MIN_COLUMNS)) {
-            var driver = new TuiScreenDriver(terminal, locale, ascii);
+            var driver = new TuiScreenDriver(terminal, locale, ascii, style);
             return driver.run(this::buildScreen, _ -> false);
         }
 
@@ -354,7 +359,7 @@ public final class OverviewFullScreenApp {
         Thread sseThread = startEventListener();
 
         try {
-            var driver = new TuiScreenDriver(terminal, locale, ascii);
+            var driver = new TuiScreenDriver(terminal, locale, ascii, style);
             activeDriver = driver;
             consoleOut = out;
             var result = driver.run(this::buildScreen, new OverviewKeyHandler());
@@ -869,7 +874,7 @@ public final class OverviewFullScreenApp {
                 return LoadRefusal.of(locale, response, PLAN_LEVEL);
             }
             var tree = ProcessTree.fromJson(response.bodyText());
-            var view = new PlanViewLevel(tree, ended);
+            var view = new PlanViewLevel(tree, ended, ascii);
             currentPlanView.set(view);
             planViews.put(planId, view);
             var level = TuiLevel.of(TuiLevel.Kind.PLAN, planId,
@@ -1076,7 +1081,12 @@ public final class OverviewFullScreenApp {
      */
     @SuppressWarnings("java:S106")
     private PrintWriter dialogueOut() {
-        return consoleOut != null ? consoleOut : new PrintWriter(System.out, true);
+        // The console hands its own writer in, and the view already wrapped it; only the fallback
+        // is wrapped here. Wrapping the console's writer again would stack two writers over one
+        // delegate.
+        return consoleOut != null ? consoleOut
+                            : AsciiOutput.of(new PrintWriter(System.out, true),
+                            context.clientEnvironment().buildEnvironment());
     }
 
     private void runDialogue(DialogueTask task) {

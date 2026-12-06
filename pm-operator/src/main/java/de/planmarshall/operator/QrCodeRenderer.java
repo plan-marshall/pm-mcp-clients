@@ -33,42 +33,100 @@ public final class QrCodeRenderer {
      * @return the rendered multi-line string
      */
     public static String render(String text, @Nullable List<String> sideLines) {
+        return render(text, sideLines, false);
+    }
+
+    /**
+     * Renders a QR code for the given text: two modules per line with the Unicode half-block
+     * characters, or, when the locale is not UTF-8, one module per character with {@code ##} for a
+     * dark module and two blanks for a light one, so the code is readable with ASCII alone.
+     *
+     * @param text      the URL or text to encode
+     * @param sideLines lines to print to the right of the QR code, or {@code null}
+     * @param ascii     whether the locale is not UTF-8, so the code is drawn in ASCII
+     * @return the rendered multi-line string
+     */
+    public static String render(String text, @Nullable List<String> sideLines, boolean ascii) {
         Objects.requireNonNull(text, "text");
         var qr = QrCode.encodeText(text, QrCode.Ecc.MEDIUM);
-        var size = qr.size;
         var sb = new StringBuilder();
+        var step = ascii ? 1 : 2;
+        var sideIndex = appendCodeRows(sb, qr, sideLines, ascii, step);
+        appendRemainingSideLines(sb, sideLines, sideIndex, qr.size, ascii);
+        return sb.toString();
+    }
 
-        int sideIndex = 0;
-        int totalTerminalRows = (size + BORDER_MODULES * 2 + 1) / 2;
+    /**
+     * @param sb        the output
+     * @param qr        the code
+     * @param sideLines the side lines, or {@code null}
+     * @param ascii     whether the code is drawn in ASCII
+     * @param step      the modules one line carries
+     * @return how many side lines were written beside the code
+     */
+    private static int appendCodeRows(StringBuilder sb, QrCode qr, @Nullable List<String> sideLines,
+                        boolean ascii, int step) {
+        int totalTerminalRows = (qr.size + BORDER_MODULES * 2 + step - 1) / step;
         int sideLinesCount = sideLines != null ? sideLines.size() : 0;
         int startSideRow = Math.max(1, (totalTerminalRows - sideLinesCount) / 2);
-
+        int sideIndex = 0;
         int currentRow = 0;
-        for (int y = -BORDER_MODULES; y < size + BORDER_MODULES; y += 2) {
-            sb.append("  ");
-            for (int x = -BORDER_MODULES; x < size + BORDER_MODULES; x++) {
-                sb.append(moduleCharacter(qr, x, y, size));
-            }
-
-            if (sideLines != null && sideIndex < sideLines.size() && currentRow >= startSideRow) {
+        for (int y = -BORDER_MODULES; y < qr.size + BORDER_MODULES; y += step) {
+            appendCodeRow(sb, qr, y, ascii);
+            if (!ascii && sideLines != null && sideIndex < sideLines.size() && currentRow >= startSideRow) {
                 sb.append("      ").append(sideLines.get(sideIndex));
                 sideIndex++;
             }
             sb.append('\n');
             currentRow++;
         }
+        return sideIndex;
+    }
 
-        if (sideLines != null) {
-            while (sideIndex < sideLines.size()) {
-                sb.append("  ");
-                sb.append(" ".repeat(size + BORDER_MODULES * 2));
-                sb.append("      ").append(sideLines.get(sideIndex));
-                sb.append('\n');
-                sideIndex++;
-            }
+    /**
+     * @param sb    the output
+     * @param qr    the code
+     * @param y     the line's first module row
+     * @param ascii whether the code is drawn in ASCII
+     */
+    private static void appendCodeRow(StringBuilder sb, QrCode qr, int y, boolean ascii) {
+        sb.append("  ");
+        for (int x = -BORDER_MODULES; x < qr.size + BORDER_MODULES; x++) {
+            sb.append(ascii ? asciiModule(qr, x, y) : String.valueOf(moduleCharacter(qr, x, y, qr.size)));
         }
+    }
 
-        return sb.toString();
+    /**
+     * @param qr the code
+     * @param x  the module column
+     * @param y  the module row
+     * @return the module as two ASCII characters
+     */
+    private static String asciiModule(QrCode qr, int x, int y) {
+        return isModuleDark(qr, x, y, qr.size) ? "##" : "  ";
+    }
+
+    /**
+     * @param sb        the output
+     * @param sideLines the side lines, or {@code null}
+     * @param sideIndex the first side line not yet written
+     * @param size      the code's module count
+     * @param ascii     whether the code is drawn in ASCII
+     */
+    private static void appendRemainingSideLines(StringBuilder sb, @Nullable List<String> sideLines, int sideIndex,
+                        int size, boolean ascii) {
+        if (sideLines == null) {
+            return;
+        }
+        var width = ascii ? (size + BORDER_MODULES * 2) * 2 : size + BORDER_MODULES * 2;
+        var index = sideIndex;
+        while (index < sideLines.size()) {
+            sb.append("  ");
+            sb.append(" ".repeat(width));
+            sb.append("      ").append(sideLines.get(index));
+            sb.append('\n');
+            index++;
+        }
     }
 
     private static char moduleCharacter(QrCode qr, int x, int y, int size) {

@@ -23,8 +23,11 @@ import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiRowText;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * Level 1 of the full-screen overview: the projects list and needs-you group
@@ -111,7 +114,7 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
             }
             if (projectsRefusal == null) {
                 var emptyText = MessageCatalogue.format(locale, "overview.projects.empty", Map.of());
-                return List.of(new TuiRow(EMPTY_ROW_ID, emptyText, null, false, false));
+                return List.of(TuiRow.leaf(EMPTY_ROW_ID, emptyText));
             }
             return rows;
         }
@@ -135,10 +138,12 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
         boolean needs = OverviewFormatting.needsOperator(project);
         int attentionCount = OverviewFormatting.projectAttentionCount(project);
 
+        String markerText = "";
         String marker;
         if (attentionCount > 0) {
-            marker = String.format("%-5s", MessageCatalogue.format(locale, "overview.needs.count",
-                                Map.of("count", attentionCount)));
+            markerText = MessageCatalogue.format(locale, "overview.needs.count",
+                                Map.of("count", attentionCount));
+            marker = String.format("%-5s", markerText);
         } else {
             marker = "     ";
         }
@@ -158,7 +163,11 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
             line = String.format("%s%-16s %s", marker, cleanName, summary);
         }
 
-        return new TuiRow(project.projectId(), line.stripTrailing(), null, needs, true);
+        return new TuiRow(project.projectId(), markerText.isEmpty()
+                                                ? List.of(TuiSegment.plain(line.stripTrailing()))
+                                                : TuiRowText.segments(line.stripTrailing(),
+                                                new TuiRowText.Mark(markerText, Style.Role.ATTENTION)),
+                            null, needs, true);
     }
 
     /**
@@ -229,7 +238,8 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
             return;
         }
         var header = MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", needsOperator.total()));
-        rows.add(new TuiRow(GROUP_NEEDS_YOU_ID, header, null, false, false));
+        rows.add(new TuiRow(GROUP_NEEDS_YOU_ID, List.of(TuiSegment.styled(header, Style.Role.PLACE)), null,
+                            false, false));
 
         for (var item : needsOperator.items()) {
             var kindLabel = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
@@ -245,7 +255,9 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
                                 since,
                                 cmd).stripTrailing();
 
-            rows.add(new TuiRow(rowIdOf(item), line, null, true, true));
+            rows.add(new TuiRow(rowIdOf(item),
+                                TuiRowText.segments(line, new TuiRowText.Mark("! " + kindLabel, Style.Role.ATTENTION)),
+                                null, true, true));
         }
     }
 

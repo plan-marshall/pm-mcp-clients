@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.jline.utils.AttributedString;
+import org.jline.utils.AttributedStringBuilder;
 import org.jline.utils.AttributedStyle;
 import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
@@ -21,10 +22,10 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.OutputSafety;
 
 /**
- * Draws a {@link TuiScreen} as terminal lines: a header with the breadcrumb and the connection
- * badge, a scrollable body with the selected row marked {@code ▶} and inverted, the {@code ↑ n
- * more} and {@code ↓ n more} indicators, the {@code /} filter bar, the {@code ?} help and details
- * overlay, and a footer generated from {@link TuiKeyRegistry}.
+ * Draws a {@link TuiScreen} as terminal lines: a header with the brand, the breadcrumb and the
+ * connection badge, a scrollable body with the selected row marked {@code ▶} and inverted, the
+ * {@code ↑ n more} and {@code ↓ n more} indicators, the {@code /} filter bar, the {@code ?} help and
+ * details overlay, and a footer generated from {@link TuiKeyRegistry}.
  *
  * <p>Every text that comes from the runtime passes through {@link OutputSafety} before it is
  * drawn, and every cell is truncated to the terminal's column width without splitting a surrogate
@@ -63,12 +64,13 @@ public final class TuiLayout {
 
     private final String locale;
     private final boolean ascii;
+    private final Style style;
 
     /**
      * @param locale the interface locale
      */
     public TuiLayout(String locale) {
-        this(locale, false);
+        this(locale, false, Style.enabled());
     }
 
     /**
@@ -76,8 +78,18 @@ public final class TuiLayout {
      * @param ascii  whether the locale is not UTF-8, so the screen is rendered through the ASCII table
      */
     public TuiLayout(String locale, boolean ascii) {
+        this(locale, ascii, Style.enabled());
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param ascii  whether the locale is not UTF-8, so the screen is rendered through the ASCII table
+     * @param style  the colour roles and weights the terminal and its environment allow
+     */
+    public TuiLayout(String locale, boolean ascii, Style style) {
         this.locale = MessageCatalogue.normalizeLocale(locale);
         this.ascii = ascii;
+        this.style = style;
     }
 
     /**
@@ -212,13 +224,25 @@ public final class TuiLayout {
     }
 
     private AttributedString header(TuiScreen screen, int width) {
+        var brand = text(MessageCatalogue.format(locale, "operator.overview.brand", Map.of())) + "  ";
         var badgeText = text(screen.connected()
                             ? CONNECTED + MessageCatalogue.format(locale, "operator.overview.connected", Map.of())
                             : DISCONNECTED + MessageCatalogue.format(locale, "operator.console.badge.reconnecting",
                             Map.of()));
-        var left = fitLine(text(screen.breadcrumb()), Math.max(0, width - displayWidth(badgeText) - 1));
+        var room = Math.max(0, width - displayWidth(badgeText) - 1);
+        // A narrowed terminal keeps the place readable: the brand steps aside before it is cut
+        // into the breadcrumb, and the whole left side is fitted to the room the badge leaves.
+        var prefix = displayWidth(brand) + 1 <= room ? brand : "";
+        var left = fitLine(prefix + text(screen.breadcrumb()), room);
         int gap = Math.max(1, width - displayWidth(left) - displayWidth(badgeText));
-        return new AttributedString(left + " ".repeat(gap) + badgeText);
+        var builder = new AttributedStringBuilder();
+        builder.style(roleStyle(Style.Role.PLACE, false));
+        builder.append(left);
+        builder.style(roleStyle(null, false));
+        builder.append(" ".repeat(gap));
+        builder.style(roleStyle(screen.connected() ? Style.Role.RUNNING : null, false));
+        builder.append(badgeText);
+        return builder.toAttributedString();
     }
 
     private AttributedString rule(int width) {
@@ -432,15 +456,10 @@ public final class TuiLayout {
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             boolean selected = index == screen.selectedIndex();
-            var line = text(cursor(selected) + row.line());
-            if (selected) {
-                lines.add(new BodyLine(new AttributedString(padLine(line, width), AttributedStyle.DEFAULT.inverse()), index));
-            } else {
-                lines.add(new BodyLine(new AttributedString(padLine(line, width)), index));
-            }
+            lines.add(new BodyLine(rowLine(selected, row, width), index));
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
-                    lines.add(new BodyLine(new AttributedString(padLine(text(DETAIL_INDENT + detail), width)), index));
+                    lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
                 }
             }
             if (menu != null && index == menuAfter) {
@@ -496,6 +515,173 @@ public final class TuiLayout {
 
     private static String cursor(boolean selected) {
         return selected ? CURSOR : INDENT;
+    }
+
+    /**
+     * One run of a drawn line: its visible text and the role the style renders it with, or none.
+     *
+     * @param text the visible text, already sanitized and rendered through the ASCII table
+     * @param role the role, or {@code null}
+     */
+    private record Run(String text, Style.@Nullable Role role) {
+    }
+
+    /**
+     * Draws a row's first line: the selection marker, then the row's own segments, each in its role,
+     * padded to the cell width on the visible text and cut at the right edge with the locale's
+     * suffix. A selected row inverts every run — its segments, the marker and the padding alike.
+     *
+     * @param selected whether the row is the selected one
+     * @param row      the row
+     * @param width    the columns of the line
+     * @return the drawn line
+     */
+    private AttributedString rowLine(boolean selected, TuiRow row, int width) {
+        var runs = new ArrayList<Run>(row.segments().size() + 1);
+        runs.add(new Run(text(cursor(selected)), selected ? Style.Role.RUNNING : null));
+        for (var segment : row.segments()) {
+            runs.add(new Run(text(segment.text()), segment.role()));
+        }
+        return styledLine(runs, width, selected);
+    }
+
+    /**
+     * @param value  the visible text
+     * @param width  the columns of the line
+     * @param role   the role the whole run is drawn with
+     * @return the text padded to the cell width and drawn in {@code role}
+     */
+    private AttributedString roleLine(String value, int width, Style.Role role) {
+        return styledLine(List.of(new Run(sanitizeCell(value), role)), width, false);
+    }
+
+    /**
+     * @param runs     the runs of the line
+     * @param width    the columns of the line
+     * @param selected whether a selection inverts the line
+     * @return the padded line, each run in its own role
+     */
+    private AttributedString styledLine(List<Run> runs, int width, boolean selected) {
+        var fitted = fitRuns(runs, width);
+        var builder = new AttributedStringBuilder();
+        int used = 0;
+        for (var run : fitted) {
+            builder.style(roleStyle(run.role(), selected));
+            builder.append(run.text());
+            used += displayWidth(run.text());
+        }
+        if (used < width) {
+            builder.style(roleStyle(null, selected));
+            builder.append(" ".repeat(width - used));
+        }
+        return builder.toAttributedString();
+    }
+
+    /**
+     * Fits the runs into the cell width: the width is counted on the visible text, a run that would
+     * pass the right edge is cut at its own code points, and the locale's suffix marks the cut. The
+     * order of the runs is kept — a later run is only reached after the ones before it fit.
+     *
+     * @param runs  the runs of the line
+     * @param width the columns the line may use
+     * @return the runs that fit, with the suffix as their last one when something was cut
+     */
+    private List<Run> fitRuns(List<Run> runs, int width) {
+        if (width <= 0) {
+            return List.of();
+        }
+        var safe = new ArrayList<Run>(runs.size());
+        int total = 0;
+        for (var run : runs) {
+            var value = sanitizeCell(run.text());
+            safe.add(new Run(value, run.role()));
+            total += displayWidth(value);
+        }
+        if (total <= width) {
+            return safe;
+        }
+        var suffix = ascii ? "..." : Glyphs.ELLIPSIS;
+        int budget = width - displayWidth(suffix);
+        if (budget <= 0) {
+            return displayWidth(suffix) <= width ? List.of(new Run(suffix, null)) : List.of();
+        }
+        var fitted = new ArrayList<Run>(safe.size() + 1);
+        int used = 0;
+        for (var run : safe) {
+            int room = budget - used;
+            if (room < displayWidth(run.text())) {
+                var head = headToWidth(run.text(), room);
+                if (!head.isEmpty()) {
+                    fitted.add(new Run(head, run.role()));
+                }
+                fitted.add(new Run(suffix, null));
+                return fitted;
+            }
+            fitted.add(run);
+            used += displayWidth(run.text());
+        }
+        fitted.add(new Run(suffix, null));
+        return fitted;
+    }
+
+    /**
+     * @param text       the visible text
+     * @param maxColumns the columns it may use
+     * @return the longest prefix that fits, cut at a code-point boundary
+     */
+    private static String headToWidth(String text, int maxColumns) {
+        int used = 0;
+        int index = 0;
+        int end = 0;
+        while (index < text.length()) {
+            int codePoint = text.codePointAt(index);
+            int cells = Math.max(0, WCWidth.wcwidth(codePoint));
+            if (used + cells > maxColumns) {
+                break;
+            }
+            used += cells;
+            index += Character.charCount(codePoint);
+            end = index;
+        }
+        return text.substring(0, end);
+    }
+
+    /**
+     * @param role     the role, or {@code null} for the terminal's default
+     * @param selected whether the line is the selected row, which inverts it
+     * @return the terminal style the role and the switch-off rules leave
+     */
+    private AttributedStyle roleStyle(Style.@Nullable Role role, boolean selected) {
+        var base = selected ? AttributedStyle.DEFAULT.inverse() : AttributedStyle.DEFAULT;
+        if (role == null) {
+            return base;
+        }
+        if (role.coloured()) {
+            return style.colourEnabled() ? base.foreground(colourOf(role)) : base;
+        }
+        if (!style.attributesEnabled()) {
+            return base;
+        }
+        return switch (role) {
+            case MUTED -> base.faint();
+            case PLACE -> base.bold();
+            case SELECTION -> base.inverse();
+            default -> base;
+        };
+    }
+
+    /**
+     * @param role a colour role
+     * @return the ANSI colour index of the role on the sixteen-colour palette
+     */
+    private static int colourOf(Style.Role role) {
+        return switch (role) {
+            case ATTENTION -> 3;
+            case RUNNING -> 6;
+            case DONE -> 2;
+            case DANGER -> 1;
+            default -> 7;
+        };
     }
 
     private List<AttributedString> viewport(List<BodyLine> lines, TuiScreen screen, int width, int height) {

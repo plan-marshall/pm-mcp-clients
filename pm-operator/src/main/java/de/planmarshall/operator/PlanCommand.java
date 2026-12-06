@@ -467,10 +467,19 @@ public final class PlanCommand implements Callable<Integer> {
         return 1;
     }
 
-    private static void printRows(PrintWriter out, List<TuiRow> rows) {
+    private void printRows(PrintWriter out, List<TuiRow> rows) {
+        var style = OperatorStyle.of(context);
         for (var row : rows) {
             // The printed form carries no indent: a piped hunk line begins with its own marker.
-            out.println(row.line());
+            for (var segment : row.segments()) {
+                var role = segment.role();
+                if (role == null) {
+                    out.print(segment.text());
+                } else {
+                    out.print(style.paint(role, Objects.requireNonNull(segment.text(), "text")));
+                }
+            }
+            out.println();
         }
         out.flush();
     }
@@ -699,7 +708,8 @@ public final class PlanCommand implements Callable<Integer> {
     private void renderNode(PrintWriter out, ProcessNode node, int level, int maxDepth) {
         var indent = "  ".repeat(level);
         var stateEnum = NodeState.fromValue(node.state());
-        var glyph = stateEnum.glyph();
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
+        var glyph = Glyphs.stateGlyph(stateEnum, ascii);
         var stateName = stateEnum.value();
         var locale = context.clientEnvironment().locale();
 
@@ -777,8 +787,9 @@ public final class PlanCommand implements Callable<Integer> {
 
     private void printLeafTasks(PrintWriter out, String locale, List<LeafTask> tasks, int level) {
         var taskIndent = "  ".repeat(level);
+        var ascii = Glyphs.asciiMode(context.clientEnvironment().buildEnvironment());
         for (var task : tasks) {
-            var taskGlyph = PlanViewLevel.taskGlyph(task.status());
+            var taskGlyph = PlanViewLevel.taskGlyph(task.status(), ascii);
             var taskStateCol = String.format("%-9s", OutputSafety.stripControlSequences(task.status()));
             var taskDesc = OutputSafety.stripControlSequences(task.taskId() + " (" + task.role() + ")");
             var taskInfoParts = new ArrayList<String>();
@@ -795,7 +806,8 @@ public final class PlanCommand implements Callable<Integer> {
 
     private void printLeafJob(PrintWriter out, String locale, LeafJob job, int level) {
         var jobIndent = "  ".repeat(level);
-        var jobGlyph = PlanViewLevel.taskGlyph(job.status());
+        var jobGlyph = PlanViewLevel.taskGlyph(job.status(),
+                            Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()));
         var jobStateCol = String.format("%-9s", OutputSafety.stripControlSequences(job.status()));
         var jobDesc = OutputSafety.stripControlSequences("job (" + job.kind() + ")");
         var jobInfoParts = new ArrayList<String>();

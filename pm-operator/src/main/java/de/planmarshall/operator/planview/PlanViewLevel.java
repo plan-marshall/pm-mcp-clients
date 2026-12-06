@@ -30,11 +30,14 @@ import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiRowText;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * Level 3 of the full-screen view: one plan's process as a tree that opens and closes
@@ -94,6 +97,7 @@ public final class PlanViewLevel {
 
     private ProcessTree tree;
     private final @Nullable EndedInfo ended;
+    private final boolean ascii;
     private final Set<String> expandedNodes = new HashSet<>();
     private final Map<String, ProcessNode> nodesById = new LinkedHashMap<>();
     private final Map<String, LeafTask> tasksById = new LinkedHashMap<>();
@@ -107,8 +111,18 @@ public final class PlanViewLevel {
      * @param ended the ended plan's facts, or {@code null} while the plan runs
      */
     public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended) {
+        this(tree, ended, false);
+    }
+
+    /**
+     * @param tree  the plan's process
+     * @param ended the ended plan's facts, or {@code null} while the plan runs
+     * @param ascii whether the locale is not UTF-8, so the state glyphs come from the ASCII table
+     */
+    public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended, boolean ascii) {
         this.tree = Objects.requireNonNull(tree, "tree");
         this.ended = ended;
+        this.ascii = ascii;
         indexTree();
         expandCurrentPath();
     }
@@ -567,7 +581,8 @@ public final class PlanViewLevel {
         var state = NodeState.fromValue(node.state());
         if (state == NodeState.NOT_IN_PLAN) {
             if (showNonLane) {
-                rows.add(TuiRow.leaf(NODE_PREFIX + node.nodeId(), notInPlanLine(node, depth, locale)));
+                rows.add(new TuiRow(NODE_PREFIX + node.nodeId(), notInPlanLine(node, depth, locale), null, false,
+                                    false));
             }
             return;
         }
@@ -590,7 +605,7 @@ public final class PlanViewLevel {
                                                     Map.of(ARG_DONE, done, ARG_TOTAL, node.leafTasks().size()))));
             for (var task : node.leafTasks()) {
                 rows.add(TuiRow.leaf(TASK_PREFIX + task.taskId(),
-                                    childIndent + PlanViewFormatting.withGlyph(taskGlyph(task.status()),
+                                    childIndent + PlanViewFormatting.withGlyph(taskGlyph(task.status(), ascii),
                                                         PlanViewFormatting.taskLine(locale, task))));
             }
         }
@@ -604,25 +619,44 @@ public final class PlanViewLevel {
         }
     }
 
-    private String nodeLine(ProcessNode node, int depth, boolean children, boolean open, String locale) {
+    private List<TuiSegment> nodeLine(ProcessNode node, int depth, boolean children, boolean open, String locale) {
         var state = NodeState.fromValue(node.state());
         var indent = CHILD_INDENT.repeat(depth);
         var expand = expandMarker(children, open);
         var stateLabel = PlanViewFormatting.nodeState(locale, state, node.runCount(), node.currentRun());
         var title = nodeTitle(node, locale);
         var info = nodeInfo(node, locale);
-        var base = indent + expand + state.glyph() + " " + TuiLayout.pad(stateLabel, 16)
-                            + " " + TuiLayout.pad(title, 30);
-        return info.isEmpty() ? base.stripTrailing() : base + " " + info;
+        var stateCell = Glyphs.stateGlyph(state, ascii) + " " + TuiLayout.pad(stateLabel, 16);
+        var base = indent + expand + stateCell + " " + TuiLayout.pad(title, 30);
+        var line = info.isEmpty() ? base.stripTrailing() : base + " " + info;
+        var role = roleOf(state);
+        return role == null ? List.of(TuiSegment.plain(line))
+                            : TuiRowText.segments(line, new TuiRowText.Mark(stateCell, role));
     }
 
-    private String notInPlanLine(ProcessNode node, int depth, String locale) {
+    /**
+     * @param state the state of a node
+     * @return the role the design gives the state cell, or {@code null} for a state the design does
+     *         not colour
+     */
+    private static Style.@Nullable Role roleOf(NodeState state) {
+        return switch (state) {
+            case DONE -> Style.Role.DONE;
+            case FAILED -> Style.Role.DANGER;
+            case RUNNING -> Style.Role.RUNNING;
+            case WAITING_FOR_OPERATOR -> Style.Role.ATTENTION;
+            default -> null;
+        };
+    }
+
+    private List<TuiSegment> notInPlanLine(ProcessNode node, int depth, String locale) {
         var reason = node.pruneReason() != null && !node.pruneReason().isBlank()
                             ? " (" + PlanViewFormatting.clean(node.pruneReason()).replace('_', ' ') + ")"
                             : "";
-        return CHILD_INDENT.repeat(depth) + NodeState.NOT_IN_PLAN.glyph() + " "
+        return List.of(TuiSegment.plain(CHILD_INDENT.repeat(depth)
+                            + Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, ascii) + " "
                             + MessageCatalogue.format(locale, "plan.node.state.not_in_plan", Map.of())
-                            + ": " + stripKindTitle(node) + reason;
+                            + ": " + stripKindTitle(node) + reason));
     }
 
     private String nodeInfo(ProcessNode node, String locale) {
@@ -659,8 +693,8 @@ public final class PlanViewLevel {
                             "outcome", PlanViewFormatting.jobOutcome(locale, job.outcome())));
     }
 
-    private static String jobGlyph(LeafJob job) {
-        return taskGlyph(job.status());
+    private String jobGlyph(LeafJob job) {
+        return taskGlyph(job.status(), ascii);
     }
 
     /**
@@ -671,16 +705,25 @@ public final class PlanViewLevel {
      * @return the glyph of the status; the planned glyph for a status it does not know
      */
     public static String taskGlyph(@Nullable String status) {
+        return taskGlyph(status, false);
+    }
+
+    /**
+     * @param status the status as the runtime sent it, or {@code null}
+     * @param ascii  whether the locale is not UTF-8, so the glyph comes from the ASCII table
+     * @return the glyph of the status; the planned glyph for a status it does not know
+     */
+    public static String taskGlyph(@Nullable String status, boolean ascii) {
         if (status == null) {
-            return NodeState.PLANNED.glyph();
+            return Glyphs.stateGlyph(NodeState.PLANNED, ascii);
         }
         return switch (status.toLowerCase(Locale.ROOT)) {
-            case STATUS_DONE, STATUS_SUBMITTED -> NodeState.DONE.glyph();
+            case STATUS_DONE, STATUS_SUBMITTED -> Glyphs.stateGlyph(NodeState.DONE, ascii);
             // A task at work is `executing` in the design's leaf (16-plan-view.adoc#full-screen-leaf).
-            case "running", "executing" -> NodeState.RUNNING.glyph();
-            case "waiting", "waiting_for_you" -> NodeState.WAITING_FOR_OPERATOR.glyph();
-            case "failed" -> NodeState.FAILED.glyph();
-            default -> NodeState.PLANNED.glyph();
+            case "running", "executing" -> Glyphs.stateGlyph(NodeState.RUNNING, ascii);
+            case "waiting", "waiting_for_you" -> Glyphs.stateGlyph(NodeState.WAITING_FOR_OPERATOR, ascii);
+            case "failed" -> Glyphs.stateGlyph(NodeState.FAILED, ascii);
+            default -> Glyphs.stateGlyph(NodeState.PLANNED, ascii);
         };
     }
 

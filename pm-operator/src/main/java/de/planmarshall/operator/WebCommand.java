@@ -209,7 +209,8 @@ public final class WebCommand implements Callable<Integer> {
                 out.println(MessageCatalogue.format(locale, "operator.web.pair_url", Map.of("url", url)) + "\n");
                 var sideLines = List.of(url, MessageCatalogue.format(locale, "operator.web.code_valid_until",
                                     Map.of("code", code, "time", validUntil)));
-                out.println(QrCodeRenderer.render(url, sideLines));
+                out.println(QrCodeRenderer.render(url, sideLines, Glyphs.asciiMode(
+                                    context.clientEnvironment().buildEnvironment())));
                 out.flush();
                 return 0;
             }
@@ -288,7 +289,8 @@ public final class WebCommand implements Callable<Integer> {
             var sideLines = List.of(pairing.url(), MessageCatalogue.format(localeFor(context),
                                 "operator.web.code_valid_until", Map.of("code", pairing.code(), "time", validUntil)));
             var out = spec.commandLine().getOut();
-            out.println(QrCodeRenderer.render(pairing.url(), sideLines));
+            out.println(QrCodeRenderer.render(pairing.url(), sideLines,
+                                Glyphs.asciiMode(context.clientEnvironment().buildEnvironment())));
             out.flush();
             return 0;
         }

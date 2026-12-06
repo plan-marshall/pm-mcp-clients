@@ -57,7 +57,7 @@ class TuiScreenDriverTest {
     private static List<TuiRow> viewRows(int count) {
         var rows = new ArrayList<TuiRow>();
         for (int index = 0; index < count; index++) {
-            rows.add(new TuiRow("row-" + index, "row number " + index,
+            rows.add(new TuiRow("row-" + index, List.of(TuiSegment.plain("row number " + index)),
                                 "details of row " + index, index == 0, true));
         }
         return rows;
