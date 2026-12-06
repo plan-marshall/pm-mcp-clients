@@ -22,8 +22,10 @@ import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
 
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -91,6 +93,40 @@ class AsciiOutputTest {
                             () -> assertEquals("1", choice.key()),
                             () -> assertFalse(hasHighByte(buffer.toString()), buffer.toString()),
                             () -> assertTrue(buffer.toString().contains("+"), buffer.toString())
+        );
+    }
+
+    @Test
+    @DisplayName("the prompt's question carries the place weight when the terminal allows it")
+    void promptQuestionIsBold() {
+        var buffer = new StringWriter();
+        var prompt = new ChoicePrompt(new BufferedReader(new StringReader("1\n")), new PrintWriter(buffer, true),
+                            "en", "state")
+                            .style(Style.enabled())
+                            .title("Choose one")
+                            .addChoice("1", "keep")
+                            .addChoice("2", "leave");
+
+        prompt.ask();
+
+        assertTrue(buffer.toString().contains("\u001b[1mChoose one\u001b[0m"), buffer.toString());
+    }
+
+    @Test
+    @DisplayName("a refusal paints its title in the danger role and writes no high byte under LANG=C")
+    void refusalIsDangerAndAscii() {
+        var utf8 = new StringWriter();
+        RefusalRenderer.render(new PrintWriter(utf8, true), "en", ApiErrorCode.CONFLICT, null, Map.of(),
+                            Style.enabled());
+        var ascii = new StringWriter();
+        RefusalRenderer.render(AsciiOutput.of(new PrintWriter(ascii, true), Map.of("LANG", "C")), "en",
+                            ApiErrorCode.CONFLICT, null, Map.of(), Style.enabled());
+
+        assertAll(
+                            () -> assertTrue(utf8.toString().contains("\u001b[31m" + Glyphs.CROSS),
+                                                utf8.toString()),
+                            () -> assertFalse(hasHighByte(ascii.toString()), ascii.toString()),
+                            () -> assertTrue(ascii.toString().contains("x "), ascii.toString())
         );
     }
 
