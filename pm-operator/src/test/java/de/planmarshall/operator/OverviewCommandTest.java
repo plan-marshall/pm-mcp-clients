@@ -265,10 +265,11 @@ class OverviewCommandTest {
     }
 
     /**
-     * Runs a verb with the writers this test captures into, which are not a terminal: the printed
-     * paths paint no role here, so the cases compare the plain text. The coloured form is the
-     * terminal check's (`screen-captures/PLAN-240.txt`, whose attribute files show the marker's
-     * yellow and the state's cyan).
+     * Runs a verb with the writers this test captures into. The context says the process is not
+     * attached to a terminal ({@code interactiveTerminal=false}), which is what a captured writer
+     * is, so the printed paths paint no role and the cases compare the plain text. The coloured
+     * form is the terminal check's (`screen-captures/PLAN-240.txt`, whose attribute files show the
+     * marker's yellow and the state's cyan).
      *
      * @param clock the clock, or {@code null} for the system clock
      * @param args  the verb and its arguments

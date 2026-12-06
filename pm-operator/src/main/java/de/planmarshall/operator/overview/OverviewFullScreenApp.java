@@ -68,6 +68,7 @@ import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.api.system.SystemWindow;
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.ConsoleNotice;
 import de.planmarshall.operator.ConsoleNoticeBuffer;
 import de.planmarshall.operator.LoadRefusal;
@@ -76,8 +77,6 @@ import de.planmarshall.operator.OperatorActions;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorUrlUtil;
-import de.planmarshall.operator.AsciiOutput;
-import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.OverviewSavedState;
 import de.planmarshall.operator.OverviewStateStore;
@@ -1082,7 +1081,11 @@ public final class OverviewFullScreenApp {
      */
     @SuppressWarnings("java:S106")
     private PrintWriter dialogueOut() {
-        return AsciiOutput.of(consoleOut != null ? consoleOut : new PrintWriter(System.out, true),
+        // The console hands its own writer in, and the view already wrapped it; only the fallback
+        // is wrapped here. Wrapping the console's writer again would stack two writers over one
+        // delegate.
+        return consoleOut != null ? consoleOut
+                            : AsciiOutput.of(new PrintWriter(System.out, true),
                             context.clientEnvironment().buildEnvironment());
     }
 

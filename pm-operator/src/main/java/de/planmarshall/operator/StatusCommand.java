@@ -496,7 +496,7 @@ final class StatusCommand implements Callable<Integer> {
                             baseIndent, marker, planWord, title, phase, state, timePart);
         var painted = needs ? OperatorStyle.highlight(line, marker, Style.Role.ATTENTION, style, 0) : line;
         out.printf("%s%n", OperatorStyle.highlight(painted, state, stateRole(stateKey), style,
-                            line.indexOf(phase)));
+                            line.indexOf(phase) + phase.length()));
 
         // Details line
         var details = new ArrayList<String>();

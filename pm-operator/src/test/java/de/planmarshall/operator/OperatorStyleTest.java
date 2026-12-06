@@ -11,15 +11,17 @@ package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import java.util.Map;
 
 import de.planmarshall.operator.tui.Style;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 
 @DisplayName("painting one part of a laid-out line")
 class OperatorStyleTest {
 
-    private final Style style = Style.forEnvironment(true, java.util.Map.of("TERM", "xterm-256color"));
+    private final Style style = Style.forEnvironment(true, Map.of("TERM", "xterm-256color"));
 
     @Test
     @DisplayName("paints the occurrence at or after the given index, not an earlier one")
@@ -37,6 +39,6 @@ class OperatorStyleTest {
         var line = "plan running";
 
         assertEquals(line, OperatorStyle.highlight(line, "running", Style.Role.RUNNING,
-                            Style.forEnvironment(false, java.util.Map.of()), 0));
+                            Style.forEnvironment(false, Map.of()), 0));
     }
 }
