@@ -693,6 +693,7 @@ class TuiCapabilityIT {
                                 session.rawOutput());
 
             session.send("e");
+            assertTrue(session.awaitText("\u00b7 epic", TIMEOUT), session.rawOutput());
             assertTrue(session.awaitText("plan-marshall  pm-mcp-clients \u203a relay-hardening", TIMEOUT),
                                 session.rawOutput());
 

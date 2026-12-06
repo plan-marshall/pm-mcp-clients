@@ -739,9 +739,17 @@ public final class ChoicePrompt {
         return line.trim();
     }
 
-    private @Nullable String readLine(String prompt) {
-        try {
-            return input.readLine(prompt);
+    /**
+     * @param text the prompt text
+     * @return the text through the ASCII table when the process's locale is not UTF-8, so a prompt
+     *         JLine writes itself carries no byte above {@code 0x7F}
+     */
+    private static String ascii(String text) {
+        return Glyphs.asciiMode(System.getenv()) ? Glyphs.ascii(text) : text;
+    }
+
+    private @Nullable String readLine(String prompt) {        try {
+            return input.readLine(ascii(prompt));
         } catch (UserInterruptException _) {
             // Ctrl+C is not q: the exit-code table gives it 130, and the caller decides.
             throw new StartPrompt.InterruptException();

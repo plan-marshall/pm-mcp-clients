@@ -12,6 +12,7 @@ package de.planmarshall.operator;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -127,6 +128,30 @@ class AsciiOutputTest {
                                                 utf8.toString()),
                             () -> assertFalse(hasHighByte(ascii.toString()), ascii.toString()),
                             () -> assertTrue(ascii.toString().contains("x "), ascii.toString())
+        );
+    }
+
+    @Test
+    @DisplayName("a single-character write is converted as well")
+    void singleCharacterWriteIsConverted() {
+        var buffer = new StringWriter();
+        var out = AsciiOutput.of(new PrintWriter(buffer, true), Map.of("LANG", "C"));
+
+        out.write(Glyphs.CHECK);
+        out.flush();
+
+        assertEquals("+", buffer.toString());
+    }
+
+    @Test
+    @DisplayName("a machine-readable run keeps its writer: a JSON document is never glyph-substituted")
+    void machineReadableKeepsTheWriter() {
+        var buffer = new StringWriter();
+        var writer = new PrintWriter(buffer, true);
+
+        assertAll(
+                            () -> assertSame(writer, AsciiOutput.of(writer, Map.of("LANG", "C"), true)),
+                            () -> assertNotSame(writer, AsciiOutput.of(writer, Map.of("LANG", "C"), false))
         );
     }
 

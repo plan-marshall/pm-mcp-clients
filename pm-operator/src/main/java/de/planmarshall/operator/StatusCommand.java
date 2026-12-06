@@ -492,11 +492,10 @@ final class StatusCommand implements Callable<Integer> {
         var timePart = timeInPhase.isEmpty() ? "" : Glyphs.SEP + timeInPhase;
 
         var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
-        var line = String.format("%s%s%s  %-30s   %s" + Glyphs.SEP + "%s%s",
-                            baseIndent, marker, planWord, title, phase, state, timePart);
-        var painted = needs ? OperatorStyle.highlight(line, marker, Style.Role.ATTENTION, style, 0) : line;
-        out.printf("%s%n", OperatorStyle.highlight(painted, state, stateRole(stateKey), style,
-                            line.indexOf(phase) + phase.length()));
+        var prefix = String.format("%s%s%s  %-30s   %s" + Glyphs.SEP, baseIndent, marker, planWord, title, phase);
+        var paintedPrefix = needs ? OperatorStyle.highlight(prefix, marker, Style.Role.ATTENTION, style, 0) : prefix;
+        var role = stateRole(stateKey);
+        out.printf("%s%s%s%n", paintedPrefix, role == null ? state : style.paint(role, state), timePart);
 
         // Details line
         var details = new ArrayList<String>();

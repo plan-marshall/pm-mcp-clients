@@ -40,6 +40,19 @@ public class AsciiOutput {
         return Glyphs.asciiMode(environment) ? new AsciiPrintWriter(out) : out;
     }
 
+    /**
+     * @param out         the writer the verb prints on
+     * @param environment the process environment, whose locale decides
+     * @param machineReadable whether the run prints a machine-readable document ({@code --json}),
+     *                    which is never glyph-substituted: its escapes carry meaning
+     * @return the writer to print on
+     */
+    public static PrintWriter of(PrintWriter out, Map<String, String> environment, boolean machineReadable) {
+        Objects.requireNonNull(out, "out");
+        Objects.requireNonNull(environment, "environment");
+        return machineReadable ? out : of(out, environment);
+    }
+
     /** A writer that renders every text it writes through the ASCII table. */
     private static final class AsciiPrintWriter extends PrintWriter {
 
@@ -48,6 +61,11 @@ public class AsciiOutput {
         private AsciiPrintWriter(PrintWriter delegate) {
             super(delegate, true);
             this.delegate = delegate;
+        }
+
+        @Override
+        public void write(int character) {
+            delegate.write(Glyphs.ascii(String.valueOf((char) character)));
         }
 
         @Override

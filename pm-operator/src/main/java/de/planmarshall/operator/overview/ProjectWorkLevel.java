@@ -205,17 +205,10 @@ public final class ProjectWorkLevel {
         }
         var details = detailsParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailsParts);
 
-        return new TuiRow(epic.epicId(), epicSegments(line, markerText), details, needs, true);
-    }
-
-    /**
-     * @param line       the composed line
-     * @param markerText the attention marker the line carries, or the empty string
-     * @return the line as segments with its attention marker in the attention role
-     */
-    private static List<TuiSegment> epicSegments(String line, String markerText) {
-        return markerText.isEmpty() ? List.of(TuiSegment.plain(line))
-                            : TuiRowText.segments(line, new TuiRowText.Mark(markerText, Style.Role.ATTENTION));
+        return new TuiRow(epic.epicId(), List.of(
+                            new TuiSegment(markerCol, markerText.isEmpty() ? null : Style.Role.ATTENTION),
+                            TuiSegment.plain(String.format("%s  %-30s %s", kindText, title, progress))),
+                            details, needs, true);
     }
 
     private TuiRow formatPlanRow(ActivePlanSummary plan, String locale, Clock clock, boolean helpVisible,
@@ -227,27 +220,19 @@ public final class ProjectWorkLevel {
         var title = OverviewFormatting.clean(plan.title());
         var stateStr = plan.currentPhase() + DOT_SEPARATOR + OverviewFormatting.formatPhaseState(locale, plan.phaseState(), plan.pausingPoint());
 
-        String line;
-        if (treeBranch != null) {
-            // Nested child under epic: e.g. "        ├─    ▸ plan  Overview resource...   execute · running"
-            line = String.format("        %-6s%s  %-30s %s", treeBranch, kind, title, stateStr).stripTrailing();
-        } else {
-            var markerCol = formatMarkerColumn(markerText);
-            line = String.format("%s%s  %-30s %s", markerCol, kind, title, stateStr).stripTrailing();
-        }
-
         var detailParts = buildPlanDetailParts(plan, locale, clock, helpVisible, insideEpic);
         var details = detailParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailParts);
-        var marks = new ArrayList<TuiRowText.Mark>(2);
-        if (!markerText.isEmpty()) {
-            marks.add(new TuiRowText.Mark(markerText, Style.Role.ATTENTION));
+        var segments = new ArrayList<TuiSegment>(3);
+        if (treeBranch != null) {
+            // Nested child under epic: e.g. "        ├─    ▸ plan  Overview resource...   execute · running"
+            segments.add(TuiSegment.plain(String.format("        %-6s%s  %-30s ", treeBranch, kind, title)));
+        } else {
+            var markerCol = formatMarkerColumn(markerText);
+            segments.add(new TuiSegment(markerCol, markerText.isEmpty() ? null : Style.Role.ATTENTION));
+            segments.add(TuiSegment.plain(String.format("%s  %-30s ", kind, title)));
         }
-        var stateRole = roleOfPhaseState(plan.phaseState());
-        if (stateRole != null) {
-            marks.add(new TuiRowText.Mark(stateStr, stateRole));
-        }
-        return new TuiRow(plan.planId(), TuiRowText.segments(line, marks.toArray(TuiRowText.Mark[]::new)),
-                            details, needs, true);
+        segments.add(new TuiSegment(stateStr.stripTrailing(), roleOfPhaseState(plan.phaseState())));
+        return new TuiRow(plan.planId(), segments, details, needs, true);
     }
 
     /**

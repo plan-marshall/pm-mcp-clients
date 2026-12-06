@@ -229,9 +229,11 @@ public final class TuiLayout {
                             ? CONNECTED + MessageCatalogue.format(locale, "operator.overview.connected", Map.of())
                             : DISCONNECTED + MessageCatalogue.format(locale, "operator.console.badge.reconnecting",
                             Map.of()));
-        var breadcrumb = fitLine(text(screen.breadcrumb()),
-                            Math.max(0, width - displayWidth(brand) - displayWidth(badgeText) - 1));
-        var left = brand + breadcrumb;
+        var room = Math.max(0, width - displayWidth(badgeText) - 1);
+        // A narrowed terminal keeps the place readable: the brand steps aside before it is cut
+        // into the breadcrumb, and the whole left side is fitted to the room the badge leaves.
+        var prefix = displayWidth(brand) + 1 <= room ? brand : "";
+        var left = fitLine(prefix + text(screen.breadcrumb()), room);
         int gap = Math.max(1, width - displayWidth(left) - displayWidth(badgeText));
         var builder = new AttributedStringBuilder();
         builder.style(roleStyle(Style.Role.PLACE, false));

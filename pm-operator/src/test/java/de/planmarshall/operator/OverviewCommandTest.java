@@ -310,7 +310,7 @@ class OverviewCommandTest {
                             List.of("system"),
                             List.of("find", "fix-relay"),
                             List.of("runtime"),
-                            List.of("reports", "list"));
+                            List.of("reports"));
 
         for (var path : paths) {
             out.getBuffer().setLength(0);

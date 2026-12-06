@@ -73,7 +73,7 @@ public final class QrCodeRenderer {
         int currentRow = 0;
         for (int y = -BORDER_MODULES; y < qr.size + BORDER_MODULES; y += step) {
             appendCodeRow(sb, qr, y, ascii);
-            if (sideLines != null && sideIndex < sideLines.size() && currentRow >= startSideRow) {
+            if (!ascii && sideLines != null && sideIndex < sideLines.size() && currentRow >= startSideRow) {
                 sb.append("      ").append(sideLines.get(sideIndex));
                 sideIndex++;
             }

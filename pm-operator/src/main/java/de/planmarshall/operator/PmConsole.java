@@ -239,8 +239,7 @@ public final class PmConsole {
      * @return the trimmed line, or {@code null} when the console is to leave
      */
     @Nullable
-    String readCommand(LineReader reader, PrintWriter out, String locale) {
-        while (running.get()) {
+    String readCommand(LineReader reader, PrintWriter out, String locale) {        while (running.get()) {
             try {
                 // JLine reads `%` in a prompt as its own escape introducer (`%{...%}` is zero-width
                 // text): a checkout directory such as `%{repo%}` must reach the screen as typed, so
@@ -250,7 +249,7 @@ public final class PmConsole {
                                     .map(ConsoleBadge::text)
                                     .map(badge -> badge.replace("%", "%%"))
                                     .toList();
-                var line = reader.readLine(ConsolePrompt.format(locale, promptBadges, reconnecting.get()));
+                var line = reader.readLine(ascii(ConsolePrompt.format(locale, promptBadges, reconnecting.get())));
                 return line == null ? null : line.trim();
             } catch (UserInterruptException e) {
                 var partial = e.getPartialLine();
@@ -609,6 +608,15 @@ public final class PmConsole {
                             Glyphs.asciiMode(context.clientEnvironment().buildEnvironment())));
     }
 
+    /**
+     * @param text the prompt text
+     * @return the text rendered through the ASCII table when the locale is not UTF-8, so a prompt
+     *         JLine writes itself carries no byte above {@code 0x7F}
+     */
+    private String ascii(String text) {
+        return Glyphs.asciiMode(context.clientEnvironment().buildEnvironment()) ? Glyphs.ascii(text) : text;
+    }
+
     private void copySshCommand(PrintWriter out) {
         var user = context.environment().getOrDefault("USER", System.getProperty("user.name", "user"));
         var host = getHostname();
@@ -932,8 +940,9 @@ public final class PmConsole {
      * @param line   the line to print
      */
     private void printAboveOrHold(LineReader reader, String line) {
-        if (!noticeBuffer.holdLine(line)) {
-            reader.printAbove(line);
+        var converted = ascii(line);
+        if (!noticeBuffer.holdLine(converted)) {
+            reader.printAbove(converted);
         }
     }
 
