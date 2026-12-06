@@ -35,6 +35,7 @@ import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * Level 3 of the full-screen view: one plan's process as a tree that opens and closes
@@ -574,7 +575,7 @@ public final class PlanViewLevel {
         boolean children = hasChildren(node);
         boolean open = expandedNodes.contains(node.nodeId());
         var line = nodeLine(node, depth, children, open, locale);
-        rows.add(new TuiRow(NODE_PREFIX + node.nodeId(), line, null,
+        rows.add(new TuiRow(NODE_PREFIX + node.nodeId(), List.of(TuiSegment.plain(line)), null,
                             state == NodeState.WAITING_FOR_OPERATOR, children));
         if (!open) {
             return;

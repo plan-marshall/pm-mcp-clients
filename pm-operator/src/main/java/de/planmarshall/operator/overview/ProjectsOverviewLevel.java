@@ -25,6 +25,7 @@ import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * Level 1 of the full-screen overview: the projects list and needs-you group
@@ -111,7 +112,7 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
             }
             if (projectsRefusal == null) {
                 var emptyText = MessageCatalogue.format(locale, "overview.projects.empty", Map.of());
-                return List.of(new TuiRow(EMPTY_ROW_ID, emptyText, null, false, false));
+                return List.of(TuiRow.leaf(EMPTY_ROW_ID, emptyText));
             }
             return rows;
         }
@@ -158,7 +159,7 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
             line = String.format("%s%-16s %s", marker, cleanName, summary);
         }
 
-        return new TuiRow(project.projectId(), line.stripTrailing(), null, needs, true);
+        return new TuiRow(project.projectId(), List.of(TuiSegment.plain(line.stripTrailing())), null, needs, true);
     }
 
     /**
@@ -229,7 +230,7 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
             return;
         }
         var header = MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", needsOperator.total()));
-        rows.add(new TuiRow(GROUP_NEEDS_YOU_ID, header, null, false, false));
+        rows.add(TuiRow.leaf(GROUP_NEEDS_YOU_ID, header));
 
         for (var item : needsOperator.items()) {
             var kindLabel = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
@@ -245,7 +246,7 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
                                 since,
                                 cmd).stripTrailing();
 
-            rows.add(new TuiRow(rowIdOf(item), line, null, true, true));
+            rows.add(new TuiRow(rowIdOf(item), List.of(TuiSegment.plain(line)), null, true, true));
         }
     }
 

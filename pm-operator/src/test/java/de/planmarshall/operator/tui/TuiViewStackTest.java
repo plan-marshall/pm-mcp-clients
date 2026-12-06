@@ -39,9 +39,9 @@ class TuiViewStackTest {
 
     private static List<TuiRow> rows() {
         return List.of(
-                            new TuiRow("a", "alpha", "first details", true, true),
-                            new TuiRow("b", "beta", null, false, true),
-                            new TuiRow("c", "gamma", "third details", false, false));
+                            new TuiRow("a", List.of(TuiSegment.plain("alpha")), "first details", true, true),
+                            new TuiRow("b", List.of(TuiSegment.plain("beta")), null, false, true),
+                            new TuiRow("c", List.of(TuiSegment.plain("gamma")), "third details", false, false));
     }
 
     @Test

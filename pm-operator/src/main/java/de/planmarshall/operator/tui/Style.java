@@ -75,6 +75,23 @@ public record Style(boolean colourEnabled, boolean attributesEnabled) {
     }
 
     /**
+     * @param tty         whether the process is attached to a terminal
+     * @param environment the process environment, whose {@code TERM} names the terminal type
+     * @return the style those conditions allow
+     */
+    public static Style forEnvironment(boolean tty, Map<String, String> environment) {
+        Objects.requireNonNull(environment, "environment");
+        return forEnvironment(tty, environment, environment.get("TERM"));
+    }
+
+    /**
+     * @return the style of a caller that passes no terminal conditions: colour and attributes on
+     */
+    public static Style enabled() {
+        return new Style(true, true);
+    }
+
+    /**
      * @param role the role or weight to apply
      * @param text the text to paint
      * @return the text wrapped in the role's SGR and a reset, or unchanged when the role is switched off

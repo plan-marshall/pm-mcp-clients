@@ -28,6 +28,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * The full-screen view of one epic ({@code doc/design/shared/epic-view.adoc},
@@ -420,7 +421,7 @@ public final class EpicViewLevel {
                                 Map.of("id", EpicViewFormatting.clean(workstream.id()),
                                                     "name", EpicViewFormatting.clean(workstream.name())))
                                 + "   " + EpicViewFormatting.countsText(locale, workstream.rows());
-            rows.add(new TuiRow(WORKSTREAM_PREFIX + workstream.id(), line, null, false,
+            rows.add(new TuiRow(WORKSTREAM_PREFIX + workstream.id(), List.of(TuiSegment.plain(line)), null, false,
                                 !workstream.rows().isEmpty()));
             if (!open) {
                 continue;
@@ -455,7 +456,8 @@ public final class EpicViewLevel {
                                                                         ? row.waitPlanId() : ""),
                                                     "paths", String.join(", ", cleanAll(row.overlapFiles())))));
         }
-        rows.add(new TuiRow(PLAN_PREFIX + row.planId(), line.toString(), joinOrNull(details), false, true));
+        rows.add(new TuiRow(PLAN_PREFIX + row.planId(), List.of(TuiSegment.plain(line.toString())),
+                            joinOrNull(details), false, true));
         if (expanded.contains(row.planId()) && STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
             appendPlanDetails(rows, row, locale);
         }
@@ -492,7 +494,7 @@ public final class EpicViewLevel {
         var line = (open ? OPEN : CLOSED)
                             + MessageCatalogue.format(locale, "operator.epic.sources", Map.of())
                             + "   " + summary;
-        rows.add(new TuiRow(SOURCES_ID, line, null, false, true));
+        rows.add(new TuiRow(SOURCES_ID, List.of(TuiSegment.plain(line)), null, false, true));
         if (!open) {
             return;
         }
@@ -518,7 +520,7 @@ public final class EpicViewLevel {
         var line = (open ? OPEN : CLOSED)
                             + MessageCatalogue.format(locale, "operator.epic.landings", Map.of())
                             + "   " + count;
-        rows.add(new TuiRow(LANDINGS_ID, line, null, false, true));
+        rows.add(new TuiRow(LANDINGS_ID, List.of(TuiSegment.plain(line)), null, false, true));
         if (!open) {
             return;
         }
@@ -527,7 +529,7 @@ public final class EpicViewLevel {
                                 Map.of("plan", EpicViewFormatting.clean(landing.planId()),
                                                     "number", landing.pullRequestNumber()));
             var analysis = analysisFor(landing.planId());
-            rows.add(new TuiRow(LANDING_PREFIX + landing.planId(), CHILD_INDENT + text,
+            rows.add(new TuiRow(LANDING_PREFIX + landing.planId(), List.of(TuiSegment.plain(CHILD_INDENT + text)),
                                 analysis != null ? MessageCatalogue.format(locale,
                                                     "operator.epic.landing.analysis", Map.of("text", analysis)) : null,
                                 false, false));
@@ -560,7 +562,7 @@ public final class EpicViewLevel {
                         boolean needs) {
         var line = CLOSED + MessageCatalogue.format(locale, labelKey, Map.of()) + "   " + counts;
         var details = command + " " + EpicViewFormatting.clean(epic.epicId());
-        return new TuiRow(id, line, details, needs, true);
+        return new TuiRow(id, List.of(TuiSegment.plain(line)), details, needs, true);
     }
 
     private TuiRow tokensRow(String locale) {
@@ -568,7 +570,7 @@ public final class EpicViewLevel {
         var plans = planCount();
         var line = (open ? OPEN : CLOSED) + MessageCatalogue.format(locale, "operator.epic.tokens", Map.of())
                             + "   " + EpicViewFormatting.tokensText(locale, epic.tokens(), plans);
-        return new TuiRow(TOKENS_ID, line, null, false, true);
+        return new TuiRow(TOKENS_ID, List.of(TuiSegment.plain(line)), null, false, true);
     }
 
     private void appendTokens(List<TuiRow> rows, String locale) {
@@ -598,8 +600,10 @@ public final class EpicViewLevel {
         if (epic.events().isEmpty()) {
             return;
         }
-        rows.add(new TuiRow(EVENTS_ID, MessageCatalogue.format(locale, "operator.epic.events", Map.of())
-                            + "   " + MessageCatalogue.format(locale, "operator.actions.epic.events", Map.of()),
+        rows.add(new TuiRow(EVENTS_ID, List.of(TuiSegment.plain(
+                            MessageCatalogue.format(locale, "operator.epic.events", Map.of())
+                                                + "   " + MessageCatalogue.format(locale,
+                                                                    "operator.actions.epic.events", Map.of()))),
                             null, false, false));
         for (int index = 0; index < epic.events().size(); index++) {
             var event = epic.events().get(index);
@@ -636,7 +640,8 @@ public final class EpicViewLevel {
             needs.add(MessageCatalogue.format(locale, "overview.ended.epic_end",
                                 Map.of("end", epic.end().value())));
         }
-        return new TuiRow(SUMMARY_ID, line, joinOrNull(needs), epic.findings().newCount() > 0, false);
+        return new TuiRow(SUMMARY_ID, List.of(TuiSegment.plain(line)), joinOrNull(needs),
+                            epic.findings().newCount() > 0, false);
     }
 
     private int planCount() {

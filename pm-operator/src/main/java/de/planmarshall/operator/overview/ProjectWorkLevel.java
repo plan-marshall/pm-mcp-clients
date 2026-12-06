@@ -28,6 +28,7 @@ import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * Level 2 of the full-screen overview: a project's active work by plan or by epic
@@ -118,7 +119,7 @@ public final class ProjectWorkLevel {
         if (detail.plans().isEmpty() && detail.epics().isEmpty()
                             && detail.alongsideLandings().isEmpty() && !setupNeedsOperator) {
             var emptyText = MessageCatalogue.format(locale, "overview.projects.none_active", Map.of());
-            return List.of(new TuiRow(EMPTY_PROJECT_ROW_ID, emptyText, null, false, false));
+            return List.of(TuiRow.leaf(EMPTY_PROJECT_ROW_ID, emptyText));
         }
 
         var rows = new ArrayList<TuiRow>();
@@ -169,7 +170,7 @@ public final class ProjectWorkLevel {
                             .toList();
         if (!withoutEpic.isEmpty()) {
             var header = MessageCatalogue.format(locale, "overview.group.without_epic", Map.of());
-            rows.add(new TuiRow(GROUP_WITHOUT_EPIC_ID, header, null, false, false));
+            rows.add(TuiRow.leaf(GROUP_WITHOUT_EPIC_ID, header));
             for (var plan : OverviewFormatting.sortPlans(withoutEpic)) {
                 rows.add(formatPlanRow(plan, locale, clock, helpVisible, null, false));
             }
@@ -201,7 +202,7 @@ public final class ProjectWorkLevel {
         }
         var details = detailsParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailsParts);
 
-        return new TuiRow(epic.epicId(), line, details, needs, true);
+        return new TuiRow(epic.epicId(), List.of(TuiSegment.plain(line)), details, needs, true);
     }
 
     private TuiRow formatPlanRow(ActivePlanSummary plan, String locale, Clock clock, boolean helpVisible,
@@ -224,7 +225,7 @@ public final class ProjectWorkLevel {
 
         var detailParts = buildPlanDetailParts(plan, locale, clock, helpVisible, insideEpic);
         var details = detailParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailParts);
-        return new TuiRow(plan.planId(), line, details, needs, true);
+        return new TuiRow(plan.planId(), List.of(TuiSegment.plain(line)), details, needs, true);
     }
 
     private static List<String> buildPlanDetailParts(ActivePlanSummary plan, String locale, Clock clock,
@@ -287,7 +288,7 @@ public final class ProjectWorkLevel {
         }
 
         var header = MessageCatalogue.format(locale, "overview.group.alongside", Map.of());
-        rows.add(new TuiRow(GROUP_ALONGSIDE_ID, header, null, false, false));
+        rows.add(TuiRow.leaf(GROUP_ALONGSIDE_ID, header));
 
         for (var landing : landings) {
             rows.add(formatLandingRow(locale, landing));
@@ -297,7 +298,7 @@ public final class ProjectWorkLevel {
             var marker = MessageCatalogue.format(locale, "overview.needs.setup", Map.of());
             var text = MessageCatalogue.format(locale, "overview.project.setup", Map.of());
             var line = String.format("%-18s %s", "! " + marker, text);
-            rows.add(new TuiRow("setup:" + detail.projectId(), line, null, true, true));
+            rows.add(new TuiRow("setup:" + detail.projectId(), List.of(TuiSegment.plain(line)), null, true, true));
         }
     }
 
@@ -325,7 +326,7 @@ public final class ProjectWorkLevel {
         }
 
         var id = "landing:" + (landing.unit() != null ? landing.unit() : landing.kind());
-        return new TuiRow(id, line.stripTrailing(), null, failed, false);
+        return new TuiRow(id, List.of(TuiSegment.plain(line.stripTrailing())), null, failed, false);
     }
 
     private static String formatMarkerColumn(String markerText) {
