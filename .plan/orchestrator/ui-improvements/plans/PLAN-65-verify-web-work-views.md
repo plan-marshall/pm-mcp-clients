@@ -14,6 +14,12 @@ workstream: WS-03
 
 > **Landing note 2026-12-03 (PLAN-192 landed, #700 `44afd776`; `landings/PLAN-192.md`):** the plan and epic pages host the chat in `ObjectPage`'s side column (`chat=open` reader and per-subject store in `chat/registry.ts` are done), PLAN-192 is no longer running: drop it from any overlap or gate line, and re-read every anchor in `PlanView`, `EpicView`, `ObjectPage`, `WorkControlPanel` (chat block moved from `:1166-1200`), `ChatPanel` and `AppShell` at emit. PLAN-192 left `ChatPanel`'s CSS alone (its `max-width: 768px` site is still there).
 
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped. Stays `parked` until PLAN-204 and PLAN-209 land (the cleanup note's "192, 204, 213, 216" reduces to those two; 192 #700, 213 #699, 216 #695 shipped). Check texts to reword before unparking:
+>
+> - UX-V-07 "the Settings tab replaces the modal" is contradicted: plan tabs are `process`, `intent`, `changes` (`routes.ts:115`) and plan settings stay a dialogue (`WorkControlPanel.svelte:1218`, `PlanSettingsModal`). UX-V-09 "columns align at 1440 px": PLAN-216 dropped the plan-row column alignment. UX-V-11: release and unenrol live in the project's Setup tab (`project-explorer.adoc:108,112-115`); "epic waits show since" is now rendered (`EpicView.svelte:1205-1210`).
+> - UX-V-05 / VD-V-06 analogue: the e2e guard "no danger background at rest" does not exist in `theme-readability.spec.js`; record `not verified`, do not write one. UC-V-08: `Chat` is mounted through `ChatPanel` on plan, epic, decision and start; an ended epic still docks the LIVE chat until PLAN-239 lands. UX-V-12's browser tab is now runnable (PLAN-85 #729).
+> - The theme-readability workflow is red on `main` since #729 (see PLAN-41's note); UX-V-08 re-read against #720.
+
 ## Objective
 
 Run the checks of the inbox, running work, start, epic, projects, reports, designer and settings. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20650`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -64,9 +70,9 @@ Run the checks of the inbox, running work, start, epic, projects, reports, desig
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/ux/verification.adoc`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/verification.adoc UX-V-01..13 :58-131; use-cases shifted by #606: UC-V-04 :50, 06 :62, 07 :68, 08 :74, 10 :86; CC-V-08 :55 (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/verification.adoc UX-V-01 :58 .. UX-V-13 :131; use-cases/verification.adoc UC-V-04,06,07,08,10; cross-cutting CC-V-08 :55; check texts partly stale (89d3df45)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; all landed except PLAN-62 (running) and PLAN-85 (staged); PLAN-83 superseded by D2 (142/166 shipped) (33aed802)
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; listed deps shipped (89d3df45)
 
 ## Expected Surface
 
