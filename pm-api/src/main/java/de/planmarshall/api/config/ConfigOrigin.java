@@ -74,7 +74,7 @@ public enum ConfigOrigin {
      * @param other the other level
      * @return {@code true} if this level overrides {@code other} in the resolution order
      */
-    public boolean overrides(ConfigOrigin other) {
+    public boolean overrides(@Nullable ConfigOrigin other) {
         return other != null && rank > other.rank;
     }
 

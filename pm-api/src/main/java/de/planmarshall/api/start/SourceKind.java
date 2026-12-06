@@ -102,7 +102,7 @@ public enum SourceKind {
      * @param landingCommits   whether the project's landing in force commits (not {@code landing.files})
      * @return the kinds that may be added, in catalogue order
      */
-    public static List<SourceKind> offered(EntryKind entryKind, Set<SourceKind> existing,
+    public static List<SourceKind> offered(EntryKind entryKind, @Nullable Set<SourceKind> existing,
                                            boolean lessonsAvailable, boolean localChanges, boolean landingCommits) {
         var present = existing == null ? Set.<SourceKind>of() : existing;
         return Arrays.stream(values())
@@ -133,7 +133,7 @@ public enum SourceKind {
      * @param present the kinds in the list
      * @return {@code true} if the list holds descriptions and documents only (possibly nothing)
      */
-    public static boolean onlyDescriptionsAndDocuments(Set<SourceKind> present) {
+    public static boolean onlyDescriptionsAndDocuments(@Nullable Set<SourceKind> present) {
         return present == null || present.stream().allMatch(kind -> kind == DESCRIPTION || kind == DOCUMENTS);
     }
 

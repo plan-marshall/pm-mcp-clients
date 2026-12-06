@@ -95,9 +95,7 @@ public final class ProjectWorkLevel {
     public TuiLevel level(String locale) {
         var kind = byEpic ? TuiLevel.Kind.PROJECT_BY_EPIC : TuiLevel.Kind.PROJECT_BY_PLAN;
         var viewName = MessageCatalogue.format(locale, byEpic ? "overview.view.by_epic" : "overview.view.by_plan", Map.of());
-        var name = detail.displayName() != null && !detail.displayName().isBlank()
-                            ? detail.displayName()
-                            : detail.projectId();
+        var name = detail.displayName();
         var title = MessageCatalogue.format(locale, "overview.running.title", Map.of())
                             + DOT_SEPARATOR
                             + OverviewFormatting.clean(name)
@@ -303,7 +301,7 @@ public final class ProjectWorkLevel {
 
     private static TuiRow formatLandingRow(String locale, AlongsideLanding landing) {
         boolean failed = "failed".equalsIgnoreCase(landing.state()) || landing.holdKind() != null;
-        String rawState = landing.state() != null ? landing.state() : RUNNING;
+        String rawState = landing.state();
         String state = Display.word(locale, "landing", rawState);
         String text;
         if ("removal".equalsIgnoreCase(landing.kind())) {

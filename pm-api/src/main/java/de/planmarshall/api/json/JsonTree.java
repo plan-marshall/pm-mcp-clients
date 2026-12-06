@@ -147,7 +147,7 @@ public class JsonTree {
      * @param value the tree
      * @return the JSON text, without line breaks
      */
-    public static String write(Object value) {
+    public static String write(@Nullable Object value) {
         return write(FACTORY, value);
     }
 
@@ -215,7 +215,7 @@ public class JsonTree {
      * @return the tree as object, or {@code null} if it is none
      */
     @SuppressWarnings("unchecked")
-    public static Map<String, Object> asObject(Object tree) {
+    public static @Nullable Map<String, Object> asObject(@Nullable Object tree) {
         return tree instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
     }
 
@@ -229,7 +229,7 @@ public class JsonTree {
      * @param value the tree value, may be {@code null}
      * @return the immutable deep copy
      */
-    public static Object immutableCopy(Object value) {
+    public static @Nullable Object immutableCopy(@Nullable Object value) {
         return switch (value) {
             case null -> null;
             case Map<?, ?> map -> {
@@ -255,7 +255,7 @@ public class JsonTree {
      * @return the immutable deep copy, empty if the input is {@code null}
      */
     @SuppressWarnings("unchecked")
-    public static Map<String, Object> immutableMap(Map<String, Object> map) {
+    public static Map<String, Object> immutableMap(@Nullable Map<String, Object> map) {
         if (map == null) {
             return Map.of();
         }
@@ -288,7 +288,7 @@ public class JsonTree {
      * @return the tree as array, or {@code null} if it is none
      */
     @SuppressWarnings("unchecked")
-    public static List<Object> asArray(Object tree) {
+    public static @Nullable List<Object> asArray(@Nullable Object tree) {
         return tree instanceof List<?> list ? (List<Object>) list : null;
     }
 
@@ -297,7 +297,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as object, or {@code null}
      */
-    public static Map<String, Object> object(Map<String, Object> object, String name) {
+    public static @Nullable Map<String, Object> object(@Nullable Map<String, Object> object, String name) {
         return object == null ? null : asObject(object.get(name));
     }
 
@@ -306,7 +306,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as string, or {@code null}
      */
-    public static String string(Map<String, Object> object, String name) {
+    public static @Nullable String string(@Nullable Map<String, Object> object, String name) {
         return object != null && object.get(name) instanceof String text ? text : null;
     }
 
@@ -315,7 +315,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as number, or {@code null}
      */
-    public static Number number(Map<String, Object> object, String name) {
+    public static @Nullable Number number(@Nullable Map<String, Object> object, String name) {
         if (object == null) {
             return null;
         }
@@ -354,7 +354,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as integer, or {@code null}
      */
-    public static Integer integer(Map<String, Object> object, String name) {
+    public static @Nullable Integer integer(@Nullable Map<String, Object> object, String name) {
         var num = number(object, name);
         return num != null ? num.intValue() : null;
     }
@@ -450,7 +450,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as Boolean, or {@code null}
      */
-    public static Boolean bool(Map<String, Object> object, String name) {
+    public static @Nullable Boolean bool(@Nullable Map<String, Object> object, String name) {
         return switch (object != null ? object.get(name) : null) {
             case Boolean b -> b;
             case String s -> Boolean.parseBoolean(s);

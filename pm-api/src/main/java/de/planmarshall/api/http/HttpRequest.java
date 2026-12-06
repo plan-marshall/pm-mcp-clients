@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One HTTP/1.1 request to the runtime's socket.
@@ -25,7 +26,7 @@ import java.util.Objects;
  *                {@code Content-Length} and {@code Connection} itself
  * @param body    the request body, empty for none
  */
-public record HttpRequest(String method, String target, Map<String, String> headers, byte[] body) {
+public record HttpRequest(String method, String target, Map<String, String> headers, @Nullable byte[] body) {
 
     /** Media type of JSON bodies. */
     public static final String APPLICATION_JSON = "application/json";

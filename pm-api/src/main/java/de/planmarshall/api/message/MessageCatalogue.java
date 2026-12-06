@@ -21,6 +21,7 @@ import java.util.Properties;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Unified internationalisation message catalogue for operator clients (CLI and web app).
@@ -226,7 +227,7 @@ public final class MessageCatalogue {
      * @param params parameter map
      * @return formatted message
      */
-    public static String format(String key, Map<String, ?> params) {
+    public static String format(@Nullable String key, Map<String, ?> params) {
         return format(DEFAULT_LOCALE, key, params);
     }
 
@@ -238,7 +239,7 @@ public final class MessageCatalogue {
      * @param params parameter map (optional)
      * @return formatted message or the key if not found
      */
-    public static String format(String locale, String key, Map<String, ?> params) {
+    public static String format(String locale, @Nullable String key, Map<String, ?> params) {
         String effectiveLocale = normalizeLocale(locale);
         Map<String, String> all = getMessages(effectiveLocale, "all");
         String template = all.get(key);

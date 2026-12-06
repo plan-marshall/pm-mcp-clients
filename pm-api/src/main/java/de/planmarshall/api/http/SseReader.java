@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Parses a {@code text/event-stream} body (WHATWG HTML, Server-Sent Events) and returns each event
@@ -41,7 +42,7 @@ public final class SseReader {
      * @return the event, or {@code null} at the end of the stream
      * @throws IOException on a read failure
      */
-    public SseEvent next() throws IOException {
+    public @Nullable SseEvent next() throws IOException {
         var pending = new PendingEvent();
         String line;
         while ((line = readLine()) != null) {
