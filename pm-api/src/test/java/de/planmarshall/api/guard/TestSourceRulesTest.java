@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Guards the hygiene rules of the test tree that no compiler enforces, so a regression is a red
@@ -218,6 +219,91 @@ class TestSourceRulesTest {
         void similarSegmentIsIgnored() throws Exception {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-javadoc.txt"),
+                    "a literal whose segment is javadoc or adoc does not name the doc directory");
+        }
+
+        @Test
+        @DisplayName("a .resolve doc read is found")
+        void resolveReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-resolve.txt");
+
+            assertEquals(1, violations.size(), () -> "a .resolve doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains(".resolve("), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.newInputStream doc read is found")
+        void newInputStreamReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-new-input-stream.txt");
+
+            assertEquals(1, violations.size(),
+                    () -> "a Files.newInputStream doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.newInputStream"),
+                    violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.walk doc read is found")
+        void filesWalkReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-files-walk.txt");
+
+            assertEquals(1, violations.size(), () -> "a Files.walk doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.walk"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.list doc read is found")
+        void filesListReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-files-list.txt");
+
+            assertEquals(1, violations.size(), () -> "a Files.list doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.list"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a new FileReader doc read is found")
+        void fileReaderReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-file-reader.txt");
+
+            assertEquals(1, violations.size(),
+                    () -> "a new FileReader doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("new FileReader"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a new Scanner doc read is found")
+        void scannerReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-scanner.txt");
+
+            assertEquals(1, violations.size(), () -> "a new Scanner doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("new Scanner"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a getPath doc read is found")
+        void getPathReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-get-path.txt");
+
+            assertEquals(1, violations.size(), () -> "a getPath doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("getPath("), violations.getFirst().detail());
+        }
+
+        @ParameterizedTest(name = "{0} with javadoc or adoc segment stays silent")
+        @ValueSource(strings = {
+            "doc-read-resolve-javadoc.txt",
+            "doc-read-new-input-stream-javadoc.txt",
+            "doc-read-files-walk-javadoc.txt",
+            "doc-read-files-list-javadoc.txt",
+            "doc-read-file-reader-javadoc.txt",
+            "doc-read-scanner-javadoc.txt",
+            "doc-read-get-path-javadoc.txt"
+        })
+        @DisplayName("a javadoc or adoc segment in any added form stays silent")
+        void addedFormsSimilarSegmentIsIgnored(String fixture) throws Exception {
+            assertEquals(List.of(),
+                    violationsInFixture(TestSourceRulesTest::documentationReads, fixture),
                     "a literal whose segment is javadoc or adoc does not name the doc directory");
         }
     }

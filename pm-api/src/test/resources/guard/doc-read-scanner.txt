@@ -1,0 +1,12 @@
+package fixture;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Scanner;
+
+class ScannerDocReadFixture {
+
+    Scanner reads(Path root) throws IOException {
+        return new Scanner(root.resolve("doc/specification/example.adoc"));
+    }
+}
