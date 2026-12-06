@@ -1,0 +1,9 @@
+class MarkerTrailing {
+    void specific() {
+        try {
+            run(); // cui-rewrite:disable InvalidExceptionUsageRecipe: a trailing reason
+        } catch (IllegalArgumentException e) {
+            report(e);
+        }
+    }
+}

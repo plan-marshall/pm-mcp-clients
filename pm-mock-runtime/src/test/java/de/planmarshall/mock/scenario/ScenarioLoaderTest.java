@@ -655,6 +655,47 @@ class ScenarioLoaderTest {
     }
 
     @Test
+    @DisplayName("rejects a completion route whose from is a bare separator")
+    void rejectsSeparatorOnlyCompletionFrom() {
+        var json = """
+                {"format_version":1,"name":"x","start":"a",
+                 "routes":{"GET /api/v1/plans/fix-relay/completion":{"representation":
+                  {"plan_id":"fix-relay","from":">"}}},
+                 "states":{"a":{"representation":{}}}}
+                """;
+        var ex = assertThrows(ScenarioValidationException.class,
+                () -> ScenarioLoader.load(json, "completion-from.json"));
+        assertEquals("routes.GET /api/v1/plans/fix-relay/completion.representation", ex.field());
+    }
+
+    @Test
+    @DisplayName("rejects a workflows list whose element is no object")
+    void rejectsNonObjectWorkflowUnit() {
+        var json = """
+                {"format_version":1,"name":"x","start":"a",
+                 "routes":{"GET /api/v1/workflows":{"representation":[1]}},
+                 "states":{"a":{"representation":{}}}}
+                """;
+        var ex = assertThrows(ScenarioValidationException.class,
+                () -> ScenarioLoader.load(json, "workflows-unit.json"));
+        assertEquals("routes.GET /api/v1/workflows.representation", ex.field());
+    }
+
+    @Test
+    @DisplayName("rejects an overview route whose malformed instant the codec refuses")
+    void rejectsMalformedOverviewInstant() {
+        var json = """
+                {"format_version":1,"name":"x","start":"a",
+                 "routes":{"GET /api/v1/overview":{"representation":{"projects":[
+                  {"project_id":"p","last_activity_at":"not-an-instant"}]}}},
+                 "states":{"a":{"representation":{}}}}
+                """;
+        var ex = assertThrows(ScenarioValidationException.class,
+                () -> ScenarioLoader.load(json, "overview-instant.json"));
+        assertEquals("routes.GET /api/v1/overview.representation", ex.field());
+    }
+
+    @Test
     @DisplayName("rejects a parameterized plan process route the ProcessTree codec refuses")
     void rejectsMalformedPlanProcessRoute() {
         var json = """

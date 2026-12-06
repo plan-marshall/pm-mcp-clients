@@ -755,7 +755,6 @@ final class ChatRegistry {
         ChatFailure failure;
         try {
             failure = ChatFailure.fromMap(readBody(request));
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
         } catch (IOException | IllegalArgumentException e) {
             var refusal = refused(ApiErrorCode.INVALID_ARGUMENTS, e.getMessage());
             response.json(refusal.status(), refusal.body());
@@ -2303,7 +2302,6 @@ final class ChatRegistry {
             }
             var target = action(address, segments.subList(chatAt + 1, segments.size()));
             return target != null && path.equals(target.expectedPath()) ? target : null;
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
         } catch (IllegalArgumentException _) {
             // a prefix that is no address is not the chat's segment
             return null;

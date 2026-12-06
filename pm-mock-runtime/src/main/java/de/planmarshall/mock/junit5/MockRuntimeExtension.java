@@ -96,6 +96,7 @@ public class MockRuntimeExtension implements BeforeEachCallback, AfterEachCallba
             LOGGER.debug("MockRuntime started at base: %s, socket: %s", runtime.base(), runtime.socketPath());
             runtime = null;
         }
+        // JUnit extension setup boundary: the failure is logged and rethrown to fail the test
         // cui-rewrite:disable InvalidExceptionUsageRecipe
         catch (IOException | RuntimeException e) {
             logSetupFailure(e);
@@ -117,6 +118,7 @@ public class MockRuntimeExtension implements BeforeEachCallback, AfterEachCallba
                 runtime.close();
                 LOGGER.debug("MockRuntime closed successfully");
             }
+            // JUnit extension teardown boundary: the close failure is logged and wrapped so the test fails with context
             // cui-rewrite:disable InvalidExceptionUsageRecipe
             catch (RuntimeException e) {
                 logCloseFailure(e);

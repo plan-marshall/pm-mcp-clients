@@ -1,0 +1,11 @@
+class MarkerWithPrefix {
+    void specific() {
+        try {
+            run();
+            // a reason above the broken marker
+            // note: cui-rewrite:disable InvalidExceptionUsageRecipe
+        } catch (IllegalArgumentException e) {
+            report(e);
+        }
+    }
+}

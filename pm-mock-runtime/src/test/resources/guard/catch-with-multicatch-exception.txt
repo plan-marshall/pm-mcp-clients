@@ -1,0 +1,9 @@
+class MulticatchException {
+    void handle() {
+        try {
+            run();
+        } catch (IOException | Exception e) {
+            report(e);
+        }
+    }
+}

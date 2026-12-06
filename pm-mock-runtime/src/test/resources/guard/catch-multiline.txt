@@ -1,0 +1,10 @@
+class MultilineCatch {
+    void run() {
+        try {
+            call();
+        } catch
+                (RuntimeException e) {
+            report(e);
+        }
+    }
+}
