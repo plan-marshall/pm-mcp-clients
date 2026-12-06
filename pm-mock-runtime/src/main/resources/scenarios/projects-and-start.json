@@ -1109,10 +1109,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -1164,7 +1164,7 @@
           "method": "POST",
           "next": "start.sources"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.sources"
         },
@@ -1321,10 +1321,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -1383,7 +1383,7 @@
           "method": "POST",
           "next": "start.chat"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.chat"
         },
@@ -1685,10 +1685,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -1747,7 +1747,7 @@
           "method": "POST",
           "next": "start.entry-continue"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.entry-continue"
         },
@@ -1829,10 +1829,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-5c1b7d20/links/add_documents",
+            "href": "/api/v1/entries/ent-5c1b7d20/links/pick",
             "preselected": false
           },
           {
@@ -1863,7 +1863,7 @@
           "method": "POST",
           "next": "start.epic"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.epic"
         },
@@ -2043,10 +2043,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -2105,7 +2105,7 @@
           "method": "POST",
           "next": "start.follow-up"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.follow-up"
         },
@@ -2237,10 +2237,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -2292,7 +2292,7 @@
           "method": "POST",
           "next": "start.issue-failed"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.issue-failed"
         },
@@ -2394,10 +2394,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -2442,7 +2442,7 @@
           "method": "POST",
           "next": "start.lesson"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.lesson"
         },
@@ -2525,10 +2525,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -2573,7 +2573,7 @@
           "method": "POST",
           "next": "start.local-changes"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.local-changes"
         },
@@ -2665,10 +2665,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -2720,7 +2720,7 @@
           "method": "POST",
           "next": "start.pull-request"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.pull-request"
         },
@@ -2802,10 +2802,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -2857,7 +2857,7 @@
           "method": "POST",
           "next": "start.pull-request-not-open"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.pull-request-not-open"
         },
@@ -2954,10 +2954,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -3009,7 +3009,7 @@
           "method": "POST",
           "next": "start.pull-request-flagged"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.pull-request-flagged"
         },
@@ -3103,10 +3103,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -3158,7 +3158,7 @@
           "method": "POST",
           "next": "start.local-changes-captured"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.local-changes-captured"
         },
@@ -3251,10 +3251,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -3292,7 +3292,7 @@
           "method": "POST",
           "next": "start.rate-limited"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.rate-limited"
         },
@@ -3553,10 +3553,10 @@
             "preselected": false
           },
           {
-            "id": "add_documents",
+            "id": "pick",
             "rel": "next",
             "method": "POST",
-            "href": "/api/v1/entries/ent-3f9a2c41/links/add_documents",
+            "href": "/api/v1/entries/ent-3f9a2c41/links/pick",
             "preselected": false
           },
           {
@@ -3594,7 +3594,7 @@
           "method": "POST",
           "next": "start.unscreened"
         },
-        "add_documents": {
+        "pick": {
           "method": "POST",
           "next": "start.unscreened"
         },

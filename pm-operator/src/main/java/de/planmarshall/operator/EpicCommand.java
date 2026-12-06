@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -33,6 +31,7 @@ import de.planmarshall.api.process.EpicProcess;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
+import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -433,6 +432,9 @@ public final class EpicCommand implements Callable<Integer> {
         @Option(names = "--document", description = "Input documents")
         List<String> documents = new ArrayList<>();
 
+        @Option(names = "--by-others", description = "The documents are written by others")
+        boolean byOthers;
+
         @Option(names = "--issue", description = "Input issue URL or number")
         List<String> issues = new ArrayList<>();
 
@@ -467,6 +469,7 @@ public final class EpicCommand implements Callable<Integer> {
             answers.id = common.id;
             answers.adopt = adopt;
             answers.documents.addAll(documents);
+            answers.byOthers = byOthers;
             answers.issues.addAll(issues);
             answers.copy = copy;
             answers.move = move;

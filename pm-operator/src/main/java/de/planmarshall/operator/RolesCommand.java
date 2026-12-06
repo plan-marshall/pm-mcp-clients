@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Collections;
@@ -34,6 +32,7 @@ import de.planmarshall.api.resource.RoleDetailResource;
 import de.planmarshall.api.resource.RoleDetailResource.NarrowedEffort;
 import de.planmarshall.api.resource.RoleSummaryResource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;

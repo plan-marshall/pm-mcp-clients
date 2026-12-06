@@ -9,11 +9,10 @@
  */
 package de.planmarshall.operator.tui;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-
 import lombok.experimental.UtilityClass;
-
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -115,7 +114,7 @@ public class Glyphs {
         if (raw == null) {
             return false;
         }
-        var upper = raw.toUpperCase(java.util.Locale.ROOT);
+        var upper = raw.toUpperCase(Locale.ROOT);
         return !upper.contains("UTF-8") && !upper.contains("UTF8");
     }
 

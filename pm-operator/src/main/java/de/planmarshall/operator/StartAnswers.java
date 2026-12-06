@@ -34,6 +34,7 @@ final class StartAnswers {
     @Nullable
     String description;
     final List<String> documents = new ArrayList<>();
+    boolean byOthers;
     final List<String> issues = new ArrayList<>();
     @Nullable
     String lesson;

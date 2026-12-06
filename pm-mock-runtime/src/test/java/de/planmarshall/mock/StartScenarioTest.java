@@ -124,7 +124,7 @@ class StartScenarioTest {
 
                 var request = new StartPlanRequest("pm-mcp-clients",
                         "Add a Codeberg provider for issues", null, Map.of(),
-                        List.of("doc/concepts/forgejo.adoc"), "4711", null);
+                        List.of("doc/concepts/forgejo.adoc"), false, "4711", null);
                 var res = client.send(HttpRequest.json("POST", "/api/v1/projects/pm-mcp-clients/plans/start",
                         request.toJson()).withHeader("Authorization", auth));
                 assertEquals(201, res.status());
@@ -161,7 +161,7 @@ class StartScenarioTest {
             var auth = "Bearer " + runtime.token();
 
             var request = new StartPlanRequest("pm-mcp-clients", null, "audit", Map.of("modules", "all 9"),
-                    List.of(), null, null);
+                    List.of(), false, null, null);
             var res = client.send(HttpRequest.json("POST", "/api/v1/projects/pm-mcp-clients/plans/start",
                     request.toJson()).withHeader("Authorization", auth));
             assertEquals(201, res.status());
@@ -247,7 +247,7 @@ class StartScenarioTest {
             var auth = "Bearer " + runtime.token();
 
             var request = new StartPlanRequest("plan-marshall", Generators.letterStrings(4, 10).next(), null,
-                    Map.of(), List.of(), null, null);
+                    Map.of(), List.of(), false, null, null);
             var res = client.send(HttpRequest.json("POST", "/api/v1/projects/plan-marshall/plans/start",
                     request.toJson()).withHeader("Authorization", auth));
             assertEquals(409, res.status());
@@ -265,7 +265,7 @@ class StartScenarioTest {
             var auth = "Bearer " + runtime.token();
 
             var unknownProject = Generators.letterStrings(4, 10).next().toLowerCase();
-            var request = new StartPlanRequest(unknownProject, null, null, Map.of(), List.of(), null, null);
+            var request = new StartPlanRequest(unknownProject, null, null, Map.of(), List.of(), false, null, null);
             var res = client.send(HttpRequest.json("POST", "/api/v1/projects/" + unknownProject + "/plans/start",
                     request.toJson()).withHeader("Authorization", auth));
             assertEquals(404, res.status());
@@ -475,7 +475,7 @@ class StartScenarioTest {
                 assertEquals(SourceTrust.TRUSTED, issue.trust());
                 assertEquals("Issue comments API", issue.title());
 
-                addAndAssert(runtime, "add_documents", "src-docs-1", SourceKind.DOCUMENTS);
+                addAndAssert(runtime, "pick", "src-docs-1", SourceKind.DOCUMENTS);
                 var afterDocuments = fetch(runtime, "ent-3f9a2c41");
                 assertEquals(SourceState.COPIED, source(afterDocuments, "src-docs-1").state());
                 assertTrue(afterDocuments.entry().canContinue());
@@ -736,7 +736,7 @@ class StartScenarioTest {
                         .noneMatch(offer -> offer.kind() == SourceKind.LESSON));
 
                 var added = client(runtime).send(HttpRequest.json("POST",
-                        "/api/v1/entries/ent-5c1b7d20/links/add_documents", "{}")
+                        "/api/v1/entries/ent-5c1b7d20/links/pick", "{}")
                         .withHeader("Authorization", "Bearer " + runtime.token()));
                 assertEquals(200, added.status());
 

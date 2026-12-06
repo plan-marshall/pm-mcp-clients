@@ -298,7 +298,7 @@ class OnboardingScenarioTest {
                         "harnesses", List.of("opencode"),
                         "default", "opencode");
                 var set = client.send(HttpRequest.json("POST", "/api/v1/onboarding/harness/set",
-                                JsonTree.write(chosen))
+                        JsonTree.write(chosen))
                         .withHeader("Authorization", "Bearer " + runtime.token()));
                 assertEquals(200, set.status());
 

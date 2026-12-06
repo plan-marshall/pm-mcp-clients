@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.system;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +22,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.system.CleanupSummary;
 import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.api.system.SystemWindow;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**

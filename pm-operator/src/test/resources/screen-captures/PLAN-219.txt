@@ -1,0 +1,11 @@
+# Screen captures for PLAN-219: Documents written by others at the start, in the terminal
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys
+#
+# The pick carries the mark of documents written by others (18-starting.adoc:27,108;
+# starting-work.adoc#documents). Each capture opens the console without a verb, types `plan add`
+# for the seeded project, picks one document, answers `o)` (written by others) instead of Enter,
+# and takes the source list it reaches: the line ends with `written by others` and never with
+# `untrusted`. The after-screen is what the source list drew.
+
+start-documents-by-others-120x30-en | projects-and-start | - |  | - | 120x30 | en_US.UTF-8 | - | plan add --project pm-mcp-clients\nf\ndoc/concepts/forgejo.adoc\no\n1\n
+start-documents-by-others-120x30-de | projects-and-start | - |  | - | 120x30 | de_DE.UTF-8 | - | plan add --project pm-mcp-clients\nf\ndoc/concepts/forgejo.adoc\no\n1\n

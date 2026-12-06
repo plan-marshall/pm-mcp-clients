@@ -126,7 +126,7 @@ class StartRegistryTest {
     void documentsModeAskedThenMoved() throws Exception {
         var entryId = seedPlanEntry();
 
-        var asked = registry.act(entryId, "add_documents", Map.of());
+        var asked = registry.act(entryId, "pick", Map.of());
         assertNotNull(asked);
         assertEquals(SourceState.CHECKING, asked.entry().sources().getFirst().state());
 
@@ -140,7 +140,7 @@ class StartRegistryTest {
     @DisplayName("refuses a documents mode that is neither copy nor move with invalid_arguments")
     void refusesAnUnknownDocumentsMode() throws Exception {
         var entryId = seedPlanEntry();
-        registry.act(entryId, "add_documents", Map.of());
+        registry.act(entryId, "pick", Map.of());
         var unknownMode = Generators.letterStrings(4, 10).next().toLowerCase();
 
         var refused = assertThrows(StartRegistry.ActRefused.class,
@@ -149,6 +149,58 @@ class StartRegistryTest {
         assertEquals("invalid_arguments", refused.error());
         assertEquals(SourceState.CHECKING, registry.find(entryId).entry().sources().getFirst().state(),
                 "a refused mode leaves the document waiting for the operator's choice");
+    }
+
+    @Test
+    @DisplayName("documents picked with by_others are third_party, without it trusted, with the same paths and state")
+    void pickedDocumentsCarryTheMark() throws Exception {
+        var path = Generators.nonBlankStrings().next();
+        var entryId = seedPlanEntry();
+        registry.act(entryId, "pick", Map.of("paths", List.of(path), "by_others", true));
+        var marked = registry.act(entryId, "documents_mode:copy", Map.of()).entry().sources().getFirst();
+
+        var unmarkedEntry = seedPlanEntry();
+        registry.act(unmarkedEntry, "pick", Map.of("paths", List.of(path)));
+        var unmarked = registry.act(unmarkedEntry, "documents_mode:copy", Map.of()).entry().sources().getFirst();
+
+        assertAll(
+                () -> assertEquals(SourceKind.DOCUMENTS, marked.kind()),
+                () -> assertEquals(path, marked.reference()),
+                () -> assertEquals("third_party", marked.trust().wireValue()),
+                () -> assertEquals("trusted", unmarked.trust().wireValue()),
+                () -> assertEquals(marked.reference(), unmarked.reference(),
+                        "the marked and the unmarked pick carry the same paths"),
+                () -> assertEquals(marked.state(), unmarked.state(),
+                        "the marked and the unmarked pick carry the same state"));
+    }
+
+    @Test
+    @DisplayName("a scripted documents outcome still carries the mark of documents written by others")
+    void scriptedOutcomeCarriesTheMark() throws Exception {
+        var path = Generators.nonBlankStrings().next();
+        var entryId = seedEntry(Map.of("sources", List.of(), "add_outcomes",
+                Map.of("documents", Map.of("source_id", "src-docs-1", "kind", "documents",
+                        "reference", path, "state", "copied", "trust", "trusted"))));
+
+        var marked = registry.act(entryId, "pick",
+                Map.of("paths", List.of(path), "by_others", true)).entry().sources().getFirst();
+
+        assertEquals("third_party", marked.trust().wireValue());
+    }
+
+    @Test
+    @DisplayName("a repeated pick is refused as not offered and leaves the first document alone")
+    void repeatedPickIsRefused() throws Exception {
+        var path = Generators.nonBlankStrings().next();
+        var entryId = seedPlanEntry();
+        registry.act(entryId, "pick", Map.of("paths", List.of(path)));
+
+        var refused = assertThrows(StartRegistry.ActRefused.class,
+                () -> registry.act(entryId, "pick", Map.of("paths", List.of(path))));
+
+        assertEquals("act_not_available", refused.error());
+        assertEquals(1, registry.find(entryId).entry().sources().size(),
+                "the second pick adds no duplicate source");
     }
 
     @Nested
