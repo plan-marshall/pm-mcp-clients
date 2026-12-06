@@ -436,19 +436,6 @@ public final class EpicViewLevel {
     }
 
     private void appendPlanRow(List<TuiRow> rows, WorkRow row, String locale) {
-        var status = EpicViewFormatting.statusText(locale, row);
-        var glyph = EpicViewFormatting.statusGlyph(row);
-        var line = new StringBuilder(CHILD_INDENT)
-                            .append(glyph).append("  ")
-                            .append(EpicViewFormatting.clean(row.title()))
-                            .append("   ").append(status);
-        if (STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
-            line.append(DOT).append(EpicViewFormatting.waitText(locale, row, epic.running(), epic.scope()));
-        }
-        var pr = EpicViewFormatting.pullRequest(row);
-        if (!pr.isEmpty()) {
-            line.append(DOT).append(pr);
-        }
         var details = new ArrayList<String>();
         if (row.objective() != null && !row.objective().isBlank()) {
             details.add(EpicViewFormatting.clean(row.objective()));
@@ -461,14 +448,40 @@ public final class EpicViewLevel {
                                                     "paths", String.join(", ", cleanAll(row.overlapFiles())))));
         }
         var role = roleOfStatus(EpicViewFormatting.statusKey(row.status()));
-        var text = line.toString();
-        rows.add(new TuiRow(PLAN_PREFIX + row.planId(), role == null ? List.of(TuiSegment.plain(text))
-                                                : TuiRowText.segments(text, new TuiRowText.Mark(glyph, role),
-                                                new TuiRowText.Mark(status, role)),
-                            joinOrNull(details), false, true));
+        rows.add(new TuiRow(PLAN_PREFIX + row.planId(), planRowSegments(row, locale), joinOrNull(details),
+                            false, true));
         if (expanded.contains(row.planId()) && STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
             appendPlanDetails(rows, row, locale);
         }
+    }
+
+    /**
+     * @param row    the plan's row
+     * @param locale the interface locale
+     * @return the row's segments: the status glyph and the status text in the status's role, the
+     *         title, and the staged wait and the pull request after them
+     */
+    private List<TuiSegment> planRowSegments(WorkRow row, String locale) {
+        var status = EpicViewFormatting.statusText(locale, row);
+        var glyph = EpicViewFormatting.statusGlyph(row);
+        var role = roleOfStatus(EpicViewFormatting.statusKey(row.status()));
+        var segments = new ArrayList<TuiSegment>(6);
+        segments.add(TuiSegment.plain(CHILD_INDENT));
+        segments.add(new TuiSegment(glyph, role));
+        segments.add(TuiSegment.plain("  " + EpicViewFormatting.clean(row.title()) + "   "));
+        segments.add(new TuiSegment(status, role));
+        var tail = new StringBuilder();
+        if (STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
+            tail.append(DOT).append(EpicViewFormatting.waitText(locale, row, epic.running(), epic.scope()));
+        }
+        var pr = EpicViewFormatting.pullRequest(row);
+        if (!pr.isEmpty()) {
+            tail.append(DOT).append(pr);
+        }
+        if (!tail.isEmpty()) {
+            segments.add(TuiSegment.plain(tail.toString()));
+        }
+        return List.copyOf(segments);
     }
 
     private void appendPlanDetails(List<TuiRow> rows, WorkRow row, String locale) {
@@ -627,16 +640,16 @@ public final class EpicViewLevel {
 
     private TuiRow summaryRow(String locale) {
         var state = EpicViewFormatting.stateText(locale, epic);
-        var line = EpicViewFormatting.clean(epic.epicId()) + Glyphs.SEP + "epic   " + state
-                            + DOT + EpicViewFormatting.modeText(locale, epic)
-                            + DOT + EpicViewFormatting.atOnce(locale, epic.running(), epic.scope());
+        var prefix = EpicViewFormatting.clean(epic.epicId()) + Glyphs.SEP + "epic   ";
+        var tail = new StringBuilder(DOT).append(EpicViewFormatting.modeText(locale, epic))
+                            .append(DOT).append(EpicViewFormatting.atOnce(locale, epic.running(), epic.scope()));
         if (epic.findings().newCount() > 0) {
-            line += "   " + MessageCatalogue.format(locale, "operator.epic.header.needs",
-                                Map.of("count", epic.findings().newCount()));
+            tail.append("   ").append(MessageCatalogue.format(locale, "operator.epic.header.needs",
+                                Map.of("count", epic.findings().newCount())));
         }
         if (endedNote != null) {
-            line += DOT + MessageCatalogue.format(locale, "overview.ended.epic_end",
-                                Map.of("end", endedNote.end()));
+            tail.append(DOT).append(MessageCatalogue.format(locale, "overview.ended.epic_end",
+                                Map.of("end", endedNote.end())));
         }
         var needs = new ArrayList<String>();
         if (epic.findings().newCount() > 0) {
@@ -649,8 +662,8 @@ public final class EpicViewLevel {
                                 Map.of("end", epic.end().value())));
         }
         var stateRole = roleOfStatus(EpicViewFormatting.statusKey(epic.state()));
-        return new TuiRow(SUMMARY_ID, stateRole == null ? List.of(TuiSegment.plain(line))
-                                                : TuiRowText.segments(line, new TuiRowText.Mark(state, stateRole)),
+        return new TuiRow(SUMMARY_ID, List.of(TuiSegment.plain(prefix), new TuiSegment(state, stateRole),
+                            TuiSegment.plain(tail.toString())),
                             joinOrNull(needs), epic.findings().newCount() > 0, false);
     }
 

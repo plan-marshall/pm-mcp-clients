@@ -156,17 +156,11 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
         var summary = formatSummary(locale, project);
         var relativeTime = OverviewFormatting.formatRelativeActivity(locale, project.lastActivityAt(), clock);
 
-        String line;
-        if (!relativeTime.isEmpty()) {
-            line = String.format("%s%-16s %-36s %s", marker, cleanName, summary, relativeTime);
-        } else {
-            line = String.format("%s%-16s %s", marker, cleanName, summary);
-        }
-
-        return new TuiRow(project.projectId(), markerText.isEmpty()
-                                                ? List.of(TuiSegment.plain(line.stripTrailing()))
-                                                : TuiRowText.segments(line.stripTrailing(),
-                                                new TuiRowText.Mark(markerText, Style.Role.ATTENTION)),
+        return new TuiRow(project.projectId(), List.of(
+                            new TuiSegment(marker, markerText.isEmpty() ? null : Style.Role.ATTENTION),
+                            TuiSegment.plain(relativeTime.isEmpty()
+                                                ? String.format("%-16s %-36s", cleanName, summary)
+                                                : String.format("%-16s %-36s %s", cleanName, summary, relativeTime))),
                             null, needs, true);
     }
 

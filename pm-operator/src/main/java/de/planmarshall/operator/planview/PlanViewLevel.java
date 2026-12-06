@@ -630,8 +630,12 @@ public final class PlanViewLevel {
         var base = indent + expand + stateCell + " " + TuiLayout.pad(title, 30);
         var line = info.isEmpty() ? base.stripTrailing() : base + " " + info;
         var role = roleOf(state);
-        return role == null ? List.of(TuiSegment.plain(line))
-                            : TuiRowText.segments(line, new TuiRowText.Mark(stateCell, role));
+        if (role == null) {
+            return List.of(TuiSegment.plain(line));
+        }
+        var rest = line.substring(indent.length() + expand.length() + stateCell.length());
+        return List.of(TuiSegment.plain(indent + expand), new TuiSegment(stateCell, role),
+                            TuiSegment.plain(rest));
     }
 
     /**
