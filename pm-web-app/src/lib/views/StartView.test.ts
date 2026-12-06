@@ -469,19 +469,16 @@ describe('StartView', () => {
       },
     );
 
-    it('re-reads the entry when chat.ended arrives', async () => {
+    it('does not re-read the entry when chat.ended arrives: the chat is the chat store’s own read', async () => {
       arrangeOpen();
       const { emit } = arrangeEvents();
-      const read = vi
-        .spyOn(apiClient, 'getEntry')
-        .mockResolvedValue(sources({ sources: [source({ title: 'After chat ended' })] }));
+      const read = vi.spyOn(apiClient, 'getEntry');
       render(StartView, { projectId: PROJECT, kind: 'plan' });
       await screen.findByTestId('source-list');
 
       emit('chat.ended');
 
-      expect(await screen.findByText('After chat ended')).toBeInTheDocument();
-      expect(read).toHaveBeenCalledWith('ent-3f9a2c41');
+      expect(read).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -569,23 +566,23 @@ describe('StartView', () => {
       });
       vi.spyOn(apiClient, 'actEntry').mockReturnValueOnce(slowAct);
       vi.spyOn(apiClient, 'getEntry').mockResolvedValueOnce(
-        sources({ sources: [source({ title: 'Newer refresh after chat.ended' })] }),
+        sources({ sources: [source({ title: 'Newer refresh after source.added' })] }),
       );
 
       render(StartView, { projectId: PROJECT, kind: 'plan' });
       await screen.findByText('Initial source');
 
-      // Click remove to start slow act, then chat.ended triggers refresh which settles first.
+      // Click remove to start slow act, then an entry refresh settles first.
       const actClick = fireEvent.click(screen.getByTestId('remove-src-1'));
-      emit('chat.ended');
-      expect(await screen.findByText('Newer refresh after chat.ended')).toBeInTheDocument();
+      emit('source.added');
+      expect(await screen.findByText('Newer refresh after source.added')).toBeInTheDocument();
 
       // Resolving the slower act must not replace the newer refresh state.
       finishAct(sources({ sources: [source({ title: 'Stale action source' })] }));
       await actClick;
       await Promise.resolve();
       expect(screen.queryByText('Stale action source')).toBeNull();
-      expect(screen.getByText('Newer refresh after chat.ended')).toBeInTheDocument();
+      expect(screen.getByText('Newer refresh after source.added')).toBeInTheDocument();
     });
 
     it('keeps what it shows when the re-read fails', async () => {
