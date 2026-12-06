@@ -129,7 +129,7 @@ final class StartDialogue {
             dialogue.prompt.refusalLine("start.documents.mode.conflict", Map.of());
             return EXIT_FAILURE;
         }
-        if (answers.byOthers && answers.documents.isEmpty()) {
+        if (answers.byOthers && answers.documents.stream().allMatch(String::isBlank)) {
             dialogue.prompt.refusalLine("start.documents.by_others_requires_documents", Map.of());
             return EXIT_FAILURE;
         }
