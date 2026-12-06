@@ -8,9 +8,9 @@
  * the root of this repository.
  */
 package de.planmarshall.api.id;
-import org.jspecify.annotations.Nullable;
 
 import java.util.function.IntPredicate;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The dotted identifier grammars of the local API (Identifier Registry): the event name, the state

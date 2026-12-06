@@ -1,0 +1,9 @@
+package fixture;
+
+import de.cuioss.test.juli.junit5.EnableTestLogger;
+import org.junit.jupiter.api.parallel.ResourceLock;
+
+@EnableTestLogger
+@ResourceLock("jul-root-logger")
+sealed class ModifierLoggingFixture {
+}

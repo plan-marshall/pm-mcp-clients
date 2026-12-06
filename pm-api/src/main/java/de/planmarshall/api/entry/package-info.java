@@ -12,4 +12,7 @@
  * loopback and LAN listeners, pairing, the paired devices, the web credential entry, and the events
  * both clients observe (UC-ENT-1, UC-ENT-2, UC-ONB-8).
  */
+@NullMarked
 package de.planmarshall.api.entry;
+
+import org.jspecify.annotations.NullMarked;

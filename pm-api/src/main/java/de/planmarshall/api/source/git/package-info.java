@@ -12,4 +12,7 @@
  * adoption in the {@code adopt} lane, the preview of the checkout's local changes, and their
  * capture in the {@code land} lane (UC-STA-7, UC-STA-9).
  */
+@NullMarked
 package de.planmarshall.api.source.git;
+
+import org.jspecify.annotations.NullMarked;
