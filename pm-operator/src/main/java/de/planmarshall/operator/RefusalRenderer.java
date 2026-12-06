@@ -20,6 +20,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * Renders refusals into the three-line pattern: title line with ✗, cause line, and fix line with →.
@@ -173,8 +174,23 @@ public final class RefusalRenderer {
      */
     public static void render(PrintWriter out, @Nullable String locale, @Nullable ApiErrorCode code,
                         @Nullable String serverMessage, Map<String, ?> arguments) {
+        render(out, locale, code, serverMessage, arguments, Style.forProcess());
+    }
+
+    /**
+     * Renders the refusal with arguments to a writer, its title line in the design's danger role.
+     *
+     * @param out           the writer
+     * @param locale        the interface locale, or {@code null}
+     * @param code          the refusal's code, or {@code null}
+     * @param serverMessage the server's message, or {@code null}
+     * @param arguments     the arguments the texts substitute
+     * @param style         the colour roles and weights the terminal allows
+     */
+    public static void render(PrintWriter out, @Nullable String locale, @Nullable ApiErrorCode code,
+                        @Nullable String serverMessage, Map<String, ?> arguments, Style style) {
         for (var line : renderLines(locale, code, serverMessage, arguments)) {
-            out.println(line);
+            out.println(line.startsWith(GLYPH_REFUSED) ? style.paint(Style.Role.DANGER, line) : line);
         }
         out.flush();
     }
@@ -183,8 +199,9 @@ public final class RefusalRenderer {
      * Renders an {@link OperatorRefusedException} to a writer, with the arguments its texts name.
      */
     public static void render(PrintWriter out, @Nullable String locale, OperatorRefusedException exception) {
+        var style = Style.forProcess();
         for (var line : linesOf(locale, exception)) {
-            out.println(line);
+            out.println(line.startsWith(GLYPH_REFUSED) ? style.paint(Style.Role.DANGER, line) : line);
         }
         out.flush();
     }

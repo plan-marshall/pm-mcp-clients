@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * Strict choice prompt for terminal dialogues ({@code CLI-UC-P-02}).
@@ -102,6 +103,7 @@ public final class ChoicePrompt {
     private final String locale;
     private final String stateId;
     private final List<Choice> choices = new ArrayList<>();
+    private Style style = Style.forProcess();
     private @Nullable StartPrompt startPrompt;
     private @Nullable LineReader reader;
 
@@ -181,6 +183,16 @@ public final class ChoicePrompt {
 
     public ChoicePrompt title(String title) {
         this.title = title;
+        return this;
+    }
+
+    /**
+     * @param style the colour roles and weights the terminal allows, so the question is drawn in
+     *              the design's place weight and switched off where the terminal does not allow it
+     * @return this prompt
+     */
+    public ChoicePrompt style(Style style) {
+        this.style = Objects.requireNonNull(style, "style");
         return this;
     }
 
@@ -700,7 +712,8 @@ public final class ChoicePrompt {
 
     private void printTitle() {
         if (title != null) {
-            out.println(title);
+            // The design gives the prompt's question the place weight.
+            out.println(style.paint(Style.Role.PLACE, title));
             out.flush();
         }
     }
@@ -726,9 +739,17 @@ public final class ChoicePrompt {
         return line.trim();
     }
 
-    private @Nullable String readLine(String prompt) {
-        try {
-            return input.readLine(prompt);
+    /**
+     * @param text the prompt text
+     * @return the text through the ASCII table when the process's locale is not UTF-8, so a prompt
+     *         JLine writes itself carries no byte above {@code 0x7F}
+     */
+    private static String ascii(String text) {
+        return Glyphs.asciiMode(System.getenv()) ? Glyphs.ascii(text) : text;
+    }
+
+    private @Nullable String readLine(String prompt) {        try {
+            return input.readLine(ascii(prompt));
         } catch (UserInterruptException _) {
             // Ctrl+C is not q: the exit-code table gives it 130, and the caller decides.
             throw new StartPrompt.InterruptException();

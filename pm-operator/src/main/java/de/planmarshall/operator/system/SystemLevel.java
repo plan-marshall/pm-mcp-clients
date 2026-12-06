@@ -24,6 +24,7 @@ import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.api.system.SystemWindow;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * The system view as a level of the full-screen view
@@ -340,7 +341,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
         var figures = SystemView.root(snapshot, locale, window, groupBy);
         var rows = new ArrayList<TuiRow>(figures.size());
         for (var figure : figures) {
-            rows.add(new TuiRow(figure.id(), SystemView.rowLine(figure),
+            rows.add(new TuiRow(figure.id(), List.of(TuiSegment.plain(SystemView.rowLine(figure))),
                                 SystemView.rowDetails(figure), false, true));
         }
         return rows;
@@ -369,7 +370,8 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
             // The id names the kind, so a kind that appears or leaves does not move the selection.
             rows.add(TuiRow.leaf("sys:jobs:kind:" + SystemView.clean(kinds.get(index)), lines.get(index)));
         }
-        rows.add(new TuiRow(ROW_LOCKS, SystemView.locksLine(locale, jobs), null, false, true));
+        rows.add(new TuiRow(ROW_LOCKS, List.of(TuiSegment.plain(SystemView.locksLine(locale, jobs))), null,
+                            false, true));
         return rows;
     }
 

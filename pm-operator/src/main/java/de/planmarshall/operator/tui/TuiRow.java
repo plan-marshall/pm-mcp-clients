@@ -9,35 +9,54 @@
  */
 package de.planmarshall.operator.tui;
 
+import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One row of a full-screen view: the text of its line, the details printed below it on a wide
- * terminal (and by {@code ?}), and what the row offers.
+ * One row of a full-screen view: the styled segments of its first line, the details printed below it
+ * on a wide terminal (and by {@code ?}), and what the row offers.
+ *
+ * <p>The line is an ordered list of {@link TuiSegment}s, each carrying visible text and the colour
+ * role it is drawn with — or no role, which is the terminal's default. The row therefore never
+ * carries an escape sequence: {@link TuiLayout} maps a segment's role to the terminal's attributes,
+ * counts the width on the visible text, cuts the visible text at the right edge, and inverts every
+ * segment of a selected row.
  *
  * <p>The text is untrusted until it is drawn: a row may carry a plan title, a file name, or a
  * branch name from the runtime. {@link TuiLayout} sanitizes and truncates it; this record only
  * carries it.
  *
  * @param id            the stable id the selection follows across refreshes
- * @param line          the first line of the row, already composed by the level
+ * @param segments      the ordered segments of the first line, already composed by the level
  * @param details       the details line, or {@code null} when the row has none
  * @param needsOperator {@code true} when the row carries the marker {@code !}
  * @param openable      {@code true} when {@code Enter} opens a level from this row
  */
-public record TuiRow(String id, String line, @Nullable String details, boolean needsOperator, boolean openable) {
+public record TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
+boolean openable) {
 
     /**
      * @param id            the stable id of the row
-     * @param line          the first line of the row
+     * @param segments      the ordered segments of the first line
      * @param details       the details line, or {@code null}
      * @param needsOperator whether the row carries the {@code !} marker
      * @param openable      whether {@code Enter} opens a level from this row
      */
     public TuiRow {
         Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(line, "line");
+        segments = List.copyOf(Objects.requireNonNull(segments, "segments"));
+    }
+
+    /**
+     * @return the visible text of the first line, without any role and without an escape sequence
+     */
+    public String line() {
+        var text = new StringBuilder();
+        for (var segment : segments) {
+            text.append(segment.text());
+        }
+        return text.toString();
     }
 
     /**
@@ -46,7 +65,7 @@ public record TuiRow(String id, String line, @Nullable String details, boolean n
      * @return a leaf row without details, marker, or an opened level
      */
     public static TuiRow leaf(String id, String line) {
-        return new TuiRow(id, line, null, false, false);
+        return new TuiRow(id, List.of(TuiSegment.plain(Objects.requireNonNull(line, "line"))), null, false, false);
     }
 
     /**
@@ -56,13 +75,14 @@ public record TuiRow(String id, String line, @Nullable String details, boolean n
      * @return a row that shows details and opens a level
      */
     public static TuiRow openable(String id, String line, @Nullable String details) {
-        return new TuiRow(id, line, details, false, true);
+        return new TuiRow(id, List.of(TuiSegment.plain(Objects.requireNonNull(line, "line"))), details, false, true);
     }
 
     /**
      * @return the text a filter matches against: the line and the details
      */
     public String searchable() {
+        var line = line();
         return details == null ? line : line + ' ' + details;
     }
 }

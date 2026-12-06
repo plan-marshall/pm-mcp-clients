@@ -1144,7 +1144,7 @@ class WorkChatDialogueTest {
                     try (var stream = response.events(200)) {
                         stream.send("chat.turn.progress", eventData("chat.turn.progress", subject,
                                             Map.of("chat_id", "C-1", "turn_id", "T-0",
-                                                                "step", Map.of("key", "chat.step.reading_plan"))));
+                                                                "step", Map.of("key", "chat.step.read"))));
                     }
                 } else if (path.equals("/api/v1/plans/" + subject + "/chat/turns")) {
                     int n = turns.incrementAndGet();

@@ -21,6 +21,7 @@ import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * The unread reports as a level of the full-screen view
@@ -193,7 +194,8 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
         }
         var line = indent + glyph
                             + String.format("%-24s %-40s %s", sanitize(name), sanitize(report.subject()), time);
-        return new TuiRow(REPORT_PREFIX + report.id(), line.stripTrailing(), details(locale, report), false, true);
+        return new TuiRow(REPORT_PREFIX + report.id(), List.of(TuiSegment.plain(line.stripTrailing())),
+                            details(locale, report), false, true);
     }
 
     private static String details(String locale, ReportItem report) {

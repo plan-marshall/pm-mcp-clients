@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 
 import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessTree;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiRow;
 
 import org.junit.jupiter.api.DisplayName;
@@ -184,7 +185,7 @@ class PlanViewLevelTest {
         var line = view.rows("en").stream().filter(row -> "task:TASK-003".equals(row.id())).map(TuiRow::line)
                             .findFirst().orElseThrow().strip();
 
-        assertTrue(line.startsWith(expected.glyph()), line);
+        assertTrue(line.startsWith(Glyphs.stateGlyph(expected)), line);
     }
 
     @Test
