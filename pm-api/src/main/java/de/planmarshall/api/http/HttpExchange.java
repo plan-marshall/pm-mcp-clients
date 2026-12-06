@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.http;
+import org.jspecify.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -44,7 +45,7 @@ public final class HttpExchange implements Closeable {
      * @param name the header name, case-insensitive
      * @return the first value of the header, or {@code null}
      */
-    public String header(String name) {
+    public @Nullable String header(String name) {
         var values = headers.get(name.toLowerCase(Locale.ROOT));
         return values == null || values.isEmpty() ? null : values.getFirst();
     }

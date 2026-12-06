@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.event;
+import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
@@ -46,7 +47,7 @@ public record EventEnvelope(
         long id,
         Instant at,
         EventScope scope,
-        Map<String, Object> payload
+        Map<String, @Nullable Object> payload
 ) {
     public static final String FIELD_EVENT = "event";
     public static final String FIELD_ID = "id";

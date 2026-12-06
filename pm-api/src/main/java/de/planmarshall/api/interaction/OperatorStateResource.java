@@ -64,7 +64,7 @@ public record OperatorStateResource(
         @Nullable OperatorProgress progress,
         @Nullable OperatorText title,
         List<OperatorText> texts,
-        Map<String, Object> facts,
+        Map<String, @Nullable Object> facts,
         List<OperatorProposal> proposal,
         List<OperatorItem> items,
         @Nullable Long revision,
@@ -97,8 +97,13 @@ public record OperatorStateResource(
     private static final Set<ConfigOrigin> CONFIG_LEVELS = ConfigOrigin.operatorLevels().stream()
             .map(ConfigOrigin::fromWire).collect(Collectors.toUnmodifiableSet());
 
-    public OperatorStateResource {
-        Objects.requireNonNull(scope, FIELD_SCOPE);
+    public OperatorStateResource(OperatorScope scope, String stateId, @Nullable String nodeId, @Nullable String kind,
+                                 @Nullable ConfigOrigin level, @Nullable OperatorProgress progress,
+                                 @Nullable OperatorText title, @Nullable List<OperatorText> texts,
+                                 @Nullable Map<String, @Nullable Object> facts,
+                                 @Nullable List<OperatorProposal> proposal, @Nullable List<OperatorItem> items,
+                                 @Nullable Long revision, @Nullable List<OperatorLink> links) {
+        this.scope = Objects.requireNonNull(scope, FIELD_SCOPE);
         if (!DottedIdentifier.stateId(stateId)) {
             throw new IllegalArgumentException("Invalid state id: " + stateId);
         }
@@ -108,12 +113,19 @@ public record OperatorStateResource(
         if (revision != null && revision < 0) {
             throw new IllegalArgumentException("revision cannot be negative: " + revision);
         }
-        texts = texts == null ? List.of() : List.copyOf(texts);
-        facts = JsonTree.immutableMap(facts);
-        proposal = proposal == null ? List.of() : List.copyOf(proposal);
-        items = items == null ? List.of() : List.copyOf(items);
-        links = links == null ? List.of() : List.copyOf(links);
-        requireUniqueLinkIds(links, items);
+        this.stateId = stateId;
+        this.nodeId = nodeId;
+        this.kind = kind;
+        this.level = level;
+        this.progress = progress;
+        this.title = title;
+        this.texts = texts == null ? List.of() : List.copyOf(texts);
+        this.facts = JsonTree.immutableMap(facts);
+        this.proposal = proposal == null ? List.of() : List.copyOf(proposal);
+        this.items = items == null ? List.of() : List.copyOf(items);
+        this.revision = revision;
+        this.links = links == null ? List.of() : List.copyOf(links);
+        requireUniqueLinkIds(this.links, this.items);
     }
 
     /**

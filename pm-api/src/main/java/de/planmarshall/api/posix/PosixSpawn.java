@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.posix;
+import org.jspecify.annotations.Nullable;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
@@ -182,7 +183,7 @@ public final class PosixSpawn {
         final MethodHandle actionsDestroy;
         final MethodHandle addOpen;
         final MethodHandle addDup2;
-        final MethodHandle addCloseFrom;
+        final @Nullable MethodHandle addCloseFrom;
         final MethodHandle spawn;
         final MethodHandle waitPid;
         final MethodHandle geteuid;
