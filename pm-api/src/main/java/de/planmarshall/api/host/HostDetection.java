@@ -84,7 +84,7 @@ public class HostDetection {
      * @param provisional       {@code true} if any value of the row is provisional
      */
     public record Host(String client, List<Signal> primarySignals, List<Signal> secondarySignals,
-                       @Nullable String sessionIdVariable, @Nullable List<String> versionProbe,
+                       @Nullable String sessionIdVariable, List<String> versionProbe,
                        @Nullable String versionPattern, String modelSource,
                        boolean provisional) {
 
