@@ -46,8 +46,13 @@ public record ReportsPage(
     private static final String FIELD_HAS_OLDER = "has_older";
     private static final String FIELD_OLDER_COUNT = "older_count";
 
-    public ReportsPage {
-        items = items != null ? Collections.unmodifiableList(new ArrayList<>(items)) : List.of();
+    public ReportsPage(@Nullable List<ReportItem> items, int unreadCount, @Nullable Instant oldestUnreadTime,
+                       boolean hasOlder, int olderCount) {
+        this.items = items != null ? Collections.unmodifiableList(new ArrayList<>(items)) : List.of();
+        this.unreadCount = unreadCount;
+        this.oldestUnreadTime = oldestUnreadTime;
+        this.hasOlder = hasOlder;
+        this.olderCount = olderCount;
     }
 
     /**

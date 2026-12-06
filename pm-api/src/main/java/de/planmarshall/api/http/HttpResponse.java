@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.http;
+import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -20,7 +21,7 @@ import java.util.Objects;
  * @param contentType the {@code Content-Type}, {@code null} when absent
  * @param body        the body bytes
  */
-public record HttpResponse(int status, String contentType, byte[] body) {
+public record HttpResponse(int status, @Nullable String contentType, byte[] body) {
 
     /**
      * Copies the body.

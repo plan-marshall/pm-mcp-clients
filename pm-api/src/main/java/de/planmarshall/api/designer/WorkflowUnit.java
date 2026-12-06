@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.designer;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -37,7 +38,7 @@ public record WorkflowUnit(
         String name,
         String group,
         String levelInForce,
-        Frontmatter frontmatter,
+        @Nullable Frontmatter frontmatter,
         List<UnitLevel> levels
 ) {
     /** Group: a unit the operator owns for a project. */

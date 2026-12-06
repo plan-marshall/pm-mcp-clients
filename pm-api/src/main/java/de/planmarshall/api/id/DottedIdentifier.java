@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.id;
+import org.jspecify.annotations.Nullable;
 
 import java.util.function.IntPredicate;
 
@@ -36,7 +37,7 @@ public final class DottedIdentifier {
      * @return {@code true} if the value satisfies the Event Name grammar
      *         ({@code ^[a-z][a-z_]*(\.[a-z][a-z_]*)*$}, at most 64 characters)
      */
-    public static boolean eventName(String value) {
+    public static boolean eventName(@Nullable String value) {
         return dotted(value, EVENT_NAME_MAX_LENGTH, 0, true, 1, DottedIdentifier::isLowerOrUnderscore);
     }
 
@@ -45,7 +46,7 @@ public final class DottedIdentifier {
      * @return {@code true} if the value satisfies the State Id grammar
      *         ({@code ^[a-z][a-z0-9_-]{0,31}(\.[a-z][a-z0-9_-]{0,31})*$}, at most 64 characters)
      */
-    public static boolean stateId(String value) {
+    public static boolean stateId(@Nullable String value) {
         return dotted(value, STATE_ID_MAX_LENGTH, STATE_ID_MAX_SEGMENT_LENGTH, true, 1,
                 DottedIdentifier::isStateIdChar);
     }
@@ -55,11 +56,11 @@ public final class DottedIdentifier {
      * @return {@code true} if the value satisfies the Message Key grammar
      *         ({@code ^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$}, at most 128 characters)
      */
-    public static boolean messageKey(String value) {
+    public static boolean messageKey(@Nullable String value) {
         return dotted(value, MESSAGE_KEY_MAX_LENGTH, 0, false, 2, DottedIdentifier::isKeyChar);
     }
 
-    private static boolean dotted(String value, int maxLength, int maxSegmentLength,
+    private static boolean dotted(@Nullable String value, int maxLength, int maxSegmentLength,
                                   boolean letterAtEverySegmentStart, int minSegments, IntPredicate restAllowed) {
         if (value == null || value.isEmpty() || value.length() > maxLength) {
             return false;
