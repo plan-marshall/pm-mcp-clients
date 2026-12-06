@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.Map;
 
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -51,7 +52,7 @@ class NarrowedCatchFallbackTest {
             var deviceId = "dev-" + Generators.integers(1, 3).next();
 
             var response = client.send(HttpRequest.json("PUT", "/api/v1/web/devices/" + deviceId + "/rename",
-                            malformedObject())
+                    malformedObject())
                     .withHeader("Authorization", "Bearer " + runtime.token()));
 
             assertEquals(400, response.status());
@@ -159,7 +160,7 @@ class NarrowedCatchFallbackTest {
             assertNotNull(jobId, "the system scenario carries an open cleanup job");
 
             var response = client.send(HttpRequest.json("POST", "/api/v1/system/cleanup/" + jobId + "/delete",
-                            malformedObject())
+                    malformedObject())
                     .withHeader("Authorization", auth));
 
             assertEquals(200, response.status());
