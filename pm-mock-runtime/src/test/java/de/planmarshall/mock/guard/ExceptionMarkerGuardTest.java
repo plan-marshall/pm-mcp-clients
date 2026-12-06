@@ -219,7 +219,7 @@ class ExceptionMarkerGuardTest {
             if (!lines.get(index).contains(MARKER)) {
                 continue;
             }
-            if (!lines.get(index).strip().equals(PLAIN_MARKER)) {
+            if (!PLAIN_MARKER.equals(lines.get(index).strip())) {
                 violations.add(new Violation(file, index + 1, RULE_MARKER_FORM));
             } else if (!hasReasonAbove(lines, index)) {
                 violations.add(new Violation(file, index + 1, RULE_MARKER_REASON));
