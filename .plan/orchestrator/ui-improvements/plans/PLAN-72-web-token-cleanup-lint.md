@@ -23,6 +23,12 @@ workstream: WS-03
 
 > **Landing note 2026-12-05:** PLAN-221 (#722 `ba3b8b66`) landed: `PlanView.svelte` line shifts about −2 to 0 before `:560`, +24 to +27 across `:560-2470`, +40 after the Intent block (UpLink sites `1947/2114/2126`→`1971/2140/2152`); the Prettier fold re-indented the file (review diffs with `-w`). The attention border `PlanView.svelte:2600` (line 230) is the `.node-item--waiting` border now at `:2847`. PLAN-217 (#720) and PLAN-232 (#721) landed: the theme-readability workflow is green on `main`.
 
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped. All four deliverables stay open (KEEP). Emit only after this refresh AND when PLAN-137 and PLAN-204 have merged: the spec's own "quiet window" rule (no running plan edits any of its code files) is not met today (shared with PR #744: `DecisionView`, `StartView`, `SourceList`; with PR #692: `EpicView`, `EpicDecompositionView`; each below the five-file block). Facts that bind over the body:
+>
+> - Old-name uses are 179 occurrences in 44 files (not 195/196 in 45): `LessonSourceModal.svelte` was deleted (#710); drop it from the surface; `ConfinedFilePicker.svelte` has 1 alias use. Baseline is 34 findings in 11 files (not 38). `ALIASES` is `tokens.test.ts:162-190`, alias test `:413-417`, `!(name in ALIASES)` `:375`, `STATE_DOTS` `:249-255`, `TEXT_PAIRS` from `:205`.
+> - UA-084 text uses now: `CredentialEntry.svelte:157`, `PlanChanges.svelte:588`, `ListenerOffView.svelte:125`, `ProjectExplorerView.svelte:2002`, `ProjectOnboardingView.svelte:1147,1295,1385`, `SettingsView.svelte:1993,2008`, `choice-screen.css:147`; borders: `FindingsReviewModal.svelte:574`, `PlanSettingsModal.svelte:376,387`, `PlanView.svelte:2856`, `ProjectOnboardingView.svelte:1365`.
+> - "PLAN-192 and PLAN-216 running" is stale (both shipped). "Workflow green on main since #721" is stale (red since #729). Gates 205, 207, 211, 85 all shipped; PLAN-226 follows this plan.
+
 ## Objective
 
 Remove the old token aliases and add a stylelint rule that fails on a raw hex value or an old token name in a view (VD-S-08; stylelint approved by the operator).
@@ -65,11 +71,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/visual-design/plan.adoc#VD-S-08`, `doc/claude_review/visual-design/proposals.adoc#VD-P-02` — read at `doc/claude_review/visual-design/plan.adoc`
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: VD-S-08 at doc/claude_review/visual-design/plan.adoc:63 (VD-P-02 :60,:65); VD-P-02 at proposals.adoc:28-29; stylelint decision at doc/design/web-app/README.adoc:52.
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:63 VD-S-08, :65 VD-P-02; proposals.adoc:28-29; README.adoc:52 (89d3df45)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): Many listed components/views now exist or were changed by PLAN-25/35/43 and PLAN-90 (ErrorState, Skeleton, DataTable, Dialog, Tabs, Toast, Chip, etc.); tokens.css still carries the old aliases (line 100), no stylelint dependency yet (package.json), a styles/tokens.test.ts exists. Scope unchanged but the alias sweep now covers more files.
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.css:131-157 holds the 26 old-name aliases (comment :6,:131). tokens.test.ts ALIASES :165 and alias test :411-415. No stylelint in package.json, pom.xml or eslint.config.js; its only mention is the README.adoc:52 decision.
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: aliases tokens.css:131-157, header :6; no stylelint in package.json, pom.xml, eslint config or lock; tokens.test.ts exists (pre-change state holds) (89d3df45)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; no artifact to settle by reading.
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
 
 ## Expected Surface
 

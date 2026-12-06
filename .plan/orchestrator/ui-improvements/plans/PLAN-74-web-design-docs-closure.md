@@ -18,6 +18,12 @@ workstream: WS-03
 
 > **Landing note 2026-12-04:** PLAN-210 (#711) landed: `process-designer-texts.adoc` carries 5 more rows and `process-designer.adoc#layout` one sentence; re-read before the closure.
 
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped. Stays `parked` (the operator's timing: after the UI-audit wave). D3 and D4 done (PLAN-108 #362), D1 dropped, D2 open. Facts that bind over the body:
+>
+> - "Texts to add" has TWO tables, not one: `plan-overview.adoc:183` (row `overview.needs.integrity_hold`, `:188`) and `web-app/chat.adoc:325` (`web.voice.browser_choice`; VoiceInput is unbuilt and unowned). Neither document can be set `FINAL`. 24 documents carry a `|Key |English |German` header (not nine); ADR 002 limits the conversion, so name them as residue.
+> - Setting `FINAL` edits the `Status:` line of up to about 50 design files (`doc/design/shared/*.adoc`, `doc/design/web-app/*.adoc`, all AGREED today); the surface lists only `web-app/` and `shared/intent-and-outline.adoc`: add `doc/design/shared/` or drop the `FINAL` part. `README.adoc:493` carries plan ids (`PLAN-60`, `PLAN-85`), against the no-plan-ids rule the spec cites.
+> - The Depends-on declaration (PLAN-72, PLAN-73) conflicts with the cleanup note that drops them as hard gates: reconcile at emit.
+
 ## Objective
 
 Close the design documents of the web review: rewrite "Visual Language", update view density and interaction affordances, add `components.adoc`, add the next-action rule to the principles, and mark every proposal done or dropped with a reason (UX-S-13, VD-S-09).
@@ -63,13 +69,13 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/ux/plan.adoc (UX-S-13)`, `doc/claude_review/visual-design/plan.adoc#VD-S-09` — read at `doc/claude_review/ux/plan.adoc`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:86-91; visual-design/plan.adoc:69-73; proposals.adoc:217-218 (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:86-91; visual-design/plan.adoc:69-73; proposals.adoc:217-218 VD-P-09 (89d3df45)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): doc/design/web-app/components.adoc now exists (added by PLAN-35, 5650c41e), so the 'add components.adoc' part of the deliverables is already partly done and must be reworked as 'update'; README.adoc, brand-mark.adoc and theme-readability.adoc exist and changed since the anchor.
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: components.adoc present; README.adoc:20-22 links view-density, interaction-affordances, components (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: components.adoc:15 AGREED; README.adoc:20-22 link view-density, interaction-affordances, components (89d3df45)
 - RESCOPE at outline (design audit 2026-11-02): no done/dropped list with PLAN ids in web-app/README (Z2); the web-app design status FINAL becomes AGREED (R7-3/R7-4), and the same rule covers the new web-app/components.adoc:15 FINAL.
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: README.adoc:12 and components.adoc:15 read AGREED; theme-readability Status moved to :15; no FINAL anywhere in doc/design (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: README.adoc:12 and components.adoc:15 read AGREED; no FINAL anywhere in doc/design (89d3df45)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
 
 ## Expected Surface
 

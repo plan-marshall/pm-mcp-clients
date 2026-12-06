@@ -25,6 +25,12 @@ workstream: WS-07
 
 > **Landing note 2026-12-05:** PLAN-217 (#720) landed: the `decisions.spec.js` line numbers (line 110) moved.
 
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped (claims 0 to 2 corroborated). Stays `parked` (KEEP): D2 and D3 are contract-blocked, D1 is ordering-blocked on PLAN-137's merge, D4 is last. Facts that bind over the body:
+>
+> - PLAN-192 landed (#700); 135, 136, 194 landed. Anchors moved: `ProjectOnboardingView.svelte` chat is a `Dialog` at `:957` (PLAN-223 #673, INTERIM per the operator on 12-03), `chatOffered` `:113`, `openChat` `:590`, `applyStep` `:505/:603`; `EpicView.svelte` `getChat` `:763`, `endReviewChat` `:798-801`, `ChatPanel` `:13/:1265`; `StartRegistry.openFollowUp` `:695`; old client `ChatReadBack :817`, `ChatTurn :1726`, `getEndedChat :3435`, `getChat :4597`, `chatWithSubject :4610`, `endChat :4634`. The ended-plan card (PLAN-236 #731, `WorkControlPanel.svelte:817-833`) is still the old `ChatPanel`.
+> - After PLAN-137 lands this plan owns all four deliverables: D1 setup chat; D2 decomposition and review chats (needs `ChatRoutes` builders, a mock route and a runtime address; PLAN-137 must keep or hide the `onChat` button at `DecompositionReviewView` `:28,:312` and `StartView` `:1231/:1280`); D3 ended work (needs the `openFollowUp` and archive-mode contracts; `store.ts` refuses today); D4 shrinks to `ChatPanel.svelte` and its test, the `WorkControlPanel` (`:1243,:1261`) and `EpicView` (`:1265`) call sites and the old client methods those use. Re-read D4 after PLAN-137 merges.
+> - Surface omissions: `StartView`, `DecisionView` (and tests), `client.test.ts`, `chat/store.ts` (refusals `:1001,:1261,:1354,:1407,:1421,:1438,:1456,:1470`), `chat/routes.ts`, `StartRegistry.java`, `ChatRegistry.java`, `chat.spec.js`, `EpicView.test.ts`. PLAN-204 (PR #692) holds `EpicView` and `EpicDecompositionView`, which D2 and D4 touch; PLAN-239 D3 shares the ended-work card.
+
 ## Objective
 
 Every chat place of the web app uses `Chat`, and `ChatPanel` with the old chat client goes. Blocks at staging: the project setup step has no
@@ -81,13 +87,13 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 ## Claim Labels
 
 - OBSERVED: `ProjectOnboardingView` uses no page template and draws its own chat drawer (~`:937-1000`), sending through `applyStep('chat')` (`:578-586`) — read at `3dea04b2` (cleanup 2026-11-25)
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView: no template; drawer :946-970; applyStep('chat') :584 (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView.svelte uses no template; chat is a Dialog at :957 (PLAN-223 #673, interim); hand-drawn turns :969-973; chatOffered :113, openChat :590, applyStep('chat') :603 (89d3df45)
 - OBSERVED: `ChatRoutes.java:27-28` leaves the review and decomposition chats out "until the runtime specification names their addresses"; runtime-model `01-processes-and-transport.adoc:179,289-300` lists plan, epic, entry, decision and ended routes only — read at `3dea04b2` / documentation `origin/main`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28; runtime-model :179,296 (doc aa4c3a8) (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28 leaves review and decomposition chats out; builders :49-130; doc repo 01-processes-and-transport.adoc:180, :292-303 (89d3df45)
 - OBSERVED: `EpicView.svelte:655-658` reads the review chat through `getChat('epic:'+id)` without the item, and `:693-696` ends it locally only — read at `3dea04b2`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView:658 getChat without item; :693-696 local end (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte:763 getChat epic without item; :775 chatWithSubject; :790 answerSubjectChatProposal; :798-801 endReviewChat local only; ChatPanel imported :13, rendered :1265 (89d3df45)
 - Verify-first clause: before each deliverable, re-read its block; a deliverable whose block still stands is not started and is reported.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
 
 ## Expected Surface
 
