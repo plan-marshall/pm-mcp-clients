@@ -25,6 +25,10 @@ import de.planmarshall.api.process.NodeState;
  * equivalent and replaces any other character above {@code 0x7F}, so a screen rendered under
  * {@code LANG=C} carries no byte above {@code 0x7F}. {@link #asciiMode(Map)} decides from
  * {@code LC_ALL}, {@code LC_CTYPE} and {@code LANG} whether the fallback applies.
+ *
+ * <p>A process node's state has a table of its own — {@link #stateGlyph(NodeState)} and its ASCII
+ * form {@link #stateGlyph(NodeState, boolean)} — because two states and a separator share a code
+ * point ({@code ·}) while each state keeps a distinct ASCII glyph of its own.
  */
 @UtilityClass
 public class Glyphs {

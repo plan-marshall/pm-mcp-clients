@@ -494,8 +494,9 @@ final class StatusCommand implements Callable<Integer> {
         var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
         var line = String.format("%s%s%s  %-30s   %s" + Glyphs.SEP + "%s%s",
                             baseIndent, marker, planWord, title, phase, state, timePart);
-        var painted = needs ? OperatorStyle.highlight(line, marker, Style.Role.ATTENTION, style) : line;
-        out.printf("%s%n", OperatorStyle.highlight(painted, state, stateRole(stateKey), style));
+        var painted = needs ? OperatorStyle.highlight(line, marker, Style.Role.ATTENTION, style, 0) : line;
+        out.printf("%s%n", OperatorStyle.highlight(painted, state, stateRole(stateKey), style,
+                            line.indexOf(phase)));
 
         // Details line
         var details = new ArrayList<String>();
@@ -600,10 +601,10 @@ final class StatusCommand implements Callable<Integer> {
      * @param out      the writer of the tree
      * @param landings the landings alongside the plans
      * @param locale   the interface locale
-     * @param style    the roles the terminal allows, or {@code null} when the caller paints none
+     * @param style    the roles the terminal allows
      */
     static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale,
-                        @Nullable Style style) {
+                        Style style) {
         if (landings.isEmpty()) {
             return;
         }
@@ -622,7 +623,7 @@ final class StatusCommand implements Callable<Integer> {
             var marker = markers.get(index);
             var line = String.format(format, marker, texts.get(index));
             out.printf("%s%n", OperatorStyle.highlight(line, marker.stripTrailing(), Style.Role.DANGER,
-                                style));
+                                style, 0));
         }
     }
 

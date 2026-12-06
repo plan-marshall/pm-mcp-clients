@@ -32,20 +32,20 @@ public class OperatorStyle {
     }
 
     /**
-     * Paints one part of an already laid-out line. The part is replaced after the line was padded,
-     * so a format width counts the visible text and never an escape sequence.
-     *
-     * @param line  the composed line
-     * @param text  the part of the line to paint
-     * @param role  the role, or {@code null} to keep the line as it is
-     * @param style the style the terminal allows
-     * @return the line with its first occurrence of {@code text} painted
+     * @param line      the composed line
+     * @param text      the part of the line to paint
+     * @param role      the role, or {@code null} to keep the line as it is
+     * @param style     the style the terminal allows
+     * @param fromIndex the index the part is searched from, so a word the line already carries
+     *                  before the part is not the one painted
+     * @return the line with its first occurrence at or after {@code fromIndex} painted
      */
-    public static String highlight(String line, String text, Style.@Nullable Role role, Style style) {
+    public static String highlight(String line, String text, Style.@Nullable Role role, Style style,
+                        int fromIndex) {
         if (text.isEmpty() || role == null) {
             return line;
         }
-        int index = line.indexOf(text);
+        int index = line.indexOf(text, Math.max(0, fromIndex));
         if (index < 0) {
             return line;
         }

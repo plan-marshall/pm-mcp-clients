@@ -131,7 +131,8 @@ public final class PmOperator implements Callable<Integer> {
             if (!TuiScreenDriver.availability(context, terminal, TuiLayout.MIN_COLUMNS).available()) {
                 return null;
             }
-            var out = new PrintWriter(terminal.writer(), true);
+            var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
+                                context.clientEnvironment().buildEnvironment());
             var app = new OverviewFullScreenApp(context, terminal, null, null, false);
             app.run(out);
             return app.interrupted() ? StartPrompt.EXIT_INTERRUPTED : 0;

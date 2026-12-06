@@ -76,6 +76,8 @@ import de.planmarshall.operator.OperatorActions;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.OperatorRefusedException;
 import de.planmarshall.operator.OperatorUrlUtil;
+import de.planmarshall.operator.AsciiOutput;
+import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.OverviewSavedState;
 import de.planmarshall.operator.OverviewStateStore;
@@ -1080,7 +1082,8 @@ public final class OverviewFullScreenApp {
      */
     @SuppressWarnings("java:S106")
     private PrintWriter dialogueOut() {
-        return consoleOut != null ? consoleOut : new PrintWriter(System.out, true);
+        return AsciiOutput.of(consoleOut != null ? consoleOut : new PrintWriter(System.out, true),
+                            context.clientEnvironment().buildEnvironment());
     }
 
     private void runDialogue(DialogueTask task) {
