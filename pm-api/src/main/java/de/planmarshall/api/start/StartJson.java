@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.start;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -121,7 +122,7 @@ final class StartJson {
      * @param key the field key
      * @return the integer value, or {@code null}
      */
-    static Integer optInteger(Map<String, Object> map, String key) {
+    static @Nullable Integer optInteger(Map<String, Object> map, String key) {
         return JsonTree.integer(map, key);
     }
 
@@ -130,7 +131,7 @@ final class StartJson {
      * @param key the field key
      * @return the long value, or {@code null}
      */
-    static Long optLong(Map<String, Object> map, String key) {
+    static @Nullable Long optLong(Map<String, Object> map, String key) {
         var value = JsonTree.number(map, key);
         return value != null ? value.longValue() : null;
     }

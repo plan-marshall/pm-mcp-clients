@@ -112,7 +112,7 @@ public record ResourceLink(
         }
         var method = JsonTree.string(map, FIELD_METHOD);
         var templated = Boolean.TRUE.equals(JsonTree.bool(map, FIELD_TEMPLATED));
-        return new ResourceLink(href, rel, method, templated);
+        return new ResourceLink(href, rel, method != null && !method.isBlank() ? method : METHOD_GET, templated);
     }
 
     /**
