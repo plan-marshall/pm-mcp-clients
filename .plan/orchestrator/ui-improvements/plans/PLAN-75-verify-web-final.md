@@ -18,6 +18,12 @@ workstream: WS-03
 
 > **Operator decision 2026-12-05** (the operator, on the walk of the open items: "2: But the plan guide me through the screens"; binds over the body and the earlier note that records VD-V-10 and T1-T5 as `not verified (operator)`): the operator runs VD-V-10 (the eye review) and T1-T5 (the task test, with a second person) IN the plan, and the plan GUIDES them through the screens: for each check the lane prepares a screen-by-screen script (the route and the state to open in the mock, what to look at, the exact question to answer, the expected result from the design document, one screen at a time) and waits for the operator's answer before the next one; it records each answer as the check's result (pass, fail with the operator's words, or skipped by the operator). The mock is started by the lane, never by hand. The plan is therefore emitted only when the operator names a time for it (it holds a slot while it waits), after 72, 226, 73 and 74 have landed; it still fixes nothing. Add the guided script to the Done-whens as the first deliverable of the operator-run part.
 
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped. Stays `parked` until PLAN-72, 226, 73 and 74 have landed and the operator names a time. Facts that bind over the body:
+>
+> - The dependency list omits PLAN-226 (VD-V-09 needs stylelint) and PLAN-74 D2 (UX-V-13); CC-V-01's failing mode needs PLAN-73. Order 72, 226, 73, 74, 75 is right.
+> - "A verification plan changes no tests" conflicts with `visual.spec.js` (new) and VD-V-08 "mobile.spec.js extended" (`mobile.spec.js:13` has only 320x568 and 375x667; the check wants 320/390/768/1280/1920): an explicit exception, or reduce VD-V-07 to "by eye". VD-V-06's "e2e guard over all declared views" does not exist.
+> - "Suite red on main: route red tests as findings" (lines 97, 99): the red now is the `DECLARED_VIEWS` guard (see PLAN-73), not the old designer/chrome failures. The operator decision of 2026-12-05 (guide the operator through VD-V-10 and T1-T5 screen by screen) supersedes the cleanup's `not verified (operator)`. The hand-off names the runbook lane; `doc-review` becomes validators.
+
 ## Objective
 
 Run the closing checks of the web review: the guard in failing mode, the visual checks over all views, the design documents, and the key tasks with a person who has not seen the app. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20750`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -58,11 +64,11 @@ Run the closing checks of the web review: the guard in failing mode, the visual 
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cross-cutting/verification.adoc`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: CC-V-01 :12; VD-V-06..10 :41-63; UX-V-13 :131; targets ux/verification.adoc:9 (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/verification.adoc CC-V-01 :12; visual-design/verification.adoc VD-V-06 :41 .. VD-V-10 :63; ux/verification.adoc UX-V-13 :131 (89d3df45)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): mobile.spec.js changed (PLAN-90 green e2e baseline); verify-web-final.adoc and visual.spec.js still absent (created by this plan, correct). Dependencies PLAN-72/73/74 not landed.
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: verify-web-final.adoc and visual.spec.js absent (verification-results holds 3 files); mobile.spec.js present; no stylelint; baseline non-empty (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: verify-web-final.adoc and visual.spec.js absent; mobile.spec.js present; PLAN-72, 73, 74 not landed (89d3df45)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
 
 ## Expected Surface
 

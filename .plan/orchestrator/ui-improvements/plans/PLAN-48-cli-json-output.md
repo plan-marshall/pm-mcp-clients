@@ -21,6 +21,15 @@ workstream: WS-05
 
 > **Landing note 2026-12-04:** PLAN-233 (#714 `9a0b4478`) landed: 11 `pm-operator.plan.<sub>.usage.description` keys were added at the end of `operator.de|en.properties` (after `:887`); `PlanCommand.java` itself was not touched; expect a line-level conflict at the end of both catalogues.
 
+> **Operator decision 2026-12-06** (handle-open, decision (g), the operator: "1"): deliverable 4 is folded in: the console `--json` bypass of PLAN-240's landing (L2-1). `AsciiOutput.java` and `AsciiOutputTest.java` join the surface. D1 still ships alone first.
+
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped (claim 1 contradicted, already re-scoped). D1 (`plans --json`) alone is emit-ready; D2 and D3 wait on the Q-26 decision. Facts that bind over the body once it is emitted:
+>
+> - **Anchors moved:** `StatusCommand` option `:78`, json print `:136-151` (`printStatusJson`); `SystemCommand` option `:72`, not-running `:83-88`; `PmConsole` `--json` check `:547`; `TuiCapabilityIT` pin `:355-365`; `PmOperatorProcessIT` system json `:402-422`; `NeedsCommandTest` `:129,148`; `NeedsOneCountTest` `:121,171`; `OverviewCommandTest` `:570-583`; `PmOperatorTest` `:274,301`. Unchanged: `PlansCommand:44,93`, `NeedsCommand:45,69-73`.
+> - Surface additions: `AsciiOutput.java`, `AsciiOutputTest.java` (and `OverviewCommandTest.langCPrintsAsciiOnEveryPrintedPath` `:302`). The PLAN-77 clause is stale (the CUI test dependencies are in every module); `@NullMarked` also covers `pm-api` now (PLAN-238).
+> - **PLAN-240 landing defect in this territory (open decision (g)):** in the console, `PmConsole.java:160,534,555` wraps the writer in `AsciiOutput.of`, and `PmOperator.java:178-180` returns that already-wrapped writer for `--json` (`AsciiOutput.java:50-54`), so `status|plans|needs|system --json` typed in the console is glyph-substituted under `LANG=C`. The deliverables as written do NOT cover it and do not conflict with it. If folded: "console `--json` is never glyph-substituted (stdout AND the JSON error stream; `PmOperator.java:180` always wraps stderr), console path tested under `LANG=C` on the bytes". In the console `execute` receives `out, out`, so "JSON on stderr" cannot be separate there: state that.
+> - Dependencies: PLAN-224 (#676), PLAN-213 (#699) shipped; PLAN-233 (#714) shipped: expect a conflict at the end of both `operator.*.properties` catalogues. No running plan shares a file.
+
 ## Objective
 
 Fix `plans --json` and add `--json` with stable, documented, schema-tested fields to every listing verb; errors as JSON on stderr (CLI-UX-S-06; CLI-UX-P-07).
@@ -52,6 +61,10 @@ Source of this plan (read before scoping):
    - Skills: pm-documents:ref-asciidoc, pm-documents:ref-documentation
    - Done when:
      - The document passes `doc-review` (under the runbook lane its checker `trace.py` does not run, so `pm-documents:ref-documentation` `docs review` and `pm-documents:ref-asciidoc` `validate` and `verify-links` stand in for it, clean, as PLAN-06 and PLAN-07 ran them) (evidence order: `none`)
+4. **The console never glyph-substitutes machine-readable output** (PLAN-240 L2-1, major; folded in by the operator on 2026-12-06, handle-open decision (g)). In the interactive console `PmConsole.java:160` wraps the writer in `AsciiOutput.of`, `:534` and `:555` hand it to `PmOperator.execute` as stdout AND stderr, and `PmOperator.java:178-180` returns that already-wrapped writer for a `--json` run (`AsciiOutput.java:50-54`), so `status --json`, `plans --json`, `needs --json` and `system --json` typed in a `LANG=C` console are glyph-substituted while the one-shot `pm-mcp status --json` is correct. A machine-readable run gets the raw terminal writer (unwrap in the console, or give `execute` the unwrapped writer), the JSON error stream of deliverable 2 is exempt as well (`PmOperator.java:180` wraps stderr unconditionally), and the spec states that in the console stdout and stderr are one stream, so "errors as JSON on stderr" cannot be separate there. Done-when: a test drives the console path (`PmConsole.run`) with `status --json`, `plans --json`, `needs --json` and `system --json` under `LANG=C` and asserts the captured bytes equal the one-shot output of the same verb (evidence order: `test-first`); a test of a refused `--json` request in the console asserts the JSON error body is unconverted under `LANG=C`.
+   - What: One writer rule for machine-readable runs, in the console as in the one-shot path.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:java-lombok, pm-dev-java:javadoc, pm-dev-java:java-null-safety, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
 
 ## Standing Constraints
 
@@ -68,11 +81,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/ux/plan.adoc#CLI-UX-S-06`, `doc/claude_review/cli/ux/proposals.adoc#CLI-UX-P-07` — read at `doc/claude_review/cli/ux/plan.adoc`
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: CLI-UX-S-06 at doc/claude_review/cli/ux/plan.adoc:56-57; CLI-UX-P-07 at ux/proposals.adoc:125-126.
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: plan.adoc:56-57 CLI-UX-S-06; proposals.adoc:125-126 CLI-UX-P-07 (89d3df45)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): --json already exists on StatusCommand, PlansCommand and SystemCommand; NeedsCommand and the json/ test dir are still absent (created by this plan, correct). PLAN-26 put 'system' on one SystemView model with exit 1 on refused read: the system --json schema should be built from it.
-  - verdict: contradicted | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: yes | evidence: NeedsCommand exists with --json (NeedsCommand.java:45); PlansCommand, StatusCommand, SystemCommand, PmConsole too; json/ test dir still absent; spec re-scoped in Re-Grounding 2026-11-30
+  - verdict: contradicted | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: yes | evidence: NeedsCommand exists with --json (NeedsCommand.java:45, :69-73); --json also at PlansCommand:44, StatusCommand:78, SystemCommand:72, PmConsole:547; json/ test directory still absent; Reports/Questions/Projects/Epic/Plan/FindCommand have none (89d3df45)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; no artifact to settle by reading.
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
 
 ## Re-Grounding 2026-11-30 (cleanup, at `46c6977d`)
 
@@ -111,7 +124,8 @@ Source of this plan (read before scoping):
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PmOperatorTest.java` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/operator.en.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/operator.de.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
-
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/AsciiOutput.java` — present at `89d3df45` (added by decision (g), 2026-12-06)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AsciiOutputTest.java` — present at `89d3df45` (added by decision (g), 2026-12-06)
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-224

@@ -12,6 +12,12 @@ workstream: WS-05
 > - Re-scope list: hand-off to the runbook lane at emit (`/plan-marshall-runbook-lane plan=...`); read PLAN-224 for PLAN-42; drop PLAN-24 from "must have landed" and record CLI-CC-V-08 as `not verified` while PLAN-24 is parked; CLI-UX-V-05 asserts the epic full screen the design denies (amended by PLAN-224's modes); the running-work scenario has six phases against a staged seven-phase package; replace "passes `doc-review`" by `docs review` + `validate` + `verify-links`.
 > - Open for the operator: whether it may split into a "now" part (checks whose plans landed: CC-V-01..05,07, UX-V-01..05) and a later part (the spec forbids narrowing a check, so a split needs the operator's word).
 
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped (claim 0 all 21 check ids exist; claim 1 unverifiable). **Not emit-ready until PLAN-48 and PLAN-50 land**, unless the operator allows the split of the "now" part (CC-V-01..05,07 and UX-V-01..05 against landed plans). Facts that bind over the body:
+>
+> - PLAN-240 shipped (#745): its landing says CLI-VD-V-03 (reports, system and explorer views plain), CLI-VD-V-04 (console `--json`, `›` prompts, `printAbove` unconverted) fail or pass only in part, CLI-VD-V-05 waits on PLAN-50, CLI-VD-V-06 shipped. CLI-CC-V-08 stays `not verified` while PLAN-24 is parked.
+> - CLI-UX-V-05 asserts "`epic <id>` opens full screen; `epic <id> --print` prints"; the design says `epic` prints and `--print` is only on `plan` and `find` (`01-commands.adoc:119-125,132,161`): amend the check or record the amendment before running.
+> - CLI-CC-V-03 overlaps `verify-shared-foundation.adoc:136-154,190`: cite or re-run, do not duplicate. CLI-CC-V-06 is covered by `verify-cli-acts.adoc:268,340`. The hand-off command is the runbook lane, not `/plan-marshall task=`; `doc-review` becomes `docs review` + `validate` + `verify-links`. "Six phases against seven": `sanity-check` is in no pm-api or mock-runtime source at `89d3df45`; count the scenario's phases at emit.
+
 ## Objective
 
 Run the presentation checks and the key-task walk of the terminal client against the merged code. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20630`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -65,9 +71,9 @@ Run the presentation checks and the key-task walk of the terminal client against
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cli/visual-design/verification.adoc`
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Checks exist in doc/claude_review/cli/{visual-design,ux,cross-cutting}/verification.adoc (VD-V-01..07, UX-V-01..07, CC-V-01..08); limits anchor now at cli/README.adoc:123 (was 116). Spec's own 21-id list not opened.
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: all 21 listed check ids exist: CLI-VD-V-01..07, CLI-UX-V-01..07, CLI-CC-V-01..05,07,08; claude_review/README.adoc:116 #limits (89d3df45)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural clause (confirm the Depends-on plans landed on main before running); not settled by reading code. verify-cli-presentation.adoc is still absent as declared.
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural clause: PLAN-48, 50 and 24 have not landed, so their checks would be not verified (89d3df45)
 
 ## Expected Surface
 
