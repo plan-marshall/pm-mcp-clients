@@ -39,6 +39,7 @@ import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.PmOperator;
+import de.planmarshall.operator.tui.AnsiScreen;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -551,6 +552,126 @@ class TuiCapabilityIT {
                 assertNoRawResidue(transcript.getFileName().toString(), text);
             }
         }
+    }
+
+    @Test
+    @DisplayName("the design's roles reach the running-work views: attention yellow, done green, danger red, running cyan, a bold header and dim details")
+    void rolesReachTheViews() throws Exception {
+        startScenario(StandardScenarios.RUNNING_WORK);
+        try (var session = start(List.of("plans"), Map.of(), 120, 30)) {
+            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            var overview = session.screen();
+            assertBoldCell(overview, 0);
+            assertColour(overview, "!", 3);
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        try (var session = start(List.of("plan", "fix-relay"), Map.of(), 120, 30)) {
+            assertTrue(session.awaitText("tokens so far", TIMEOUT), session.rawOutput());
+            var plan = session.screen();
+            assertColour(plan, "\u2713", 2);
+            assertColour(plan, "\u25b6", 6);
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        try (var session = start(List.of("status"), Map.of(), 120, 30)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertColour(session.screen(), "failed", 1);
+        }
+        startScenario(StandardScenarios.REPORTS_AND_SYSTEM);
+        try (var session = start(List.of(), Map.of(), 120, 30)) {
+            assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
+            session.send("system\n");
+            assertTrue(session.awaitText("System", TIMEOUT), session.rawOutput());
+            assertTrue(session.alternateScreenActive(), session.screenText());
+            assertDimDetails(session.screen());
+
+            session.send("q");
+            assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
+
+            session.send("exit\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+    }
+
+    @Test
+    @DisplayName("NO_COLOR writes no colour attribute, TERM=dumb no attribute at all")
+    void colourSwitchesOff() throws Exception {
+        startScenario(StandardScenarios.RUNNING_WORK);
+        try (var session = start(List.of("plans"), Map.of("NO_COLOR", "1"), 120, 30)) {
+            assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
+            assertNoColour("the NO_COLOR view", session.screen());
+
+            session.send("q");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        try (var session = start(List.of("plans"), Map.of(TERM, "dumb"), 120, 30)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertNoAttribute("the TERM=dumb tree", session.screen());
+        }
+    }
+
+    /**
+     * @param screen the captured screen
+     * @param row    the zero-based row
+     */
+    static void assertBoldCell(AnsiScreen screen, int row) {
+        assertTrue(screen.cellStyles().get(row).stream().anyMatch(AnsiScreen.CellStyle::bold),
+                            "row " + (row + 1) + " carries no bold cell: " + screen.lines().get(row));
+    }
+
+    /**
+     * @param screen the captured screen
+     * @param needle the text whose cell is read
+     * @param colour the foreground colour index the cell must carry
+     */
+    static void assertColour(AnsiScreen screen, String needle, int colour) {
+        for (int row = 0; row < screen.lines().size(); row++) {
+            var line = screen.lines().get(row);
+            int column = line.indexOf(needle);
+            if (column < 0) {
+                continue;
+            }
+            var cell = screen.cellStyles().get(row).get(column);
+            assertEquals(colour, cell.colour(),
+                                needle + " is not colour " + colour + " at row " + (row + 1) + ": " + line
+                                                    + " / " + cell.text());
+            return;
+        }
+        throw new AssertionError("no row holds " + needle + ":\n" + String.join("\n", screen.lines()));
+    }
+
+    /**
+     * @param screen the captured screen
+     */
+    static void assertDimDetails(AnsiScreen screen) {
+        assertTrue(screen.cellStyles().stream().skip(2)
+                            .flatMap(List::stream)
+                            .anyMatch(AnsiScreen.CellStyle::dim),
+                            "no details line is dim:\n" + String.join("\n", screen.lines()));
+    }
+
+    /**
+     * @param surface the name of the surface
+     * @param screen  the captured screen
+     */
+    static void assertNoColour(String surface, AnsiScreen screen) {
+        assertTrue(screen.cellStyles().stream().flatMap(List::stream).allMatch(cell -> cell.colour() < 0),
+                            surface + " writes a colour attribute:\n" + String.join("\n", screen.lines()));
+    }
+
+    /**
+     * @param surface the name of the surface
+     * @param screen  the captured screen
+     */
+    static void assertNoAttribute(String surface, AnsiScreen screen) {
+        assertTrue(screen.cellStyles().stream().flatMap(List::stream)
+                            .allMatch(cell -> cell.colour() < 0 && !cell.bold() && !cell.dim() && !cell.reverse()),
+                            surface + " writes an attribute:\n" + String.join("\n", screen.lines()));
     }
 
     @Test

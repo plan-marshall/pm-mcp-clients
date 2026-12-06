@@ -492,6 +492,25 @@ class TuiLayoutTest {
         }
 
         @Test
+        @DisplayName("a details line is drawn dim, the row line is not")
+        void detailsAreDim() {
+            var row = new TuiRow("d", List.of(TuiSegment.plain("the row")), "the details", false, false);
+
+            var lines = layout.render(oneRow(row, -1), 120, 8);
+            var detailsLine = lines.stream()
+                                .filter(line -> line.toString().contains("the details"))
+                                .findFirst()
+                                .orElseThrow();
+            var cells = AnsiScreen.parse(detailsLine.toAnsi(), 119, 1).cellStyles().getFirst();
+
+            assertAll(
+                                () -> assertTrue(cells.get(6).dim(), detailsLine.toAnsi()),
+                                () -> assertTrue(cells.get(0).dim(), "the indent is part of the details line: "
+                                                    + detailsLine.toAnsi())
+            );
+        }
+
+        @Test
         @DisplayName("the role of a segment is drawn as an attribute, never as text")
         void rolesAreAttributes() {
             var row = new TuiRow("roles", List.of(TuiSegment.styled("\u2713 done", Style.Role.DONE)), null,
