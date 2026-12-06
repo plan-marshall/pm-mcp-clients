@@ -216,7 +216,7 @@ public class JsonTree {
      * @return the tree as object, or {@code null} if it is none
      */
     @SuppressWarnings("unchecked")
-    public static @Nullable Map<String, Object> asObject(@Nullable Object tree) {
+    public static @Nullable Map<String, @Nullable Object> asObject(@Nullable Object tree) {
         return tree instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
     }
 
@@ -256,7 +256,7 @@ public class JsonTree {
      * @return the immutable deep copy, empty if the input is {@code null}
      */
     @SuppressWarnings("unchecked")
-    public static Map<String, Object> immutableMap(@Nullable Map<String, Object> map) {
+    public static Map<String, @Nullable Object> immutableMap(@Nullable Map<String, Object> map) {
         if (map == null) {
             return Map.of();
         }
@@ -289,7 +289,7 @@ public class JsonTree {
      * @return the tree as array, or {@code null} if it is none
      */
     @SuppressWarnings("unchecked")
-    public static @Nullable List<Object> asArray(@Nullable Object tree) {
+    public static @Nullable List<@Nullable Object> asArray(@Nullable Object tree) {
         return tree instanceof List<?> list ? (List<Object>) list : null;
     }
 
@@ -298,7 +298,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as object, or {@code null}
      */
-    public static @Nullable Map<String, Object> object(@Nullable Map<String, Object> object, String name) {
+    public static @Nullable Map<String, @Nullable Object> object(@Nullable Map<String, Object> object, String name) {
         return object == null ? null : asObject(object.get(name));
     }
 

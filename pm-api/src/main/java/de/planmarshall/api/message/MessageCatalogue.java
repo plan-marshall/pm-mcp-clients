@@ -182,7 +182,7 @@ public final class MessageCatalogue {
      * @param key    the message key
      * @return {@code true} if present
      */
-    public static boolean hasKey(String locale, @Nullable String key) {
+    public static boolean hasKey(@Nullable String locale, @Nullable String key) {
         if (key == null) return false;
         String effectiveLocale = normalizeLocale(locale);
         return getMessages(effectiveLocale, "all").containsKey(key);

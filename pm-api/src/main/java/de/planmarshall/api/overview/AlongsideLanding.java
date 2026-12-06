@@ -89,13 +89,13 @@ public record AlongsideLanding(
         }
         var countNum = JsonTree.number(map, "count");
         Integer count = countNum != null ? countNum.intValue() : null;
-        // an absent kind stays null here: the canonical constructor supplies the default
+        // an absent kind takes the count-derived default before construction
         var kind = JsonTree.string(map, "kind");
         var holdKind = JsonTree.string(map, "hold_kind");
         if (holdKind == null) {
             holdKind = JsonTree.string(map, "holdKind");
         }
-        return new AlongsideLanding(unit, state, count, kind, holdKind);
+        return new AlongsideLanding(unit, state, count, kind != null ? kind : defaultKind(count), holdKind);
     }
 
     /**

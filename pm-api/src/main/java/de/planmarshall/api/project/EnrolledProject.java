@@ -136,7 +136,7 @@ public record EnrolledProject(
 
         return new EnrolledProject(
                 projectId,
-                displayName,
+                displayName != null && !displayName.isBlank() ? displayName : projectId,
                 remoteUrl,
                 readiness,
                 setupNeedsSummary,

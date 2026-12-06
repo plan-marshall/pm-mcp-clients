@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.designer;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -38,8 +39,8 @@ public record WorkflowValidationResult(
         boolean valid,
         List<Stage> stages,
         List<WorkflowFinding> findings,
-        Structure structure,
-        ProcessTree composed
+        @Nullable Structure structure,
+        @Nullable ProcessTree composed
 ) {
     private static final String FIELD_VALID = "valid";
     private static final String FIELD_STAGES = "stages";

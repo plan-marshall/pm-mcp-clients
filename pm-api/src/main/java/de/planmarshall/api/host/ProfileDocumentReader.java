@@ -92,7 +92,8 @@ public class ProfileDocumentReader {
      * @param modelSource       where the model identity comes from
      * @param provisional       {@code true} if a value is provisional
      */
-    public record Identity(String sessionIdVariable, List<String> versionProbe, String versionPattern,
+    public record Identity(@Nullable String sessionIdVariable, @Nullable List<String> versionProbe,
+                           @Nullable String versionPattern,
                            String modelSource, boolean provisional) {
 
         /**

@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.designer;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,7 +68,7 @@ final class DesignerJson {
      * @param altName the alternative member name
      * @return the string, or {@code null}
      */
-    static String string(Map<String, Object> object, String name, String altName) {
+    static @Nullable String string(Map<String, Object> object, String name, String altName) {
         var value = JsonTree.string(object, name);
         return value != null ? value : JsonTree.string(object, altName);
     }

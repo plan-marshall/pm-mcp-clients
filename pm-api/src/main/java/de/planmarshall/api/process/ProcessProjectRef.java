@@ -60,8 +60,8 @@ public record ProcessProjectRef(
         }
         var displayName = JsonTree.string(map, "display_name");
         var link = JsonTree.string(map, "link");
-        // an absent display name stays null here: the canonical constructor supplies the default
-        return new ProcessProjectRef(projectId, displayName, link);
+        // an absent display name falls back to the identifier before construction
+        return new ProcessProjectRef(projectId, displayName != null ? displayName : projectId, link);
     }
 
     public static ProcessProjectRef fromJson(String json) throws IOException {
