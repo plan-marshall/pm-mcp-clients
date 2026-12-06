@@ -90,7 +90,7 @@ class NarrowedCatchBehaviourTest {
             var marker = Generators.letterStrings(4, 10).next();
             var data = Map.of(
                     "at", Generators.letterStrings(2, 10).next(),
-                    "scope", Map.of("kind", Generators.letterStrings(2, 10).next()),
+                    "scope", Map.of("kind", "x-" + Generators.letterStrings(2, 10).next()),
                     "marker", marker);
             var body = JsonTree.write(Map.of("event", event, "data", data));
 

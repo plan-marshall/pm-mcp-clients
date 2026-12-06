@@ -15,7 +15,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.DateTimeException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -1509,7 +1508,8 @@ public class ScenarioLoader {
                 }
             }
             // every codec refusal, checked or unchecked, is a validation error of the scenario
-        } catch (IOException | IllegalArgumentException | DateTimeException | IndexOutOfBoundsException e) {
+            // cui-rewrite:disable InvalidExceptionUsageRecipe
+        } catch (IOException | RuntimeException e) {
             throw new ScenarioValidationException(scenario, null, "routes." + routeKey + "." + FIELD_REPRESENTATION,
                     "representation does not decode with the pm-api codec: " + e.getMessage());
         }

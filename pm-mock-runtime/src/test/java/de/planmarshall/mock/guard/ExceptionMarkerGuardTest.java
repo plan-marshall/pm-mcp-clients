@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -102,15 +103,16 @@ class ExceptionMarkerGuardTest {
     @DisplayName("a plain marker without a reason above")
     class MarkerWithoutReason {
 
-        @Test
+        @ParameterizedTest(name = "trips on {0} at line {1}")
+        @CsvSource({"marker-without-reason.txt, 5", "marker-empty-block-reason.txt, 7"})
         @DisplayName("trips the rule at its own line")
-        void trips() throws Exception {
-            var violations = scan(FIXTURES.resolve("marker-without-reason.txt"));
+        void trips(String fixture, int line) throws Exception {
+            var violations = scan(FIXTURES.resolve(fixture));
 
             assertAll(
                     () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
                     () -> assertEquals(RULE_MARKER_REASON, violations.getFirst().rule()),
-                    () -> assertEquals(5, violations.getFirst().line(), "the marker sits on line 5"));
+                    () -> assertEquals(line, violations.getFirst().line(), "the marker's own line"));
         }
     }
 
@@ -118,16 +120,16 @@ class ExceptionMarkerGuardTest {
     @DisplayName("a marker that is not the exact plain comment")
     class MarkerForm {
 
-        @ParameterizedTest(name = "trips on {0}")
-        @ValueSource(strings = {"marker-with-suffix.txt", "marker-with-prefix.txt"})
+        @ParameterizedTest(name = "trips on {0} at line {1}")
+        @CsvSource({"marker-with-suffix.txt, 6", "marker-with-prefix.txt, 6", "marker-trailing.txt, 4"})
         @DisplayName("trips the rule even with a reason above, because the recipe rewrites it")
-        void trips(String fixture) throws Exception {
+        void trips(String fixture, int line) throws Exception {
             var violations = scan(FIXTURES.resolve(fixture));
 
             assertAll(
                     () -> assertEquals(1, violations.size(), () -> "expected one violation: " + violations),
                     () -> assertEquals(RULE_MARKER_FORM, violations.getFirst().rule()),
-                    () -> assertEquals(6, violations.getFirst().line(), "the marker sits on line 6"));
+                    () -> assertEquals(line, violations.getFirst().line(), "the marker's own line"));
         }
     }
 
@@ -214,11 +216,10 @@ class ExceptionMarkerGuardTest {
     private static List<Violation> markerViolations(Path file, List<String> lines) {
         var violations = new ArrayList<Violation>();
         for (var index = 0; index < lines.size(); index++) {
-            var comment = lineCommentContent(lines.get(index));
-            if (comment == null || !comment.contains(MARKER)) {
+            if (!lines.get(index).contains(MARKER)) {
                 continue;
             }
-            if (!MARKER.equals(comment)) {
+            if (!lines.get(index).strip().equals(PLAIN_MARKER)) {
                 violations.add(new Violation(file, index + 1, RULE_MARKER_FORM));
             } else if (!hasReasonAbove(lines, index)) {
                 violations.add(new Violation(file, index + 1, RULE_MARKER_REASON));
@@ -227,13 +228,7 @@ class ExceptionMarkerGuardTest {
         return violations;
     }
 
-    /** The text of a {@code //} comment line, or {@code null} when the line is no line comment. */
-    private static String lineCommentContent(String line) {
-        var stripped = line.strip();
-        return stripped.startsWith("//") ? stripped.substring(2).strip() : null;
-    }
-
-    /** The marker carries its reason in the non-marker comment on the nearest preceding line. */
+    /** The marker carries its reason in a non-marker comment with real text on the preceding line. */
     private static boolean hasReasonAbove(List<String> lines, int markerLine) {
         for (var index = markerLine - 1; index >= 0; index--) {
             var candidate = lines.get(index).strip();
@@ -241,7 +236,7 @@ class ExceptionMarkerGuardTest {
                 continue;
             }
             var comment = commentText(candidate);
-            return comment != null && !comment.contains(MARKER) && !comment.isBlank();
+            return comment != null && !comment.contains(MARKER) && comment.matches("(?s).*[A-Za-z0-9].*");
         }
         return false;
     }
