@@ -80,6 +80,9 @@ class ExceptionMarkerGuardTest {
     private static final Pattern BROAD_TYPE = Pattern.compile(
             "(?<![\\w$])(Throwable|Error|RuntimeException|Exception)(?![\\w$])");
 
+    /** Any Unicode letter or digit: a reason is real text of any script, not punctuation alone. */
+    private static final Pattern REASON_TEXT = Pattern.compile("[\\p{L}\\p{N}]");
+
     @Nested
     @DisplayName("the main sources")
     class MainSources {
@@ -287,7 +290,7 @@ class ExceptionMarkerGuardTest {
                 continue;
             }
             var comment = commentText(candidate);
-            return comment != null && !comment.contains(MARKER) && comment.matches("(?s).*[A-Za-z0-9].*");
+            return comment != null && !comment.contains(MARKER) && REASON_TEXT.matcher(comment).find();
         }
         return false;
     }
