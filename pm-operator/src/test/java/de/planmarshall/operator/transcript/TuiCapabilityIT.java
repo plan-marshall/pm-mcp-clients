@@ -741,6 +741,12 @@ class TuiCapabilityIT {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
+        try (var session = start(List.of("status"), Map.of("LANG", "C"), 120, 30)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertNoHighByte("printed tree", session.screenText());
+            assertTrue(session.screenText().contains("landing CI failure"), session.screenText());
+        }
     }
 
     static void assertNoHighByte(String surface, String text) {

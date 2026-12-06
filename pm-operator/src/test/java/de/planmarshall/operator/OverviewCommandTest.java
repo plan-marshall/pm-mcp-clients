@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.List;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Instant;
@@ -240,6 +241,7 @@ class OverviewCommandTest {
     private StringWriter out;
     private StringWriter err;
     private String activeLocale = "en";
+    private String langOverride;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -260,7 +262,9 @@ class OverviewCommandTest {
 
     private int run(Clock clock, String... args) {
         var env = new HashMap<>(fixture.environment());
-        if ("de".equals(activeLocale)) {
+        if (langOverride != null) {
+            env.put("LANG", langOverride);
+        } else if ("de".equals(activeLocale)) {
             env.put("LANG", "de_DE.UTF-8");
         } else {
             env.put("LANG", "en_US.UTF-8");
@@ -276,6 +280,34 @@ class OverviewCommandTest {
                             clock
         );
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
+    }
+
+    @Test
+    @DisplayName("LANG=C prints every printed path in ASCII, with no byte above 0x7F")
+    void langCPrintsAsciiOnEveryPrintedPath() {
+        langOverride = "C";
+        var paths = List.of(
+                            List.of("status"),
+                            List.of("plans"),
+                            List.of("plan", "fix-relay"),
+                            List.of("projects", "--list"),
+                            List.of("needs"),
+                            List.of("system"),
+                            List.of("find", "fix-relay"),
+                            List.of("runtime"),
+                            List.of("reports", "list"));
+
+        for (var path : paths) {
+            out.getBuffer().setLength(0);
+            err.getBuffer().setLength(0);
+            run(path.toArray(String[]::new));
+            var printed = out.toString() + err;
+            var highByte = printed.codePoints().filter(codePoint -> codePoint > 0x7F).findFirst();
+            assertTrue(highByte.isEmpty(),
+                                path + " carries U+"
+                                                    + (highByte.isPresent() ? Integer.toHexString(highByte.getAsInt()) : "")
+                                                    + " under LANG=C:\n" + printed);
+        }
     }
 
     private void writeLiveRecord() throws IOException {
