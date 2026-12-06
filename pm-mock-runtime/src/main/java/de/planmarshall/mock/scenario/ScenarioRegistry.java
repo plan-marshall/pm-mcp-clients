@@ -9,6 +9,7 @@
  */
 package de.planmarshall.mock.scenario;
 
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -129,7 +130,6 @@ public final class ScenarioRegistry {
         Scenario loaded;
         try {
             loaded = ScenarioLoader.load(nameOrPath);
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
         } catch (IllegalArgumentException missing) {
             var target = legacyAliases.get(nameOrPath);
             if (target == null && nameOrPath.endsWith(".json")) {
@@ -162,8 +162,7 @@ public final class ScenarioRegistry {
         }
         try {
             return Optional.of(resolve(name));
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-        } catch (RuntimeException _) {
+        } catch (IllegalArgumentException | UncheckedIOException | ScenarioValidationException _) {
             return Optional.empty();
         }
     }

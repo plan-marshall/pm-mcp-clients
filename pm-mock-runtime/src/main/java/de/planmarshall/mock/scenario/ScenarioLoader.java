@@ -1105,7 +1105,6 @@ public class ScenarioLoader {
             }
             try {
                 failures.add(StateDefinition.ChatFailure.fromMap(failure));
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
             } catch (IllegalArgumentException e) {
                 throw new ScenarioValidationException(scenario, stateId, "chat_failures[" + i + "]", e.getMessage());
             }
@@ -1609,7 +1608,11 @@ public class ScenarioLoader {
 
     private static void validateUnitList(List<?> units) throws IOException {
         for (var unit : units) {
-            WorkflowUnit.fromMap(JsonTree.asObject(unit));
+            var map = JsonTree.asObject(unit);
+            if (map == null) {
+                throw new IOException("a workflow unit must be a JSON object");
+            }
+            WorkflowUnit.fromMap(map);
         }
     }
 

@@ -187,6 +187,7 @@ public final class MockHttpServer implements AutoCloseable {
             if (!response.isCommitted()) {
                 sendInternalFault(response, "The request was not answered");
             }
+            // HTTP server boundary: a handler failure is answered 500 and must not kill the listener
             // cui-rewrite:disable InvalidExceptionUsageRecipe
         } catch (IOException | RuntimeException e) {
             // what failed stays in the log: a message may carry a path or other detail the client must not read

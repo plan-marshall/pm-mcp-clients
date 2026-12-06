@@ -1,0 +1,9 @@
+class CatchWithoutMarker {
+    void parse() {
+        try {
+            run();
+        } catch (IOException | RuntimeException e) {
+            report(e);
+        }
+    }
+}

@@ -1,0 +1,12 @@
+class MarkerEmptyBlockReason {
+    void specific() {
+        try {
+            run();
+            /*
+            */
+            // cui-rewrite:disable InvalidExceptionUsageRecipe
+        } catch (IllegalArgumentException e) {
+            report(e);
+        }
+    }
+}

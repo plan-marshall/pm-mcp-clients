@@ -263,6 +263,7 @@ public final class MockRuntimeCli {
         MockRuntime runtime;
         try {
             runtime = MockRuntime.start(config);
+            // CLI startup boundary: a failure to start is reported and exits 1 instead of killing the process
             // cui-rewrite:disable InvalidExceptionUsageRecipe
         } catch (IOException | RuntimeException e) {
             err.println("Error starting mock runtime: " + e.getMessage());
@@ -331,7 +332,6 @@ public final class MockRuntimeCli {
             if (name != null && !name.isBlank()) {
                 return name;
             }
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
         } catch (UnknownHostException _) {
             // A machine without a resolvable name still has the loopback coordinate.
         }

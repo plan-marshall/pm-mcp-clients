@@ -1854,8 +1854,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             }
             return true;
             // A malformed device fixture fails the state load, whichever way the reader refuses it.
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException e) {
             throw new IllegalStateException("Malformed facts.runtime.devices in state '"
                     + fixtureState + "'", e);
         }
@@ -1885,8 +1884,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 devicePairedBy.put(device.deviceId(), device.pairedBy());
             }
             return true;
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-        } catch (IOException | RuntimeException _) {
+        } catch (IOException _) {
             pairedDevices.clear();
             devicePairedBy.clear();
             return false;
@@ -2231,7 +2229,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         this.fixtureStateId.set(stateId);
         try {
             seedStateFixtures();
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
         } catch (IllegalStateException failure) {
             this.fixtureStateId.set(previousStateId);
             seedStateFixtures();
@@ -2826,8 +2823,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var typed = (Map<String, Object>) declared;
             try {
                 return EventScope.fromMap(typed);
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (RuntimeException | IOException _) {
+            } catch (IOException _) {
                 // A malformed fixture scope falls back to the identifiers in the payload.
             }
         }
@@ -2881,8 +2877,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (payload.get(EventEnvelope.FIELD_AT) instanceof String text) {
             try {
                 at = Instant.parse(text);
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (RuntimeException _) {
+            } catch (DateTimeParseException _) {
                 // A fixture with a malformed instant keeps the current instant instead of failing the stream.
             }
         }
@@ -2891,8 +2886,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             var typed = (Map<String, Object>) fixedScope;
             try {
                 scopeMap = EventScope.fromMap(typed).toMap();
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (RuntimeException | IOException _) {
+            } catch (IOException _) {
                 // Keep the derived scope when the fixture's scope is not a valid EventScope.
             }
         }
@@ -2914,8 +2908,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 // The SSE event and id fields carry the envelope's outer members; the data line is the
                 // envelope's data object, the shape every client's SseReader expects.
                 return JsonTree.write(envelope.get(EventEnvelope.FIELD_DATA));
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (RuntimeException | IOException _) {
+            } catch (IOException | IllegalArgumentException _) {
                 // Fall through to the shape below: the payload keeps a member the envelope reserves.
             }
         }
@@ -3496,8 +3489,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         return code;
                     }
                 }
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException _) {
                 // Ignore parse errors from invalid body
             }
         }
@@ -3601,8 +3593,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (parsed != null) {
                     newLabel = JsonTree.string(parsed, KEY_LABEL);
                 }
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException _) {
                 // Ignore parse errors from invalid body
             }
         }
@@ -3734,8 +3725,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (parsed != null && parsed.containsKey(FIELD_LAN)) {
                     lanListenerOn = Boolean.TRUE.equals(parsed.get(FIELD_LAN));
                 }
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException _) {
                 // Ignore body parsing failures and retain existing listener state
             }
         }
@@ -3815,8 +3805,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (port != null && port > 0) {
                     return port;
                 }
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException _) {
                 // Ignore invalid body and keep the default port
             }
         }
@@ -5473,8 +5462,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             bodyMap.putIfAbsent(KEY_PROJECT_ID, projectId);
             bodyMap.remove(KEY_PROJECT_ID);
             parsed = EntryOpenRequest.fromMap(bodyMap);
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-        } catch (IOException | RuntimeException _) {
+        } catch (IOException _) {
             response.json(400, Map.of(KEY_ERROR, ERR_INVALID_ARGUMENTS,
                     KEY_MESSAGE, "The opening request could not be read"));
             return;
@@ -6322,8 +6310,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         try {
             return JsonTree.asObject(JsonTree.parse(body));
             // A body that is no JSON object reads as absent, whichever way the parser refuses it.
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-        } catch (IOException | RuntimeException _) {
+        } catch (IOException _) {
             return null;
         }
     }
@@ -8475,8 +8462,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         Map<String, Object> message;
         try {
             message = JsonTree.asObject(JsonTree.parse(body));
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-        } catch (IOException | RuntimeException _) {
+        } catch (IOException _) {
             response.json(200, jsonRpcError(null, -32700, "parse_error"));
             return;
         }
@@ -8890,7 +8876,6 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     KEY_SCENARIO, currentScenario.get().name(),
                     KEY_STATE, currentStateId.get()
             ));
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
         } catch (IllegalArgumentException e) {
             response.json(404, Map.of(KEY_ERROR, "scenario_not_found", KEY_MESSAGE, e.getMessage()));
         } catch (IllegalStateException e) {
@@ -8906,8 +8891,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 if (parsed != null) {
                     scenarioName = JsonTree.string(parsed, KEY_SCENARIO);
                 }
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException _) {
                 // Ignore parse errors when extracting scenario name from body
             }
         }
@@ -8948,8 +8932,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     event = Objects.requireNonNullElse(JsonTree.string(parsed, KEY_EVENT), KEY_MESSAGE);
                     data = Objects.requireNonNullElse(parsed.get("data"), Map.of());
                 }
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException _) {
                 // Ignore parse errors from broadcast body
             }
         }
@@ -9024,8 +9007,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                         operatorCreatedDecisionIds.add(id);
                     }
                 }
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException | IllegalArgumentException _) {
                 // a payload that is not a decision envelope opens nothing; the notice still goes out
             }
         } else {
@@ -10880,8 +10862,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     }
                     pilot = Boolean.TRUE.equals(JsonTree.bool(parsed, EnrolRequest.FIELD_PILOT));
                 }
-                // cui-rewrite:disable InvalidExceptionUsageRecipe
-            } catch (IOException | RuntimeException _) {
+            } catch (IOException _) {
                 // ignore a malformed payload and report the missing path below
             }
         }
@@ -11799,8 +11780,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     thenVal = nonBlankOr(JsonTree.string(parsed, "then"), thenVal);
                 }
             }
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-            catch (IOException | RuntimeException _) {
+            catch (IOException _) {
                 // A body the parser refuses leaves the defaults in place.
             }
         }
@@ -12072,8 +12052,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     }
                 }
             }
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-            catch (IOException | RuntimeException _) {
+            catch (IOException _) {
                 // A body the parser refuses leaves the defaults in place.
             }
         }
@@ -12218,8 +12197,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     unchecked = list.stream().map(String::valueOf).toList();
                 }
             }
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-            catch (IOException | RuntimeException _) {
+            catch (IOException _) {
                 // A body the parser refuses leaves the defaults in place.
             }
         }
@@ -12400,8 +12378,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                     }
                 }
             }
-            // cui-rewrite:disable InvalidExceptionUsageRecipe
-            catch (IOException | RuntimeException _) {
+            catch (IOException _) {
                 // A body the parser refuses leaves the defaults in place.
             }
         }
