@@ -31,11 +31,23 @@ class TuiLayoutTest {
     private static TuiScreen screen(int selected, int rows) {
         var list = new ArrayList<TuiRow>();
         for (int index = 0; index < rows; index++) {
-            list.add(new TuiRow("row-" + index, "row number " + index + " title",
+            list.add(new TuiRow("row-" + index, List.of(TuiSegment.plain("row number " + index + " title")),
                                 "details of row " + index, index == 0, true));
         }
         return new TuiScreen("Running work \u00b7 projects", TuiLevel.Kind.OVERVIEW, list, selected, "",
                             false, true, 3);
+    }
+
+    private static TuiScreen oneRow(TuiRow row, int selected) {
+        return new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), selected, "", false, true, 0);
+    }
+
+    private static org.jline.utils.AttributedString onlyRow(TuiLayout layout, TuiRow row, int selected, int columns) {
+        return layout.render(oneRow(row, selected), columns, 8).stream()
+                            .filter(line -> line.toString().startsWith("\u25b6")
+                                                || line.toString().startsWith("  "))
+                            .findFirst()
+                            .orElseThrow();
     }
 
     @Test
@@ -75,9 +87,11 @@ class TuiLayoutTest {
                             .findFirst().orElseThrow();
         var other = lines.stream().filter(line -> line.toString().contains("row number 2"))
                             .findFirst().orElseThrow();
+        var selectedCells = AnsiScreen.parse(selected.toAnsi(), 119, 1).cellStyles().getFirst();
         assertAll(
                             () -> assertTrue(selected.toString().startsWith("\u25b6 "), selected.toString()),
-                            () -> assertTrue(selected.toAnsi().contains("[7m"), selected.toAnsi()),
+                            () -> assertTrue(selectedCells.stream().allMatch(AnsiScreen.CellStyle::reverse),
+                                                selected.toAnsi()),
                             () -> assertFalse(other.toAnsi().contains("[7m"), other.toAnsi())
         );
     }
@@ -185,7 +199,8 @@ class TuiLayoutTest {
         @Test
         @DisplayName("the system view draws its details from 80 columns on")
         void systemDrawsDetailsFromEighty() {
-            var row = new TuiRow("sys:runtime", "Runtime   running", "memory 412 MB", false, true);
+            var row = new TuiRow("sys:runtime", List.of(TuiSegment.plain("Runtime   running")), "memory 412 MB",
+                                false, true);
             var system = new TuiScreen("System \u00b7 pm-mcpd 0.9.1", TuiLevel.Kind.SYSTEM, List.of(row), 0, "",
                                 false, true, 0);
             var wide = layout.render(system, TuiLayout.COMPACT_COLUMNS, 12).stream()
@@ -243,7 +258,8 @@ class TuiLayoutTest {
     void tallRowKeepsItsFirstLine() {
         var rows = new ArrayList<TuiRow>();
         rows.add(TuiRow.leaf("above", "the row above"));
-        rows.add(new TuiRow("tall", "the tall row", "detail one\ndetail two\ndetail three\ndetail four", false, true));
+        rows.add(new TuiRow("tall", List.of(TuiSegment.plain("the tall row")),
+                            "detail one\ndetail two\ndetail three\ndetail four", false, true));
         rows.add(TuiRow.leaf("below", "the row below"));
         var tall = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, rows, 1, "", false, true, 0);
 
@@ -387,6 +403,110 @@ class TuiLayoutTest {
                             () -> assertFalse(overview.contains("\u2026"), overview),
                             () -> assertFalse(activity.contains("\u2026"), activity)
         );
+    }
+
+    @Nested
+    @DisplayName("styled segments")
+    class Segments {
+
+        private TuiRow twoSegments() {
+            return new TuiRow("styled", List.of(
+                                TuiSegment.styled("! ", Style.Role.ATTENTION),
+                                TuiSegment.plain("pm-mcp-clients "),
+                                TuiSegment.styled("\u2713 done", Style.Role.DONE)), null, true, false);
+        }
+
+        @Test
+        @DisplayName("pads to the cell width on the visible text of every segment, never on a role")
+        void padsOnTheVisibleText() {
+            var line = onlyRow(layout, twoSegments(), -1, 60).toString();
+
+            assertAll(
+                                () -> assertEquals(59, TuiLayout.displayWidth(line), line),
+                                () -> assertFalse(line.contains("\u001b"), line),
+                                () -> assertTrue(line.startsWith("  ! pm-mcp-clients \u2713 done"), line)
+            );
+        }
+
+        @Test
+        @DisplayName("truncation cuts the visible text at the right edge and keeps the segment order")
+        void truncationKeepsTheSegmentOrder() {
+            var row = new TuiRow("long", List.of(
+                                TuiSegment.plain("alpha "),
+                                TuiSegment.styled("beta gamma delta", Style.Role.DONE)), null, false, false);
+
+            var line = onlyRow(layout, row, -1, 20).toString();
+
+            assertAll(
+                                () -> assertTrue(line.contains("alpha"), line),
+                                () -> assertTrue(line.indexOf("alpha") < line.indexOf("beta"), line),
+                                () -> assertTrue(line.contains("\u2026"), line),
+                                () -> assertTrue(TuiLayout.displayWidth(line) <= 19, line)
+            );
+        }
+
+        @Test
+        @DisplayName("the ASCII table's cut suffix fits the cell width")
+        void asciiSuffixFits() {
+            var asciiLayout = new TuiLayout("en", true);
+            var row = new TuiRow("long", List.of(
+                                TuiSegment.plain("alpha "),
+                                TuiSegment.styled("beta gamma delta", Style.Role.DONE)), null, false, false);
+
+            var line = onlyRow(asciiLayout, row, -1, 20).toString();
+
+            assertAll(
+                                () -> assertTrue(line.endsWith("..."), line),
+                                () -> assertTrue(TuiLayout.displayWidth(line) <= 19, line),
+                                () -> assertTrue(line.codePoints().noneMatch(codePoint -> codePoint > 0x7F), line)
+            );
+        }
+
+        @Test
+        @DisplayName("a selected row is inverted across all its segments, a deselected one is not")
+        void selectionInvertsEverySegment() {
+            var row = new TuiRow("sel", List.of(
+                                TuiSegment.plain("one "),
+                                TuiSegment.styled("two", Style.Role.DONE)), null, false, false);
+
+            var selected = onlyRow(layout, row, 0, 40);
+            var deselected = onlyRow(layout, row, -1, 40);
+            var cells = AnsiScreen.parse(selected.toAnsi(), 40, 1).cellStyles().getFirst();
+            // The selected line is "▶ one two": the marker at 0, "one" from 2, "two" from 6.
+            assertAll(
+                                () -> assertTrue(cells.get(0).reverse(), selected.toAnsi()),
+                                () -> assertTrue(cells.get(3).reverse(), selected.toAnsi()),
+                                () -> assertTrue(cells.get(7).reverse(), selected.toAnsi()),
+                                () -> assertTrue(cells.get(20).reverse(),
+                                                    "the padding of the selection: " + selected.toAnsi()),
+                                () -> assertFalse(deselected.toAnsi().contains("[7m"), deselected.toAnsi())
+            );
+        }
+
+        @Test
+        @DisplayName("an unstyled row draws exactly the text it drew before the segment model")
+        void unstyledRowIsUnchanged() {
+            var line = onlyRow(layout, TuiRow.leaf("plain", "row number 0 title"), -1, 80).toString();
+
+            assertEquals("  row number 0 title", line.stripTrailing());
+        }
+
+        @Test
+        @DisplayName("the role of a segment is drawn as an attribute, never as text")
+        void rolesAreAttributes() {
+            var row = new TuiRow("roles", List.of(TuiSegment.styled("\u2713 done", Style.Role.DONE)), null,
+                                false, false);
+
+            var line = onlyRow(layout, row, -1, 40);
+            var cells = AnsiScreen.parse(line.toAnsi(), 40, 1).cellStyles().getFirst();
+            var text = line.toString().stripTrailing();
+
+            assertAll(
+                                () -> assertEquals("  \u2713 done", text),
+                                () -> assertEquals(2, cells.get(2).colour(), text),
+                                () -> assertFalse(cells.get(20).bold(), text)
+            );
+        }
     }
 
     @Nested
