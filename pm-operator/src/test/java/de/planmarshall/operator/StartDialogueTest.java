@@ -182,7 +182,8 @@ class StartDialogueTest {
         var rendered = run(StandardScenarios.START_SOURCES, "f\ndoc.md\no\n2\n\n\n",
                             "plan", "add", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(rendered.contains("written by others"), rendered),
+                            () -> assertTrue(rendered.lines().anyMatch(line -> line.contains("doc.md")
+                                                && line.contains("written by others")), rendered),
                             () -> assertTrue(rendered.contains("has started"), rendered));
     }
 

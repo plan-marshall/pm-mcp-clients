@@ -188,6 +188,21 @@ class StartRegistryTest {
         assertEquals("third_party", marked.trust().wireValue());
     }
 
+    @Test
+    @DisplayName("a repeated pick is refused as not offered and leaves the first document alone")
+    void repeatedPickIsRefused() throws Exception {
+        var path = Generators.nonBlankStrings().next();
+        var entryId = seedPlanEntry();
+        registry.act(entryId, "pick", Map.of("paths", List.of(path)));
+
+        var refused = assertThrows(StartRegistry.ActRefused.class,
+                () -> registry.act(entryId, "pick", Map.of("paths", List.of(path))));
+
+        assertEquals("act_not_available", refused.error());
+        assertEquals(1, registry.find(entryId).entry().sources().size(),
+                "the second pick adds no duplicate source");
+    }
+
     @Nested
     @DisplayName("Adopting an epic from elsewhere")
     class Adopting {
