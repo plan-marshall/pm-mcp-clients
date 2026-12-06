@@ -13,36 +13,28 @@ import java.util.Objects;
 
 /**
  * State of a node within a plan's process tree (UC-PLN-1).
+ *
+ * <p>The state's glyph is not kept here: {@code pm-api} cannot see the client's glyph table, so the
+ * client's {@code Glyphs} class holds the state-to-glyph mapping and its ASCII fallback for every
+ * state (PLAN-240).
  */
 public enum NodeState {
-    DONE("done", "✓", "+"),
-    RUNNING("running", "▶", ">"),
-    WAITING_FOR_OPERATOR("waiting_for_operator", "!", "!"),
-    FAILED("failed", "✗", "x"),
-    PLANNED("planned", "○", "o"),
-    NOT_TAKEN("not_taken", "–", "-"),
-    NOT_IN_PLAN("not_in_plan", "·", ".");
+    DONE("done"),
+    RUNNING("running"),
+    WAITING_FOR_OPERATOR("waiting_for_operator"),
+    FAILED("failed"),
+    PLANNED("planned"),
+    NOT_TAKEN("not_taken"),
+    NOT_IN_PLAN("not_in_plan");
 
     private final String value;
-    private final String glyph;
-    private final String asciiGlyph;
 
-    NodeState(String value, String glyph, String asciiGlyph) {
+    NodeState(String value) {
         this.value = value;
-        this.glyph = glyph;
-        this.asciiGlyph = asciiGlyph;
     }
 
     public String value() {
         return value;
-    }
-
-    public String glyph() {
-        return glyph;
-    }
-
-    public String asciiGlyph() {
-        return asciiGlyph;
     }
 
     public static NodeState fromValue(String value) {

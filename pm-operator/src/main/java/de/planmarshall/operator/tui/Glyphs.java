@@ -15,6 +15,8 @@ import java.util.Objects;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.process.NodeState;
+
 /**
  * The single home of the client's glyphs (CLI-VD-P-02): the UTF-8 table and the ASCII fallback it
  * is rendered through when the operator's locale is not UTF-8.
@@ -103,6 +105,45 @@ public class Glyphs {
     public static final String TREE_BRANCH = "\u251c\u2500";
     /** The last tree branch ({@code └─}). */
     public static final String TREE_LAST = "\u2514\u2500";
+
+    /**
+     * @param state the state of a process node
+     * @return the state's glyph in the UTF-8 table
+     */
+    public static String stateGlyph(NodeState state) {
+        Objects.requireNonNull(state, "state");
+        return switch (state) {
+            case DONE -> CHECK;
+            case RUNNING -> RUNNING;
+            case WAITING_FOR_OPERATOR -> "!";
+            case FAILED -> CROSS;
+            case PLANNED -> PLANNED;
+            case NOT_TAKEN -> DASH;
+            case NOT_IN_PLAN -> DOT;
+        };
+    }
+
+    /**
+     * @param state the state of a process node
+     * @param ascii whether the locale is not UTF-8, so the state is rendered through the ASCII table
+     * @return the state's glyph in the active table: distinct for every state, the separator's
+     *         {@code ·} and the state's {@code ·} kept apart by their different ASCII fallbacks
+     */
+    public static String stateGlyph(NodeState state, boolean ascii) {
+        Objects.requireNonNull(state, "state");
+        if (!ascii) {
+            return stateGlyph(state);
+        }
+        return switch (state) {
+            case DONE -> "+";
+            case RUNNING -> ">";
+            case WAITING_FOR_OPERATOR -> "!";
+            case FAILED -> "x";
+            case PLANNED -> "o";
+            case NOT_TAKEN -> "-";
+            case NOT_IN_PLAN -> ".";
+        };
+    }
 
     /**
      * @param environment the process environment

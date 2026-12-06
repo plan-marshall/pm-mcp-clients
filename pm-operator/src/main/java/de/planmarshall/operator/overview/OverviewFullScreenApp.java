@@ -873,7 +873,7 @@ public final class OverviewFullScreenApp {
                 return LoadRefusal.of(locale, response, PLAN_LEVEL);
             }
             var tree = ProcessTree.fromJson(response.bodyText());
-            var view = new PlanViewLevel(tree, ended);
+            var view = new PlanViewLevel(tree, ended, ascii);
             currentPlanView.set(view);
             planViews.put(planId, view);
             var level = TuiLevel.of(TuiLevel.Kind.PLAN, planId,

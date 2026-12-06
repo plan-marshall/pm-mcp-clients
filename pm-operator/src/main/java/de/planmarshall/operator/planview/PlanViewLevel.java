@@ -97,6 +97,7 @@ public final class PlanViewLevel {
 
     private ProcessTree tree;
     private final @Nullable EndedInfo ended;
+    private final boolean ascii;
     private final Set<String> expandedNodes = new HashSet<>();
     private final Map<String, ProcessNode> nodesById = new LinkedHashMap<>();
     private final Map<String, LeafTask> tasksById = new LinkedHashMap<>();
@@ -110,8 +111,18 @@ public final class PlanViewLevel {
      * @param ended the ended plan's facts, or {@code null} while the plan runs
      */
     public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended) {
+        this(tree, ended, false);
+    }
+
+    /**
+     * @param tree  the plan's process
+     * @param ended the ended plan's facts, or {@code null} while the plan runs
+     * @param ascii whether the locale is not UTF-8, so the state glyphs come from the ASCII table
+     */
+    public PlanViewLevel(ProcessTree tree, @Nullable EndedInfo ended, boolean ascii) {
         this.tree = Objects.requireNonNull(tree, "tree");
         this.ended = ended;
+        this.ascii = ascii;
         indexTree();
         expandCurrentPath();
     }
@@ -594,7 +605,7 @@ public final class PlanViewLevel {
                                                     Map.of(ARG_DONE, done, ARG_TOTAL, node.leafTasks().size()))));
             for (var task : node.leafTasks()) {
                 rows.add(TuiRow.leaf(TASK_PREFIX + task.taskId(),
-                                    childIndent + PlanViewFormatting.withGlyph(taskGlyph(task.status()),
+                                    childIndent + PlanViewFormatting.withGlyph(taskGlyph(task.status(), ascii),
                                                         PlanViewFormatting.taskLine(locale, task))));
             }
         }
@@ -615,7 +626,7 @@ public final class PlanViewLevel {
         var stateLabel = PlanViewFormatting.nodeState(locale, state, node.runCount(), node.currentRun());
         var title = nodeTitle(node, locale);
         var info = nodeInfo(node, locale);
-        var stateCell = state.glyph() + " " + TuiLayout.pad(stateLabel, 16);
+        var stateCell = Glyphs.stateGlyph(state, ascii) + " " + TuiLayout.pad(stateLabel, 16);
         var base = indent + expand + stateCell + " " + TuiLayout.pad(title, 30);
         var line = info.isEmpty() ? base.stripTrailing() : base + " " + info;
         var role = roleOf(state);
@@ -642,7 +653,8 @@ public final class PlanViewLevel {
         var reason = node.pruneReason() != null && !node.pruneReason().isBlank()
                             ? " (" + PlanViewFormatting.clean(node.pruneReason()).replace('_', ' ') + ")"
                             : "";
-        return List.of(TuiSegment.plain(CHILD_INDENT.repeat(depth) + NodeState.NOT_IN_PLAN.glyph() + " "
+        return List.of(TuiSegment.plain(CHILD_INDENT.repeat(depth)
+                            + Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, ascii) + " "
                             + MessageCatalogue.format(locale, "plan.node.state.not_in_plan", Map.of())
                             + ": " + stripKindTitle(node) + reason));
     }
@@ -681,8 +693,8 @@ public final class PlanViewLevel {
                             "outcome", PlanViewFormatting.jobOutcome(locale, job.outcome())));
     }
 
-    private static String jobGlyph(LeafJob job) {
-        return taskGlyph(job.status());
+    private String jobGlyph(LeafJob job) {
+        return taskGlyph(job.status(), ascii);
     }
 
     /**
@@ -693,16 +705,25 @@ public final class PlanViewLevel {
      * @return the glyph of the status; the planned glyph for a status it does not know
      */
     public static String taskGlyph(@Nullable String status) {
+        return taskGlyph(status, false);
+    }
+
+    /**
+     * @param status the status as the runtime sent it, or {@code null}
+     * @param ascii  whether the locale is not UTF-8, so the glyph comes from the ASCII table
+     * @return the glyph of the status; the planned glyph for a status it does not know
+     */
+    public static String taskGlyph(@Nullable String status, boolean ascii) {
         if (status == null) {
-            return NodeState.PLANNED.glyph();
+            return Glyphs.stateGlyph(NodeState.PLANNED, ascii);
         }
         return switch (status.toLowerCase(Locale.ROOT)) {
-            case STATUS_DONE, STATUS_SUBMITTED -> NodeState.DONE.glyph();
+            case STATUS_DONE, STATUS_SUBMITTED -> Glyphs.stateGlyph(NodeState.DONE, ascii);
             // A task at work is `executing` in the design's leaf (16-plan-view.adoc#full-screen-leaf).
-            case "running", "executing" -> NodeState.RUNNING.glyph();
-            case "waiting", "waiting_for_you" -> NodeState.WAITING_FOR_OPERATOR.glyph();
-            case "failed" -> NodeState.FAILED.glyph();
-            default -> NodeState.PLANNED.glyph();
+            case "running", "executing" -> Glyphs.stateGlyph(NodeState.RUNNING, ascii);
+            case "waiting", "waiting_for_you" -> Glyphs.stateGlyph(NodeState.WAITING_FOR_OPERATOR, ascii);
+            case "failed" -> Glyphs.stateGlyph(NodeState.FAILED, ascii);
+            default -> Glyphs.stateGlyph(NodeState.PLANNED, ascii);
         };
     }
 
