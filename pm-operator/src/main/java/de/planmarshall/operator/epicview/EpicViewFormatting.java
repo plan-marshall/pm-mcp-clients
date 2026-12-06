@@ -210,10 +210,10 @@ public final class EpicViewFormatting {
 
     /**
      * @param row the row
-     * @return the pull request by its number, or an empty string
+     * @return the pull request by its number, or {@code null} when the row names none
      */
-    public static String pullRequest(WorkRow row) {
-        return row.pullRequestNumber() != null ? PULL_REQUEST + row.pullRequestNumber() : "";
+    public static @Nullable String pullRequest(WorkRow row) {
+        return row.pullRequestNumber() != null ? PULL_REQUEST + row.pullRequestNumber() : null;
     }
 
     /**

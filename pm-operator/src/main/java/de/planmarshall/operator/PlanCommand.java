@@ -596,7 +596,7 @@ public final class PlanCommand implements Callable<Integer> {
     }
 
     private void printProcessTree(PrintWriter out, ProcessTree tree) {
-        var projectStr = tree.project() != null ? OutputSafety.stripControlSequences(tree.project().projectId()) : "";
+        var projectStr = OutputSafety.stripControlSequences(tree.project().projectId());
         var epicStr = tree.epic() != null ? OutputSafety.stripControlSequences(tree.epic().epicId()) : null;
         var planStr = OutputSafety.stripControlSequences(tree.planId());
 
@@ -636,13 +636,11 @@ public final class PlanCommand implements Callable<Integer> {
             }
         }
 
-        if (tree.tokensSoFar() != null) {
-            out.printf("  %s   %-25s %s%n",
-                                MessageCatalogue.format(locale, "operator.plan.tree.tokens_so_far", Map.of()),
-                                formatTokens(tree.tokensSoFar(), locale),
-                                MessageCatalogue.format(locale, "operator.plan.tree.tokens_hint",
-                                                    Map.of("plan", planStr)));
-        }
+        out.printf("  %s   %-25s %s%n",
+                            MessageCatalogue.format(locale, "operator.plan.tree.tokens_so_far", Map.of()),
+                            formatTokens(tree.tokensSoFar(), locale),
+                            MessageCatalogue.format(locale, "operator.plan.tree.tokens_hint",
+                                                Map.of("plan", planStr)));
 
         int maxDepth = parseDepth(depth, all);
         renderNodes(out, tree.nodes(), 1, maxDepth);
@@ -1302,7 +1300,7 @@ public final class PlanCommand implements Callable<Integer> {
 
         private static void printReportMetadata(PrintWriter out, PlanCompletionReport report, String locale, @Nullable String ran) {
             var from = report.from();
-            if (from != null && from.project() != null) {
+            if (from != null) {
                 var project = ConsoleNotice.stripControlSequences(from.project());
                 var path = from.epic() != null && !from.epic().isBlank()
                                     ? MessageCatalogue.format(locale, "report.completion.from_epic", Map.of(
@@ -1383,9 +1381,7 @@ public final class PlanCommand implements Callable<Integer> {
                 var repSummary = replanningRecords.size() + Glyphs.SEP + MessageCatalogue.format(locale,
                                     "report.completion.replanning_entry", Map.of(
                                                         "trigger", ConsoleNotice.stripControlSequences(first.trigger()),
-                                                        "time", first.time() != null
-                                                                            ? ConsoleNotice.stripControlSequences(first.time())
-                                                                            : "",
+                                                        "time", ConsoleNotice.stripControlSequences(first.time()),
                                                         "change", ConsoleNotice.stripControlSequences(first.change())));
                 out.printf(FMT_14S, text(locale, "report.completion.replanning"), repSummary);
             }
