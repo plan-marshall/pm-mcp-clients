@@ -15,15 +15,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.BufferedReader;
 import java.io.PrintWriter;
+import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
 
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.Glyphs;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import de.planmarshall.operator.tui.Glyphs;
 
 @DisplayName("the console and dialogue output under a non-UTF-8 locale")
 class AsciiOutputTest {
@@ -76,8 +79,8 @@ class AsciiOutputTest {
     void dialogueIsAscii() {
         var buffer = new StringWriter();
         var out = AsciiOutput.of(new PrintWriter(buffer, true), Map.of("LANG", "C"));
-        var prompt = new de.planmarshall.operator.dialogue.ChoicePrompt(
-                            new java.io.BufferedReader(new java.io.StringReader("1\n")), out, "en", "state")
+        var prompt = new ChoicePrompt(
+                            new BufferedReader(new StringReader("1\n")), out, "en", "state")
                             .title("Choose " + Glyphs.CHECK)
                             .addChoice("1", "keep " + Glyphs.SEP + "done")
                             .addChoice("2", "leave");

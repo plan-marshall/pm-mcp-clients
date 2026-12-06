@@ -9,10 +9,10 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Style;
-
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
+
+import de.planmarshall.operator.tui.Style;
 
 /**
  * Resolves the colour roles and weights the operator's terminal allows for the printed paths and

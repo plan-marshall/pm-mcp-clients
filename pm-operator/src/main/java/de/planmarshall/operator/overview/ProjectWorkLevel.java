@@ -370,7 +370,7 @@ public final class ProjectWorkLevel {
 
         var id = "landing:" + (landing.unit() != null ? landing.unit() : landing.kind());
         return new TuiRow(id, marker == null ? List.of(TuiSegment.plain(line.stripTrailing()))
-                            : TuiRowText.segments(line.stripTrailing(),
+                                                : TuiRowText.segments(line.stripTrailing(),
                                                 new TuiRowText.Mark(marker, Style.Role.DANGER)),
                             null, failed, false);
     }

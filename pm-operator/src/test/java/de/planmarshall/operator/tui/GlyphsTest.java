@@ -14,12 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
+
+import de.planmarshall.api.process.NodeState;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import de.planmarshall.api.process.NodeState;
 
 /**
  * The glyph tables of {@link Glyphs}: the UTF-8 table and its ASCII fallback, the locale that
@@ -96,8 +98,8 @@ class GlyphsTest {
     @Test
     @DisplayName("every node state keeps its UTF-8 glyph and has an ASCII glyph no other state shares")
     void nodeStatesHaveDistinctAsciiGlyphs() {
-        var utf8 = new java.util.LinkedHashMap<NodeState, String>();
-        var ascii = new java.util.LinkedHashMap<NodeState, String>();
+        var utf8 = new LinkedHashMap<NodeState, String>();
+        var ascii = new LinkedHashMap<NodeState, String>();
         for (var state : NodeState.values()) {
             utf8.put(state, Glyphs.stateGlyph(state));
             ascii.put(state, Glyphs.stateGlyph(state, true));
@@ -120,7 +122,7 @@ class GlyphsTest {
                             () -> assertEquals("o", ascii.get(NodeState.PLANNED)),
                             () -> assertEquals("-", ascii.get(NodeState.NOT_TAKEN)),
                             () -> assertEquals(".", ascii.get(NodeState.NOT_IN_PLAN)),
-                            () -> assertEquals(ascii.size(), new java.util.HashSet<>(ascii.values()).size(),
+                            () -> assertEquals(ascii.size(), new HashSet<>(ascii.values()).size(),
                                                 "two states share an ASCII glyph: " + ascii)
         );
     }

@@ -12,10 +12,9 @@ package de.planmarshall.operator;
 import java.io.PrintWriter;
 import java.util.Map;
 import java.util.Objects;
+import lombok.experimental.UtilityClass;
 
 import de.planmarshall.operator.tui.Glyphs;
-
-import lombok.experimental.UtilityClass;
 
 /**
  * The one place the printed paths and the dialogues pass through when the operator's locale is not

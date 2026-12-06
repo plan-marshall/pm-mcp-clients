@@ -164,8 +164,8 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
         }
 
         return new TuiRow(project.projectId(), markerText.isEmpty()
-                            ? List.of(TuiSegment.plain(line.stripTrailing()))
-                            : TuiRowText.segments(line.stripTrailing(),
+                                                ? List.of(TuiSegment.plain(line.stripTrailing()))
+                                                : TuiRowText.segments(line.stripTrailing(),
                                                 new TuiRowText.Mark(markerText, Style.Role.ATTENTION)),
                             null, needs, true);
     }

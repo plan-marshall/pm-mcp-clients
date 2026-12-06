@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.jline.utils.AttributedString;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -42,7 +43,7 @@ class TuiLayoutTest {
         return new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW, List.of(row), selected, "", false, true, 0);
     }
 
-    private static org.jline.utils.AttributedString onlyRow(TuiLayout layout, TuiRow row, int selected, int columns) {
+    private static AttributedString onlyRow(TuiLayout layout, TuiRow row, int selected, int columns) {
         return layout.render(oneRow(row, selected), columns, 8).stream()
                             .filter(line -> line.toString().startsWith("\u25b6")
                                                 || line.toString().startsWith("  "))

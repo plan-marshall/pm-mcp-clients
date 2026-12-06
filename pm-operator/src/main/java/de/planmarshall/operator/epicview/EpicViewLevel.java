@@ -463,7 +463,7 @@ public final class EpicViewLevel {
         var role = roleOfStatus(EpicViewFormatting.statusKey(row.status()));
         var text = line.toString();
         rows.add(new TuiRow(PLAN_PREFIX + row.planId(), role == null ? List.of(TuiSegment.plain(text))
-                            : TuiRowText.segments(text, new TuiRowText.Mark(glyph, role),
+                                                : TuiRowText.segments(text, new TuiRowText.Mark(glyph, role),
                                                 new TuiRowText.Mark(status, role)),
                             joinOrNull(details), false, true));
         if (expanded.contains(row.planId()) && STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
@@ -609,8 +609,8 @@ public final class EpicViewLevel {
             return;
         }
         rows.add(new TuiRow(EVENTS_ID, List.of(TuiSegment.plain(
-                            MessageCatalogue.format(locale, "operator.epic.events", Map.of())
-                                                + "   " + MessageCatalogue.format(locale,
+                                                MessageCatalogue.format(locale, "operator.epic.events", Map.of())
+                                                                    + "   " + MessageCatalogue.format(locale,
                                                                     "operator.actions.epic.events", Map.of()))),
                             null, false, false));
         for (int index = 0; index < epic.events().size(); index++) {
@@ -629,7 +629,8 @@ public final class EpicViewLevel {
         var state = EpicViewFormatting.stateText(locale, epic);
         var line = EpicViewFormatting.clean(epic.epicId()) + Glyphs.SEP + "epic   " + state
                             + DOT + EpicViewFormatting.modeText(locale, epic)
-                            + DOT + EpicViewFormatting.atOnce(locale, epic.running(), epic.scope());        if (epic.findings().newCount() > 0) {
+                            + DOT + EpicViewFormatting.atOnce(locale, epic.running(), epic.scope());
+        if (epic.findings().newCount() > 0) {
             line += "   " + MessageCatalogue.format(locale, "operator.epic.header.needs",
                                 Map.of("count", epic.findings().newCount()));
         }
@@ -649,7 +650,7 @@ public final class EpicViewLevel {
         }
         var stateRole = roleOfStatus(EpicViewFormatting.statusKey(epic.state()));
         return new TuiRow(SUMMARY_ID, stateRole == null ? List.of(TuiSegment.plain(line))
-                            : TuiRowText.segments(line, new TuiRowText.Mark(state, stateRole)),
+                                                : TuiRowText.segments(line, new TuiRowText.Mark(state, stateRole)),
                             joinOrNull(needs), epic.findings().newCount() > 0, false);
     }
 
@@ -671,7 +672,8 @@ public final class EpicViewLevel {
         };
     }
 
-    private static List<String> cleanAll(List<String> values) {        var clean = new ArrayList<String>(values.size());
+    private static List<String> cleanAll(List<String> values) {
+        var clean = new ArrayList<String>(values.size());
         for (var value : values) {
             clean.add(EpicViewFormatting.clean(value));
         }

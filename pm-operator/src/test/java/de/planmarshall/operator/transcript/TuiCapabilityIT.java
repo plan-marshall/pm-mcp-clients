@@ -651,8 +651,8 @@ class TuiCapabilityIT {
      */
     static void assertDimDetails(AnsiScreen screen) {
         assertTrue(screen.cellStyles().stream().skip(2)
-                            .flatMap(List::stream)
-                            .anyMatch(AnsiScreen.CellStyle::dim),
+                                                .flatMap(List::stream)
+                                                .anyMatch(AnsiScreen.CellStyle::dim),
                             "no details line is dim:\n" + String.join("\n", screen.lines()));
     }
 
@@ -671,7 +671,7 @@ class TuiCapabilityIT {
      */
     static void assertNoAttribute(String surface, AnsiScreen screen) {
         assertTrue(screen.cellStyles().stream().flatMap(List::stream)
-                            .allMatch(cell -> cell.colour() < 0 && !cell.bold() && !cell.dim() && !cell.reverse()),
+                                                .allMatch(cell -> cell.colour() < 0 && !cell.bold() && !cell.dim() && !cell.reverse()),
                             surface + " writes an attribute:\n" + String.join("\n", screen.lines()));
     }
 
