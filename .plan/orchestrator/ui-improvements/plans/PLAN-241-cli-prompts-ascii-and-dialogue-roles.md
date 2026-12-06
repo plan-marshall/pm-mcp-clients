@@ -8,6 +8,9 @@ workstream: WS-05
 
 > **Staged 2026-12-06, not re-grounded for emit.** Every anchor below was read at `main` `89d3df45` (the PLAN-240 merge) by the orchestrator's landing analysis; the plan re-reads each file at its own head before the first edit and records a moved anchor in its progress record. The orchestrator re-grounds this spec (a read-only leaf, one `corpus spec-skills`, `corpus cross-check`) at emit.
 
+> **Emit note 2026-12-06** (the operator: "emit the next 2 plans"; binds over the body where they differ; gates at emit: surface declarative with 32 resolved paths and none unresolved, `corpus spec-skills` `emit_allowed: true` with 0 unmapped, 0 Done-when findings, no verdict row, dependency PLAN-240 shipped, 0 overlaps with the running PLAN-137 and PLAN-204): re-grounded by fact, not by a leaf: `git diff 89d3df45 HEAD` over `pm-operator`, `pm-api`, `pm-mock-runtime`, `pm-web-app` and `doc` is EMPTY (the two commits since are ledger lands), so every anchor of the body holds at `main` `b53ed47c`; the plan still re-reads each file at its own head. PLAN-48 (deliverable 4) and PLAN-50 (deliverable 3) share `PmConsole`, `AsciiOutput` and `PlansCommand` with this plan and stay staged until it has merged or the operator accepts the overlap; PLAN-63 follows. Port-free (no web part).
+
+
 ## Objective
 
 PLAN-240 shipped the ASCII fallback on the writer path (`AsciiOutput.of` in `PmOperator.execute` and `PmConsole`) and the colour roles on the full-screen path, and left three gaps: JLine prompts and `printAbove` write AROUND the converting writer, so `Glyphs.CHEVRON` (`›`) and `▶` reach a `LANG=C` terminal unconverted; nine dialogue sources and `ConsoleNotice` have no `LANG=C` case, so nothing proves the claim "covered by the wrapped writer they share"; and the nine string-composing dialogue sources and eight printed commands carry no `Style.Role`. This plan converts the prompts, proves every named path under `LANG=C`, and applies the roles to the dialogues and the printed commands, so that "the client writes ASCII only" (`03-dialogues.adoc:322`) is true and tested of every view the client has.
@@ -62,17 +65,26 @@ PLAN-240 shipped the ASCII fallback on the writer path (`AsciiOutput.of` in `PmO
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/PlansCommand.java` — present at `89d3df45`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/PmConsole.java` — present at `89d3df45`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/TerminalTitle.java` — present at `89d3df45`
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/{StartRenderer,StartDialogue,ConsolePrompt,ReviewDialogue,WorkActionDialogue,WorkChatDialogue,ConsoleNotice}.java` and `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java` — present at `89d3df45`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StartRenderer.java` — present at `89d3df45`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java` — present at `89d3df45`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ConsolePrompt.java` — present at `89d3df45`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java` — present at `89d3df45`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WorkActionDialogue.java` — present at `89d3df45`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WorkChatDialogue.java` — present at `89d3df45`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ConsoleNotice.java` — present at `89d3df45`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java` — present at `89d3df45`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiScreenDriver.java` — present at `89d3df45` (the too-narrow line at `:268`)
 - HYPOTHESIS: `EpicCommand`, `ProjectsCommand`, `SystemCommand`, `ReportsCommand`, `NeedsCommand` and `RuntimeCommand` are in `pm-operator/src/main/java/de/planmarshall/operator/` (the cross-check read `PlansCommand`, `FindCommand`; the outline confirms the rest by `git ls-files`)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AsciiOutputTest.java` — present at `89d3df45`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/OverviewCommandTest.java` — present at `89d3df45`
 - OBSERVED: `doc/design/terminal-client/03-dialogues.adoc` — present at `89d3df45` (the sentence at `:322`)
-- OBSERVED: `pm-operator/src/main/resources/` and `pm-api/src/main/resources/messages/operator.en.properties`, `operator.de.properties` — present at `89d3df45`
+- OBSERVED: `pm-api/src/main/resources/messages/operator.en.properties` — present at `89d3df45`
+- OBSERVED: `pm-api/src/main/resources/messages/operator.de.properties` — present at `89d3df45`
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-240 (shipped, #745).
+- Depends on: PLAN-240
+- Dependency notes (the declaration above holds plan ids only so that `corpus dependencies` can read it): `PLAN-240` (`cli-colour-roles-and-brand`, shipped #745 `89d3df45`).
 - Overlaps with: PLAN-48 (staged; `PmOperator.java`, `PmConsole.java`, `AsciiOutput.java`, `AsciiOutputTest.java`, the command classes it adds `--json` to) and PLAN-50 (staged; `PlansCommand`, the full-screen levels): the cross-check at emit decides; whichever merges second merges `main`. PLAN-140 (held; `WorkChatDialogue`, `ChatStreamFollower`) shares the chat files: run this plan before it or sequence by the cross-check.
 - Adjacent to: PLAN-63 (verify the CLI presentation) FOLLOWS this plan: CLI-VD-V-03 and CLI-VD-V-04 pass only when this plan, PLAN-48 deliverable 4 and PLAN-50 deliverable 3 have landed.
 

@@ -8,6 +8,9 @@ workstream: WS-01
 
 > **Staged 2026-12-06, not re-grounded for emit.** Every anchor below was read at `main` `b53ed47c` by the orchestrator; the plan re-reads each file at its own head before the first edit and records a moved anchor in its progress record. The orchestrator re-grounds this spec (`corpus spec-skills`, `corpus cross-check`) at emit.
 
+> **Emit note 2026-12-06** (the operator: "emit the next 2 plans"; binds over the body where they differ; gates at emit: surface declarative with 4 resolved paths, `corpus spec-skills` `emit_allowed: true`, 0 Done-when findings, no verdict row, dependencies PLAN-237 and PLAN-238 shipped, 0 overlaps with every other spec and with the running PLAN-137 and PLAN-204): re-read by the orchestrator at `main` `b53ed47c` on 2026-12-06 (`TestSourceRulesTest.java:489-512`, `ExceptionMarkerGuardTest.java:53,77,239`), so every anchor holds. It runs beside PLAN-241 (disjoint: `pm-operator` against `pm-api` tests and `pm-mock-runtime` tests).
+
+
 ## Objective
 
 Two test guards promise more than they check. `TestSourceRulesTest.documentationReads` (`pm-api`) is meant to fail the build when a test reads the `doc/` tree, and it knows only `Path.of`, `Paths.get`, `Files.read*`, `Files.lines`, `Files.newBufferedReader`, `new File` and `getResource*`; a read through `.resolve("doc/…")`, `Files.newInputStream`, `Files.walk`, `Files.list`, `new FileReader`, `new Scanner` or `fs.getPath` passes. `ExceptionMarkerGuardTest` (`pm-mock-runtime`) is meant to keep every broad catch marked with a reason, and it matches `RuntimeException` and `Exception` only, scans one source root, and rejects a reason written without an ASCII letter or digit. This plan closes both, each gap with a fixture that trips the rule, so the guards check what their Javadoc says.
@@ -52,7 +55,8 @@ Two test guards promise more than they check. `TestSourceRulesTest.documentation
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-237 and PLAN-238 (both shipped).
+- Depends on: PLAN-237, PLAN-238
+- Dependency notes (the declaration above holds plan ids only so that `corpus dependencies` can read it): `PLAN-237` (`mock-runtime-specific-catches`, shipped #737) and `PLAN-238` (`pm-api-null-marked-and-guard-residue`, shipped as #741, #743, #746, #747).
 - Overlaps with: none staged. PLAN-137 and PLAN-204 are running; neither names these files.
 - Adjacent to: none.
 
