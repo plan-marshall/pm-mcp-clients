@@ -35,7 +35,9 @@ import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
+import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
@@ -431,7 +433,7 @@ final class StatusCommand implements Callable<Integer> {
             renderProjectByPlan(out, detail, locale);
         }
 
-        renderAlongsideLandings(out, detail.alongsideLandings(), locale);
+        renderAlongsideLandings(out, detail.alongsideLandings(), locale, OperatorStyle.of(context));
     }
 
     /**
@@ -471,8 +473,10 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     private void renderPlanRow(PrintWriter out, ActivePlanSummary plan, String baseIndent, String locale) {
+        var style = OperatorStyle.of(context);
         String marker;
-        if (plan.needsOperatorCount() != null && plan.needsOperatorCount() > 0) {
+        boolean needs = plan.needsOperatorCount() != null && plan.needsOperatorCount() > 0;
+        if (needs) {
             marker = needsMarker(locale, plan.needsOperatorKind());
         } else {
             marker = "           ";
@@ -489,8 +493,10 @@ final class StatusCommand implements Callable<Integer> {
         var timePart = timeInPhase.isEmpty() ? "" : Glyphs.SEP + timeInPhase;
 
         var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
-        out.printf("%s%s%s  %-30s   %s" + Glyphs.SEP + "%s%s%n",
+        var line = String.format("%s%s%s  %-30s   %s" + Glyphs.SEP + "%s%s",
                             baseIndent, marker, planWord, title, phase, state, timePart);
+        var painted = needs ? OperatorStyle.highlight(line, marker, Style.Role.ATTENTION, style) : line;
+        out.printf("%s%n", OperatorStyle.highlight(painted, state, stateRole(stateKey), style));
 
         // Details line
         var details = new ArrayList<String>();
@@ -538,6 +544,21 @@ final class StatusCommand implements Callable<Integer> {
         return "! " + label + " ".repeat(pad) + " ";
     }
 
+    /**
+     * @param stateKey the raw phase state, or {@code null} for a running plan
+     * @return the role the design gives the state, or {@code null} for a state it does not colour
+     */
+    private static Style.@Nullable Role stateRole(@Nullable String stateKey) {
+        var key = stateKey == null ? "running" : stateKey;
+        return switch (key) {
+            case "running" -> Style.Role.RUNNING;
+            case "pausing", "paused", "held", "waiting" -> Style.Role.ATTENTION;
+            case "failed" -> Style.Role.DANGER;
+            case "done", "completed" -> Style.Role.DONE;
+            default -> null;
+        };
+    }
+
     private void renderProjectByEpic(PrintWriter out, ProjectDetailResponse detail, String locale) {
         for (var epic : detail.epics()) {
             String epicMarker = epic.needsOperatorCount() != null && epic.needsOperatorCount() > 0
@@ -573,6 +594,17 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale) {
+        renderAlongsideLandings(out, landings, locale, new Style(false, false));
+    }
+
+    /**
+     * @param out      the writer of the tree
+     * @param landings the landings alongside the plans
+     * @param locale   the interface locale
+     * @param style    the roles the terminal allows, or {@code null} when the caller paints none
+     */
+    static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale,
+                        @Nullable Style style) {
         if (landings.isEmpty()) {
             return;
         }
@@ -584,11 +616,14 @@ final class StatusCommand implements Callable<Integer> {
             var marker = landingMarker(locale, landing);
             markers.add(marker);
             texts.add(landingText(locale, landing));
-            width = Math.max(width, marker.length());
+            width = Math.max(width, TuiLayout.displayWidth(marker));
         }
-        var format = "     %-" + width + "s%s%n";
+        var format = "     %-" + width + "s%s";
         for (var index = 0; index < texts.size(); index++) {
-            out.printf(format, markers.get(index), texts.get(index));
+            var marker = markers.get(index);
+            var line = String.format(format, marker, texts.get(index));
+            out.printf("%s%n", OperatorStyle.highlight(line, marker.stripTrailing(), Style.Role.DANGER,
+                                style));
         }
     }
 

@@ -467,10 +467,14 @@ public final class PlanCommand implements Callable<Integer> {
         return 1;
     }
 
-    private static void printRows(PrintWriter out, List<TuiRow> rows) {
+    private void printRows(PrintWriter out, List<TuiRow> rows) {
+        var style = OperatorStyle.of(context);
         for (var row : rows) {
             // The printed form carries no indent: a piped hunk line begins with its own marker.
-            out.println(row.line());
+            for (var segment : row.segments()) {
+                out.print(segment.role() == null ? segment.text() : style.paint(segment.role(), segment.text()));
+            }
+            out.println();
         }
         out.flush();
     }

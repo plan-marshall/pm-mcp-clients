@@ -230,7 +230,14 @@ public final class TuiLayout {
                             Map.of()));
         var left = fitLine(text(screen.breadcrumb()), Math.max(0, width - displayWidth(badgeText) - 1));
         int gap = Math.max(1, width - displayWidth(left) - displayWidth(badgeText));
-        return new AttributedString(left + " ".repeat(gap) + badgeText);
+        var builder = new AttributedStringBuilder();
+        builder.style(roleStyle(Style.Role.PLACE, false));
+        builder.append(left);
+        builder.style(roleStyle(null, false));
+        builder.append(" ".repeat(gap));
+        builder.style(roleStyle(screen.connected() ? Style.Role.RUNNING : null, false));
+        builder.append(badgeText);
+        return builder.toAttributedString();
     }
 
     private AttributedString rule(int width) {
@@ -447,7 +454,7 @@ public final class TuiLayout {
             lines.add(new BodyLine(rowLine(selected, row, width), index));
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
-                    lines.add(new BodyLine(new AttributedString(padLine(text(DETAIL_INDENT + detail), width)), index));
+                    lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
                 }
             }
             if (menu != null && index == menuAfter) {

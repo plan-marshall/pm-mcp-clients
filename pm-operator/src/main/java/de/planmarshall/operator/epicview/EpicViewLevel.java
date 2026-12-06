@@ -26,8 +26,10 @@ import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiRowText;
 import de.planmarshall.operator.tui.TuiSegment;
 
 /**
@@ -421,7 +423,8 @@ public final class EpicViewLevel {
                                 Map.of("id", EpicViewFormatting.clean(workstream.id()),
                                                     "name", EpicViewFormatting.clean(workstream.name())))
                                 + "   " + EpicViewFormatting.countsText(locale, workstream.rows());
-            rows.add(new TuiRow(WORKSTREAM_PREFIX + workstream.id(), List.of(TuiSegment.plain(line)), null, false,
+            rows.add(new TuiRow(WORKSTREAM_PREFIX + workstream.id(),
+                                List.of(TuiSegment.styled(line, Style.Role.PLACE)), null, false,
                                 !workstream.rows().isEmpty()));
             if (!open) {
                 continue;
@@ -434,8 +437,9 @@ public final class EpicViewLevel {
 
     private void appendPlanRow(List<TuiRow> rows, WorkRow row, String locale) {
         var status = EpicViewFormatting.statusText(locale, row);
+        var glyph = EpicViewFormatting.statusGlyph(row);
         var line = new StringBuilder(CHILD_INDENT)
-                            .append(EpicViewFormatting.statusGlyph(row)).append("  ")
+                            .append(glyph).append("  ")
                             .append(EpicViewFormatting.clean(row.title()))
                             .append("   ").append(status);
         if (STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
@@ -456,7 +460,11 @@ public final class EpicViewLevel {
                                                                         ? row.waitPlanId() : ""),
                                                     "paths", String.join(", ", cleanAll(row.overlapFiles())))));
         }
-        rows.add(new TuiRow(PLAN_PREFIX + row.planId(), List.of(TuiSegment.plain(line.toString())),
+        var role = roleOfStatus(EpicViewFormatting.statusKey(row.status()));
+        var text = line.toString();
+        rows.add(new TuiRow(PLAN_PREFIX + row.planId(), role == null ? List.of(TuiSegment.plain(text))
+                            : TuiRowText.segments(text, new TuiRowText.Mark(glyph, role),
+                                                new TuiRowText.Mark(status, role)),
                             joinOrNull(details), false, true));
         if (expanded.contains(row.planId()) && STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
             appendPlanDetails(rows, row, locale);
@@ -621,8 +629,7 @@ public final class EpicViewLevel {
         var state = EpicViewFormatting.stateText(locale, epic);
         var line = EpicViewFormatting.clean(epic.epicId()) + Glyphs.SEP + "epic   " + state
                             + DOT + EpicViewFormatting.modeText(locale, epic)
-                            + DOT + EpicViewFormatting.atOnce(locale, epic.running(), epic.scope());
-        if (epic.findings().newCount() > 0) {
+                            + DOT + EpicViewFormatting.atOnce(locale, epic.running(), epic.scope());        if (epic.findings().newCount() > 0) {
             line += "   " + MessageCatalogue.format(locale, "operator.epic.header.needs",
                                 Map.of("count", epic.findings().newCount()));
         }
@@ -640,16 +647,31 @@ public final class EpicViewLevel {
             needs.add(MessageCatalogue.format(locale, "overview.ended.epic_end",
                                 Map.of("end", epic.end().value())));
         }
-        return new TuiRow(SUMMARY_ID, List.of(TuiSegment.plain(line)), joinOrNull(needs),
-                            epic.findings().newCount() > 0, false);
+        var stateRole = roleOfStatus(EpicViewFormatting.statusKey(epic.state()));
+        return new TuiRow(SUMMARY_ID, stateRole == null ? List.of(TuiSegment.plain(line))
+                            : TuiRowText.segments(line, new TuiRowText.Mark(state, stateRole)),
+                            joinOrNull(needs), epic.findings().newCount() > 0, false);
     }
 
     private int planCount() {
         return rowsById.size();
     }
 
-    private static List<String> cleanAll(List<String> values) {
-        var clean = new ArrayList<String>(values.size());
+    /**
+     * @param statusKey the closed-list key of a work row's status
+     * @return the role the design gives the status, or {@code null} for a status it does not colour
+     */
+    private static Style.@Nullable Role roleOfStatus(String statusKey) {
+        return switch (statusKey) {
+            case "shipped" -> Style.Role.DONE;
+            case "running", "pausing" -> Style.Role.RUNNING;
+            case "cancelled", "abandoned", "returned" -> Style.Role.DANGER;
+            case "paused", "held", "waiting" -> Style.Role.ATTENTION;
+            default -> null;
+        };
+    }
+
+    private static List<String> cleanAll(List<String> values) {        var clean = new ArrayList<String>(values.size());
         for (var value : values) {
             clean.add(EpicViewFormatting.clean(value));
         }

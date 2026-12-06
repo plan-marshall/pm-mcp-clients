@@ -268,7 +268,7 @@ class OverviewCommandTest {
         var context = new OperatorContext(
                             env,
                             fixture.base().getParent(),
-                            true,
+                            false,
                             ClientEnvironment.capture(env),
                             null,
                             _ -> {

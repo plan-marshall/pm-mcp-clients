@@ -26,8 +26,10 @@ import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiRowText;
 import de.planmarshall.operator.tui.TuiSegment;
 
 /**
@@ -170,7 +172,8 @@ public final class ProjectWorkLevel {
                             .toList();
         if (!withoutEpic.isEmpty()) {
             var header = MessageCatalogue.format(locale, "overview.group.without_epic", Map.of());
-            rows.add(TuiRow.leaf(GROUP_WITHOUT_EPIC_ID, header));
+            rows.add(new TuiRow(GROUP_WITHOUT_EPIC_ID,
+                                List.of(TuiSegment.styled(header, Style.Role.PLACE)), null, false, false));
             for (var plan : OverviewFormatting.sortPlans(withoutEpic)) {
                 rows.add(formatPlanRow(plan, locale, clock, helpVisible, null, false));
             }
@@ -202,7 +205,17 @@ public final class ProjectWorkLevel {
         }
         var details = detailsParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailsParts);
 
-        return new TuiRow(epic.epicId(), List.of(TuiSegment.plain(line)), details, needs, true);
+        return new TuiRow(epic.epicId(), epicSegments(line, markerText), details, needs, true);
+    }
+
+    /**
+     * @param line       the composed line
+     * @param markerText the attention marker the line carries, or the empty string
+     * @return the line as segments with its attention marker in the attention role
+     */
+    private static List<TuiSegment> epicSegments(String line, String markerText) {
+        return markerText.isEmpty() ? List.of(TuiSegment.plain(line))
+                            : TuiRowText.segments(line, new TuiRowText.Mark(markerText, Style.Role.ATTENTION));
     }
 
     private TuiRow formatPlanRow(ActivePlanSummary plan, String locale, Clock clock, boolean helpVisible,
@@ -225,7 +238,33 @@ public final class ProjectWorkLevel {
 
         var detailParts = buildPlanDetailParts(plan, locale, clock, helpVisible, insideEpic);
         var details = detailParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailParts);
-        return new TuiRow(plan.planId(), List.of(TuiSegment.plain(line)), details, needs, true);
+        var marks = new ArrayList<TuiRowText.Mark>(2);
+        if (!markerText.isEmpty()) {
+            marks.add(new TuiRowText.Mark(markerText, Style.Role.ATTENTION));
+        }
+        var stateRole = roleOfPhaseState(plan.phaseState());
+        if (stateRole != null) {
+            marks.add(new TuiRowText.Mark(stateStr, stateRole));
+        }
+        return new TuiRow(plan.planId(), TuiRowText.segments(line, marks.toArray(TuiRowText.Mark[]::new)),
+                            details, needs, true);
+    }
+
+    /**
+     * @param phaseState the raw phase state of a plan, or {@code null}
+     * @return the role the design gives the state, or {@code null} for a state it does not colour
+     */
+    private static Style.@Nullable Role roleOfPhaseState(@Nullable String phaseState) {
+        if (phaseState == null || phaseState.isBlank()) {
+            return Style.Role.RUNNING;
+        }
+        return switch (phaseState) {
+            case "running" -> Style.Role.RUNNING;
+            case "pausing", "paused", "held", "waiting", "waiting_for_you" -> Style.Role.ATTENTION;
+            case "failed" -> Style.Role.DANGER;
+            case "done", "completed", "merged" -> Style.Role.DONE;
+            default -> null;
+        };
     }
 
     private static List<String> buildPlanDetailParts(ActivePlanSummary plan, String locale, Clock clock,
@@ -288,7 +327,8 @@ public final class ProjectWorkLevel {
         }
 
         var header = MessageCatalogue.format(locale, "overview.group.alongside", Map.of());
-        rows.add(TuiRow.leaf(GROUP_ALONGSIDE_ID, header));
+        rows.add(new TuiRow(GROUP_ALONGSIDE_ID, List.of(TuiSegment.styled(header, Style.Role.PLACE)), null,
+                            false, false));
 
         for (var landing : landings) {
             rows.add(formatLandingRow(locale, landing));
@@ -298,7 +338,9 @@ public final class ProjectWorkLevel {
             var marker = MessageCatalogue.format(locale, "overview.needs.setup", Map.of());
             var text = MessageCatalogue.format(locale, "overview.project.setup", Map.of());
             var line = String.format("%-18s %s", "! " + marker, text);
-            rows.add(new TuiRow("setup:" + detail.projectId(), List.of(TuiSegment.plain(line)), null, true, true));
+            rows.add(new TuiRow("setup:" + detail.projectId(),
+                                TuiRowText.segments(line, new TuiRowText.Mark("! " + marker, Style.Role.ATTENTION)),
+                                null, true, true));
         }
     }
 
@@ -318,15 +360,19 @@ public final class ProjectWorkLevel {
         }
 
         String line;
+        String marker = null;
         if (failed) {
-            var marker = MessageCatalogue.format(locale, "overview.needs.landing_failed", Map.of());
+            marker = MessageCatalogue.format(locale, "overview.needs.landing_failed", Map.of());
             line = String.format("%-18s %s", marker, text);
         } else {
             line = "  " + text;
         }
 
         var id = "landing:" + (landing.unit() != null ? landing.unit() : landing.kind());
-        return new TuiRow(id, List.of(TuiSegment.plain(line.stripTrailing())), null, failed, false);
+        return new TuiRow(id, marker == null ? List.of(TuiSegment.plain(line.stripTrailing()))
+                            : TuiRowText.segments(line.stripTrailing(),
+                                                new TuiRowText.Mark(marker, Style.Role.DANGER)),
+                            null, failed, false);
     }
 
     private static String formatMarkerColumn(String markerText) {
