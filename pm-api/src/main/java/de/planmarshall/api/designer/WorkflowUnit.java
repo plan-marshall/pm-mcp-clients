@@ -129,15 +129,21 @@ public record WorkflowUnit(
             if (map == null) {
                 throw new JsonFormatException("Frontmatter requires an object");
             }
+            var displayName = DesignerJson.string(map, "display_name", "displayName");
+            var description = JsonTree.string(map, "description");
+            var type = JsonTree.string(map, "type");
+            var icon = JsonTree.string(map, "icon");
+            var author = JsonTree.string(map, "author");
+            var release = JsonTree.string(map, "release");
             return new Frontmatter(
-                    DesignerJson.string(map, "display_name", "displayName"),
-                    JsonTree.string(map, "description"),
-                    JsonTree.string(map, "type"),
-                    JsonTree.string(map, "icon"),
+                    displayName != null ? displayName : "",
+                    description != null ? description : "",
+                    type != null ? type : "",
+                    icon != null ? icon : "",
                     DesignerJson.stringList(map, "entries"),
                     DesignerJson.stringList(map, "exits"),
-                    JsonTree.string(map, "author"),
-                    JsonTree.string(map, "release"),
+                    author != null ? author : "",
+                    release != null ? release : "",
                     Boolean.TRUE.equals(map.get("signed"))
             );
         }
