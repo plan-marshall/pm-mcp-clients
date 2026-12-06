@@ -72,7 +72,7 @@ public class JsonTree {
         }
     }
 
-    private static Object parseWhole(JsonParser parser) throws IOException {
+    private static @Nullable Object parseWhole(JsonParser parser) throws IOException {
         if (parser.nextToken() == null) {
             throw new JsonFormatException("Empty JSON input");
         }
