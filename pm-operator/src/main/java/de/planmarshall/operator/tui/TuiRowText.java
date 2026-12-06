@@ -43,18 +43,16 @@ public class TuiRowText {
         var segments = new ArrayList<TuiSegment>(marks.length * 2 + 1);
         var offset = 0;
         for (var mark : marks) {
-            if (mark.text().isEmpty()) {
-                continue;
+            if (!mark.text().isEmpty()) {
+                var index = line.indexOf(mark.text(), offset);
+                if (index >= 0) {
+                    if (index > offset) {
+                        segments.add(TuiSegment.plain(line.substring(offset, index)));
+                    }
+                    segments.add(TuiSegment.styled(mark.text(), mark.role()));
+                    offset = index + mark.text().length();
+                }
             }
-            var index = line.indexOf(mark.text(), offset);
-            if (index < 0) {
-                continue;
-            }
-            if (index > offset) {
-                segments.add(TuiSegment.plain(line.substring(offset, index)));
-            }
-            segments.add(TuiSegment.styled(mark.text(), mark.role()));
-            offset = index + mark.text().length();
         }
         if (offset < line.length()) {
             segments.add(TuiSegment.plain(line.substring(offset)));

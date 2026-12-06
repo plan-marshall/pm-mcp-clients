@@ -259,7 +259,7 @@ public final class ProjectWorkLevel {
             return Style.Role.RUNNING;
         }
         return switch (phaseState) {
-            case "running" -> Style.Role.RUNNING;
+            case RUNNING -> Style.Role.RUNNING;
             case "pausing", "paused", "held", "waiting", "waiting_for_you" -> Style.Role.ATTENTION;
             case "failed" -> Style.Role.DANGER;
             case "done", "completed", "merged" -> Style.Role.DONE;

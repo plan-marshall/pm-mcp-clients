@@ -472,7 +472,11 @@ public final class PlanCommand implements Callable<Integer> {
         for (var row : rows) {
             // The printed form carries no indent: a piped hunk line begins with its own marker.
             for (var segment : row.segments()) {
-                out.print(segment.role() == null ? segment.text() : style.paint(segment.role(), segment.text()));
+                if (segment.role() == null) {
+                    out.print(segment.text());
+                } else {
+                    out.print(style.paint(segment.role(), segment.text()));
+                }
             }
             out.println();
         }

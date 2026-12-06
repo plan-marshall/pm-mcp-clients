@@ -549,9 +549,9 @@ final class StatusCommand implements Callable<Integer> {
      * @return the role the design gives the state, or {@code null} for a state it does not colour
      */
     private static Style.@Nullable Role stateRole(@Nullable String stateKey) {
-        var key = stateKey == null ? "running" : stateKey;
+        var key = stateKey == null ? RUNNING : stateKey;
         return switch (key) {
-            case "running" -> Style.Role.RUNNING;
+            case RUNNING -> Style.Role.RUNNING;
             case "pausing", "paused", "held", "waiting" -> Style.Role.ATTENTION;
             case "failed" -> Style.Role.DANGER;
             case "done", "completed" -> Style.Role.DONE;
