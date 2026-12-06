@@ -1300,17 +1300,15 @@ public final class PlanCommand implements Callable<Integer> {
 
         private static void printReportMetadata(PrintWriter out, PlanCompletionReport report, String locale, @Nullable String ran) {
             var from = report.from();
-            if (from != null) {
-                var project = ConsoleNotice.stripControlSequences(from.project());
-                var path = from.epic() != null && !from.epic().isBlank()
-                                    ? MessageCatalogue.format(locale, "report.completion.from_epic", Map.of(
-                                    KEY_PROJECT, project,
-                                    "epic", ConsoleNotice.stripControlSequences(from.epic())))
-                                    : MessageCatalogue.format(locale, "report.completion.from", Map.of(KEY_PROJECT, project));
-                var planRef = MessageCatalogue.format(locale, "report.completion.plan_ref", Map.of(
-                                    "plan", ConsoleNotice.stripControlSequences(report.planId())));
-                out.printf("  %-50s %s%n", path, planRef);
-            }
+            var project = ConsoleNotice.stripControlSequences(from.project());
+            var path = from.epic() != null && !from.epic().isBlank()
+                                ? MessageCatalogue.format(locale, "report.completion.from_epic", Map.of(
+                                KEY_PROJECT, project,
+                                "epic", ConsoleNotice.stripControlSequences(from.epic())))
+                                : MessageCatalogue.format(locale, "report.completion.from", Map.of(KEY_PROJECT, project));
+            var planRef = MessageCatalogue.format(locale, "report.completion.plan_ref", Map.of(
+                                "plan", ConsoleNotice.stripControlSequences(report.planId())));
+            out.printf("  %-50s %s%n", path, planRef);
 
             var outcomeDesc = report.terminalReason() != null ? report.terminalReason() : report.outcome();
             out.printf(FMT_14S, text(locale, "report.completion.outcome"),
