@@ -72,6 +72,19 @@ class TuiLayoutTest {
     }
 
     @Test
+    @DisplayName("the header never runs past a width narrower than its badge")
+    void headerFitsATinyWidth() {
+        var disconnected = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW,
+                            List.of(TuiRow.leaf("a", "alpha")), 0, "", false, false, 0);
+
+        for (int columns : List.of(4, 6, 10, 20)) {
+            var header = layout.render(disconnected, columns, 8).getFirst().toString();
+            assertTrue(TuiLayout.displayWidth(header) <= columns - 1,
+                                columns + " columns overflow: " + header);
+        }
+    }
+
+    @Test
     @DisplayName("a disconnected view says reconnecting instead")
     void disconnectedBadge() {
         var disconnected = new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW,

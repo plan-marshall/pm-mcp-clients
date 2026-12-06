@@ -137,10 +137,11 @@ class AsciiOutputTest {
         var buffer = new StringWriter();
         var out = AsciiOutput.of(new PrintWriter(buffer, true), Map.of("LANG", "C"));
 
-        out.write(Glyphs.CHECK);
+        out.write(Glyphs.CHECK.charAt(0));
+        out.print(Glyphs.CROSS.charAt(0));
         out.flush();
 
-        assertEquals("+", buffer.toString());
+        assertEquals("+x", buffer.toString());
     }
 
     @Test

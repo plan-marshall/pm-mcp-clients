@@ -799,7 +799,7 @@ public final class PmConsole {
         for (var notice : notices) {
             var category = categoryOf(notice.kind());
             if (!noticeBuffer.hold(category, countOf(eventMap, category))) {
-                reader.printAbove(notice.text());
+                reader.printAbove(ascii(notice.text()));
             }
             notifyOperator(reader.getTerminal(), notice.kind(), eventMap, notice.place());
         }

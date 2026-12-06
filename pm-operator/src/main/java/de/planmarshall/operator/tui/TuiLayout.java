@@ -231,17 +231,19 @@ public final class TuiLayout {
                             Map.of()));
         var room = Math.max(0, width - displayWidth(badgeText) - 1);
         // A narrowed terminal keeps the place readable: the brand steps aside before it is cut
-        // into the breadcrumb, and the whole left side is fitted to the room the badge leaves.
+        // into the breadcrumb, the left side fits the room the badge leaves, and a badge wider than
+        // the line steps aside too, so the header never runs past the width.
         var prefix = displayWidth(brand) + 1 <= room ? brand : "";
         var left = fitLine(prefix + text(screen.breadcrumb()), room);
-        int gap = Math.max(1, width - displayWidth(left) - displayWidth(badgeText));
+        var badge = displayWidth(badgeText) < width ? badgeText : "";
+        int gap = Math.max(1, width - displayWidth(left) - displayWidth(badge));
         var builder = new AttributedStringBuilder();
         builder.style(roleStyle(Style.Role.PLACE, false));
         builder.append(left);
         builder.style(roleStyle(null, false));
-        builder.append(" ".repeat(gap));
+        builder.append(" ".repeat(Math.max(0, gap)));
         builder.style(roleStyle(screen.connected() ? Style.Role.RUNNING : null, false));
-        builder.append(badgeText);
+        builder.append(badge);
         return builder.toAttributedString();
     }
 
