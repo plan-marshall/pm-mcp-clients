@@ -261,6 +261,20 @@ class OverviewCommandTest {
     }
 
     private int run(Clock clock, String... args) {
+        return execute(clock, args);
+    }
+
+    /**
+     * Runs a verb with the writers this test captures into, which are not a terminal: the printed
+     * paths paint no role here, so the cases compare the plain text. The coloured form is the
+     * terminal check's (`screen-captures/PLAN-240.txt`, whose attribute files show the marker's
+     * yellow and the state's cyan).
+     *
+     * @param clock the clock, or {@code null} for the system clock
+     * @param args  the verb and its arguments
+     * @return the exit code
+     */
+    private int execute(Clock clock, String... args) {
         var env = new HashMap<>(fixture.environment());
         if (langOverride != null) {
             env.put("LANG", langOverride);
