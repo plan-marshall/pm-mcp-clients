@@ -224,11 +224,14 @@ public final class TuiLayout {
     }
 
     private AttributedString header(TuiScreen screen, int width) {
+        var brand = text(MessageCatalogue.format(locale, "operator.overview.brand", Map.of())) + "  ";
         var badgeText = text(screen.connected()
                             ? CONNECTED + MessageCatalogue.format(locale, "operator.overview.connected", Map.of())
                             : DISCONNECTED + MessageCatalogue.format(locale, "operator.console.badge.reconnecting",
                             Map.of()));
-        var left = fitLine(text(screen.breadcrumb()), Math.max(0, width - displayWidth(badgeText) - 1));
+        var breadcrumb = fitLine(text(screen.breadcrumb()),
+                            Math.max(0, width - displayWidth(brand) - displayWidth(badgeText) - 1));
+        var left = brand + breadcrumb;
         int gap = Math.max(1, width - displayWidth(left) - displayWidth(badgeText));
         var builder = new AttributedStringBuilder();
         builder.style(roleStyle(Style.Role.PLACE, false));
