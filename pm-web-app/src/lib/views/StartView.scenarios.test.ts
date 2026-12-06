@@ -1,7 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { get } from 'svelte/store';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/svelte';
 import StartView from './StartView.svelte';
 import { apiClient, type ConfinedFileList } from '../api/client';
+import { resetChatStores } from '../chat/registry';
+import { runtimeStore } from '../stores/runtime';
+import { makeRuntimeState } from '../test/runtimeState';
 import {
   PROJECT,
   RECIPES,
@@ -850,86 +854,84 @@ describe('start-recipe: parameters, the derived id and its run', () => {
   });
 });
 
-describe('start-chat: the one chat panel', () => {
-  it('shows the transcript, sends a turn and answers the proposal', async () => {
-    arrangeOpen(
-      sources({
-        sources: [source({ title: 'Add a Codeberg provider for issues' })],
-        can_continue: true,
-        chat_available: true,
-        chat_disabled_reason: null,
-      }),
-    );
-    const chatReadBack = {
-      chat_id: 'C-0001',
-      subject_id: 'ent-3f9a2c41',
-      subject_kind: 'entry',
-      role: 'refine',
-      scope: 'entry',
-      state: 'chat.read-back',
-      turns: [
-        {
-          role: 'operator',
-          text: 'What did you understand?',
-          at: '2026-10-19T10:00:00Z',
-          untrusted: false,
-        },
-        {
-          role: 'refine',
-          text: 'A provider that reads Codeberg issues.',
-          at: '2026-10-19T10:00:05Z',
-          untrusted: false,
-        },
-      ],
-      proposal: {
-        turn_id: 'T-0003',
-        summary: 'An addition to the description',
-        after: 'Pull requests of Codeberg are out of scope.',
-        applies: 'chat.applies.after_task',
-      },
-    };
-    const open = vi.spyOn(apiClient, 'openEntryChat').mockResolvedValue(chatReadBack);
-    const send = vi.spyOn(apiClient, 'chatTurn').mockResolvedValue({
-      ...chatReadBack,
-      turns: [
-        ...chatReadBack.turns,
-        {
-          role: 'refine',
-          text: 'Kept small.',
-          at: '2026-10-19T10:00:09Z',
-          untrusted: false,
-        },
-      ],
+describe('start-chat: the chat in the wizard’s side column', () => {
+  const chat = (overrides: Record<string, unknown> = {}) => ({
+    id: 'C-0001',
+    subject: { kind: 'entry', id: 'ent-3f9a2c41' },
+    role: { name: 'refine', model: 'sonnet' },
+    scope: 'entry',
+    state: 'chat.open',
+    context: { knows: [], as_of: '2026-10-19T10:00:00Z' },
+    proposal: null,
+    turns: [],
+    before: null,
+    ...overrides,
+  });
+
+  /**
+   * Serves the chat's own route, and any other request as an empty answer.
+   *
+   * @param resource the chat resource the route answers with
+   * @returns the request spy
+   */
+  function arrangeChat(resource: unknown = chat()) {
+    return vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      if (String(path).endsWith('/chat')) {
+        return Promise.resolve(resource) as never;
+      }
+      return Promise.resolve({}) as never;
     });
-    const accept = vi
-      .spyOn(apiClient, 'answerChatProposal')
-      .mockResolvedValue({ ...chatReadBack, state: 'chat.turn', proposal: null });
+  }
+
+  beforeEach(() => {
+    resetChatStores();
+    window.history.replaceState({}, '', '/start');
+    runtimeStore.set(
+      makeRuntimeState({ currentRoute: 'start', chatOpen: false, chatTurn: null }),
+    );
+  });
+
+  it('opens the start chat in the wizard’s side column from chat=open and hides it by replacing the address', async () => {
+    arrangeOpen(
+      sources({
+        sources: [source({ title: 'Add a Codeberg provider for issues' })],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+    arrangeChat();
+    window.history.replaceState({}, '', '/start?chat=open');
+    runtimeStore.update((state) => ({ ...state, chatOpen: true }));
 
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
-    await screen.findByTestId('source-list');
-    expect(screen.getByTestId('source-chat')).not.toBeDisabled();
 
-    await fireEvent.click(screen.getByTestId('source-chat'));
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
-    // The chat is opened on its own route, never by an act of the entry.
-    expect(open).toHaveBeenCalledWith('ent-3f9a2c41');
-    expect(screen.getByTestId('chat-transcript')).toHaveTextContent('What did you understand?');
-    expect(screen.getByTestId('chat-proposal')).toHaveTextContent(
-      'Proposed addition to the description',
-    );
+    await screen.findByTestId('side-column');
+    expect(screen.getByTestId('chat')).toBeInTheDocument();
+    expect(screen.getByTestId('wizard-content')).toBeInTheDocument();
 
-    await fireEvent.input(screen.getByTestId('chat-input'), {
-      target: { value: 'Keep it small.' },
+    // A draft typed here stays with the chat across a hide (`chat.adoc#placement`).
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Your message' }), {
+      target: { value: 'half a thought' },
     });
-    await fireEvent.click(screen.getByTestId('chat-send'));
-    expect(send).toHaveBeenCalledWith('ent-3f9a2c41', 'Keep it small.');
-    expect(await screen.findByTestId('chat-transcript')).toHaveTextContent('Kept small.');
+    const historyBefore = window.history.length;
+    await fireEvent.click(
+      within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+    );
 
-    await fireEvent.click(screen.getByTestId('chat-accept'));
-    expect(accept).toHaveBeenCalledWith('ent-3f9a2c41', 'T-0003', true);
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+    expect(get(runtimeStore).chatOpen).toBe(false);
+    expect(window.location.search).not.toContain('chat');
+    expect(window.history).toHaveLength(historyBefore);
+
+    // The same store is docked again: no second open, and the draft is still there.
+    await fireEvent.click(screen.getByTestId('source-chat'));
+    await screen.findByTestId('side-column');
+    expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
+    expect(get(runtimeStore).chatOpen).toBe(true);
   });
 
-  it('reads the chat again when it is reopened after a change', async () => {
+  it('opens the entry’s own chat from the sources act, as refine for a plan', async () => {
     arrangeOpen(
       sources({
         sources: [source({ title: 'Add a Codeberg provider for issues' })],
@@ -938,46 +940,141 @@ describe('start-chat: the one chat panel', () => {
         chat_disabled_reason: null,
       }),
     );
-    const chatReadBack = {
-      chat_id: 'C-0001',
-      subject_id: 'ent-3f9a2c41',
-      subject_kind: 'entry',
-      role: 'refine',
-      scope: 'entry',
-      state: 'chat.read-back',
-      turns: [
-        {
-          role: 'operator',
-          text: 'What did you understand?',
-          at: '2026-10-19T10:00:00Z',
-          untrusted: false,
+    const request = arrangeChat();
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(screen.getByTestId('source-chat'));
+
+    await screen.findByTestId('chat');
+    expect(get(runtimeStore).chatOpen).toBe(true);
+    expect(window.location.search).toContain('chat=open');
+    // The chat is its own route: an entry's chat, read through the chat client.
+    expect(request).toHaveBeenCalledWith('GET', '/api/v1/entries/ent-3f9a2c41/chat');
+    expect(screen.getByTestId('chat')).toHaveTextContent('with refine');
+  });
+
+  it('asks a decompose role for an epic’s chat', async () => {
+    arrangeOpen(
+      sources({
+        kind: 'epic',
+        sources: [source({ title: 'Split the relay work' })],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+    arrangeChat(chat({ role: { name: 'decompose', model: 'sonnet' } }));
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'epic' } });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(screen.getByTestId('source-chat'));
+
+    await screen.findByTestId('chat');
+    expect(screen.getByTestId('chat')).toHaveTextContent('with decompose');
+  });
+
+  it('offers no chat on the recipe step', async () => {
+    arrangeOpen(
+      representation({
+        entry: entry({
+          state: 'start.recipe',
+          sources: [source({ title: 'A description' })],
+          can_continue: true,
+          chat_available: false,
+          chat_disabled_reason: null,
+        }),
+        recipes: RECIPES,
+      }),
+    );
+    arrangeChat();
+    runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+
+    await screen.findByTestId('recipe-code-review');
+    expect(screen.queryByTestId('source-chat')).toBeNull();
+    expect(screen.queryByTestId('side-column')).toBeNull();
+  });
+
+  it('counts the replies that arrive while the chat is hidden on its act', async () => {
+    arrangeOpen(
+      sources({
+        sources: [source({ title: 'Add a Codeberg provider for issues' })],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+    arrangeChat();
+    let stream: ((event: string, data: unknown) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+      stream = callback as (event: string, data: unknown) => void;
+      return () => {};
+    });
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(screen.getByTestId('source-chat'));
+    await screen.findByTestId('chat');
+    await fireEvent.click(
+      within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+
+    // A reply that completes while the chat is hidden is counted on the act that opens it.
+    await act(() =>
+      stream?.('chat.turn.completed', {
+        chat_id: 'C-0001',
+        turn_id: 'T-9',
+        kind: 'message',
+        status: 'complete',
+        untrusted: false,
+        text: 'The answer while hidden',
+        at: '2026-10-19T10:05:00Z',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('source-chat')).getByTestId('count-badge'),
+      ).toHaveTextContent('1'),
+    );
+  });
+
+  it('keeps a chat that is open docked when the wizard moves past the sources step', async () => {
+    arrangeOpen(
+      representation({
+        entry: entry({
+          state: 'start.ready',
+          sources: [source({ title: 'Add a Codeberg provider for issues' })],
+          can_continue: true,
+          chat_available: true,
+          chat_disabled_reason: null,
+        }),
+        ready: {
+          title: 'Add a Codeberg provider for issues',
+          plan_id: 'codeberg-provider-issues',
+          id_editable: true,
+          id_from_title: true,
+          parameters: [],
+          landing: 'landing.pull-request',
+          landing_asked: false,
         },
-      ],
-      proposal: { turn_id: 'T-0003', summary: 'An addition', after: 'With fsynced.' },
-    };
-    const open = vi.spyOn(apiClient, 'openEntryChat').mockResolvedValue(chatReadBack);
-    const reread = vi
-      .spyOn(apiClient, 'getEntryChat')
-      .mockResolvedValue({ ...chatReadBack, state: 'chat.turn', proposal: null });
+      }),
+    );
+    arrangeChat();
+    runtimeStore.update((state) => ({ ...state, chatOpen: true }));
 
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
-    await screen.findByTestId('source-list');
 
-    await fireEvent.click(screen.getByTestId('source-chat'));
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
-    expect(open).toHaveBeenCalledTimes(1);
-
-    // Closing with Escape leaves the chat open on the runtime; reopening reads it again.
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('chat-panel')).not.toBeInTheDocument());
-
-    await fireEvent.click(screen.getByTestId('source-chat'));
-    await waitFor(() => expect(reread).toHaveBeenCalledWith('ent-3f9a2c41'));
-    // The re-read chat carries no proposal, so the card the cached one had is gone.
-    await waitFor(() => expect(screen.queryByTestId('chat-proposal')).not.toBeInTheDocument());
+    // The decomposition and ready steps keep the chat the entry already holds: its act opens it there.
+    await screen.findByTestId('ready-title');
+    expect(screen.getByTestId('side-column')).toBeInTheDocument();
+    expect(screen.getByTestId('chat')).toBeInTheDocument();
   });
 
-  it('opens a new chat when the cached one has ended', async () => {
+  it('keeps an open chat docked when a later source withdraws the offering rule', async () => {
     arrangeOpen(
       sources({
         sources: [source({ title: 'Add a Codeberg provider for issues' })],
@@ -986,36 +1083,38 @@ describe('start-chat: the one chat panel', () => {
         chat_disabled_reason: null,
       }),
     );
-    const ended = {
-      chat_id: 'C-0001',
-      subject_id: 'ent-3f9a2c41',
-      subject_kind: 'entry',
-      role: 'refine',
-      scope: 'entry',
-      state: 'chat.end',
-      turns: [],
-      proposal: null,
-    };
-    const opened = { ...ended, chat_id: 'C-0002', state: 'chat.turn' };
-    const open = vi.spyOn(apiClient, 'openEntryChat').mockResolvedValue(ended);
-    const reread = vi.spyOn(apiClient, 'getEntryChat').mockResolvedValue(ended);
+    arrangeChat();
+    let entryListener: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEntryEvents').mockImplementation((_id, callback) => {
+      entryListener = callback as (event: string) => void;
+      return () => {};
+    });
 
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
     await screen.findByTestId('source-list');
     await fireEvent.click(screen.getByTestId('source-chat'));
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
-    expect(open).toHaveBeenCalledTimes(1);
+    await screen.findByTestId('chat');
 
-    // The chat was ended meanwhile; reopening starts a new one instead of reading the ended one.
-    open.mockResolvedValue(opened);
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('chat-panel')).not.toBeInTheDocument());
-    await fireEvent.click(screen.getByTestId('source-chat'));
-    await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
-    expect(reread).not.toHaveBeenCalled();
+    // A source added after the screening flips the rule off; the chat that is open stays open.
+    vi.spyOn(apiClient, 'getEntry').mockResolvedValue(
+      sources({
+        sources: [
+          source({ source_id: 'src-issue-2', kind: 'issue', state: 'screening', trust: 'untrusted' }),
+        ],
+        chat_available: false,
+        chat_disabled_reason: 'start.chat.waits',
+      }),
+    );
+    await act(() => entryListener?.('source.added'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('source-chat')).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(screen.getByTestId('side-column')).toBeInTheDocument();
+    expect(screen.getByTestId('chat')).toBeInTheDocument();
   });
 
-  it('is disabled with its reason while a source is not yet screened', async () => {
+  it('holds the chat back while a source is not yet screened', async () => {
     arrangeOpen(
       sources({
         sources: [
@@ -1031,6 +1130,8 @@ describe('start-chat: the one chat panel', () => {
         chat_disabled_reason: 'start.chat.waits',
       }),
     );
+    arrangeChat();
+    runtimeStore.update((state) => ({ ...state, chatOpen: true }));
 
     render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
     await screen.findByTestId('source-list');
@@ -1038,6 +1139,100 @@ describe('start-chat: the one chat panel', () => {
     expect(screen.getByTestId('source-chat')).toHaveAttribute(
       'title',
       'available once a source is stored and every source from outside the machine is screened',
+    );
+    // The address alone does not dock a chat the offering rule withholds.
+    expect(screen.queryByTestId('side-column')).toBeNull();
+  });
+
+  it('keeps an untrusted source marked apart from one written by others', async () => {
+    arrangeOpen(
+      sources({
+        sources: [
+          source({ source_id: 'src-third', trust: 'third_party' }),
+          source({ source_id: 'src-untrusted', trust: 'untrusted' }),
+        ],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+    arrangeChat();
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+
+    expect(screen.getByTestId('by-others-src-third')).toHaveTextContent('written by others');
+    expect(screen.queryByTestId('untrusted-src-third')).toBeNull();
+    expect(screen.getByTestId('untrusted-src-untrusted')).toHaveTextContent('untrusted');
+    expect(screen.queryByTestId('by-others-src-untrusted')).toBeNull();
+  });
+
+  it('stores an accepted description proposal in the entry and shows it', async () => {
+    const open = sources({
+      sources: [source({ title: 'Fix the relay.' })],
+      can_continue: true,
+      chat_available: true,
+      chat_disabled_reason: null,
+    });
+    arrangeOpen(open);
+    const proposal = {
+      turn_id: 'T-3',
+      reply_turn_id: 'T-2',
+      kind: 'description',
+      summary: 'An addition to the description',
+      before: 'Fix the relay.',
+      after: 'Fix the relay’s reconnect: keep the cursor across a restart.',
+      applies: null,
+      state: 'open',
+    };
+    const proposalTurn = {
+      turn_id: 'T-3',
+      kind: 'message',
+      author: 'refine',
+      status: 'complete',
+      format: 'plain',
+      untrusted: false,
+      text: 'I would add this to the description.',
+      steps: [],
+      refs: [],
+      at: '2026-10-19T10:00:30Z',
+    };
+    const request = arrangeChat(
+      chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] }),
+    );
+    request.mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/proposal/accept')) {
+        return Promise.resolve(
+          chat({ state: 'chat.turn', proposal: { ...proposal, state: 'applied' }, turns: [proposalTurn] }),
+        ) as never;
+      }
+      if (target.endsWith('/chat')) {
+        return Promise.resolve(chat({ state: 'chat.read-back', proposal, turns: [proposalTurn] })) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+    const reread = vi.spyOn(apiClient, 'getEntry').mockResolvedValue(
+      sources({
+        sources: [source({ title: 'Fix the relay’s reconnect: keep the cursor across a restart.' })],
+        can_continue: true,
+        chat_available: true,
+        chat_disabled_reason: null,
+      }),
+    );
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await fireEvent.click(screen.getByTestId('source-chat'));
+    const card = await screen.findByTestId('proposal-card');
+    await fireEvent.click(within(card).getByRole('button', { name: 'Accept' }));
+
+    // The accepted description is the entry's own, read again once the proposal is applied.
+    await waitFor(() => expect(reread).toHaveBeenCalledWith('ent-3f9a2c41'));
+    await waitFor(() =>
+      expect(screen.getByTestId('source-list')).toHaveTextContent(
+        'keep the cursor across a restart',
+      ),
     );
   });
 });

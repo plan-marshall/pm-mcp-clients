@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
+import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/svelte';
 import DecisionView from './DecisionView.svelte';
+import { resetChatStores } from '../chat/registry';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
-import { apiClient, type ChatReadBack, type DecisionEnvelope } from '../api/client';
+import { apiClient, type DecisionEnvelope } from '../api/client';
 import { ClientError } from '../api/errors';
 
 /**
@@ -311,34 +313,6 @@ describe('DecisionView component', () => {
     ],
   };
 
-  const decisionChat: ChatReadBack = {
-    chat_id: 'C-0001',
-    subject_id: 'dec-101',
-    subject_kind: 'decision',
-    role: 'implement',
-    scope: 'decision',
-    state: 'read-back',
-    turns: [
-      {
-        role: 'operator',
-        text: 'What does option B mean?',
-        at: '2026-10-14T10:00:00Z',
-        untrusted: false,
-      },
-      {
-        role: 'implement',
-        text: 'It merges main into the branch.',
-        at: '2026-10-14T10:00:00Z',
-        untrusted: false,
-      },
-    ],
-    proposal: {
-      summary: 'a proposed answer',
-      after: 'Merge main into the branch',
-      applies: 'part 1',
-    },
-  };
-
   /** @param payload an answer payload @returns the matcher that lets the client's request id vary */
   const answerPayload = (payload: Record<string, unknown>) =>
     expect.objectContaining({ ...payload, request_id: expect.any(String) });
@@ -372,10 +346,6 @@ describe('DecisionView component', () => {
       read_back_text: 'Rebase onto main',
     });
     vi.spyOn(apiClient, 'withdrawDecision').mockResolvedValue({ status: 'withdrawn' });
-    vi.spyOn(apiClient, 'getDecisionChat').mockRejectedValue(new Error('no chat'));
-    vi.spyOn(apiClient, 'decisionChatTurn').mockRejectedValue(new Error('no chat'));
-    vi.spyOn(apiClient, 'answerDecisionChatProposal').mockRejectedValue(new Error('no chat'));
-    vi.spyOn(apiClient, 'endDecisionChat').mockRejectedValue(new Error('no chat'));
     vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
     localStorage.clear();
     window.history.replaceState(null, '', '/decisions');
@@ -1595,14 +1565,31 @@ describe('DecisionView component', () => {
       );
     });
 
-    it('does not let the readback be confirmed while the decision’s chat is open', async () => {
+    it('keeps the readback confirmable while the chat is open and idle', async () => {
       const detail = await readBack();
-      vi.spyOn(apiClient, 'getDecisionChat').mockResolvedValue(decisionChat);
+      resetChatStores();
+      widenWindow();
+      vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+        if (String(path).endsWith('/chat')) {
+          return Promise.resolve({
+            id: 'C-0001',
+            subject: { kind: 'decision', id: 'fix-relay/dec-101' },
+            role: { name: 'implement', model: 'sonnet' },
+            scope: 'decision',
+            state: 'chat.open',
+            context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+            proposal: null,
+            turns: [],
+            before: null,
+          }) as never;
+        }
+        return Promise.resolve({}) as never;
+      });
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
 
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-transcript');
+      await screen.findByTestId('chat');
 
-      expect(within(detail).getByRole('button', { name: 'Correct' })).toBeDisabled();
+      expect(within(detail).getByRole('button', { name: 'Correct' })).not.toBeDisabled();
     });
 
     it('goes back to the words to edit them', async () => {
@@ -1655,384 +1642,427 @@ describe('DecisionView component', () => {
   });
 
   describe('the chat about a decision', () => {
+    const chatResource = (overrides: Record<string, unknown> = {}) => ({
+      id: 'C-0001',
+      subject: { kind: 'decision', id: 'fix-relay/dec-101' },
+      role: { name: 'implement', model: 'sonnet' },
+      scope: 'decision',
+      state: 'chat.open',
+      context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+      proposal: null,
+      turns: [],
+      before: null,
+      ...overrides,
+    });
+
+    const streamingReply = {
+      turn_id: 'T-2',
+      kind: 'message',
+      author: 'implement',
+      status: 'streaming',
+      format: 'plain',
+      untrusted: false,
+      text: 'Half an answer',
+      steps: [],
+      refs: [],
+      at: '2026-10-14T10:01:00Z',
+    };
+
+    const openAnswerProposal = {
+      turn_id: 'T-3',
+      reply_turn_id: 'T-2',
+      kind: 'answer',
+      summary: 'a proposed answer',
+      applies: null,
+      before: null,
+      after: 'Rebase onto main',
+      state: 'open',
+    };
+
+    const proposalTurn = {
+      turn_id: 'T-3',
+      kind: 'message',
+      author: 'implement',
+      status: 'complete',
+      format: 'plain',
+      untrusted: false,
+      text: 'I would answer with these words.',
+      steps: [],
+      refs: [],
+      at: '2026-10-14T10:00:30Z',
+    };
+
     /**
-     * Opens the decision and its chat.
+     * Serves the chat's own route with the given resource.
      *
+     * @param resource the chat resource the route answers with
+     * @returns the request spy
+     */
+    function arrangeChat(resource: unknown = chatResource()) {
+      return vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+        if (String(path).endsWith('/chat')) {
+          return Promise.resolve(resource) as never;
+        }
+        return Promise.resolve({}) as never;
+      });
+    }
+
+    beforeEach(() => {
+      resetChatStores();
+      widenWindow();
+    });
+
+    /**
+     * Opens the decision with the chat docked at the address.
+     *
+     * @param id the decision to open
      * @returns the emitter of the view's events
      */
-    async function openTheChat(): Promise<(event: string, data?: unknown) => Promise<void>> {
+    async function openTheChat(
+      id = 'dec-101',
+    ): Promise<(event: string, data?: unknown) => Promise<void>> {
       const emit = captureEvents();
-      vi.spyOn(apiClient, 'getDecisionChat').mockResolvedValue(decisionChat);
-      const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-transcript');
+      runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+      await renderOpen(id);
+      await screen.findByTestId('chat');
       return emit;
     }
 
-    it('says the chat is not available when it cannot be opened', async () => {
+    it('opens the decision’s chat at its own scoped address and hides it by replacing the address', async () => {
+      const request = arrangeChat();
+      window.history.replaceState(null, '', '/decisions/dec-101?chat=open');
+
+      await openTheChat();
+
+      expect(request).toHaveBeenCalledWith(
+        'GET',
+        '/api/v1/plans/fix-relay/decisions/dec-101/chat',
+      );
+      expect(screen.getByTestId('side-column')).toBeInTheDocument();
+      expect(screen.getByTestId('chat')).toHaveTextContent('with implement');
+
+      const historyBefore = window.history.length;
+      await fireEvent.click(
+        within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
+      );
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(get(runtimeStore).chatOpen).toBe(false);
+      expect(window.location.search).not.toContain('chat');
+      expect(window.history).toHaveLength(historyBefore);
+    });
+
+    it('addresses a setup decision’s chat in the project’s workspace', async () => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([
+        {
+          ...mockDecision,
+          id: 'dec-setup',
+          plan: undefined,
+          project: 'pm-mcp-clients',
+          scope: 'setup',
+        },
+      ]);
+      const request = arrangeChat();
+
+      await openTheChat('dec-setup');
+
+      expect(request).toHaveBeenCalledWith(
+        'GET',
+        '/api/v1/projects/pm-mcp-clients/workspace/decisions/dec-setup/chat',
+      );
+    });
+
+    it('keeps the answers enabled while the chat is open and idle', async () => {
+      arrangeChat();
+
       const detail = await renderOpen();
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await screen.findByTestId('chat');
 
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-
-      expect(await screen.findByTestId('decision-chat-notice')).toHaveTextContent(
-        'No chat is available for this decision:',
-      );
-      expect(screen.queryByTestId('chat-panel')).toBeNull();
+      expect(within(detail).getByDisplayValue('rebase')).not.toBeDisabled();
+      expect(within(detail).getByRole('button', { name: 'Decide' })).not.toBeDisabled();
+      expect(within(detail).queryByTestId('decision-chat-hold')).toBeNull();
     });
 
-    it('sends a message and shows the reply', async () => {
-      await openTheChat();
-      vi.spyOn(apiClient, 'decisionChatTurn').mockResolvedValue({
-        ...decisionChat,
-        turns: [
-          ...decisionChat.turns,
-          {
-            role: 'implement',
-            text: 'The pull request is rebased too.',
-            at: '2026-10-14T10:01:00Z',
-            untrusted: false,
-          },
-        ],
+    it('counts the replies that arrive while the chat is hidden on its act', async () => {
+      arrangeChat();
+      let stream: ((event: string, data: unknown) => void) | null = null;
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+        stream = callback as (event: string, data: unknown) => void;
+        return () => {};
       });
 
-      await fireEvent.input(screen.getByTestId('chat-input'), {
-        target: { value: 'And the open pull request?' },
-      });
-      await fireEvent.click(screen.getByTestId('chat-send'));
-
-      expect(apiClient.decisionChatTurn).toHaveBeenCalledWith(
-        'dec-101',
-        'And the open pull request?',
+      const detail = await renderOpen();
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await screen.findByTestId('chat');
+      await fireEvent.click(
+        within(screen.getByTestId('side-column')).getByRole('button', { name: 'Hide the chat' }),
       );
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+
+      await act(() =>
+        stream?.('chat.turn.completed', {
+          chat_id: 'C-0001',
+          turn_id: 'T-9',
+          kind: 'message',
+          status: 'complete',
+          untrusted: false,
+          text: 'The answer while hidden',
+          at: '2026-10-14T10:05:00Z',
+        }),
+      );
+
       await waitFor(() =>
-        expect(screen.getByTestId('chat-transcript')).toHaveTextContent(
-          'The pull request is rebased too.',
-        ),
+        expect(within(detail).getByTestId('count-badge')).toHaveTextContent('1'),
       );
     });
 
-    it('says why a message found no chat', async () => {
-      await openTheChat();
+    it('holds the answers with the line while the role writes a reply', async () => {
+      arrangeChat(chatResource({ turns: [streamingReply] }));
 
-      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'Hello?' } });
-      await fireEvent.click(screen.getByTestId('chat-send'));
+      const detail = await renderOpen();
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await screen.findByTestId('chat');
 
-      expect(await screen.findByTestId('decision-chat-notice')).toHaveTextContent(
-        'No chat is available for this decision:',
-      );
-      expect(screen.getByTestId('chat-panel')).toBeInTheDocument();
+      await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).toBeDisabled());
+      const hold = within(detail).getByTestId('decision-chat-hold');
+      expect(hold).toHaveTextContent('Answer once the reply has finished.');
+      // The line is the act: it opens the chat, or takes the focus where it is already docked.
+      expect(hold.tagName).toBe('BUTTON');
+      // The act that opens the chat stays available while the answers are held.
+      expect(within(detail).getByRole('button', { name: 'Chat about it first' })).not.toBeDisabled();
     });
 
-    it('rejects a proposal without taking its words', async () => {
-      await openTheChat();
-      vi.spyOn(apiClient, 'answerDecisionChatProposal').mockResolvedValue({
-        ...decisionChat,
-        proposal: undefined,
+    it('opens the chat from its own act at the decision’s address', async () => {
+      const request = arrangeChat();
+
+      const detail = await renderOpen();
+      expect(screen.queryByTestId('chat')).toBeNull();
+
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Chat about it first' }));
+
+      await screen.findByTestId('chat');
+      expect(get(runtimeStore).chatOpen).toBe(true);
+      expect(window.location.search).toContain('chat=open');
+      expect(request).toHaveBeenCalledWith(
+        'GET',
+        '/api/v1/plans/fix-relay/decisions/dec-101/chat',
+      );
+    });
+
+    it('holds the answers while a proposal waits and gives them back after the reject', async () => {
+      const proposal = openAnswerProposal;
+      const request = arrangeChat(chatResource({ proposal }));
+      request.mockImplementation((_method, path) => {
+        const target = String(path);
+        if (target.endsWith('/proposal/reject')) {
+          return Promise.resolve(
+            chatResource({ proposal: { ...proposal, state: 'rejected' } }),
+          ) as never;
+        }
+        if (target.endsWith('/chat')) {
+          return Promise.resolve(chatResource({ proposal, turns: [proposalTurn] })) as never;
+        }
+        return Promise.resolve({}) as never;
       });
 
-      await fireEvent.click(screen.getByTestId('chat-reject'));
+      const detail = await renderOpen();
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await screen.findByTestId('chat');
+      await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).toBeDisabled());
+      expect(within(detail).getByTestId('decision-chat-hold')).toHaveTextContent(
+        'Answer once the proposal is accepted or rejected.',
+      );
 
-      expect(apiClient.answerDecisionChatProposal).toHaveBeenCalledWith('dec-101', false);
-      await waitFor(() => expect(screen.queryByTestId('chat-proposal')).toBeNull());
+      const card = await screen.findByTestId('proposal-card');
+      await fireEvent.click(within(card).getByRole('button', { name: 'Reject' }));
+
+      await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).not.toBeDisabled());
+      expect(within(detail).queryByTestId('decision-chat-hold')).toBeNull();
+      // A rejected proposal answers nothing: its words never reach the decision.
       expect(apiClient.interpretDecision).not.toHaveBeenCalled();
     });
 
-    it('takes a proposed answer through the read-back', async () => {
-      await openTheChat();
-      vi.spyOn(apiClient, 'answerDecisionChatProposal').mockResolvedValue({
-        ...decisionChat,
-        proposal: undefined,
+    it('takes _Answer in these words_ through the decision and ends the chat', async () => {
+      const proposal = openAnswerProposal;
+      const request = arrangeChat(chatResource({ proposal }));
+      request.mockImplementation((_method, path) => {
+        const target = String(path);
+        if (target.endsWith('/proposal/accept')) {
+          return Promise.resolve(
+            chatResource({ state: 'chat.carried', proposal: { ...proposal, state: 'applied' } }),
+          ) as never;
+        }
+        if (target.endsWith('/chat')) {
+          return Promise.resolve(chatResource({ proposal, turns: [proposalTurn] })) as never;
+        }
+        return Promise.resolve({}) as never;
       });
 
-      await fireEvent.click(screen.getByTestId('chat-accept'));
+      await openTheChat();
+      const card = await screen.findByTestId('proposal-card');
+      await fireEvent.click(within(card).getByRole('button', { name: 'Answer in these words' }));
 
-      expect(apiClient.interpretDecision).toHaveBeenCalledWith(
-        'dec-101',
-        'Merge main into the branch',
+      await waitFor(() =>
+        expect(apiClient.interpretDecision).toHaveBeenCalledWith('dec-101', 'Rebase onto main'),
       );
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       expect(await screen.findByText('I understood: Rebase onto main')).toBeInTheDocument();
     });
 
-    it('says why a proposal could not be answered', async () => {
-      await openTheChat();
+    it('ends the chat when the decision is answered, and closes the decision with it', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+      const detail = screen.getByTestId('decision-detail');
 
-      await fireEvent.click(screen.getByTestId('chat-accept'));
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await emit('decision.answered', { id: 'dec-101', answer: 'rebase' });
 
-      expect(await screen.findByTestId('decision-chat-notice')).toHaveTextContent(
-        'No chat is available for this decision:',
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(apiClient.answerDecision).toHaveBeenCalledWith(
+        'dec-101',
+        answerPayload({ option: 'rebase', note: undefined }),
+      );
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+    });
+
+    it('ends it with the notice when the decision was answered elsewhere', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+
+      await emit('decision.answered', {
+        id: 'dec-101',
+        answer: 'rebase',
+        channel: 'cli',
+        device: 'terminal-01',
+      });
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(await screen.findByTestId('decision-notices')).toHaveTextContent(
+        'dec-101 was answered in the console (terminal-01); the chat has ended.',
       );
     });
 
-    it.each([
-      ['ends the chat with the runtime', () => fireEvent.click(screen.getByTestId('chat-end'))],
-      ['closes the panel on Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
-    ])('%s and gives the decision its answers back', async (_name, close) => {
-      await openTheChat();
-      expect(screen.getByDisplayValue('rebase')).toBeDisabled();
-
-      await close();
-
-      await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
-      expect(screen.getByDisplayValue('rebase')).not.toBeDisabled();
-      expect(screen.queryByTestId('decision-chat-notice')).toBeNull();
-    });
-
-    it.each([
-      [
-        { id: 'dec-101', outcome: 'withdrawn', reason: 'the revision dropped the step' },
-        'dec-101 is closed: the revision removed the need for it (the revision dropped the step); the chat has ended with it.',
-      ],
-      [
-        { id: 'dec-101', outcome: 'withdrawn' },
-        'dec-101 is closed: the revision removed the need for it (The decision was withdrawn.); the chat has ended with it.',
-      ],
-      [
-        { id: 'dec-101', outcome: 'answered' },
-        'dec-101 is answered; the chat has ended with it.',
-      ],
-    ])('ends the chat with the line of the closing outcome %o', async (payload, line) => {
+    it('dismisses the notice an ended chat left', async () => {
+      arrangeChat();
       const emit = await openTheChat();
 
-      await emit('decision.closed', payload);
-
-      expect(screen.queryByTestId('chat-panel')).toBeNull();
-      expect(await screen.findByTestId('decision-notices')).toHaveTextContent(line);
-    });
-
-    it.each([
-      [
-        { id: 'dec-101', answer: 'rebase', channel: 'cli', device: 'terminal-01' },
-        'dec-101 was answered in the console (terminal-01); the chat has ended.',
-      ],
-      [
-        { id: 'dec-101', answer: 'rebase', channel: 'web' },
-        'dec-101 was answered in the web app; the chat has ended.',
-      ],
-      [{ id: 'dec-101', answer: 'rebase' }, 'dec-101 is answered; the chat has ended with it.'],
-    ])('names where an answer elsewhere came from %o', async (payload, line) => {
-      const emit = await openTheChat();
-
-      await emit('decision.answered', payload);
-
-      expect(screen.queryByTestId('chat-panel')).toBeNull();
-      expect(await screen.findByTestId('decision-notices')).toHaveTextContent(line);
-    });
-
-    it('dismisses a notice', async () => {
-      const emit = await openTheChat();
-      await emit('decision.closed', { id: 'dec-101', outcome: 'answered' });
+      await emit('decision.answered', { id: 'dec-101', answer: 'rebase', channel: 'cli' });
       const notices = await screen.findByTestId('decision-notices');
-      expect(notices).toHaveTextContent('dec-101 is answered');
-
       await fireEvent.click(within(notices).getByRole('button', { name: 'Close' }));
 
       expect(screen.queryByTestId('decision-notices')).toBeNull();
     });
 
     it('closes the chat when the decision is revised', async () => {
+      arrangeChat();
       const emit = await openTheChat();
 
       await emit('decision.changed', { decision: { ...mockDecision, revision: 2 } });
 
-      expect(screen.queryByTestId('chat-panel')).toBeNull();
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
     });
 
-    it('keeps the busy marker of one decision while another chat turn finishes', async () => {
-      // Arrange: a wide window, and two decisions whose chat turns both stay in flight.
-      widenWindow();
-      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([mockDecision, multipartDecision]);
-      const releases: Array<() => void> = [];
-      vi.spyOn(apiClient, 'decisionChatTurn').mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            releases.push(() => resolve(decisionChat));
-          }),
-      );
-      vi.spyOn(apiClient, 'getDecisionChat').mockImplementation(async (id) => ({
-        ...decisionChat,
-        subject_id: id,
-      }));
-      const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-transcript');
-      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'First?' } });
-      await fireEvent.click(screen.getByTestId('chat-send'));
-      await waitFor(() => expect(screen.getByTestId('chat-send')).toBeDisabled());
+    it('drops a proposal that stood before a revision, and the revised line says why', async () => {
+      const proposal = openAnswerProposal;
+      const request = arrangeChat(chatResource({ proposal, turns: [proposalTurn] }));
+      request.mockImplementation((_method, path) => {
+        const target = String(path);
+        if (target.endsWith('/proposal/accept')) {
+          return Promise.resolve(
+            chatResource({ state: 'chat.carried', proposal: { ...proposal, state: 'applied' } }),
+          ) as never;
+        }
+        if (target.endsWith('/chat')) {
+          return Promise.resolve(chatResource({ proposal, turns: [proposalTurn] })) as never;
+        }
+        return Promise.resolve({}) as never;
+      });
 
-      // Act: the route moves to the other decision, whose chat is opened and sent in; the first
-      // decision's turn finishes while the second one is still in flight.
-      runtimeStore.update((state) => ({ ...state, selectedDecisionId: 'dec-multipart' }));
-      const other = await switchTo('dec-multipart');
-      await fireEvent.click(within(other).getByText('chat about it first'));
-      await waitFor(() =>
-        expect(screen.getByTestId('chat-panel')).toHaveAttribute('aria-label', 'dec-multipart'),
-      );
-      await screen.findByTestId('chat-transcript');
-      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'Second?' } });
-      await fireEvent.click(screen.getByTestId('chat-send'));
-      await act(() => releases[0]());
-
-      // Assert: the second decision's chat is still busy, so its send act stays held back.
-      await waitFor(() => expect(screen.getByTestId('chat-send')).toBeDisabled());
-      await act(() => releases[1]());
-      await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
-    });
-
-    it('keeps the busy marker of the first decision when the second turn finishes first', async () => {
-      // Arrange: a wide window, and two decisions whose chat turns both stay in flight.
-      widenWindow();
-      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([mockDecision, multipartDecision]);
-      const releases: Array<() => void> = [];
-      vi.spyOn(apiClient, 'decisionChatTurn').mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            releases.push(() => resolve(decisionChat));
-          }),
-      );
-      vi.spyOn(apiClient, 'getDecisionChat').mockImplementation(async (id) => ({
-        ...decisionChat,
-        subject_id: id,
-      }));
-      const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-transcript');
-      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'First?' } });
-      await fireEvent.click(screen.getByTestId('chat-send'));
-      await waitFor(() => expect(screen.getByTestId('chat-send')).toBeDisabled());
-
-      // Act: the route moves to the second decision, sends a turn, and the second turn finishes
-      // first while the first decision's turn is still in flight; then the operator switches back.
-      runtimeStore.update((state) => ({ ...state, selectedDecisionId: 'dec-multipart' }));
-      const other = await switchTo('dec-multipart');
-      await fireEvent.click(within(other).getByText('chat about it first'));
-      await waitFor(() =>
-        expect(screen.getByTestId('chat-panel')).toHaveAttribute('aria-label', 'dec-multipart'),
-      );
-      await screen.findByTestId('chat-transcript');
-      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'Second?' } });
-      await fireEvent.click(screen.getByTestId('chat-send'));
-      await act(() => releases[1]());
-      await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
-
-      runtimeStore.update((state) => ({ ...state, selectedDecisionId: 'dec-101' }));
-      const back = await switchTo('dec-101');
-      await fireEvent.click(within(back).getByText('chat about it first'));
-      await waitFor(() =>
-        expect(screen.getByTestId('chat-panel')).toHaveAttribute('aria-label', 'dec-101'),
-      );
-      await screen.findByTestId('chat-transcript');
-
-      // Assert: the first decision's chat is still busy until its own turn finishes.
-      expect(screen.getByTestId('chat-send')).toBeDisabled();
-      await act(() => releases[0]());
-      await waitFor(() => expect(screen.getByTestId('chat-send')).not.toBeDisabled());
-    });
-
-    it('does not put a late chat answer into another decision’s panel', async () => {
-      widenWindow();
-      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([mockDecision, multipartDecision]);
-      let finishFirst: (chat: ChatReadBack) => void = () => {};
-      vi.spyOn(apiClient, 'decisionChatTurn').mockImplementationOnce(
-        () => new Promise((resolve) => (finishFirst = resolve)),
-      );
-      vi.spyOn(apiClient, 'getDecisionChat').mockImplementation(async (id) => ({
-        ...decisionChat,
-        subject_id: id,
-      }));
-      const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-transcript');
-      await fireEvent.input(screen.getByTestId('chat-input'), { target: { value: 'First?' } });
-      await fireEvent.click(screen.getByTestId('chat-send'));
-
-      runtimeStore.update((state) => ({ ...state, selectedDecisionId: 'dec-multipart' }));
-      const other = await switchTo('dec-multipart');
-      await fireEvent.click(within(other).getByText('chat about it first'));
-      await waitFor(() =>
-        expect(screen.getByTestId('chat-panel')).toHaveAttribute('aria-label', 'dec-multipart'),
-      );
-      await screen.findByTestId('chat-transcript');
-      await act(() =>
-        finishFirst({
-          ...decisionChat,
-          turns: [
-            ...decisionChat.turns,
-            { role: 'implement', text: 'An answer for the first', at: '2026-10-14T10:02:00Z', untrusted: false },
-          ],
-        }),
-      );
-
-      expect(screen.getByTestId('chat-transcript')).not.toHaveTextContent(
-        'An answer for the first',
-      );
-    });
-
-    it('applies nothing of a proposed answer that belongs to an earlier revision', async () => {
-      // Arrange: a proposal for part 1, whose acceptance stays in flight while the decision revises.
-      const emit = captureEvents();
-      let finishAnswer: () => void = () => {};
-      vi.spyOn(apiClient, 'getDecisionChat').mockResolvedValue(decisionChat);
-      vi.spyOn(apiClient, 'answerDecisionChatProposal').mockImplementationOnce(
-        () => new Promise((resolve) => (finishAnswer = () => resolve(decisionChat))),
-      );
-      const interpret = vi.spyOn(apiClient, 'interpretDecision');
-      const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-proposal');
-
-      // Act: the decision is revised while the acceptance of revision 1 is still in flight.
-      await fireEvent.click(screen.getByText('Take the proposed answer'));
+      const emit = await openTheChat();
       await emit('decision.changed', { decision: { ...mockDecision, revision: 2 } });
-      await act(() => finishAnswer());
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
 
-      // Assert: the answer to revision 1 applies nothing to the parts of revision 2.
-      expect(interpret).not.toHaveBeenCalled();
+      // The same chat is docked again from the address; its proposal stood on revision 1.
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      const card = await screen.findByTestId('proposal-card');
+      await fireEvent.click(within(card).getByRole('button', { name: 'Answer in these words' }));
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(apiClient.interpretDecision).not.toHaveBeenCalled();
+      expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
     });
 
-    it('does not let an earlier chat load settle a reopened panel', async () => {
-      widenWindow();
-      let finishFirst: (chat: ChatReadBack) => void = () => {};
-      vi.spyOn(apiClient, 'getDecisionChat')
-        .mockImplementationOnce(() => new Promise((resolve) => (finishFirst = resolve)))
-        .mockResolvedValue({ ...decisionChat, turns: [] });
+    it('gives the answers back when the reply finishes', async () => {
+      arrangeChat(chatResource({ turns: [streamingReply] }));
+      let stream: ((event: string, data: unknown) => void) | null = null;
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+        stream = callback as (event: string, data: unknown) => void;
+        return () => {};
+      });
+
       const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-panel');
-      await fireEvent.keyDown(window, { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-transcript');
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await screen.findByTestId('chat');
+      await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).toBeDisabled());
 
       await act(() =>
-        finishFirst({
-          ...decisionChat,
-          turns: [{ role: 'operator', text: 'stale', at: '2026-10-14T10:00:00Z', untrusted: false }],
+        stream?.('chat.turn.completed', {
+          chat_id: 'C-0001',
+          turn_id: 'T-2',
+          kind: 'message',
+          status: 'complete',
+          untrusted: false,
+          text: 'Here is the answer.',
+          at: '2026-10-14T10:01:30Z',
         }),
       );
 
-      expect(screen.getByTestId('chat-transcript')).not.toHaveTextContent('stale');
+      await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).not.toBeDisabled());
+      expect(within(detail).queryByTestId('decision-chat-hold')).toBeNull();
     });
 
-    it('closes nothing of a reopened panel when an earlier end answers', async () => {
-      widenWindow();
-      let finishEnd: () => void = () => {};
-      vi.spyOn(apiClient, 'endDecisionChat').mockImplementationOnce(
-        () => new Promise((resolve) => (finishEnd = () => resolve(decisionChat))),
+    it('ends the chat when the decision is closed by a revision', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+
+      await emit('decision.closed', {
+        id: 'dec-101',
+        outcome: 'withdrawn',
+        reason: 'the revision dropped the step',
+      });
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(await screen.findByTestId('decision-notices')).toHaveTextContent(
+        'dec-101 is closed: the revision removed the need for it (the revision dropped the step); the chat has ended with it.',
       );
-      vi.spyOn(apiClient, 'getDecisionChat').mockResolvedValue(decisionChat);
-      const detail = await renderOpen();
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-transcript');
-      await fireEvent.click(screen.getByTestId('chat-end'));
-      await fireEvent.keyDown(window, { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
-      await fireEvent.click(within(detail).getByText('chat about it first'));
-      await screen.findByTestId('chat-panel');
+    });
 
-      await act(() => finishEnd());
+    it.each([
+      [mockWaiver, 'A waiver request offers no chat'],
+      [
+        { ...mockDecision, id: 'dec-epic', plan: undefined, project: undefined, scope: 'epic' },
+        'no planning role can chat about it',
+      ],
+      [
+        { ...mockDecision, id: 'dec-machine', plan: undefined, project: undefined, scope: 'machine' },
+        'no planning role can chat about it',
+      ],
+    ])('offers no chat for a decision it cannot address %#', async (decision, line) => {
+      vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([decision]);
+      arrangeChat();
+      runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
 
-      expect(screen.getByTestId('chat-panel')).toBeInTheDocument();
+      const detail = await renderOpen(decision.id);
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(within(detail).getByTestId('decision-chat-notice')).toHaveTextContent(line);
+
+      // The notice can be closed, so a chat=open the decision cannot honour does not stay forever.
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(get(runtimeStore).chatOpen).toBe(false));
     });
   });
 

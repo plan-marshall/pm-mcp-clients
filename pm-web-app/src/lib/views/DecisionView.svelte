@@ -17,12 +17,11 @@
   import TextArea from '../components/TextArea.svelte';
   import PhaseLabel from '../components/PhaseLabel.svelte';
   import EvidenceView from '../components/EvidenceView.svelte';
-  import ChatPanel from '../components/ChatPanel.svelte';
+  import Chat from '../components/Chat.svelte';
   import TriagePage, { type Level, type PinnedRow } from '../templates/TriagePage.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
   import {
     apiClient,
-    type ChatReadBack,
     type DecisionEnvelope,
     type DecisionPart,
     type DecisionInterpretation,
@@ -30,7 +29,12 @@
   import {
     runtimeStore,
     refreshDecisionsCount,
+    setChatOpen,
   } from '../stores/runtime';
+  import { chatStoreFor, releaseChatStoreByKey } from '../chat/registry';
+  import { subjectKeyFor } from '../chat/routes';
+  import type { ChatStore } from '../chat/store';
+  import type { ChatProposal, ChatTarget } from '../chat/types';
   import { writeAddress } from '../navigation/history';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
 
@@ -104,26 +108,26 @@
   let sawDecisionEvent = $state(false);
   let notifyMessage = $state('');
 
-  let chatDecisionId = $state<string | null>(null);
-  let chat = $state<ChatReadBack | null>(null);
-  let chatOpen = $state(false);
   /**
-   * The decisions whose chat has a request in flight, with the token of the operation that holds it.
-   *
-   * Busy is tracked per decision: finishing decision B's turn must not clear A's marker while A's
-   * request is still in flight. The operation token stays, per decision: an older operation's
-   * `finally` clears only a marker its own token set, so it never drops the newer one's.
+   * The chat belongs to the decision the object column shows, held by the page: the side column
+   * docks `Chat`, and hiding it keeps the store — its stream, its draft and the turns that arrive
+   * meanwhile (`chat.adoc#placement`, `navigation.adoc#side-columns`).
    */
-  let chatBusy = $state<Record<string, number>>({});
-  /** The operation that last set a busy marker; a late `finally` clears only its own token. */
-  let chatBusyToken = 0;
-  let chatNotice = $state('');
-  /**
-   * Counts the panel's opens: reopening the same decision makes its id equal again, so the id alone
-   * cannot tell a stale load from the one the panel now shows. Every continuation checks the
-   * generation it started with, and closing the panel invalidates it.
-   */
-  let chatGeneration = $state(0);
+  let chatStore = $state<ChatStore | null>(null);
+  let chatStoreKey = $state('');
+  let chatConnected: ChatStore | null = null;
+  /** Why the answers are held back: a reply being written, or a proposal waiting for an answer. */
+  let chatHold = $state<'reply' | 'proposal' | null>(null);
+  /** The proposal turn already taken, so one accepted answer reaches the decision once. */
+  let consumedProposal = $state<string | null>(null);
+  /** The first chat snapshot is read as settled: an applied answer it already carries is not taken. */
+  let seededSnapshot = $state(false);
+  /** The proposal turn whose open state named the decision revision it was made against. */
+  let watchedProposalTurn = $state<string | null>(null);
+  /** The revision the proposal stands on; an answer to an earlier revision applies nothing. */
+  let openedRevision = $state(1);
+  /** The replies that arrived while the chat was hidden, which the act counts. */
+  let chatHiddenReplies = $state(0);
 
   /**
    * The request ids this client sent that the runtime has not answered yet, by decision. A
@@ -149,11 +153,6 @@
    * answer. A failed or settled request removes only its own entry.
    */
   const inFlightAnswers = new Map<string, { requestId: string; answer: string }>();
-
-  /** Invalidates every chat continuation still in flight, as closing the panel does. */
-  function invalidateChat(): void {
-    chatGeneration += 1;
-  }
 
   let unsubscribeEvents: (() => void) | null = null;
   let isMounted = true;
@@ -245,6 +244,134 @@
       return [decisionLevel];
     }
     return [list, decisionLevel];
+  });
+
+  /**
+   * The chat's subject: the decision's own, addressed in its plan or its project's workspace. Only a
+   * decision whose envelope names a plan or a project has a chat (`decisions.adoc#chat`, PLAN-140's Q1).
+   */
+  const chatTarget = $derived(
+    activeDecision === null || activeDecision.is_waiver
+      ? null
+      : chatTargetFor(activeDecision),
+  );
+
+  /** `chat=open` docks the chat beside the decision; in place, the decision's own address hosts it. */
+  const chatOpen = $derived($runtimeStore.chatOpen ?? false);
+  const chatDocked = $derived(chatOpen && !inPlace && chatTarget !== null);
+  /** The chat's subject as the component names it, or `null` before a decision has one. */
+  const chatSubject = $derived(
+    chatTarget === null ? null : { ...chatTarget, title: chatTarget.id },
+  );
+
+  /** What the object column says instead of a chat the decision has none of. */
+  const chatUnavailable = $derived.by(() => {
+    const dec = activeDecision;
+    if (!chatOpen || inPlace || dec === null || chatTarget !== null) {
+      return '';
+    }
+    return $t(chatNotOfferedKey(dec));
+  });
+
+  $effect(() => {
+    const target = chatTarget;
+    if (!chatDocked || target === null) {
+      return;
+    }
+    const key = subjectKeyFor(target);
+    if (key === chatStoreKey) {
+      return;
+    }
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatConnected = null;
+    }
+    chatStoreKey = key;
+    chatStore = chatStoreFor(target);
+    consumedProposal = null;
+    seededSnapshot = false;
+    watchedProposalTurn = null;
+    openedRevision = activeDecision?.revision ?? 1;
+    chatHiddenReplies = 0;
+  });
+
+  $effect(() => {
+    const store = chatStore;
+    if (store === null) {
+      chatHold = null;
+      return;
+    }
+    return store.subscribe((value) => {
+      chatHiddenReplies = value.hiddenReplies;
+      const proposal = value.chat?.proposal;
+      const streaming = value.turns.some(
+        (turn) => turn.author !== 'operator' && turn.status === 'streaming',
+      );
+      chatHold =
+        proposal && (proposal.state === 'open' || proposal.state === 'refused')
+          ? 'proposal'
+          : streaming
+            ? 'reply'
+            : null;
+      if (proposal && (proposal.state === 'open' || proposal.state === 'refused')) {
+        // The revision the proposal was made against, for an answer that arrives after a revision.
+        if (proposal.turn_id !== watchedProposalTurn) {
+          watchedProposalTurn = proposal.turn_id;
+          openedRevision = activeDecision?.revision ?? openedRevision;
+        }
+      }
+      if (proposal && proposal.kind === 'answer' && proposal.state === 'applied') {
+        if (!seededSnapshot) {
+          // An answer proposal the chat already carries when it opens was answered before this
+          // page saw it: it is read as settled, never taken as this page's own answer.
+          seededSnapshot = true;
+          consumedProposal = proposal.turn_id;
+          return;
+        }
+        if (proposal.turn_id !== consumedProposal) {
+          consumedProposal = proposal.turn_id;
+          takeProposedAnswer(proposal);
+        }
+      }
+      if (value.chat !== null) {
+        seededSnapshot = true;
+      }
+    });
+  });
+
+  $effect(() => {
+    const store = chatStore;
+    if (store === null || !chatDocked || store === chatConnected) {
+      return;
+    }
+    chatConnected = store;
+    void store.connect({ turnId: $runtimeStore.chatTurn });
+  });
+
+  // A subject change while the chat is hidden releases the chat the page held before.
+  $effect(() => {
+    const key = chatTarget === null ? '' : subjectKeyFor(chatTarget);
+    if (chatStoreKey !== '' && key !== chatStoreKey) {
+      if (chatStore !== null) {
+        releaseChatStoreByKey(chatStoreKey, chatStore);
+      }
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+      chatHold = null;
+      consumedProposal = null;
+    }
+  });
+
+  $effect(() => {
+    chatStore?.setVisible(chatDocked);
+  });
+
+  onDestroy(() => {
+    if (chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+    }
   });
 
   /**
@@ -524,7 +651,7 @@
     });
     clearDecisionState(revised.id);
     // A proposal the chat made for the old question must not be taken for the revised one.
-    if (chatDecisionId === revised.id) closeChatPanel();
+    if (chatTarget?.id === revised.id) hideDecisionChat();
     decisions = decisions.map((entry) => (entry.id === revised.id ? revised : entry));
   }
 
@@ -592,10 +719,10 @@
    * @param line the line that says why
    */
   function endChatOf(id: string, line: string): void {
-    chatOpen = false;
-    chat = null;
-    chatDecisionId = null;
-    invalidateChat();
+    if (chatTarget?.id !== id) {
+      return;
+    }
+    setChatOpen(false);
     notices = [{ id: `${id}-chat`, text: line }, ...notices];
   }
 
@@ -782,7 +909,7 @@
               };
         }
         ownRequests.delete(id);
-        if (chatDecisionId === id) {
+        if (chatTarget?.id === id) {
           endChatOf(id, answeredElsewhereNotice(id, answer.channel, answer.device));
         }
         removeDecision(id);
@@ -798,7 +925,7 @@
         pendingOwnAnswers.delete(id);
         announcedOwnAnswers.delete(id);
         inFlightAnswers.delete(id);
-        if (chatDecisionId === id) {
+        if (chatTarget?.id === id) {
           // A revision that removed the need for the decision withdraws it; every other outcome
           // (answered, waived, declined) is an answer, and the chat ends with it as answered.
           endChatOf(
@@ -1023,8 +1150,15 @@
     return dec.parts.some((part, index) => Boolean(isSubmitting[keyOf(dec, part, index)]));
   }
 
-  function isChatting(dec: DecisionEnvelope): boolean {
-    return chatOpen && chatDecisionId === dec.id;
+  /**
+   * Whether the decision's answers are held back: its chat is docked and the role is writing a reply
+   * or a proposal waits for _Accept_ or _Reject_ (`chat.adoc`, `decisions.adoc#chat`).
+   *
+   * @param dec a decision
+   * @returns `true` while an answer would cut into the chat's work
+   */
+  function answersHeld(dec: DecisionEnvelope): boolean {
+    return chatDocked && chatTarget?.id === dec.id && chatHold !== null;
   }
 
   /** A new client request id, so the answered event can be attributed to this client's answer. */
@@ -1220,12 +1354,36 @@
     }
   }
 
-  /** Closes the chat panel; a load or answer still in flight must not reopen it. */
-  function closeChatPanel(): void {
-    chatDecisionId = null;
-    chatOpen = false;
-    chat = null;
-    invalidateChat();
+  /** Hides the chat; the address loses `chat` and the decision keeps the space. */
+  function hideDecisionChat(): void {
+    setChatOpen(false);
+  }
+
+  /**
+   * Opens the decision's own chat at the address; a chat already docked takes the focus instead. In
+   * place the footer's act is the decision's own address (`decisions.adoc#chat`).
+   *
+   * @param dec the decision the act belongs to
+   */
+  function openDecisionChat(dec: DecisionEnvelope): void {
+    if (chatDocked && chatTarget?.id === dec.id) {
+      focusChat();
+      return;
+    }
+    if (chatTargetFor(dec) === null) {
+      return;
+    }
+    if (chatTarget?.id !== dec.id) {
+      selectDecision(dec.id, 'replace');
+    }
+    setChatOpen(true);
+  }
+
+  /** Moves the focus into the docked chat's composer. */
+  function focusChat(): void {
+    const chat = document.querySelector<HTMLElement>('[data-testid="chat"]');
+    const field = chat?.querySelector<HTMLElement>('textarea, [role="textbox"], button');
+    field?.focus();
   }
 
   /**
@@ -1238,148 +1396,64 @@
     if (activeId === id) closeDetail();
   }
 
-  function reasonOf(err: unknown): string {
-    return actFailureText(err, $t('error.unknown.fix'));
-  }
-
-  async function openChat(dec: DecisionEnvelope): Promise<void> {
-    invalidateChat();
-    const generation = chatGeneration;
-    chatDecisionId = dec.id;
-    chatOpen = true;
-    chat = null;
-    chatNotice = '';
-    try {
-      const loaded = await apiClient.getDecisionChat(dec.id);
-      // The operator may have switched to another decision's chat, or reopened this one, while
-      // this load ran: the answer belongs to the panel it was asked for, never to a newer one.
-      if (chatGeneration === generation) chat = loaded;
-    } catch (err: unknown) {
-      if (chatGeneration === generation) {
-        chatNotice = $t('decision.chat.unavailable', { reason: reasonOf(err) });
-        chatOpen = false;
-      }
-    }
+  /**
+   * @param dec a decision
+   * @returns the catalogue key of why the decision has no chat: a waiver, or a scope whose address the
+   *   contract does not name yet (`decisions.adoc#chat`, PLAN-140's Q1)
+   */
+  function chatNotOfferedKey(dec: DecisionEnvelope): string {
+    return dec.is_waiver ? 'decision.chat.none_for_waiver' : 'decision.chat.no_role';
   }
 
   /**
-   * Holds one decision's chat busy, under this operation's token.
-   *
-   * @param id the decision whose chat has a request in flight
-   * @returns the release of this operation's hold
+   * @param dec a decision
+   * @returns the chat's subject for the decision, or `null` where the contract names no address
    */
-  function holdChatBusy(id: string): () => void {
-    const token = ++chatBusyToken;
-    chatBusy = { ...chatBusy, [id]: token };
-    return () => {
-      // A later operation on the same decision owns the marker now; its own release clears it.
-      if (chatBusy[id] !== token) return;
-      const next = { ...chatBusy };
-      delete next[id];
-      chatBusy = next;
-    };
-  }
-
-  async function sendChat(text: string): Promise<void> {
-    const decisionId = chatDecisionId;
-    if (!decisionId) return;
-    const generation = chatGeneration;
-    const release = holdChatBusy(decisionId);
-    try {
-      const answered = await apiClient.decisionChatTurn(decisionId, text);
-      if (chatGeneration === generation) chat = answered;
-    } catch (err: unknown) {
-      if (chatGeneration === generation) {
-        chatNotice = $t('decision.chat.unavailable', { reason: reasonOf(err) });
-      }
-    } finally {
-      release();
+  function chatTargetFor(dec: DecisionEnvelope): ChatTarget | null {
+    if (dec.is_waiver) {
+      return null;
     }
-  }
-
-  async function answerChatProposal(accept: boolean): Promise<void> {
-    if (!chatDecisionId) return;
-    // The panel can be closed, or another decision's panel opened, while the answer is in flight,
-    // so the decision, its revision and the generation it belongs to are carried past the await:
-    // a late answer never replaces another panel's transcript or a revised decision's answer.
-    const decisionId = chatDecisionId;
-    const generation = chatGeneration;
-    const revision = decisions.find((entry) => entry.id === decisionId)?.revision ?? 1;
-    const proposal = chat?.proposal;
-    const release = holdChatBusy(decisionId);
-    try {
-      const answered = await apiClient.answerDecisionChatProposal(decisionId, accept);
-      if (chatGeneration === generation) {
-        chat = answered;
-      }
-      if (accept && proposal?.after) {
-        takeProposedAnswer(
-          decisionId,
-          proposal.after,
-          proposal.applies ?? '',
-          generation,
-          revision,
-        );
-      }
-    } catch (err: unknown) {
-      if (chatGeneration === generation) {
-        chatNotice = $t('decision.chat.unavailable', { reason: reasonOf(err) });
-      }
-    } finally {
-      release();
+    if (dec.scope === 'plan' && dec.plan) {
+      return { kind: 'decision', id: dec.id, scope: { kind: 'plan', id: dec.plan } };
     }
+    // A project's setup question is the workspace's: only the plan and the workspace scopes have an
+    // address today; epic and machine wait for the envelope to name their ids (`decisions.adoc#chat`).
+    if (dec.scope === 'setup' && dec.project) {
+      return { kind: 'decision', id: dec.id, scope: { kind: 'workspace', projectId: dec.project } };
+    }
+    return null;
   }
 
-  /** Takes a proposed answer as the operator's own words and reads it back. */
-  function takeProposedAnswer(
-    decisionId: string,
-    words: string,
-    applies: string,
-    generation: number,
-    revision: number,
-  ): void {
+  /**
+   * Takes an accepted proposal as the operator's own words: the chat ends with it, and the words go
+   * to `decision.interpret` so the read-back stands in the decision's column, never in the chat.
+   *
+   * @param proposal the accepted `answer` proposal
+   */
+  function takeProposedAnswer(proposal: ChatProposal): void {
+    const decisionId = chatTarget?.id;
+    if (!decisionId || !proposal.after) {
+      return;
+    }
     const dec = decisions.find((entry) => entry.id === decisionId);
-    if (!dec || dec.parts.length === 0) return;
-    // Only the chat this answer belongs to closes: a panel the operator opened meanwhile stays.
-    if (chatGeneration === generation && chatDecisionId === decisionId) {
-      chatOpen = false;
-      invalidateChat();
+    if (!dec || dec.parts.length === 0) {
+      return;
     }
-    // An answer to an earlier revision of the decision does not apply to its current revision.
-    if ((dec.revision ?? 1) !== revision) return;
-    const match = /part\s+(\d+)/i.exec(applies);
-    const index = match
-      ? Math.max(0, Math.min(dec.parts.length - 1, Number.parseInt(match[1], 10) - 1))
-      : 0;
-    const part = dec.parts[index];
-    const key = keyOf(dec, part, index);
-    ownWordsTexts[key] = words;
+    // A proposal made before a revision of the decision no longer answers it: the chat ends and the
+    // revised decision's own line says why (`decision.outcome.revised`).
+    if ((dec.revision ?? 1) !== openedRevision) {
+      setChatOpen(false);
+      return;
+    }
+    setChatOpen(false);
+    // The contract names no part on an `answer` proposal (`ChatProposal.applies` is a time point), so
+    // the words answer the decision's first part, as the chat's read-back always did.
+    const part = dec.parts[0];
+    const key = keyOf(dec, part, 0);
+    ownWordsTexts[key] = proposal.after;
     ownWordsMode[key] = true;
     interpretations[key] = null;
-    void interpretOwnWords(dec, part, index);
-  }
-
-  async function endTheChat(): Promise<void> {
-    if (!chatDecisionId) return;
-    // The panel can be left while the chat is ended, and another decision's chat opened meanwhile:
-    // only the chat this act ended is closed when it answers, and only the open it belonged to.
-    const decisionId = chatDecisionId;
-    const generation = chatGeneration;
-    const release = holdChatBusy(decisionId);
-    try {
-      await apiClient.endDecisionChat(decisionId);
-    } catch {
-      // Closing the panel is the operator's act; a chat the runtime already closed stays closed.
-    } finally {
-      if (chatGeneration === generation && chatDecisionId === decisionId) {
-        chatOpen = false;
-        chat = null;
-        chatNotice = '';
-        chatDecisionId = null;
-        invalidateChat();
-      }
-      release();
-    }
+    void interpretOwnWords(dec, part, 0);
   }
 
   /** Whether a costly or irreversible decision keeps its recommendation one step away. */
@@ -1430,7 +1504,7 @@
     dec: DecisionEnvelope,
     part: DecisionPart,
   ): Array<RadioOption & CheckOption> {
-    const disabled = isChatting(dec);
+    const disabled = answersHeld(dec);
     return part.options.map((option) => {
       const support = option.quorum_support;
       const pieces = [
@@ -1512,7 +1586,17 @@
     }
     syncedRouteDecision = id;
     runtimeStore.update((s) => ({ ...s, currentRoute: 'decision', selectedDecisionId: id }));
-    writeAddress({ route: 'decision', decisionId: id }, intent);
+    // The address keeps the chat it shows: moving to a sibling decision must not drop `chat=open`.
+    writeAddress(
+      {
+        route: 'decision',
+        decisionId: id,
+        ...(chatOpen
+          ? { chat: true, turn: $runtimeStore.chatTurn ?? undefined }
+          : {}),
+      },
+      intent,
+    );
     void tick().then(() => {
       const heading = document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1');
       heading?.focus();
@@ -1568,7 +1652,7 @@
       }
     }
     const dec = activeDecision;
-    if (dec === null || dec.is_waiver || isChatting(dec) || isSubmittingDecision(dec)) return;
+    if (dec === null || dec.is_waiver || answersHeld(dec) || isSubmittingDecision(dec)) return;
     if (!allPartsAnswered(dec)) return;
     event.preventDefault();
     void submitDecision(dec);
@@ -1764,6 +1848,14 @@
         </div>
       {/if}
       {@render outcomeLine()}
+      {#if chatUnavailable}
+        <p class="decision-chat__notice" role="alert" data-testid="decision-chat-notice">
+          <span>{chatUnavailable}</span>
+          <Button variant="ghost" size="sm" onclick={() => setChatOpen(false)}>
+            {$t('common.action.close')}
+          </Button>
+        </p>
+      {/if}
       {#if activeDecision.is_waiver}
         {@render waiverDetail(activeDecision)}
       {:else}
@@ -1980,7 +2072,7 @@
             <Button
               variant="ghost"
               size="sm"
-              disabled={isChatting(dec)}
+              disabled={answersHeld(dec)}
               aria-pressed={ownWordsMode[keyOf(dec, part, pIdx)] ? 'true' : 'false'}
               data-advisory={$t('decision.answer.own_words.title')}
               onclick={() => {
@@ -2050,7 +2142,7 @@
                           size="sm"
                           variant="primary"
                           data-advisory={$t('decision.readback.confirm.title')}
-                          disabled={isChatting(dec)}
+                          disabled={answersHeld(dec)}
                           onclick={() => submitOwnWordsAnswer(dec, part, pIdx)}
                         >
                           {$t('decision.readback.confirm')}
@@ -2100,25 +2192,54 @@
   {/each}
 
   <footer class="decision-actions">
+    {#if answersHeld(dec)}
+      <Button
+        variant="ghost"
+        size="sm"
+        data-testid="decision-chat-hold"
+        onclick={() => openDecisionChat(dec)}
+      >
+        {$t('web.chat.answers_wait', {
+          reason: chatHold === 'proposal' ? 'proposal' : 'other',
+        })}
+      </Button>
+    {/if}
     <Button
       variant="primary"
-      disabled={!allPartsAnswered(dec) || isSubmittingDecision(dec) || isChatting(dec)}
+      disabled={!allPartsAnswered(dec) || isSubmittingDecision(dec) || answersHeld(dec)}
       onclick={() => submitDecision(dec)}
       data-advisory={$t('decision.confirm.action.title')}
     >
       {$t('decision.confirm.action')}
     </Button>
+    {#if inPlace && chatTargetFor(dec) !== null}
+      <span class="decision-chat-act">
+        <Link
+          look="button"
+          href={`/decisions/${encodeURIComponent(dec.id)}?chat=open`}
+          label={$t('decision.chat.open')}
+        />
+      </span>
+    {:else}
+      <Button
+        variant="secondary"
+        disabled={isSubmittingDecision(dec) || chatTargetFor(dec) === null}
+        disabledReason={chatTargetFor(dec) === null ? $t(chatNotOfferedKey(dec)) : undefined}
+        onclick={() => openDecisionChat(dec)}
+        data-advisory={$t('decision.answer.chat.title')}
+      >
+        {$t('decision.chat.open')}
+        {#if chatHiddenReplies > 0}
+          <CountBadge
+            count={chatHiddenReplies}
+            label={$t('control.chat.replies', { count: chatHiddenReplies })}
+          />
+        {/if}
+      </Button>
+    {/if}
     <Button
       variant="secondary"
-      disabled={isChatting(dec) || isSubmittingDecision(dec)}
-      onclick={() => openChat(dec)}
-      data-advisory={$t('decision.answer.chat.title')}
-    >
-      {$t('decision.answer.chat')}
-    </Button>
-    <Button
-      variant="secondary"
-      disabled={isSubmittingDecision(dec) || isChatting(dec)}
+      disabled={isSubmittingDecision(dec) || answersHeld(dec)}
       onclick={() => submitWithdraw(dec)}
       data-advisory={$t('decision.answer.none_fits.title', { subject: dec.scope })}
     >
@@ -2132,34 +2253,21 @@
       {$t('decision.answer.later')}
     </Button>
   </footer>
-
-  {#if chatNotice}
-    <p class="decision-chat__notice" role="alert" data-testid="decision-chat-notice">
-      {chatNotice}
-    </p>
-  {/if}
 {/snippet}
 
 {#snippet chatSide()}
   <div class="decision-chat" data-testid="decision-chat">
-    <p class="decision-chat__open" role="status">
-      {$t('decision.chat.stays_open', { id: chatDecisionId ?? '' })}
-    </p>
-    <ChatPanel
-      open={true}
-      role={chat?.role ?? ''}
-      subject={chat?.subject_id ?? chatDecisionId ?? ''}
-      turns={chat?.turns ?? []}
-      proposal={chat?.proposal ?? null}
-      available={chat !== null}
-      busy={chatDecisionId !== null && chatBusy[chatDecisionId] !== undefined}
-      onSend={sendChat}
-      onEnd={endTheChat}
-      onAccept={() => answerChatProposal(true)}
-      onReject={() => answerChatProposal(false)}
-      onClose={closeChatPanel}
-      acceptLabel={$t('decision.chat.answer_proposed')}
-    />
+    {#if chatStore && chatSubject}
+      <Chat
+        subject={chatSubject}
+        scope="decision"
+        archive={false}
+        store={chatStore}
+        turnId={$runtimeStore.chatTurn}
+        hideAct={false}
+        onhide={hideDecisionChat}
+      />
+    {/if}
   </div>
 {/snippet}
 
@@ -2186,9 +2294,9 @@
       column={listColumn}
       object={activeDecision === null ? undefined : objectColumn}
       {pinned}
-      side={chatOpen ? chatSide : undefined}
-      sideOpen={chatOpen}
-      onHideSide={closeChatPanel}
+      side={chatDocked ? chatSide : undefined}
+      sideOpen={chatDocked}
+      onHideSide={hideDecisionChat}
     />
   {/if}
 </div>
@@ -2495,11 +2603,20 @@
     padding: var(--space-2);
   }
 
-  .decision-chat__open,
   .decision-chat__notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
     margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
+  }
+
+  .decision-chat-act {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   @media (max-width: 767px) {
