@@ -1362,19 +1362,10 @@
       chatNotice = $t('decision.chat.no_role');
       return;
     }
-    if (inPlace) {
-      navigateToDecision(dec.id);
-      return;
-    }
     if (chatTarget?.id !== dec.id) {
       selectDecision(dec.id, 'replace');
     }
     setChatOpen(true);
-  }
-
-  /** Leaves an in-place column for the decision's own address, its chat open. */
-  function navigateToDecision(id: string): void {
-    globalThis.location.assign(`/decisions/${encodeURIComponent(id)}?chat=open`);
   }
 
   /**
@@ -2187,14 +2178,22 @@
     >
       {$t('decision.confirm.action')}
     </Button>
-    <Button
-      variant="secondary"
-      disabled={answersHeld(dec) || isSubmittingDecision(dec)}
-      onclick={() => openDecisionChat(dec)}
-      data-advisory={$t('decision.answer.chat.title')}
-    >
-      {$t('decision.answer.chat')}
-    </Button>
+    {#if inPlace && !dec.is_waiver}
+      <Link
+        look="button"
+        href={`/decisions/${encodeURIComponent(dec.id)}?chat=open`}
+        label={$t('decision.answer.chat')}
+      />
+    {:else}
+      <Button
+        variant="secondary"
+        disabled={answersHeld(dec) || isSubmittingDecision(dec)}
+        onclick={() => openDecisionChat(dec)}
+        data-advisory={$t('decision.answer.chat.title')}
+      >
+        {$t('decision.answer.chat')}
+      </Button>
+    {/if}
     <Button
       variant="secondary"
       disabled={isSubmittingDecision(dec) || answersHeld(dec)}
