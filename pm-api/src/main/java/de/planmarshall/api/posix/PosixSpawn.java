@@ -8,7 +8,6 @@
  * the root of this repository.
  */
 package de.planmarshall.api.posix;
-import org.jspecify.annotations.Nullable;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
@@ -21,6 +20,7 @@ import java.lang.invoke.MethodHandle;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Starts a process through {@code posix_spawn(3)} by FFM, JDK only, following a {@link SpawnPlan};

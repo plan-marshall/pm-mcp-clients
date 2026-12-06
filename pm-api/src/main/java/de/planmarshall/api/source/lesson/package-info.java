@@ -12,4 +12,7 @@
  * check of a chosen lesson against the repository tree, and the claim and retirement of that
  * lesson (UC-STA-8).
  */
+@NullMarked
 package de.planmarshall.api.source.lesson;
+
+import org.jspecify.annotations.NullMarked;

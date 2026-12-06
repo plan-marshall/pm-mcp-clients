@@ -50,12 +50,15 @@ public record UnclaimedLessonSummary(
     private static final String FIELD_CITING_PLAN_ID = "citing_plan_id";
     private static final String FIELD_SYMBOLS_CITED = "symbols_cited";
 
-    public UnclaimedLessonSummary {
-        Objects.requireNonNull(lessonId, "lessonId");
-        Objects.requireNonNull(title, FIELD_TITLE);
-        summary = summary == null ? "" : summary;
-        recordedAt = recordedAt == null ? Instant.now() : recordedAt;
-        symbolsCited = symbolsCited == null ? List.of() : List.copyOf(symbolsCited);
+    public UnclaimedLessonSummary(String lessonId, String title, @Nullable String summary,
+                                  @Nullable Instant recordedAt, @Nullable String citingPlanId,
+                                  @Nullable List<String> symbolsCited) {
+        this.lessonId = Objects.requireNonNull(lessonId, "lessonId");
+        this.title = Objects.requireNonNull(title, FIELD_TITLE);
+        this.summary = summary == null ? "" : summary;
+        this.recordedAt = recordedAt == null ? Instant.now() : recordedAt;
+        this.citingPlanId = citingPlanId;
+        this.symbolsCited = symbolsCited == null ? List.of() : List.copyOf(symbolsCited);
     }
 
     /**

@@ -110,7 +110,7 @@ public class JsonTree {
      * @param value     the tree value
      * @throws IOException on write failure
      */
-    public static void writeValue(JsonGenerator generator, Object value) throws IOException {
+    public static void writeValue(JsonGenerator generator, @Nullable Object value) throws IOException {
         write(generator, value);
     }
 
@@ -158,7 +158,7 @@ public class JsonTree {
      * @param value the tree
      * @return the ASCII JSON text
      */
-    public static String writeAscii(Object value) {
+    public static String writeAscii(@Nullable Object value) {
         return write(ASCII_FACTORY, value);
     }
 
@@ -168,7 +168,7 @@ public class JsonTree {
      * @param value the tree
      * @return the JSON bytes
      */
-    public static byte[] writeBytes(Object value) {
+    public static byte[] writeBytes(@Nullable Object value) {
         return write(value).getBytes(StandardCharsets.UTF_8);
     }
 

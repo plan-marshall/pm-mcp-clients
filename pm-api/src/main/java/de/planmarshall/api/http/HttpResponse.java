@@ -8,11 +8,11 @@
  * the root of this repository.
  */
 package de.planmarshall.api.http;
-import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A completely read HTTP response.

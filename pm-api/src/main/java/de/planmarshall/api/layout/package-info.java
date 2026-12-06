@@ -16,4 +16,7 @@
  * Specification: {@code doc/specification/cli-and-security/01-cli-and-installer.adoc} (CLI &amp;
  * Security, Installation Layout).
  */
+@NullMarked
 package de.planmarshall.api.layout;
+
+import org.jspecify.annotations.NullMarked;

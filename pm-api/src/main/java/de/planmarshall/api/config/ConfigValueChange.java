@@ -67,8 +67,8 @@ public record ConfigValueChange(
      *
      * @return map representation
      */
-    public Map<String, Object> toMap() {
-        var map = new LinkedHashMap<String, Object>();
+    public Map<String, @Nullable Object> toMap() {
+        var map = new LinkedHashMap<String, @Nullable Object>();
         if (!deletion) {
             map.put(FIELD_VALUE, value);
         }

@@ -1,0 +1,13 @@
+package fixture;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
+
+class BufferedReaderDocReadFixture {
+
+    BufferedReader reads(FileSystem fileSystem) throws IOException {
+        return Files.newBufferedReader(fileSystem.getPath("doc/specification/example.md"));
+    }
+}

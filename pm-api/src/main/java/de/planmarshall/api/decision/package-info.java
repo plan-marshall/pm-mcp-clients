@@ -14,4 +14,7 @@
  * decision or a waiver names: its scope, its interpretation type, its answer type, its reversible
  * class, and the gate under waiver.
  */
+@NullMarked
 package de.planmarshall.api.decision;
+
+import org.jspecify.annotations.NullMarked;

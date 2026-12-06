@@ -10,4 +10,7 @@
 /**
  * Data contracts, process tree representations, worker activity logs, and events for UC-PLN-1 and UC-PLN-5.
  */
+@NullMarked
 package de.planmarshall.api.process;
+
+import org.jspecify.annotations.NullMarked;

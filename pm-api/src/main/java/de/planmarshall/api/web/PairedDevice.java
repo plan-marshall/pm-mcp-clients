@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -43,12 +44,13 @@ public record PairedDevice(
     private static final String FIELD_LAST_USED_AT = "last_used_at";
     private static final String DEFAULT_ORIGIN = "loopback";
 
-    public PairedDevice {
-        Objects.requireNonNull(deviceId, "deviceId");
-        Objects.requireNonNull(label, FIELD_LABEL);
-        pairedFrom = pairedFrom == null || pairedFrom.isBlank() ? DEFAULT_ORIGIN : pairedFrom;
-        Objects.requireNonNull(createdAt, "createdAt");
-        Objects.requireNonNull(lastUsedAt, "lastUsedAt");
+    public PairedDevice(String deviceId, String label, @Nullable String pairedFrom, Instant createdAt,
+                        Instant lastUsedAt) {
+        this.deviceId = Objects.requireNonNull(deviceId, "deviceId");
+        this.label = Objects.requireNonNull(label, FIELD_LABEL);
+        this.pairedFrom = pairedFrom == null || pairedFrom.isBlank() ? DEFAULT_ORIGIN : pairedFrom;
+        this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+        this.lastUsedAt = Objects.requireNonNull(lastUsedAt, "lastUsedAt");
     }
 
     /**

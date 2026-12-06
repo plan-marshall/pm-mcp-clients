@@ -1,0 +1,12 @@
+package fixture;
+
+import java.nio.file.FileSystem;
+import java.nio.file.Files;
+import java.util.stream.Stream;
+
+class LinesDocReadFixture {
+
+    Stream<String> reads(FileSystem fileSystem) {
+        return Files.lines(fileSystem.getPath("doc/specification/example.md"));
+    }
+}

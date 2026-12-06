@@ -15,4 +15,7 @@
  * {@code GET /api/v1/config}) and {@code pm-mcp-core/doc/specification/store-schemas/08-project-configuration-local.adoc}
  * (Project Values over Machine Values).
  */
+@NullMarked
 package de.planmarshall.api.config;
+
+import org.jspecify.annotations.NullMarked;

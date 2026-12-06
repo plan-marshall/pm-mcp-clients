@@ -11,4 +11,7 @@
  * Data contracts, event payloads, and snapshot representations for system metrics,
  * runtime lifecycle, and cleanup operations (UC-SYS-1..3).
  */
+@NullMarked
 package de.planmarshall.api.system;
+
+import org.jspecify.annotations.NullMarked;

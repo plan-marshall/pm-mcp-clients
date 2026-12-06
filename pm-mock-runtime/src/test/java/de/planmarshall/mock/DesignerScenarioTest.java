@@ -243,7 +243,7 @@ class DesignerScenarioTest {
 
                 var removed = client.send(new HttpRequest("DELETE",
                         "/api/v1/projects/pm-mcp-clients/workflows/landing.custom",
-                        Map.of("Authorization", auth), null));
+                        Map.of("Authorization", auth), new byte[0]));
                 assertEquals(200, removed.status());
                 assertEquals("unit.removed", sse.next().event());
 
@@ -273,7 +273,7 @@ class DesignerScenarioTest {
             assertEquals(400, traversal.status());
 
             var compiledOnly = client.send(new HttpRequest("DELETE", "/api/v1/workflows/epic",
-                    Map.of("Authorization", auth), null));
+                    Map.of("Authorization", auth), new byte[0]));
             assertEquals(409, compiledOnly.status());
             assertEquals("unit_not_designable",
                     JsonTree.string(JsonTree.asObject(JsonTree.parse(compiledOnly.body())), "error"));
@@ -321,7 +321,7 @@ class DesignerScenarioTest {
             assertEquals("sha256:machine-r2", result.catalogueDigest());
 
             var removed = client.send(new HttpRequest("DELETE", "/api/v1/workflows/landing.custom",
-                    Map.of("Authorization", auth), null));
+                    Map.of("Authorization", auth), new byte[0]));
             assertEquals(200, removed.status());
             var machine = client.send(HttpRequest.get("/api/v1/workflows").withHeader("Authorization", auth));
             assertEquals(3, WorkflowUnit.parseList(new String(machine.body())).size());
@@ -400,7 +400,7 @@ class DesignerScenarioTest {
             assertEquals("invalid_arguments", errorOf(noText.bodyText()), "the catalogue's code for a bad body");
 
             var emptyName = client.send(new HttpRequest("DELETE", "/api/v1/workflows/",
-                    Map.of("Authorization", auth), null));
+                    Map.of("Authorization", auth), new byte[0]));
             assertEquals(400, emptyName.status());
         }
     }
@@ -468,19 +468,19 @@ class DesignerScenarioTest {
             var auth = "Bearer " + runtime.token();
 
             var badRemoval = client.send(new HttpRequest("DELETE", "/api/v1/workflows/Bad-Name",
-                    Map.of("Authorization", auth), null));
+                    Map.of("Authorization", auth), new byte[0]));
             assertEquals(400, badRemoval.status());
 
             assertEquals(404, client.send(new HttpRequest("PUT", "/api/v1/workflows",
                     Map.of("Authorization", auth), "{}".getBytes())).status());
             assertEquals(404, client.send(new HttpRequest("DELETE", "/api/v1/workflows/catalogue",
-                    Map.of("Authorization", auth), null)).status());
+                    Map.of("Authorization", auth), new byte[0])).status());
             assertEquals(404, client.send(new HttpRequest("GET", "/api/v1/workflows/validate",
-                    Map.of("Authorization", auth), null)).status());
+                    Map.of("Authorization", auth), new byte[0])).status());
             assertEquals(404, client.send(new HttpRequest("PATCH", "/api/v1/workflows/landing.custom",
                     Map.of("Authorization", auth), "{}".getBytes())).status());
             assertEquals(404, client.send(new HttpRequest("GET", "/api/v1/projects/a/b/workflows",
-                    Map.of("Authorization", auth), null)).status());
+                    Map.of("Authorization", auth), new byte[0])).status());
         }
     }
 }

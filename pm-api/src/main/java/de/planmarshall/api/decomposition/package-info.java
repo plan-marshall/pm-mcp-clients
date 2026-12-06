@@ -12,4 +12,7 @@
  * hold, the checks the server runs on them, the operator's instruction, and the commit of the cut
  * (UC-STA-6).
  */
+@NullMarked
 package de.planmarshall.api.decomposition;
+
+import org.jspecify.annotations.NullMarked;

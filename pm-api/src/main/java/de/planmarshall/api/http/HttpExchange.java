@@ -8,7 +8,6 @@
  * the root of this repository.
  */
 package de.planmarshall.api.http;
-import org.jspecify.annotations.Nullable;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -17,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One open request/response exchange: the response head has been read, the body is read through

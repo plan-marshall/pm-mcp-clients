@@ -506,7 +506,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         public Integer call() throws IOException {
             context.gate().verify();
             var out = spec.commandLine().getOut();
-            var response = context.runtime(true).send(new HttpRequest("DELETE", path(key), Map.of(), null));
+            var response = context.runtime(true).send(new HttpRequest("DELETE", path(key), Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
                 out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
                                     STORED, Map.of(KEY, key, COUNT, 0)));

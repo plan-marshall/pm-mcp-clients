@@ -18,4 +18,7 @@
  * {@code plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc}
  * (Local API).
  */
+@NullMarked
 package de.planmarshall.api.interaction;
+
+import org.jspecify.annotations.NullMarked;

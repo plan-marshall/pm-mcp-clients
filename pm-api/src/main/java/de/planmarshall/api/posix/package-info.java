@@ -13,4 +13,7 @@
  * the plan of one spawn in plain Java ({@link de.planmarshall.api.posix.SpawnPlan}), and the downcalls
  * ({@link de.planmarshall.api.posix.PosixSpawn}).
  */
+@NullMarked
 package de.planmarshall.api.posix;
+
+import org.jspecify.annotations.NullMarked;

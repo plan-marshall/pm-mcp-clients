@@ -10,4 +10,7 @@
 /**
  * Data contracts, enumerations, and events for the Overview of Running Work across projects (UC-PLN-4).
  */
+@NullMarked
 package de.planmarshall.api.overview;
+
+import org.jspecify.annotations.NullMarked;

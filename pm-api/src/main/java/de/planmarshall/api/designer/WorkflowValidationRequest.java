@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -32,10 +33,10 @@ import de.planmarshall.api.json.JsonTree;
  */
 public record WorkflowValidationRequest(
         String text,
-        String unitKind,
-        String unitName,
-        String project,
-        String digest
+        @Nullable String unitKind,
+        @Nullable String unitName,
+        @Nullable String project,
+        @Nullable String digest
 ) {
     private static final String FIELD_TEXT = "text";
     private static final String FIELD_UNIT_KIND = "unit_kind";

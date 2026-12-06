@@ -13,4 +13,7 @@
  * <p>
  * Specification: {@code doc/specification/runtime-model/01-processes-and-transport.adoc} (Local API).
  */
+@NullMarked
 package de.planmarshall.api.resource;
+
+import org.jspecify.annotations.NullMarked;

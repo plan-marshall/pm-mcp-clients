@@ -12,4 +12,7 @@
  * their precedence, the session ID variable, and the version probe per host. The package names no
  * harness; which hosts exist is data, the profile documents below {@code classpath:/profiles}.
  */
+@NullMarked
 package de.planmarshall.api.host;
+
+import org.jspecify.annotations.NullMarked;

@@ -108,7 +108,7 @@ class PairedDevicesScenarioTest {
                 var sse = exchange.events();
 
                 var res = client.send(new HttpRequest("DELETE", "/api/v1/web/devices/dev-3",
-                        Map.of("Authorization", auth), null));
+                        Map.of("Authorization", auth), new byte[0]));
                 assertEquals(200, res.status());
 
                 var revokedEvent = sse.next();
@@ -142,7 +142,7 @@ class PairedDevicesScenarioTest {
             assertEquals(Boolean.TRUE, webBefore.get("lan"));
 
             var res = client.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan",
-                    Map.of("Authorization", auth), null));
+                    Map.of("Authorization", auth), new byte[0]));
             assertEquals(200, res.status());
 
             var statusAfter = client.send(HttpRequest.get("/api/v1/status").withHeader("Authorization", auth));
@@ -175,7 +175,7 @@ class PairedDevicesScenarioTest {
 
             var unknownDevice = "dev-" + Generators.letterStrings(4, 10).next();
             var res = client.send(new HttpRequest("DELETE", "/api/v1/web/devices/" + unknownDevice,
-                    Map.of("Authorization", auth), null));
+                    Map.of("Authorization", auth), new byte[0]));
             assertEquals(404, res.status());
         }
     }

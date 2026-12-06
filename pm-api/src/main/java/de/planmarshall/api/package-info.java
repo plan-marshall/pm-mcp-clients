@@ -13,4 +13,7 @@
  * <p>
  * Depends only on the JDK and the streaming API of {@code jackson-core}.
  */
+@NullMarked
 package de.planmarshall.api;
+
+import org.jspecify.annotations.NullMarked;

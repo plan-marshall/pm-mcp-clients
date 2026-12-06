@@ -55,14 +55,24 @@ public record ProcessNode(
     private static final String STATE_KEY = "state";
     private static final String KIND_STATE = "state";
 
-    public ProcessNode {
-        Objects.requireNonNull(nodeId, "nodeId");
-        title = title != null ? title : nodeId;
-        kind = kind != null ? kind : KIND_STATE;
-        state = state != null ? state : "planned";
-        subNodes = subNodes != null ? List.copyOf(subNodes) : List.of();
-        leafTasks = leafTasks != null ? List.copyOf(leafTasks) : List.of();
-        links = links != null ? Map.copyOf(links) : Map.of();
+    public ProcessNode(String nodeId, @Nullable String title, @Nullable String kind, @Nullable String state,
+                       int runCount, int currentRun, long durationSeconds, @Nullable String pruneReason,
+                       @Nullable List<ProcessNode> subNodes, @Nullable List<LeafTask> leafTasks,
+                       @Nullable LeafJob leafJob, @Nullable String waitsFor,
+                       @Nullable Map<String, String> links) {
+        this.nodeId = Objects.requireNonNull(nodeId, "nodeId");
+        this.title = title != null ? title : nodeId;
+        this.kind = kind != null ? kind : KIND_STATE;
+        this.state = state != null ? state : "planned";
+        this.runCount = runCount;
+        this.currentRun = currentRun;
+        this.durationSeconds = durationSeconds;
+        this.pruneReason = pruneReason;
+        this.subNodes = subNodes != null ? List.copyOf(subNodes) : List.of();
+        this.leafTasks = leafTasks != null ? List.copyOf(leafTasks) : List.of();
+        this.leafJob = leafJob;
+        this.waitsFor = waitsFor;
+        this.links = links != null ? Map.copyOf(links) : Map.of();
     }
 
     public Map<String, Object> toMap() {

@@ -1,0 +1,12 @@
+package fixture;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+class SimilarDocSegmentReadFixture {
+
+    String reads() {
+        return Files.readString(Path.of("javadoc/example.md"))
+                + Files.readString(Path.of("adoc/example.md"));
+    }
+}

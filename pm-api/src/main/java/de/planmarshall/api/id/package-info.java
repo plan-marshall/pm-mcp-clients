@@ -12,4 +12,7 @@
  * <p>
  * Specification: {@code pm-mcp-core/doc/specification/identifiers.adoc}.
  */
+@NullMarked
 package de.planmarshall.api.id;
+
+import org.jspecify.annotations.NullMarked;

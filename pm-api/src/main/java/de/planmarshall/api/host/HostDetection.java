@@ -8,7 +8,6 @@
  * the root of this repository.
  */
 package de.planmarshall.api.host;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The host-detection table (Client Profiles Specification, Host-Detection Table): per host its
@@ -100,11 +100,18 @@ public class HostDetection {
          * @param modelSource       the model source
          * @param provisional       whether a value is provisional
          */
-        public Host {
-            Objects.requireNonNull(client, "client");
-            primarySignals = List.copyOf(primarySignals);
-            secondarySignals = List.copyOf(secondarySignals);
-            versionProbe = List.copyOf(versionProbe);
+        public Host(String client, List<Signal> primarySignals, List<Signal> secondarySignals,
+                    @Nullable String sessionIdVariable, @Nullable List<String> versionProbe,
+                    @Nullable String versionPattern, String modelSource,
+                    boolean provisional) {
+            this.client = Objects.requireNonNull(client, "client");
+            this.primarySignals = List.copyOf(primarySignals);
+            this.secondarySignals = List.copyOf(secondarySignals);
+            this.sessionIdVariable = sessionIdVariable;
+            this.versionProbe = versionProbe == null ? List.of() : List.copyOf(versionProbe);
+            this.versionPattern = versionPattern;
+            this.modelSource = modelSource;
+            this.provisional = provisional;
         }
 
         /**
@@ -183,7 +190,7 @@ public class HostDetection {
     private static Host toHost(ProfileDocumentReader.Profile profile) {
         var identity = profile.identity();
         return new Host(profile.clientId(), profile.detection().primarySignals(), profile.detection().secondarySignals(),
-                identity.sessionIdVariable(), identity.versionProbe() == null ? List.of() : identity.versionProbe(),
+                identity.sessionIdVariable(), identity.versionProbe(),
                 identity.versionPattern(), identity.modelSource(), identity.provisional());
     }
 }

@@ -1,0 +1,7 @@
+package fixture;
+
+import de.cuioss.test.juli.junit5.EnableTestLogger;
+
+@EnableTestLogger
+private class ModifierLoggingFixture {
+}

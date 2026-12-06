@@ -126,7 +126,7 @@ class UnixSocketHttpClientTest {
         @Test
         @DisplayName("sends Content-Length 0 for a POST without body and none for a GET")
         void contentLengthRules() {
-            var post = new String(UnixSocketHttpClient.encode(new HttpRequest("POST", "/p", Map.of(), null)),
+            var post = new String(UnixSocketHttpClient.encode(new HttpRequest("POST", "/p", Map.of(), new byte[0])),
                     StandardCharsets.UTF_8);
             var get = new String(UnixSocketHttpClient.encode(HttpRequest.get("/g")), StandardCharsets.UTF_8);
 

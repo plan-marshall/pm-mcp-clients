@@ -12,4 +12,7 @@
  * <p>
  * Provides server-side resource-bundle loading and formatting across languages and areas.
  */
+@NullMarked
 package de.planmarshall.api.message;
+
+import org.jspecify.annotations.NullMarked;

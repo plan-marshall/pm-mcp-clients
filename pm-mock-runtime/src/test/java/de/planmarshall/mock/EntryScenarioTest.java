@@ -327,7 +327,7 @@ class EntryScenarioTest {
                 var sse = exchange.events();
 
                 var res = client.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan",
-                        Map.of("Authorization", auth), null));
+                        Map.of("Authorization", auth), new byte[0]));
                 assertEquals(200, res.status());
 
                 var changed = sse.next();
@@ -389,7 +389,7 @@ class EntryScenarioTest {
                 assertEquals("lan", renamedEvent.pairedFrom());
 
                 var revokeResp = client.send(new HttpRequest("DELETE", "/api/v1/web/devices/dev-3",
-                        Map.of("Authorization", auth), null));
+                        Map.of("Authorization", auth), new byte[0]));
                 assertEquals(200, revokeResp.status());
 
                 var revoked = sse.next();
@@ -419,7 +419,7 @@ class EntryScenarioTest {
                 var sse = exchange.events();
 
                 var revokeResp = client.send(new HttpRequest("DELETE", "/api/v1/web/devices/dev-2",
-                        Map.of("Authorization", auth), null));
+                        Map.of("Authorization", auth), new byte[0]));
                 assertEquals(200, revokeResp.status());
 
                 assertEquals(DeviceRevokedEvent.EVENT_NAME, sse.next().event());
@@ -456,7 +456,7 @@ class EntryScenarioTest {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            client.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan", Map.of("Authorization", auth), null));
+            client.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan", Map.of("Authorization", auth), new byte[0]));
 
             var res = client.send(HttpRequest.get("/api/v1/status/connection").withHeader("Authorization", auth));
             var status = ConnectionStatus.fromJson(new String(res.body(), StandardCharsets.UTF_8));
@@ -472,7 +472,7 @@ class EntryScenarioTest {
             var client = new UnixSocketHttpClient(runtime.socketPath());
             var auth = "Bearer " + runtime.token();
 
-            client.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan", Map.of("Authorization", auth), null));
+            client.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan", Map.of("Authorization", auth), new byte[0]));
             var res = client.send(HttpRequest.json("PUT", "/api/v1/web", "{\"lan\":true}")
                     .withHeader("Authorization", auth));
             assertEquals(200, res.status());

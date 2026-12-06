@@ -8,10 +8,10 @@
  * the root of this repository.
  */
 package de.planmarshall.api.designer;
-import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of building-block categories of the process designer (UC-PLN-3).
