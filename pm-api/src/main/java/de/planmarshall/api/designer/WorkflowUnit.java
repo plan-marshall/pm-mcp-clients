@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -37,7 +38,7 @@ public record WorkflowUnit(
         String name,
         String group,
         String levelInForce,
-        Frontmatter frontmatter,
+        @Nullable Frontmatter frontmatter,
         List<UnitLevel> levels
 ) {
     /** Group: a unit the operator owns for a project. */
@@ -124,19 +125,25 @@ public record WorkflowUnit(
             return map;
         }
 
-        static Frontmatter fromMap(Map<String, Object> map) throws IOException {
+        static Frontmatter fromMap(@Nullable Map<String, Object> map) throws IOException {
             if (map == null) {
                 throw new JsonFormatException("Frontmatter requires an object");
             }
+            var displayName = DesignerJson.string(map, "display_name", "displayName");
+            var description = JsonTree.string(map, "description");
+            var type = JsonTree.string(map, "type");
+            var icon = JsonTree.string(map, "icon");
+            var author = JsonTree.string(map, "author");
+            var release = JsonTree.string(map, "release");
             return new Frontmatter(
-                    DesignerJson.string(map, "display_name", "displayName"),
-                    JsonTree.string(map, "description"),
-                    JsonTree.string(map, "type"),
-                    JsonTree.string(map, "icon"),
+                    displayName != null ? displayName : "",
+                    description != null ? description : "",
+                    type != null ? type : "",
+                    icon != null ? icon : "",
                     DesignerJson.stringList(map, "entries"),
                     DesignerJson.stringList(map, "exits"),
-                    JsonTree.string(map, "author"),
-                    JsonTree.string(map, "release"),
+                    author != null ? author : "",
+                    release != null ? release : "",
                     Boolean.TRUE.equals(map.get("signed"))
             );
         }
@@ -171,7 +178,7 @@ public record WorkflowUnit(
             return map;
         }
 
-        static UnitLevel fromMap(Map<String, Object> map) throws IOException {
+        static UnitLevel fromMap(@Nullable Map<String, Object> map) throws IOException {
             if (map == null) {
                 throw new JsonFormatException("UnitLevel requires an object");
             }
@@ -180,11 +187,13 @@ public record WorkflowUnit(
                 throw new JsonFormatException("UnitLevel requires a level");
             }
             var revision = JsonTree.integer(map, "revision");
+            var text = JsonTree.string(map, "text");
+            var digest = JsonTree.string(map, "digest");
             return new UnitLevel(
                     level,
-                    JsonTree.string(map, "text"),
+                    text != null ? text : "",
                     revision != null ? revision : 1,
-                    JsonTree.string(map, "digest")
+                    digest != null ? digest : ""
             );
         }
     }
@@ -231,10 +240,12 @@ public record WorkflowUnit(
         for (var levelMap : DesignerJson.objectList(map, FIELD_LEVELS)) { // NOSONAR: the nested codec declares a checked IOException a stream cannot carry
             levels.add(UnitLevel.fromMap(levelMap));
         }
+        var group = JsonTree.string(map, FIELD_GROUP);
+        var levelInForce = JsonTree.string(map, FIELD_LEVEL_IN_FORCE);
         return new WorkflowUnit(
                 name,
-                JsonTree.string(map, FIELD_GROUP),
-                JsonTree.string(map, FIELD_LEVEL_IN_FORCE),
+                group != null ? group : GROUP_PROJECT_OWNED,
+                levelInForce != null ? levelInForce : LEVEL_DEFAULT,
                 frontmatter,
                 levels
         );

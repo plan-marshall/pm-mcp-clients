@@ -35,4 +35,7 @@
  * Screening), and {@code plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc}
  * (Local API). Design: {@code doc/design/shared/starting-work.adoc}.
  */
+@NullMarked
 package de.planmarshall.api.start;
+
+import org.jspecify.annotations.NullMarked;

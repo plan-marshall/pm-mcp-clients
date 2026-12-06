@@ -10,4 +10,7 @@
 /**
  * Data contracts, enumerations, and events for Project Explorer, Onboarding, and Release (UC-PRJ-1..3).
  */
+@NullMarked
 package de.planmarshall.api.project;
+
+import org.jspecify.annotations.NullMarked;

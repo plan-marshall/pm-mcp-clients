@@ -72,8 +72,8 @@ public record ConfigValueResource(
      *
      * @return map representation
      */
-    public Map<String, Object> toMap() {
-        var map = new LinkedHashMap<String, Object>();
+    public Map<String, @Nullable Object> toMap() {
+        var map = new LinkedHashMap<String, @Nullable Object>();
         map.put(FIELD_KEY, key);
         map.put(FIELD_VALUE, value);
         map.put(FIELD_ORIGIN, origin.wire());

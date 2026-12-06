@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -105,13 +106,21 @@ public record MachineSettingsRecord(
         return new MachineSettingsRecord(
                 revision != null ? revision : 0,
                 aspects,
-                JsonTree.string(map, "language_interface"),
-                JsonTree.string(map, "language_model"),
-                DocumentsMode.fromWire(JsonTree.string(map, "documents_mode")),
-                cleanupObj != null ? CleanupDurations.fromMap(cleanupObj) : null,
-                planObj != null ? PlanDefaults.fromMap(planObj) : null,
+                nonBlankOrDefault(JsonTree.string(map, "language_interface"), "en"),
+                nonBlankOrDefault(JsonTree.string(map, "language_model"), "same"),
+                defaulted(DocumentsMode.fromWire(JsonTree.string(map, "documents_mode")), DocumentsMode.ASK),
+                cleanupObj != null ? CleanupDurations.fromMap(cleanupObj) : CleanupDurations.defaults(),
+                planObj != null ? PlanDefaults.fromMap(planObj) : PlanDefaults.shipped(),
                 consents,
                 credentials);
+    }
+
+    private static String nonBlankOrDefault(@Nullable String value, String fallback) {
+        return value != null && !value.isBlank() ? value : fallback;
+    }
+
+    private static <T> T defaulted(@Nullable T value, T fallback) {
+        return value != null ? value : fallback;
     }
 
     private static <T> List<T> readList(Map<String, Object> map, String name, MapReader<T> reader)

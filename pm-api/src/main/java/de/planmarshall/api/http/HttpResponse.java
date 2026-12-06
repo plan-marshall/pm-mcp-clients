@@ -12,6 +12,7 @@ package de.planmarshall.api.http;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A completely read HTTP response.
@@ -20,7 +21,7 @@ import java.util.Objects;
  * @param contentType the {@code Content-Type}, {@code null} when absent
  * @param body        the body bytes
  */
-public record HttpResponse(int status, String contentType, byte[] body) {
+public record HttpResponse(int status, @Nullable String contentType, byte[] body) {
 
     /**
      * Copies the body.

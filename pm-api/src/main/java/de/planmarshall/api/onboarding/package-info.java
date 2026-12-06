@@ -15,4 +15,7 @@
  * automatic run's reasons and its result items, and the machine settings with the revision guard
  * that refuses a change made against an older revision with {@code conflict}.
  */
+@NullMarked
 package de.planmarshall.api.onboarding;
+
+import org.jspecify.annotations.NullMarked;

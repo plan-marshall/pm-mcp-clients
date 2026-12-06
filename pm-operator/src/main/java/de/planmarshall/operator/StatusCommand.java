@@ -408,7 +408,7 @@ final class StatusCommand implements Callable<Integer> {
             markerCol = PLAN_INDENT;
         }
 
-        var pName = OutputSafety.stripControlSequences(p.displayName() != null ? p.displayName() : p.projectId());
+        var pName = OutputSafety.stripControlSequences(p.displayName());
         var counts = countsPart(p, locale);
         out.printf("%s%s " + Glyphs.DOT + " %s%n", markerCol, pName, counts);
 
@@ -653,7 +653,7 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     private static String landingStateWord(String locale, AlongsideLanding landing) {
-        var rawState = landing.state() != null ? landing.state() : RUNNING;
+        var rawState = landing.state();
         return Display.word(locale, "landing", rawState);
     }
 

@@ -19,6 +19,7 @@ import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -26,9 +27,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Guards the hygiene rules of the test tree that no compiler enforces, so a regression is a red
@@ -40,21 +44,27 @@ import org.junit.jupiter.api.Test;
  * <li>No test reads a documentation file. ADR {@code 002-tests-read-no-documentation} states that a
  * test reads the {@code src/} of a module and never a file below {@code doc/}; this guard also forbids
  * reading any {@code *.adoc} file. The rule keys on a file-API call ({@code Path.of},
- * {@code Paths.get}, {@code Files.read*}, {@code new File}, {@code getResource*}) whose arguments name
- * {@code doc/} or end {@code .adoc}, because a bare mention of a {@code doc/} path is contract data in
- * many tests.</li>
+ * {@code Paths.get}, {@code Files.read*}, {@code Files.lines}, {@code Files.newBufferedReader},
+ * {@code new File}, {@code getResource*}) whose arguments name a path segment {@code doc} or end
+ * {@code .adoc}, because a bare mention of a {@code doc/} path is contract data in many tests and a
+ * literal such as {@code javadoc/} is not the {@code doc} directory.</li>
  * <li>Every class carrying {@code @EnableTestLogger} also carries {@code @ResourceLock} on the shared
  * JUL root logger. The logger installs a JUL handler and the modules run test classes concurrently, so
  * two logging classes need a lock on the same resource for the assertions to stay deterministic.</li>
+ * <li>A module whose main tree marks at least one package {@code @NullMarked} is a JSpecify module,
+ * and in it every {@code package-info.java} carries the marker and every package that holds a class
+ * has one. A module that marks no package is not a JSpecify module and passes.</li>
  * </ul>
  * <p>
- * The scan reads {@code src/test/java} text, which ADR 002 allows. It finds the repository root from
+ * The scan reads {@code src/test/java} text and the main {@code package-info.java} files, which ADR
+ * 002 allows. It finds the repository root from
  * the code source of this class, so it needs no system property and no copy of a sibling tree: a full
  * checkout holds the test sources of every module and a conforming build scans them all from this one
- * test. The module list comes from the root POM's {@code <module>} declarations, never a copy. Each
- * rule names the offending file and line. The fixtures below {@code pm-api/src/test/resources/guard}
- * prove that a rule trips on a positive control and stays silent on a mention in a comment, on a
- * string that is not a file-API argument, and on a text-block example.
+ * test. The module list comes from the root POM's {@code <module>} declarations, never a copy. The
+ * file-and-line rules name both; the package rule names the file. The fixtures below
+ * {@code pm-api/src/test/resources/guard} prove that a rule trips on a positive control and stays
+ * silent on a mention in a comment, on a string that is not a file-API argument, and on a text-block
+ * example.
  */
 @DisplayName("test-source rules of the repository")
 class TestSourceRulesTest {
@@ -67,6 +77,14 @@ class TestSourceRulesTest {
 
     /** The resource key both logging classes lock: the JUL root logger. */
     private static final String SHARED_LOGGER_LOCK = "jul-root-logger";
+
+    /** The package marker that makes a module a JSpecify module. */
+    private static final Pattern NULL_MARKED =
+            Pattern.compile("@\\s*(?:\\w+\\s*\\.\\s*)*NullMarked\\b");
+
+    /** The declaration modifiers a type may carry between its annotations and its keyword. */
+    private static final Set<String> DECLARATION_MODIFIERS = Set.of("public", "protected", "private", "final",
+            "abstract", "static", "sealed", "non-sealed", "strictfp");
 
     @Test
     @DisplayName("the scan reaches the test sources of every module the root POM declares")
@@ -153,6 +171,55 @@ class TestSourceRulesTest {
                     violationsInFixture(TestSourceRulesTest::documentationReads, "mentions-only.txt"),
                     "a doc path that is not a file-API argument is data, not a read");
         }
+
+        @Test
+        @DisplayName("a split Path.of whose segment is doc is found")
+        void splitPathSegmentIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-pathof-split.txt");
+
+            assertEquals(1, violations.size(), () -> "a split doc path must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Path.of"),
+                    violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a split Paths.get whose segment is doc is found")
+        void pathsGetSegmentIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-paths-get-split.txt");
+
+            assertEquals(1, violations.size(), () -> "a split Paths.get doc path must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Paths.get"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.lines read is found")
+        void filesLinesIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-files-lines.txt");
+
+            assertEquals(1, violations.size(), () -> "a Files.lines doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.lines"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.newBufferedReader read is found")
+        void newBufferedReaderIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-new-buffered-reader.txt");
+
+            assertEquals(1, violations.size(), () -> "a buffered doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.newBufferedReader"),
+                    violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a javadoc or adoc segment is not a doc read")
+        void similarSegmentIsIgnored() throws Exception {
+            assertEquals(List.of(),
+                    violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-javadoc.txt"),
+                    "a literal whose segment is javadoc or adoc does not name the doc directory");
+        }
     }
 
     @Nested
@@ -201,6 +268,135 @@ class TestSourceRulesTest {
                     violationsInFixture(TestSourceRulesTest::unlockedLoggers, "mentions-only.txt"),
                     "a comment that names the logger annotation is not a logger class");
         }
+
+        @ParameterizedTest(name = "a {0} logger class without the lock trips the rule")
+        @MethodSource("declarationModifiers")
+        @DisplayName("a logger class declared with any modifier without the lock is found")
+        void modifierWithoutLockIsFound(String modifier) throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::unlockedLoggers,
+                    "modifier-unlocked-" + modifier + ".txt");
+
+            assertEquals(1, violations.size(),
+                    () -> "the " + modifier + " logger must trip the rule: " + violations);
+            assertEquals("ModifierLoggingFixture", violations.getFirst().detail());
+        }
+
+        @ParameterizedTest(name = "a {0} logger class with the lock passes")
+        @MethodSource("declarationModifiers")
+        @DisplayName("a logger class declared with any modifier and the lock passes")
+        void modifierWithLockPasses(String modifier) throws Exception {
+            assertEquals(List.of(),
+                    violationsInFixture(TestSourceRulesTest::unlockedLoggers, "modifier-locked-" + modifier + ".txt"),
+                    "a " + modifier + " class with the lock is clean");
+        }
+
+        /** The modifier matrix of both cases comes from the scanner's own set, never a copy. */
+        static Stream<String> declarationModifiers() {
+            return DECLARATION_MODIFIERS.stream().sorted();
+        }
+
+        @Test
+        @DisplayName("an annotation between the modifiers does not hide the logger")
+        void interleavedAnnotationIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::unlockedLoggers,
+                    "modifier-unlocked-interleaved.txt");
+
+            assertEquals(1, violations.size(), () -> "the interleaved logger must trip the rule: " + violations);
+            assertEquals("ModifierLoggingFixture", violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a lock annotation with whitespace before its arguments is accepted")
+        void spacedLockAnnotationIsAccepted() throws Exception {
+            assertEquals(List.of(),
+                    violationsInFixture(TestSourceRulesTest::unlockedLoggers, "modifier-locked-whitespace.txt"),
+                    "a lock with whitespace before its arguments still locks the logger");
+        }
+
+        @Test
+        @DisplayName("a foreign lock with whitespace before its arguments is still found")
+        void spacedForeignLockIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::unlockedLoggers,
+                    "modifier-locked-whitespace-wrong.txt");
+
+            assertEquals(1, violations.size(),
+                    () -> "a foreign lock behind whitespace must not count as the shared lock: " + violations);
+            assertEquals("WrongLockWhitespaceFixture", violations.getFirst().detail());
+        }
+    }
+
+    @Nested
+    @DisplayName("every package of a JSpecify module carries @NullMarked")
+    class NullMarkedPackages {
+
+        @Test
+        @DisplayName("the tree is clean")
+        void treeIsClean() throws Exception {
+            assertEquals(List.of(), nullMarkedViolationsIn(moduleMainRoots()),
+                    "a package of a JSpecify module lacks @NullMarked or its package-info.java");
+        }
+
+        @Test
+        @DisplayName("a module with one marked and one unmarked package trips on the unmarked one")
+        void partiallyMarkedModuleTrips() throws Exception {
+            var violations = nullMarkedViolationsIn(fixtureMainRoots("jspecify-partial"));
+
+            assertEquals(1, violations.size(), () -> "the unmarked package must trip the rule: " + violations);
+            assertTrue(violations.getFirst().contains("unmarked/package-info.java"), violations.getFirst());
+        }
+
+        @Test
+        @DisplayName("a fully marked module passes")
+        void fullyMarkedModulePasses() throws Exception {
+            assertEquals(List.of(), nullMarkedViolationsIn(fixtureMainRoots("jspecify-complete")),
+                    "a module whose every package is marked is clean");
+        }
+
+        @Test
+        @DisplayName("a module with no marker at all passes")
+        void unmarkedModulePasses() throws Exception {
+            assertEquals(List.of(), nullMarkedViolationsIn(fixtureMainRoots("jspecify-absent")),
+                    "a module that marks no package is not a JSpecify module");
+        }
+
+        @Test
+        @DisplayName("a package that holds a class without a package-info.java trips")
+        void classWithoutPackageInfoTrips() throws Exception {
+            var violations = nullMarkedViolationsIn(fixtureMainRoots("jspecify-missing-info"));
+
+            assertEquals(1, violations.size(), () -> "a class without a package-info.java must trip the rule: "
+                    + violations);
+            assertTrue(violations.getFirst().contains("uncovered"), violations.getFirst());
+        }
+
+        @Test
+        @DisplayName("a type-level marker does not mark the package")
+        void typeLevelMarkerDoesNotMarkThePackage() throws Exception {
+            assertEquals(List.of(), nullMarkedViolationsIn(fixtureMainRoots("jspecify-type-marker")),
+                    "a marker on a type after the package declaration does not mark the package");
+        }
+
+        @Test
+        @DisplayName("whitespace inside a qualified marker still marks the package")
+        void spacedQualifiedMarkerMarksThePackage() throws Exception {
+            var violations = nullMarkedViolationsIn(fixtureMainRoots("jspecify-spaced-marker"));
+
+            assertEquals(1, violations.size(),
+                    () -> "a legally spaced qualified marker must still open the module: " + violations);
+            assertTrue(violations.getFirst().contains("unmarked"), violations.getFirst());
+        }
+    }
+
+    /**
+     * Whether a {@code package-info.java} marks its package: the annotation must sit in the
+     * annotation block before the {@code package} declaration. A type-level marker in the same file
+     * does not mark the package.
+     */
+    private static boolean marksPackage(String source) {
+        var code = views(source).code();
+        var packageIndex = code.indexOf("package");
+        var matcher = NULL_MARKED.matcher(code);
+        return matcher.find() && packageIndex >= 0 && matcher.start() < packageIndex;
     }
 
     private static List<String> violationsInTree(Function<Views, List<Violation>> rule) throws IOException {
@@ -220,6 +416,57 @@ class TestSourceRulesTest {
         return rule.apply(views(readText(file)));
     }
 
+    /** The {@code src/main/java} root of one fixture module below the fixtures directory. */
+    private static List<Path> fixtureMainRoots(String module) {
+        return List.of(REPOSITORY.resolve(FIXTURES).resolve(module).resolve("src/main/java"));
+    }
+
+    /**
+     * The null-marked rule reads whole modules, not one file: a module whose main tree marks at least
+     * one package is a JSpecify module, and in it every {@code package-info.java} carries the marker
+     * and every package that holds a class has one. A module with no marker at all passes, because it
+     * is not a JSpecify module yet.
+     */
+    private static List<String> nullMarkedViolationsIn(Collection<Path> moduleMainRoots) throws IOException {
+        var violations = new ArrayList<String>();
+        for (var root : moduleMainRoots) {
+            var packageInfos = new ArrayList<Path>();
+            var packagesHoldingClasses = new LinkedHashSet<Path>();
+            try (var files = Files.walk(root)) {
+                for (var file : files.filter(Files::isRegularFile).toList()) {
+                    var name = file.getFileName().toString();
+                    if ("package-info.java".equals(name)) {
+                        packageInfos.add(file);
+                    } else if (name.endsWith(".java")) {
+                        packagesHoldingClasses.add(file.getParent());
+                    }
+                }
+            }
+            var marked = new ArrayList<Path>();
+            for (var info : packageInfos) {
+                if (marksPackage(readText(info))) {
+                    marked.add(info);
+                }
+            }
+            if (marked.isEmpty()) {
+                continue;
+            }
+            for (var info : packageInfos) {
+                if (!marked.contains(info)) {
+                    violations.add(REPOSITORY.relativize(info) + " lacks @NullMarked");
+                }
+            }
+            for (var directory : packagesHoldingClasses) {
+                if (!Files.isRegularFile(directory.resolve("package-info.java"))) {
+                    violations.add(REPOSITORY.relativize(directory)
+                            + " holds a class but has no package-info.java");
+                }
+            }
+        }
+        violations.sort(Comparator.naturalOrder());
+        return violations;
+    }
+
     /** {@code org.hamcrest} reaches a test only through an import statement, never a comment or a literal. */
     private static List<Violation> hamcrestImports(Views views) {
         var violations = new ArrayList<Violation>();
@@ -232,15 +479,16 @@ class TestSourceRulesTest {
     }
 
     /**
-     * A documentation read is a file-API call whose arguments include a string that names {@code doc/}
-     * or ends {@code .adoc}. The call, not the string, is the violation: a {@code doc/} path that is a
-     * contract value stays data. Matching the call on {@code code} keeps a call written inside a string
-     * or a text block out of the scan; the arguments are read from {@code arguments} at the same offsets.
+     * A documentation read is a file-API call whose arguments include a string that names a path
+     * segment {@code doc} or ends {@code .adoc}. The call, not the string, is the violation: a
+     * {@code doc} path that is a contract value stays data. Matching the call on {@code code} keeps a
+     * call written inside a string or a text block out of the scan; the arguments are read from
+     * {@code arguments} at the same offsets.
      */
     private static List<Violation> documentationReads(Views views) {
         var byLine = new LinkedHashMap<Integer, Violation>();
-        var calls = Pattern.compile("\\b(?:Path\\.of|Paths\\.get|Files\\.read\\w*|new\\s+File"
-                + "|getResource(?:AsStream)?)\\s*\\(").matcher(views.code());
+        var calls = Pattern.compile("\\b(?:Path\\.of|Paths\\.get|Files\\.(?:read\\w*|lines|newBufferedReader)"
+                + "|new\\s+File|getResource(?:AsStream)?)\\s*\\(").matcher(views.code());
         while (calls.find()) {
             var open = calls.end() - 1;
             var close = matchingCloseParen(views.code(), open);
@@ -250,14 +498,30 @@ class TestSourceRulesTest {
             var arguments = views.arguments().substring(open + 1, close);
             var literals = Pattern.compile("\"([^\"]*)\"").matcher(arguments);
             while (literals.find()) {
-                var value = literals.group(1);
-                if (value.contains("doc/") || value.endsWith(".adoc")) {
+                if (namesDocumentation(literals.group(1))) {
                     var line = lineOf(views.code(), calls.start());
                     byLine.putIfAbsent(line, new Violation(line, calls.group().strip()));
                 }
             }
         }
         return new ArrayList<>(byLine.values());
+    }
+
+    /**
+     * Whether a path literal names the {@code doc} directory or an {@code .adoc} file. The match is
+     * on a path segment equal to {@code doc}, so a literal such as {@code javadoc/} or {@code adoc/}
+     * that merely ends in {@code doc/} is not a documentation read.
+     */
+    private static boolean namesDocumentation(String literal) {
+        if (literal.endsWith(".adoc")) {
+            return true;
+        }
+        for (var segment : literal.split("/", -1)) {
+            if ("doc".equals(segment)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -285,9 +549,12 @@ class TestSourceRulesTest {
     }
 
     /**
-     * The start of the contiguous annotation run above a type declaration, or the declaration itself
-     * when no annotation precedes it. The scan is backward and annotation-shaped: it steps over an
-     * argument list by matching its parentheses, then over the annotation name to its {@code @}.
+     * The start of the contiguous annotation-and-modifier run above a type declaration, or the
+     * declaration itself when none precedes it. The scan is backward and token-shaped: it steps over
+     * an argument list by matching its parentheses, then over a name to its {@code @} or over a
+     * declaration modifier ({@code public}, {@code final}, …). Both are stepped over, in any order,
+     * so a marked class declared with a modifier — or with an annotation between its modifiers —
+     * reads like one without.
      */
     private static int annotationBlockStart(String code, int declarationStart) {
         var start = declarationStart;
@@ -300,23 +567,32 @@ class TestSourceRulesTest {
             if (afterWhitespace <= 0) {
                 break;
             }
+            var nameEnd = afterWhitespace;
             var before = afterWhitespace;
             if (code.charAt(before - 1) == ')') {
                 before = matchingOpenParen(code, before - 1);
                 if (before < 0) {
                     break;
                 }
+                while (before > 0 && Character.isWhitespace(code.charAt(before - 1))) {
+                    before--;
+                }
             }
             var nameStart = before;
             while (nameStart > 0 && (Character.isJavaIdentifierPart(code.charAt(nameStart - 1))
-                    || code.charAt(nameStart - 1) == '.')) {
+                    || code.charAt(nameStart - 1) == '.' || code.charAt(nameStart - 1) == '-')) {
                 nameStart--;
             }
-            if (nameStart <= 0 || code.charAt(nameStart - 1) != '@') {
-                break;
+            if (nameStart > 0 && code.charAt(nameStart - 1) == '@') {
+                start = nameStart - 1;
+                cursor = start;
+                continue;
             }
-            start = nameStart - 1;
-            cursor = start;
+            if (nameEnd == before && DECLARATION_MODIFIERS.contains(code.substring(nameStart, nameEnd))) {
+                cursor = nameStart;
+                continue;
+            }
+            break;
         }
         return start;
     }
@@ -493,6 +769,20 @@ class TestSourceRulesTest {
             var tests = REPOSITORY.resolve(matcher.group(1)).resolve("src/test/java");
             if (Files.isDirectory(tests)) {
                 modules.add(tests);
+            }
+        }
+        return modules;
+    }
+
+    /** The {@code src/main/java} roots of the modules the root POM declares. */
+    private static Set<Path> moduleMainRoots() throws IOException {
+        var modules = new LinkedHashSet<Path>();
+        var pom = Files.readString(REPOSITORY.resolve("pom.xml"), StandardCharsets.UTF_8);
+        var matcher = Pattern.compile("<module>\\s*([^<\\s]+)\\s*</module>").matcher(pom);
+        while (matcher.find()) {
+            var main = REPOSITORY.resolve(matcher.group(1)).resolve("src/main/java");
+            if (Files.isDirectory(main)) {
+                modules.add(main);
             }
         }
         return modules;

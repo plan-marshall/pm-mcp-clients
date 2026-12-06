@@ -11,6 +11,7 @@ package de.planmarshall.api.interaction;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of the kinds of scope an operator state belongs to: a plan, an epic, the
@@ -65,7 +66,7 @@ public enum OperatorScopeKind {
      * @param wire the wire representation
      * @return the matching kind, or {@code null} if none matches
      */
-    public static OperatorScopeKind fromWireOrNull(String wire) {
+    public static @Nullable OperatorScopeKind fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

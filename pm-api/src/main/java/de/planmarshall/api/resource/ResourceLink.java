@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -111,7 +112,7 @@ public record ResourceLink(
         }
         var method = JsonTree.string(map, FIELD_METHOD);
         var templated = Boolean.TRUE.equals(JsonTree.bool(map, FIELD_TEMPLATED));
-        return new ResourceLink(href, rel, method, templated);
+        return new ResourceLink(href, rel, method != null && !method.isBlank() ? method : METHOD_GET, templated);
     }
 
     /**
@@ -148,7 +149,7 @@ public record ResourceLink(
      * @return the parsed links, empty if the member is absent
      * @throws IOException if the member is no array of link objects
      */
-    public static List<ResourceLink> fromArray(Object array) throws IOException {
+    public static List<ResourceLink> fromArray(@Nullable Object array) throws IOException {
         if (array == null) {
             return List.of();
         }
@@ -183,7 +184,7 @@ public record ResourceLink(
         return objectOf(JsonTree.parse(json), type);
     }
 
-    private static Map<String, Object> objectOf(Object parsed, String type) throws IOException {
+    private static Map<String, Object> objectOf(@Nullable Object parsed, String type) throws IOException {
         var map = JsonTree.asObject(parsed);
         if (map == null) {
             throw new JsonFormatException("Expected JSON object for " + type);

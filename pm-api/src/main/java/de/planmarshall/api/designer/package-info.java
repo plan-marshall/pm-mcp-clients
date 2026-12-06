@@ -12,4 +12,7 @@
  * building blocks, the validation with its stages, findings, and composed process, and placing and
  * removing units. The terminal client offers no designer; only the web app loads these contracts.
  */
+@NullMarked
 package de.planmarshall.api.designer;
+
+import org.jspecify.annotations.NullMarked;

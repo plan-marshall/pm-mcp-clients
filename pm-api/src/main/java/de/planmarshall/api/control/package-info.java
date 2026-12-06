@@ -14,4 +14,7 @@
  * resource with its tokens, the decomposition draft and its checks, the chat with the planning
  * role, the findings review, and the archive check.
  */
+@NullMarked
 package de.planmarshall.api.control;
+
+import org.jspecify.annotations.NullMarked;

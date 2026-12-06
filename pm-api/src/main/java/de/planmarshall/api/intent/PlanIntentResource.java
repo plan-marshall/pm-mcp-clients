@@ -288,7 +288,7 @@ public record PlanIntentResource(
          * @param value the wire value
          * @return the matching relation, or {@code null}
          */
-        public static AdrRelation fromWireOrNull(String value) {
+        public static @Nullable AdrRelation fromWireOrNull(@Nullable String value) {
             if (value == null) {
                 return null;
             }

@@ -148,9 +148,7 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
             marker = "     ";
         }
 
-        var name = project.displayName() != null && !project.displayName().isBlank()
-                            ? project.displayName()
-                            : project.projectId();
+        var name = project.displayName();
         var cleanName = OverviewFormatting.clean(name);
 
         var summary = formatSummary(locale, project);

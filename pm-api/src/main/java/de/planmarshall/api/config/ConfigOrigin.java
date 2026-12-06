@@ -11,6 +11,7 @@ package de.planmarshall.api.config;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of the levels an effective configuration value is resolved from, from the
@@ -73,7 +74,7 @@ public enum ConfigOrigin {
      * @param other the other level
      * @return {@code true} if this level overrides {@code other} in the resolution order
      */
-    public boolean overrides(ConfigOrigin other) {
+    public boolean overrides(@Nullable ConfigOrigin other) {
         return other != null && rank > other.rank;
     }
 
@@ -83,7 +84,7 @@ public enum ConfigOrigin {
      * @param wire the wire representation
      * @return the matching level, or {@code null} if none matches
      */
-    public static ConfigOrigin fromWireOrNull(String wire) {
+    public static @Nullable ConfigOrigin fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }
