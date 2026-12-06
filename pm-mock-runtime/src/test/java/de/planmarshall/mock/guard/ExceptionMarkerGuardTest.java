@@ -11,6 +11,7 @@ package de.planmarshall.mock.guard;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -101,12 +102,12 @@ class ExceptionMarkerGuardTest {
             var names = new ArrayList<String>();
             for (var root : MAIN_SOURCE_ROOTS) {
                 var files = filesUnder(root);
-                assertTrue(!files.isEmpty(), () -> "expected at least one source file under " + root);
+                assertFalse(files.isEmpty(), () -> "expected at least one source file under " + root);
                 files.stream().map(path -> path.getFileName().toString()).forEach(names::add);
             }
 
             assertAll(
-                    () -> assertEquals(expectedRoots, MAIN_SOURCE_ROOTS,
+                    () -> assertEquals(MAIN_SOURCE_ROOTS, expectedRoots,
                             "every main source root of the module is scanned"),
                     () -> assertTrue(names.contains("MockRuntimeEngine.java"), "the scan reaches the engine"),
                     () -> assertTrue(names.contains("MockHttpServer.java"), "the scan reaches the HTTP server"),

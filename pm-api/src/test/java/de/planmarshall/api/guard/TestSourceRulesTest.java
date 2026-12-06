@@ -294,13 +294,13 @@ class TestSourceRulesTest {
 
         @ParameterizedTest(name = "{0} with javadoc or adoc segment stays silent")
         @ValueSource(strings = {
-            "doc-read-resolve-javadoc.txt",
-            "doc-read-new-input-stream-javadoc.txt",
-            "doc-read-files-walk-javadoc.txt",
-            "doc-read-files-list-javadoc.txt",
-            "doc-read-file-reader-javadoc.txt",
-            "doc-read-scanner-javadoc.txt",
-            "doc-read-get-path-javadoc.txt"
+                "doc-read-resolve-javadoc.txt",
+                "doc-read-new-input-stream-javadoc.txt",
+                "doc-read-files-walk-javadoc.txt",
+                "doc-read-files-list-javadoc.txt",
+                "doc-read-file-reader-javadoc.txt",
+                "doc-read-scanner-javadoc.txt",
+                "doc-read-get-path-javadoc.txt"
         })
         @DisplayName("a javadoc or adoc segment in any added form stays silent")
         void addedFormsSimilarSegmentIsIgnored(String fixture) throws Exception {
