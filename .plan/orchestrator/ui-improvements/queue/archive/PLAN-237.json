@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-237",
+  "slug": "mock-generic-exceptions",
+  "workstream": "WS-01",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-237-mock-generic-exceptions",
+  "pr": "737",
+  "landing": "landings/PLAN-237.md",
+  "seq": 237
+}
