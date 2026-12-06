@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Guards the hygiene rules of the test tree that no compiler enforces, so a regression is a red
@@ -293,20 +292,30 @@ class TestSourceRulesTest {
         }
 
         @ParameterizedTest(name = "{0} with javadoc or adoc segment stays silent")
-        @ValueSource(strings = {
-                "doc-read-resolve-javadoc.txt",
-                "doc-read-new-input-stream-javadoc.txt",
-                "doc-read-files-walk-javadoc.txt",
-                "doc-read-files-list-javadoc.txt",
-                "doc-read-file-reader-javadoc.txt",
-                "doc-read-scanner-javadoc.txt",
-                "doc-read-get-path-javadoc.txt"
-        })
+        @MethodSource("docReadJavadocFixtures")
         @DisplayName("a javadoc or adoc segment in any added form stays silent")
         void addedFormsSimilarSegmentIsIgnored(String fixture) throws Exception {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::documentationReads, fixture),
                     "a literal whose segment is javadoc or adoc does not name the doc directory");
+        }
+
+        /** Discovers every {@code doc-read-*-javadoc.txt} negative control under the fixture directory. */
+        static Stream<String> docReadJavadocFixtures() throws IOException {
+            var dir = REPOSITORY.resolve(FIXTURES);
+            final List<String> fixtures;
+            try (var entries = Files.list(dir)) {
+                fixtures = entries
+                        .filter(Files::isRegularFile)
+                        .map(path -> path.getFileName().toString())
+                        .filter(name -> name.startsWith("doc-read-") && name.endsWith("-javadoc.txt"))
+                        .sorted()
+                        .toList();
+            }
+            if (fixtures.isEmpty()) {
+                throw new IllegalStateException("no doc-read-*-javadoc.txt fixtures under " + dir);
+            }
+            return fixtures.stream();
         }
     }
 
