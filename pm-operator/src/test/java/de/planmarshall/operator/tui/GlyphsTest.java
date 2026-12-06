@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.tui;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,6 +18,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import de.planmarshall.api.process.NodeState;
 
 /**
  * The glyph tables of {@link Glyphs}: the UTF-8 table and its ASCII fallback, the locale that
@@ -88,5 +91,46 @@ class GlyphsTest {
     @DisplayName("a non-ASCII character with no mapping is replaced, so no high byte survives")
     void unknownHighByteIsReplaced() {
         assertTrue(Glyphs.ascii("caf\u00e9").chars().allMatch(c -> c <= 0x7F));
+    }
+
+    @Test
+    @DisplayName("every node state keeps its UTF-8 glyph and has an ASCII glyph no other state shares")
+    void nodeStatesHaveDistinctAsciiGlyphs() {
+        var utf8 = new java.util.LinkedHashMap<NodeState, String>();
+        var ascii = new java.util.LinkedHashMap<NodeState, String>();
+        for (var state : NodeState.values()) {
+            utf8.put(state, Glyphs.stateGlyph(state));
+            ascii.put(state, Glyphs.stateGlyph(state, true));
+            assertTrue(Glyphs.stateGlyph(state, true).chars().allMatch(c -> c <= 0x7F),
+                                state + " carries a high byte");
+        }
+
+        assertAll(
+                            () -> assertEquals("\u2713", utf8.get(NodeState.DONE)),
+                            () -> assertEquals("\u25b6", utf8.get(NodeState.RUNNING)),
+                            () -> assertEquals("!", utf8.get(NodeState.WAITING_FOR_OPERATOR)),
+                            () -> assertEquals("\u2717", utf8.get(NodeState.FAILED)),
+                            () -> assertEquals("\u25cb", utf8.get(NodeState.PLANNED)),
+                            () -> assertEquals("\u2013", utf8.get(NodeState.NOT_TAKEN)),
+                            () -> assertEquals("\u00b7", utf8.get(NodeState.NOT_IN_PLAN)),
+                            () -> assertEquals("+", ascii.get(NodeState.DONE)),
+                            () -> assertEquals(">", ascii.get(NodeState.RUNNING)),
+                            () -> assertEquals("!", ascii.get(NodeState.WAITING_FOR_OPERATOR)),
+                            () -> assertEquals("x", ascii.get(NodeState.FAILED)),
+                            () -> assertEquals("o", ascii.get(NodeState.PLANNED)),
+                            () -> assertEquals("-", ascii.get(NodeState.NOT_TAKEN)),
+                            () -> assertEquals(".", ascii.get(NodeState.NOT_IN_PLAN)),
+                            () -> assertEquals(ascii.size(), new java.util.HashSet<>(ascii.values()).size(),
+                                                "two states share an ASCII glyph: " + ascii)
+        );
+    }
+
+    @Test
+    @DisplayName("the separator's dot and the state's dot keep their own ASCII fallbacks")
+    void separatorAndStateDotsDiffer() {
+        assertAll(
+                            () -> assertEquals(" - ", Glyphs.ascii(Glyphs.SEP)),
+                            () -> assertEquals(".", Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, true))
+        );
     }
 }
