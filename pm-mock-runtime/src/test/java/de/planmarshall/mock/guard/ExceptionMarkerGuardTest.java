@@ -116,7 +116,8 @@ class ExceptionMarkerGuardTest {
     class MarkerWithoutReason {
 
         @ParameterizedTest(name = "trips on {0} at line {1}")
-        @CsvSource({"marker-without-reason.txt, 5", "marker-empty-block-reason.txt, 7"})
+        @CsvSource({"marker-without-reason.txt, 5", "marker-empty-block-reason.txt, 7",
+                "marker-punctuation-reason.txt, 6"})
         @DisplayName("trips the rule at its own line")
         void trips(String fixture, int line) throws Exception {
             var violations = scan(FIXTURES.resolve(fixture));
@@ -180,6 +181,13 @@ class ExceptionMarkerGuardTest {
         void staysSilentOnLiteral() throws Exception {
             assertEquals(List.of(), scan(FIXTURES.resolve("catch-in-literal.txt")),
                     "a catch inside a string literal is not a catch");
+        }
+
+        @Test
+        @DisplayName("stays silent on a marker whose reason uses non-ASCII letters only")
+        void staysSilentOnNonAsciiReason() throws Exception {
+            assertEquals(List.of(), scan(FIXTURES.resolve("marker-non-ascii-reason.txt")),
+                    "a non-ASCII reason still carries real text");
         }
     }
 
