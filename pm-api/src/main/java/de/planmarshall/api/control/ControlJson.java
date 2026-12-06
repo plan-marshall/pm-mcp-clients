@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.control;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -121,7 +122,7 @@ final class ControlJson {
      * @param key the field key
      * @return the count, or {@code null} when the value is not a non-negative integer
      */
-    static Integer optCount(Map<String, Object> map, String key) {
+    static @Nullable Integer optCount(@Nullable Map<String, Object> map, String key) {
         BigDecimal value;
         try {
             value = switch (map != null ? map.get(key) : null) {

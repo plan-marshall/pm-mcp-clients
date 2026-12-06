@@ -11,6 +11,7 @@ package de.planmarshall.api.event;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of the kinds of scope an {@link EventScope} names: the runtime-wide stream
@@ -64,7 +65,7 @@ public enum EventScopeKind {
      * @param wire the wire representation
      * @return the matching kind, or {@code null} if none matches
      */
-    public static EventScopeKind fromWireOrNull(String wire) {
+    public static @Nullable EventScopeKind fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

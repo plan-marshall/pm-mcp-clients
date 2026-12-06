@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.resource;
+import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
@@ -148,7 +149,7 @@ public record ResourceLink(
      * @return the parsed links, empty if the member is absent
      * @throws IOException if the member is no array of link objects
      */
-    public static List<ResourceLink> fromArray(Object array) throws IOException {
+    public static List<ResourceLink> fromArray(@Nullable Object array) throws IOException {
         if (array == null) {
             return List.of();
         }

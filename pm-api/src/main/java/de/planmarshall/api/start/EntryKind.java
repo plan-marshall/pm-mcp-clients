@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the kinds of work a start opens: a plan's entry runs the {@code bootstrap-plan}
@@ -54,7 +55,7 @@ public enum EntryKind {
      * @param value the wire value
      * @return the matching kind, or {@code null} if none matches
      */
-    public static EntryKind fromWireOrNull(String value) {
+    public static @Nullable EntryKind fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

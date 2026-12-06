@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.runtime;
+import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,7 +33,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param startInstant  the process start instant, {@code null} when not recorded
  * @param version       the runtime version, {@code null} when not recorded
  */
-public record RuntimeRecord(long pid, Instant startInstant, String version) {
+public record RuntimeRecord(long pid, @Nullable Instant startInstant, @Nullable String version) {
 
     /**
      * Reads the record.

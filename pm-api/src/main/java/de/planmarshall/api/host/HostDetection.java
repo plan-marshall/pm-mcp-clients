@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.host;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,7 +43,7 @@ public class HostDetection {
      * @param variable      the environment variable
      * @param requiredValue the value it must have, {@code null} if presence suffices
      */
-    public record Signal(String variable, String requiredValue) {
+    public record Signal(String variable, @Nullable String requiredValue) {
 
         /**
          * @param variable      the variable

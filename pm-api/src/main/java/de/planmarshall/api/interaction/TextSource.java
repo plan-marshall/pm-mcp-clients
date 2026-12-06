@@ -11,6 +11,7 @@ package de.planmarshall.api.interaction;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of the sources of verbatim text the runtime carries to a client: text that
@@ -56,7 +57,7 @@ public enum TextSource {
      * @param wire the wire representation
      * @return the matching source, or {@code null} if none matches
      */
-    public static TextSource fromWireOrNull(String wire) {
+    public static @Nullable TextSource fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }
