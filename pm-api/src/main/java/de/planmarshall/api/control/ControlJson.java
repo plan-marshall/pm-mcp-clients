@@ -8,7 +8,6 @@
  * the root of this repository.
  */
 package de.planmarshall.api.control;
-import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -17,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonNumber;
@@ -97,7 +97,7 @@ final class ControlJson {
      * @param key the field key
      * @return the integer value, or {@code null}
      */
-    static Integer optInteger(Map<String, Object> map, String key) {
+    static @Nullable Integer optInteger(Map<String, Object> map, String key) {
         var value = JsonTree.number(map, key);
         return value != null ? value.intValue() : null;
     }
@@ -107,7 +107,7 @@ final class ControlJson {
      * @param key the field key
      * @return the long value, or {@code null}
      */
-    static Long optLong(Map<String, Object> map, String key) {
+    static @Nullable Long optLong(Map<String, Object> map, String key) {
         var value = JsonTree.number(map, key);
         return value != null ? value.longValue() : null;
     }

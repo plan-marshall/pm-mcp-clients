@@ -27,11 +27,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Guards the hygiene rules of the test tree that no compiler enforces, so a regression is a red
@@ -78,7 +79,8 @@ class TestSourceRulesTest {
     private static final String SHARED_LOGGER_LOCK = "jul-root-logger";
 
     /** The package marker that makes a module a JSpecify module. */
-    private static final Pattern NULL_MARKED = Pattern.compile("@(?:[\\w.]+\\.)?NullMarked\\b");
+    private static final Pattern NULL_MARKED =
+            Pattern.compile("@\\s*(?:\\w+\\s*\\.\\s*)*NullMarked\\b");
 
     /** The declaration modifiers a type may carry between its annotations and its keyword. */
     private static final Set<String> DECLARATION_MODIFIERS = Set.of("public", "protected", "private", "final",
@@ -177,7 +179,7 @@ class TestSourceRulesTest {
                     "doc-read-pathof-split.txt");
 
             assertEquals(1, violations.size(), () -> "a split doc path must trip the rule: " + violations);
-            assertTrue(violations.getFirst().detail().contains("Files.readString"),
+            assertTrue(violations.getFirst().detail().contains("Path.of"),
                     violations.getFirst().detail());
         }
 
@@ -268,8 +270,7 @@ class TestSourceRulesTest {
         }
 
         @ParameterizedTest(name = "a {0} logger class without the lock trips the rule")
-        @ValueSource(strings = {"public", "protected", "private", "final", "abstract", "static", "sealed",
-                "non-sealed", "strictfp"})
+        @MethodSource("declarationModifiers")
         @DisplayName("a logger class declared with any modifier without the lock is found")
         void modifierWithoutLockIsFound(String modifier) throws Exception {
             var violations = violationsInFixture(TestSourceRulesTest::unlockedLoggers,
@@ -281,13 +282,17 @@ class TestSourceRulesTest {
         }
 
         @ParameterizedTest(name = "a {0} logger class with the lock passes")
-        @ValueSource(strings = {"public", "protected", "private", "final", "abstract", "static", "sealed",
-                "non-sealed", "strictfp"})
+        @MethodSource("declarationModifiers")
         @DisplayName("a logger class declared with any modifier and the lock passes")
         void modifierWithLockPasses(String modifier) throws Exception {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::unlockedLoggers, "modifier-locked-" + modifier + ".txt"),
                     "a " + modifier + " class with the lock is clean");
+        }
+
+        /** The modifier matrix of both cases comes from the scanner's own set, never a copy. */
+        static Stream<String> declarationModifiers() {
+            return DECLARATION_MODIFIERS.stream().sorted();
         }
 
         @Test
@@ -306,6 +311,17 @@ class TestSourceRulesTest {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::unlockedLoggers, "modifier-locked-whitespace.txt"),
                     "a lock with whitespace before its arguments still locks the logger");
+        }
+
+        @Test
+        @DisplayName("a foreign lock with whitespace before its arguments is still found")
+        void spacedForeignLockIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::unlockedLoggers,
+                    "modifier-locked-whitespace-wrong.txt");
+
+            assertEquals(1, violations.size(),
+                    () -> "a foreign lock behind whitespace must not count as the shared lock: " + violations);
+            assertEquals("WrongLockWhitespaceFixture", violations.getFirst().detail());
         }
     }
 
@@ -358,6 +374,16 @@ class TestSourceRulesTest {
         void typeLevelMarkerDoesNotMarkThePackage() throws Exception {
             assertEquals(List.of(), nullMarkedViolationsIn(fixtureMainRoots("jspecify-type-marker")),
                     "a marker on a type after the package declaration does not mark the package");
+        }
+
+        @Test
+        @DisplayName("whitespace inside a qualified marker still marks the package")
+        void spacedQualifiedMarkerMarksThePackage() throws Exception {
+            var violations = nullMarkedViolationsIn(fixtureMainRoots("jspecify-spaced-marker"));
+
+            assertEquals(1, violations.size(),
+                    () -> "a legally spaced qualified marker must still open the module: " + violations);
+            assertTrue(violations.getFirst().contains("unmarked"), violations.getFirst());
         }
     }
 

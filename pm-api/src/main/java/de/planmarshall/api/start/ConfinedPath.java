@@ -8,9 +8,9 @@
  * the root of this repository.
  */
 package de.planmarshall.api.start;
-import org.jspecify.annotations.Nullable;
 
 import java.nio.file.Path;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The confinement of the file picker's paths (State Catalogue, Documents as a Source; Runtime &amp;

@@ -15,6 +15,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One HTTP/1.1 request to the runtime's socket.
@@ -38,16 +39,16 @@ public record HttpRequest(String method, String target, Map<String, String> head
      * @param headers the request headers
      * @param body    the request body
      */
-    public HttpRequest {
-        Objects.requireNonNull(method, "method");
-        Objects.requireNonNull(target, "target");
+    public HttpRequest(String method, String target, Map<String, String> headers, @Nullable byte[] body) {
+        this.method = Objects.requireNonNull(method, "method");
+        this.target = Objects.requireNonNull(target, "target");
         if (!target.startsWith("/")) {
             throw new IllegalArgumentException("Request target must start with '/': " + target);
         }
         var copy = new LinkedHashMap<String, String>();
         Objects.requireNonNull(headers, "headers").forEach((name, value) -> copy.put(checked(name), checked(value)));
-        headers = Collections.unmodifiableMap(copy);
-        body = body == null ? new byte[0] : body.clone();
+        this.headers = Collections.unmodifiableMap(copy);
+        this.body = body == null ? new byte[0] : body.clone();
     }
 
     /**

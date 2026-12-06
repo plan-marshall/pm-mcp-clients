@@ -8,7 +8,6 @@
  * the root of this repository.
  */
 package de.planmarshall.api.runtime;
-import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,6 +17,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;

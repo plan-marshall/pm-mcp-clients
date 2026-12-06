@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -41,11 +42,12 @@ public record PrAdoptResult(
     private static final String FIELD_BRANCH = "branch";
     private static final String FIELD_STATUS = "status";
 
-    public PrAdoptResult {
-        Objects.requireNonNull(planId, "planId");
-        lane = lane == null ? SourceLane.ADOPT : lane;
-        branch = branch == null ? "" : branch;
-        status = status == null || status.isBlank() ? STATUS_ADOPTED : status;
+    public PrAdoptResult(String planId, @Nullable SourceLane lane, @Nullable String branch,
+                         @Nullable String status) {
+        this.planId = Objects.requireNonNull(planId, "planId");
+        this.lane = lane == null ? SourceLane.ADOPT : lane;
+        this.branch = branch == null ? "" : branch;
+        this.status = status == null || status.isBlank() ? STATUS_ADOPTED : status;
     }
 
     /**
