@@ -1439,27 +1439,21 @@
     if (!dec || dec.parts.length === 0) {
       return;
     }
-    // An answer to an earlier revision of the decision applies nothing, and the chat stays as it is.
+    // A proposal made before a revision of the decision no longer answers it: the chat ends and the
+    // revised decision's own line says why (`decision.outcome.revised`).
     if ((dec.revision ?? 1) !== openedRevision) {
+      setChatOpen(false);
       return;
     }
     setChatOpen(false);
-    const raw = proposal.applies?.args?.part ?? proposal.applies?.args?.part_id;
-    const match =
-      typeof raw === 'number'
-        ? [String(raw)]
-        : typeof raw === 'string'
-          ? /(\d+)/.exec(raw)
-          : null;
-    const index = match
-      ? Math.max(0, Math.min(dec.parts.length - 1, Number.parseInt(match[1], 10) - 1))
-      : 0;
-    const part = dec.parts[index];
-    const key = keyOf(dec, part, index);
+    // The contract names no part on an `answer` proposal (`ChatProposal.applies` is a time point), so
+    // the words answer the decision's first part, as the chat's read-back always did.
+    const part = dec.parts[0];
+    const key = keyOf(dec, part, 0);
     ownWordsTexts[key] = proposal.after;
     ownWordsMode[key] = true;
     interpretations[key] = null;
-    void interpretOwnWords(dec, part, index);
+    void interpretOwnWords(dec, part, 0);
   }
 
   /** Whether a costly or irreversible decision keeps its recommendation one step away. */
@@ -1592,7 +1586,17 @@
     }
     syncedRouteDecision = id;
     runtimeStore.update((s) => ({ ...s, currentRoute: 'decision', selectedDecisionId: id }));
-    writeAddress({ route: 'decision', decisionId: id }, intent);
+    // The address keeps the chat it shows: moving to a sibling decision must not drop `chat=open`.
+    writeAddress(
+      {
+        route: 'decision',
+        decisionId: id,
+        ...(chatOpen
+          ? { chat: true, turn: $runtimeStore.chatTurn ?? undefined }
+          : {}),
+      },
+      intent,
+    );
     void tick().then(() => {
       const heading = document.querySelector<HTMLElement>('[data-testid="decision-detail"] h1');
       heading?.focus();
@@ -1846,7 +1850,10 @@
       {@render outcomeLine()}
       {#if chatUnavailable}
         <p class="decision-chat__notice" role="alert" data-testid="decision-chat-notice">
-          {chatUnavailable}
+          <span>{chatUnavailable}</span>
+          <Button variant="ghost" size="sm" onclick={() => setChatOpen(false)}>
+            {$t('common.action.close')}
+          </Button>
         </p>
       {/if}
       {#if activeDecision.is_waiver}
@@ -2186,11 +2193,16 @@
 
   <footer class="decision-actions">
     {#if answersHeld(dec)}
-      <p class="decision-chat__hold" data-testid="decision-chat-hold" role="status">
+      <Button
+        variant="ghost"
+        size="sm"
+        data-testid="decision-chat-hold"
+        onclick={() => openDecisionChat(dec)}
+      >
         {$t('web.chat.answers_wait', {
           reason: chatHold === 'proposal' ? 'proposal' : 'other',
         })}
-      </p>
+      </Button>
     {/if}
     <Button
       variant="primary"
@@ -2592,17 +2604,10 @@
   }
 
   .decision-chat__notice {
-    margin: 0;
-    color: var(--color-text-secondary);
-    font-size: var(--text-sm);
-  }
-
-  .decision-chat__hold {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    flex-basis: 100%;
     margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--text-sm);

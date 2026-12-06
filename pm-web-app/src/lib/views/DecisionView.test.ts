@@ -1825,9 +1825,10 @@ describe('DecisionView component', () => {
       await screen.findByTestId('chat');
 
       await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).toBeDisabled());
-      expect(within(detail).getByTestId('decision-chat-hold')).toHaveTextContent(
-        'Answer once the reply has finished.',
-      );
+      const hold = within(detail).getByTestId('decision-chat-hold');
+      expect(hold).toHaveTextContent('Answer once the reply has finished.');
+      // The line is the act: it opens the chat, or takes the focus where it is already docked.
+      expect(hold.tagName).toBe('BUTTON');
       // The act that opens the chat stays available while the answers are held.
       expect(within(detail).getByRole('button', { name: 'Chat about it first' })).not.toBeDisabled();
     });
@@ -1964,15 +1965,78 @@ describe('DecisionView component', () => {
       expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
     });
 
+    it('drops a proposal that stood before a revision, and the revised line says why', async () => {
+      const proposal = openAnswerProposal;
+      const request = arrangeChat(chatResource({ proposal, turns: [proposalTurn] }));
+      request.mockImplementation((_method, path) => {
+        const target = String(path);
+        if (target.endsWith('/proposal/accept')) {
+          return Promise.resolve(
+            chatResource({ state: 'chat.carried', proposal: { ...proposal, state: 'applied' } }),
+          ) as never;
+        }
+        if (target.endsWith('/chat')) {
+          return Promise.resolve(chatResource({ proposal, turns: [proposalTurn] })) as never;
+        }
+        return Promise.resolve({}) as never;
+      });
+
+      const emit = await openTheChat();
+      await emit('decision.changed', { decision: { ...mockDecision, revision: 2 } });
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+
+      // The same chat is docked again from the address; its proposal stood on revision 1.
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      const card = await screen.findByTestId('proposal-card');
+      await fireEvent.click(within(card).getByRole('button', { name: 'Answer in these words' }));
+
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(apiClient.interpretDecision).not.toHaveBeenCalled();
+      expect(await screen.findByTestId('decision-revised-dec-101')).toBeInTheDocument();
+    });
+
+    it('gives the answers back when the reply finishes', async () => {
+      arrangeChat(chatResource({ turns: [streamingReply] }));
+      let stream: ((event: string, data: unknown) => void) | null = null;
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, callback) => {
+        stream = callback as (event: string, data: unknown) => void;
+        return () => {};
+      });
+
+      const detail = await renderOpen();
+      runtimeStore.update((state) => ({ ...state, chatOpen: true }));
+      await screen.findByTestId('chat');
+      await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).toBeDisabled());
+
+      await act(() =>
+        stream?.('chat.turn.completed', {
+          chat_id: 'C-0001',
+          turn_id: 'T-2',
+          kind: 'message',
+          status: 'complete',
+          untrusted: false,
+          text: 'Here is the answer.',
+          at: '2026-10-14T10:01:30Z',
+        }),
+      );
+
+      await waitFor(() => expect(within(detail).getByDisplayValue('rebase')).not.toBeDisabled());
+      expect(within(detail).queryByTestId('decision-chat-hold')).toBeNull();
+    });
+
     it('ends the chat when the decision is closed by a revision', async () => {
       arrangeChat();
       const emit = await openTheChat();
 
-      await emit('decision.closed', { id: 'dec-101', outcome: 'withdrawn' });
+      await emit('decision.closed', {
+        id: 'dec-101',
+        outcome: 'withdrawn',
+        reason: 'the revision dropped the step',
+      });
 
       await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       expect(await screen.findByTestId('decision-notices')).toHaveTextContent(
-        'dec-101 is closed: the revision removed the need for it',
+        'dec-101 is closed: the revision removed the need for it (the revision dropped the step); the chat has ended with it.',
       );
     });
 
@@ -1995,6 +2059,10 @@ describe('DecisionView component', () => {
 
       await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
       expect(within(detail).getByTestId('decision-chat-notice')).toHaveTextContent(line);
+
+      // The notice can be closed, so a chat=open the decision cannot honour does not stay forever.
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(get(runtimeStore).chatOpen).toBe(false));
     });
   });
 
