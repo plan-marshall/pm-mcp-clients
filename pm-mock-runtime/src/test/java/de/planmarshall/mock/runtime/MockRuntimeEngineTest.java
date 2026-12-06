@@ -52,6 +52,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import de.cuioss.test.generator.Generators;
@@ -61,6 +62,7 @@ import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.entry.RuntimeEntryResource;
 import de.planmarshall.api.event.EventName;
+import de.planmarshall.api.event.EventScopeKind;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.http.SseEvent;
 import de.planmarshall.api.http.SseReader;
@@ -1331,6 +1333,95 @@ class MockRuntimeEngineTest {
                             JsonTree.string(postNext.json(), "error")),
                     () -> assertEquals(nextAction.reason(), JsonTree.string(postNext.json(), "reason")));
         }
+    }
+
+    @Test
+    @DisplayName("next on a control epic whose resource lists no row is refused with the no-row reason")
+    void nextOnControlEpicWithEmptyRowsIsRefused() throws Exception {
+        var epicId = "epic-" + Generators.letterStrings(4, 10).next().toLowerCase();
+        var representation = Map.<String, Object>of(
+                "scope", Map.of("kind", "machine"),
+                "state", Map.of("state_id", "start.state"),
+                "facts", Map.of("runtime", Map.of("control", Map.of(
+                        "epics", List.of(Map.of(
+                                "epic_id", epicId,
+                                "state", "running",
+                                "resource", Map.of(
+                                        "epic_id", epicId,
+                                        "project_id", "pm-mcp-clients",
+                                        "state", "running",
+                                        "workstreams", List.of())))))));
+        var state = new StateDefinition(representation, Map.of(), List.of(), null);
+        var scenarioName = "empty-rows-" + Generators.letterStrings(4, 10).next().toLowerCase();
+        var scenario = new Scenario(1, scenarioName, "Control epic whose resource lists no row", "start.state",
+                null, Map.of(), Map.of("start.state", state));
+
+        try (var target = new MockRuntimeEngine(registry, scenario, runtimeToken, deviceSecret)) {
+            var actions = send(target, "GET", "/api/v1/epics/" + epicId + "/actions", auth, new byte[0], false);
+            assertEquals(200, actions.status(), actions.body());
+            var workActions = WorkActions.fromJson(actions.body());
+            var nextAction = workActions.action("next");
+            assertNotNull(nextAction, "next action should be listed");
+            assertFalse(nextAction.available(), "next should be disabled when the resource lists no row");
+            assertEquals("the epic lists no row", nextAction.reason(),
+                    "disabled next action should state the no-row reason");
+
+            var postNext = send(target, "POST", "/api/v1/epics/" + epicId + "/actions/next", auth,
+                    "{}".getBytes(StandardCharsets.UTF_8), false);
+            assertAll("POST next with no row answers 409 act_not_available with the reason",
+                    () -> assertEquals(409, postNext.status(), postNext.body()),
+                    () -> assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE.wire(),
+                            JsonTree.string(postNext.json(), "error")),
+                    () -> assertEquals(nextAction.reason(), JsonTree.string(postNext.json(), "reason")));
+        }
+    }
+
+    @Test
+    @DisplayName("scopeOf reads an epic, an entry and an unknown subject_kind into its envelope scope")
+    void scopeOfReadsEveryIdentifierBranch() {
+        var id = Generators.letterStrings(4, 10).next().toLowerCase();
+        var projectId = Generators.letterStrings(4, 10).next().toLowerCase();
+
+        var epic = MockRuntimeEngine.scopeOf("activity.changed", Map.of("epic_id", id, "project_id", projectId));
+        var entry = MockRuntimeEngine.scopeOf("activity.changed", Map.of("entry_id", id, "project_id", projectId));
+        var unknown = MockRuntimeEngine.scopeOf("activity.changed",
+                Map.of("subject_id", id, "subject_kind", "galaxy", "project_id", projectId));
+
+        assertAll("an epic and an entry name their scope, and an unknown subject_kind falls back to the workspace",
+                () -> assertEquals(EventScopeKind.EPIC, epic.kind()),
+                () -> assertEquals(id, epic.id()),
+                () -> assertEquals(projectId, epic.projectId()),
+                () -> assertEquals(EventScopeKind.ENTRY, entry.kind()),
+                () -> assertEquals(id, entry.id()),
+                () -> assertEquals(EventScopeKind.WORKSPACE, unknown.kind()),
+                () -> assertEquals(projectId, unknown.projectId()));
+    }
+
+    @ParameterizedTest
+    @MethodSource("terminalRowStatuses")
+    @DisplayName("planStateOf maps every terminal row status and outcome to ended")
+    void planStateOfMapsTerminalStatuses(String status) {
+        assertEquals("ended", MockRuntimeEngine.planStateOf(status));
+    }
+
+    /**
+     * @return the terminal statuses and outcomes, taken from the one definition the mock uses
+     */
+    private static java.util.stream.Stream<String> terminalRowStatuses() {
+        return MockRuntimeEngine.TERMINAL_ROW_STATUSES.stream();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"running", "staged", "held"})
+    @DisplayName("planStateOf keeps a row that has not ended")
+    void planStateOfKeepsOpenRows(String status) {
+        assertNotEquals("ended", MockRuntimeEngine.planStateOf(status));
+    }
+
+    @Test
+    @DisplayName("planStateOf keeps the vocabulary spelling of a waiting row")
+    void planStateOfKeepsTheWaitingSpelling() {
+        assertEquals("waiting_for_you", MockRuntimeEngine.planStateOf("waiting for you"));
     }
 
     @Test

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.Serial;
 import java.util.ArrayList;
@@ -387,7 +389,7 @@ public class OperatorRefusedException extends IOException {
         if (stripped.length() <= MAX_MESSAGE_LENGTH) {
             return stripped;
         }
-        return stripped.substring(0, MAX_MESSAGE_LENGTH).strip() + "\u2026";
+        return stripped.substring(0, MAX_MESSAGE_LENGTH).strip() + Glyphs.ELLIPSIS;
     }
 
     private static ExtractedFields extractFromJson(@Nullable String body) {

@@ -732,6 +732,15 @@ final class StartRegistry {
     }
 
     /**
+     * @param subjectId the ended plan or epic
+     * @return the outcome it ended with, or {@code null} where the fixture named none or the work never ended
+     */
+    synchronized @Nullable String endedOutcome(String subjectId) {
+        var ended = endedWork.get(subjectId);
+        return ended == null ? null : ended.outcome();
+    }
+
+    /**
      * @return the ended plans and epics of the active state, as the subjects of their chats, each with the
      *         wire value of the outcome it ended with, {@code null} where the fixture names none
      */

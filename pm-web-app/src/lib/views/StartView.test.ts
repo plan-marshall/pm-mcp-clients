@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { get } from 'svelte/store';
+import path from 'node:path';
 import StartView from './StartView.svelte';
+import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { apiClient, type ConfinedFileList, type EpicDecomposition } from '../api/client';
 import { ClientError } from '../api/errors';
 import { runtimeStore } from '../stores/runtime';
@@ -118,6 +120,16 @@ describe('StartView', () => {
     expect(
       within(screen.getByTestId('start-gate-checking')).getByRole('status'),
     ).toBeInTheDocument();
+  });
+
+  it('shows the gate text once under reduced motion, where the spinner prints its own label', () => {
+    // The spinner's label is the same sentence the paragraph carries; under `reduce` the ring
+    // stands still and its label shows, so the sibling paragraph would print the text twice
+    // (PLAN-211's Spinner rule, which `PairingView` applies to its own spinner).
+    const css = stylesheetOf(path.resolve(__dirname, './StartView.svelte'));
+    const reduce = blockOf(css, '@media (prefers-reduced-motion: reduce)');
+
+    expect(ruleOf(reduce, '.start-view__gate-check .start-view__status')).toContain('display: none');
   });
 
   it('bounds the setup gate at 20 seconds', async () => {

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -36,10 +38,10 @@ import de.planmarshall.api.overview.NeedsOperatorKind;
 public final class ConsoleNotice {
 
     static final String DEFAULT_LOCALE = "en";
-    private static final String BULLET = "\u25c6 ";
-    private static final String CHECK = "\u2713 ";
-    private static final String DASH = "\u2013 ";
-    private static final String QUIET = "\u25aa ";
+    private static final String BULLET = Glyphs.DIAMOND + " ";
+    private static final String CHECK = Glyphs.CHECK + " ";
+    private static final String DASH = Glyphs.DASH + " ";
+    private static final String QUIET = Glyphs.SQUARE + " ";
     private static final String SCOPE = "scope";
     private static final String OPTION = "option";
     private static final String REASON = "reason";
@@ -105,7 +107,7 @@ public final class ConsoleNotice {
         sb.append(MessageCatalogue.format(locale, "operator.console.question.notice",
                             Map.of(ID, id, SCOPE, scope)));
         if (summary != null && !summary.isBlank()) {
-            sb.append(" \u00b7 ").append(TerminalSanitizer.sanitizeLine(summary));
+            sb.append(Glyphs.SEP).append(TerminalSanitizer.sanitizeLine(summary));
         }
         sb.append('\n');
         if (text != null && !text.isBlank()) {
@@ -578,12 +580,14 @@ public final class ConsoleNotice {
                             || textOr(source, ID, "").startsWith("WR-");
     }
 
-    private static @Nullable String summaryOf(String locale, Map<String, Object> source) {
-        var blocks = stringOf(source, "blocks");
-        if (blocks != null) {
-            return DecisionBlockWords.text(locale, blocks);
-        }
-        return firstText(source, source, "summary", "title", null);
+    /**
+     * @param locale the interface locale
+     * @param source the decision envelope
+     * @return the decision's word for what it blocks — the unknown word where the wire omits it,
+     *         never a summary or a title standing in for a missing value
+     */
+    private static String summaryOf(String locale, Map<String, Object> source) {
+        return DecisionBlockWords.text(locale, stringOf(source, "blocks"));
     }
 
     private static @Nullable String recommendationOf(Map<String, Object> source) {
@@ -778,8 +782,8 @@ public final class ConsoleNotice {
         if (from != null && !from.isBlank()) {
             if (from.contains(">")) {
                 return from.substring(from.lastIndexOf('>') + 1).trim();
-            } else if (from.contains("\u203a")) {
-                return from.substring(from.lastIndexOf('\u203a') + 1).trim();
+            } else if (from.contains(Glyphs.CHEVRON)) {
+                return from.substring(from.lastIndexOf(Glyphs.CHEVRON.charAt(0)) + 1).trim();
             }
             return from.trim();
         }

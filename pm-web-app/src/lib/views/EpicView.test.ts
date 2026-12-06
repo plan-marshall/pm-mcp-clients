@@ -1277,6 +1277,23 @@ describe('EpicView component', () => {
     expect(screen.queryByTestId('side-column')).toBeNull();
   });
 
+  it('connects no chat store for an epic that stands in a list column', async () => {
+    const request = vi.spyOn(apiClient, 'request');
+    runtimeStore.update((state) => ({
+      ...state,
+      chatOpen: true,
+      chatTurn: null,
+      openObject: { kind: 'plan', id: 'fix-relay' },
+    }));
+
+    render(EpicView);
+    await screen.findByTestId('epic-title');
+
+    expect(screen.queryByTestId('side-column')).toBeNull();
+    const chatReads = request.mock.calls.filter(([, path]) => String(path).endsWith('/chat'));
+    expect(chatReads).toHaveLength(0);
+  });
+
   it('opens the epic chat in the side column from chat=open and hides it by replacing the address', async () => {
     const chat = {
       id: 'C-0002',

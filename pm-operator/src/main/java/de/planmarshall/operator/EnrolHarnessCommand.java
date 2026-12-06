@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.List;
@@ -238,7 +240,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
         if (safe.length() <= VALUE_WIDTH) {
             return safe;
         }
-        return safe.substring(0, VALUE_WIDTH - 1) + "…";
+        return safe.substring(0, VALUE_WIDTH - 1) + Glyphs.ELLIPSIS;
     }
 
     private boolean confirm(String locale) throws IOException {
@@ -246,7 +248,7 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             String line;
             try {
-                line = reader.readLine(MessageCatalogue.get(locale, "enrolment.harness.confirm") + " \u203a ");
+                line = reader.readLine(MessageCatalogue.get(locale, "enrolment.harness.confirm") + " " + Glyphs.CHEVRON + " ");
             } catch (UserInterruptException _) {
                 // The interrupt is the exit-code table's 130, not a declined confirmation.
                 throw new StartPrompt.InterruptException();

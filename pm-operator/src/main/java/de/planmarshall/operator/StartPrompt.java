@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Map;
@@ -31,7 +33,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 public final class StartPrompt {
 
     /** The suffix after every question, as the terminal client draws it. */
-    public static final String SUFFIX = "  \u203a ";
+    public static final String SUFFIX = "  " + Glyphs.CHEVRON + " ";
 
     /** The exit code of a run the operator interrupted with {@code Ctrl+C}. */
     public static final int EXIT_INTERRUPTED = 130;

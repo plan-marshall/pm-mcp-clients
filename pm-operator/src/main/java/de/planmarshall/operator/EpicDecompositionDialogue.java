@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -371,7 +373,7 @@ final class EpicDecompositionDialogue {
 
     private void show(EpicDecomposition cut) {
         prompt.raw(text("start.step.counter", Map.of("step", 3, "total", 3)) + " "
-                            + text(STATE_ID, Map.of()) + " \u00b7 " + clean(cut.epicId()));
+                            + text(STATE_ID, Map.of()) + Glyphs.SEP + clean(cut.epicId()));
         var index = 1;
         for (var workstream : cut.workstreams()) {
             prompt.raw("  " + clean(workstream.id()) + "  " + clean(workstream.name()));
@@ -398,7 +400,7 @@ final class EpicDecompositionDialogue {
             return "  " + text(KEY_CHECKED, Map.of());
         }
         var lines = new ArrayList<String>();
-        cut.findings().forEach(finding -> lines.add("  \u2717 " + clean(finding.message())));
+        cut.findings().forEach(finding -> lines.add("  " + Glyphs.CROSS + " " + clean(finding.message())));
         lines.add("  " + text(KEY_CHECKS_FAIL, Map.of(KEY_COUNT, cut.findings().size())));
         return String.join("\n", lines);
     }
@@ -448,7 +450,7 @@ final class EpicDecompositionDialogue {
                             && !StagedPlanRecord.STATUS_COMMITTED.equals(plan.status())) {
             parts.add(text("decomposition.change", Map.of("change", clean(plan.status()))));
         }
-        return parts.isEmpty() ? "" : "  " + String.join(" \u00b7 ", parts);
+        return parts.isEmpty() ? "" : "  " + String.join(Glyphs.SEP, parts);
     }
 
     private String value(@Nullable String value) {

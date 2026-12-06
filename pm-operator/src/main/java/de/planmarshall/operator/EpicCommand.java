@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -66,8 +68,8 @@ public final class EpicCommand implements Callable<Integer> {
     private static final String EPICS_API = "/api/v1/epics/";
     private static final String KEY_PROJECT = "project";
     private static final String KEY_TOKENS = "operator.epic.tokens";
-    private static final String GLYPH_CHECK = "\u2713 ";
-    private static final String DOT_SEPARATOR = " \u00b7 ";
+    private static final String GLYPH_CHECK = Glyphs.CHECK + " ";
+    private static final String DOT_SEPARATOR = Glyphs.SEP;
     private static final String FMT_LABEL_ROW = "  %-14s %s%n";
 
     private final OperatorContext context;
@@ -167,7 +169,7 @@ public final class EpicCommand implements Callable<Integer> {
         var locale = context.clientEnvironment().locale();
         var state = EpicViewFormatting.stateText(locale, epic);
         var head = new StringBuilder(OutputSafety.stripControlSequences(epic.epicId()))
-                            .append(" \u00b7 epic \u00b7 ").append(state)
+                            .append(Glyphs.SEP + "epic" + Glyphs.SEP).append(state)
                             .append(DOT_SEPARATOR).append(EpicViewFormatting.modeText(locale, epic))
                             .append(DOT_SEPARATOR)
                             .append(EpicViewFormatting.atOnce(locale, epic.running(), epic.scope()));
@@ -300,7 +302,7 @@ public final class EpicCommand implements Callable<Integer> {
         var project = OutputSafety.stripControlSequences(epic.project());
         var cleanEpicId = OutputSafety.stripControlSequences(epic.epicId());
         var epicTitle = OutputSafety.stripControlSequences(Display.title(locale, epic.title(), epic.epicId()));
-        out.printf("%s › %s%n", project, epicTitle);
+        out.printf("%s " + Glyphs.CHEVRON + " %s%n", project, epicTitle);
 
         var state = OutputSafety.stripControlSequences(epicStateWord(locale, epic.state()));
         var runningCount = epic.runningPlans().size();
@@ -308,7 +310,7 @@ public final class EpicCommand implements Callable<Integer> {
         var counts = MessageCatalogue.format(locale, "overview.epic.plans",
                             Map.of("running", runningCount, STAGED, stagedCount));
         var epicKind = MessageCatalogue.format(locale, "common.kind.epic", Map.of());
-        out.printf("%s · %s · %s · %s%n", cleanEpicId, epicKind, state, counts);
+        out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%n", cleanEpicId, epicKind, state, counts);
 
         out.printf("  %-48s %s%n",
                             MessageCatalogue.format(locale, "operator.plan.tree.context", Map.of(KEY_PROJECT, project)),
@@ -325,7 +327,7 @@ public final class EpicCommand implements Callable<Integer> {
                                     Display.title(locale, plan.title(), plan.planId()));
                 var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
                 var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
-                out.printf("    ▶ %-9s %-25s %s · %s%n", runningWord, planTitle, phase, pState);
+                out.printf("    " + Glyphs.RUNNING + " %-9s %-25s %s" + Glyphs.SEP + "%s%n", runningWord, planTitle, phase, pState);
             }
         }
 
@@ -339,7 +341,7 @@ public final class EpicCommand implements Callable<Integer> {
                                     Display.title(locale, plan.title(), plan.planId()));
                 var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
                 var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
-                out.printf("    ○ %-9s %-25s %s · %s%n", stagedWord, planTitle, phase, pState);
+                out.printf("    " + Glyphs.PLANNED + " %-9s %-25s %s" + Glyphs.SEP + "%s%n", stagedWord, planTitle, phase, pState);
             }
         }
 
@@ -351,7 +353,7 @@ public final class EpicCommand implements Callable<Integer> {
         if (!epic.alongsideLandings().isEmpty()) {
             out.println("  " + MessageCatalogue.format(locale, "overview.group.alongside", Map.of()) + ":");
             for (var landing : epic.alongsideLandings()) {
-                out.printf("    ✓ %s%n", OutputSafety.stripControlSequences(landingTitle(locale, landing)));
+                out.printf("    " + Glyphs.CHECK + " %s%n", OutputSafety.stripControlSequences(landingTitle(locale, landing)));
             }
         }
 

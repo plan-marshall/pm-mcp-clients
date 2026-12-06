@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -44,7 +46,7 @@ public final class ProjectSelector {
     private static final String OPTION = "--project";
     private static final String OPTION_PREFIX = "--project=";
     private static final String QUESTION = "?";
-    private static final String PROMPT_SUFFIX = "  \u203a ";
+    private static final String PROMPT_SUFFIX = "  " + Glyphs.CHEVRON + " ";
     private static final String LEAVE = "q";
     private static final int LEAVE_CODE = 0;
     private static final int NEEDS_INPUT_CODE = 3;

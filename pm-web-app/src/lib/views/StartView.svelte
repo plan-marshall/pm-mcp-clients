@@ -1640,6 +1640,14 @@
     gap: var(--space-2);
   }
 
+  /* The spinner prints its own label under `reduce`, where its ring stands still: the sibling
+     sentence would show the same text twice (`PairingView` applies the same rule). */
+  @media (prefers-reduced-motion: reduce) {
+    .start-view__gate-check .start-view__status {
+      display: none;
+    }
+  }
+
   .start-view__choices {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));

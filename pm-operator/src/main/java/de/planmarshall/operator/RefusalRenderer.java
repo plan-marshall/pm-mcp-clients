@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,8 +33,8 @@ import de.planmarshall.api.resource.ErrorTexts;
  */
 public final class RefusalRenderer {
 
-    private static final String GLYPH_REFUSED = "✗ ";
-    private static final String GLYPH_FIX = "→ ";
+    private static final String GLYPH_REFUSED = Glyphs.CROSS + " ";
+    private static final String GLYPH_FIX = Glyphs.ARROW_RIGHT + " ";
     private static final String PREFIX = OperatorRefusedException.PREFIX_KEY;
 
     private RefusalRenderer() {

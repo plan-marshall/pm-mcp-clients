@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator.epicview;
 
+import de.planmarshall.operator.tui.Glyphs;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,7 +38,7 @@ import de.planmarshall.operator.OutputSafety;
  */
 public final class EpicViewFormatting {
 
-    private static final String DOT = " \u00b7 ";
+    private static final String DOT = Glyphs.SEP;
     private static final String PULL_REQUEST = "#";
     private static final String RUNNING = "running";
     private static final String STAGED = "staged";
@@ -197,13 +199,13 @@ public final class EpicViewFormatting {
      */
     public static String statusGlyph(WorkRow row) {
         return switch (statusKey(row.status())) {
-            case "shipped" -> "\u2713";
-            case RUNNING, "pausing" -> "\u25b6";
-            case "paused" -> "\u23f8";
-            case STAGED -> "\u25cb";
-            case "cancelled", "abandoned", "returned" -> "\u2717";
+            case "shipped" -> Glyphs.CHECK;
+            case RUNNING, "pausing" -> Glyphs.RUNNING;
+            case "paused" -> Glyphs.PAUSED_BARS;
+            case STAGED -> Glyphs.PLANNED;
+            case "cancelled", "abandoned", "returned" -> Glyphs.CROSS;
             case HELD, WAITING -> "!";
-            default -> "\u2022";
+            default -> Glyphs.BULLET;
         };
     }
 

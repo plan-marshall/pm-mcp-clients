@@ -82,7 +82,7 @@
   let chatConnected: ChatStore | null = null;
 
   $effect(() => {
-    if (!chatOpen) {
+    if (!chatShown) {
       return;
     }
     const key = subjectKeyFor(chatTarget);
@@ -111,7 +111,7 @@
 
   $effect(() => {
     const store = chatStore;
-    if (store === null || !chatOpen || store === chatConnected) {
+    if (store === null || !chatShown || store === chatConnected) {
       return;
     }
     chatConnected = store;
@@ -132,7 +132,7 @@
   });
 
   $effect(() => {
-    chatStore?.setVisible(chatOpen);
+    chatStore?.setVisible(chatShown);
   });
 
   /** The parent Up leads to, from what this view already holds: the epic's project. */
@@ -186,6 +186,13 @@
    * address carries as an object opened in place (`navigation.adoc#url`).
    */
   const listColumn = $derived($runtimeStore.openObject?.kind === 'plan');
+
+  /**
+   * Whether the epic's live chat docks beside the page. The page owns the chat only where its side
+   * column is drawn: in a list column `ObjectPage` draws none, so no store connects there
+   * (`chat.adoc#placement`).
+   */
+  const chatShown = $derived(chatOpen && !listColumn);
 
   /**
    * The tab the address names, or the default one the address omits.
@@ -837,7 +844,7 @@
       compact={listColumn}
       notice={resourceErrorCode !== null}
       side={epicChatSide}
-      sideOpen={chatOpen}
+      sideOpen={chatShown}
       onHideSide={hideEpicChat}
     >
       <span slot="kind"><KindMark kind="epic" /></span>
