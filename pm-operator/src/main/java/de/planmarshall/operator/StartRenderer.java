@@ -149,10 +149,8 @@ final class StartRenderer {
             prompt.raw("  " + text("start.ready.title_row", Map.of("title", sanitize(ready.title()),
                                 KEY_ORIGIN, text("start.ready.title_origin", Map.of()))));
         }
-        if (ready.planId() != null) {
-            prompt.raw("  " + text("start.ready.id_row", Map.of("id", sanitize(ready.planId()),
-                                KEY_ORIGIN, idOrigin(ready))));
-        }
+        prompt.raw("  " + text("start.ready.id_row", Map.of("id", sanitize(ready.planId()),
+                            KEY_ORIGIN, idOrigin(ready))));
     }
 
     private String idOrigin(StartReadyResource ready) {
@@ -322,7 +320,7 @@ final class StartRenderer {
     }
 
     private static String spanText(ScreeningSpan span) {
-        return TerminalSanitizer.sanitizeLine(span.text() != null ? span.text() : "");
+        return TerminalSanitizer.sanitizeLine(span.text());
     }
 
     /**

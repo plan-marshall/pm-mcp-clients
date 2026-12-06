@@ -21,7 +21,10 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.EpicEvent;
 import de.planmarshall.api.control.EpicResource;
+import de.planmarshall.api.control.EpicTokens;
 import de.planmarshall.api.control.PlanTokenFigure;
+import de.planmarshall.api.control.RegisterSummary;
+import de.planmarshall.api.control.TokenFigure;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
@@ -147,7 +150,10 @@ public final class EpicViewLevel {
     public static EpicViewLevel ended(Clock clock, String epicId, String projectId, String displayName,
                         EndedNote endedNote) {
         var resource = new EpicResource(epicId, projectId, displayName, null, "ended", false, 0, 0, 0,
-                            endedNote.end(), List.of(), List.of(), 0, null, null, null, List.of());
+                            endedNote.end(), List.of(), List.of(), 0, new RegisterSummary(0, 0, 0),
+                            new RegisterSummary(0, 0, 0),
+                            new EpicTokens(TokenFigure.notMeasured(), TokenFigure.notMeasured(), List.of()),
+                            List.of());
         return new EpicViewLevel(clock, resource, endedNote);
     }
 
@@ -441,14 +447,14 @@ public final class EpicViewLevel {
             line.append(DOT).append(EpicViewFormatting.waitText(locale, row, epic.running(), epic.scope()));
         }
         var pr = EpicViewFormatting.pullRequest(row);
-        if (!pr.isEmpty()) {
+        if (pr != null) {
             line.append(DOT).append(pr);
         }
         var details = new ArrayList<String>();
         if (row.objective() != null && !row.objective().isBlank()) {
             details.add(EpicViewFormatting.clean(row.objective()));
         }
-        if (row.overlapFiles() != null && !row.overlapFiles().isEmpty()) {
+        if (!row.overlapFiles().isEmpty()) {
             details.add(MessageCatalogue.format(locale, "overview.epic.waits.overlap_files",
                                 Map.of("files", row.overlapFiles().size(),
                                                     "plan", EpicViewFormatting.clean(row.waitPlanId() != null
