@@ -124,7 +124,11 @@ final class StartRenderer {
         for (var source : entry.sources()) {
             var label = kindLabel(source.kind());
             var value = source.title() != null ? source.title() : source.reference();
-            prompt.raw("  " + text("start.ready.row", Map.of("label", label, KEY_VALUE, sanitize(value))));
+            var row = text("start.ready.row", Map.of("label", label, KEY_VALUE, sanitize(value)));
+            if (source.trust() == SourceTrust.THIRD_PARTY) {
+                row += SEPARATOR + text("start.state.by_others", Map.of());
+            }
+            prompt.raw("  " + row);
         }
         renderReadyValues(ready);
         renderEpicValues(ready);

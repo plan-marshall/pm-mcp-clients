@@ -620,7 +620,10 @@ final class StartRegistry {
         } else {
             switch (linkId) {
                 case StartStateResource.LINK_SOURCES -> leaveRecipe(entry);
-                case StartStateResource.LINK_PICK -> addDocuments(entry, body);
+                case StartStateResource.LINK_PICK -> {
+                    requireOffered(entry, SourceKind.DOCUMENTS);
+                    addDocuments(entry, body);
+                }
                 case StartStateResource.LINK_RECIPE ->
                     entry.state = entry.recipes.isEmpty() ? STATE_SOURCES : STATE_RECIPE;
                 case StartStateResource.LINK_START -> continueToReady(entry);
@@ -822,19 +825,31 @@ final class StartRegistry {
         if (kind == null) {
             throw new ActRefused("act_not_available", "No source kind carries the value " + kindWire);
         }
-        var present = entry.sources.stream().map(SourceResource::kind)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        var offered = SourceKind.offered(entry.kind, present, entry.lessonsAvailable, entry.localChanges,
-                !LANDING_FILES.equals(entry.landing));
-        if (!offered.contains(kind)) {
-            throw new ActRefused("act_not_available", "The start does not offer the kind " + kindWire
-                    + " in its current list");
-        }
+        requireOffered(entry, kind);
         switch (kind) {
             case DESCRIPTION -> addDescription(entry, body);
             case DOCUMENTS -> throw new ActRefused("act_not_available",
                     "Documents are picked through the pick link");
             default -> addSource(entry, kind);
+        }
+    }
+
+    /**
+     * Refuses a source kind the start does not offer in its current list, so a repeated add or pick
+     * never appends a second source the entry no longer offers.
+     *
+     * @param entry the entry
+     * @param kind  the kind to add
+     * @throws ActRefused if the kind is not offered
+     */
+    private void requireOffered(StartEntry entry, SourceKind kind) throws ActRefused {
+        var present = entry.sources.stream().map(SourceResource::kind)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        var offered = SourceKind.offered(entry.kind, present, entry.lessonsAvailable, entry.localChanges,
+                !LANDING_FILES.equals(entry.landing));
+        if (!offered.contains(kind)) {
+            throw new ActRefused("act_not_available", "The start does not offer the kind " + kind.wireValue()
+                    + " in its current list");
         }
     }
 
