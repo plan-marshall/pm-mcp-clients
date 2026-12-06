@@ -157,7 +157,8 @@ public final class PmConsole {
     public int run() throws IOException {
         context.setConsoleActive(true);
         var terminal = context.createTerminal();
-        var out = new PrintWriter(terminal.writer(), true);
+        var out = AsciiOutput.of(new PrintWriter(terminal.writer(), true),
+                            context.clientEnvironment().buildEnvironment());
 
         var historyFile = context.stateDirectory().historyFile();
         try {
@@ -604,7 +605,8 @@ public final class PmConsole {
             sideLines.add(MessageCatalogue.format(locale(), "operator.web.code_valid_until",
                                 Map.of("code", activePairingCode, "time", validUntil)));
         }
-        out.println(QrCodeRenderer.render(url, sideLines));
+        out.println(QrCodeRenderer.render(url, sideLines,
+                            Glyphs.asciiMode(context.clientEnvironment().buildEnvironment())));
     }
 
     private void copySshCommand(PrintWriter out) {

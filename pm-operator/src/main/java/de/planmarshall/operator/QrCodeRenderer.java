@@ -33,21 +33,41 @@ public final class QrCodeRenderer {
      * @return the rendered multi-line string
      */
     public static String render(String text, @Nullable List<String> sideLines) {
+        return render(text, sideLines, false);
+    }
+
+    /**
+     * Renders a QR code for the given text: two modules per line with the Unicode half-block
+     * characters, or, when the locale is not UTF-8, one module per character with {@code ##} for a
+     * dark module and two blanks for a light one, so the code is readable with ASCII alone.
+     *
+     * @param text      the URL or text to encode
+     * @param sideLines lines to print to the right of the QR code, or {@code null}
+     * @param ascii     whether the locale is not UTF-8, so the code is drawn in ASCII
+     * @return the rendered multi-line string
+     */
+    public static String render(String text, @Nullable List<String> sideLines, boolean ascii) {
         Objects.requireNonNull(text, "text");
         var qr = QrCode.encodeText(text, QrCode.Ecc.MEDIUM);
         var size = qr.size;
         var sb = new StringBuilder();
+        var step = ascii ? 1 : 2;
+        var width = ascii ? (size + BORDER_MODULES * 2) * 2 : size + BORDER_MODULES * 2;
 
         int sideIndex = 0;
-        int totalTerminalRows = (size + BORDER_MODULES * 2 + 1) / 2;
+        int totalTerminalRows = (size + BORDER_MODULES * 2 + step - 1) / step;
         int sideLinesCount = sideLines != null ? sideLines.size() : 0;
         int startSideRow = Math.max(1, (totalTerminalRows - sideLinesCount) / 2);
 
         int currentRow = 0;
-        for (int y = -BORDER_MODULES; y < size + BORDER_MODULES; y += 2) {
+        for (int y = -BORDER_MODULES; y < size + BORDER_MODULES; y += step) {
             sb.append("  ");
             for (int x = -BORDER_MODULES; x < size + BORDER_MODULES; x++) {
-                sb.append(moduleCharacter(qr, x, y, size));
+                if (ascii) {
+                    sb.append(isModuleDark(qr, x, y, size) ? "##" : "  ");
+                } else {
+                    sb.append(moduleCharacter(qr, x, y, size));
+                }
             }
 
             if (sideLines != null && sideIndex < sideLines.size() && currentRow >= startSideRow) {
@@ -61,7 +81,7 @@ public final class QrCodeRenderer {
         if (sideLines != null) {
             while (sideIndex < sideLines.size()) {
                 sb.append("  ");
-                sb.append(" ".repeat(size + BORDER_MODULES * 2));
+                sb.append(" ".repeat(width));
                 sb.append("      ").append(sideLines.get(sideIndex));
                 sb.append('\n');
                 sideIndex++;
