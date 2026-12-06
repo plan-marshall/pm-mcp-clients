@@ -74,8 +74,8 @@ public final class StartPrompt {
     public StartPrompt(OperatorContext context, PrintWriter out, PrintWriter err, String locale,
                         boolean noInput) {
         this.context = Objects.requireNonNull(context, "context");
-        this.out = Objects.requireNonNull(out, "out");
-        this.err = Objects.requireNonNull(err, "err");
+        this.out = AsciiOutput.of(Objects.requireNonNull(out, "out"), context.environment());
+        this.err = AsciiOutput.of(Objects.requireNonNull(err, "err"), context.environment());
         this.locale = Objects.requireNonNull(locale, "locale");
         this.noInput = noInput;
     }

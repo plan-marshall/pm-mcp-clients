@@ -77,6 +77,8 @@ class ScreenCaptureIT {
 
     /** The console prompt's two forms: the bare one and the one carrying the runtime's badges. */
     private static final String CONSOLE_PROMPT = "pm \u203a";
+    private static final String CONSOLE_PROMPT_ASCII = "pm >";
+    private static final String ASCII_SUFFIX = "  > ";
     private static final String BADGED_CONSOLE_PROMPT = "pm [";
 
     /** How long a broadcast may take to draw before a capture settles without it. */
@@ -307,8 +309,10 @@ class ScreenCaptureIT {
             // is not a settled screen, so the capture fails instead of recording the crash.
             return session.exitCode() == expectedExit;
         }
-        if (raw.contains(StartPrompt.SUFFIX) || raw.stripTrailing().endsWith("\u203a")
-                            || (console && (raw.contains(CONSOLE_PROMPT) || raw.contains(BADGED_CONSOLE_PROMPT)))) {
+        if (raw.contains(StartPrompt.SUFFIX) || raw.contains(ASCII_SUFFIX)
+                            || raw.stripTrailing().endsWith("\u203a")
+                            || (console && (raw.contains(CONSOLE_PROMPT) || raw.contains(CONSOLE_PROMPT_ASCII)
+                                                || raw.contains(BADGED_CONSOLE_PROMPT)))) {
             return System.nanoTime() - start >= MIN_WAIT.toNanos();
         }
         return session.screen().alternateScreenActive();

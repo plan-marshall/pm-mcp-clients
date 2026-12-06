@@ -762,12 +762,12 @@ class TuiCapabilityIT {
             }
         }
 
-        // ConsolePrompt without badges on FULLY_ONBOARDED (pm > )
+        // ConsolePrompt on FULLY_ONBOARDED (badged prompt converted with '-' and '>')
         try (var session = start(List.of(), langC, 120, 30)) {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
             var screen = session.screenText();
             assertNoHighByte("ConsolePrompt unbadged", screen);
-            assertTrue(screen.contains("pm >"), screen);
+            assertTrue(screen.contains("] >"), screen);
             session.send("exit\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
@@ -776,12 +776,13 @@ class TuiCapabilityIT {
         startScenario(StandardScenarios.RUNNING_WORK);
         try (var session = start(List.of("epic", "findings", "relay-hardening"), langC, 120, 30)) {
             assertTrue(session.awaitText("findings review", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
             assertNoHighByte("ReviewDialogue", session.screenText());
             session.send("q\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
         try (var session = start(List.of("plan", "chat", "fix-relay"), langC, 120, 30)) {
-            assertTrue(session.awaitText("> ", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
             assertNoHighByte("WorkChatDialogue", session.screenText());
             session.send("q\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
@@ -801,6 +802,7 @@ class TuiCapabilityIT {
         startScenario(StandardScenarios.PROJECTS_AND_START);
         try (var session = start(List.of("plan", "add", "--project", "pm-mcp-clients"), langC, 120, 30)) {
             assertTrue(session.awaitText("[1/2] Sources -", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
             assertNoHighByte("StartRenderer/StartDialogue/StartPrompt", session.screenText());
             session.send("q\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
@@ -808,6 +810,7 @@ class TuiCapabilityIT {
         runtime.goToState("projects.being-added");
         try (var session = start(List.of("project", "setup", "cui-parent"), langC, 120, 30)) {
             assertTrue(session.awaitText("1) Record this choice <-", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
             assertNoHighByte("StateDialogue", session.screenText());
             session.send("q\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
@@ -823,6 +826,7 @@ class TuiCapabilityIT {
         }
         try (var session = start(List.of("runtime", "stop"), langC, 120, 30)) {
             assertTrue(session.awaitText("1) Stop when done <-", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
             assertNoHighByte("WorkActionDialogue", session.screenText());
             session.send("k\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
