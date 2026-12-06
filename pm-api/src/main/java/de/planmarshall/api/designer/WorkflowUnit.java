@@ -125,7 +125,7 @@ public record WorkflowUnit(
             return map;
         }
 
-        static Frontmatter fromMap(Map<String, Object> map) throws IOException {
+        static Frontmatter fromMap(@Nullable Map<String, Object> map) throws IOException {
             if (map == null) {
                 throw new JsonFormatException("Frontmatter requires an object");
             }
@@ -172,7 +172,7 @@ public record WorkflowUnit(
             return map;
         }
 
-        static UnitLevel fromMap(Map<String, Object> map) throws IOException {
+        static UnitLevel fromMap(@Nullable Map<String, Object> map) throws IOException {
             if (map == null) {
                 throw new JsonFormatException("UnitLevel requires an object");
             }
@@ -181,11 +181,13 @@ public record WorkflowUnit(
                 throw new JsonFormatException("UnitLevel requires a level");
             }
             var revision = JsonTree.integer(map, "revision");
+            var text = JsonTree.string(map, "text");
+            var digest = JsonTree.string(map, "digest");
             return new UnitLevel(
                     level,
-                    JsonTree.string(map, "text"),
+                    text != null ? text : "",
                     revision != null ? revision : 1,
-                    JsonTree.string(map, "digest")
+                    digest != null ? digest : ""
             );
         }
     }
@@ -232,10 +234,12 @@ public record WorkflowUnit(
         for (var levelMap : DesignerJson.objectList(map, FIELD_LEVELS)) { // NOSONAR: the nested codec declares a checked IOException a stream cannot carry
             levels.add(UnitLevel.fromMap(levelMap));
         }
+        var group = JsonTree.string(map, FIELD_GROUP);
+        var levelInForce = JsonTree.string(map, FIELD_LEVEL_IN_FORCE);
         return new WorkflowUnit(
                 name,
-                JsonTree.string(map, FIELD_GROUP),
-                JsonTree.string(map, FIELD_LEVEL_IN_FORCE),
+                group != null ? group : GROUP_PROJECT_OWNED,
+                levelInForce != null ? levelInForce : LEVEL_DEFAULT,
                 frontmatter,
                 levels
         );

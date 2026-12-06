@@ -44,7 +44,7 @@ public final class ConfinedPath {
      * @return the resolved absolute, normalized path inside the root
      * @throws IllegalArgumentException if the path is absolute, malformed, or leaves the root
      */
-    public static Path resolve(Path root, @Nullable String requested) {
+    public static Path resolve(@Nullable Path root, @Nullable String requested) {
         if (root == null || !root.isAbsolute()) {
             throw new IllegalArgumentException("The confined root must be an absolute path");
         }
@@ -82,7 +82,7 @@ public final class ConfinedPath {
      * @param resolved the real path to check
      * @return {@code true} if the real path lies inside the root
      */
-    public static boolean contained(Path root, Path resolved) {
+    public static boolean contained(@Nullable Path root, @Nullable Path resolved) {
         return root != null && resolved != null
                 && resolved.toAbsolutePath().normalize().startsWith(root.toAbsolutePath().normalize());
     }

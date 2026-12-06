@@ -84,7 +84,7 @@ final class ControlJson {
         return objects;
     }
 
-    private static List<Object> array(Object raw, String key) throws IOException {
+    private static List<Object> array(@Nullable Object raw, String key) throws IOException {
         var array = raw != null ? JsonTree.asArray(raw) : null;
         if (array == null) {
             throw new JsonFormatException("Expected an array for " + key);

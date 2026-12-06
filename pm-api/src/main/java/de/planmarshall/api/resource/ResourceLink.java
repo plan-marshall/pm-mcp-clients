@@ -184,7 +184,7 @@ public record ResourceLink(
         return objectOf(JsonTree.parse(json), type);
     }
 
-    private static Map<String, Object> objectOf(Object parsed, String type) throws IOException {
+    private static Map<String, Object> objectOf(@Nullable Object parsed, String type) throws IOException {
         var map = JsonTree.asObject(parsed);
         if (map == null) {
             throw new JsonFormatException("Expected JSON object for " + type);

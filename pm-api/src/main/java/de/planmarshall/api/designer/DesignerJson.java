@@ -32,7 +32,7 @@ final class DesignerJson {
      * @param name   the member name
      * @return the string list, never {@code null}
      */
-    static List<String> stringList(Map<String, Object> object, String name) {
+    static List<String> stringList(@Nullable Map<String, Object> object, String name) {
         if (object == null || !(object.get(name) instanceof List<?> list)) {
             return List.of();
         }
@@ -46,7 +46,7 @@ final class DesignerJson {
      * @param name   the member name
      * @return the object list in source order, never {@code null}
      */
-    static List<Map<String, Object>> objectList(Map<String, Object> object, String name) {
+    static List<Map<String, Object>> objectList(@Nullable Map<String, Object> object, String name) {
         if (object == null || !(object.get(name) instanceof List<?> list)) {
             return List.of();
         }
