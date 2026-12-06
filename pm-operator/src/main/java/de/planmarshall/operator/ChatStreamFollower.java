@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOError;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -53,6 +51,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Follows a chat subject's SSE stream from before the chat is opened so live reply steps,

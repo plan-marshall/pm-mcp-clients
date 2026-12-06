@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -38,6 +36,7 @@ import de.planmarshall.api.overview.FindMatch;
 import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;

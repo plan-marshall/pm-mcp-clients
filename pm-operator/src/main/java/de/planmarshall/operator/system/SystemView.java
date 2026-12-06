@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.system;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +32,7 @@ import de.planmarshall.api.system.WorkMetrics;
 import de.planmarshall.api.system.WorkerMetric;
 import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.operator.OutputSafety;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * The one formatter of the system view: it turns the snapshot the runtime served into the six

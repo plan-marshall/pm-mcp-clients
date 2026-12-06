@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -28,6 +26,7 @@ import de.planmarshall.api.resource.AcceptEditRequest;
 import de.planmarshall.api.resource.AcceptEditResult;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.StoreDigestComparison;
+import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;

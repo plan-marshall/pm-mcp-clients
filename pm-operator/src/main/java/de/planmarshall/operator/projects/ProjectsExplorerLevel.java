@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.projects;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -29,6 +27,7 @@ import de.planmarshall.api.project.ProjectReadiness;
 import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;

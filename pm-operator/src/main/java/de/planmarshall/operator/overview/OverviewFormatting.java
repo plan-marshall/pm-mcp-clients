@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.overview;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -29,6 +27,7 @@ import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.DecisionBlockWords;
 import de.planmarshall.operator.OutputSafety;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Pure formatting and ordering helpers for the full-screen overview
