@@ -118,7 +118,6 @@
   let chatConnected: ChatStore | null = null;
   /** Why the answers are held back: a reply being written, or a proposal waiting for an answer. */
   let chatHold = $state<'reply' | 'proposal' | null>(null);
-  let chatNotice = $state('');
   /** The proposal turn already taken, so one accepted answer reaches the decision once. */
   let consumedProposal = $state<string | null>(null);
   /** The first chat snapshot is read as settled: an applied answer it already carries is not taken. */
@@ -1358,25 +1357,33 @@
   /** Hides the chat; the address loses `chat` and the decision keeps the space. */
   function hideDecisionChat(): void {
     setChatOpen(false);
-    chatNotice = '';
   }
 
   /**
-   * Opens the decision's own chat: in place it leaves for the decision's address, never docking
-   * there (`decisions.adoc#chat`).
+   * Opens the decision's own chat at the address; a chat already docked takes the focus instead. In
+   * place the footer's act is the decision's own address (`decisions.adoc#chat`).
    *
    * @param dec the decision the act belongs to
    */
   function openDecisionChat(dec: DecisionEnvelope): void {
-    chatNotice = '';
+    if (chatDocked && chatTarget?.id === dec.id) {
+      focusChat();
+      return;
+    }
     if (chatTargetFor(dec) === null) {
-      chatNotice = $t(chatNotOfferedKey(dec));
       return;
     }
     if (chatTarget?.id !== dec.id) {
       selectDecision(dec.id, 'replace');
     }
     setChatOpen(true);
+  }
+
+  /** Moves the focus into the docked chat's composer. */
+  function focusChat(): void {
+    const chat = document.querySelector<HTMLElement>('[data-testid="chat"]');
+    const field = chat?.querySelector<HTMLElement>('textarea, [role="textbox"], button');
+    field?.focus();
   }
 
   /**
@@ -1400,18 +1407,18 @@
 
   /**
    * @param dec a decision
-   * @returns the chat's subject for the decision, or `null` where the runtime names no plan or project
+   * @returns the chat's subject for the decision, or `null` where the contract names no address
    */
   function chatTargetFor(dec: DecisionEnvelope): ChatTarget | null {
     if (dec.is_waiver) {
       return null;
     }
-    if (dec.plan) {
+    if (dec.scope === 'plan' && dec.plan) {
       return { kind: 'decision', id: dec.id, scope: { kind: 'plan', id: dec.plan } };
     }
-    // Only a plan or a workspace decision has an address today; epic, entry and machine wait for the
-    // envelope to name their ids (`decisions.adoc#chat`).
-    if (dec.project && dec.scope !== 'epic' && dec.scope !== 'entry' && dec.scope !== 'machine') {
+    // A project's setup question is the workspace's: only the plan and the workspace scopes have an
+    // address today; epic and machine wait for the envelope to name their ids (`decisions.adoc#chat`).
+    if (dec.scope === 'setup' && dec.project) {
       return { kind: 'decision', id: dec.id, scope: { kind: 'workspace', projectId: dec.project } };
     }
     return null;
@@ -1432,13 +1439,18 @@
     if (!dec || dec.parts.length === 0) {
       return;
     }
-    setChatOpen(false);
-    // An answer to an earlier revision of the decision does not apply to its current revision.
+    // An answer to an earlier revision of the decision applies nothing, and the chat stays as it is.
     if ((dec.revision ?? 1) !== openedRevision) {
       return;
     }
-    const applies = proposal.applies?.args?.part ?? proposal.applies?.args?.part_id;
-    const match = typeof applies === 'string' ? /(\d+)/.exec(applies) : null;
+    setChatOpen(false);
+    const raw = proposal.applies?.args?.part ?? proposal.applies?.args?.part_id;
+    const match =
+      typeof raw === 'number'
+        ? [String(raw)]
+        : typeof raw === 'string'
+          ? /(\d+)/.exec(raw)
+          : null;
     const index = match
       ? Math.max(0, Math.min(dec.parts.length - 1, Number.parseInt(match[1], 10) - 1))
       : 0;
@@ -1832,9 +1844,9 @@
         </div>
       {/if}
       {@render outcomeLine()}
-      {#if chatUnavailable || chatNotice}
+      {#if chatUnavailable}
         <p class="decision-chat__notice" role="alert" data-testid="decision-chat-notice">
-          {chatUnavailable || chatNotice}
+          {chatUnavailable}
         </p>
       {/if}
       {#if activeDecision.is_waiver}
@@ -2172,15 +2184,14 @@
     </div>
   {/each}
 
-  {#if answersHeld(dec)}
-    <p class="decision-chat__hold" data-testid="decision-chat-hold" role="status">
-      {$t('web.chat.answers_wait', {
-        reason: chatHold === 'proposal' ? 'proposal' : 'other',
-      })}
-    </p>
-  {/if}
-
   <footer class="decision-actions">
+    {#if answersHeld(dec)}
+      <p class="decision-chat__hold" data-testid="decision-chat-hold" role="status">
+        {$t('web.chat.answers_wait', {
+          reason: chatHold === 'proposal' ? 'proposal' : 'other',
+        })}
+      </p>
+    {/if}
     <Button
       variant="primary"
       disabled={!allPartsAnswered(dec) || isSubmittingDecision(dec) || answersHeld(dec)}
@@ -2194,14 +2205,8 @@
         <Link
           look="button"
           href={`/decisions/${encodeURIComponent(dec.id)}?chat=open`}
-          label={$t('decision.answer.chat')}
+          label={$t('decision.chat.open')}
         />
-        {#if chatHiddenReplies > 0}
-          <CountBadge
-            count={chatHiddenReplies}
-            label={$t('control.chat.replies', { count: chatHiddenReplies })}
-          />
-        {/if}
       </span>
     {:else}
       <Button
@@ -2211,7 +2216,7 @@
         onclick={() => openDecisionChat(dec)}
         data-advisory={$t('decision.answer.chat.title')}
       >
-        {$t('decision.answer.chat')}
+        {$t('decision.chat.open')}
         {#if chatHiddenReplies > 0}
           <CountBadge
             count={chatHiddenReplies}
@@ -2597,6 +2602,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+    flex-basis: 100%;
     margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--text-sm);

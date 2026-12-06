@@ -141,6 +141,8 @@
   let appliedProposal: string | null = null;
   /** The replies that arrived while the chat was hidden, which the act counts. */
   let chatHiddenReplies = 0;
+  /** Ends the store subscription that follows the held chat's snapshot. */
+  let unsubscribeChat: (() => void) | null = null;
 
   let readyTitle = '';
   let readyId = '';
@@ -309,6 +311,8 @@
       chatConnected = null;
       appliedProposal = null;
       chatHiddenReplies = 0;
+      unsubscribeChat?.();
+      unsubscribeChat = null;
       watchAppliedProposal(chatStore);
     }
     const store = chatStore;
@@ -324,7 +328,8 @@
    * @param store the entry's chat store
    */
   function watchAppliedProposal(store: ChatStore): void {
-    store.subscribe((value) => {
+    unsubscribeChat?.();
+    unsubscribeChat = store.subscribe((value) => {
       chatHiddenReplies = value.hiddenReplies;
       const proposal = value.chat?.proposal;
       if (!proposal || proposal.state !== 'applied' || proposal.turn_id === appliedProposal) {
@@ -369,6 +374,8 @@
       appliedProposal = null;
       chatHiddenReplies = 0;
     }
+    unsubscribeChat?.();
+    unsubscribeChat = null;
     // A confirmation opened for the entry that was shown does not carry to the one now addressed.
     abandonOpen = false;
     void load(++entryGeneration);
@@ -385,6 +392,8 @@
       releaseChatStoreByKey(chatStoreKey, chatStore);
       chatStore = null;
     }
+    unsubscribeChat?.();
+    unsubscribeChat = null;
   });
 
   async function load(generation: number): Promise<void> {

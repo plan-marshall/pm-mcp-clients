@@ -346,10 +346,6 @@ describe('DecisionView component', () => {
       read_back_text: 'Rebase onto main',
     });
     vi.spyOn(apiClient, 'withdrawDecision').mockResolvedValue({ status: 'withdrawn' });
-    vi.spyOn(apiClient, 'getDecisionChat').mockRejectedValue(new Error('no chat'));
-    vi.spyOn(apiClient, 'decisionChatTurn').mockRejectedValue(new Error('no chat'));
-    vi.spyOn(apiClient, 'answerDecisionChatProposal').mockRejectedValue(new Error('no chat'));
-    vi.spyOn(apiClient, 'endDecisionChat').mockRejectedValue(new Error('no chat'));
     vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
     localStorage.clear();
     window.history.replaceState(null, '', '/decisions');
@@ -1734,6 +1730,7 @@ describe('DecisionView component', () => {
 
     it('opens the decision’s chat at its own scoped address and hides it by replacing the address', async () => {
       const request = arrangeChat();
+      window.history.replaceState(null, '', '/decisions/dec-101?chat=open');
 
       await openTheChat();
 
@@ -1832,7 +1829,7 @@ describe('DecisionView component', () => {
         'Answer once the reply has finished.',
       );
       // The act that opens the chat stays available while the answers are held.
-      expect(within(detail).getByRole('button', { name: 'chat about it first' })).not.toBeDisabled();
+      expect(within(detail).getByRole('button', { name: 'Chat about it first' })).not.toBeDisabled();
     });
 
     it('opens the chat from its own act at the decision’s address', async () => {
@@ -1841,10 +1838,11 @@ describe('DecisionView component', () => {
       const detail = await renderOpen();
       expect(screen.queryByTestId('chat')).toBeNull();
 
-      await fireEvent.click(within(detail).getByRole('button', { name: 'chat about it first' }));
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Chat about it first' }));
 
       await screen.findByTestId('chat');
       expect(get(runtimeStore).chatOpen).toBe(true);
+      expect(window.location.search).toContain('chat=open');
       expect(request).toHaveBeenCalledWith(
         'GET',
         '/api/v1/plans/fix-relay/decisions/dec-101/chat',
@@ -1985,13 +1983,7 @@ describe('DecisionView component', () => {
         'no planning role can chat about it',
       ],
       [
-        {
-          ...mockDecision,
-          id: 'dec-entry',
-          plan: undefined,
-          project: 'pm-mcp-clients',
-          scope: 'entry',
-        },
+        { ...mockDecision, id: 'dec-machine', plan: undefined, project: undefined, scope: 'machine' },
         'no planning role can chat about it',
       ],
     ])('offers no chat for a decision it cannot address %#', async (decision, line) => {
