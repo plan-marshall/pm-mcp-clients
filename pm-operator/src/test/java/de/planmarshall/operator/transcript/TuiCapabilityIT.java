@@ -724,9 +724,10 @@ class TuiCapabilityIT {
     }
 
     @Test
-    @DisplayName("LANG=C renders the overview and the plan view in ASCII, with no byte above 0x7F")
+    @DisplayName("LANG=C renders every view, printed command, and dialogue in ASCII, with no byte above 0x7F")
     void langCRendersAscii() throws Exception {
-        try (var session = start(List.of("plans"), Map.of("LANG", "C"), 120, 30)) {
+        var langC = Map.of("LANG", "C");
+        try (var session = start(List.of("plans"), langC, 120, 30)) {
             assertTrue(session.awaitText("Running work", TIMEOUT), session.rawOutput());
             assertNoHighByte("overview", session.screenText());
 
@@ -734,7 +735,7 @@ class TuiCapabilityIT {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
-        try (var session = start(List.of("plan", "fix-relay"), Map.of("LANG", "C"), 120, 30)) {
+        try (var session = start(List.of("plan", "fix-relay"), langC, 120, 30)) {
             assertTrue(session.awaitText("fix-relay", TIMEOUT), session.rawOutput());
             assertNoHighByte("plan view", session.screenText());
 
@@ -742,11 +743,89 @@ class TuiCapabilityIT {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
         }
-        try (var session = start(List.of("status"), Map.of("LANG", "C"), 120, 30)) {
+        try (var session = start(List.of("status"), langC, 120, 30)) {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertNoHighByte("printed tree", session.screenText());
             assertTrue(session.screenText().contains("landing CI failure"), session.screenText());
+        }
+        for (var printed : List.of(
+                            List.of("needs"),
+                            List.of("reports"),
+                            List.of("projects", "--list"),
+                            List.of("find", "fix", "--print"),
+                            List.of("epic", "relay-hardening"))) {
+            try (var session = start(printed, langC, 120, 30)) {
+                assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+                assertEquals(0, session.exitCode(), session.rawOutput());
+                assertNoHighByte("printed " + printed, session.screenText());
+            }
+        }
+
+        // ConsolePrompt without badges on FULLY_ONBOARDED (pm > )
+        try (var session = start(List.of(), langC, 120, 30)) {
+            assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
+            var screen = session.screenText();
+            assertNoHighByte("ConsolePrompt unbadged", screen);
+            assertTrue(screen.contains("pm >"), screen);
+            session.send("exit\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+
+        // WorkChatDialogue and ReviewDialogue on RUNNING_WORK
+        startScenario(StandardScenarios.RUNNING_WORK);
+        try (var session = start(List.of("epic", "findings", "relay-hardening"), langC, 120, 30)) {
+            assertTrue(session.awaitText("findings review", TIMEOUT), session.rawOutput());
+            assertNoHighByte("ReviewDialogue", session.screenText());
+            session.send("q\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        try (var session = start(List.of("plan", "chat", "fix-relay"), langC, 120, 30)) {
+            assertTrue(session.awaitText("> ", TIMEOUT), session.rawOutput());
+            assertNoHighByte("WorkChatDialogue", session.screenText());
+            session.send("q\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        // ConsolePrompt and ConsoleNotice on RUNNING_WORK
+        try (var session = start(List.of(), langC, 120, 30)) {
+            assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
+            var screen = session.screenText();
+            assertNoHighByte("ConsolePrompt and ConsoleNotice", screen);
+            assertTrue(screen.contains("+ Runtime running"), screen);
+            assertTrue(screen.contains("pm ["), screen);
+            session.send("exit\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+
+        // StartRenderer, StartDialogue, StartPrompt, and StateDialogue on PROJECTS_AND_START
+        startScenario(StandardScenarios.PROJECTS_AND_START);
+        try (var session = start(List.of("plan", "add", "--project", "pm-mcp-clients"), langC, 120, 30)) {
+            assertTrue(session.awaitText("[1/2] Sources -", TIMEOUT), session.rawOutput());
+            assertNoHighByte("StartRenderer/StartDialogue/StartPrompt", session.screenText());
+            session.send("q\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+        runtime.goToState("projects.being-added");
+        try (var session = start(List.of("project", "setup", "cui-parent"), langC, 120, 30)) {
+            assertTrue(session.awaitText("1) Record this choice <-", TIMEOUT), session.rawOutput());
+            assertNoHighByte("StateDialogue", session.screenText());
+            session.send("q\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+
+        // WorkActionDialogue and printed system on REPORTS_AND_SYSTEM
+        startScenario(StandardScenarios.REPORTS_AND_SYSTEM);
+        runtime.goToState("system.running");
+        try (var session = start(List.of("system"), langC, 120, 30)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertNoHighByte("printed system", session.screenText());
+        }
+        try (var session = start(List.of("runtime", "stop"), langC, 120, 30)) {
+            assertTrue(session.awaitText("1) Stop when done <-", TIMEOUT), session.rawOutput());
+            assertNoHighByte("WorkActionDialogue", session.screenText());
+            session.send("k\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
     }
 

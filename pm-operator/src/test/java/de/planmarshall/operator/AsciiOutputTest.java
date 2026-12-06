@@ -17,19 +17,39 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.resource.ApiErrorCode;
+import de.planmarshall.api.start.EntryKind;
+import de.planmarshall.api.start.EntryResource;
+import de.planmarshall.api.start.SourceKind;
+import de.planmarshall.api.start.SourceKindOffer;
+import de.planmarshall.api.start.SourceResource;
+import de.planmarshall.api.start.SourceState;
+import de.planmarshall.api.start.SourceTrust;
+import de.planmarshall.api.start.StartState;
+import de.planmarshall.api.start.StartStateResource;
+import de.planmarshall.mock.MockRuntime;
+import de.planmarshall.mock.MockRuntimeConfig;
+import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 @DisplayName("the console and dialogue output under a non-UTF-8 locale")
 class AsciiOutputTest {
@@ -169,5 +189,222 @@ class AsciiOutputTest {
                             () -> assertEquals(utf8, QrCodeRenderer.render("https://example.test/pair", List.of("code"),
                                                 false))
         );
+    }
+
+    @Test
+    @DisplayName("StartRenderer renders sources and separators in ASCII under LANG=C")
+    void startRendererIsAscii(@TempDir Path tempDir) {
+        var buffer = new StringWriter();
+        var env = Map.of("LANG", "C");
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+        var prompt = new StartPrompt(context, new PrintWriter(buffer, true), "en", true);
+        var source = new SourceResource("s-1", SourceKind.DOCUMENTS, "doc/spec.adoc", null,
+                            SourceState.STORED, SourceTrust.TRUSTED, null, null, List.of(), null, null,
+                            List.of(), "sha256:x");
+        var offer = new SourceKindOffer(SourceKind.DESCRIPTION, true, null, Map.of());
+        var entry = new EntryResource("E-1", EntryKind.PLAN, "pm-mcp-clients", StartState.SOURCES,
+                            "A title", "a-title", List.of(source), List.of(offer), true, true, null, null,
+                            List.of(), null);
+        var state = StartStateResource.of(entry, null, null, null, null, List.of());
+
+        new StartRenderer(prompt).sources(state, 1, 2, "pm-mcp-clients", false);
+
+        var rendered = buffer.toString();
+        assertAll(
+                            () -> assertFalse(hasHighByte(rendered), rendered),
+                            () -> assertTrue(rendered.contains("[1/2] Sources - What does the plan start from?"),
+                                                rendered),
+                            () -> assertTrue(rendered.contains("+  Documents"), rendered));
+    }
+
+    @Test
+    @DisplayName("StartPrompt renders prompts and printAbove in ASCII under LANG=C")
+    void startPromptIsAscii(@TempDir Path tempDir) throws Exception {
+        var buffer = new StringWriter();
+        var termOut = new ByteArrayOutputStream();
+        var env = Map.of("LANG", "C");
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                            () -> new DumbTerminal(
+                                                new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.UTF_8)), termOut),
+                            null);
+        var prompt = new StartPrompt(context, new PrintWriter(buffer, true), "en", false);
+
+        prompt.above("  " + Glyphs.RUNNING + " working " + Glyphs.CHECK);
+        prompt.raw(Glyphs.CHECK + " saved" + Glyphs.SEP + "ready");
+        var answer = prompt.askInlineRaw("Choice" + StartPrompt.SUFFIX, "s", "n", null, null);
+
+        var combined = buffer.toString() + termOut.toString(StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertEquals("ok", answer),
+                            () -> assertFalse(hasHighByte(combined), combined),
+                            () -> assertTrue(combined.contains("> working +"), combined),
+                            () -> assertTrue(combined.contains("+ saved - ready"), combined),
+                            () -> assertTrue(combined.contains("Choice  > "), combined));
+    }
+
+    @Test
+    @DisplayName("StartDialogue renders plan add dialogue in ASCII under LANG=C")
+    void startDialogueIsAscii(@TempDir Path tempDir) throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                            .webPort(0).scenario(StandardScenarios.PROJECTS_AND_START).timing(MockTiming.ORDERED).build())) {
+            var termOut = new ByteArrayOutputStream();
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var context = mockLangCContext(runtime, tempDir, "q\n", termOut);
+
+            PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true),
+                                "plan", "add", "--project", "pm-mcp-clients");
+
+            var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertFalse(hasHighByte(combined), combined),
+                                () -> assertTrue(combined.contains("[1/2] Sources - What does the plan start from?"),
+                                                    combined),
+                                () -> assertTrue(combined.contains("?  > "), combined));
+        }
+    }
+
+    @Test
+    @DisplayName("ConsolePrompt formats badges and prompt chevron in ASCII under LANG=C")
+    void consolePromptIsAscii() {
+        var buffer = new StringWriter();
+        var out = AsciiOutput.of(new PrintWriter(buffer, true), Map.of("LANG", "C"));
+
+        out.print(ConsolePrompt.format("en", List.of("1 question", "setup 2/7"), false));
+        out.flush();
+
+        var rendered = buffer.toString();
+        assertAll(
+                            () -> assertFalse(hasHighByte(rendered), rendered),
+                            () -> assertEquals("pm [1 question - setup 2/7] > ", rendered));
+    }
+
+    @Test
+    @DisplayName("ReviewDialogue renders findings review in ASCII under LANG=C")
+    void reviewDialogueIsAscii(@TempDir Path tempDir) throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                            .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
+            var termOut = new ByteArrayOutputStream();
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var context = mockLangCContext(runtime, tempDir, "q\n", termOut);
+
+            PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true),
+                                "epic", "findings", "relay-hardening");
+
+            var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertFalse(hasHighByte(combined), combined),
+                                () -> assertTrue(combined.contains("findings review"), combined),
+                                () -> assertTrue(combined.contains(" - "), combined),
+                                () -> assertTrue(combined.contains("> "), combined));
+        }
+    }
+
+    @Test
+    @DisplayName("WorkActionDialogue renders runtime stop dialogue in ASCII under LANG=C")
+    void workActionDialogueIsAscii(@TempDir Path tempDir) throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                            .webPort(0).scenario(StandardScenarios.REPORTS_AND_SYSTEM).timing(MockTiming.ORDERED).build())) {
+            runtime.goToState("system.running");
+            var termOut = new ByteArrayOutputStream();
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var context = mockLangCContext(runtime, tempDir, "k\n", termOut);
+
+            PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true), "runtime", "stop");
+
+            var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertFalse(hasHighByte(combined), combined),
+                                () -> assertTrue(combined.contains("1) Stop when done <-"), combined),
+                                () -> assertTrue(combined.contains("  > "), combined));
+        }
+    }
+
+    @Test
+    @DisplayName("WorkChatDialogue renders plan chat dialogue in ASCII under LANG=C")
+    void workChatDialogueIsAscii(@TempDir Path tempDir) throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                            .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
+            var termOut = new ByteArrayOutputStream();
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var context = mockLangCContext(runtime, tempDir, "q\n", termOut);
+
+            PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true),
+                                "plan", "chat", "fix-relay");
+
+            var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertFalse(hasHighByte(combined), combined),
+                                () -> assertTrue(combined.contains("Chat"), combined),
+                                () -> assertTrue(combined.contains(" - "), combined),
+                                () -> assertTrue(combined.contains("> "), combined));
+        }
+    }
+
+    @Test
+    @DisplayName("StateDialogue renders project setup state in ASCII under LANG=C")
+    void stateDialogueIsAscii(@TempDir Path tempDir) throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                            .webPort(0).scenario(StandardScenarios.PROJECTS_AND_START).timing(MockTiming.ORDERED).build())) {
+            runtime.goToState("projects.being-added");
+            var termOut = new ByteArrayOutputStream();
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var context = mockLangCContext(runtime, tempDir, "q\n", termOut);
+
+            PmOperator.execute(context, new PrintWriter(out, true), new PrintWriter(err, true),
+                                "project", "setup", "cui-parent");
+
+            var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertFalse(hasHighByte(combined), combined),
+                                () -> assertTrue(combined.contains("[2/10] Identity - How should the project be named?"),
+                                                    combined),
+                                () -> assertTrue(combined.contains("1) Record this choice <-"), combined),
+                                () -> assertTrue(combined.contains("  > "), combined));
+        }
+    }
+
+    @Test
+    @DisplayName("ConsoleNotice renders pushed event notices in ASCII under LANG=C")
+    void consoleNoticeIsAscii() {
+        var buffer = new StringWriter();
+        var out = AsciiOutput.of(new PrintWriter(buffer, true), Map.of("LANG", "C"));
+
+        out.println(ConsoleNotice.formatPairedNotice("Firefox"));
+        out.println(ConsoleNotice.formatHoldNotice("stalled", "fix-relay", "check " + Glyphs.CROSS));
+        out.println(ConsoleNotice.formatQuestion("Q-7", "plan fix-relay", "Which port?", "Pick 1 or 2", "1"));
+        out.flush();
+
+        var rendered = buffer.toString();
+        assertAll(
+                            () -> assertFalse(hasHighByte(rendered), rendered),
+                            () -> assertTrue(rendered.contains("+ Paired: Firefox"), rendered),
+                            () -> assertTrue(rendered.contains("<> Plan fix-relay stalled: check x"), rendered),
+                            () -> assertTrue(rendered.contains("<> Question Q-7 - plan fix-relay - Which port?"),
+                                                rendered));
+    }
+
+    private static OperatorContext mockLangCContext(MockRuntime runtime, Path tempDir, String input,
+                        ByteArrayOutputStream terminalOut) throws Exception {
+        var stateDir = runtime.paths().stateDir();
+        Files.createDirectories(stateDir);
+        var self = ProcessHandle.current();
+        Files.writeString(stateDir.resolve("runtime.json"),
+                            "{\"pid\":" + self.pid() + ",\"start_instant\":\""
+                                                + self.info().startInstant().orElseThrow() + "\"}");
+        Files.writeString(stateDir.resolve("control.token"), "mock-token");
+        var env = new java.util.HashMap<>(runtime.environment());
+        env.remove("LC_ALL");
+        env.remove("LC_CTYPE");
+        env.remove("LC_MESSAGES");
+        env.put("LANG", "C");
+        return new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                            () -> new DumbTerminal(
+                                                new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), terminalOut),
+                            null);
     }
 }
