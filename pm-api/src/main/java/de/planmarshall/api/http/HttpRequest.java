@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  *                {@code Content-Length} and {@code Connection} itself
  * @param body    the request body, empty for none
  */
-public record HttpRequest(String method, String target, Map<String, String> headers, @Nullable byte[] body) {
+public record HttpRequest(String method, String target, Map<String, String> headers, byte[] body) {
 
     /** Media type of JSON bodies. */
     public static final String APPLICATION_JSON = "application/json";
@@ -39,7 +39,7 @@ public record HttpRequest(String method, String target, Map<String, String> head
      * @param headers the request headers
      * @param body    the request body
      */
-    public HttpRequest {
+    public HttpRequest(String method, String target, Map<String, String> headers, @Nullable byte[] body) {
         Objects.requireNonNull(method, "method");
         Objects.requireNonNull(target, "target");
         if (!target.startsWith("/")) {
@@ -47,8 +47,10 @@ public record HttpRequest(String method, String target, Map<String, String> head
         }
         var copy = new LinkedHashMap<String, String>();
         Objects.requireNonNull(headers, "headers").forEach((name, value) -> copy.put(checked(name), checked(value)));
-        headers = Collections.unmodifiableMap(copy);
-        body = body == null ? new byte[0] : body.clone();
+        this.method = method;
+        this.target = target;
+        this.headers = Collections.unmodifiableMap(copy);
+        this.body = body == null ? new byte[0] : body.clone();
     }
 
     /**

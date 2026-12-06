@@ -27,7 +27,7 @@ public final class SseReader {
 
     private final InputStream in;
     private boolean skipLineFeed;
-    private String lastEventId;
+    private @Nullable String lastEventId;
 
     /**
      * @param in the decoded body stream
@@ -100,7 +100,7 @@ public final class SseReader {
     }
 
     /** Reads one line ending in CR, LF, or CRLF; returns {@code null} at the end of the stream. */
-    private String readLine() throws IOException {
+    private @Nullable String readLine() throws IOException {
         var line = new ByteArrayOutputStream(128);
         var b = firstByte();
         while (b >= 0 && b != '\n' && b != '\r') {

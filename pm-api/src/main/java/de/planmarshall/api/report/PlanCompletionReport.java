@@ -55,7 +55,7 @@ import de.planmarshall.api.overview.ChangeSize;
 public record PlanCompletionReport(
         String planId,
         String title,
-        ReportFrom from,
+        @Nullable ReportFrom from,
         String outcome,
         @Nullable String terminalReason,
         @Nullable Integer pullRequestNumber,
@@ -79,7 +79,7 @@ public record PlanCompletionReport(
     public PlanCompletionReport(
             String planId,
             String title,
-            ReportFrom from,
+            @Nullable ReportFrom from,
             String outcome,
             @Nullable String terminalReason,
             @Nullable Integer pullRequestNumber,
@@ -101,7 +101,7 @@ public record PlanCompletionReport(
     public PlanCompletionReport(
             String planId,
             String title,
-            ReportFrom from,
+            @Nullable ReportFrom from,
             String outcome,
             @Nullable String terminalReason,
             @Nullable Integer pullRequestNumber,

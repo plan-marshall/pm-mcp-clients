@@ -454,7 +454,7 @@ public final class EpicViewLevel {
         if (row.objective() != null && !row.objective().isBlank()) {
             details.add(EpicViewFormatting.clean(row.objective()));
         }
-        if (row.overlapFiles() != null && !row.overlapFiles().isEmpty()) {
+        if (!row.overlapFiles().isEmpty()) {
             details.add(MessageCatalogue.format(locale, "overview.epic.waits.overlap_files",
                                 Map.of("files", row.overlapFiles().size(),
                                                     "plan", EpicViewFormatting.clean(row.waitPlanId() != null

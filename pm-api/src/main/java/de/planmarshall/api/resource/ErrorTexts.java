@@ -56,7 +56,7 @@ public class ErrorTexts {
      * @param code   the code, or {@code null} for the unknown fallback
      * @return the title, one line
      */
-    public static String title(String locale, @Nullable ApiErrorCode code) {
+    public static String title(@Nullable String locale, @Nullable ApiErrorCode code) {
         return text(locale, code, TITLE);
     }
 
@@ -88,7 +88,7 @@ public class ErrorTexts {
      * @param code   the code, or {@code null} for the unknown fallback
      * @return the cause, why it happened
      */
-    public static String cause(String locale, @Nullable ApiErrorCode code) {
+    public static String cause(@Nullable String locale, @Nullable ApiErrorCode code) {
         return text(locale, code, CAUSE);
     }
 
@@ -120,7 +120,7 @@ public class ErrorTexts {
      * @param code   the code, or {@code null} for the unknown fallback
      * @return the fix, what to do next
      */
-    public static String fix(String locale, @Nullable ApiErrorCode code) {
+    public static String fix(@Nullable String locale, @Nullable ApiErrorCode code) {
         return text(locale, code, FIX);
     }
 
@@ -155,7 +155,7 @@ public class ErrorTexts {
      * @param arguments the named arguments of the text
      * @return the fix, what to do next
      */
-    public static String fix(String locale, @Nullable ApiErrorCode code, Map<String, ?> arguments) {
+    public static String fix(@Nullable String locale, @Nullable ApiErrorCode code, Map<String, ?> arguments) {
         return text(locale, code, FIX, arguments);
     }
 
@@ -171,11 +171,12 @@ public class ErrorTexts {
         return text(locale, ApiErrorCode.fromWireOrNull(wire), FIX, arguments);
     }
 
-    private static String text(String locale, @Nullable ApiErrorCode code, String part) {
+    private static String text(@Nullable String locale, @Nullable ApiErrorCode code, String part) {
         return text(locale, code, part, Map.of());
     }
 
-    private static String text(String locale, @Nullable ApiErrorCode code, String part, Map<String, ?> arguments) {
+    private static String text(@Nullable String locale, @Nullable ApiErrorCode code, String part,
+                               Map<String, ?> arguments) {
         String name = code == null ? UNKNOWN : code.wire();
         return MessageCatalogue.format(locale, AREA + name + part, arguments);
     }

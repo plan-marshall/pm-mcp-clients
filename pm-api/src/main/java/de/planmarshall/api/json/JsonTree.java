@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
@@ -113,7 +114,7 @@ public class JsonTree {
         write(generator, value);
     }
 
-    private static Object read(JsonParser parser) throws IOException {
+    private static @Nullable Object read(JsonParser parser) throws IOException {
         var token = parser.currentToken();
         return switch (token) {
             case START_OBJECT -> {
@@ -171,7 +172,7 @@ public class JsonTree {
         return write(value).getBytes(StandardCharsets.UTF_8);
     }
 
-    private static String write(JsonFactory factory, Object value) {
+    private static String write(JsonFactory factory, @Nullable Object value) {
         var out = new StringWriter();
         try (var generator = factory.createGenerator(out)) {
             write(generator, value);
@@ -259,7 +260,7 @@ public class JsonTree {
         if (map == null) {
             return Map.of();
         }
-        return (Map<String, Object>) immutableCopy(map);
+        return Objects.requireNonNull((Map<String, Object>) immutableCopy(map));
     }
 
     /**
@@ -374,7 +375,7 @@ public class JsonTree {
      * @return the value as a {@code long}
      * @throws IOException if the member is missing or not an exact in-range integral number
      */
-    public static long integralNumber(Map<String, Object> object, String name, long minimum, long maximum)
+    public static long integralNumber(@Nullable Map<String, Object> object, String name, long minimum, long maximum)
             throws IOException {
         var raw = object == null ? null : object.get(name);
         if (raw == null) {
@@ -414,7 +415,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the value as a positive {@code Integer}, or {@code null} if missing or not usable
      */
-    public static @Nullable Integer positiveInteger(Map<String, Object> object, String name) {
+    public static @Nullable Integer positiveInteger(@Nullable Map<String, Object> object, String name) {
         if (object == null) {
             return null;
         }

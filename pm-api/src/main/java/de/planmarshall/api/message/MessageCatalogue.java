@@ -100,7 +100,7 @@ public final class MessageCatalogue {
      * @param locale the locale to check
      * @return supported locale string
      */
-    public static String normalizeLocale(String locale) {
+    public static String normalizeLocale(@Nullable String locale) {
         if (locale == null || locale.isBlank()) {
             return DEFAULT_LOCALE;
         }
@@ -134,7 +134,7 @@ public final class MessageCatalogue {
      * @param area   the requested area, or "all"
      * @return unmodifiable map of message keys to translated text
      */
-    public static Map<String, String> getMessages(String locale, String area) {
+    public static Map<String, String> getMessages(@Nullable String locale, @Nullable String area) {
         String effectiveLocale = normalizeLocale(locale);
         String effectiveArea = area == null || area.isBlank() || "all".equalsIgnoreCase(area) ? "all" : area.toLowerCase();
         if (!"all".equals(effectiveArea) && !SUPPORTED_AREAS.contains(effectiveArea)) {
@@ -182,7 +182,7 @@ public final class MessageCatalogue {
      * @param key    the message key
      * @return {@code true} if present
      */
-    public static boolean hasKey(String locale, String key) {
+    public static boolean hasKey(String locale, @Nullable String key) {
         if (key == null) return false;
         String effectiveLocale = normalizeLocale(locale);
         return getMessages(effectiveLocale, "all").containsKey(key);
@@ -227,7 +227,7 @@ public final class MessageCatalogue {
      * @param params parameter map
      * @return formatted message
      */
-    public static String format(@Nullable String key, Map<String, ?> params) {
+    public static String format(@Nullable String key, @Nullable Map<String, ?> params) {
         return format(DEFAULT_LOCALE, key, params);
     }
 
@@ -239,7 +239,7 @@ public final class MessageCatalogue {
      * @param params parameter map (optional)
      * @return formatted message or the key if not found
      */
-    public static String format(String locale, @Nullable String key, Map<String, ?> params) {
+    public static String format(@Nullable String locale, @Nullable String key, @Nullable Map<String, ?> params) {
         String effectiveLocale = normalizeLocale(locale);
         Map<String, String> all = getMessages(effectiveLocale, "all");
         String template = all.get(key);
@@ -311,7 +311,7 @@ public final class MessageCatalogue {
         return valueOrPlaceholder(rawVal, expr);
     }
 
-    private static String valueOrPlaceholder(Object val, String expr) {
+    private static String valueOrPlaceholder(@Nullable Object val, String expr) {
         return val != null ? String.valueOf(val) : "{" + expr + "}";
     }
 
@@ -375,7 +375,7 @@ public final class MessageCatalogue {
         return result;
     }
 
-    private static long parseCount(Object val) {
+    private static long parseCount(@Nullable Object val) {
         if (val instanceof Number n) {
             return n.longValue();
         }
