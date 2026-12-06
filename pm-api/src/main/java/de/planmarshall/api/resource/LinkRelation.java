@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.resource;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -56,7 +57,7 @@ public enum LinkRelation {
      * @param wire the wire representation
      * @return the matching relation, or {@code null} if none matches
      */
-    public static LinkRelation fromWire(String wire) {
+    public static @Nullable LinkRelation fromWire(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

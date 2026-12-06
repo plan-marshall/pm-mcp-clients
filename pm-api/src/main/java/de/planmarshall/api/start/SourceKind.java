@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of kinds a source of a start can be (UC-STA-1 to UC-STA-5).
@@ -101,7 +102,7 @@ public enum SourceKind {
      * @param landingCommits   whether the project's landing in force commits (not {@code landing.files})
      * @return the kinds that may be added, in catalogue order
      */
-    public static List<SourceKind> offered(EntryKind entryKind, Set<SourceKind> existing,
+    public static List<SourceKind> offered(EntryKind entryKind, @Nullable Set<SourceKind> existing,
                                            boolean lessonsAvailable, boolean localChanges, boolean landingCommits) {
         var present = existing == null ? Set.<SourceKind>of() : existing;
         return Arrays.stream(values())
@@ -132,7 +133,7 @@ public enum SourceKind {
      * @param present the kinds in the list
      * @return {@code true} if the list holds descriptions and documents only (possibly nothing)
      */
-    public static boolean onlyDescriptionsAndDocuments(Set<SourceKind> present) {
+    public static boolean onlyDescriptionsAndDocuments(@Nullable Set<SourceKind> present) {
         return present == null || present.stream().allMatch(kind -> kind == DESCRIPTION || kind == DOCUMENTS);
     }
 
@@ -142,7 +143,7 @@ public enum SourceKind {
      * @param value the wire value
      * @return the matching kind, or {@code null} if none matches
      */
-    public static SourceKind fromWireOrNull(String value) {
+    public static @Nullable SourceKind fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

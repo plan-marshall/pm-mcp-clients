@@ -78,7 +78,7 @@ public record WebCredentialResource(
          * @param wire the wire representation
          * @return the status, or {@code null} when the value names none
          */
-        public static Status fromWireOrNull(String wire) {
+        public static @Nullable Status fromWireOrNull(@Nullable String wire) {
             if (wire == null) {
                 return null;
             }
@@ -131,7 +131,7 @@ public record WebCredentialResource(
          * @param wire the wire representation
          * @return the store, or {@code null} when the value names none
          */
-        public static Store fromWireOrNull(String wire) {
+        public static @Nullable Store fromWireOrNull(@Nullable String wire) {
             if (wire == null) {
                 return null;
             }

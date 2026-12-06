@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the reasons an epic's ledger cannot be adopted (State Catalogue,
@@ -50,7 +51,7 @@ public enum AdoptionFailureReason {
      * @param value the wire value
      * @return the matching reason, or {@code null} if none matches
      */
-    public static AdoptionFailureReason fromWireOrNull(String value) {
+    public static @Nullable AdoptionFailureReason fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

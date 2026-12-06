@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the screener's verdicts over a stored source (Model Work, Screened Once
@@ -58,7 +59,7 @@ public enum ScreeningVerdict {
      * @param value the wire value
      * @return the matching verdict, or {@code null} if none matches
      */
-    public static ScreeningVerdict fromWireOrNull(String value) {
+    public static @Nullable ScreeningVerdict fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

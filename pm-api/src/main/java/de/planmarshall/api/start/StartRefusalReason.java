@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the reasons a start refuses to open (State Catalogue, {@code start.refused} and
@@ -47,7 +48,7 @@ public enum StartRefusalReason {
      * @param value the wire value
      * @return the matching reason, or {@code null} if none matches
      */
-    public static StartRefusalReason fromWireOrNull(String value) {
+    public static @Nullable StartRefusalReason fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

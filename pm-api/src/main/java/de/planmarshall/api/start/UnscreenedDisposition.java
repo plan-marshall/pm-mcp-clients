@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of what the operator may do with an unscreened source (State Catalogue,
@@ -57,7 +58,7 @@ public enum UnscreenedDisposition {
      * @param value the wire value
      * @return the matching disposition, or {@code null} if none matches
      */
-    public static UnscreenedDisposition fromWireOrNull(String value) {
+    public static @Nullable UnscreenedDisposition fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

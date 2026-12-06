@@ -69,7 +69,7 @@ public record ChangeSize(int files, int insertions, int deletions, int unplanned
      * @param map the map representation
      * @return the parsed size, or {@code null} when the map carries no complete measurement
      */
-    public static @Nullable ChangeSize fromMap(Map<String, Object> map) {
+    public static @Nullable ChangeSize fromMap(@Nullable Map<String, Object> map) {
         if (map == null) {
             return null;
         }

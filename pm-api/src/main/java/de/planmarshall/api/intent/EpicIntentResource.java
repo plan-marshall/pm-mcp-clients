@@ -8,6 +8,7 @@
  * the root of this repository.
  */
 package de.planmarshall.api.intent;
+import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
@@ -198,7 +199,7 @@ public record EpicIntentResource(
      * @param planId the plan's id
      * @return the plan's done-when criterion, or {@code null}
      */
-    public PlanDoneWhen plan(String planId) {
+    public @Nullable PlanDoneWhen plan(String planId) {
         return plans.stream().filter(plan -> plan.planId().equals(planId)).findFirst().orElse(null);
     }
 

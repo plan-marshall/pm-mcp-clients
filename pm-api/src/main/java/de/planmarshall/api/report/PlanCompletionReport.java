@@ -55,7 +55,7 @@ import de.planmarshall.api.overview.ChangeSize;
 public record PlanCompletionReport(
         String planId,
         String title,
-        ReportFrom from,
+        @Nullable ReportFrom from,
         String outcome,
         @Nullable String terminalReason,
         @Nullable Integer pullRequestNumber,
@@ -79,7 +79,7 @@ public record PlanCompletionReport(
     public PlanCompletionReport(
             String planId,
             String title,
-            ReportFrom from,
+            @Nullable ReportFrom from,
             String outcome,
             @Nullable String terminalReason,
             @Nullable Integer pullRequestNumber,
@@ -101,7 +101,7 @@ public record PlanCompletionReport(
     public PlanCompletionReport(
             String planId,
             String title,
-            ReportFrom from,
+            @Nullable ReportFrom from,
             String outcome,
             @Nullable String terminalReason,
             @Nullable Integer pullRequestNumber,
@@ -264,7 +264,7 @@ public record PlanCompletionReport(
         return new PlanCompletionReport(planId, title, from, outcome, termReason, prNumber, prUrl, reason, startedAt, ended.instant(), duration, paused, pausedBy, deliverables, replan, decisions, tokenUsage, ownCalls, changeMap, ended.raw(), rawRan, change);
     }
 
-    private static ReportFrom parseFrom(Object fromObj, String planId) throws IOException {
+    private static ReportFrom parseFrom(@Nullable Object fromObj, String planId) throws IOException {
         if (fromObj instanceof String path) {
             var parts = path.split("[>›]");
             var proj = parts[0].trim();

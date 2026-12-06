@@ -11,6 +11,7 @@ package de.planmarshall.api.resource;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of the error codes a refused request of the local API {@code /api/v1} is
@@ -221,7 +222,7 @@ public enum ApiErrorCode {
      * @param wire the wire representation
      * @return the matching code, or {@code null} if none matches
      */
-    public static ApiErrorCode fromWireOrNull(String wire) {
+    public static @Nullable ApiErrorCode fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }
