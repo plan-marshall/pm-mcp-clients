@@ -13,4 +13,7 @@
  * {@code locks/runtime-start.lock}, the detached spawn of {@code pm-mcpd}, and the read-only codec
  * of the runtime record.
  */
+@NullMarked
 package de.planmarshall.api.runtime;
+
+import org.jspecify.annotations.NullMarked;

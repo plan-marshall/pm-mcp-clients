@@ -8,10 +8,10 @@
  * the root of this repository.
  */
 package de.planmarshall.api.resource;
-import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed set of link relations a daemon resource of {@code /api/v1} carries in its {@code links}

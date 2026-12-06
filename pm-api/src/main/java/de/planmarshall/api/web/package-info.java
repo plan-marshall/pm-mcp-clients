@@ -10,4 +10,7 @@
 /**
  * Data contracts and event representations for the web interface and paired device management.
  */
+@NullMarked
 package de.planmarshall.api.web;
+
+import org.jspecify.annotations.NullMarked;

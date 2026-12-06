@@ -50,13 +50,24 @@ public record HarnessScanResult(
         boolean isDefault,
         @Nullable HarnessUsageReport usage
 ) {
-    public HarnessScanResult {
-        Objects.requireNonNull(harnessId, "harnessId");
-        Objects.requireNonNull(name, "name");
-        tokenUsage = tokenUsage != null ? tokenUsage : TokenUsageCoverage.NOT_REPORTED;
-        missingFigures = missingFigures != null ? List.copyOf(missingFigures) : List.of();
-        if (usage != null && (tokenUsage != usage.coverage()
-                || !missingFigures.equals(usage.missingFigures()))) {
+    public HarnessScanResult(String harnessId, String name, @Nullable String path,
+                             @Nullable String version, boolean found, boolean supported,
+                             boolean workerEligible, @Nullable TokenUsageCoverage tokenUsage,
+                             @Nullable List<String> missingFigures, boolean isDefault,
+                             @Nullable HarnessUsageReport usage) {
+        this.harnessId = Objects.requireNonNull(harnessId, "harnessId");
+        this.name = Objects.requireNonNull(name, "name");
+        this.path = path;
+        this.version = version;
+        this.found = found;
+        this.supported = supported;
+        this.workerEligible = workerEligible;
+        this.tokenUsage = tokenUsage != null ? tokenUsage : TokenUsageCoverage.NOT_REPORTED;
+        this.missingFigures = missingFigures != null ? List.copyOf(missingFigures) : List.of();
+        this.isDefault = isDefault;
+        this.usage = usage;
+        if (usage != null && (this.tokenUsage != usage.coverage()
+                || !this.missingFigures.equals(usage.missingFigures()))) {
             throw new IllegalArgumentException(
                     "HarnessScanResult token usage does not match its usage report");
         }

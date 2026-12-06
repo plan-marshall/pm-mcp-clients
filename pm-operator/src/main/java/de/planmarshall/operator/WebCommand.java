@@ -419,7 +419,7 @@ public final class WebCommand implements Callable<Integer> {
             var path = deviceId != null
                                 ? "/api/v1/web/devices/" + OperatorUrlUtil.encodePathSegment(deviceId)
                                 : "/api/v1/web/devices?scope=" + scope;
-            var response = runtime.send(new HttpRequest("DELETE", path, Map.of(), null));
+            var response = runtime.send(new HttpRequest("DELETE", path, Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
                 printRevocation(out, locale, response.body());
                 return 0;
@@ -454,7 +454,7 @@ public final class WebCommand implements Callable<Integer> {
         private int handleListenerOff(RuntimeClient runtime, PrintWriter out, PrintWriter failures) throws IOException {
             var locale = context.clientEnvironment().locale();
             // devices.listener-off closes the network listener alone (paired-devices.adoc#listener-off)
-            var response = runtime.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan", Map.of(), null));
+            var response = runtime.send(new HttpRequest("DELETE", "/api/v1/web/listeners/lan", Map.of(), new byte[0]));
             if (response.status() == 200 || response.status() == 204) {
                 out.println(MessageCatalogue.format(locale, "operator.devices.listener_off_done", Map.of()));
                 return 0;

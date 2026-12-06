@@ -8,7 +8,6 @@
  * the root of this repository.
  */
 package de.planmarshall.api.event;
-import org.jspecify.annotations.Nullable;
 
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
@@ -19,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -199,7 +199,7 @@ public record EventEnvelope(
         }
     }
 
-    private static Map<String, Object> objectOf(Object parsed) throws IOException {
+    private static Map<String, Object> objectOf(@Nullable Object parsed) throws IOException {
         var map = JsonTree.asObject(parsed);
         if (map == null) {
             throw new JsonFormatException("Expected JSON object for EventEnvelope");

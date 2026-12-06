@@ -8,13 +8,13 @@
  * the root of this repository.
  */
 package de.planmarshall.api.designer;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
 
@@ -32,7 +32,7 @@ final class DesignerJson {
      * @param name   the member name
      * @return the string list, never {@code null}
      */
-    static List<String> stringList(Map<String, Object> object, String name) {
+    static List<String> stringList(@Nullable Map<String, Object> object, String name) {
         if (object == null || !(object.get(name) instanceof List<?> list)) {
             return List.of();
         }
@@ -46,7 +46,7 @@ final class DesignerJson {
      * @param name   the member name
      * @return the object list in source order, never {@code null}
      */
-    static List<Map<String, Object>> objectList(Map<String, Object> object, String name) {
+    static List<Map<String, Object>> objectList(@Nullable Map<String, Object> object, String name) {
         if (object == null || !(object.get(name) instanceof List<?> list)) {
             return List.of();
         }

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.api.system;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Closed enumeration of worker execution states.
  */
@@ -39,7 +41,7 @@ public enum WorkerState {
      * @param value wire representation
      * @return resolved state
      */
-    public static WorkerState fromValue(String value) {
+    public static WorkerState fromValue(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return IDLE;
         }
