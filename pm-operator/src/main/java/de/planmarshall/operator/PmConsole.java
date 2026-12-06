@@ -468,8 +468,9 @@ public final class PmConsole {
         if (query.isEmpty()) {
             out.println(MessageCatalogue.format(locale, "overview.find.title", Map.of()));
             out.flush();
-            query = FindCommand.readField(reader, MessageCatalogue.format(locale, "overview.find.hint", Map.of())
-                                + StartPrompt.SUFFIX);
+            query = FindCommand.readField(reader, context.environment(),
+                                MessageCatalogue.format(locale, "overview.find.hint", Map.of())
+                                                    + StartPrompt.SUFFIX);
             if (query == null) {
                 // Esc leaves the field: nothing is sent, and the console draws its prompt again.
                 return;
@@ -1006,7 +1007,8 @@ public final class PmConsole {
         var payload = MessageCatalogue.format(locale(), "operator.console.notification.line",
                             Map.of("scope", TerminalSanitizer.sanitize(named),
                                                 "kind", TerminalSanitizer.sanitize(label)));
-        terminal.writer().write("\u001B]9;" + TerminalSanitizer.sanitizeNotification(payload) + "\u0007");
+        terminal.writer().write("\u001B]9;"
+                            + AsciiOutput.text(context, TerminalSanitizer.sanitizeNotification(payload)) + "\u0007");
         terminal.writer().flush();
     }
 
@@ -1041,7 +1043,7 @@ public final class PmConsole {
                                 .append(String.join(Glyphs.SEP, badges.get().stream().map(ConsoleBadge::text).toList()))
                                 .append(']');
         }
-        TerminalTitle.set(terminal, title.toString());
+        TerminalTitle.set(terminal, context.environment(), title.toString());
     }
 
     private static String namedScope(@Nullable String scope, Map<String, Object> eventMap) {
@@ -1073,7 +1075,7 @@ public final class PmConsole {
      * @return the entered secret
      */
     public static String readPassword(LineReader reader, String prompt) {
-        return Objects.requireNonNull(reader, "reader").readLine(prompt, '*');
+        return Objects.requireNonNull(reader, "reader").readLine(AsciiOutput.text(System.getenv(), prompt), '*');
     }
 
     /**

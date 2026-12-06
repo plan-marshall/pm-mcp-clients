@@ -96,7 +96,7 @@ public final class TuiLayout {
      * @param value a text of the screen
      * @return the text rendered through the ASCII table when the locale is not UTF-8, else unchanged
      */
-    private String text(String value) {
+    String text(String value) {
         return ascii ? Glyphs.ascii(value) : value;
     }
 

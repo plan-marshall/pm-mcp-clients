@@ -157,7 +157,15 @@ public final class StartPrompt {
      * @param text the line
      */
     void above(String text) {
-        reader().printAbove(text);
+        reader().printAbove(AsciiOutput.text(context, text));
+    }
+
+    /**
+     * @param text a line to render
+     * @return the text converted for ASCII terminals when {@link OperatorContext} is non-UTF-8
+     */
+    public String ascii(String text) {
+        return AsciiOutput.text(context, text);
     }
 
     /**
@@ -200,7 +208,7 @@ public final class StartPrompt {
     String askRaw(String question, String state, String need, @Nullable String entryId) {
         requireAsk(state, need, entryId);
         var lineReader = reader();
-        out.print(question + SUFFIX);
+        out.print(ascii(question + SUFFIX));
         out.flush();
         return read(lineReader);
     }
@@ -233,7 +241,7 @@ public final class StartPrompt {
                         @Nullable String prefill) {
         requireAsk(state, need, entryId);
         var lineReader = reader();
-        out.print(rendered);
+        out.print(ascii(rendered));
         out.flush();
         return read(lineReader, prefill);
     }
@@ -254,7 +262,7 @@ public final class StartPrompt {
                         @Nullable String prefill) {
         requireAsk(state, need, entryId);
         var lineReader = reader();
-        return readRaw(lineReader, rendered, prefill);
+        return readRaw(lineReader, ascii(rendered), prefill);
     }
 
     /**

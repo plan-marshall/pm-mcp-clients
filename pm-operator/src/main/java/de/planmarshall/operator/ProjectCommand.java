@@ -625,7 +625,7 @@ public final class ProjectCommand implements Callable<Integer> {
                 printReleaseBlock(out, locale, project);
                 if (reason == null || reason.isBlank()) {
                     var prompt = text(locale, "project.release.reason") + "  " + Glyphs.CHEVRON + " ";
-                    var line = readLineSafe(reader, prompt);
+                    var line = readLineSafe(reader, context, prompt);
                     reason = line != null && !line.isBlank() ? line.trim()
                                         : text(locale, "project.release.reason_default");
                 }
@@ -633,7 +633,7 @@ public final class ProjectCommand implements Callable<Integer> {
                                     MessageCatalogue.format(locale, "project.release.afterwards_release",
                                                         Map.of(PARAM_PROJECT, OutputSafety.stripControlSequences(projectId))));
                 out.flush();
-                if (!confirm(out, reader, locale, text(locale, "project.release.action_release"),
+                if (!confirm(context, out, reader, locale, text(locale, "project.release.action_release"),
                                     text(locale, "project.release.explain"))) {
                     return 0;
                 }
@@ -726,7 +726,7 @@ public final class ProjectCommand implements Callable<Integer> {
                     var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                     printUnenrolBlock(out, locale);
                     out.flush();
-                    if (!confirm(out, reader, locale, text(locale, "project.release.action_unenrol"),
+                    if (!confirm(context, out, reader, locale, text(locale, "project.release.action_unenrol"),
                                         text(locale, "project.release.unenrol_explain"))) {
                         return 0;
                     }
@@ -799,9 +799,9 @@ public final class ProjectCommand implements Callable<Integer> {
         }
     }
 
-    private static @Nullable String readLineSafe(LineReader reader, String prompt) {
+    private static @Nullable String readLineSafe(LineReader reader, OperatorContext context, String prompt) {
         try {
-            return reader.readLine(prompt);
+            return reader.readLine(AsciiOutput.text(context, prompt));
         } catch (UserInterruptException _) {
             throw new StartPrompt.InterruptException();
         } catch (EndOfFileException | IOError _) {
@@ -869,13 +869,13 @@ public final class ProjectCommand implements Callable<Integer> {
      * @param explanation what {@code ?} prints
      * @return {@code true} when the act may run
      */
-    private static boolean confirm(PrintWriter out, LineReader reader, String locale, String question,
-                        String explanation) {
+    private static boolean confirm(OperatorContext context, PrintWriter out, LineReader reader, String locale,
+                        String question, String explanation) {
         var yesText = MessageCatalogue.format(locale, "operator.project.detail.yes", Map.of());
         var keepItText = MessageCatalogue.format(locale, "operator.projects.keep_it", Map.of());
         var prompt = question + "? " + yesKey(locale) + ") " + yesText + "   n) " + keepItText + "   ?   " + Glyphs.CHEVRON + " ";
         while (true) {
-            var line = readLineSafe(reader, prompt);
+            var line = readLineSafe(reader, context, prompt);
             if (line == null) {
                 return false;
             }

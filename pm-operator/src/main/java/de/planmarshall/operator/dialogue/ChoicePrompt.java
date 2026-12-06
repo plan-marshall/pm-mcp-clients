@@ -26,6 +26,7 @@ import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.AsciiOutput;
 import de.planmarshall.operator.StartPrompt;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -744,11 +745,15 @@ public final class ChoicePrompt {
      * @return the text through the ASCII table when the process's locale is not UTF-8, so a prompt
      *         JLine writes itself carries no byte above {@code 0x7F}
      */
-    private static String ascii(String text) {
-        return Glyphs.asciiMode(System.getenv()) ? Glyphs.ascii(text) : text;
+    private String ascii(String text) {
+        if (startPrompt != null) {
+            return startPrompt.ascii(text);
+        }
+        return AsciiOutput.text(System.getenv(), text);
     }
 
-    private @Nullable String readLine(String prompt) {        try {
+    private @Nullable String readLine(String prompt) {
+        try {
             return input.readLine(ascii(prompt));
         } catch (UserInterruptException _) {
             // Ctrl+C is not q: the exit-code table gives it 130, and the caller decides.

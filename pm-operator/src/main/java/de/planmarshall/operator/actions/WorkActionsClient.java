@@ -82,6 +82,13 @@ public final class WorkActionsClient {
     }
 
     /**
+     * @return the operator context backing this client
+     */
+    public OperatorContext context() {
+        return context;
+    }
+
+    /**
      * @param kind the subject kind: {@code plan} or {@code epic}
      * @param id   the subject id
      * @return the actions the runtime offers in the subject's state

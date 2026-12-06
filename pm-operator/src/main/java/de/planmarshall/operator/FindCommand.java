@@ -437,6 +437,10 @@ public final class FindCommand implements Callable<Integer> {
      * @return the typed text, or {@code null} when the operator left the field
      */
     static @Nullable String readField(LineReader reader, String prompt) {
+        return readField(reader, System.getenv(), prompt);
+    }
+
+    static @Nullable String readField(LineReader reader, Map<String, String> environment, String prompt) {
         var terminal = reader.getTerminal();
         var previous = terminal.enterRawMode();
         // The field leaves on Ctrl+C, and a terminal that keeps ISIG turns it into a signal that
@@ -446,16 +450,16 @@ public final class FindCommand implements Callable<Integer> {
         raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
         terminal.setAttributes(raw);
         try {
-            terminal.writer().print(prompt);
+            terminal.writer().print(AsciiOutput.text(environment, prompt));
             terminal.writer().flush();
-            return readKeyedText(terminal);
+            return readKeyedText(terminal, environment);
         } finally {
             terminal.setAttributes(previous);
             terminal.flush();
         }
     }
 
-    private static @Nullable String readKeyedText(Terminal terminal) {
+    private static @Nullable String readKeyedText(Terminal terminal, Map<String, String> environment) {
         var chars = terminal.reader();
         var text = new StringBuilder();
         while (true) {
@@ -472,7 +476,7 @@ public final class FindCommand implements Callable<Integer> {
                 eraseLast(terminal, text);
             } else if (!Character.isISOControl(typed)) {
                 text.append((char) typed);
-                echo(terminal, (char) typed);
+                echo(terminal, environment, (char) typed);
             }
         }
     }
@@ -510,8 +514,8 @@ public final class FindCommand implements Callable<Integer> {
         return typed == BACKSPACE || typed == DELETE;
     }
 
-    private static void echo(Terminal terminal, char typed) {
-        terminal.writer().print(typed);
+    private static void echo(Terminal terminal, Map<String, String> environment, char typed) {
+        terminal.writer().print(AsciiOutput.text(environment, String.valueOf(typed)));
         terminal.writer().flush();
     }
 

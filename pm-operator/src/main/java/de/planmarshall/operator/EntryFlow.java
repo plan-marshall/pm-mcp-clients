@@ -175,7 +175,7 @@ public final class EntryFlow {
         }
         var prompt = MessageCatalogue.format(locale, promptKey, Map.of());
 
-        var choice = readWhere(reader, out, locale, prompt, isSsh);
+        var choice = readWhere(reader, context, out, locale, prompt, isSsh);
         if (choice == null) {
             // Leaving the entry prompt keeps the block list and takes every badge the runtime
             // offers, the open project setups included.
@@ -264,12 +264,12 @@ public final class EntryFlow {
      *
      * @return {@code "w"} or {@code "h"}, or {@code null} when the operator leaves
      */
-    private static @Nullable String readWhere(LineReader reader, PrintWriter out, String locale, String prompt,
-                        boolean isSsh) {
+    private static @Nullable String readWhere(LineReader reader, OperatorContext context, PrintWriter out,
+                        String locale, String prompt, boolean isSsh) {
         while (true) {
             String line;
             try {
-                line = reader.readLine(prompt);
+                line = reader.readLine(AsciiOutput.text(context, prompt));
             } catch (EndOfFileException | UserInterruptException _) {
                 return null;
             }

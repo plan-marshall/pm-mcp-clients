@@ -365,8 +365,9 @@ final class ChatStreamFollower implements AutoCloseable {
                         String fallbackRole, Set<String> printedTurnIds) {
         var stopKey = MessageCatalogue.format(locale, "operator.actions.key.stop", Map.of());
         var leaveKey = leaveKey(locale);
-        var writingPrompt = MessageCatalogue.format(locale, "operator.actions.chat.writing",
-                            Map.of("stop", stopKey, "leave", leaveKey)) + StartPrompt.SUFFIX;
+        var writingPrompt = AsciiOutput.text(client.context(),
+                            MessageCatalogue.format(locale, "operator.actions.chat.writing",
+                                                Map.of("stop", stopKey, "leave", leaveKey)) + StartPrompt.SUFFIX);
         var session = new FollowSession(reader, writingPrompt, stopKey, chatId, operatorTurnId,
                             new ReplyRenderState(reader, fallbackRole, printedTurnIds));
 
@@ -912,7 +913,7 @@ final class ChatStreamFollower implements AutoCloseable {
         }
 
         private void printAbove(String line) {
-            reader.printAbove(line);
+            reader.printAbove(AsciiOutput.text(client.context(), line));
         }
     }
 }

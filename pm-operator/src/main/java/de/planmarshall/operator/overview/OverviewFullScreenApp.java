@@ -3963,7 +3963,7 @@ public final class OverviewFullScreenApp {
             boolean owned = driver == null && context.ownsTerminal(confirmTerminal);
             try {
                 var reader = LineReaderBuilder.builder().terminal(confirmTerminal).build();
-                var answer = reader.readLine(prompt + "  " + Glyphs.CHEVRON + " ");
+                var answer = reader.readLine(AsciiOutput.text(context, prompt + "  " + Glyphs.CHEVRON + " "));
                 return answer != null && ("y".equalsIgnoreCase(answer.trim())
                                     || "yes".equalsIgnoreCase(answer.trim()));
             } catch (EndOfFileException | UserInterruptException _) {

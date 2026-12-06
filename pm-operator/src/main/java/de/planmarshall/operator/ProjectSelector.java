@@ -279,7 +279,7 @@ public final class ProjectSelector {
     private static Decision choose(OperatorContext context, PrintWriter err, String locale,
                         List<EnrolledProject> projects, @Nullable LineReader reader) {
         if (reader != null) {
-            return choose(reader, err, locale, projects);
+            return choose(reader, context, err, locale, projects);
         }
         Terminal terminal;
         try {
@@ -290,7 +290,7 @@ public final class ProjectSelector {
             return Decision.noInput();
         }
         try {
-            return choose(LineReaderBuilder.builder().terminal(terminal).build(), err, locale, projects);
+            return choose(LineReaderBuilder.builder().terminal(terminal).build(), context, err, locale, projects);
         } finally {
             // A terminal lent by the console is not this selector's to close.
             if (context.ownsTerminal(terminal)) {
@@ -303,10 +303,11 @@ public final class ProjectSelector {
         }
     }
 
-    private static Decision choose(LineReader reader, PrintWriter err, String locale,
+    private static Decision choose(LineReader reader, OperatorContext context, PrintWriter err, String locale,
                         List<EnrolledProject> projects) {
-        var prompt = MessageCatalogue.format(locale, "operator.projects.select.prompt",
-                            Map.of("count", projects.size())) + PROMPT_SUFFIX;
+        var prompt = AsciiOutput.text(context,
+                            MessageCatalogue.format(locale, "operator.projects.select.prompt",
+                                                Map.of("count", projects.size())) + PROMPT_SUFFIX);
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             String answer;
             try {

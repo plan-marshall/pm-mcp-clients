@@ -208,7 +208,7 @@ class AsciiOutputPromptsTest {
         assertAll(
                             () -> assertEquals("a", selected.key()),
                             () -> assertAllAscii(bytes, "ChoicePrompt"),
-                            () -> assertTrue(text.contains("?  > "), text));
+                            () -> assertTrue(text.contains("  > "), text));
     }
 
     @Test
@@ -480,7 +480,7 @@ class AsciiOutputPromptsTest {
             var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
             virtual.type("a\u001b");
 
-            FindCommand.readField(reader, "Query" + StartPrompt.SUFFIX);
+            FindCommand.readField(reader, env, "Query" + StartPrompt.SUFFIX);
 
             var raw = virtual.rawOutput();
             assertAllAscii(raw.getBytes(StandardCharsets.UTF_8), "FindCommand.readField");
