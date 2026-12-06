@@ -177,6 +177,16 @@ class StartDialogueTest {
     }
 
     @Test
+    @DisplayName("--by-others with a blank --document is refused like no document")
+    void byOthersWithABlankDocumentIsRefused() throws Exception {
+        var outcome = runWithCode(StandardScenarios.START_SOURCES, null,
+                            "plan", "add", "--project", PROJECT, "--document", "", "--by-others", "--no-input");
+        assertAll(
+                            () -> assertEquals(1, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("--by-others"), outcome.rendered()));
+    }
+
+    @Test
     @DisplayName("the dialogue's o marks the documents it just picked")
     void documentsByOthersKey() throws Exception {
         var rendered = run(StandardScenarios.START_SOURCES, "f\ndoc.md\no\n2\n\n\n",
