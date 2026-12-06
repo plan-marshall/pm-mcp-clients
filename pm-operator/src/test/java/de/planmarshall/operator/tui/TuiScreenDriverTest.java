@@ -550,6 +550,31 @@ class TuiScreenDriverTest {
         }
     }
 
+    @Test
+    @DisplayName("too_narrow message converts non-ASCII characters when driver is in ASCII mode")
+    void tooNarrowPrintsAsciiInAsciiMode() throws Exception {
+        var narrowOut = new ByteArrayOutputStream();
+        try (var narrow = new DumbTerminal("narrow", "dumb",
+                            new ByteArrayInputStream(new byte[0]), narrowOut, StandardCharsets.UTF_8)) {
+            narrow.setSize(org.jline.terminal.Size.of(40, 24));
+            var stack = stack(1);
+            var driver = new TuiScreenDriver(narrow, "de", true);
+
+            var result = driver.run(() -> screen(stack, true), handler(stack));
+
+            assertEquals(TuiScreenDriver.Result.TOO_NARROW, result);
+        }
+        var bytes = narrowOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        for (int index = 0; index < bytes.length; index++) {
+            int value = bytes[index] & 0xFF;
+            int offset = index;
+            assertTrue(value < 0x80,
+                                () -> "too_narrow emitted non-ASCII byte 0x%02X at %d: %s"
+                                                    .formatted(value, offset, text));
+        }
+    }
+
     private static int indexOf(List<String> lines, String needle) {
         for (int index = 0; index < lines.size(); index++) {
             if (lines.get(index).contains(needle)) {

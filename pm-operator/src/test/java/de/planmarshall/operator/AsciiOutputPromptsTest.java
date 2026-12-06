@@ -1,0 +1,577 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.terminal.impl.DumbTerminal;
+
+import de.planmarshall.api.MachinePaths;
+import de.planmarshall.api.resource.HarnessEnrolmentResource;
+import de.planmarshall.api.resource.StoreDigestComparison;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.actions.WorkActionsClient;
+import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Verifies D1 of PLAN-241: every prompt, {@code printAbove}, find-field, OSC title/notification,
+ * and too-narrow message converts non-ASCII glyphs and characters through {@link AsciiOutput} under
+ * {@code LANG=C} before JLine writes them to the terminal.
+ */
+@EnableGeneratorController
+@EnabledOnOs({OS.MAC, OS.LINUX})
+@DisplayName("LANG=C converts every JLine prompt, printAbove, find field, and OSC sequence")
+@Timeout(30)
+class AsciiOutputPromptsTest {
+
+    @TempDir
+    Path tempDir;
+
+    private RuntimeFixture fixture;
+    private Path binRoot;
+    private Path bin;
+    private StringWriter out;
+    private StringWriter err;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        fixture = RuntimeFixture.create();
+        PmOperatorTest.writeLiveRecord(fixture);
+        binRoot = Files.createTempDirectory(Path.of("/tmp"), "pm-ascii-harness");
+        bin = Files.createDirectories(binRoot.resolve("bin"));
+        out = new StringWriter();
+        err = new StringWriter();
+    }
+
+    @AfterEach
+    void tearDown() throws IOException {
+        fixture.close();
+        if (binRoot != null) {
+            try (var walk = Files.walk(binRoot)) {
+                for (var path : walk.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(path);
+                }
+            }
+        }
+    }
+
+    private Map<String, String> langCEnv() {
+        var env = new HashMap<>(fixture.environment());
+        env.remove("LC_ALL");
+        env.remove("LC_CTYPE");
+        env.remove("LC_MESSAGES");
+        env.put("LANG", "C");
+        env.put("PATH", bin.toString());
+        return env;
+    }
+
+    private OperatorContext langCContext(String input, ByteArrayOutputStream terminalOut) {
+        var env = langCEnv();
+        var inStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));
+        return new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                            () -> new DumbTerminal(inStream, terminalOut), null);
+    }
+
+    private static void assertAllAscii(byte[] bytes, String label) {
+        for (int index = 0; index < bytes.length; index++) {
+            int value = bytes[index] & 0xFF;
+            if (value >= 0x80) {
+                var text = new String(bytes, StandardCharsets.UTF_8);
+                throw new AssertionError("%s emitted non-ASCII byte 0x%02X at offset %d: %s"
+                                    .formatted(label, value, index, text));
+            }
+        }
+    }
+
+    private Path fakeExecutable(String name, String versionOutput) throws IOException {
+        var path = bin.resolve(name);
+        Files.writeString(path, "#!/bin/sh\nprintf '%s\\n' \"" + versionOutput + "\"\nexit 0\n");
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));
+        return path.toRealPath();
+    }
+
+    @Test
+    @DisplayName("JLine itself never converts chevron or running glyphs to '>' on dumb/US-ASCII or UTF-8 terminals")
+    void jlineDoesNotConvertGlyphsOnDumbOrAsciiTerminal() throws Exception {
+        var asciiOut = new ByteArrayOutputStream();
+        try (var asciiTerm = new DumbTerminal("dumb-ascii", "dumb",
+                            new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.US_ASCII)),
+                            asciiOut, StandardCharsets.US_ASCII)) {
+            var reader = LineReaderBuilder.builder().terminal(asciiTerm).build();
+            reader.readLine("Ask" + StartPrompt.SUFFIX);
+            reader.printAbove("  " + Glyphs.RUNNING + " hello");
+        }
+        var asciiRendered = asciiOut.toString(StandardCharsets.US_ASCII);
+
+        var utf8Out = new ByteArrayOutputStream();
+        try (var utf8Term = new DumbTerminal(
+                            new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.UTF_8)), utf8Out)) {
+            var reader = LineReaderBuilder.builder().terminal(utf8Term).build();
+            reader.readLine("Ask" + StartPrompt.SUFFIX);
+        }
+
+        assertAll(
+                            () -> assertFalse(asciiRendered.contains("> "),
+                                                "JLine US-ASCII turned chevron into '?', never '>': " + asciiRendered),
+                            () -> assertTrue(asciiRendered.contains("?"), asciiRendered),
+                            () -> assertTrue(utf8Out.toString(StandardCharsets.UTF_8).contains(Glyphs.CHEVRON),
+                                                "Default DumbTerminal keeps UTF-8 chevron unaltered"));
+    }
+
+    @Test
+    @DisplayName("StartPrompt.askInlineRaw converts SUFFIX chevron to '>' under LANG=C")
+    void startPromptReadRawConvertsUnderLangC() throws Exception {
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("hello\n", termOut);
+        var prompt = new StartPrompt(context, new PrintWriter(out), "en", false);
+
+        var answer = prompt.askInlineRaw("Prompt" + StartPrompt.SUFFIX, "s", "n", null, null);
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertEquals("hello", answer),
+                            () -> assertAllAscii(bytes, "StartPrompt.askInlineRaw"),
+                            () -> assertTrue(text.contains("Prompt  > "), text));
+    }
+
+    @Test
+    @DisplayName("StartPrompt.above converts printAbove glyphs under LANG=C")
+    void startPromptAboveConvertsUnderLangC() throws Exception {
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("", termOut);
+        var prompt = new StartPrompt(context, new PrintWriter(out), "en", false);
+
+        prompt.above("  " + Glyphs.RUNNING + " working " + Glyphs.CHECK);
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "StartPrompt.above"),
+                            () -> assertTrue(text.contains("> working +"), text));
+    }
+
+    @Test
+    @DisplayName("ChoicePrompt created from StartPrompt honours OperatorContext LANG=C")
+    void choicePromptHonoursContextLangC() throws Exception {
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("a\n", termOut);
+        var prompt = new StartPrompt(context, new PrintWriter(out), "en", false);
+        var choice = new ChoicePrompt(prompt, "state.id").addChoice("a", "Accept");
+
+        var selected = choice.ask();
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertEquals("a", selected.key()),
+                            () -> assertAllAscii(bytes, "ChoicePrompt"),
+                            () -> assertTrue(text.contains("?  > "), text));
+    }
+
+    @Test
+    @DisplayName("EnrolHarnessCommand confirm prompt converts chevron under LANG=C")
+    void enrolHarnessPromptConvertsUnderLangC() throws Exception {
+        var executable = fakeExecutable("claude", "2.4.1 (Claude Code)");
+        fixture.start((request, response) -> {
+            if ("/api/v1/harnesses/claude".equals(request.target())) {
+                response.send(404, null, "");
+            } else {
+                response.json(200, new HarnessEnrolmentResource("claude", executable.toString(),
+                                    "2.4.1", "abc", HarnessEnrolmentResource.Status.ENROLLED).toJson());
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("n\n", termOut);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "enrol-harness", "claude");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "EnrolHarnessCommand"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+
+    @Test
+    @DisplayName("AcceptEditCommand confirm prompt converts chevron under LANG=C")
+    void acceptEditPromptConvertsUnderLangC() throws Exception {
+        var sha1 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        var sha2 = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && request.target().contains("/digest")) {
+                response.json(200, new StoreDigestComparison("enrolments/demo.json", 10L, sha1, 20L, sha2,
+                                    "changed").toJson());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("n\n", termOut);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            "accept-edit", "enrolment", "demo");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "AcceptEditCommand"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+
+    @Test
+    @DisplayName("AnswerCommand readLineSafe converts prompt chevron under LANG=C")
+    void answerCommandPromptConvertsUnderLangC() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/decisions/WR-7")) {
+                response.json(200, """
+                                    {"id":"WR-7","is_waiver":true,"subject":"plan fix-relay","plan":"fix-relay",
+                                     "waiver_gate":"coverage","waiver_reason":"generated"}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("q\n", termOut);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "answer", "WR-7");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "AnswerCommand"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+
+    @Test
+    @DisplayName("ConfigCommand consents withdraw prompt converts chevron under LANG=C")
+    void configConsentsPromptConvertsUnderLangC() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/machine/settings".equals(request.target())) {
+                response.json(200, """
+                                    {"revision":1,"aspects":[],"language_interface":"en","language_model":"en",
+                                     "documents_mode":"ask","consents":[{"kind":"scan_harnesses","status":"remembered",
+                                     "remember":true,"channel":"terminal"}],"credentials":[]}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("q\n", termOut);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "config", "consents");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "ConfigCommand"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+
+    @Test
+    @DisplayName("ProjectCommand release prompt converts chevron under LANG=C")
+    void projectReleasePromptConvertsUnderLangC() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects/old-app".equals(request.target())) {
+                response.json(200, "{\"project_id\":\"old-app\",\"display_name\":\"old-app\"}");
+            } else {
+                response.json(200, "{}");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("done\nn\n", termOut);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "project", "release", "old-app");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "ProjectCommand"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+
+    @Test
+    @DisplayName("ProjectSelector prompt converts chevron under LANG=C")
+    void projectSelectorPromptConvertsUnderLangC() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects".equals(request.target())) {
+                response.json(200, """
+                                    {"favourites":[],"recent":[],
+                                     "all_projects":[{"project_id":"alpha","display_name":"alpha","readiness":"ready",
+                                             "needs_operator_count":0,"active_plans_count":0,"active_epics_count":0,
+                                             "is_favourite":false,"is_released":false},
+                                            {"project_id":"beta","display_name":"beta","readiness":"ready",
+                                             "needs_operator_count":0,"active_plans_count":0,"active_epics_count":0,
+                                             "is_favourite":false,"is_released":false}],
+                                     "being_added":[]}
+                                    """);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var env = langCEnv();
+        var terminal = new DumbTerminal(
+                            new ByteArrayInputStream("1\n".getBytes(StandardCharsets.UTF_8)), termOut);
+        var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                            () -> terminal, null);
+        var reader = LineReaderBuilder.builder().terminal(terminal).build();
+
+        var rewritten = ProjectSelector.rewrite(context, AsciiOutput.of(new PrintWriter(out), env),
+                            AsciiOutput.of(new PrintWriter(err), env),
+                            new String[]{"plans", "--project", "?"}, reader);
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertEquals(3, rewritten.args().size(), "err=" + err + " out=" + out),
+                            () -> assertAllAscii(bytes, "ProjectSelector"),
+                            () -> assertTrue(text.contains("> "), text + " err=" + err));
+    }
+
+    @Test
+    @DisplayName("RolesCommand qualify confirmation converts chevron under LANG=C")
+    void rolesQualifyPromptConvertsUnderLangC() throws Exception {
+        fixture.start((request, response) -> response.json(200, """
+                            {"role":"implementer","name":"implementer","summary":"implementer role",
+                             "tools":["edit"],"details":{}}
+                            """));
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("n\n", termOut);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            "roles", "qualify", "implementer");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "RolesCommand"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+
+    @Test
+    @DisplayName("WebCommand devices revoke confirmation converts chevron under LANG=C")
+    void webDevicesRevokePromptConvertsUnderLangC() throws Exception {
+        var now = Instant.now().toString();
+        fixture.start((request, response) -> {
+            if ("/api/v1/web/devices".equals(request.target())) {
+                response.json(200, """
+                                    [{"device_id":"dev-1","label":"Firefox","paired_from":"loopback",
+                                      "created_at":"%s","last_used_at":"%s"}]
+                                    """.formatted(now, now));
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"web\":{\"enabled\":true,\"lan\":false,\"port\":7420}}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext("n\n", termOut);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            "web", "devices", "revoke", "dev-1");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "WebCommand"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+
+    @Test
+    @DisplayName("ChatStreamFollower printAbove and writing prompt convert under LANG=C")
+    void chatStreamFollowerPrintAboveConvertsUnderLangC() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/plans/fix-relay/events".equals(request.target())) {
+                try (var stream = response.events(200)) {
+                    stream.send("chat.turn.started",
+                                        "{\"event\":\"chat.turn.started\",\"data\":{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\",\"kind\":\"message\",\"author\":\"planner\"}}");
+                    stream.send("chat.turn.delta",
+                                        "{\"event\":\"chat.turn.delta\",\"data\":{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\",\"text\":\"ok\\n\"}}");
+                    stream.send("chat.turn.completed",
+                                        "{\"event\":\"chat.turn.completed\",\"data\":{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\",\"kind\":\"message\",\"author\":\"planner\"}}");
+                }
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(
+                            new ByteArrayInputStream(new byte[0]), termOut)) {
+            var env = langCEnv();
+            var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                                () -> terminal, null);
+            var client = new WorkActionsClient(context);
+            var follower = ChatStreamFollower.open(client, "plan", "fix-relay", "en", _ -> {
+            }, new ChatStreamFollower.Listener() {
+                @Override
+                public void notice(ChatStreamFollower.NoticeTurn notice) {
+                }
+
+                @Override
+                public boolean ended(de.planmarshall.api.chat.ChatEndedEvent ended) {
+                    return false;
+                }
+            }, true);
+            try (follower) {
+                var reader = LineReaderBuilder.builder().terminal(terminal).build();
+                follower.followReply(reader, "c-1", "t-op", "planner", Set.of());
+            }
+        }
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "ChatStreamFollower"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+
+    @Test
+    @DisplayName("FindCommand slash field converts prompt chevron under LANG=C")
+    void findCommandSlashFieldConvertsUnderLangC() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var env = langCEnv();
+            var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                                virtual::terminal, null);
+            var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
+            virtual.type("a\u001b");
+
+            FindCommand.readField(reader, "Query" + StartPrompt.SUFFIX);
+
+            var raw = virtual.rawOutput();
+            assertAllAscii(raw.getBytes(StandardCharsets.UTF_8), "FindCommand.readField");
+            assertTrue(raw.contains("Query  > "), raw);
+        }
+    }
+
+    @Test
+    @DisplayName("TerminalTitle and PmConsole notification convert OSC payloads under LANG=C")
+    void consoleTitleAndNotificationConvertUnderLangC() throws Exception {
+        var calls = new AtomicInteger();
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                calls.incrementAndGet();
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,"
+                                    + "\"needs_operator\":{\"question\":2,\"decision\":1}}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var rendered = new ByteArrayOutputStream();
+        try (var terminal = new DumbTerminal(new ByteArrayInputStream(new byte[0]), rendered)) {
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var context = langCContext("", rendered);
+            var console = new PmConsole(context);
+            var event = Map.<String, Object>of("event", "decision.opened",
+                                "id", 7,
+                                "scope", Map.of("kind", "plan", "id", "b\u00fcro"),
+                                "data", Map.of("decision", Map.of(
+                                                    "id", "Q-7", "subject", "plan b\u00fcro", "blocks", "plan")));
+
+            console.applyConsoleEvent("decision.opened", event, reader);
+        }
+
+        var bytes = rendered.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertTrue(text.contains("\u001b]0;"), text),
+                            () -> assertTrue(text.contains("\u001b]9;"), text),
+                            () -> assertAllAscii(bytes, "TerminalTitle and PmConsole.notifyOperator"));
+    }
+
+    @Test
+    @DisplayName("CredentialsCommand store confirmation converts chevron under LANG=C")
+    void credentialsStoreConfirmConvertsUnderLangC() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && "/api/v1/credentials/github".equals(request.target())) {
+                response.json(200, "{\"status\":\"present\",\"token_path\":\"os\"}");
+            } else {
+                response.json(200, "{\"status\":\"stored\"}");
+            }
+        });
+        var token = Generators.letterStrings(8, 12).next();
+        var termOut = new ByteArrayOutputStream();
+        var context = langCContext(token + "\nb\n", termOut);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), "credentials", "rotate", "github");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "CredentialsCommand"),
+                            () -> assertTrue(text.contains("> "), text + " err=" + err));
+    }
+
+    @Test
+    @DisplayName("EntryFlow where prompt converts chevron under LANG=C")
+    void entryFlowWherePromptConvertsUnderLangC() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"onboarding\",\"onboarded\":false,\"version\":\"0.9.0\"}");
+            } else if ("/api/v1/project-onboardings".equals(request.target())) {
+                response.json(200, "{\"onboardings\":[]}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var env = langCEnv();
+        try (var terminal = new DumbTerminal(
+                            new ByteArrayInputStream("e\n".getBytes(StandardCharsets.UTF_8)), termOut)) {
+            var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                                () -> terminal, null);
+            var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            new EntryFlow(context).run(AsciiOutput.of(new PrintWriter(out), env), reader);
+        }
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "EntryFlow"),
+                            () -> assertTrue(text.contains("> "), text));
+    }
+}
