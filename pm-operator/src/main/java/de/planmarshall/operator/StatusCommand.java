@@ -473,31 +473,39 @@ final class StatusCommand implements Callable<Integer> {
 
     private void renderPlanRow(PrintWriter out, ActivePlanSummary plan, String baseIndent, String locale) {
         var style = OperatorStyle.of(context);
-        String marker;
         boolean needs = plan.needsOperatorCount() != null && plan.needsOperatorCount() > 0;
-        if (needs) {
-            marker = needsMarker(locale, plan.needsOperatorKind());
-        } else {
-            marker = "           ";
-        }
+        var marker = needs ? needsMarker(locale, plan.needsOperatorKind()) : "           ";
 
-        var title = OutputSafety.stripControlSequences(plan.title());
         var phase = OutputSafety.stripControlSequences(plan.currentPhase());
         var rawState = plan.phaseState();
         var stateKey = "waiting_for_you".equals(rawState) ? "waiting" : rawState;
-        var state = stateKey != null
-                            ? MessageCatalogue.format(locale, "overview.state." + stateKey, Map.of())
-                            : RUNNING;
         var timeInPhase = Display.duration(locale, plan.phaseEnteredAt(), context.clock());
         var timePart = timeInPhase.isEmpty() ? "" : Glyphs.SEP + timeInPhase;
 
         var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
-        var prefix = String.format("%s%s%s  %-30s   %s" + Glyphs.SEP, baseIndent, marker, planWord, title, phase);
+        var prefix = String.format("%s%s%s  %-30s   %s" + Glyphs.SEP, baseIndent, marker, planWord,
+                            OutputSafety.stripControlSequences(plan.title()), phase);
         var paintedPrefix = needs ? OperatorStyle.highlight(prefix, marker, Style.Role.ATTENTION, style, 0) : prefix;
-        var role = stateRole(stateKey);
-        out.printf("%s%s%s%n", paintedPrefix, role == null ? state : style.paint(role, state), timePart);
+        out.printf("%s%s%s%n", paintedPrefix, paintedState(locale, stateKey, style), timePart);
 
-        // Details line
+        renderPlanDetails(out, plan, baseIndent, locale);
+    }
+
+    /**
+     * @param locale   the interface locale
+     * @param stateKey the raw phase state, or {@code null}
+     * @param style    the roles the terminal allows
+     * @return the state word, in the role the design gives it
+     */
+    private static String paintedState(String locale, @Nullable String stateKey, Style style) {
+        var state = stateKey != null
+                            ? MessageCatalogue.format(locale, "overview.state." + stateKey, Map.of())
+                            : RUNNING;
+        var role = stateRole(stateKey);
+        return role == null ? state : style.paint(role, state);
+    }
+
+    private void renderPlanDetails(PrintWriter out, ActivePlanSummary plan, String baseIndent, String locale) {
         var details = new ArrayList<String>();
         if (plan.epicTitle() != null || plan.epicId() != null) {
             var epTitle = plan.epicTitle() != null ? plan.epicTitle() : plan.epicId();
@@ -512,7 +520,6 @@ final class StatusCommand implements Callable<Integer> {
             details.add(MessageCatalogue.format(locale, "overview.plan.off_track",
                                 Map.of("signal", OutputSafety.stripControlSequences(plan.offTrackSignal()))));
         }
-
         if (!details.isEmpty()) {
             out.printf("%s                       %s%n", baseIndent, String.join(Glyphs.SEP, details));
         }

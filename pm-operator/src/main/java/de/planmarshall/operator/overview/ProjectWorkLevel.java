@@ -190,8 +190,6 @@ public final class ProjectWorkLevel {
         var progress = MessageCatalogue.format(locale, "overview.epic.plans",
                             Map.of(RUNNING, epic.runningPlansCount(), "staged", epic.stagedPlansCount()));
 
-        var line = String.format("%s%s  %-30s %s", markerCol, kindText, title, progress).stripTrailing();
-
         var detailsParts = new ArrayList<String>();
         if (epic.runningSince() != null) {
             var dur = OverviewFormatting.clean(Display.duration(locale, epic.runningSince(), clock));
@@ -206,7 +204,8 @@ public final class ProjectWorkLevel {
         var details = detailsParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailsParts);
 
         return new TuiRow(epic.epicId(), List.of(
-                            new TuiSegment(markerCol, markerText.isEmpty() ? null : Style.Role.ATTENTION),
+                            markerText.isEmpty() ? TuiSegment.plain(markerCol)
+                                                : TuiSegment.styled(markerCol, Style.Role.ATTENTION),
                             TuiSegment.plain(String.format("%s  %-30s %s", kindText, title, progress))),
                             details, needs, true);
     }
@@ -228,10 +227,13 @@ public final class ProjectWorkLevel {
             segments.add(TuiSegment.plain(String.format("        %-6s%s  %-30s ", treeBranch, kind, title)));
         } else {
             var markerCol = formatMarkerColumn(markerText);
-            segments.add(new TuiSegment(markerCol, markerText.isEmpty() ? null : Style.Role.ATTENTION));
+            segments.add(markerText.isEmpty() ? TuiSegment.plain(markerCol)
+                                                : TuiSegment.styled(markerCol, Style.Role.ATTENTION));
             segments.add(TuiSegment.plain(String.format("%s  %-30s ", kind, title)));
         }
-        segments.add(new TuiSegment(stateStr.stripTrailing(), roleOfPhaseState(plan.phaseState())));
+        var stateRole = roleOfPhaseState(plan.phaseState());
+        var state = stateStr.stripTrailing();
+        segments.add(stateRole == null ? TuiSegment.plain(state) : TuiSegment.styled(state, stateRole));
         return new TuiRow(plan.planId(), segments, details, needs, true);
     }
 

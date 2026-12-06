@@ -36,7 +36,6 @@ import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
-import de.planmarshall.operator.tui.TuiRowText;
 import de.planmarshall.operator.tui.TuiSegment;
 
 /**

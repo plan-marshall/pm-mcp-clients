@@ -29,7 +29,6 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
-import de.planmarshall.operator.tui.TuiRowText;
 import de.planmarshall.operator.tui.TuiSegment;
 
 /**
@@ -447,7 +446,6 @@ public final class EpicViewLevel {
                                                                         ? row.waitPlanId() : ""),
                                                     "paths", String.join(", ", cleanAll(row.overlapFiles())))));
         }
-        var role = roleOfStatus(EpicViewFormatting.statusKey(row.status()));
         rows.add(new TuiRow(PLAN_PREFIX + row.planId(), planRowSegments(row, locale), joinOrNull(details),
                             false, true));
         if (expanded.contains(row.planId()) && STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
@@ -467,9 +465,9 @@ public final class EpicViewLevel {
         var role = roleOfStatus(EpicViewFormatting.statusKey(row.status()));
         var segments = new ArrayList<TuiSegment>(6);
         segments.add(TuiSegment.plain(CHILD_INDENT));
-        segments.add(new TuiSegment(glyph, role));
+        segments.add(role == null ? TuiSegment.plain(glyph) : TuiSegment.styled(glyph, role));
         segments.add(TuiSegment.plain("  " + EpicViewFormatting.clean(row.title()) + "   "));
-        segments.add(new TuiSegment(status, role));
+        segments.add(role == null ? TuiSegment.plain(status) : TuiSegment.styled(status, role));
         var tail = new StringBuilder();
         if (STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
             tail.append(DOT).append(EpicViewFormatting.waitText(locale, row, epic.running(), epic.scope()));
@@ -662,7 +660,8 @@ public final class EpicViewLevel {
                                 Map.of("end", epic.end().value())));
         }
         var stateRole = roleOfStatus(EpicViewFormatting.statusKey(epic.state()));
-        return new TuiRow(SUMMARY_ID, List.of(TuiSegment.plain(prefix), new TuiSegment(state, stateRole),
+        return new TuiRow(SUMMARY_ID, List.of(TuiSegment.plain(prefix),
+                            stateRole == null ? TuiSegment.plain(state) : TuiSegment.styled(state, stateRole),
                             TuiSegment.plain(tail.toString())),
                             joinOrNull(needs), epic.findings().newCount() > 0, false);
     }
