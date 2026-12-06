@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.List;
@@ -27,6 +25,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.HarnessEnrolmentResource;
+import de.planmarshall.operator.tui.Glyphs;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;

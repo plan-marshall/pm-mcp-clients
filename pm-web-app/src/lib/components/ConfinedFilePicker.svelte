@@ -8,6 +8,7 @@
   import Button from './Button.svelte';
   import TextField from './TextField.svelte';
   import CheckGroup, { type CheckOption } from './CheckGroup.svelte';
+  import CheckField from './CheckField.svelte';
 
   /**
    * The picker of documents inside the project's checkout or the operator's home directory
@@ -19,17 +20,27 @@
   export let open = false;
   export let projectId = '';
   export let onClose: () => void = () => {};
-  export let onAdd: (paths: string[]) => void = () => {};
+  export let onAdd: (paths: string[], byOthers: boolean) => void = () => {};
 
   let root: 'checkout' | 'home' = 'checkout';
   let path = '';
   let listing: ConfinedFileList | null = null;
   let selected: string[] = [];
+  let byOthers = false;
+  let wasOpen = false;
   let loading = false;
   let error = '';
   let loadedKey = '';
 
   $: loopback = isLoopbackSession();
+
+  // The check is off by default on every open (starting-work.adoc#documents).
+  $: {
+    if (open && !wasOpen) {
+      byOthers = false;
+    }
+    wasOpen = open;
+  }
 
   async function load(): Promise<void> {
     if (!open || !projectId) return;
@@ -78,7 +89,7 @@
 
   function add(): void {
     if (selected.length === 0) return;
-    onAdd([...selected]);
+    onAdd([...selected], byOthers);
     selected = [];
   }
 
@@ -194,6 +205,13 @@
     {:else}
       <p class="file-picker__summary" data-testid="picker-summary">{summary}</p>
     {/if}
+
+    <CheckField
+      bind:checked={byOthers}
+      label={$t('start.documents.by_others')}
+      description={$t('start.documents.by_others_hint')}
+      testid="picker-by-others"
+    />
   {/if}
 
   {#if loopback}

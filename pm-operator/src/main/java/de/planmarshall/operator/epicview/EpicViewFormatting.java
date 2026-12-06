@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.epicview;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +25,7 @@ import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.operator.OutputSafety;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Pure formatting of an epic's view: the state and mode of the head, the status and the cause a

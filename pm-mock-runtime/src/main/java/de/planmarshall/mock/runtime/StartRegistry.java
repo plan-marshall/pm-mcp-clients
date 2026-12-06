@@ -126,6 +126,8 @@ final class StartRegistry {
     private static final String KEY_CHANGED_FILES = "changed_files";
     private static final String KEY_DIRECTORY = "directory";
     private static final String KEY_PATH = "path";
+    private static final String KEY_PATHS = "paths";
+    private static final String KEY_BY_OTHERS = "by_others";
     private static final String KEY_SIZE = "size";
     private static final String KEY_NAME = "name";
     private static final String KEY_READABLE = "readable";
@@ -618,6 +620,10 @@ final class StartRegistry {
         } else {
             switch (linkId) {
                 case StartStateResource.LINK_SOURCES -> leaveRecipe(entry);
+                case StartStateResource.LINK_PICK -> {
+                    requireOffered(entry, SourceKind.DOCUMENTS);
+                    addDocuments(entry, body);
+                }
                 case StartStateResource.LINK_RECIPE ->
                     entry.state = entry.recipes.isEmpty() ? STATE_SOURCES : STATE_RECIPE;
                 case StartStateResource.LINK_START -> continueToReady(entry);
@@ -828,18 +834,31 @@ final class StartRegistry {
         if (kind == null) {
             throw new ActRefused("act_not_available", "No source kind carries the value " + kindWire);
         }
+        requireOffered(entry, kind);
+        switch (kind) {
+            case DESCRIPTION -> addDescription(entry, body);
+            case DOCUMENTS -> throw new ActRefused("act_not_available",
+                    "Documents are picked through the pick link");
+            default -> addSource(entry, kind);
+        }
+    }
+
+    /**
+     * Refuses a source kind the start does not offer in its current list, so a repeated add or pick
+     * never appends a second source the entry no longer offers.
+     *
+     * @param entry the entry
+     * @param kind  the kind to add
+     * @throws ActRefused if the kind is not offered
+     */
+    private void requireOffered(StartEntry entry, SourceKind kind) throws ActRefused {
         var present = entry.sources.stream().map(SourceResource::kind)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         var offered = SourceKind.offered(entry.kind, present, entry.lessonsAvailable, entry.localChanges,
                 !LANDING_FILES.equals(entry.landing));
         if (!offered.contains(kind)) {
-            throw new ActRefused("act_not_available", "The start does not offer the kind " + kindWire
+            throw new ActRefused("act_not_available", "The start does not offer the kind " + kind.wireValue()
                     + " in its current list");
-        }
-        switch (kind) {
-            case DESCRIPTION -> addDescription(entry, body);
-            case DOCUMENTS -> addDocuments(entry);
-            default -> addSource(entry, kind);
         }
     }
 
@@ -866,23 +885,54 @@ final class StartRegistry {
         entry.objective = text;
     }
 
-    private void addDocuments(StartEntry entry) throws ActRefused {
+    private void addDocuments(StartEntry entry, Map<String, Object> body) throws ActRefused {
+        var marked = Boolean.TRUE.equals(JsonTree.bool(body, KEY_BY_OTHERS));
         var outcome = entry.addOutcomes.get(SourceKind.DOCUMENTS);
         if (outcome != null) {
-            entry.sources.add(sourceFrom(outcome));
+            var scripted = sourceFrom(outcome);
+            entry.sources.add(marked && scripted.trust() == SourceTrust.TRUSTED
+                    ? withTrust(scripted, SourceTrust.THIRD_PARTY) : scripted);
             return;
         }
+        var reference = documentReference(body);
+        var trust = marked ? SourceTrust.THIRD_PARTY : SourceTrust.TRUSTED;
         if (DocumentsMode.ASK.wireValue().equals(documentsMode)) {
             entry.documentsModeAsked = true;
-            entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, DEFAULT_DOCUMENT, null,
-                    SourceState.CHECKING, SourceTrust.TRUSTED, null, null,
+            entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, reference, null,
+                    SourceState.CHECKING, trust, null, null,
                     List.of(), null, null, List.of(), null));
             return;
         }
         var moved = DocumentsMode.MOVE.wireValue().equals(documentsMode);
-        entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, DEFAULT_DOCUMENT, null,
+        entry.sources.add(new SourceResource(nextSourceId(), SourceKind.DOCUMENTS, reference, null,
                 moved ? SourceState.MOVED : SourceState.COPIED,
-                SourceTrust.TRUSTED, null, null, List.of(), null, null, List.of(), null));
+                trust, null, null, List.of(), null, null, List.of(), null));
+    }
+
+    /**
+     * @param source the source whose trust is replaced
+     * @param trust  the trust to record
+     * @return the same source with another trust
+     */
+    private static SourceResource withTrust(SourceResource source, SourceTrust trust) {
+        return new SourceResource(source.sourceId(), source.kind(), source.reference(), source.title(),
+                source.state(), trust, source.verdict(), source.failure(), source.spans(),
+                source.disposition(), source.dispositionReason(), source.changedFiles(), source.digest());
+    }
+
+    /**
+     * @param body the pick's body
+     * @return the picked paths as the source's reference, or the default document when the body
+     *         names none
+     */
+    private static String documentReference(Map<String, Object> body) {
+        var paths = JsonTree.asArray(body.get(KEY_PATHS));
+        if (paths == null) {
+            return DEFAULT_DOCUMENT;
+        }
+        var named = paths.stream().filter(Objects::nonNull).map(String::valueOf)
+                .filter(path -> !path.isBlank()).toList();
+        return named.isEmpty() ? DEFAULT_DOCUMENT : String.join(", ", named);
     }
 
     private void documentsMode(StartEntry entry, String mode) throws ActRefused {

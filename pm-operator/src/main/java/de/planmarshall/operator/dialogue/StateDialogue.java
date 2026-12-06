@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.dialogue;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.Duration;
@@ -30,6 +28,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.operator.TerminalSanitizer;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * One dialogue over the states a runtime reports ({@code CLI-UC-S-06}, {@code CLI-UC-P-01}): fetch

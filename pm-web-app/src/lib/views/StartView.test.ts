@@ -1062,3 +1062,102 @@ describe('StartView', () => {
     });
   });
 });
+
+describe('start-documents-by-others: the check and the mark', () => {
+  /**
+   * @returns the listing of the project's checkout the picker reads
+   */
+  function listing(): ConfinedFileList {
+    return {
+      project_id: PROJECT,
+      root: 'checkout',
+      path: '',
+      entries: [
+        { name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true },
+      ],
+      truncated: false,
+    };
+  }
+
+  /**
+   * @param mark whether the operator ticks the check of documents written by others
+   * @returns the act spy whose calls the assertions read
+   */
+  async function pickOneDocument(mark: boolean) {
+    arrangeOpen();
+    vi.spyOn(apiClient, 'listProjectFiles').mockResolvedValue(listing());
+    const act = vi
+      .spyOn(apiClient, 'actEntry')
+      .mockResolvedValueOnce(
+        sources({
+          sources: [
+            source({
+              source_id: 'src-docs-1',
+              kind: 'documents',
+              reference: 'pom.xml',
+              state: 'checking',
+            }),
+          ],
+        }),
+      )
+      .mockResolvedValue(sources());
+
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+    await screen.findByTestId('source-list');
+    await pickSource('documents');
+    await screen.findByTestId('confined-file-picker');
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'pom.xml' }));
+    if (mark) {
+      await fireEvent.click(screen.getByTestId('picker-by-others'));
+    }
+    await fireEvent.click(screen.getByTestId('picker-add'));
+    return act;
+  }
+
+  it('posts by_others with the picked documents when the check is set', async () => {
+    const act = await pickOneDocument(true);
+
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'pick', {
+      paths: ['pom.xml'],
+      by_others: true,
+    });
+  });
+
+  it('posts no mark when the check is left off', async () => {
+    const act = await pickOneDocument(false);
+
+    expect(act).toHaveBeenCalledWith('ent-3f9a2c41', 'pick', {
+      paths: ['pom.xml'],
+      by_others: false,
+    });
+  });
+
+  it('shows written by others on a third_party line, never untrusted, and no mark on a trusted one', async () => {
+    arrangeOpen(
+      sources({
+        sources: [
+          source({
+            source_id: 'src-docs-1',
+            kind: 'documents',
+            reference: 'meeting.md',
+            state: 'copied',
+            trust: 'third_party',
+          }),
+          source({
+            source_id: 'src-docs-2',
+            kind: 'documents',
+            reference: 'mine.md',
+            state: 'copied',
+          }),
+        ],
+      }),
+    );
+
+    render(StartView, { projectId: PROJECT, kind: 'plan' });
+
+    const marked = await screen.findByTestId('by-others-src-docs-1');
+    expect(marked).toHaveTextContent('written by others');
+    expect(screen.queryByTestId('by-others-src-docs-2')).toBeNull();
+    expect(screen.queryByTestId('untrusted-src-docs-1')).toBeNull();
+  });
+});

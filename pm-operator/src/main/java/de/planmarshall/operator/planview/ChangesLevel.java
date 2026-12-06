@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.planview;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,6 +28,7 @@ import de.planmarshall.api.changes.PlanChangesUnavailable;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ChangeSize;
 import de.planmarshall.operator.OutputSafety;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 

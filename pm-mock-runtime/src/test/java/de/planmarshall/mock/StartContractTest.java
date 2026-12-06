@@ -336,7 +336,7 @@ class StartContractTest {
                 assertEquals(1, StartStateResource.fromJson(added.bodyText()).entry().sourceCount());
 
                 var documents = client(runtime).send(HttpRequest.json("POST",
-                        "/api/v1/entries/ent-3f9a2c41/links/add_documents", "{}")
+                        "/api/v1/entries/ent-3f9a2c41/links/pick", "{}")
                         .withHeader("Authorization", auth));
                 assertEquals(200, documents.status());
                 var withDocuments = StartStateResource.fromJson(documents.bodyText());

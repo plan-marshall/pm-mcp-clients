@@ -127,6 +127,11 @@
             {resetTime(source.failure.resets_at, $currentLocale)}
           </span>
         {/if}
+        {#if source.trust === 'third_party'}
+          <span class="source-line__badge" data-testid={`by-others-${source.source_id}`}>
+            {$t('start.state.by_others')}
+          </span>
+        {/if}
         {#if isUntrusted(source)}
           <span class="source-line__badge" data-testid={`untrusted-${source.source_id}`}>
             {$t('start.state.untrusted')}

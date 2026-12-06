@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.overview;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +22,7 @@ import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.operator.LoadRefusal;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 

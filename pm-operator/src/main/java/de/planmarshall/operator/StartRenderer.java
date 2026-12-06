@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -38,6 +36,7 @@ import de.planmarshall.api.start.StartRefusal;
 import de.planmarshall.api.start.StartRefusalReason;
 import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Renders the starting dialogue of the terminal client (design <em>Terminal Client: Starting
@@ -126,7 +125,11 @@ final class StartRenderer {
         for (var source : entry.sources()) {
             var label = kindLabel(source.kind());
             var value = source.title() != null ? source.title() : source.reference();
-            prompt.raw("  " + text("start.ready.row", Map.of("label", label, KEY_VALUE, sanitize(value))));
+            var row = text("start.ready.row", Map.of("label", label, KEY_VALUE, sanitize(value)));
+            if (source.trust() == SourceTrust.THIRD_PARTY) {
+                row += SEPARATOR + text("start.state.by_others", Map.of());
+            }
+            prompt.raw("  " + row);
         }
         renderReadyValues(ready);
         renderEpicValues(ready);
@@ -294,7 +297,9 @@ final class StartRenderer {
                             : text("start.source.line", Map.of("glyph", glyph(source.state()),
                             "kind", label, "reference", sanitize(source.reference())));
         line += text("start.source.suffix", Map.of("state", stateLabel(source.state())));
-        if (source.trust() == SourceTrust.UNTRUSTED) {
+        if (source.trust() == SourceTrust.THIRD_PARTY) {
+            line += SEPARATOR + text("start.state.by_others", Map.of());
+        } else if (source.trust() == SourceTrust.UNTRUSTED) {
             line += SEPARATOR + text("start.state.untrusted", Map.of());
         }
         if (source.dispositionReason() != null) {

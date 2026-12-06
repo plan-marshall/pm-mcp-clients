@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.epicview;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -27,6 +25,7 @@ import de.planmarshall.api.control.PlanTokenFigure;
 import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 

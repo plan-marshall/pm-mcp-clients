@@ -85,6 +85,19 @@ class RecipeCommandTest {
     }
 
     @Test
+    @DisplayName("recipe run shows the by-others mark on its document row")
+    void runByOthers() throws Exception {
+        var outcome = StartTestSupport.run(StandardScenarios.START_SOURCES, null,
+                            "recipe", "run", "code-review", "--project", "pm-mcp-clients",
+                            "--document", "doc.md", "--by-others", "--copy", "--no-input");
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().lines().anyMatch(line -> line.contains("doc.md")
+                                                && line.contains("written by others")), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("has started"), outcome.rendered()));
+    }
+
+    @Test
     @DisplayName("recipe run with an explicit project starts the recipe")
     void runDefaultProject() throws Exception {
         var outcome = StartTestSupport.run(StandardScenarios.START_SOURCES, null,

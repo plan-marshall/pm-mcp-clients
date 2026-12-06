@@ -309,6 +309,18 @@ class EpicCommandTest {
     }
 
     @Test
+    @DisplayName("epic add marks its documents with --by-others")
+    void epicAddByOthers() throws Exception {
+        var outcome = StartTestSupport.run(StandardScenarios.START_EPIC, null,
+                            "epic", "add", "--project", "pm-mcp-clients", "--title", "Refactor Auth",
+                            "--document", "doc.md", "--by-others", "--copy", "--no-input");
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), outcome.rendered()),
+                            () -> assertTrue(outcome.rendered().contains("written by others"),
+                                                outcome.rendered()));
+    }
+
+    @Test
     @DisplayName("epic add with project adopts an epic from the ledger")
     void epicAddWithProject() throws Exception {
         var outcome = StartTestSupport.run(StandardScenarios.START_EPIC_ADOPT, null,

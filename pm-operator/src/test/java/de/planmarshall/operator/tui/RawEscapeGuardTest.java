@@ -64,7 +64,7 @@ class RawEscapeGuardTest {
 
     @Test
     @DisplayName("no main source carries a glyph literal outside Glyphs")
-    void noGlyphLiteral() throws IOException {
+    void noGlyphLiteral() throws Exception {
         var violations = collect(file -> !GLYPH_EXEMPT.contains(file.getFileName().toString()),
                             RawEscapeGuardTest::carriesGlyph);
 
@@ -73,7 +73,7 @@ class RawEscapeGuardTest {
 
     @Test
     @DisplayName("no main source carries a raw CSI sequence outside Style")
-    void noRawCsi() throws IOException {
+    void noRawCsi() throws Exception {
         var violations = collect(file -> !CSI_EXEMPT.contains(file.getFileName().toString()),
                             literal -> !INPUT_KEY_CSI.contains(literal) && carriesCsi(literal));
 

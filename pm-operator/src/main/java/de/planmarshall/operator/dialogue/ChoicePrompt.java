@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.dialogue;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -29,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.StartPrompt;
+import de.planmarshall.operator.tui.Glyphs;
 
 /**
  * Strict choice prompt for terminal dialogues ({@code CLI-UC-P-02}).

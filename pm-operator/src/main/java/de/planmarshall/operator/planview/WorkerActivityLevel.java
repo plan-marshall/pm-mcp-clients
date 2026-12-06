@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.planview;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +21,7 @@ import de.planmarshall.api.process.ActivityEntry;
 import de.planmarshall.api.process.ActivityEntryKind;
 import de.planmarshall.api.process.TaskActivity;
 import de.planmarshall.api.report.TokenFormat;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiRow;
 
 /**

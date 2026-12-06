@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.planview;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -24,6 +22,7 @@ import de.planmarshall.api.process.OffTrackAction;
 import de.planmarshall.api.process.ProcessTokens;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.operator.OutputSafety;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 
 /**

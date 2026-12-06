@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
@@ -29,6 +27,7 @@ import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.system.SystemFormatting;
 import de.planmarshall.operator.system.SystemView;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiScreenDriver;
 

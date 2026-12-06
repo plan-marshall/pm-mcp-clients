@@ -227,8 +227,9 @@ describe('start-documents: copied, moved, a directory, a tracked file and a refu
     await fireEvent.click(screen.getByRole('checkbox', { name: 'pom.xml' }));
     await fireEvent.click(screen.getByTestId('picker-add'));
 
-    expect(add).toHaveBeenCalledWith('ent-3f9a2c41', 'add_documents', {
-      documents: ['pom.xml'],
+    expect(add).toHaveBeenCalledWith('ent-3f9a2c41', 'pick', {
+      paths: ['pom.xml'],
+      by_others: false,
     });
     expect(await screen.findByTestId('documents-mode')).toBeInTheDocument();
     expect(screen.getByTestId('documents-mode')).toHaveTextContent(

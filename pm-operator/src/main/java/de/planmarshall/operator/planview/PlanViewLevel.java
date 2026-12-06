@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.planview;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -31,6 +29,7 @@ import de.planmarshall.api.process.ProcessNode;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.operator.ChatRevisionText;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
 import de.planmarshall.operator.tui.TuiLayout;

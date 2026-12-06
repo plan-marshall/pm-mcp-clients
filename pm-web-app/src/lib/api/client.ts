@@ -1633,7 +1633,7 @@ export type SourceState =
   | 'unscreened'
   | 'failed';
 
-export type SourceTrust = 'trusted' | 'untrusted';
+export type SourceTrust = 'trusted' | 'third_party' | 'untrusted';
 
 export type ScreeningOutcome = 'clean' | 'flagged' | 'unscreened';
 

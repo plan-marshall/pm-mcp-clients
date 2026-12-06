@@ -431,7 +431,7 @@ The status of a package is `open`, `in progress`, `blocked`, `done` or `dropped`
 
 |link:start-documents-by-others.adoc[`start-documents-by-others`]
 |Documents written by others at the start: the mark when picked, its line, the trust `third_party`
-|`open`
+|`done`
 |`start-contract`; `cli-start`; `web-start`
 |Milestone 10
 

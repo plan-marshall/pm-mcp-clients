@@ -9,8 +9,6 @@
  */
 package de.planmarshall.operator.actions;
 
-import de.planmarshall.operator.tui.Glyphs;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -22,6 +20,7 @@ import de.planmarshall.api.control.ActionAvailability;
 import de.planmarshall.api.control.HoldRecord;
 import de.planmarshall.api.control.WorkActions;
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiMenuEntry;
 
 /**

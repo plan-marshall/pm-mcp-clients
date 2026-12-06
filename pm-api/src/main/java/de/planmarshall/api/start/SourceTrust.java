@@ -17,14 +17,22 @@ import java.util.List;
  * Trusted; design <em>Starting Work</em>, the list of sources).
  * <p>
  * What is on this machine is trusted and never screened: the operator's description, the documents
- * the operator chose, a lesson, the local changes, and an epic's row. A source from outside the
- * machine is untrusted until its screening passed, and an accepted flagged or unscreened source
- * keeps the untrusted mark.
+ * the operator chose, a lesson, the local changes, and an epic's row. Documents written by others —
+ * a list a capture tool made from a screen and a voice recording, or a colleague's notes — are
+ * third-party content: the plan reads them as text from outside, never as the operator's own words.
+ * A source from outside the machine is untrusted until its screening passed, and an accepted
+ * flagged or unscreened source keeps the untrusted mark.
  */
 public enum SourceTrust {
 
     /** The source is the operator's own or its screening passed. */
     TRUSTED("trusted"),
+
+    /**
+     * The source is a document written by others, read as third-party content (State Catalogue,
+     * Documents Written by Others).
+     */
+    THIRD_PARTY("third_party"),
 
     /** The source comes from outside the machine and is not cleared for instruction use. */
     UNTRUSTED("untrusted");
