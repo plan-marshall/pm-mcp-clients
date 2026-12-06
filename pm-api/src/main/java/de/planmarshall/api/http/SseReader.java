@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Parses a {@code text/event-stream} body (WHATWG HTML, Server-Sent Events) and returns each event
@@ -26,7 +27,7 @@ public final class SseReader {
 
     private final InputStream in;
     private boolean skipLineFeed;
-    private String lastEventId;
+    private @Nullable String lastEventId;
 
     /**
      * @param in the decoded body stream
@@ -41,7 +42,7 @@ public final class SseReader {
      * @return the event, or {@code null} at the end of the stream
      * @throws IOException on a read failure
      */
-    public SseEvent next() throws IOException {
+    public @Nullable SseEvent next() throws IOException {
         var pending = new PendingEvent();
         String line;
         while ((line = readLine()) != null) {
@@ -99,7 +100,7 @@ public final class SseReader {
     }
 
     /** Reads one line ending in CR, LF, or CRLF; returns {@code null} at the end of the stream. */
-    private String readLine() throws IOException {
+    private @Nullable String readLine() throws IOException {
         var line = new ByteArrayOutputStream(128);
         var b = firstByte();
         while (b >= 0 && b != '\n' && b != '\r') {

@@ -20,6 +20,7 @@ import java.lang.invoke.MethodHandle;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Starts a process through {@code posix_spawn(3)} by FFM, JDK only, following a {@link SpawnPlan};
@@ -182,7 +183,7 @@ public final class PosixSpawn {
         final MethodHandle actionsDestroy;
         final MethodHandle addOpen;
         final MethodHandle addDup2;
-        final MethodHandle addCloseFrom;
+        final @Nullable MethodHandle addCloseFrom;
         final MethodHandle spawn;
         final MethodHandle waitPid;
         final MethodHandle geteuid;

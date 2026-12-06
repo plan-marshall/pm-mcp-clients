@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -38,8 +39,8 @@ public record WorkflowValidationResult(
         boolean valid,
         List<Stage> stages,
         List<WorkflowFinding> findings,
-        Structure structure,
-        ProcessTree composed
+        @Nullable Structure structure,
+        @Nullable ProcessTree composed
 ) {
     private static final String FIELD_VALID = "valid";
     private static final String FIELD_STAGES = "stages";
@@ -84,7 +85,7 @@ public record WorkflowValidationResult(
             return map;
         }
 
-        static Stage fromMap(Map<String, Object> map) throws IOException {
+        static Stage fromMap(@Nullable Map<String, Object> map) throws IOException {
             if (map == null) {
                 throw new JsonFormatException("Stage requires an object");
             }
@@ -92,7 +93,8 @@ public record WorkflowValidationResult(
             if (name == null) {
                 throw new JsonFormatException("Stage requires a name");
             }
-            return new Stage(name, JsonTree.string(map, "status"));
+            var status = JsonTree.string(map, "status");
+            return new Stage(name, status != null ? status : STATUS_NOT_RUN);
         }
     }
 
@@ -131,7 +133,7 @@ public record WorkflowValidationResult(
             return map;
         }
 
-        static Structure fromMap(Map<String, Object> map) throws IOException {
+        static Structure fromMap(@Nullable Map<String, Object> map) throws IOException {
             if (map == null) {
                 throw new JsonFormatException("Structure requires an object");
             }
@@ -139,8 +141,9 @@ public record WorkflowValidationResult(
             for (var stateMap : DesignerJson.objectList(map, "states")) { // NOSONAR: the nested codec declares a checked IOException a stream cannot carry
                 states.add(StructureState.fromMap(stateMap));
             }
+            var displayName = JsonTree.string(map, "display_name");
             return new Structure(
-                    JsonTree.string(map, "display_name"),
+                    displayName != null ? displayName : "",
                     DesignerJson.stringList(map, "entries"),
                     DesignerJson.stringList(map, "exits"),
                     states
@@ -176,7 +179,7 @@ public record WorkflowValidationResult(
             return map;
         }
 
-        static StructureState fromMap(Map<String, Object> map) throws IOException {
+        static StructureState fromMap(@Nullable Map<String, Object> map) throws IOException {
             if (map == null) {
                 throw new JsonFormatException("StructureState requires an object");
             }
@@ -184,9 +187,10 @@ public record WorkflowValidationResult(
             if (id == null) {
                 throw new JsonFormatException("StructureState requires an id");
             }
+            var kind = JsonTree.string(map, "kind");
             return new StructureState(
                     id,
-                    JsonTree.string(map, "kind"),
+                    kind != null ? kind : "state",
                     DesignerJson.stringList(map, "outcomes"),
                     DesignerJson.stringList(map, "calls")
             );

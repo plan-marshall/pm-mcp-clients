@@ -36,6 +36,7 @@ import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
@@ -407,7 +408,7 @@ final class StatusCommand implements Callable<Integer> {
             markerCol = PLAN_INDENT;
         }
 
-        var pName = OutputSafety.stripControlSequences(p.displayName() != null ? p.displayName() : p.projectId());
+        var pName = OutputSafety.stripControlSequences(p.displayName());
         var counts = countsPart(p, locale);
         out.printf("%s%s " + Glyphs.DOT + " %s%n", markerCol, pName, counts);
 
@@ -431,7 +432,7 @@ final class StatusCommand implements Callable<Integer> {
             renderProjectByPlan(out, detail, locale);
         }
 
-        renderAlongsideLandings(out, detail.alongsideLandings(), locale);
+        renderAlongsideLandings(out, detail.alongsideLandings(), locale, OperatorStyle.of(context));
     }
 
     /**
@@ -471,28 +472,40 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     private void renderPlanRow(PrintWriter out, ActivePlanSummary plan, String baseIndent, String locale) {
-        String marker;
-        if (plan.needsOperatorCount() != null && plan.needsOperatorCount() > 0) {
-            marker = needsMarker(locale, plan.needsOperatorKind());
-        } else {
-            marker = "           ";
-        }
+        var style = OperatorStyle.of(context);
+        boolean needs = plan.needsOperatorCount() != null && plan.needsOperatorCount() > 0;
+        var marker = needs ? needsMarker(locale, plan.needsOperatorKind()) : "           ";
 
-        var title = OutputSafety.stripControlSequences(plan.title());
         var phase = OutputSafety.stripControlSequences(plan.currentPhase());
         var rawState = plan.phaseState();
         var stateKey = "waiting_for_you".equals(rawState) ? "waiting" : rawState;
-        var state = stateKey != null
-                            ? MessageCatalogue.format(locale, "overview.state." + stateKey, Map.of())
-                            : RUNNING;
         var timeInPhase = Display.duration(locale, plan.phaseEnteredAt(), context.clock());
         var timePart = timeInPhase.isEmpty() ? "" : Glyphs.SEP + timeInPhase;
 
         var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
-        out.printf("%s%s%s  %-30s   %s" + Glyphs.SEP + "%s%s%n",
-                            baseIndent, marker, planWord, title, phase, state, timePart);
+        var prefix = String.format("%s%s%s  %-30s   %s" + Glyphs.SEP, baseIndent, marker, planWord,
+                            OutputSafety.stripControlSequences(plan.title()), phase);
+        var paintedPrefix = needs ? OperatorStyle.highlight(prefix, marker, Style.Role.ATTENTION, style, 0) : prefix;
+        out.printf("%s%s%s%n", paintedPrefix, paintedState(locale, stateKey, style), timePart);
 
-        // Details line
+        renderPlanDetails(out, plan, baseIndent, locale);
+    }
+
+    /**
+     * @param locale   the interface locale
+     * @param stateKey the raw phase state, or {@code null}
+     * @param style    the roles the terminal allows
+     * @return the state word, in the role the design gives it
+     */
+    private static String paintedState(String locale, @Nullable String stateKey, Style style) {
+        var state = stateKey != null
+                            ? MessageCatalogue.format(locale, "overview.state." + stateKey, Map.of())
+                            : RUNNING;
+        var role = stateRole(stateKey);
+        return role == null ? state : style.paint(role, state);
+    }
+
+    private void renderPlanDetails(PrintWriter out, ActivePlanSummary plan, String baseIndent, String locale) {
         var details = new ArrayList<String>();
         if (plan.epicTitle() != null || plan.epicId() != null) {
             var epTitle = plan.epicTitle() != null ? plan.epicTitle() : plan.epicId();
@@ -507,7 +520,6 @@ final class StatusCommand implements Callable<Integer> {
             details.add(MessageCatalogue.format(locale, "overview.plan.off_track",
                                 Map.of("signal", OutputSafety.stripControlSequences(plan.offTrackSignal()))));
         }
-
         if (!details.isEmpty()) {
             out.printf("%s                       %s%n", baseIndent, String.join(Glyphs.SEP, details));
         }
@@ -536,6 +548,21 @@ final class StatusCommand implements Callable<Integer> {
         var label = needsLabel(locale, kind);
         int pad = Math.max(0, 8 - TuiLayout.displayWidth(label));
         return "! " + label + " ".repeat(pad) + " ";
+    }
+
+    /**
+     * @param stateKey the raw phase state, or {@code null} for a running plan
+     * @return the role the design gives the state, or {@code null} for a state it does not colour
+     */
+    private static Style.@Nullable Role stateRole(@Nullable String stateKey) {
+        var key = stateKey == null ? RUNNING : stateKey;
+        return switch (key) {
+            case RUNNING -> Style.Role.RUNNING;
+            case "pausing", "paused", "held", "waiting" -> Style.Role.ATTENTION;
+            case "failed" -> Style.Role.DANGER;
+            case "done", "completed" -> Style.Role.DONE;
+            default -> null;
+        };
     }
 
     private void renderProjectByEpic(PrintWriter out, ProjectDetailResponse detail, String locale) {
@@ -573,6 +600,17 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale) {
+        renderAlongsideLandings(out, landings, locale, new Style(false, false));
+    }
+
+    /**
+     * @param out      the writer of the tree
+     * @param landings the landings alongside the plans
+     * @param locale   the interface locale
+     * @param style    the roles the terminal allows
+     */
+    static void renderAlongsideLandings(PrintWriter out, List<AlongsideLanding> landings, String locale,
+                        Style style) {
         if (landings.isEmpty()) {
             return;
         }
@@ -584,11 +622,14 @@ final class StatusCommand implements Callable<Integer> {
             var marker = landingMarker(locale, landing);
             markers.add(marker);
             texts.add(landingText(locale, landing));
-            width = Math.max(width, marker.length());
+            width = Math.max(width, TuiLayout.displayWidth(marker));
         }
-        var format = "     %-" + width + "s%s%n";
+        var format = "     %-" + width + "s%s";
         for (var index = 0; index < texts.size(); index++) {
-            out.printf(format, markers.get(index), texts.get(index));
+            var marker = markers.get(index);
+            var line = String.format(format, marker, texts.get(index));
+            out.printf("%s%n", OperatorStyle.highlight(line, marker.stripTrailing(), Style.Role.DANGER,
+                                style, 0));
         }
     }
 
@@ -612,7 +653,7 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     private static String landingStateWord(String locale, AlongsideLanding landing) {
-        var rawState = landing.state() != null ? landing.state() : RUNNING;
+        var rawState = landing.state();
         return Display.word(locale, "landing", rawState);
     }
 

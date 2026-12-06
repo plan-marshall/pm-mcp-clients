@@ -111,7 +111,7 @@ public final class ReportsCommand implements Callable<Integer> {
         var thisMachine = MessageCatalogue.format(locale, "report.list.machine", Map.of());
         for (var item : items) {
             var proj = item.from().isSystem() ? thisMachine : item.from().project();
-            if (proj == null || proj.isBlank()) {
+            if (proj.isBlank()) {
                 proj = thisMachine;
             }
             projectGroups.computeIfAbsent(proj, _ -> new ArrayList<>()).add(item);

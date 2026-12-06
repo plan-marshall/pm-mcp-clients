@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
@@ -52,7 +53,7 @@ public class JsonTree {
      * @return the tree
      * @throws IOException on malformed JSON or trailing content
      */
-    public static Object parse(String json) throws IOException {
+    public static @Nullable Object parse(String json) throws IOException {
         try (var parser = FACTORY.createParser(json)) {
             return parseWhole(parser);
         }
@@ -65,13 +66,13 @@ public class JsonTree {
      * @return the tree
      * @throws IOException on malformed JSON or trailing content
      */
-    public static Object parse(byte[] json) throws IOException {
+    public static @Nullable Object parse(byte[] json) throws IOException {
         try (var parser = FACTORY.createParser(json)) {
             return parseWhole(parser);
         }
     }
 
-    private static Object parseWhole(JsonParser parser) throws IOException {
+    private static @Nullable Object parseWhole(JsonParser parser) throws IOException {
         if (parser.nextToken() == null) {
             throw new JsonFormatException("Empty JSON input");
         }
@@ -92,7 +93,7 @@ public class JsonTree {
      * @return the tree value
      * @throws IOException on malformed JSON
      */
-    public static Object readValue(JsonParser parser) throws IOException {
+    public static @Nullable Object readValue(JsonParser parser) throws IOException {
         if (parser.currentToken() == null && parser.nextToken() == null) {
             throw new JsonFormatException("Empty JSON input");
         }
@@ -109,11 +110,11 @@ public class JsonTree {
      * @param value     the tree value
      * @throws IOException on write failure
      */
-    public static void writeValue(JsonGenerator generator, Object value) throws IOException {
+    public static void writeValue(JsonGenerator generator, @Nullable Object value) throws IOException {
         write(generator, value);
     }
 
-    private static Object read(JsonParser parser) throws IOException {
+    private static @Nullable Object read(JsonParser parser) throws IOException {
         var token = parser.currentToken();
         return switch (token) {
             case START_OBJECT -> {
@@ -147,7 +148,7 @@ public class JsonTree {
      * @param value the tree
      * @return the JSON text, without line breaks
      */
-    public static String write(Object value) {
+    public static String write(@Nullable Object value) {
         return write(FACTORY, value);
     }
 
@@ -157,7 +158,7 @@ public class JsonTree {
      * @param value the tree
      * @return the ASCII JSON text
      */
-    public static String writeAscii(Object value) {
+    public static String writeAscii(@Nullable Object value) {
         return write(ASCII_FACTORY, value);
     }
 
@@ -167,11 +168,11 @@ public class JsonTree {
      * @param value the tree
      * @return the JSON bytes
      */
-    public static byte[] writeBytes(Object value) {
+    public static byte[] writeBytes(@Nullable Object value) {
         return write(value).getBytes(StandardCharsets.UTF_8);
     }
 
-    private static String write(JsonFactory factory, Object value) {
+    private static String write(JsonFactory factory, @Nullable Object value) {
         var out = new StringWriter();
         try (var generator = factory.createGenerator(out)) {
             write(generator, value);
@@ -182,7 +183,7 @@ public class JsonTree {
         return out.toString();
     }
 
-    private static void write(JsonGenerator generator, Object value) throws IOException {
+    private static void write(JsonGenerator generator, @Nullable Object value) throws IOException {
         switch (value) {
             case null -> generator.writeNull();
             case Map<?, ?> map -> {
@@ -215,7 +216,7 @@ public class JsonTree {
      * @return the tree as object, or {@code null} if it is none
      */
     @SuppressWarnings("unchecked")
-    public static Map<String, Object> asObject(Object tree) {
+    public static @Nullable Map<String, @Nullable Object> asObject(@Nullable Object tree) {
         return tree instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
     }
 
@@ -229,7 +230,7 @@ public class JsonTree {
      * @param value the tree value, may be {@code null}
      * @return the immutable deep copy
      */
-    public static Object immutableCopy(Object value) {
+    public static @Nullable Object immutableCopy(@Nullable Object value) {
         return switch (value) {
             case null -> null;
             case Map<?, ?> map -> {
@@ -255,11 +256,11 @@ public class JsonTree {
      * @return the immutable deep copy, empty if the input is {@code null}
      */
     @SuppressWarnings("unchecked")
-    public static Map<String, Object> immutableMap(Map<String, Object> map) {
+    public static Map<String, @Nullable Object> immutableMap(@Nullable Map<String, Object> map) {
         if (map == null) {
             return Map.of();
         }
-        return (Map<String, Object>) immutableCopy(map);
+        return Objects.requireNonNull((Map<String, Object>) immutableCopy(map));
     }
 
     /**
@@ -288,7 +289,7 @@ public class JsonTree {
      * @return the tree as array, or {@code null} if it is none
      */
     @SuppressWarnings("unchecked")
-    public static List<Object> asArray(Object tree) {
+    public static @Nullable List<@Nullable Object> asArray(@Nullable Object tree) {
         return tree instanceof List<?> list ? (List<Object>) list : null;
     }
 
@@ -297,7 +298,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as object, or {@code null}
      */
-    public static Map<String, Object> object(Map<String, Object> object, String name) {
+    public static @Nullable Map<String, @Nullable Object> object(@Nullable Map<String, Object> object, String name) {
         return object == null ? null : asObject(object.get(name));
     }
 
@@ -306,7 +307,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as string, or {@code null}
      */
-    public static String string(Map<String, Object> object, String name) {
+    public static @Nullable String string(@Nullable Map<String, Object> object, String name) {
         return object != null && object.get(name) instanceof String text ? text : null;
     }
 
@@ -315,7 +316,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as number, or {@code null}
      */
-    public static Number number(Map<String, Object> object, String name) {
+    public static @Nullable Number number(@Nullable Map<String, Object> object, String name) {
         if (object == null) {
             return null;
         }
@@ -354,7 +355,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as integer, or {@code null}
      */
-    public static Integer integer(Map<String, Object> object, String name) {
+    public static @Nullable Integer integer(@Nullable Map<String, Object> object, String name) {
         var num = number(object, name);
         return num != null ? num.intValue() : null;
     }
@@ -374,7 +375,7 @@ public class JsonTree {
      * @return the value as a {@code long}
      * @throws IOException if the member is missing or not an exact in-range integral number
      */
-    public static long integralNumber(Map<String, Object> object, String name, long minimum, long maximum)
+    public static long integralNumber(@Nullable Map<String, Object> object, String name, long minimum, long maximum)
             throws IOException {
         var raw = object == null ? null : object.get(name);
         if (raw == null) {
@@ -414,7 +415,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the value as a positive {@code Integer}, or {@code null} if missing or not usable
      */
-    public static @Nullable Integer positiveInteger(Map<String, Object> object, String name) {
+    public static @Nullable Integer positiveInteger(@Nullable Map<String, Object> object, String name) {
         if (object == null) {
             return null;
         }
@@ -450,7 +451,7 @@ public class JsonTree {
      * @param name   the member name
      * @return the member as Boolean, or {@code null}
      */
-    public static Boolean bool(Map<String, Object> object, String name) {
+    public static @Nullable Boolean bool(@Nullable Map<String, Object> object, String name) {
         return switch (object != null ? object.get(name) : null) {
             case Boolean b -> b;
             case String s -> Boolean.parseBoolean(s);

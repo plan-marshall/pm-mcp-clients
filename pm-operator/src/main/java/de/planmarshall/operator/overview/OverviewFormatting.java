@@ -338,7 +338,7 @@ public final class OverviewFormatting {
      * @return localized kind label
      */
     public static String formatNeedsItemKind(@Nullable NeedsOperatorKind kind, String locale) {
-        if (kind == null || kind.value() == null) {
+        if (kind == null) {
             return "";
         }
         var value = kind.value();

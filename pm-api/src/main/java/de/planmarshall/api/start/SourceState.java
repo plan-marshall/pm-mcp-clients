@@ -12,6 +12,7 @@ package de.planmarshall.api.start;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the states a source of a start shows on its line (State Catalogue, Source
@@ -86,7 +87,7 @@ public enum SourceState {
      * @param value the wire value
      * @return the matching state, or {@code null} if none matches
      */
-    public static SourceState fromWireOrNull(String value) {
+    public static @Nullable SourceState fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

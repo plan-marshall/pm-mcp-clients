@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -41,11 +42,12 @@ public record LocalChangesCaptureResult(
     private static final String FIELD_SNAPSHOT_COMMIT = "snapshot_commit";
     private static final String FIELD_STATUS = "status";
 
-    public LocalChangesCaptureResult {
-        Objects.requireNonNull(planId, "planId");
-        Objects.requireNonNull(snapshotCommit, "snapshotCommit");
-        lane = lane == null ? SourceLane.LAND : lane;
-        status = status == null || status.isBlank() ? STATUS_CAPTURED : status;
+    public LocalChangesCaptureResult(String planId, @Nullable SourceLane lane, String snapshotCommit,
+                                     @Nullable String status) {
+        this.planId = Objects.requireNonNull(planId, "planId");
+        this.lane = lane == null ? SourceLane.LAND : lane;
+        this.snapshotCommit = Objects.requireNonNull(snapshotCommit, "snapshotCommit");
+        this.status = status == null || status.isBlank() ? STATUS_CAPTURED : status;
     }
 
     /**

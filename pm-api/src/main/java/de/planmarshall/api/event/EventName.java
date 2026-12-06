@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.id.DottedIdentifier;
 
@@ -340,7 +341,7 @@ public enum EventName {
      * @param wire the wire representation
      * @return the matching event name, or {@code null} if none matches
      */
-    public static EventName fromWireOrNull(String wire) {
+    public static @Nullable EventName fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One open request/response exchange: the response head has been read, the body is read through
@@ -44,7 +45,7 @@ public final class HttpExchange implements Closeable {
      * @param name the header name, case-insensitive
      * @return the first value of the header, or {@code null}
      */
-    public String header(String name) {
+    public @Nullable String header(String name) {
         var values = headers.get(name.toLowerCase(Locale.ROOT));
         return values == null || values.isEmpty() ? null : values.getFirst();
     }

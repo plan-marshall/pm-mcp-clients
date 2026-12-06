@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -136,7 +137,7 @@ public record EpicIntentResource(
         plans = requirePlans(plans);
     }
 
-    private static List<DoneWhenCheck> requireDoneWhen(List<DoneWhenCheck> value) {
+    private static List<DoneWhenCheck> requireDoneWhen(@Nullable List<DoneWhenCheck> value) {
         var checks = value == null ? List.<DoneWhenCheck>of() : List.copyOf(value);
         if (checks.size() < 3 || checks.size() > 6) {
             throw new IllegalArgumentException("done_when must hold three to six checks");
@@ -144,7 +145,7 @@ public record EpicIntentResource(
         return checks;
     }
 
-    private static List<String> requireNonGoals(List<String> value) {
+    private static List<String> requireNonGoals(@Nullable List<String> value) {
         var goals = copyTexts(value, FIELD_NON_GOALS);
         if (goals.isEmpty()) {
             throw new IllegalArgumentException("non_goals must not be empty");
@@ -152,7 +153,7 @@ public record EpicIntentResource(
         return goals;
     }
 
-    private static List<String> copyTexts(List<String> value, String name) {
+    private static List<String> copyTexts(@Nullable List<String> value, String name) {
         // List.copyOf refuses a null entry, so only a blank one is left to refuse
         var texts = value == null ? List.<String>of() : List.copyOf(value);
         if (texts.stream().anyMatch(String::isBlank)) {
@@ -161,7 +162,7 @@ public record EpicIntentResource(
         return texts;
     }
 
-    private static List<PlanDoneWhen> requirePlans(List<PlanDoneWhen> value) {
+    private static List<PlanDoneWhen> requirePlans(@Nullable List<PlanDoneWhen> value) {
         var rows = value == null ? List.<PlanDoneWhen>of() : List.copyOf(value);
         var planIds = new HashSet<String>();
         for (var plan : rows) {
@@ -198,7 +199,7 @@ public record EpicIntentResource(
      * @param planId the plan's id
      * @return the plan's done-when criterion, or {@code null}
      */
-    public PlanDoneWhen plan(String planId) {
+    public @Nullable PlanDoneWhen plan(String planId) {
         return plans.stream().filter(plan -> plan.planId().equals(planId)).findFirst().orElse(null);
     }
 

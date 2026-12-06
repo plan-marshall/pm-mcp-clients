@@ -665,9 +665,9 @@ final class ChatStreamFollower implements AutoCloseable {
     }
 
     private static @Nullable String eventName(SseEvent event, Map<String, Object> parsed) {
-        return event.event() != null && !event.event().isBlank()
-                            ? event.event()
-                            : stringMember(parsed, EventEnvelope.FIELD_EVENT);
+        return event.event().isBlank()
+                            ? stringMember(parsed, EventEnvelope.FIELD_EVENT)
+                            : event.event();
     }
 
     /**

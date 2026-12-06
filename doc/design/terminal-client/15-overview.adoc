@@ -88,6 +88,11 @@ Every row of the overview, the plan view, the reports, and the system view follo
 * *Task rows* use the same state column as phase rows.
 * *System view*: the system view gets a label column (10) and a sub-label column (12).
 * *Truncation*: truncation cuts the title last and the facts first; ids are never cut.
+* *Segments*: a row's first line is an ordered list of segments, each a visible text and an
+  optional colour role, and the layout draws it — a row never carries an escape sequence. Width is
+  counted on the segments' visible text; a line that would pass the right edge is cut at the cells
+  that fit, keeping the segment order, and the locale's cut suffix marks the cut; a selected row
+  inverts every one of its segments.
 
 [#full-screen-project]
 === A Project

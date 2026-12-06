@@ -220,7 +220,7 @@ public record RuntimeEntryResource(
         return count != null ? Math.max(0, count) : 0;
     }
 
-    private static @Nullable List<ListenerResource> parseListeners(Object value) throws IOException {
+    private static @Nullable List<ListenerResource> parseListeners(@Nullable Object value) throws IOException {
         if (value == null) {
             return null;
         }

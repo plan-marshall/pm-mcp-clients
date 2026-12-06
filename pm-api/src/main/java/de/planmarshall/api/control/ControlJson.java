@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonNumber;
@@ -83,7 +84,7 @@ final class ControlJson {
         return objects;
     }
 
-    private static List<Object> array(Object raw, String key) throws IOException {
+    private static List<Object> array(@Nullable Object raw, String key) throws IOException {
         var array = raw != null ? JsonTree.asArray(raw) : null;
         if (array == null) {
             throw new JsonFormatException("Expected an array for " + key);
@@ -96,7 +97,7 @@ final class ControlJson {
      * @param key the field key
      * @return the integer value, or {@code null}
      */
-    static Integer optInteger(Map<String, Object> map, String key) {
+    static @Nullable Integer optInteger(Map<String, Object> map, String key) {
         var value = JsonTree.number(map, key);
         return value != null ? value.intValue() : null;
     }
@@ -106,7 +107,7 @@ final class ControlJson {
      * @param key the field key
      * @return the long value, or {@code null}
      */
-    static Long optLong(Map<String, Object> map, String key) {
+    static @Nullable Long optLong(Map<String, Object> map, String key) {
         var value = JsonTree.number(map, key);
         return value != null ? value.longValue() : null;
     }
@@ -121,7 +122,7 @@ final class ControlJson {
      * @param key the field key
      * @return the count, or {@code null} when the value is not a non-negative integer
      */
-    static Integer optCount(Map<String, Object> map, String key) {
+    static @Nullable Integer optCount(@Nullable Map<String, Object> map, String key) {
         BigDecimal value;
         try {
             value = switch (map != null ? map.get(key) : null) {

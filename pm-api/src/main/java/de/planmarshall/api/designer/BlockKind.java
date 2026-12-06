@@ -11,6 +11,7 @@ package de.planmarshall.api.designer;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of building-block categories of the process designer (UC-PLN-3).
@@ -64,7 +65,7 @@ public enum BlockKind {
      * @param wire the wire representation
      * @return the matching kind, or {@code null} if none matches
      */
-    public static BlockKind fromWire(String wire) {
+    public static @Nullable BlockKind fromWire(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

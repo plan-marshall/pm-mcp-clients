@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-240",
+  "slug": "cli-roles-applied-and-brand-line",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-240-cli-roles-applied-and-brand-line",
+  "pr": "745",
+  "landing": "landings/PLAN-240.md",
+  "seq": 240
+}

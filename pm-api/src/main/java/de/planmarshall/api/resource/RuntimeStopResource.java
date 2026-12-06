@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -67,7 +68,7 @@ public record RuntimeStopResource(
          * @param wire the wire representation
          * @return the matching mode, or {@code null} if none matches
          */
-        public static StopMode fromWire(String wire) {
+        public static @Nullable StopMode fromWire(@Nullable String wire) {
             if (wire == null) {
                 return null;
             }

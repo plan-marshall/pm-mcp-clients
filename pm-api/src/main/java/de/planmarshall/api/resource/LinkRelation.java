@@ -11,6 +11,7 @@ package de.planmarshall.api.resource;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed set of link relations a daemon resource of {@code /api/v1} carries in its {@code links}
@@ -56,7 +57,7 @@ public enum LinkRelation {
      * @param wire the wire representation
      * @return the matching relation, or {@code null} if none matches
      */
-    public static LinkRelation fromWire(String wire) {
+    public static @Nullable LinkRelation fromWire(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

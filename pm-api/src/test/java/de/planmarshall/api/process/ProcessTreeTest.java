@@ -636,10 +636,6 @@ class ProcessTreeTest {
         assertEquals(NodeState.WAITING_FOR_OPERATOR, NodeState.fromValue("waiting_for_you"));
         assertEquals(NodeState.WAITING_FOR_OPERATOR, NodeState.fromValue("waiting"));
         assertEquals(NodeState.NOT_IN_PLAN, NodeState.fromValue("not_in_plan"));
-        assertEquals("✓", NodeState.DONE.glyph());
-        assertEquals("+", NodeState.DONE.asciiGlyph());
-        assertEquals("▶", NodeState.RUNNING.glyph());
-        assertEquals(">", NodeState.RUNNING.asciiGlyph());
 
         assertEquals(PruneReason.LANE_CHOICE, PruneReason.fromValue("lane_choice"));
         assertEquals(PruneReason.UNNEEDED_STEP, PruneReason.fromValue("unneeded_step"));

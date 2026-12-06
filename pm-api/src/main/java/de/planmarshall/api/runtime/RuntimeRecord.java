@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
@@ -32,7 +33,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param startInstant  the process start instant, {@code null} when not recorded
  * @param version       the runtime version, {@code null} when not recorded
  */
-public record RuntimeRecord(long pid, Instant startInstant, String version) {
+public record RuntimeRecord(long pid, @Nullable Instant startInstant, @Nullable String version) {
 
     /**
      * Reads the record.
