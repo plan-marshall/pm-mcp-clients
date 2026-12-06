@@ -147,7 +147,7 @@ public record ReportFrom(
      * @return parsed ReportFrom
      * @throws IOException on format failure
      */
-    public static ReportFrom fromMap(@Nullable Map<String, Object> map) throws IOException {
+    public static ReportFrom fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
         var projectId = JsonTree.string(map, FIELD_PROJECT_ID);
         if (projectId == null) {

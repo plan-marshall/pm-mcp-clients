@@ -227,7 +227,7 @@ public final class MessageCatalogue {
      * @param params parameter map
      * @return formatted message
      */
-    public static String format(@Nullable String key, @Nullable Map<String, ?> params) {
+    public static String format(String key, @Nullable Map<String, ?> params) {
         return format(DEFAULT_LOCALE, key, params);
     }
 
@@ -239,7 +239,7 @@ public final class MessageCatalogue {
      * @param params parameter map (optional)
      * @return formatted message or the key if not found
      */
-    public static String format(@Nullable String locale, @Nullable String key, @Nullable Map<String, ?> params) {
+    public static String format(@Nullable String locale, String key, @Nullable Map<String, ?> params) {
         String effectiveLocale = normalizeLocale(locale);
         Map<String, String> all = getMessages(effectiveLocale, "all");
         String template = all.get(key);

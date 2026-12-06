@@ -55,7 +55,7 @@ import de.planmarshall.api.overview.ChangeSize;
 public record PlanCompletionReport(
         String planId,
         String title,
-        @Nullable ReportFrom from,
+        ReportFrom from,
         String outcome,
         @Nullable String terminalReason,
         @Nullable Integer pullRequestNumber,
@@ -79,7 +79,7 @@ public record PlanCompletionReport(
     public PlanCompletionReport(
             String planId,
             String title,
-            @Nullable ReportFrom from,
+            ReportFrom from,
             String outcome,
             @Nullable String terminalReason,
             @Nullable Integer pullRequestNumber,
@@ -101,7 +101,7 @@ public record PlanCompletionReport(
     public PlanCompletionReport(
             String planId,
             String title,
-            @Nullable ReportFrom from,
+            ReportFrom from,
             String outcome,
             @Nullable String terminalReason,
             @Nullable Integer pullRequestNumber,
@@ -277,8 +277,8 @@ public record PlanCompletionReport(
                 plan = parts[1].trim();
             }
             return new ReportFrom(proj, epic, plan);
-        } else if (fromObj != null && JsonTree.asObject(fromObj) != null) {
-            return ReportFrom.fromMap(JsonTree.asObject(fromObj));
+        } else if (JsonTree.asObject(fromObj) instanceof Map<String, Object> map) {
+            return ReportFrom.fromMap(map);
         }
         return new ReportFrom("project", null, planId);
     }
