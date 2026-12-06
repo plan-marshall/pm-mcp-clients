@@ -11,6 +11,7 @@ package de.planmarshall.api.interaction;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed set of link relations an {@link OperatorLink} of the local API draws from, shared with
@@ -69,7 +70,7 @@ public enum OperatorLinkRelation {
      * @param wire the wire representation
      * @return the matching relation, or {@code null} if none matches
      */
-    public static OperatorLinkRelation fromWireOrNull(String wire) {
+    public static @Nullable OperatorLinkRelation fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

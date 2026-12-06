@@ -9,6 +9,8 @@
  */
 package de.planmarshall.api.system;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Closed enumeration of the time windows for model metrics and system aggregations.
  */
@@ -38,7 +40,7 @@ public enum SystemWindow {
      * @param value wire representation
      * @return resolved window
      */
-    public static SystemWindow fromValue(String value) {
+    public static SystemWindow fromValue(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return HOUR;
         }

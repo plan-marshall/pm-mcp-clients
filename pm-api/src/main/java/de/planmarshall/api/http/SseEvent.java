@@ -9,6 +9,8 @@
  */
 package de.planmarshall.api.http;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * One dispatched Server-Sent Event.
  *
@@ -16,5 +18,5 @@ package de.planmarshall.api.http;
  * @param data  the data lines joined by LF
  * @param id    the last event id seen on the stream, {@code null} when none
  */
-public record SseEvent(String event, String data, String id) {
+public record SseEvent(String event, String data, @Nullable String id) {
 }

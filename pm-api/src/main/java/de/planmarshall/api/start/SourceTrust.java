@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of how a source of a start is trusted (Model Work, What Is on This Machine Is
@@ -56,7 +57,7 @@ public enum SourceTrust {
      * @param value the wire value
      * @return the matching trust, or {@code null} if none matches
      */
-    public static SourceTrust fromWireOrNull(String value) {
+    public static @Nullable SourceTrust fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

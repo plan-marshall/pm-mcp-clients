@@ -11,6 +11,7 @@ package de.planmarshall.api.intent;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of who took a decision of a plan's intent record (Phase Workflows, The Intent
@@ -60,7 +61,7 @@ public enum IntentDecider {
      * @param value the wire value
      * @return the matching decider, or {@code null} if none matches
      */
-    public static IntentDecider fromWireOrNull(String value) {
+    public static @Nullable IntentDecider fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

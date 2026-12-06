@@ -38,7 +38,7 @@ public final class RuntimeClient {
 
     private final UnixSocketHttpClient http;
     private final Authenticator authenticator;
-    private final RuntimeStarter starter;
+    private final @Nullable RuntimeStarter starter;
     private final Map<String, String> fixedHeaders;
 
     /**
@@ -48,7 +48,7 @@ public final class RuntimeClient {
      *                      runtime
      * @param fixedHeaders  headers sent on every request
      */
-    public RuntimeClient(UnixSocketHttpClient http, Authenticator authenticator, RuntimeStarter starter,
+    public RuntimeClient(UnixSocketHttpClient http, Authenticator authenticator, @Nullable RuntimeStarter starter,
                          Map<String, String> fixedHeaders) {
         this.http = Objects.requireNonNull(http, "http");
         this.authenticator = Objects.requireNonNull(authenticator, "authenticator");
@@ -65,7 +65,7 @@ public final class RuntimeClient {
      * @param fixedHeaders headers sent on every request
      * @return the client
      */
-    public static RuntimeClient local(MachinePaths paths, RuntimeTokenFile tokenFile, RuntimeStarter starter,
+    public static RuntimeClient local(MachinePaths paths, RuntimeTokenFile tokenFile, @Nullable RuntimeStarter starter,
                                       Map<String, String> fixedHeaders) {
         return new RuntimeClient(new UnixSocketHttpClient(paths.socket()), Authenticator.runtimeToken(tokenFile),
                 starter, fixedHeaders);

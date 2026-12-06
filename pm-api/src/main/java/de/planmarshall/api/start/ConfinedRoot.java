@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the roots the file picker may list (State Catalogue, Documents as a Source;
@@ -54,7 +55,7 @@ public enum ConfinedRoot {
      * @param value the wire value
      * @return the matching root, or {@code null} if none matches
      */
-    public static ConfinedRoot fromWireOrNull(String value) {
+    public static @Nullable ConfinedRoot fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

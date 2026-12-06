@@ -75,7 +75,7 @@ public record CredentialStatusResource(
          * @param wire the wire representation
          * @return the matching availability, or {@code null} if none matches
          */
-        public static Availability fromWire(String wire) {
+        public static @Nullable Availability fromWire(@Nullable String wire) {
             if (wire == null) {
                 return null;
             }

@@ -446,7 +446,7 @@ class EntryRecordsTest {
         var wrapsToAValidPort = (1L << 32) + Generators.integers(1024, 65_535).next();
         var beyond = 65_536 + Generators.integers(0, 1_000).next();
         var fraction = Generators.integers(1024, 65_535).next() + 0.5;
-        var text = Generators.nonBlankStrings().next();
+        var text = Generators.letterStrings(1, 12).next();
 
         assertAll(
                 () -> assertThrows(JsonFormatException.class, () -> legacyWeb(member, wrapsToAValidPort)),

@@ -11,6 +11,7 @@ package de.planmarshall.api.start;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of where the transcript of a start chat stands (State Catalogue, Chatting with the
@@ -58,7 +59,7 @@ public enum StartTranscriptState {
      * @param value the wire value
      * @return the matching state, or {@code null} if none matches
      */
-    public static StartTranscriptState fromWireOrNull(String value) {
+    public static @Nullable StartTranscriptState fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

@@ -101,7 +101,7 @@ public record DeliverableRecord(
          * @param value the wire value
          * @return the matching intent, or {@code null}
          */
-        public static FileIntent fromWireOrNull(String value) {
+        public static @Nullable FileIntent fromWireOrNull(@Nullable String value) {
             if (value == null) {
                 return null;
             }

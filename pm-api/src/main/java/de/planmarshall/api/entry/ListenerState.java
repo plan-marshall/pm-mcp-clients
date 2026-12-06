@@ -12,6 +12,7 @@ package de.planmarshall.api.entry;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the states a web listener can be in
@@ -48,7 +49,7 @@ public enum ListenerState {
      * @param value the wire value ({@code open}, {@code closed}, or {@code port_occupied})
      * @return the listener state, or {@code null} when the value names none
      */
-    public static ListenerState fromWireOrNull(String value) {
+    public static @Nullable ListenerState fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

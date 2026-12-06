@@ -11,6 +11,7 @@ package de.planmarshall.api.event;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed enumeration of the reasons a client event stream ends with the last event
@@ -57,7 +58,7 @@ public enum StreamClosedEvent {
      * @param wire the wire representation
      * @return the matching reason, or {@code null} if none matches
      */
-    public static StreamClosedEvent fromWireOrNull(String wire) {
+    public static @Nullable StreamClosedEvent fromWireOrNull(@Nullable String wire) {
         if (wire == null) {
             return null;
         }

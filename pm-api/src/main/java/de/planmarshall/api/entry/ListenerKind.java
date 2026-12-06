@@ -12,6 +12,7 @@ package de.planmarshall.api.entry;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of web listeners, which open and close independently
@@ -44,7 +45,7 @@ public enum ListenerKind {
      * @param value the wire value ({@code loopback} or {@code lan}, case-insensitive)
      * @return the listener kind, or {@code null} when the value names none
      */
-    public static ListenerKind fromWireOrNull(String value) {
+    public static @Nullable ListenerKind fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }

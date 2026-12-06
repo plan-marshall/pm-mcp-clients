@@ -11,6 +11,7 @@ package de.planmarshall.api.intent;
 
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of the verdicts a plan's intent criterion carries after the self-review (Phase
@@ -57,7 +58,7 @@ public enum CriterionStatus {
      * @param value the wire value
      * @return the matching status, or {@code null} if none matches
      */
-    public static CriterionStatus fromWireOrNull(String value) {
+    public static @Nullable CriterionStatus fromWireOrNull(@Nullable String value) {
         if (value == null) {
             return null;
         }
