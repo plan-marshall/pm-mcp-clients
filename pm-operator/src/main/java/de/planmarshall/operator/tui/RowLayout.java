@@ -193,7 +193,7 @@ public final class RowLayout {
             int width = cell.declaredWidth();
             var rendered = cellText(cell, ascii);
             var fitted = truncateText(rendered, width, suffix);
-            prefix.add(new TuiSegment(fitted, roleOf(cell)));
+            prefix.add(segment(fitted, roleOf(cell)));
             var written = TuiLayout.displayWidth(fitted);
             if (written < width) {
                 prefix.add(TuiSegment.plain(SEPARATOR.repeat(width - written)));
@@ -248,9 +248,8 @@ public final class RowLayout {
                 head.add(TuiSegment.plain(SEPARATOR));
             }
             var safe = cellText(cell, ascii);
-            head.add(new TuiSegment(safe, roleOf(cell)));
+            head.add(segment(safe, roleOf(cell)));
         }
-        var titleCells = concat(id, title);
         int room = Math.max(0, columns - width(head));
         if (id.isEmpty() && title.isEmpty()) {
             var result = new ArrayList<TuiSegment>(head);
@@ -300,10 +299,14 @@ public final class RowLayout {
                 segments.add(TuiSegment.plain(SEPARATOR));
             }
             for (var segment : cell.segments()) {
-                segments.add(ascii ? new TuiSegment(Glyphs.ascii(segment.text()), segment.role()) : segment);
+                segments.add(ascii ? segment(Glyphs.ascii(segment.text()), segment.role()) : segment);
             }
         }
         return List.copyOf(segments);
+    }
+
+    private static TuiSegment segment(String text, Style.@Nullable Role role) {
+        return role == null ? TuiSegment.plain(text) : TuiSegment.styled(text, role);
     }
 
     private static String cellText(Cell cell, boolean ascii) {
@@ -387,7 +390,7 @@ public final class RowLayout {
         }
         int suffixWidth = TuiLayout.displayWidth(suffix);
         if (width <= suffixWidth) {
-            return List.of(new TuiSegment(suffix, null));
+            return List.of(segment(suffix, null));
         }
         int budget = width - suffixWidth;
         var fitted = new ArrayList<TuiSegment>(segments.size() + 1);
@@ -399,15 +402,15 @@ public final class RowLayout {
             }
             var head = headToWidth(segment.text(), room);
             if (!head.isEmpty()) {
-                fitted.add(new TuiSegment(head, segment.role()));
+                fitted.add(segment(head, segment.role()));
                 used += TuiLayout.displayWidth(head);
             }
             if (TuiLayout.displayWidth(segment.text()) > TuiLayout.displayWidth(head)) {
-                fitted.add(new TuiSegment(suffix, null));
+                fitted.add(segment(suffix, null));
                 return List.copyOf(fitted);
             }
         }
-        fitted.add(new TuiSegment(suffix, null));
+        fitted.add(segment(suffix, null));
         return List.copyOf(fitted);
     }
 
@@ -537,8 +540,7 @@ public final class RowLayout {
         public Builder cell(Kind kind, @Nullable String text, Style.@Nullable Role role) {
             if (text != null && !text.isEmpty() || isFixed(kind)) {
                 var safe = text == null ? "" : TuiLayout.sanitizeCell(text);
-                cells.add(new Cell(kind, List.of(role == null
-                                                ? TuiSegment.plain(safe) : new TuiSegment(safe, role))));
+                cells.add(new Cell(kind, List.of(segment(safe, role))));
             }
             return this;
         }
