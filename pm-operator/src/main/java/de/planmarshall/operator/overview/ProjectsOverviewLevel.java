@@ -229,7 +229,7 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
                             false, false));
 
         for (var item : needsOperator.items()) {
-            var kindLabel = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
+            var kindLabel = OverviewFormatting.shortNeedsItemKind(item.kind(), locale);
             var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
             var blocks = OverviewFormatting.formatNeedsItemBlocks(item.blocks(), locale);
             var since = OverviewFormatting.formatNeedsItemSince(item.since(), locale, clock);

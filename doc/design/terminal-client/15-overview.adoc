@@ -92,9 +92,8 @@ Every row of the overview, the plan view, the reports, and the system view follo
   (for example `Fehler` in the state and `Landung` in the need).
 * *System view*: the system view gets a label column (10, including its separator) and a sub-label
   column (12).
-* *Below 100 columns the shared grid is not applied*: the need, state and label cells keep their
-  widths, but the title is not padded to reserve a facts column, so the row stays one line, the
-  facts follow the title and are cut first; 80 columns is defined as "no grid".
+* *Below 100 columns the shared grid is not applied*: the row stays one line, the cells are joined
+  with one space each, and the facts give way first; 80 columns is defined as "no grid".
 * *Truncation*: truncation cuts the title last and the facts first; ids are never cut.
 * *Segments*: a row's first line is an ordered list of segments, each a visible text and an
   optional colour role, and the layout draws it — a row never carries an escape sequence. Width is

@@ -202,7 +202,9 @@ public final class ProjectWorkLevel {
 
         return TuiRow.laidOut(epic.epicId(),
                             RowLayout.builder()
-                                                .need(markerText.isEmpty() ? "" : "! " + markerText, labelRole(markerText))
+                                                .need(OverviewFormatting.needText(locale, epic.needsOperatorKind(),
+                                                                    epic.needsOperatorCount()),
+                                                                    labelRole(markerText))
                                                 .title(kindText + "  " + title)
                                                 .facts(progress)
                                                 .build(),
@@ -233,7 +235,9 @@ public final class ProjectWorkLevel {
         var planKind = treeBranch == null ? kind : "    " + treeBranch + " " + kind;
         return TuiRow.laidOut(plan.planId(),
                             RowLayout.builder()
-                                                .need(markerText.isEmpty() ? "" : "! " + markerText, labelRole(markerText))
+                                                .need(OverviewFormatting.needText(locale, plan.needsOperatorKind(),
+                                                                    plan.needsOperatorCount()),
+                                                                    labelRole(markerText))
                                                 .state(stateText, stateRole)
                                                 .title(planKind + "  " + title)
                                                 .facts(facts)
@@ -339,12 +343,13 @@ public final class ProjectWorkLevel {
                                 Map.of("unit", unitTitle, "state", state));
         }
 
-        String marker = failed ? MessageCatalogue.format(locale, "overview.needs.landing_failed", Map.of()) : "";
         var id = "landing:" + (landing.unit() != null ? landing.unit() : landing.kind());
         return TuiRow.laidOut(id,
                             RowLayout.builder()
-                                                .need(marker.isEmpty() ? "" : "! " + marker,
-                                                                    marker.isEmpty() ? null : Style.Role.DANGER)
+                                                .need(failed
+                                                                    ? OverviewFormatting.needText(locale, "landing_failed", 1)
+                                                                    : "",
+                                                                    failed ? Style.Role.DANGER : null)
                                                 .title(text)
                                                 .build(),
                             null, failed, false);

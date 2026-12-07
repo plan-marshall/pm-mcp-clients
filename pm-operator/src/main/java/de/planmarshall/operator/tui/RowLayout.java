@@ -22,8 +22,8 @@ import org.jspecify.annotations.Nullable;
  * <p>The grid applies from {@link TuiLayout#DETAIL_COLUMNS} columns on: the need, state, label and
  * sub-label cells take their declared widths ({@link #NEED_COLUMNS}, {@link #STATE_COLUMNS},
  * {@link #LABEL_COLUMNS}, {@link #SUB_LABEL_COLUMNS}), and the title and the facts share what is
- * left. Below that width the fixed cells keep their widths, but the title is not padded to reserve
- * a facts column: the line stays one line, the facts follow the title and are cut first.
+ * left. Below that width the shared grid is not applied: the cells are joined with one space each,
+ * the row stays one line, and the facts give way first.
  *
  * <p>Truncation is this class's own job, because the renderer's {@link TuiLayout} cuts a line from
  * left to right and would reach the id before the title. The id is kept whole: the facts give way
@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class RowLayout {
 
-    /** The need column's width: the operator-attention kind, cut from ten plus an ellipsis. */
+    /** The need column's width: the operator-attention kind with its {@code !}, cut to fit. */
     public static final int NEED_COLUMNS = 12;
 
     /** The state column's width: the state glyph and the short closed word. */
@@ -176,40 +176,42 @@ public final class RowLayout {
         int titleWidth = room;
         if (!facts.isEmpty() && !factsText.isEmpty()) {
             var desired = TuiLayout.displayWidth(factsText);
-            factsWidth = Math.min(desired, Math.max(0, room - TITLE_MIN_COLUMNS - 1));
-            titleWidth = factsWidth == 0 ? room : room - factsWidth - 1;
+            var naturalTitle = TuiLayout.displayWidth(idText)
+                                + (idText.isEmpty() || titleText.isEmpty() ? 0 : 1)
+                                + TuiLayout.displayWidth(titleText);
+            // the title keeps its text (40 columns at least); the facts take the rest and give way
+            // first when the line is too narrow
+            titleWidth = Math.min(room, Math.max(TITLE_MIN_COLUMNS, naturalTitle));
+            factsWidth = Math.min(desired, Math.max(0, room - titleWidth - 1));
         }
         if (idText.isEmpty() && titleText.isEmpty()) {
             titleWidth = 0;
         }
 
         if (!grid) {
-            // Below the grid the fixed cells keep their widths (the level's columns stay readable),
-            // but the title is not padded to reserve a facts column: the line stays one line, the
-            // facts give way first and the title last.
+            // Below the grid the shared columns are not applied: the fixed cells are not padded,
+            // the line stays one line, the facts follow the title and give way first.
             var head = new ArrayList<TuiSegment>();
-            for (int index = 0; index < fixed.size(); index++) {
-                var cell = fixed.get(index);
-                if (index > 0) {
+            for (var cell : fixed) {
+                if (cell.text().isBlank()) {
+                    continue;
+                }
+                if (!head.isEmpty()) {
                     head.add(TuiSegment.plain(" "));
                 }
-                var width = cell.declaredWidth();
-                var written = Math.min(TuiLayout.displayWidth(cell.text()), width);
-                head.addAll(cellSegments(cell, width));
-                if (written < width) {
-                    head.add(TuiSegment.plain(" ".repeat(width - written)));
-                }
-            }
-            if (!fixed.isEmpty()) {
-                head.add(TuiSegment.plain(" "));
+                head.addAll(cell.segments());
             }
             var headWidth = widthOf(head);
-            int titleRoom = Math.max(0, columns - headWidth - (idText.isEmpty() ? 0 : TuiLayout.displayWidth(idText) + 1));
+            int titleRoom = Math.max(0, columns - headWidth - (head.isEmpty() ? 0 : 1)
+                                - (idText.isEmpty() ? 0 : TuiLayout.displayWidth(idText) + 1));
             var titleCells = titleSegments(id, idText, title, titleText, titleRoom);
-            var used = headWidth + widthOf(titleCells);
+            var used = headWidth + widthOf(titleCells) + ((!head.isEmpty() && !titleCells.isEmpty()) ? 1 : 0);
             int factsRoom = Math.max(0, columns - used - 1);
             var result = new ArrayList<TuiSegment>(head.size() + titleCells.size() + 3);
             result.addAll(head);
+            if (!head.isEmpty() && !titleCells.isEmpty()) {
+                result.add(TuiSegment.plain(" "));
+            }
             result.addAll(titleCells);
             if (factsRoom > 0 && !factsText.isEmpty()) {
                 result.add(TuiSegment.plain(" "));

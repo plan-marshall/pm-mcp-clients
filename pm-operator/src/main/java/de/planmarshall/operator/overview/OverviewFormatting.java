@@ -297,6 +297,42 @@ public final class OverviewFormatting {
     }
 
     /**
+     * Formats the need cell of the grid: the operator-attention kind, with one {@code !} in front.
+     * The marker {@link #formatAttentionMarker} already carries the {@code !} for a count above one
+     * or an unknown kind; the cell adds it only where it is missing, so it never doubles.
+     *
+     * @param locale the target locale
+     * @param kind   the attention kind, or {@code null}
+     * @param count  the attention count, or {@code null}
+     * @return the need cell's text, or empty when nothing waits
+     */
+    public static String needText(String locale, @Nullable String kind, @Nullable Integer count) {
+        var marker = formatAttentionMarker(locale, kind, count);
+        if (marker.isEmpty()) {
+            return "";
+        }
+        if (marker.startsWith("!")) {
+            return marker;
+        }
+        if ("landing_failed".equals(kind)) {
+            return "! " + MessageCatalogue.format(locale, "overview.needs.short.landing_failed", Map.of());
+        }
+        return "! " + marker;
+    }
+
+    /**
+     * @param locale the target locale
+     * @param kind   the needs-operator kind
+     * @return the short kind word the grid's need cell carries, or the kind's own label
+     */
+    public static String shortNeedsItemKind(NeedsOperatorKind kind, String locale) {
+        if (kind == NeedsOperatorKind.LANDING_FAILED) {
+            return MessageCatalogue.format(locale, "overview.needs.short.landing_failed", Map.of());
+        }
+        return formatNeedsItemKind(kind, locale);
+    }
+
+    /**
      * Formats a relative activity timestamp through the display layer (e.g. {@code "2 min ago"}).
      *
      * @param locale  target locale

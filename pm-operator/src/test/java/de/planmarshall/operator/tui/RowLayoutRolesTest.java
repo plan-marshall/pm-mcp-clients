@@ -49,8 +49,6 @@ import org.junit.jupiter.api.Test;
 @EnableGeneratorController
 class RowLayoutRolesTest {
 
-    private static final int GRID_CELLS = TuiLayout.DETAIL_COLUMNS - 3;
-
     private static final String PLAN_TREE = """
                         {"plan_id":"p","title":"P","project":{"project_id":"x","display_name":"x"},
                           "current_phase":"execute","phase_state":"running",
@@ -72,7 +70,9 @@ class RowLayoutRolesTest {
                             {"plan_id":"done","title":"Done work","current_phase":"execute","phase_state":"done"},
                             {"plan_id":"failed","title":"Failed work","current_phase":"execute","phase_state":"failed"},
                             {"plan_id":"attention","title":"Attention work","current_phase":"refine",
-                             "phase_state":"waiting","needs_operator_kind":"decision","needs_operator_count":1}],
+                             "phase_state":"waiting","needs_operator_kind":"decision","needs_operator_count":1},
+                            {"plan_id":"attention2","title":"Attention two","current_phase":"refine",
+                             "phase_state":"waiting","needs_operator_kind":"decision","needs_operator_count":2}],
                           "epics":[],"alongside_landings":[]}
                         """;
 
@@ -193,6 +193,17 @@ class RowLayoutRolesTest {
                                 () -> assertEquals(Style.Role.DANGER, roleOf(cells(row(rows, "failed")), "failed")),
                                 () -> assertEquals(Style.Role.ATTENTION, roleOf(attention, "decision")),
                                 () -> assertEquals(Style.Role.ATTENTION, roleOf(attention, "waiting")));
+        }
+
+        @Test
+        @DisplayName("the need cell carries one marker, whatever the count")
+        void needMarkerIsSingle() throws Exception {
+            var rows = rows();
+            var one = cells(row(rows, "attention")).getFirst().text();
+            var two = cells(row(rows, "attention2")).getFirst().text();
+            assertAll(
+                                () -> assertTrue(one.startsWith("! ") && !one.startsWith("! ! "), one),
+                                () -> assertTrue(two.startsWith("! ") && !two.startsWith("! ! "), two));
         }
 
         @Test

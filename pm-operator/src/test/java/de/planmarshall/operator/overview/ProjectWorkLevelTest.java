@@ -212,7 +212,7 @@ class ProjectWorkLevelTest {
         var failedRemoval = rows.get(2);
         assertEquals("landing:removal", failedRemoval.id());
         assertTrue(failedRemoval.needsOperator());
-        assertTrue(failedRemoval.line().contains("landing failed"));
+        assertTrue(failedRemoval.line().contains("! landing"), failedRemoval.line());
         assertTrue(failedRemoval.line().contains("2 moved documents"));
 
         var setupRow = rows.get(3);

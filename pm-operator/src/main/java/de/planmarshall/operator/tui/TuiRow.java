@@ -17,10 +17,11 @@ import org.jspecify.annotations.Nullable;
  * One row of a full-screen view: the styled segments of its first line, the details printed below it
  * on a wide terminal (and by {@code ?}), and what the row offers.
  *
- * <p>The line is either an ordered list of {@link TuiSegment}s or, when the row follows the shared
- * column grid, a {@link RowLayout} the renderer composes at the terminal's width. The layout is what
- * lets a row keep one state column across levels while the facts give way first on a narrow
- * terminal; a row without one draws its segments as composed.
+ * <p>The line is an ordered list of {@link TuiSegment}s. For a row that follows the shared column
+ * grid, the row also carries a {@link RowLayout}: the segments are that layout composed at the
+ * grid's width, and the renderer recomposes them at the terminal's width. The layout is what lets a
+ * row keep one state column across levels while the facts give way first on a narrow terminal; a
+ * row without one draws its segments as composed.
  *
  * <p>The row therefore never carries an escape sequence: {@link TuiLayout} maps a segment's role to
  * the terminal's attributes, counts the width on the visible text, cuts the visible text at the
@@ -35,7 +36,8 @@ import org.jspecify.annotations.Nullable;
  * @param details       the details line, or {@code null} when the row has none
  * @param needsOperator {@code true} when the row carries the marker {@code !}
  * @param openable      {@code true} when {@code Enter} opens a level from this row
- * @param layout        the row's grid cells composed at the terminal's width, or {@code null}
+ * @param layout        the row's grid cells, which the renderer composes at the terminal's width,
+ *                      or {@code null} when the row carries no layout
  */
 public record TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
 boolean openable, @Nullable RowLayout layout) {
