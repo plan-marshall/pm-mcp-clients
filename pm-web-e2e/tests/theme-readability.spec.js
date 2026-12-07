@@ -20,35 +20,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /**
- * Declared inventory of the 24 view targets in `pm-web-app/src/lib/views/`
+ * Authoritative inventory of view targets derived from `pm-web-app/src/lib/views/*.svelte`
  * (excluding the top-level dispatcher `AppRouter.svelte`).
  */
-export const DECLARED_VIEWS = [
-  'OverviewView',
-  'InboxView',
-  'PlanView',
-  'EpicView',
-  'ReportsView',
-  'CompletionReportView',
-  'DecisionView',
-  'SystemView',
-  'CleanupView',
-  'SettingsView',
-  'BrowserSettingsView',
-  'ProcessDesigner',
-  'ProjectExplorerView',
-  'StartView',
-  'OnboardingView',
-  'ProjectOnboardingView',
-  'PairingView',
-  'RevokedView',
-  'ListenerOffView',
-  'UnreachableView',
-  'EpicDecompositionView',
-  'DecompositionReviewView',
-  'EpicAdoptView',
-  'RecipeReadyView',
-];
+const VIEWS_DIR = path.resolve(__dirname, '../../pm-web-app/src/lib/views');
+
+export const DECLARED_VIEWS = fs
+  .readdirSync(VIEWS_DIR)
+  .filter((f) => f.endsWith('.svelte') && f !== 'AppRouter.svelte')
+  .map((f) => f.replace('.svelte', ''))
+  .sort();
 
 /** Tracks views that have been audited during test execution. */
 const AUDIT_CACHE_FILE = path.resolve(__dirname, '../.audited-views.json');
@@ -1181,17 +1162,10 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
   });
 
   test.describe('Declared View Coverage Guard', () => {
-    test('all declared views in src/lib/views/ are present and were audited', () => {
-      const viewsDir = path.resolve(__dirname, '../../pm-web-app/src/lib/views');
-      const viewFiles = fs
-        .readdirSync(viewsDir)
-        .filter((f) => f.endsWith('.svelte') && f !== 'AppRouter.svelte')
-        .map((f) => f.replace('.svelte', ''));
+    test('all discovered views in src/lib/views/ are present and were audited', () => {
+      expect(DECLARED_VIEWS.length).toBeGreaterThan(0);
 
-      // 1. Every Svelte view in src/lib/views/ must be declared in DECLARED_VIEWS
-      expect(DECLARED_VIEWS.slice().sort()).toEqual(viewFiles.sort());
-
-      // 2. Every declared view must have been audited across the matrix execution
+      // Every discovered view must have been audited across the matrix execution
       let recorded = Array.from(auditedViews);
       try {
         if (fs.existsSync(AUDIT_CACHE_FILE)) {

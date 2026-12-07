@@ -86,10 +86,17 @@ const SETTLE_QUIET_WINDOWS = 3;
  *   rule and then word, so a baseline entry has one stable position
  */
 function collectInPage({ foreignWords, isoPlaceholder }) {
-  const SKIPPED_SUBTREES =
-    '[data-model-text], [data-code-editor], script, style, noscript, template, svg, head';
+  const SKIPPED_SUBTREES = '[data-model-text], script, style, noscript, template, svg, head';
   const CODE_TAGS = new Set(['code', 'pre', 'kbd', 'samp']);
   const CHIP_CLASS = /^(badge|chip|tag)(-|--|$)/;
+  const INLINE_DISPLAY_VALUES = new Set([
+    'inline',
+    'inline-block',
+    'inline-flex',
+    'inline-grid',
+    'inline-table',
+    'contents',
+  ]);
   const INLINE_JOIN_TAGS = new Set([
     'a',
     'abbr',
@@ -131,7 +138,7 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     return (
       beforeMatch.includes('://') ||
       beforeMatch.includes('@') ||
-      afterMatch.includes('/') ||
+      afterMatch.startsWith('/') ||
       /^:[a-z0-9_-]/i.test(afterMatch)
     );
   }
@@ -164,13 +171,13 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     return element.offsetParent !== null;
   }
 
-  /** @param {Element} element @returns {boolean} whether a chip or a code block wraps it */
+  /** @param {Element} element @returns {boolean} whether a chip, code block, or DSL token wraps it */
   function isChipOrCode(element) {
     for (let node = element; node !== null; node = node.parentElement) {
       if (node === document.body) {
         return false;
       }
-      if (CODE_TAGS.has(node.tagName.toLowerCase())) {
+      if (node.hasAttribute('data-dsl-token') || CODE_TAGS.has(node.tagName.toLowerCase())) {
         return true;
       }
       for (const name of node.classList ?? []) {
@@ -223,7 +230,12 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
       continue;
     }
     const element = node.parentElement;
-    if (!element || element.closest(SKIPPED_SUBTREES) || !isRendered(element)) {
+    if (
+      !element ||
+      element.closest(SKIPPED_SUBTREES) ||
+      element.closest('[data-code-editor]') ||
+      !isRendered(element)
+    ) {
       continue;
     }
     scan(text, { context: describe(element), inChip: isChipOrCode(element) });
@@ -256,11 +268,11 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
         if (
           !isRendered(el) ||
           el.matches(SKIPPED_SUBTREES) ||
-          CODE_TAGS.has(tag) ||
+          el.hasAttribute('data-code-editor') ||
           isChipOrCode(el) ||
-          el.hasAttribute('data-dsl-token') ||
           tag === 'br' ||
-          !INLINE_JOIN_TAGS.has(tag)
+          !INLINE_JOIN_TAGS.has(tag) ||
+          !INLINE_DISPLAY_VALUES.has(getComputedStyle(el).display)
         ) {
           flush();
           continue;
@@ -277,8 +289,8 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     if (
       !isRendered(container) ||
       container.closest(SKIPPED_SUBTREES) ||
-      isChipOrCode(container) ||
-      container.hasAttribute('data-dsl-token')
+      container.closest('[data-code-editor]') ||
+      isChipOrCode(container)
     ) {
       continue;
     }
@@ -290,7 +302,7 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
       continue;
     }
     const context = describe(element);
-    const inChip = isChipOrCode(element) || Boolean(element.closest('[data-dsl-token]'));
+    const inChip = isChipOrCode(element);
     for (const attr of ['aria-label', 'title']) {
       const value = element.getAttribute(attr);
       if (value) {
@@ -332,7 +344,7 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
       continue;
     }
     const context = describe(control);
-    const inChip = isChipOrCode(control) || Boolean(control.closest('[data-dsl-token]'));
+    const inChip = isChipOrCode(control);
     const texts = [control.getAttribute('placeholder')];
     if (!control.hasAttribute('data-code-editor')) {
       texts.push(displayedValue(control));
