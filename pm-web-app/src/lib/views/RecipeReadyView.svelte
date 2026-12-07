@@ -165,7 +165,7 @@
   }
 
   .recipe-ready__no-option {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
     font-size: var(--text-sm);
   }
 

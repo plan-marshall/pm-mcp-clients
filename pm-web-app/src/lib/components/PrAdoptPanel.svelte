@@ -195,14 +195,14 @@
   }
 
   .pr-adopt__warning {
-    color: var(--color-warning-text);
+    color: var(--color-attention-text);
   }
 
   .pr-adopt__flagged {
-    color: var(--color-warning-text);
+    color: var(--color-attention-text);
   }
 
   .pr-adopt__error {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 </style>
