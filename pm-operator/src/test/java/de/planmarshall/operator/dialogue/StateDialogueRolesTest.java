@@ -32,6 +32,7 @@ import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.ClientEnvironment;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.PmOperator;
+import de.planmarshall.operator.tui.Glyphs;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,9 @@ class StateDialogueRolesTest {
                             () -> assertFalse(COLOUR_SGR.matcher(noColor).find(),
                                                 "NO_COLOR must strip colour escapes: " + noColor),
                             () -> assertEquals(stripSgr(coloured), stripSgr(noColor)),
+                            () -> assertTrue(coloured.contains("\u001b[1m[3/10]")
+                                                && coloured.contains(Glyphs.SEP + "\u001b[0m\u001b[33m"),
+                                                "step name before separator must keep PLACE role: " + coloured),
                             () -> assertEquals(stripSgr(coloured), dumb));
     }
 

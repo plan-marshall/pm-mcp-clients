@@ -31,6 +31,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.reader.LineReaderBuilder;
@@ -161,7 +162,7 @@ class AsciiOutputPromptsTest {
 
     @Test
     @DisplayName("StartPrompt.askInlineRaw converts SUFFIX chevron to '>' under LANG=C")
-    void startPromptReadRawConvertsUnderLangC() throws Exception {
+    void startPromptReadRawConvertsUnderLangC() {
         var termOut = new ByteArrayOutputStream();
         var context = langCContext("hello\n", termOut);
         var prompt = new StartPrompt(context, new PrintWriter(out), "en", false);
@@ -178,7 +179,7 @@ class AsciiOutputPromptsTest {
 
     @Test
     @DisplayName("StartPrompt.above converts printAbove glyphs under LANG=C")
-    void startPromptAboveConvertsUnderLangC() throws Exception {
+    void startPromptAboveConvertsUnderLangC() {
         var termOut = new ByteArrayOutputStream();
         var context = langCContext("", termOut);
         var prompt = new StartPrompt(context, new PrintWriter(out), "en", false);
@@ -194,7 +195,7 @@ class AsciiOutputPromptsTest {
 
     @Test
     @DisplayName("ChoicePrompt created from StartPrompt honours OperatorContext LANG=C")
-    void choicePromptHonoursContextLangC() throws Exception {
+    void choicePromptHonoursContextLangC() {
         var termOut = new ByteArrayOutputStream();
         var context = langCContext("a\n", termOut);
         var prompt = new StartPrompt(context, new PrintWriter(out), "en", false);
@@ -424,9 +425,16 @@ class AsciiOutputPromptsTest {
     @Test
     @DisplayName("ChatStreamFollower printAbove and writing prompt convert under LANG=C")
     void chatStreamFollowerPrintAboveConvertsUnderLangC() throws Exception {
+        var promptShown = new CountDownLatch(1);
         fixture.start((request, response) -> {
             if ("/api/v1/plans/fix-relay/events".equals(request.target())) {
                 try (var stream = response.events(200)) {
+                    try {
+                        promptShown.await(5L, TimeUnit.SECONDS);
+                    } catch (InterruptedException _) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
                     stream.send("chat.turn.started",
                                         "{\"event\":\"chat.turn.started\",\"data\":{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\",\"kind\":\"message\",\"author\":\"planner\"}}");
                     stream.send("chat.turn.delta",
@@ -438,17 +446,16 @@ class AsciiOutputPromptsTest {
                 response.send(404, null, "");
             }
         });
-        var termOut = new ByteArrayOutputStream();
-        try (var terminal = new DumbTerminal(
-                                 new ByteArrayInputStream(new byte[0]), termOut)) {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var env = langCEnv();
             var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
-                                () -> terminal, null);
+                                virtual::terminal, null);
             var client = new WorkActionsClient(context);
             var follower = ChatStreamFollower.open(client, "plan", "fix-relay", "en", _ -> {
             }, new ChatStreamFollower.Listener() {
                 @Override
                 public void notice(ChatStreamFollower.NoticeTurn notice) {
+                    // Notices are not asserted in followReply's prompt/printAbove test.
                 }
 
                 @Override
@@ -456,17 +463,27 @@ class AsciiOutputPromptsTest {
                     return false;
                 }
             }, true);
+            var releaser = CompletableFuture.runAsync(() -> {
+                try {
+                    assertTrue(virtual.awaitOutput("> ", 1, 5_000L));
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    promptShown.countDown();
+                }
+            });
             try (follower) {
-                var reader = LineReaderBuilder.builder().terminal(terminal).build();
+                var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
                 follower.followReply(reader, "c-1", "t-op", "planner", Set.of());
             }
-        }
+            releaser.get(5L, TimeUnit.SECONDS);
 
-        var bytes = termOut.toByteArray();
-        var text = new String(bytes, StandardCharsets.UTF_8);
-        assertAll(
-                            () -> assertAllAscii(bytes, "ChatStreamFollower"),
-                            () -> assertTrue(text.contains("> "), text));
+            var raw = virtual.rawOutput();
+            var bytes = raw.getBytes(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertAllAscii(bytes, "ChatStreamFollower"),
+                                () -> assertTrue(raw.contains("> "), raw));
+        }
     }
 
     @Test
@@ -474,8 +491,6 @@ class AsciiOutputPromptsTest {
     void findCommandSlashFieldConvertsUnderLangC() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var env = langCEnv();
-            var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
-                                virtual::terminal, null);
             var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
             virtual.type("a\u001b");
 
@@ -505,6 +520,31 @@ class AsciiOutputPromptsTest {
             assertAll(
                                 () -> assertEquals("a\u00e4", entered),
                                 () -> assertTrue(raw.contains("Query  > a?"), raw));
+        }
+    }
+
+    @Test
+    @DisplayName("FindCommand slash field erases only rendered single cell after wide character under LANG=C")
+    void findCommandSlashFieldBackspaceAfterWideCharUnderLangC() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var env = langCEnv();
+            var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
+            var enteredFuture = CompletableFuture.supplyAsync(
+                                () -> FindCommand.readField(reader, env, "Query" + StartPrompt.SUFFIX));
+            assertTrue(virtual.awaitOutput("Query  > ", 1, 5_000L));
+            virtual.type("a\u754c");
+            assertTrue(virtual.awaitOutput("a?", 1, 5_000L));
+            virtual.type("\b\r");
+
+            var entered = enteredFuture.get(5L, TimeUnit.SECONDS);
+
+            var raw = virtual.rawOutput();
+            assertAllAscii(raw.getBytes(StandardCharsets.UTF_8), "FindCommand.readField backspace");
+            assertAll(
+                                () -> assertEquals("a", entered),
+                                () -> assertTrue(raw.contains("a?\b \b"), raw),
+                                () -> assertFalse(raw.contains("a?\b \b\b \b"),
+                                                    "backspace must erase one cell for '?', not two: " + raw));
         }
     }
 
