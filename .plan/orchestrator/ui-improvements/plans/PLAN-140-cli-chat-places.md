@@ -8,7 +8,7 @@ workstream: WS-07
 
 > **Cleanup 2026-12-03 at `52683fc1`** (full corpus cleanup: a read-only review of this spec against `origin/main`; binds over the body and the earlier sections where they differ; line anchors in the body are stale unless this note gives a new one: re-ground them at emit).
 >
-> - Verdict RE-SCOPE; NOT emitted: it waits on the operator's Q1-Q4 (below), now with the reviewer's recommendations. PLAN-225 landed (#677) WITHOUT the routing this plan depends on: `WorkActionsClient.chatRoutes` (`:645-646`) still knows plan and epic only, although `ChatRoutes` has had the five decision builders since #409 (`:94-130`).
+> - Verdict RE-SCOPE; NOT emitted: it waits on the operator's Q1-Q4 (below), now with the reviewer's recommendations. PLAN-225 landed (#677) WITHOUT the routing this plan builds on: `WorkActionsClient.chatRoutes` (`:645-646`) still knows plan and epic only, although `ChatRoutes` has had the five decision builders since #409 (`:94-130`).
 > - Recommended answers: Q1 (scoped or unscoped decision-chat addressing; `DecisionEnvelope.java:68-69` carries `plan` and `project` only): plan and project-setup (workspace) decisions now, epic and entry when the contract names the id (the same answer settles PLAN-137 D3). Q2 (the machine decision chat; the runtime spec refuses it `:296`, the mock serves it `ChatRegistry:2321,2387`): offer none, leave the mock. Q3 ("answered elsewhere" cannot carry a device, `ChatEndedEvent.java:137`): print `decision.chat.closed_elsewhere_no_device` (`decisions.en:94`) and change the "(iPad)" example in `14-transcripts-decisions.adoc`. Q4: absorb PLAN-225's routing as D0 (one writer of `WorkActionsClient`); the rest of PLAN-225's residue (L3-1, L3-8, PLAN-138 L3-x, `ChatKnowsIT`, `PLAN-138.txt`) is NOT taken (it would double the size). New Q5: split D3 (the start chat) out as a ready first plan.
 > - D0 first: the routing (`chatRoutes` gains entry, plan-decision, epic-decision, entry-decision, workspace-decision). D1 decision chat stays gated on Q1-Q3 (`AnswerCommand` has no "chat"; `operator.decision.chat_wait` is absent). D2 review and decomposition chats: out (no address). D3 start chat: open (`ChatDialogue:37,61`, `StartDialogue:861`; seven pm-api orphans; the mock has no "unqualified" refusal), independent of Q1-Q3, needs only the entry routing. D4 menus: the first half is DONE (`ActionMenusTest:57-75,104-120,239-245`, `OperatorActions.chatAboutEnded` #612): keep only the queued-revision cases (paused, unscheduled, origin, removal on refusal or lapse). D5: `26-cleanup.adoc:50` still says "frees 1.8 GB"; `ScreenCaptureIT` was skipped by PLAN-225, a harness that cannot type blocks the terminal check.
 > - Sequencing: never beside PLAN-219 (5 shared files); PLAN-44 shares 4-5 (`AnswerCommand`, `ActionMenus`, `ActionSupport`, `operator.*`). Stale: "PLAN-225 builds the routing"; the PLAN-224 and PLAN-228 overlaps are gone. If Q1 is answered by adding ids to `DecisionEnvelope.java`, that file is in the running PLAN-213's surface.
@@ -39,6 +39,8 @@ workstream: WS-07
 > - **Landed since, no longer overlaps:** PLAN-224, PLAN-44 (folded into PLAN-240), PLAN-219, PLAN-220, PLAN-225, PLAN-240. Live overlaps: PLAN-48 (2 files, `operator.{en,de}.properties`), PLAN-193 parked (2 to 3), PLAN-73 (2, `control.{en,de}.properties`), PLAN-50 (0 by file). None with the running PLAN-137, 204, 238.
 > - **Guards for new code (PLAN-240 and PLAN-44a):** `RawEscapeGuardTest` (every glyph a `Glyphs` constant, no raw `ESC[`), `LiteralTextGuardTest` (every text a catalogue key in en and de), `TestSourceRulesTest` (`Generators`, `@EnableGeneratorController`). The new decision prompt and any `printAbove` line must NOT repeat the JLine paths PLAN-240 left unconverted under `LANG=C` (`StartPrompt.SUFFIX` `›`, `ChatStreamFollower` `▶`).
 > - **Held for the operator** (the default profile): (f1) which ordering stands, and whether a plan of D0 plus D1, D3, D4, D5 plus the folded residue (six or more deliverables) is split; (f2) Q3 replaced by the existing `decision.chat.answered`; (f3) the unqualified-role refusal. Until the operator answers, the plan is NOT emitted.
+
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). PLAN-225 landed WITHOUT the routing: `WorkActionsClient.chatRoutes` (`:645-646`) is still plan and epic only, `DecisionChatIT` and `screen-captures/PLAN-140.txt` do not exist, and `ChatDialogue` is still used (`StartDialogue.java:898`). The spec holds two contradictory orderings and the operator decision of 2026-12-06 (two plans, D3 first) is not yet staged as two rows: it cannot be emitted as written. The surface also names `StartRegistry`, `StartRendererTest`, `StartDialogueContractTest`, `ChatDialogueIT`, `ChatStreamFollower` and its test, `WorkChatDialogueTest`, `pm-api` `StartCatalogueTest` (under `.../api/message/`), `19-actions.adoc`, `chat.adoc` and `projects-and-start.json`. The dependency list now names PLAN-225. Follow-up named by handle-open 2026-12-07 (PLAN-219 landing L3-1): the start-chat part takes the typed `StartStateResource.LINK_PICK` (`StartStateResource.java:124`) for the literal `"pick"` at `StartDialogue.java:540`.
 
 ## Objective
 
@@ -126,23 +128,23 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 ## Claim Labels
 
 - OBSERVED: `AnswerCommand.java` offers no `h) chat` today (PLAN-124 removed the advertisement until the surface exists); `git grep -n chat -- AnswerCommand.java` finds one unrelated line — read at `pm-operator/src/main/java/de/planmarshall/operator/AnswerCommand.java`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: AnswerCommand.java has no chat text; the chat key is bound only at ReviewDialogue.java:183 and StartDialogue.java:310 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:183, StartDialogue.java:310-311 bind the chat key; AnswerCommand has none
 - OBSERVED: `ReviewDialogue` has a `CHAT` decision and the key `chat` at its prompt — read at `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java:106,120,175,201`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: ReviewDialogue.java:108 case CHAT, :122 enum, :183 offer(key chat) (lines +1) (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:108,122,183
 - OBSERVED: `StartDialogue` handles `h` with `openChat()` and runs `ChatDialogue` — read at `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java:247,672-682`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: StartDialogue.java:310-311 h calls openChat(); :886 openChat; :898 new ChatDialogue (lines moved by PLAN-219) (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartDialogue.java:310-311,886,898
 - OBSERVED: `ChatDialogue` ends the chat on an empty line — read at `pm-operator/src/main/java/de/planmarshall/operator/ChatDialogue.java:58-91`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: ChatDialogue.java:84-92 empty answer ends the chat; file unchanged since 90f915ef (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatDialogue.java:84-92 empty answer ends the chat
 - OBSERVED: the design says the decision chat's key is `operator.actions.key.chat` (`h`, `t`) and that without the surface it is not advertised — read at `doc/design/terminal-client/14-transcripts-decisions.adoc:17,195,253`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: 14-transcripts-decisions.adoc:17,195,253; operator.en/de.properties:529 key.chat=h/t (claim cites :528) (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: 14-transcripts-decisions.adoc:17,195,253; operator.en.properties:529 key.chat=h
 - HYPOTHESIS: the review chat's item scope is not sent by the current client (the web one is the same) — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java` § `case CHAT` (verify-at-outline)
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: ReviewDialogue.java:109 WorkChatDialogue.run(context,out,epic,epicId,...) carries no item scope (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:109 WorkChatDialogue.run carries no item scope
 - HYPOTHESIS: `ActionMenus` and `ActionsMenu` already list a chat entry that runs `WorkChatDialogue` for plans and epics only — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionMenus.java` (verify-at-outline)
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: ActionMenus.java:133-138,256,276 chat entry; ActionSupport.java:387 and WorkActionDialogue.java:344 run WorkChatDialogue; OperatorActions.java:98-102 chatAboutEnded (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ActionMenus.java:133-138,256,276; ActionSupport.java:387; WorkActionDialogue.java:344; OperatorActions.java:98-102
 - HYPOTHESIS: `StartApi` carries the entry's chat routes and needs the B1 route builders — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/StartApi.java` § chat (verify-at-outline)
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: StartApi.java uses ChatRoutes.entry at :133,149,173,197,211, parkNanos :157; ChatRoutes.java:94-130 decision builders used only by the mock ChatRegistry (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartApi.java ChatRoutes.entry uses; ChatRoutes.java:94-130 only used by the mock and ChatRoutesTest
 - Verify-first clause: PLAN-123 (running) and PLAN-124 (landed) edit `AnswerCommand`; re-read the decision prompt at the then-current HEAD before scoping deliverable 1; the operator's answer to O10 is read before scoping deliverable 2.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/reground | rescoped: n/a | evidence: Procedural verify-first clause; PLAN-123 and PLAN-124 landed; O10 recorded at spec :366 yet ChatRoutes.java:27-28 still names no address for the draft and review chats (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause; ChatRoutes.java:27-28 still leaves draft and review chats out
 
 ## Expected Surface
 
@@ -195,7 +197,8 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-138, PLAN-139, PLAN-123
+- Depends on: PLAN-123, PLAN-138, PLAN-139, PLAN-225
+- Dependency notes (cleanup 2026-12-07): PLAN-225 (landed, #677) joins the declaration: it builds the routing and the repaired dialogue this plan opens, and through it PLAN-220.
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-138`, `PLAN-139`; `PLAN-123` landing; the operator's answer to O10.
 - Overlaps with:
   - `PLAN-123` (running): `AnswerCommand.java`.
@@ -340,7 +343,7 @@ On the operator's decision of 2026-11-30 to split PLAN-140 in two, not three: th
   - HYPOTHESIS: `WorkActionDialogue.java`, `WorkChatDialogue.java` (the decision chat's leave and held outcome), `control.{en,de}.properties`, `decisions.{en,de}.properties`, one mock scenario JSON and one mock test for `role_unqualified`, `doc/design/terminal-client/22-texts-actions.adoc`, `28-chat.adoc`.
   - Leaves the surface (now PLAN-225's): `ChatStreamFollower.java`, `ChatRevisionText.java`, `StartPrompt.java`, `ActionSupport.java`, `WorkChatDialogueTest.java`, `ChatStreamFollowerTest.java`, `ChatRevisionTextTest.java`, `transcript/ChatKnowsIT.java`, `screen-captures/PLAN-138.txt`.
 - **Dependencies and Sequencing:**
-  - **Depends on PLAN-225** (strict order; it builds the routing and the repaired dialogue this plan opens), and through it on PLAN-220.
+  - **Dependency order: PLAN-225** (strict order; it builds the routing and the repaired dialogue this plan opens), and through it on PLAN-220.
   - **Never beside PLAN-219** (5 shared files: `start.{en,de}.properties`, `StartContractTest.java`, `StartDialogue.java`, `StartDialogueTest.java`).
   - **PLAN-224: 5 shared code files** (`AnswerCommand.java`, `StartApi.java`, `actions/WorkActionsClient.java`, `operator.{en,de}.properties`): at the bar; the orchestrator decides at the emit whether they run together.
   - **PLAN-44: 5 shared** if `WorkActionDialogue.java` changes (`AnswerCommand`, `ActionMenus`, `WorkActionDialogue`, `operator.{en,de}`), else 4.

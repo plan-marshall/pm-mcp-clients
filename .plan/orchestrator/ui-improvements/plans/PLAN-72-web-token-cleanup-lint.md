@@ -29,6 +29,8 @@ workstream: WS-03
 > - UA-084 text uses now: `CredentialEntry.svelte:157`, `PlanChanges.svelte:588`, `ListenerOffView.svelte:125`, `ProjectExplorerView.svelte:2002`, `ProjectOnboardingView.svelte:1147,1295,1385`, `SettingsView.svelte:1993,2008`, `choice-screen.css:147`; borders: `FindingsReviewModal.svelte:574`, `PlanSettingsModal.svelte:376,387`, `PlanView.svelte:2856`, `ProjectOnboardingView.svelte:1365`.
 > - "PLAN-192 and PLAN-216 running" is stale (both shipped). "Workflow green on main since #721" is stale (red since #729). Gates 205, 207, 211, 85 all shipped; PLAN-226 follows this plan.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). PLAN-137 and PLAN-204 have merged, so the web window is quieter, but the `DecisionView`, `StartView` and `EpicView` anchors moved. The old-name count is 179 `var(--old)` uses in 44 files outside `tokens.css` and `tokens.test.ts` (re-counted). `LessonSourceModal.svelte` is DELETED (#710) and leaves the surface (`ConfinedFilePicker.svelte` carries its one use). The stylelint deliverables and their files (`.stylelintrc.json`, `src/test/stylelint-fixture.svelte`) belong to PLAN-226: of the three Expected Surface lists the file carries, only the first is binding.
+
 ## Objective
 
 Remove the old token aliases and add a stylelint rule that fails on a raw hex value or an old token name in a view (VD-S-08; stylelint approved by the operator).
@@ -71,11 +73,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/visual-design/plan.adoc#VD-S-08`, `doc/claude_review/visual-design/proposals.adoc#VD-P-02` — read at `doc/claude_review/visual-design/plan.adoc`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:63 VD-S-08, :65 VD-P-02; proposals.adoc:28-29; README.adoc:52 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:63,65; proposals.adoc:28-29; README.adoc:52
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): Many listed components/views now exist or were changed by PLAN-25/35/43 and PLAN-90 (ErrorState, Skeleton, DataTable, Dialog, Tabs, Toast, Chip, etc.); tokens.css still carries the old aliases (line 100), no stylelint dependency yet (package.json), a styles/tokens.test.ts exists. Scope unchanged but the alias sweep now covers more files.
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: aliases tokens.css:131-157, header :6; no stylelint in package.json, pom.xml, eslint config or lock; tokens.test.ts exists (pre-change state holds) (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.css:131-157 26 aliases; tokens.test.ts:163; no stylelint string in the web modules
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -363,7 +365,7 @@ All present at `90f915ef`:
 
 ### Dependencies and Sequencing (replace the body's)
 
-- **Depends on:** PLAN-70 and PLAN-76 (both shipped).
+- **Dependency order:** PLAN-70 and PLAN-76 (both shipped; the declaration is the one under the first Dependencies and Sequencing heading).
 - **Runs after PLAN-205, PLAN-211, PLAN-207 and PLAN-85 have merged, in a quiet web window.** It starts only when no running plan edits any of its 48 code files, which in practice means no other `pm-web-app` plan runs beside it. A web plan started after it waits for its merge.
 - **Overlaps** (code files of the Expected Surfaces shared):
 - Blocking (5 or more):
