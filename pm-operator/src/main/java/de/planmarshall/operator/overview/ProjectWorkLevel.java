@@ -203,7 +203,7 @@ public final class ProjectWorkLevel {
         return TuiRow.laidOut(epic.epicId(),
                             RowLayout.builder()
                                                 .need(OverviewFormatting.needText(locale, epic.needsOperatorKind(),
-                                                                    epic.needsOperatorCount()),
+                                                                                        epic.needsOperatorCount()),
                                                                     labelRole(markerText))
                                                 .state("", null)
                                                 .title(kindText + "  " + title)
@@ -237,7 +237,7 @@ public final class ProjectWorkLevel {
         return TuiRow.laidOut(plan.planId(),
                             RowLayout.builder()
                                                 .need(OverviewFormatting.needText(locale, plan.needsOperatorKind(),
-                                                                    plan.needsOperatorCount()),
+                                                                                        plan.needsOperatorCount()),
                                                                     labelRole(markerText))
                                                 .state(stateText, stateRole)
                                                 .title(planKind + "  " + title)
@@ -348,8 +348,8 @@ public final class ProjectWorkLevel {
         return TuiRow.laidOut(id,
                             RowLayout.builder()
                                                 .need(failed
-                                                                    ? OverviewFormatting.needText(locale, "landing_failed", 1)
-                                                                    : "",
+                                                                                        ? OverviewFormatting.needText(locale, "landing_failed", 1)
+                                                                                        : "",
                                                                     failed ? Style.Role.DANGER : null)
                                                 .title(text)
                                                 .build(),

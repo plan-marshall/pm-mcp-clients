@@ -12,6 +12,7 @@ package de.planmarshall.operator.tui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import org.jline.utils.WCWidth;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -420,7 +421,7 @@ public final class RowLayout {
         int end = 0;
         while (index < text.length()) {
             int codePoint = text.codePointAt(index);
-            int cells = Math.max(0, org.jline.utils.WCWidth.wcwidth(codePoint));
+            int cells = Math.max(0, WCWidth.wcwidth(codePoint));
             if (used + cells > maxColumns) {
                 break;
             }
