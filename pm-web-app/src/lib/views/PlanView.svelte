@@ -2993,7 +2993,7 @@
     cursor: pointer;
     text-align: left;
     font-size: var(--text-xs);
-    transition: background-color 0.15s ease;
+    transition: background-color var(--duration-fast) var(--ease-standard);
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
