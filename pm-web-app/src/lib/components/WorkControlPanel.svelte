@@ -1302,8 +1302,8 @@
   }
 
   .work-control__notice {
-    background-color: var(--color-primary-subtle);
-    color: var(--color-primary);
+    background-color: var(--color-brand-subtle);
+    color: var(--color-brand);
   }
 
   .work-control__failure {
@@ -1365,7 +1365,7 @@
   .control-body__hint {
     margin: 0;
     font-size: var(--text-xs);
-    color: var(--color-warning-text);
+    color: var(--color-attention-text);
   }
 
   .control-body__checks {

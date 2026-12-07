@@ -250,7 +250,7 @@
   }
 
   .chat-panel__turn.untrusted {
-    border-left: 3px solid var(--color-warning-border);
+    border-left: 3px solid var(--color-attention);
   }
 
   .chat-panel__turn-role {
@@ -268,7 +268,7 @@
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-2);
-    border: 1px solid var(--color-primary);
+    border: 1px solid var(--color-brand);
     border-radius: var(--radius-md);
   }
 

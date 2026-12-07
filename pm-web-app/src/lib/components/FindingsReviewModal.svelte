@@ -473,7 +473,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
     padding-bottom: var(--space-2);
   }
 
@@ -571,8 +571,8 @@
   .review-modal__untrusted {
     margin: 0 0 var(--space-2) 0;
     padding: var(--space-2);
-    border-left: 3px solid var(--color-warning);
-    background-color: var(--color-warning-subtle);
+    border-left: 3px solid var(--color-attention);
+    background-color: var(--color-attention-subtle);
     font-size: var(--text-xs);
   }
 

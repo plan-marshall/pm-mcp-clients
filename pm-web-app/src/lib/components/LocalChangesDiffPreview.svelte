@@ -157,16 +157,16 @@
   }
 
   .local-changes__add {
-    color: var(--color-success-text);
+    color: var(--color-success);
   }
 
   .local-changes__del {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .local-changes__ineligible,
   .local-changes__error {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .local-changes__confirm {

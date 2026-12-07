@@ -98,8 +98,8 @@
     max-width: 36rem;
     width: 100%;
     padding: var(--space-6);
-    background-color: var(--color-warning-subtle);
-    border: 1px solid var(--color-warning-border);
+    background-color: var(--color-attention-subtle);
+    border: 1px solid var(--color-attention);
     border-radius: var(--radius-lg);
   }
 
@@ -122,7 +122,7 @@
   .listener-off__title {
     font-size: var(--text-xl);
     font-weight: 700;
-    color: var(--color-warning);
+    color: var(--color-attention-text);
     margin-bottom: var(--space-3);
   }
 

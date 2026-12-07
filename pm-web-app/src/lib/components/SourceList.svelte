@@ -325,14 +325,14 @@
 
   .source-line__rate {
     font-variant-numeric: tabular-nums;
-    color: var(--color-warning-text);
+    color: var(--color-attention-text);
   }
 
   .source-line__badge {
     padding: 1px 6px;
     border-radius: var(--radius-sm);
-    background-color: var(--color-warning-subtle);
-    color: var(--color-warning-text);
+    background-color: var(--color-attention-subtle);
+    color: var(--color-attention-text);
     font-size: var(--text-xs);
   }
 
@@ -365,7 +365,7 @@
   }
 
   .source-line__span mark {
-    background-color: var(--color-warning-subtle);
+    background-color: var(--color-attention-subtle);
     color: inherit;
   }
 
@@ -379,7 +379,7 @@
   }
 
   .source-line__files li.untrusted {
-    color: var(--color-warning-text);
+    color: var(--color-attention-text);
   }
 
   .source-list__add,

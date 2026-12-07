@@ -127,7 +127,7 @@
     border-radius: var(--radius-lg);
     background-color: var(--color-bg-surface);
     padding: var(--space-6);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-1);
   }
 
   .consent-box__title {
@@ -197,7 +197,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
     padding-top: var(--space-4);
     gap: var(--space-3);
   }

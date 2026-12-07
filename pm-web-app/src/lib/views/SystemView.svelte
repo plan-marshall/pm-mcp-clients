@@ -1422,8 +1422,8 @@
     flex-wrap: wrap;
     gap: var(--space-4);
     padding: var(--space-4) var(--space-6);
-    background-color: var(--color-primary-subtle);
-    border: 1px solid var(--color-primary);
+    background-color: var(--color-brand-subtle);
+    border: 1px solid var(--color-brand);
     border-radius: var(--radius-lg);
     margin-bottom: var(--space-6);
   }
@@ -1436,7 +1436,7 @@
 
   .cleanup-banner__label {
     font-weight: 700;
-    color: var(--color-primary);
+    color: var(--color-brand);
   }
 
   .cleanup-banner__text {
@@ -1471,7 +1471,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-3);
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
     padding-bottom: var(--space-3);
     min-inline-size: 0;
   }
@@ -1521,7 +1521,7 @@
   }
 
   .metric-row--highlight {
-    background-color: var(--color-primary-subtle);
+    background-color: var(--color-brand-subtle);
     padding: var(--space-2);
     border-radius: var(--radius-sm);
   }
@@ -1546,12 +1546,12 @@
   }
 
   .upgrade-panel--available {
-    border-color: var(--color-primary);
-    background-color: var(--color-primary-subtle);
+    border-color: var(--color-brand);
+    background-color: var(--color-brand-subtle);
   }
 
   .upgrade-panel--failed {
-    border-color: var(--color-danger-border);
+    border-color: var(--color-danger);
     background-color: var(--color-danger-subtle);
     color: var(--color-danger);
   }

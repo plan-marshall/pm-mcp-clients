@@ -133,7 +133,7 @@
     background-color: var(--color-brand-subtle);
     color: var(--color-text-primary);
     font-weight: 600;
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-1);
   }
 
   .segmented-control__option:focus-visible {

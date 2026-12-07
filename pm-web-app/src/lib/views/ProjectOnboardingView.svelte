@@ -1047,7 +1047,7 @@
     align-items: flex-start;
     gap: var(--space-2);
     padding: var(--space-3);
-    border: 1px solid var(--color-warning-border);
+    border: 1px solid var(--color-attention);
     border-radius: var(--radius-md);
     background-color: var(--color-attention-subtle);
   }
@@ -1135,7 +1135,7 @@
   }
 
   .step-line__item--current {
-    color: var(--color-primary);
+    color: var(--color-brand);
     font-weight: 600;
   }
 
@@ -1144,7 +1144,7 @@
   }
 
   .step-line__item--skipped {
-    color: var(--color-warning);
+    color: var(--color-attention-text);
   }
 
   .step-line__indicator {
@@ -1158,9 +1158,9 @@
   }
 
   .step-line__item--current .step-line__indicator {
-    background-color: var(--color-primary);
-    color: var(--color-primary-text);
-    border-color: var(--color-primary);
+    background-color: var(--color-brand);
+    color: var(--color-on-brand);
+    border-color: var(--color-brand);
   }
 
   .step-line__status {
@@ -1181,7 +1181,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     padding: var(--space-6);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-1);
   }
 
   .state-card__header {
@@ -1213,7 +1213,7 @@
     justify-content: flex-end;
     gap: var(--space-3);
     margin-top: var(--space-5);
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
     padding-top: var(--space-4);
   }
 
@@ -1284,15 +1284,15 @@
   .conflict {
     margin-top: var(--space-4);
     padding: var(--space-4);
-    background-color: var(--color-warning-subtle);
-    border: 1px solid var(--color-warning-border);
+    background-color: var(--color-attention-subtle);
+    border: 1px solid var(--color-attention);
     border-radius: var(--radius-md);
   }
 
   .conflict__title {
     font-size: var(--text-base);
     font-weight: 600;
-    color: var(--color-warning);
+    color: var(--color-attention-text);
   }
 
   .conflict__line {
@@ -1336,7 +1336,7 @@
     height: 3rem;
     border-radius: 50%;
     background-color: var(--color-success);
-    color: var(--color-text-inverse);
+    color: var(--color-on-brand);
     font-size: 1.5rem;
     font-weight: bold;
     margin-bottom: var(--space-3);
@@ -1362,7 +1362,7 @@
   }
 
   .chat-turn--untrusted {
-    border-left: 3px solid var(--color-warning);
+    border-left: 3px solid var(--color-attention);
   }
 
   .chat-turn__role {
@@ -1382,7 +1382,7 @@
   .chat-turn__untrusted {
     margin-top: var(--space-1);
     font-size: var(--text-xs);
-    color: var(--color-warning);
+    color: var(--color-attention-text);
   }
 
   .chat-drawer__compose {

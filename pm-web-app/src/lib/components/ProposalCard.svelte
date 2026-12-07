@@ -302,7 +302,7 @@
   .proposal-card__finding {
     margin: 0;
     font-size: var(--text-xs);
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .proposal-diff {

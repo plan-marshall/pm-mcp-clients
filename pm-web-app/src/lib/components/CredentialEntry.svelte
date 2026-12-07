@@ -154,12 +154,12 @@
 
   .credential-entry__loopback-warning {
     font-size: var(--text-sm);
-    color: var(--color-warning);
+    color: var(--color-attention-text);
   }
 
   .credential-entry__notice {
     font-size: var(--text-sm);
-    color: var(--color-primary);
+    color: var(--color-brand);
     margin: var(--space-3) 0 0 0;
   }
 

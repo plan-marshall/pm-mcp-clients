@@ -118,7 +118,7 @@
     justify-content: center;
     gap: var(--space-6);
     padding: var(--space-4);
-    background-color: var(--color-bg-base);
+    background-color: var(--color-bg-app);
   }
 
   /*
@@ -138,7 +138,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     padding: var(--space-8);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-2);
   }
 
   /* The page's own choices show on a phone, where the rail is hidden. */

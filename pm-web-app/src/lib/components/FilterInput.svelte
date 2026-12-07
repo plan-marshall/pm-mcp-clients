@@ -141,7 +141,7 @@
 
   .filter__input:focus {
     outline: 2px solid transparent;
-    border-color: var(--color-primary);
+    border-color: var(--color-brand);
     box-shadow: var(--focus-ring);
   }
 

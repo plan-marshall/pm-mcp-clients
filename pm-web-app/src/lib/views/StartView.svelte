@@ -1719,7 +1719,7 @@
   }
 
   .start-view__mark--active {
-    color: var(--color-primary);
+    color: var(--color-brand);
     font-weight: 600;
   }
 
@@ -1764,7 +1764,7 @@
 
   .start-view__error {
     margin: 0;
-    color: var(--color-danger-text);
+    color: var(--color-danger);
     overflow-wrap: anywhere;
   }
 

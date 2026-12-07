@@ -1217,7 +1217,7 @@
     font-size: var(--text-xs);
     font-family: var(--font-mono);
     border: 1px solid var(--color-border-strong);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-1);
   }
 
   .dev__layer--sticky {

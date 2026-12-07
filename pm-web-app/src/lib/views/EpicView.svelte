@@ -1491,7 +1491,7 @@
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-1) 0;
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
   }
 
   .workstream__wait {
@@ -1516,7 +1516,7 @@
   }
 
   .pr-link {
-    color: var(--color-accent);
+    color: var(--color-brand);
     font-size: var(--text-xs);
   }
 
@@ -1538,7 +1538,7 @@
   }
 
   .landing-item__pr {
-    color: var(--color-accent);
+    color: var(--color-brand);
     font-size: var(--text-xs);
   }
 
@@ -1586,7 +1586,7 @@
     flex-wrap: wrap;
     gap: var(--space-2);
     padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 
@@ -1603,7 +1603,7 @@
 
   .alongside-item {
     background-color: var(--color-bg-surface);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm, 4px);
     font-size: var(--text-xs);

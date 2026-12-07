@@ -77,7 +77,7 @@
 
   .premise-evidence__title {
     margin: 0;
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .premise-evidence__list {
