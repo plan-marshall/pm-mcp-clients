@@ -19,7 +19,14 @@
   import { runtimeStore, navigateTo } from '../stores/runtime';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
-  let projectId = $derived($runtimeStore.selectedProjectId || 'pm-mcp-clients');
+  /**
+   * The epic's project, resolved from the epic itself — never the selection (a remembered place or
+   * the lens may name another project) and never a literal.
+   */
+  let projectId = $state('');
+  let projectResolvedFor = '';
+  /** The read that owns the view's state: an answer from an earlier epic is dropped. */
+  let loadGeneration = 0;
 
   let cut = $state<EpicDecomposition | null>(null);
   let isLoading = $state(true);
@@ -67,14 +74,33 @@
 
   async function load(initial = false) {
     if (!epicId) return;
+    // The epic this load serves, captured before any await: the route may change while a read
+    // runs, and a late answer must never be stored as the new epic's project.
+    const targetId = epicId;
+    const generation = ++loadGeneration;
     if (initial) isLoading = true;
     loadError = null;
     try {
-      cut = await apiClient.getDecomposition(projectId, epicId);
+      // The epic's own resource names its project; read once per epic. While it is unresolved the
+      // view stays in its loading state, and a failed read shows the error pattern without ever
+      // sending a decomposition request under a guessed project.
+      if (projectResolvedFor !== targetId) {
+        const resource = await apiClient.getEpicResource(targetId);
+        if (generation !== loadGeneration) return;
+        projectId = resource.project_id;
+        projectResolvedFor = targetId;
+      }
+      const nextCut = await apiClient.getDecomposition(projectId, targetId);
+      if (generation !== loadGeneration) return;
+      cut = nextCut;
     } catch (err: unknown) {
+      if (generation !== loadGeneration) return;
       loadError = errorCodeOf(err);
     } finally {
-      if (initial) isLoading = false;
+      // The newest read owns the loading state, whether it is the initial one or a reload that
+      // overtook it: leaving it to the initial read alone would strand the skeleton when an event
+      // superseded that read.
+      if (generation === loadGeneration) isLoading = false;
     }
   }
 

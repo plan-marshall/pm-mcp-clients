@@ -5,7 +5,7 @@ import * as runtime from '../stores/runtime';
 import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
-import type { ProcessTree } from '../api/client';
+import type { EpicResource, ProcessTree } from '../api/client';
 
 function useCatalogue(locale: 'de' | 'en'): void {
   currentLocale.set(locale);
@@ -135,6 +135,28 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(marks[1]).toHaveAttribute('data-kind', 'project');
     expect(marks[2]).toHaveAttribute('data-kind', 'epic');
     expect(marks[3]).toHaveAttribute('data-kind', 'plan');
+  });
+
+  it('shows the epic’s own title on the epic route, never the project name', () => {
+    const resource = {
+      epic_id: 'relay-hardening',
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+    } as EpicResource;
+
+    runtimeStore.update((s) => ({
+      ...s,
+      currentRoute: 'epic',
+      selectedEpicId: 'relay-hardening',
+      currentEpicResource: resource,
+      currentEpicTitle: { epicId: 'relay-hardening', title: 'Relay Hardening' },
+    }));
+
+    render(TopBar);
+
+    const current = document.querySelector('.breadcrumb__item:last-child .breadcrumb__current');
+    expect(current).toHaveTextContent('Relay Hardening');
+    expect(screen.getByText('Relay Hardening')).toBeInTheDocument();
   });
 
   it('pushes the unfilled lens address when the lens segment is clicked', async () => {

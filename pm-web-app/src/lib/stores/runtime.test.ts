@@ -1828,7 +1828,7 @@ describe('the decision announcer', () => {
     );
   });
 
-  it('takes the deleted epic to the epic’s own project, not the cached plan’s (D2)', async () => {
+  it('names a deleted epic by its title, never by the resource’s display_name', async () => {
     // Arrange: a plan of another project is still cached when the epic is on screen
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
     handleRuntimeEvent('cleanup.decided', {
@@ -1851,20 +1851,56 @@ describe('the decision announcer', () => {
       currentEpicResource: {
         epic_id: 'ep-1',
         project_id: 'pm-mcp-clients',
-        display_name: 'UI Overhaul',
+        // The project's display name, which must never stand in for the epic's title.
+        display_name: 'The Project’s Display Name',
       } as unknown as EpicResource,
+      currentEpicTitle: { epicId: 'ep-1', title: 'UI Overhaul' },
     }));
     vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(absent);
 
     // Act
     handleRuntimeEvent('cleanup.done', { job_id: 'cln-0001' });
 
-    // Assert: the epic's own project, never the cached plan's
+    // Assert: the epic's own project, and its own title, never the cached plan's or display_name
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
     expect(window.location.search).toBe('?project=pm-mcp-clients&mode=ended');
-    expect(get(runtimeStore).quietNavigationNotice).toContain(
-      'UI Overhaul was deleted by the cleanup',
-    );
+    const notice = get(runtimeStore).quietNavigationNotice ?? '';
+    expect(notice).toContain('UI Overhaul was deleted by the cleanup');
+    expect(notice).not.toContain('The Project’s Display Name');
+  });
+
+  it('names a deleted epic by its id when the title is unknown, never by display_name', async () => {
+    // Arrange
+    const absent = Object.assign(new Error('target_not_found'), { status: 404 });
+    handleRuntimeEvent('cleanup.decided', {
+      job_id: 'cln-0002',
+      decision: 'delete',
+      who: 'the console',
+      decided_at: '2026-10-14T14:12:00Z',
+    });
+    window.history.pushState(null, '', '/epics/ep-9');
+    adoptRouteFromLocation();
+    runtimeStore.update((s) => ({
+      ...s,
+      lensMode: null,
+      lensProject: null,
+      currentEpicResource: {
+        epic_id: 'ep-9',
+        project_id: 'pm-mcp-clients',
+        display_name: 'The Project’s Display Name',
+      } as unknown as EpicResource,
+      currentEpicTitle: null,
+    }));
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(absent);
+
+    // Act
+    handleRuntimeEvent('cleanup.done', { job_id: 'cln-0002' });
+
+    // Assert
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
+    const notice = get(runtimeStore).quietNavigationNotice ?? '';
+    expect(notice).toContain('ep-9 was deleted by the cleanup');
+    expect(notice).not.toContain('The Project’s Display Name');
   });
 
   it('falls back to the reports list for a deleted report, with the cleanup sentence (D2)', async () => {

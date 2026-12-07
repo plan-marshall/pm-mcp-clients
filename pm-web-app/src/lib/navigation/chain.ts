@@ -26,6 +26,8 @@ export interface ChainFacts {
   epicId?: string | null;
   projectId?: string | null;
   projectDisplayName?: string | null;
+  /** The shown epic's own title, which the epic's process carries (never `display_name`). */
+  epicTitle?: string | null;
   taskId?: string | null;
   taskTitle?: string | null;
   titleState?: TitleState;
@@ -127,9 +129,10 @@ function buildPlanChain(facts: ChainFacts, translate: Translator): ChainSegment[
 function buildEpicChain(facts: ChainFacts, translate: Translator): ChainSegment[] {
   const epic = facts.epic;
   const epicId = facts.epicId || epic?.epic_id || '';
-  const epicTitle = epic?.display_name || epicId;
+  // The epic's own title, never the resource's `display_name`, which is the project's by contract.
+  const epicTitle = facts.epicTitle || epicId;
   const projectId = facts.projectId || epic?.project_id || '';
-  const projectTitle = facts.projectDisplayName || projectId;
+  const projectTitle = facts.projectDisplayName || epic?.display_name || projectId;
 
   const segments: ChainSegment[] = [
     {
