@@ -191,6 +191,35 @@ describe('ProcessDesigner view', () => {
     );
   });
 
+  it('renders plain unit labels reactively when a non-empty cached catalogue is replaced with unit keys', async () => {
+    const baseMessages = loadMessages('en');
+    const withoutUnitKeys = Object.fromEntries(
+      Object.entries(baseMessages).filter(([key]) => !key.startsWith('unit.')),
+    );
+    messagesStore.set(withoutUnitKeys);
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      units[0],
+      { ...units[0], name: 'landing.pull-request' },
+    ]);
+
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+    expect(screen.getByTestId('designer-unit').textContent).not.toContain('Finalize');
+    expect(screen.getByTestId('unit-open-landing.pull-request').textContent).not.toContain(
+      'Pull request',
+    );
+
+    messagesStore.set(baseMessages);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('designer-unit')).toHaveTextContent('Finalize');
+      expect(screen.getByTestId('unit-open-landing.pull-request')).toHaveTextContent(
+        'Pull request',
+      );
+    });
+  });
+
   it('shows the unit icon in the installed list and the selected header', async () => {
     render(ProcessDesigner);
 

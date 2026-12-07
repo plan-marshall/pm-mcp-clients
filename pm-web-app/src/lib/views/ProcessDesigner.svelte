@@ -93,7 +93,11 @@
 
   let unitName = $state('');
   let unitKind = $state('subworkflow');
-  const catalogueLoaded = $derived(Object.keys($messagesStore).length > 0);
+
+  function hasUnitIn(messages: Record<string, string>, id: string): boolean {
+    const key = `unit.${id.trim().toLowerCase()}`;
+    return Object.prototype.hasOwnProperty.call(messages, key) || hasUnitName(id);
+  }
   let text = $state('');
   let digest = $state<string | null>(null);
 
@@ -1088,7 +1092,7 @@
         <WorkflowIcon id={currentIcon} size={20} />
       </span>
       <span class="designer__unit" data-testid="designer-unit">
-        {#if unitName && catalogueLoaded && hasUnitName(unitName)}
+        {#if unitName && hasUnitIn($messagesStore, unitName)}
           <span class="designer__unit-label">{displayUnit(unitName, $t)}</span>
           <code class="designer__unit-id">{unitName}</code>
         {:else if unitName}
@@ -1234,7 +1238,7 @@
                 aria-current={unit.name === unitName ? 'true' : undefined}
                 data-testid={`unit-open-${unit.name}`}
               >
-                {#if catalogueLoaded && hasUnitName(unit.name)}
+                {#if hasUnitIn($messagesStore, unit.name)}
                   <span class="designer__unit-label">{displayUnit(unit.name, $t)}</span>
                   <code class="designer__unit-id">{unit.name}</code>
                 {:else}

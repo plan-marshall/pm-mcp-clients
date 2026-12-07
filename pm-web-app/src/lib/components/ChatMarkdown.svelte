@@ -123,7 +123,7 @@
       {@render inlineNodes((token as Tokens.Paragraph).tokens)}
     </p>
   {:else if token.type === 'blockquote'}
-    <blockquote class="chat-markdown__quote" data-model-text>
+    <blockquote class="chat-markdown__quote">
       {#each (token as Tokens.Blockquote).tokens as inner (inner)}
         {@render blockNode(inner)}
       {/each}
@@ -133,7 +133,6 @@
     {#if listToken.ordered}
       <ol
         class="chat-markdown__list"
-        data-model-text
         start={typeof listToken.start === 'number' && listToken.start !== 1
           ? listToken.start
           : undefined}
@@ -147,7 +146,7 @@
         {/each}
       </ol>
     {:else}
-      <ul class="chat-markdown__list" data-model-text>
+      <ul class="chat-markdown__list">
         {#each listToken.items as item (item)}
           <li class="chat-markdown__list-item">
             {#each item.tokens as inner (inner)}
