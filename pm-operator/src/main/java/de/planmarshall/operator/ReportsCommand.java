@@ -24,7 +24,6 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.ReadReportsRequest;
 import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReportItem;
-import de.planmarshall.api.report.ReportKind;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;

@@ -357,16 +357,16 @@ class OperatorDialogueAndCommandRolesTest {
         var noColor = runFindCommand(true, false);
         var dumb = runFindCommand(true, true);
 
-            assertAll(
-                                () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
-                                () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
-                                () -> assertFalse(dumb.contains("Relay Merged\n\n"),
-                                                    "must not emit extra blank line between title and detail: " + dumb),
-                                () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
-        }
+        assertAll(
+                            () -> assertTrue(coloured.contains("\u001b[32m"), "expected DONE (32m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[31m"), "expected DANGER (31m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
+                            () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertFalse(dumb.contains("Relay Merged\n\n"),
+                                                "must not emit extra blank line between title and detail: " + dumb),
+                            () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
+    }
 
     @Test
     @DisplayName("FindCommand paints outcome role even when location title contains outcome word")
