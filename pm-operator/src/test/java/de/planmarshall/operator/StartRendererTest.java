@@ -105,12 +105,12 @@ class StartRendererTest {
                                                                     true, true, null))),
                             List.of(new RecipeParameter("modules", "all", List.of("all"), true, true, null)),
                             "landing.pull-request", false, null, null, null, null);
-        var planState = StartStateResource.of(plan, planReady, null, null, null, List.of());
+        var planState = StartStateResource.of(plan, planReady, null, null, List.of());
 
         var epic = entry(EntryKind.EPIC, StartState.READY, List.of(), List.of());
         var epicReady = StartReadyResource.ofEpic("Relay hardening", "relay-hardening", true,
                             ConfigOrigin.PROJECT, 2, 3);
-        var epicState = StartStateResource.of(epic, epicReady, null, null, null, List.of());
+        var epicState = StartStateResource.of(epic, epicReady, null, null, List.of());
 
         var planRendered = render(planState);
         var epicRendered = render(epicState);
@@ -137,19 +137,19 @@ class StartRendererTest {
 
         var adoptable = List.of(new AdoptableEpic("relay-hardening", "Relay hardening"));
         var adoption = entry(EntryKind.EPIC, StartState.EPIC_ADOPT, List.of(), List.of(), adoptable, null);
-        var adoptionRendered = render(StartStateResource.of(adoption, null, null, null, null, List.of()));
+        var adoptionRendered = render(StartStateResource.of(adoption, null, null, null, List.of()));
 
         var failure = AdoptionFailure.unreadable("relay-hardening", ".marshall/epic.json", "permission denied");
         var adoptionFailure = entry(EntryKind.EPIC, StartState.EPIC_ADOPT_FAILED, List.of(), List.of());
-        var failureRendered = render(StartStateResource.of(adoptionFailure, null, null, null, failure,
+        var failureRendered = render(StartStateResource.of(adoptionFailure, null, null, failure,
                             List.of()));
 
         var refused = StartStateResource.of(entry(EntryKind.PLAN, StartState.REFUSED, List.of(), List.of()),
-                            null, null, StartRefusal.projectNotReady("pm-mcp-clients", "credential sonar"),
+                            null, StartRefusal.projectNotReady("pm-mcp-clients", "credential sonar"),
                             null, List.of());
         var refusedRendered = render(refused);
         var machineRefused = StartStateResource.of(entry(EntryKind.PLAN, StartState.REFUSED, List.of(),
-                            List.of()), null, null, StartRefusal.machineNotOnboarded(null, "providers"),
+                            List.of()), null, StartRefusal.machineNotOnboarded(null, "providers"),
                             null, List.of());
         var machineRendered = render(machineRefused);
 
@@ -197,7 +197,7 @@ class StartRendererTest {
     }
 
     private static StartStateResource sourcesState(EntryResource entry) {
-        return StartStateResource.of(entry, null, null, null, null, List.of());
+        return StartStateResource.of(entry, null, null, null, List.of());
     }
 
     private static EntryResource entry(EntryKind kind, StartState state, List<SourceResource> sources,

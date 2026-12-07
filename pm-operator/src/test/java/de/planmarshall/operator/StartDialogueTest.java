@@ -22,32 +22,25 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
-import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
-import de.planmarshall.api.start.EntryKind;
-import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
 import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.http.MockHttpRequest;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.transcript.TerminalTestDriver;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -496,15 +489,23 @@ class StartDialogueTest {
     }
 
     @Test
-    @DisplayName("h opens the entry's chat on its chat route and reads its transcript")
+    @DisplayName("h opens the entry's chat in the shared dialogue and reads its transcript")
     void chatOpensAndReads() throws Exception {
-        var rendered = run(START_CHAT, "h\nx\n\nq\n",
+        var rendered = run(START_CHAT, "h\nq\nq\n",
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         assertAll(
+                            () -> assertTrue(rendered.contains(
+                                                                    "Chat · a new plan in " + PROJECT + " · with refine · the request"),
+                                                rendered),
+                            () -> assertTrue(rendered.contains("an empty first line leaves it"), rendered),
                             () -> assertTrue(rendered.contains("What did you understand, and what is unclear?"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("A provider that reads Codeberg issues"), rendered),
+                            () -> assertTrue(rendered.contains("Proposed addition to the description"), rendered),
                             () -> assertTrue(rendered.contains("An addition to the description"), rendered),
+                            () -> assertTrue(rendered.contains(
+                                                                    "Left the chat; it stays with a new plan in " + PROJECT + "."),
+                                                rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
 
@@ -512,8 +513,12 @@ class StartDialogueTest {
     @DisplayName("a message in the entry's chat is taken and the role's reply is read with it")
     void chatSendsAMessage() throws Exception {
         var message = Generators.letterStrings(8, 16).next();
-        var rendered = run(START_CHAT, String.join("\n", "h", "x", message, "x", "", "q", ""),
-                            "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
+        var rendered = runChatWithMockTiming(MockTiming.ORDERED, virtual -> {
+            virtual.type("h\nr\n" + message + "\n\n");
+            awaitOutput(virtual, NEW_PROPOSAL);
+            virtual.type("q\nq\n");
+            virtual.endOfInput();
+        }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var echoed = rendered.indexOf(message);
         assertAll(
                             () -> assertTrue(echoed >= 0, rendered),
@@ -526,13 +531,14 @@ class StartDialogueTest {
     @DisplayName("a reply the runtime writes over time is shown once written, with its proposal")
     void chatWaitsForTheWrittenReply() throws Exception {
         var message = Generators.letterStrings(8, 16).next();
-        var outcome = runWithCode(MockTiming.REALISTIC, null, START_CHAT,
-                            String.join("\n", "h", "x", message, "x", "", "q", ""),
-                            "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
-        var rendered = outcome.rendered();
+        var rendered = runChatWithMockTiming(MockTiming.REALISTIC, virtual -> {
+            virtual.type("h\nr\n" + message + "\n\n");
+            awaitOutput(virtual, NEW_PROPOSAL);
+            virtual.type("q\nq\n");
+            virtual.endOfInput();
+        }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var reply = rendered.indexOf(REPLY, rendered.indexOf(message));
         assertAll(
-                            () -> assertEquals(0, outcome.code(), rendered),
                             () -> assertTrue(reply > 0, "the written reply is shown: " + rendered),
                             () -> assertTrue(rendered.indexOf(NEW_PROPOSAL, reply) > reply,
                                                 "the reply's proposal is read back: " + rendered),
@@ -548,9 +554,11 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains("description stored"), rendered),
+                            () -> assertFalse(rendered.contains("version becomes"), rendered),
                             () -> assertTrue(outcome.posted(ChatRoutes.entry(CHAT_ENTRY).accept())
                                                 .contains("\"turn_id\":\"" + SEEDED_PROPOSAL + "\"")),
-                            () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).reject())));
+                            () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).reject())),
+                            () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).end())));
     }
 
     @Test
@@ -565,6 +573,81 @@ class StartDialogueTest {
                             () -> assertTrue(outcome.posted(ChatRoutes.entry(CHAT_ENTRY).reject())
                                                 .contains("\"turn_id\":\"" + SEEDED_PROPOSAL + "\"")),
                             () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).accept())));
+    }
+
+    @Test
+    @DisplayName("empty first line leaves the start chat without ending it and keeps the transcript")
+    void chatEmptyFirstLineLeavesAndKeepsIt() throws Exception {
+        var outcome = runWithCode(MockTiming.ORDERED, null, START_CHAT,
+                            String.join("\n", "h", "r", "", "h", "q", "q", ""),
+                            "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
+        var rendered = outcome.rendered();
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), rendered),
+                            () -> assertTrue(rendered.contains(
+                                                                    "Left the chat; it stays with a new plan in " + PROJECT + "."),
+                                                rendered),
+                            () -> assertFalse(rendered.contains("The chat has ended"), rendered),
+                            () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).end())));
+    }
+
+    @Test
+    @DisplayName("offering rule: stored description and screened outside source offer h) chat; recipe does not")
+    void chatOfferingRule() throws Exception {
+        var description = Generators.letterStrings(8, 16).next();
+        var planWithDesc = run(StandardScenarios.START_SOURCES, "d\n" + description + "\n\nq\n",
+                            "plan", "add", "--project", PROJECT);
+        var planWithPullRequest = run(StandardScenarios.START_PULL_REQUEST, "p\n214\nq\n",
+                            "plan", "add", "--project", PROJECT);
+        var epicWithDesc = run(StandardScenarios.START_EPIC, "d\n" + description + "\n\nq\n",
+                            "epic", "add", "--project", PROJECT);
+        var recipeAudit = run(StandardScenarios.START_SOURCES, "\nh\nq\n",
+                            "recipe", "run", "audit", "--project", PROJECT);
+        assertAll(
+                            () -> assertTrue(planWithDesc.contains("Continue   Chat"), planWithDesc),
+                            () -> assertTrue(planWithPullRequest.contains("Continue   Chat"), planWithPullRequest),
+                            () -> assertTrue(epicWithDesc.contains("Continue   Chat"), epicWithDesc),
+                            () -> assertFalse(recipeAudit.contains("Continue   Chat"), recipeAudit),
+                            () -> assertTrue(recipeAudit.contains("h is not offered here"), recipeAudit));
+    }
+
+    @Test
+    @DisplayName("an untrusted source and an untrusted reply in the start chat are marked untrusted")
+    void untrustedSourceAndReplyMarkedUntrusted() throws Exception {
+        var firstMsg = Generators.letterStrings(6, 12).next();
+        var secondMsg = Generators.letterStrings(6, 12).next();
+        var sourceRendered = run(StandardScenarios.START_ISSUE_FAILED,
+                            "r\nu\nread as data\nr\nq\n",
+                            "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
+        var chatRendered = runChatWithMockTiming(MockTiming.ORDERED, virtual -> {
+            virtual.type("h\nr\n" + firstMsg + "\n\n");
+            awaitOutput(virtual, NEW_PROPOSAL);
+            virtual.type("r\n" + secondMsg + "\n\n");
+            awaitOutput(virtual, "untrusted");
+            virtual.type("q\nq\n");
+            virtual.endOfInput();
+        }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
+        assertAll(
+                            () -> assertTrue(sourceRendered.contains("untrusted"), sourceRendered),
+                            () -> assertTrue(sourceRendered.contains("Continue   Chat"), sourceRendered),
+                            () -> assertTrue(chatRendered.contains("untrusted"), chatRendered));
+    }
+
+    @Test
+    @DisplayName("epic start opens its chat in the shared dialogue with decompose and keeps it on empty line")
+    void epicStartChatUsesSharedDialogue() throws Exception {
+        var description = Generators.letterStrings(8, 16).next();
+        var msg = Generators.letterStrings(6, 12).next();
+        var rendered = run(StandardScenarios.START_EPIC,
+                            String.join("\n", "d", description, "", "h", msg, "", "", "q", ""),
+                            "epic", "add", "--project", PROJECT);
+        assertAll(
+                            () -> assertTrue(rendered.contains(
+                                                                    "Chat · a new epic in " + PROJECT + " · with decompose · the request"),
+                                                rendered),
+                            () -> assertTrue(rendered.contains("Left the chat; it stays with a new epic in "
+                                                + PROJECT + "."), rendered),
+                            () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
 
     @Test
@@ -692,6 +775,38 @@ class StartDialogueTest {
      * @param failure the chat failure armed before the verb runs, as {@code POST /mock/inject} takes it,
      *                or {@code null}
      */
+    private static void awaitOutput(VirtualScreenTerminal virtual, String needle) {
+        try {
+            assertTrue(virtual.awaitOutput(needle, 1, 10_000), virtual.rawOutput());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        }
+    }
+
+    private static String runChatWithMockTiming(MockTiming timing, Consumer<VirtualScreenTerminal> script,
+                        String... args) throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(START_CHAT)
+                                 .timing(timing).build());
+             var virtual = VirtualScreenTerminal.create(160, 40)) {
+            recordLiveRuntime(runtime);
+            var env = new HashMap<>(runtime.environment());
+            env.put(LANG, ENGLISH);
+            env.put("USER", "operator");
+            var context = new OperatorContext(env, runtime.base().getParent(), true,
+                                ClientEnvironment.capture(env), virtual::terminal, null);
+            var code = new AtomicInteger(-1);
+            var writer = new PrintWriter(virtual.terminal().writer(), true);
+            var runner = Thread.ofPlatform().start(() -> code.set(TranscriptVerbRunner.run(context, writer,
+                                writer, args)));
+            script.accept(virtual);
+            runner.join(10_000);
+            var rendered = virtual.rawOutput();
+            assertEquals(0, code.get(), rendered);
+            return rendered;
+        }
+    }
+
     private static Outcome runWithCode(MockTiming timing, String failure, String scenario, String input,
                         String... args) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario)
@@ -721,217 +836,6 @@ class StartDialogueTest {
         Files.writeString(runtime.paths().runtimeRecord(),
                             "{\"pid\":" + self.pid() + ",\"start_instant\":\"" + start + "\"}",
                             StandardCharsets.UTF_8);
-    }
-
-    /**
-     * The start chat dialogue against a runtime stub whose chat serves its transcript in pages of three
-     * turns, so a transcript longer than a page is reached with one message.
-     */
-    @Nested
-    @DisplayName("chat over a paged transcript")
-    class PagedChat {
-
-        private static final String ENTRY = "ent-1";
-        private static final int PAGE = 3;
-        private static final String CHAT_STATE_TURN = "chat.turn";
-        private static final String END = "/end";
-        /** The line the dialogue prints when the chat has ended. */
-        private static final String ENDED = "The chat has ended.";
-
-        private final List<String> transcript = new CopyOnWriteArrayList<>();
-        private RuntimeFixture fixture;
-
-        @BeforeEach
-        void setUp() throws IOException {
-            fixture = RuntimeFixture.create();
-            PmOperatorTest.writeLiveRecord(fixture);
-        }
-
-        @AfterEach
-        void tearDown() throws IOException {
-            fixture.close();
-        }
-
-        @Test
-        @DisplayName("the newest reply is shown when the transcript outgrows a page, and no turn twice")
-        void newestReplyBeyondOnePage() throws Exception {
-            var opening = texts(PAGE);
-            var replies = texts(PAGE + 2);
-            transcript.addAll(opening);
-            fixture.start((request, response) -> {
-                if (request.target().endsWith("/turns")) {
-                    transcript.addAll(replies);
-                    response.json(202, "{\"turn_id\":\"T-" + transcript.size() + "\"}");
-                } else {
-                    response.json(200, pageOf(request.target(), CHAT_STATE_TURN, false));
-                }
-            });
-            var opened = ChatResource.fromJson(pageOf(ChatRoutes.entry(ENTRY).chat(), CHAT_STATE_TURN, false));
-
-            var rendered = chat(opened, new StartApi.ReplyWait(1, Duration.ZERO),
-                                Generators.letterStrings(8, 16).next() + "\n\n");
-
-            var shown = new ArrayList<>(opening);
-            shown.addAll(replies);
-            assertAll(
-                                () -> assertTrue(rendered.contains(replies.getLast()), "the newest reply: " + rendered),
-                                () -> assertEquals(List.of(), shown.stream()
-                                                                        .filter(text -> occurrences(rendered, text) != 1).toList(),
-                                                    "every turn exactly once: " + rendered));
-        }
-
-        @Test
-        @DisplayName("a reply wait that runs out says the terminal stopped waiting and shows nothing written yet")
-        void exhaustedWaitIsSaid() throws Exception {
-            var opening = texts(1);
-            var streaming = texts(1);
-            transcript.addAll(opening);
-            fixture.start((request, response) -> {
-                if (request.target().endsWith("/turns")) {
-                    transcript.addAll(streaming);
-                    response.json(202, "{\"turn_id\":\"T-2\"}");
-                } else {
-                    response.json(200, pageOf(request.target(), "chat.reply", true));
-                }
-            });
-            var opened = ChatResource.fromJson(pageOf(ChatRoutes.entry(ENTRY).chat(), CHAT_STATE_TURN, false));
-
-            var rendered = chat(opened, new StartApi.ReplyWait(2, Duration.ZERO),
-                                Generators.letterStrings(8, 16).next() + "\n\n");
-
-            assertAll(
-                                () -> assertTrue(rendered.contains("Stopped waiting: refine is still writing."), rendered),
-                                () -> assertFalse(rendered.contains(streaming.getFirst()), rendered),
-                                () -> assertTrue(rendered.contains(ENDED), rendered));
-        }
-
-        @Test
-        @DisplayName("an end the runtime refuses for another reason is shown, and the chat stays open")
-        void refusedEndKeepsTheChatOpen() throws Exception {
-            var refusal = Generators.letterStrings(8, 24).next();
-            var ends = new AtomicInteger();
-            transcript.addAll(texts(1));
-            fixture.start((request, response) -> {
-                if (request.target().endsWith(END) && ends.getAndIncrement() == 0) {
-                    response.json(503, "{\"message\":\"" + refusal + "\"}");
-                } else {
-                    response.json(200, pageOf(request.target(), CHAT_STATE_TURN, false));
-                }
-            });
-            var opened = ChatResource.fromJson(pageOf(ChatRoutes.entry(ENTRY).chat(), CHAT_STATE_TURN, false));
-
-            var rendered = chat(opened, new StartApi.ReplyWait(1, Duration.ZERO), "\n\n");
-
-            assertAll(
-                                () -> assertEquals(2, ends.get(), "the operator ends the chat a second time"),
-                                () -> assertTrue(rendered.contains(refusal), rendered),
-                                () -> assertEquals(1, occurrences(rendered, ENDED), rendered),
-                                () -> assertTrue(rendered.indexOf(refusal) < rendered.indexOf(ENDED),
-                                                    "the refused end says nothing of an ended chat: " + rendered));
-        }
-
-        @Test
-        @DisplayName("an end the runtime refuses because the chat has ended already ends the chat")
-        void alreadyEndedChatEnds() throws Exception {
-            var ends = new AtomicInteger();
-            transcript.addAll(texts(1));
-            fixture.start((request, response) -> {
-                if (request.target().endsWith(END)) {
-                    ends.incrementAndGet();
-                    response.json(409, "{\"error\":\"act_not_available\",\"message\":\"The chat has ended\"}");
-                } else {
-                    response.json(200, pageOf(request.target(), CHAT_STATE_TURN, false));
-                }
-            });
-            var opened = ChatResource.fromJson(pageOf(ChatRoutes.entry(ENTRY).chat(), CHAT_STATE_TURN, false));
-
-            var rendered = chat(opened, new StartApi.ReplyWait(1, Duration.ZERO), "\n");
-
-            assertAll(
-                                () -> assertEquals(1, ends.get(), rendered),
-                                () -> assertEquals(1, occurrences(rendered, ENDED), rendered));
-        }
-
-        @Test
-        @DisplayName("an end the runtime refuses without a message reads in the German operator's language")
-        void refusedEndReadsInGerman() throws Exception {
-            var body = Generators.letterStrings(8, 24).next();
-            var ends = new AtomicInteger();
-            transcript.addAll(texts(1));
-            fixture.start((request, response) -> {
-                if (request.target().endsWith(END) && ends.getAndIncrement() == 0) {
-                    response.json(503, body);
-                } else {
-                    response.json(200, pageOf(request.target(), CHAT_STATE_TURN, false));
-                }
-            });
-            var opened = ChatResource.fromJson(pageOf(ChatRoutes.entry(ENTRY).chat(), CHAT_STATE_TURN, false));
-
-            var rendered = chat(opened, new StartApi.ReplyWait(1, Duration.ZERO), "\n\n", "de");
-
-            assertAll(
-                                () -> assertTrue(rendered.contains("chat: Die Runtime hat die Anfrage abgelehnt: " + body),
-                                                    rendered),
-                                () -> assertFalse(rendered.contains("The runtime refused"), rendered));
-        }
-
-        private String chat(ChatResource opened, StartApi.ReplyWait wait, String input) throws Exception {
-            return chat(opened, wait, input, "en");
-        }
-
-        private String chat(ChatResource opened, StartApi.ReplyWait wait, String input, String locale)
-                            throws Exception {
-            try (var driver = TerminalTestDriver.create()) {
-                var environment = new HashMap<>(fixture.environment());
-                environment.put(LANG, "en".equals(locale) ? ENGLISH : "de_DE.UTF-8");
-                driver.project(environment, fixture.base().getParent());
-                driver.type(input);
-                var prompt = new StartPrompt(driver.context(), driver.writer(), locale, false);
-                new ChatDialogue(new StartApi(driver.context(), wait), prompt, EntryKind.PLAN, PROJECT)
-                                    .run(ENTRY, opened);
-                return driver.render();
-            }
-        }
-
-        private static List<String> texts(int count) {
-            var texts = new ArrayList<String>();
-            for (var i = 0; i < count; i++) {
-                texts.add(Generators.letterStrings(10, 20).next() + "x" + i);
-            }
-            return texts;
-        }
-
-        private static int occurrences(String rendered, String text) {
-            var count = 0;
-            for (var at = rendered.indexOf(text); at >= 0; at = rendered.indexOf(text, at + text.length())) {
-                count++;
-            }
-            return count;
-        }
-
-        /**
-         * The page the target asks for: the newest {@value #PAGE} turns, or with {@code ?before=T-n} the
-         * {@value #PAGE} turns before turn {@code n}; turn {@code n} is the n-th of the transcript.
-         */
-        private String pageOf(String target, String state, boolean lastStreaming) {
-            var marker = target.indexOf("?before=T-");
-            var end = marker < 0 ? transcript.size() : Integer.parseInt(target.substring(marker + 10)) - 1;
-            var start = Math.max(0, end - PAGE);
-            var turns = new ArrayList<String>();
-            for (var i = start; i < end; i++) {
-                var status = lastStreaming && i == transcript.size() - 1 ? "streaming" : "complete";
-                turns.add("""
-                                    {"turn_id":"T-%d","kind":"message","author":"refine","status":"%s",\
-                                    "format":"markdown","untrusted":false,"model":"sonnet","text":"%s","steps":[],\
-                                    "refs":[],"at":"2026-10-19T10:00:05Z"}""".formatted(i + 1, status, transcript.get(i)));
-            }
-            var before = start > 0 ? ",\"before\":\"T-" + (start + 1) + "\"" : "";
-            return """
-                                {"id":"C-1","subject":{"kind":"entry","id":"%s"},\
-                                "role":{"name":"refine","model":"sonnet"},"scope":"entry","state":"%s",\
-                                "context":{"knows":[{"key":"chat.knows.description"}],"as_of":"2026-10-19T10:00:05Z"},\
-                                "turns":[%s]%s}""".formatted(ENTRY, state, String.join(",", turns), before);
-        }
     }
 
     private record Outcome(int code, String rendered, List<MockHttpRequest> requests) {

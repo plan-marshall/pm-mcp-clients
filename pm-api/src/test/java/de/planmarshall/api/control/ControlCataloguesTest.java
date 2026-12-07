@@ -69,35 +69,16 @@ class ControlCataloguesTest {
     }
 
     @Test
-    @DisplayName("pins the chat roles, scopes, and states")
-    void chatCatalogues() {
-        assertEquals(List.of("replan", "decompose", "refine"),
-                Arrays.stream(ChatRole.values()).map(ChatRole::value).toList());
-        assertEquals(List.of("plan", "epic", "decomposition", "register_item", "register", "archive", "request"),
-                Arrays.stream(ChatScope.values()).map(ChatScope::value).toList());
-        assertEquals(List.of("open", "turn", "read-back", "apply", "end"),
-                Arrays.stream(ChatState.values()).map(ChatState::wireValue).toList());
-        assertEquals("chat.read-back", ChatState.READ_BACK.stateId());
-        assertEquals(ChatState.READ_BACK, ChatState.fromWire("chat.read-back"));
-        assertEquals(ChatState.OPEN, ChatState.fromWire("open"));
-    }
-
-    @Test
     @DisplayName("rejects unknown wire values and parses the canonical ones")
     void rejectsUnknownValues() {
         assertNull(PausePoint.fromValue("never"));
         assertNull(PlanOutcome.fromValue(null));
         assertNull(EpicWaitReason.fromValue(" "));
         assertNull(ReviewDisposition.fromValue("fixed"));
-        assertNull(ChatRole.fromValue("planner"));
-        assertNull(ChatScope.fromValue("decision"));
         assertThrows(IllegalArgumentException.class, () -> PausePoint.parse("x"));
         assertThrows(IllegalArgumentException.class, () -> PlanOutcome.parse("x"));
         assertThrows(IllegalArgumentException.class, () -> EpicTerminalReason.parse("x"));
         assertThrows(IllegalArgumentException.class, () -> EpicWaitReason.parse("x"));
         assertThrows(IllegalArgumentException.class, () -> ReviewDisposition.parse("x"));
-        assertThrows(IllegalArgumentException.class, () -> ChatRole.parse("x"));
-        assertThrows(IllegalArgumentException.class, () -> ChatScope.parse("x"));
-        assertThrows(IllegalArgumentException.class, () -> ChatState.fromWire("x"));
     }
 }

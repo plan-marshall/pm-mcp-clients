@@ -113,10 +113,20 @@ final class DialogueHarness implements AutoCloseable {
      * @throws IOException if the process cannot be started
      */
     PtySession open(String... arguments) throws IOException {
+        return openWithLocale("en_US.UTF-8", arguments);
+    }
+
+    /**
+     * @param locale    the {@code LANG} environment value
+     * @param arguments the operator verb and its arguments
+     * @return the running session on a 120 x 30 pseudo-terminal
+     * @throws IOException if the process cannot be started
+     */
+    PtySession openWithLocale(String locale, String... arguments) throws IOException {
         var environment = new HashMap<>(runtime.environment());
         environment.put("USER", "operator");
         environment.put("HOSTNAME", "dialogue-host");
-        environment.put("LANG", "en_US.UTF-8");
+        environment.put("LANG", locale);
         environment.put("TERM", "xterm-256color");
         environment.put("PATH", "/usr/bin:/bin");
         // The views keep a saved selection outside the machine base; keep it in the test's tree.

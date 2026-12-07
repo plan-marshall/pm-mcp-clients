@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -180,7 +182,7 @@ class RowLayoutRolesTest {
 
         private List<TuiRow> rows() throws Exception {
             return new ProjectWorkLevel(ProjectDetailResponse.fromJson(DETAIL), false).rows("en",
-                                java.time.Clock.systemUTC(), false);
+                                Clock.systemUTC(), false);
         }
 
         @Test
@@ -234,8 +236,8 @@ class RowLayoutRolesTest {
         private TuiRow reportRow() {
             var report = new ReportItem("rep-1", new ReportFrom("x", null, "fix-relay"), ReportKind.PLAN_ENDED,
                                 "fix-relay ended", Map.of(), null,
-                                java.time.Instant.parse("2026-10-20T12:00:00Z"),
-                                java.time.Instant.parse("2026-10-20T12:00:00Z"), null, null, null, null);
+                                Instant.parse("2026-10-20T12:00:00Z"),
+                                Instant.parse("2026-10-20T12:00:00Z"), null, null, null, null);
             return new ReportsLevel(List.of(report), 1).rows("en").stream()
                                 .filter(row -> row.id().startsWith(ReportsLevel.REPORT_PREFIX))
                                 .findFirst().orElseThrow();
@@ -291,9 +293,9 @@ class RowLayoutRolesTest {
 
         private TuiRow projectRow() {
             var project = new EnrolledProject("x", "x", null, ProjectReadiness.READY, null, 2, 0, 0,
-                                java.time.Instant.parse("2026-10-20T12:00:00Z"), true, false);
+                                Instant.parse("2026-10-20T12:00:00Z"), true, false);
             var rows = new ProjectsExplorerLevel(new ProjectExplorer(List.of(project), List.of(), List.of(),
-                                List.of()), false).rows("en", java.time.Clock.systemUTC());
+                                List.of()), false).rows("en", Clock.systemUTC());
             return rows.stream().filter(candidate -> candidate.id().contains(":fav:x")).findFirst().orElseThrow();
         }
 
