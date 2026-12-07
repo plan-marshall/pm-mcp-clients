@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-241",
+  "slug": "cli-prompts-ascii-and-dialogue-roles",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-241-cli-prompts-ascii-and-dialogue-roles",
+  "pr": "753",
+  "landing": "landings/PLAN-241.md",
+  "seq": 241
+}

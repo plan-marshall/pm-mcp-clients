@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-73",
+  "slug": "web-text-guard-failing",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-73-web-text-guard-failing",
+  "pr": "757",
+  "landing": "landings/PLAN-73.md",
+  "seq": 73
+}
