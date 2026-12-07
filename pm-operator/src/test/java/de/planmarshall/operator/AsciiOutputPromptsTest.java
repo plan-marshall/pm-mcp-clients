@@ -489,6 +489,24 @@ class AsciiOutputPromptsTest {
     }
 
     @Test
+    @DisplayName("FindCommand slash field echoes non-ASCII keystroke as ASCII under LANG=C")
+    void findCommandSlashFieldEchoesNonAsciiKeystrokeAsAsciiUnderLangC() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(120, 30)) {
+            var env = langCEnv();
+            var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
+            virtual.type("a\u00e4\r");
+
+            var entered = FindCommand.readField(reader, env, "Query" + StartPrompt.SUFFIX);
+
+            var raw = virtual.rawOutput();
+            assertAllAscii(raw.getBytes(StandardCharsets.UTF_8), "FindCommand.readField echo");
+            assertAll(
+                                () -> assertEquals("a\u00e4", entered),
+                                () -> assertTrue(raw.contains("Query  > a?"), raw));
+        }
+    }
+
+    @Test
     @DisplayName("TerminalTitle and PmConsole notification convert OSC payloads under LANG=C")
     void consoleTitleAndNotificationConvertUnderLangC() throws Exception {
         var calls = new AtomicInteger();
