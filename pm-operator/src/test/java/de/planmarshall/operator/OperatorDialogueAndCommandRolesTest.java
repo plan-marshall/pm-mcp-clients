@@ -293,10 +293,14 @@ class OperatorDialogueAndCommandRolesTest {
         assertAll(
                             () -> assertFalse(english.contains("\u001b[36mrunning\u001b[0m since"),
                                                 "Runtime prose must not be highlighted: " + english),
+                            () -> assertTrue(english.contains("2 \u001b[31merrors\u001b[0m"),
+                                                "expected English error counter in DANGER: " + english),
                             () -> assertTrue(german.contains("\u001b[36ml\u00e4uft\u001b[0m"),
                                                 "expected German running token cyan: " + german),
                             () -> assertTrue(german.contains("\u001b[36mbesch\u00e4ftigt\u001b[0m"),
-                                                "expected German busy token cyan: " + german));
+                                                "expected German busy token cyan: " + german),
+                            () -> assertTrue(german.contains("2 \u001b[31mFehler\u001b[0m"),
+                                                "expected German Fehler counter in DANGER: " + german));
     }
 
     @Test
@@ -570,6 +574,51 @@ class OperatorDialogueAndCommandRolesTest {
                                                     "starting worker state must carry RUNNING: " + coloured),
                                 () -> assertTrue(coloured.contains("\u001b[36mrestarting\u001b[0m"),
                                                     "restarting worker state must carry RUNNING: " + coloured));
+        }
+    }
+
+    @Test
+    @DisplayName("SystemCommand does not tint worker model names or plan titles containing state tokens")
+    void systemCommandDoesNotTintModelOrPlanTitleWithStateTokens() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            writeLive(fixture);
+            var snapshot = """
+                                {"runtime":{"version":"0.9.1","build":"b1","started_at":"today 08:00",
+                                  "uptime_seconds":100,"heap_used_bytes":1000,"heap_max_bytes":2000,
+                                  "resident_memory_bytes":3000,"cpu_percent":1.0,"machine_store_bytes":4000,
+                                  "disk_free_bytes":5000,"measured_at":"12:00","socket_active":true,
+                                  "loopback_listener":"127.0.0.1:7420","network_listener":"off",
+                                  "paired_devices_count":0,"sessions_older_version_count":0,
+                                  "started_at_iso":"2026-10-16T08:00:00Z"},
+                                 "work":{"plans_by_state":{},"epics_by_state":{},"tasks_running":0,"tasks_queued":0,
+                                  "active_projects_count":0,"recovering_projects":[]},
+                                 "workers":[
+                                   {"role":"planner","harness":"claude","model":"held-out","state":"idle","current_plan_title":"held-plan"},
+                                   {"role":"implementer","harness":"claude","model":"opus","state":"busy","current_plan_title":"paused-work"}],
+                                 "jobs":{},
+                                 "models":[],
+                                 "cleanup":{"plans":0,"epics":0,"logs":0,"read_reports":0,"unenrolled":0,"bytes":0,"kept":1,"last_sweep":"today","next_sweep":"tomorrow"},
+                                 "window":"hour"}
+                                """;
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, "{\"status\":\"ready\",\"version\":\"0.9.1\"}");
+                } else if (request.target().startsWith("/api/v1/system")) {
+                    response.json(200, snapshot);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var coloured = executePrinted(fixture.environment(), false, false, "system");
+            assertAll(
+                                () -> assertFalse(coloured.contains("\u001b[33mheld\u001b[0m-out"),
+                                                    "idle worker model must not tint held: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[33mheld\u001b[0m-plan"),
+                                                    "idle worker plan must not tint held: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[33mpaused\u001b[0m-work"),
+                                                    "busy worker plan must not tint paused: " + coloured),
+                                () -> assertTrue(coloured.contains("\u001b[36mbusy\u001b[0m"),
+                                                    "busy worker state must keep RUNNING: " + coloured));
         }
     }
 
@@ -856,8 +905,8 @@ class OperatorDialogueAndCommandRolesTest {
                                   "active_projects_count":1,"recovering_projects":[]},
                                  "workers":[{"role":"planner","harness":"claude","model":"opus","state":"busy","current_plan_title":"fix"}],
                                  "jobs":{"locks_held":1,"build":{"slots_used":1,"slots_total":2,"queued":0}},
-                                 "models":[{"model":"claude:opus","role":"planner","calls":10,"tokens":1000,"input_tokens":800,
-                                  "output_tokens":200,"errors":2,"retries":1,"unmeasured":false,"unmeasured_calls":0}],
+                                 "models":[{"harness_and_model":"claude:opus","role":"planner","calls_count":10,"tokens_total":1000,"tokens_in":800,
+                                  "tokens_out":200,"errors_count":2,"retries_count":1,"is_floor":false,"unmeasured_calls":0}],
                                  "cleanup":{"plans":0,"epics":0,"logs":0,"read_reports":0,"unenrolled":0,"bytes":0,"kept":1,"last_sweep":"today","next_sweep":"tomorrow"},
                                  "window":"hour"}
                                 """;

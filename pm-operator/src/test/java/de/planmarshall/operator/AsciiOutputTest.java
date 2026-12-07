@@ -412,6 +412,12 @@ class AsciiOutputTest {
                                                 rendered));
     }
 
+    @Test
+    @DisplayName("Glyphs maps the pencil note marker to '*' as documented in 03-dialogues.adoc")
+    void glyphsFallbackMatchesPencilNoteMarkerInDesignDoc() {
+        assertEquals("*", Glyphs.ascii("\u270e"));
+    }
+
     private static OperatorContext mockLangCContext(MockRuntime runtime, Path tempDir, String input,
                         ByteArrayOutputStream terminalOut) throws Exception {
         var stateDir = runtime.paths().stateDir();
