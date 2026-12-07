@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { t, currentLocale } from '../i18n';
   import { formatTime } from '../display/format';
+  import { displayUnit, hasUnitName } from '../display';
   import Button from '../components/Button.svelte';
   import BlockPalette from '../components/BlockPalette.svelte';
   import WorkflowIcon from '../components/WorkflowIcon.svelte';
@@ -1085,7 +1086,16 @@
       <span class="designer__unit-icon" data-testid="designer-unit-icon">
         <WorkflowIcon id={currentIcon} size={20} />
       </span>
-      <span class="designer__unit" data-testid="designer-unit">{unitName || '—'}</span>
+      <span class="designer__unit" data-testid="designer-unit">
+        {#if unitName && hasUnitName(unitName)}
+          <span class="designer__unit-label">{displayUnit(unitName, $t)}</span>
+          <code class="designer__unit-id">{unitName}</code>
+        {:else if unitName}
+          <code class="designer__unit-id">{unitName}</code>
+        {:else}
+          {'—'}
+        {/if}
+      </span>
       <span class="designer__checked" data-testid="designer-checked">{checkedAgainst}</span>
     </div>
     <div class="designer__head-right">
@@ -1223,7 +1233,12 @@
                 aria-current={unit.name === unitName ? 'true' : undefined}
                 data-testid={`unit-open-${unit.name}`}
               >
-                {unit.name}
+                {#if hasUnitName(unit.name)}
+                  <span class="designer__unit-label">{displayUnit(unit.name, $t)}</span>
+                  <code class="designer__unit-id">{unit.name}</code>
+                {:else}
+                  <code class="designer__unit-id">{unit.name}</code>
+                {/if}
               </button>
               <span class="designer__unit-level">
                 {$t(`designer.level.${unit.level_in_force}`)}
@@ -1237,6 +1252,7 @@
                   variant="ghost"
                   on:click={() => askToRemove(unit)}
                   aria-label={$t('designer.remove.named', { unit: unit.name })}
+                  data-dsl-token="true"
                   data-testid={`unit-remove-${unit.name}`}
                 >
                   {$t('designer.remove.action')}
@@ -1291,6 +1307,7 @@
           onscroll={syncGutterScroll}
           readonly={isPhone || isCompiledOnly}
           spellcheck="false"
+          data-code-editor="true"
           data-testid="workflow-text"
           aria-label={$t('designer.pane.text')}
         ></textarea>
@@ -1719,7 +1736,21 @@
   }
 
   .designer__unit {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+  }
+
+  .designer__unit-id {
     font-family: var(--font-mono, monospace);
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+
+  .designer__unit-id:only-child {
     font-size: var(--text-sm);
     color: var(--color-text-primary);
   }
@@ -1848,8 +1879,11 @@
 
   .designer__unit-open {
     flex: 1;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2);
     text-align: left;
-    font-family: var(--font-mono, monospace);
     font-size: var(--text-sm);
     background: none;
     border: none;
@@ -2202,8 +2236,8 @@
     gap: var(--space-2);
   }
 
-  /* The container holds the blocks pane and a text pane of 20rem: the structure goes below it. */
-  @container designer (min-width: calc(40rem + 1px)) {
+  /* The container holds the blocks pane and at least ~25rem for the text pane: the structure goes below it. */
+  @container designer (min-width: 45rem) {
     .designer__workspace {
       grid-template-columns: 20rem minmax(0, 1fr);
       grid-template-areas:

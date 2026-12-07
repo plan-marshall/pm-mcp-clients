@@ -389,12 +389,18 @@ const GUARD_JOURNEYS = [
       await page.goto('/settings?tab=browser');
       await expect(page.getByTestId('settings-view')).toBeVisible();
       await expect(page.getByTestId('browser-settings')).toBeVisible();
+      await expect(
+        page.getByTestId('browser-settings').getByRole('group').first(),
+      ).toBeVisible();
       await record('BrowserSettingsView');
 
       await page.goto('/settings');
       await expect(page.getByTestId('settings-view')).toBeVisible();
       await page.getByTestId('open-designer-btn').click();
       await expect(page.getByTestId('process-designer')).toBeVisible();
+      await expect(page.getByTestId('designer-title')).toBeVisible();
+      await expect(page.getByTestId('workflow-text')).not.toHaveValue('', { timeout: 15000 });
+      await expect(page.getByTestId('block-palette')).toBeVisible();
       await record('ProcessDesigner');
     },
   },
@@ -415,6 +421,10 @@ const GUARD_JOURNEYS = [
       await add.click();
       await expect(page).toHaveURL(/\/projects\/onboarding$/);
       await expect(page.getByTestId('project-onboarding-view')).toBeVisible();
+      await expect(
+        page.getByTestId('project-onboarding-view').locator('h1.project-onboarding__title'),
+      ).toBeVisible();
+      await expect(page.getByTestId('project-checkout-step')).toBeVisible({ timeout: 15000 });
       await record('ProjectOnboardingView');
     },
   },
@@ -462,6 +472,10 @@ const GUARD_JOURNEYS = [
       await expect(decompose).toBeVisible();
       await decompose.click();
       await expect(page.getByTestId('decomposition-review')).toBeVisible();
+      await expect(
+        page.getByTestId('decomposition-review').getByTestId('decomposition-title'),
+      ).toBeVisible();
+      await expect(page.getByTestId('agree-commit')).toBeVisible({ timeout: 15000 });
       await record('DecompositionReviewView');
     },
   },
@@ -475,6 +489,7 @@ const GUARD_JOURNEYS = [
     async walk(page, record) {
       await expect(page.getByTestId('start-view')).toBeVisible();
       await expect(page.getByTestId('epic-adopt')).toBeVisible();
+      await expect(page.getByTestId('epic-adopt').getByTestId('adopt-new')).toBeVisible();
       await record('EpicAdoptView');
     },
   },
@@ -509,6 +524,7 @@ const GUARD_JOURNEYS = [
     },
     async walk(page, record) {
       await expect(page.getByTestId('pairing-view')).toBeVisible();
+      await expect(page.getByTestId('pairing-view').locator('h1.pair-card__title')).toBeVisible();
       await record('PairingView');
     },
   },
@@ -531,6 +547,7 @@ const GUARD_JOURNEYS = [
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await page.getByTestId('confirm-dialog-confirm').click();
       await expect(page.getByTestId('revoked-view')).toBeVisible();
+      await expect(page.getByTestId('revoked-view').locator('h1.revoked-title')).toBeVisible();
       await record('RevokedView');
     },
   },
@@ -554,6 +571,9 @@ const GUARD_JOURNEYS = [
         });
         await expect(page.getByTestId('listener-off-view')).toBeVisible({ timeout: 1000 });
       }).toPass({ timeout: 15000 });
+      await expect(
+        page.getByTestId('listener-off-view').locator('h1.listener-off__title'),
+      ).toBeVisible();
       await record('ListenerOffView');
     },
   },

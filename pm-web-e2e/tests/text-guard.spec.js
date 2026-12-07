@@ -97,4 +97,52 @@ test.describe('Text guard rules', () => {
 
     expect(violations.map((violation) => violation.word).sort()).toEqual(['busy', 'done']);
   });
+
+  test('excludes host-shaped dotted values from state-id while flagging real state ids', async ({
+    page,
+  }) => {
+    await page.setContent(`<!doctype html>
+<html lang="de">
+  <head><title>Start</title></head>
+  <body>
+    <a href="https://github.com/org/repo">github.com</a>
+    <span>de.cuioss</span>
+    <span>api.example.org</span>
+    <span>plan.held</span>
+    <span>landing.open</span>
+  </body>
+</html>`);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'de' });
+
+    expect(violations).toEqual([
+      expect.objectContaining({ rule: 'state-id', word: 'landing.open' }),
+      expect.objectContaining({ rule: 'state-id', word: 'plan.held' }),
+    ]);
+  });
+
+  test('scans aria-label, title, split inline elements, and skips code-editor textarea values', async ({
+    page,
+  }) => {
+    await page.setContent(`<!doctype html>
+<html lang="de">
+  <head><title>Start</title></head>
+  <body>
+    <button aria-label="button_label_enum">Aktion</button>
+    <span title="title_attr_enum">Info</span>
+    <button aria-label="Insert git.commit_and_push" data-dsl-token="true">Einfügen</button>
+    <div><span>split</span><span>_enum</span></div>
+    <textarea data-code-editor="true">done -&gt; merged
+state landing.open</textarea>
+  </body>
+</html>`);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'de' });
+
+    expect(violations.map((v) => `${v.rule}:${v.word}`).sort()).toEqual([
+      'raw-enum:button_label_enum',
+      'raw-enum:split_enum',
+      'raw-enum:title_attr_enum',
+    ]);
+  });
 });

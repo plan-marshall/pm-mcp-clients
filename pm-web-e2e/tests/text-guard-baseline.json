@@ -46,100 +46,12 @@
       "en": []
     },
     "ProcessDesigner": {
-      "de": [
-        {
-          "rule": "foreign-word",
-          "word": "done"
-        },
-        {
-          "rule": "raw-enum",
-          "word": "commit_and_push"
-        },
-        {
-          "rule": "raw-enum",
-          "word": "depends_on_config"
-        },
-        {
-          "rule": "raw-enum",
-          "word": "in_worktree"
-        },
-        {
-          "rule": "raw-enum",
-          "word": "message_mode"
-        },
-        {
-          "rule": "state-id",
-          "word": "axis.landing"
-        },
-        {
-          "rule": "state-id",
-          "word": "git.stage-and-commit"
-        },
-        {
-          "rule": "state-id",
-          "word": "landing.open"
-        },
-        {
-          "rule": "state-id",
-          "word": "landing.pull-request"
-        }
-      ],
-      "en": [
-        {
-          "rule": "raw-enum",
-          "word": "commit_and_push"
-        },
-        {
-          "rule": "raw-enum",
-          "word": "depends_on_config"
-        },
-        {
-          "rule": "raw-enum",
-          "word": "in_worktree"
-        },
-        {
-          "rule": "raw-enum",
-          "word": "message_mode"
-        },
-        {
-          "rule": "state-id",
-          "word": "axis.landing"
-        },
-        {
-          "rule": "state-id",
-          "word": "git.stage-and-commit"
-        },
-        {
-          "rule": "state-id",
-          "word": "landing.open"
-        },
-        {
-          "rule": "state-id",
-          "word": "landing.pull-request"
-        }
-      ]
+      "de": [],
+      "en": []
     },
     "ProjectExplorerView": {
-      "de": [
-        {
-          "rule": "state-id",
-          "word": "de.cuioss"
-        },
-        {
-          "rule": "state-id",
-          "word": "github.com"
-        }
-      ],
-      "en": [
-        {
-          "rule": "state-id",
-          "word": "de.cuioss"
-        },
-        {
-          "rule": "state-id",
-          "word": "github.com"
-        }
-      ]
+      "de": [],
+      "en": []
     },
     "StartView": {
       "de": [],

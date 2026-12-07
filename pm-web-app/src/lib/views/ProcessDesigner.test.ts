@@ -1750,7 +1750,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
 
 describe('ProcessDesigner workspace: the panes switch on its own width (PLAN-210 D1)', () => {
   const stylesheet = stylesheetOf(path.resolve(__dirname, 'ProcessDesigner.svelte'));
-  const twoPanes = '@container designer (min-width: calc(40rem + 1px))';
+  const twoPanes = '@container designer (min-width: 45rem)';
   const threePanes = '@container designer (min-width: calc(62.5rem + 2px))';
   const outsideContainers = (): string => withoutBlocks(stylesheet, twoPanes, threePanes);
 

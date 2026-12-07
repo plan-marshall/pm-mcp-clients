@@ -2061,8 +2061,10 @@
                   <div class="entry-body">
                     {#if entry.kind === 'tool' || entry.kind === 'tool_call'}
                       <div class="tool-call mono">
-                        <span class="tool-name">{entry.tool_name}</span>
-                        <span class="tool-target">{stripControlSequences(entry.tool_target)}</span>
+                        <span class="tool-name" data-model-text>{entry.tool_name}</span>
+                        <span class="tool-target" data-model-text
+                          >{stripControlSequences(entry.tool_target)}</span
+                        >
                         {#if entry.tool_failed}
                           <span class="badge badge--danger" data-testid="tool-failed"
                             >{entry.size

@@ -92,12 +92,13 @@
                   aria-pressed={selected?.name === block.name ? 'true' : 'false'}
                   data-testid={`block-select-${block.name}`}
                 >
-                  {block.name}
+                  <code>{block.name}</code>
                 </button>
                 <Button
                   variant="ghost"
                   on:click={() => onInsert(block)}
                   aria-label={$t('designer.blocks.insert_named', { block: block.name })}
+                  data-dsl-token="true"
                   data-testid={`block-insert-${block.name}`}
                 >
                   {$t('designer.blocks.insert')}
@@ -112,7 +113,7 @@
 
   {#if selected}
     <div class="palette__detail" data-testid="block-detail">
-      <h3 class="palette__detail-title">{selected.name}</h3>
+      <h3 class="palette__detail-title"><code>{selected.name}</code></h3>
       <p class="palette__detail-summary">{selected.summary}</p>
       {#if selected.parameters.length > 0}
         <h4 class="palette__detail-heading">{$t('designer.blocks.detail.parameters')}</h4>
@@ -152,6 +153,7 @@
         variant="primary"
         on:click={() => onInsert(selected)}
         aria-label={$t('designer.blocks.insert_named', { block: selected.name })}
+        data-dsl-token="true"
         data-testid="block-detail-insert"
       >
         {$t('designer.blocks.insert')}

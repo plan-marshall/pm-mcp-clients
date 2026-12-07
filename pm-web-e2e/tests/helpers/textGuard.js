@@ -7,10 +7,24 @@
  * interface iconography, and interface words of the other language inside a localised page.
  *
  * The guard only reads the DOM. Content the model writes carries `data-model-text` and is
- * skipped. Raw enums and state ids are also skipped in code and in chips whose class token
- * starts with `badge`, `chip` or `tag` (`badge--danger`, `badge-subject`); a prefixed tag such
- * as `entry-kind-tag` or `status-tag` is read, because there the raw identifier is the defect.
- * The other four rules report everywhere outside model-written content.
+ * skipped. Raw enums and state ids are also skipped in code, in DSL token triggers carrying
+ * `data-dsl-token` (where the workflow editor names exact unit/block identifiers for screen
+ * readers), and in chips whose class token starts with `badge`, `chip` or `tag` (`badge--danger`,
+ * `badge-subject`); a prefixed tag such as `entry-kind-tag` or `status-tag` is read, because there
+ * the raw identifier is the defect. The other four rules (`placeholder`, `iso-time`, `emoji`,
+ * `foreign-word`) report everywhere outside model-written content, including inside chips/badges
+ * and `aria-label` / `title` attributes.
+ *
+ * Host-shaped dotted tokens (for example `github.com`, `de.cuioss`, multi-label domains, or URL
+ * authority segments) are excluded from `state-id` structurally without an allowlist. Editable
+ * workflow source buffers marked with `data-code-editor` (`ProcessDesigner`'s DSL `<textarea>`) are
+ * skipped as code, while ordinary form textareas are scanned. Inline sibling phrasing elements are
+ * also joined within their block so a token split across inline tags (`<span>waiting</span><span>_for_you</span>`)
+ * cannot evade detection.
+ *
+ * Audited gaps from PLAN-01 review:
+ * - `ThemeChoice.svelte` / CC-F-05: verified resolved; `ThemeChoice` uses `RadioGroup` with
+ *   catalogue labels (`web.frame.theme.*`) and emits no untranslated theme-toggle glyphs.
  *
  * Evidence for the review `doc/claude_review/cross-cutting/proposals.adoc#CC-P-09`.
  */
@@ -69,9 +83,54 @@ const SETTLE_QUIET_WINDOWS = 3;
  *   rule and then word, so a baseline entry has one stable position
  */
 function collectInPage({ foreignWords, isoPlaceholder }) {
-  const SKIPPED_SUBTREES = '[data-model-text], script, style, noscript, template, svg, head';
+  const SKIPPED_SUBTREES =
+    '[data-model-text], [data-code-editor], script, style, noscript, template, svg, head';
   const CODE_TAGS = new Set(['code', 'pre', 'kbd', 'samp']);
   const CHIP_CLASS = /^(badge|chip|tag)(-|--|$)/;
+  const INLINE_JOIN_TAGS = new Set([
+    'a',
+    'abbr',
+    'b',
+    'bdi',
+    'bdo',
+    'cite',
+    'data',
+    'del',
+    'dfn',
+    'em',
+    'i',
+    'ins',
+    'mark',
+    'q',
+    's',
+    'small',
+    'span',
+    'strong',
+    'sub',
+    'sup',
+    'time',
+    'u',
+    'var',
+  ]);
+  const HOST_DOMAIN_LABELS = new Set([
+    'com',
+    'org',
+    'net',
+    'io',
+    'dev',
+    'de',
+    'uk',
+    'eu',
+    'ch',
+    'at',
+    'fr',
+    'nl',
+    'edu',
+    'gov',
+    'local',
+    'app',
+    'ai',
+  ]);
   const FIXED_RULES = [
     { rule: 'raw-enum', pattern: /\b[a-z]+_[a-z_]+\b/g, skipInChip: true },
     { rule: 'state-id', pattern: /\b[a-z]+\.[a-z][a-z-]+\b/g, skipInChip: true },
@@ -79,6 +138,25 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     { rule: 'iso-time', pattern: /\d{4}-\d{2}-\d{2}T\d{2}:/g, skipInChip: false },
     { rule: 'emoji', pattern: /\p{Extended_Pictographic}/gu, skipInChip: false },
   ];
+
+  function isHostShapedStateId(text, match) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    const before = text.slice(Math.max(0, start - 3), start);
+    const after = text.slice(end, end + 2);
+    if (
+      before.endsWith('.') ||
+      before.endsWith('://') ||
+      before.endsWith('@') ||
+      after.startsWith('.') ||
+      /^:\d/.test(after) ||
+      after.startsWith('/')
+    ) {
+      return true;
+    }
+    const [prefix, suffix] = match[0].split('.');
+    return HOST_DOMAIN_LABELS.has(prefix) || HOST_DOMAIN_LABELS.has(suffix);
+  }
   const violations = [];
   const seen = new Set();
 
@@ -132,6 +210,9 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
         continue;
       }
       for (const match of text.matchAll(new RegExp(rule.pattern.source, rule.pattern.flags))) {
+        if (rule.rule === 'state-id' && isHostShapedStateId(text, match)) {
+          continue;
+        }
         const word = rule.rule === 'iso-time' ? isoPlaceholder : match[0];
         report(rule.rule, word, context);
       }
@@ -160,6 +241,65 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
       continue;
     }
     scan(text, { context: describe(element), inChip: isChipOrCode(element) });
+  }
+
+  // Catch tokens split across sibling inline elements (e.g. `<span>waiting</span><span>_for_you</span>`)
+  // without bridging separate block containers or skipping into `[data-model-text]` / code.
+  function collectInlineRun(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return node.nodeValue ?? '';
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return '';
+    }
+    const el = /** @type {Element} */ (node);
+    if (
+      el.matches(SKIPPED_SUBTREES) ||
+      CODE_TAGS.has(el.tagName.toLowerCase()) ||
+      !isRendered(el)
+    ) {
+      return '';
+    }
+    let out = '';
+    for (const child of el.childNodes) {
+      out += collectInlineRun(child);
+    }
+    return out;
+  }
+
+  for (const container of document.body.querySelectorAll('*')) {
+    if (
+      !isRendered(container) ||
+      container.closest(SKIPPED_SUBTREES) ||
+      isChipOrCode(container)
+    ) {
+      continue;
+    }
+    const childElements = Array.from(container.children);
+    if (
+      childElements.length < 2 ||
+      !childElements.every((child) => INLINE_JOIN_TAGS.has(child.tagName.toLowerCase()))
+    ) {
+      continue;
+    }
+    const joined = collectInlineRun(container);
+    if (joined.trim()) {
+      scan(joined, { context: describe(container), inChip: false });
+    }
+  }
+
+  for (const element of document.querySelectorAll('[aria-label], [title]')) {
+    if (!isRendered(element) || element.closest(SKIPPED_SUBTREES)) {
+      continue;
+    }
+    const context = describe(element);
+    const inChip = isChipOrCode(element) || Boolean(element.closest('[data-dsl-token]'));
+    for (const attr of ['aria-label', 'title']) {
+      const value = element.getAttribute(attr);
+      if (value) {
+        scan(value, { context: `${context}[${attr}]`, inChip });
+      }
+    }
   }
 
   // A rendered control shows its placeholder and, for the controls that display it, its value as
@@ -196,7 +336,10 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     }
     const context = describe(control);
     const inChip = isChipOrCode(control);
-    const texts = [control.getAttribute('placeholder'), displayedValue(control)];
+    const texts = [control.getAttribute('placeholder')];
+    if (!control.hasAttribute('data-code-editor')) {
+      texts.push(displayedValue(control));
+    }
     for (const text of texts) {
       if (text) {
         scan(String(text), { context, inChip });

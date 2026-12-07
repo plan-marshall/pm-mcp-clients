@@ -225,7 +225,7 @@
   {/if}
 {/snippet}
 
-<div class="chat-markdown" data-testid="chat-markdown">
+<div class="chat-markdown" data-testid="chat-markdown" data-model-text>
   {#each tokens as token (token)}
     {@render blockNode(token)}
   {/each}
