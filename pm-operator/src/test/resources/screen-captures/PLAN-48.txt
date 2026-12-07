@@ -4,9 +4,13 @@
 #
 # One capture per line, pipe separated:
 #   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
+#        | broadcast-body | expected-exit-code | timing | after-broadcast-keys
 #
-# The refused line names its exit code (the last field of its own line), so the set waits for the
-# process to leave and records what the refusal wrote instead of failing on the non-zero exit.
+# A refused line carries the broadcast slot (`-`) and the expected exit code (`2`), so the set waits
+# for the process to leave and records what the refusal wrote instead of failing on the non-zero
+# exit. A PTY merges stdout and stderr, so the captures show the refusal on the merged stream; the
+# split (empty stdout, refusal on stderr) is proved at the process level by
+# `PmOperatorProcessIT.plansJsonRefusalSplitStreams`.
 
 plans-json-120x30-en | running-work | - | plans --json | - | 120x30 | en_US.UTF-8 | - | -
 plans-json-120x30-de | running-work | - | plans --json | - | 120x30 | de_DE.UTF-8 | - | -
