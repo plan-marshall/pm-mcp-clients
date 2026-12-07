@@ -7,48 +7,26 @@
  * the colour literals, is the single ignore; every other file spends its colours through a token,
  * or carries a described per-line disable where the design fixes the literal (the QR card).
  *
- * `reportDescriptionlessDisables` and `reportNeedlessDisables` are on, so the only exception path —
- * a per-line disable carrying its reason — is itself guarded: a disable without a reason is a
- * finding, and so is a disable that no longer suppresses anything.
+ * `reportDescriptionlessDisables`, `reportNeedlessDisables` and `reportUnscopedDisables` are on,
+ * so the only exception path — a disable that names its rule and carries its reason — is itself
+ * guarded: a disable without a reason is a finding, so is a disable that no longer suppresses
+ * anything, and so is a `stylelint-disable` that names no rule at all (it would switch every rule
+ * off for the rest of the file).
  */
 
-/** The 26 v1 token names retired by VD-S-08, each as a whole token: the trailing guard makes
- * `--color-primary` match `var(--color-primary)` only, never a name that merely starts with it
- * (today its `-hover`, `-subtle` and `-text` siblings are listed as well, so the guard changes
- * nothing; it keeps a future token that shares the prefix out of the rule). */
-const OLD_TOKEN_PATTERNS = [
-  /--color-bg-base(?![\w-])/,
-  /--color-bg-inset(?![\w-])/,
-  /--color-bg-subtle-hover(?![\w-])/,
-  /--color-border-subtle(?![\w-])/,
-  /--color-text-inverse(?![\w-])/,
-  /--color-primary(?![\w-])/,
-  /--color-primary-hover(?![\w-])/,
-  /--color-primary-subtle(?![\w-])/,
-  /--color-primary-text(?![\w-])/,
-  /--color-accent(?![\w-])/,
-  /--color-accent-hover(?![\w-])/,
-  /--color-success-hover(?![\w-])/,
-  /--color-success-border(?![\w-])/,
-  /--color-success-text(?![\w-])/,
-  /--color-warning(?![\w-])/,
-  /--color-warning-hover(?![\w-])/,
-  /--color-warning-subtle(?![\w-])/,
-  /--color-warning-border(?![\w-])/,
-  /--color-warning-text(?![\w-])/,
-  /--color-danger-hover(?![\w-])/,
-  /--color-danger-border(?![\w-])/,
-  /--color-danger-text(?![\w-])/,
-  /--color-danger-contrast(?![\w-])/,
-  /--color-star(?![\w-])/,
-  /--shadow-sm(?![\w-])/,
-  /--shadow-md(?![\w-])/,
-];
+import {
+  DEPRECATED_TOKEN_PATTERNS,
+} from './src/styles/deprecatedTokenNames.js';
 
-/** The state dots, which are graphical objects and never a readable foreground. */
+/** The 26 v1 token names retired by VD-S-08, derived from the one catalogue the token scan reads. */
+const OLD_TOKEN_PATTERNS = DEPRECATED_TOKEN_PATTERNS;
+
+/** The state dots, which are graphical objects and never a readable foreground. A declaration may
+ * pad the name or carry a fallback (`var( --color-attention, currentColor )`); both forms are the
+ * same use of the dot and are refused. */
 const DOT_TOKEN_PATTERNS = [
-  /var\(--color-attention\)/,
-  /var\(--color-neutral\)/,
+  /var\(\s*--color-attention(?![\w-])\s*(?:,[^)]*)?\)/,
+  /var\(\s*--color-neutral(?![\w-])\s*(?:,[^)]*)?\)/,
 ];
 
 /**
@@ -62,6 +40,7 @@ export default {
   ignoreFiles: ['src/styles/tokens.css'],
   reportDescriptionlessDisables: true,
   reportNeedlessDisables: true,
+  reportUnscopedDisables: true,
   overrides: [
     {
       files: ['**/*.svelte'],

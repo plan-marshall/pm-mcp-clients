@@ -5,6 +5,7 @@ import path from 'path';
 import { contrastRatio, deltaE00, hueDistance, toOklch } from '../test/colourMetrics';
 import { blockOf, declarations, parseThemes, ruleOf, stylesheetOf, withoutComments } from '../lib/test/stylesheet';
 import { styleRulesOf } from '../test/templateStyle';
+import { DEPRECATED_TOKEN_NAMES } from './deprecatedTokenNames.js';
 import { REMOVED_OUTLINE, TRANSPARENT_OUTLINE } from '../test/fieldContract';
 
 /**
@@ -162,36 +163,6 @@ const BREAKPOINT_TOKENS: Record<string, string> = {
   '--breakpoint-tablet': '768px',
   '--breakpoint-desktop': '1280px',
 };
-
-/** The 26 v1 token names retired by VD-S-08. */
-const OLD_TOKEN_NAMES: readonly string[] = [
-  '--color-bg-base',
-  '--color-bg-inset',
-  '--color-bg-subtle-hover',
-  '--color-border-subtle',
-  '--color-text-inverse',
-  '--color-primary',
-  '--color-primary-hover',
-  '--color-primary-subtle',
-  '--color-primary-text',
-  '--color-accent',
-  '--color-accent-hover',
-  '--color-success-hover',
-  '--color-success-border',
-  '--color-success-text',
-  '--color-warning',
-  '--color-warning-hover',
-  '--color-warning-subtle',
-  '--color-warning-border',
-  '--color-warning-text',
-  '--color-danger-hover',
-  '--color-danger-border',
-  '--color-danger-text',
-  '--color-danger-contrast',
-  '--color-star',
-  '--shadow-sm',
-  '--shadow-md',
-];
 
 /** The surfaces text is rendered on. */
 const SURFACES = [
@@ -963,7 +934,7 @@ describe('tokens.css: static scans over the source tree', () => {
   });
 
   it('removes every v1 token name from tokens.css and from every .svelte and .css file under src/', () => {
-    const oldSet = new Set(OLD_TOKEN_NAMES);
+    const oldSet = new Set(DEPRECATED_TOKEN_NAMES);
     expect(oldSet.size).toBe(26);
 
     const srcDir = path.resolve(__dirname, '..');

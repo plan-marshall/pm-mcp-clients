@@ -100,16 +100,36 @@ export function styleRulesOf(style: string): StyleRule[] {
 
   while (position < cleaned.length) {
     const open = cleaned.indexOf('{', position);
+    const statement = cleaned.indexOf(';', position);
+    // A statement at-rule (`@import`, `@charset`) ends at a `;` and opens no rule: step over it, so
+    // it never becomes part of the next selector and swallows the rule that follows it.
+    if (statement >= 0 && (open < 0 || statement < open)) {
+      position = statement + 1;
+      continue;
+    }
     if (open < 0) {
       break;
     }
     const selector = cleaned.slice(position, open).trim();
     let depth = 1;
     let index = open + 1;
+    let quote: string | null = null;
     while (index < cleaned.length && depth > 0) {
-      if (cleaned[index] === '{') {
+      const char = cleaned[index];
+      if (quote) {
+        // A brace inside a string (`content: "{"`) is data, not a block: it never moves the depth.
+        if (char === '\\') {
+          index += 2;
+          continue;
+        }
+        if (char === quote) {
+          quote = null;
+        }
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (char === '{') {
         depth += 1;
-      } else if (cleaned[index] === '}') {
+      } else if (char === '}') {
         depth -= 1;
       }
       index += 1;
