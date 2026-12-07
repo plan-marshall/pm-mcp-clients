@@ -647,13 +647,27 @@ public final class PlanViewLevel {
     }
 
     private static String taskFacts(String locale, LeafTask task) {
-        return task.durationSeconds() > 0 ? Display.duration(locale, task.durationSeconds()) : "";
+        var parts = new ArrayList<String>(3);
+        if (task.durationSeconds() > 0) {
+            parts.add(Display.duration(locale, task.durationSeconds()));
+        }
+        if (task.outcome() != null && !task.outcome().isBlank()) {
+            parts.add(PlanViewFormatting.taskOutcome(locale, task.outcome()));
+        }
+        if (task.offTrack() != null) {
+            parts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
+                                Map.of("signal", PlanViewFormatting.clean(task.offTrack().signal()))));
+        }
+        return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
     }
 
     private static String jobFacts(String locale, LeafJob job) {
-        var parts = new ArrayList<String>(2);
+        var parts = new ArrayList<String>(3);
         if (job.durationSeconds() > 0) {
             parts.add(Display.duration(locale, job.durationSeconds()));
+        }
+        if (job.waitsSlot()) {
+            parts.add(MessageCatalogue.format(locale, "plan.leaf.job_waits_slot", Map.of()));
         }
         if (job.outcome() != null && !job.outcome().isBlank()) {
             parts.add(PlanViewFormatting.jobOutcome(locale, job.outcome()));

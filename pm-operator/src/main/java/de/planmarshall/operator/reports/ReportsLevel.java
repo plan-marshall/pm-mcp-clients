@@ -198,10 +198,10 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
                                                 .title(sanitize(report.subject()))
                                                 .facts(time)
                                                 .build(),
-                            details(locale, report), false, true);
+                            details(report), false, true);
     }
 
-    private static String details(String locale, ReportItem report) {
+    private static String details(ReportItem report) {
         var parts = new ArrayList<String>(2);
         var body = trimToNull(report.body());
         if (body != null) {

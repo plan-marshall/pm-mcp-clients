@@ -205,6 +205,7 @@ public final class ProjectWorkLevel {
                                                 .need(OverviewFormatting.needText(locale, epic.needsOperatorKind(),
                                                                     epic.needsOperatorCount()),
                                                                     labelRole(markerText))
+                                                .state("", null)
                                                 .title(kindText + "  " + title)
                                                 .facts(progress)
                                                 .build(),

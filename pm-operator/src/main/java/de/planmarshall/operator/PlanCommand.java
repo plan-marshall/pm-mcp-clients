@@ -796,6 +796,9 @@ public final class PlanCommand implements Callable<Integer> {
             if (task.durationSeconds() > 0) {
                 taskInfoParts.add(Display.duration(locale, task.durationSeconds()));
             }
+            if (task.outcome() != null && !task.outcome().isBlank()) {
+                taskInfoParts.add(OutputSafety.stripControlSequences(task.outcome()));
+            }
             if (task.offTrack() != null) {
                 taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
                                     Map.of(KEY_SIGNAL, OutputSafety.stripControlSequences(task.offTrack().signal()))));

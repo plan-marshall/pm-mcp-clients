@@ -32,6 +32,14 @@ final class PlanViewFormatting {
 
     static final String DOT_SEPARATOR = Glyphs.SEP;
     static final String PATH_SEPARATOR = " " + Glyphs.CHEVRON + " ";
+    private static final String SHORT_DONE = "plan.node.state.short.done";
+    private static final String SHORT_RUNNING = "plan.node.state.short.running";
+    private static final String SHORT_WAITING = "plan.node.state.short.waiting";
+    private static final String SHORT_FAILED = "plan.node.state.short.failed";
+    private static final String SHORT_PLANNED = "plan.node.state.short.planned";
+    private static final String SHORT_WAITS_SLOT = "plan.node.state.short.waits_slot";
+    private static final String SHORT_UNKNOWN = "plan.node.state.short.unknown";
+    private static final String RUNNING = "running";
 
     private PlanViewFormatting() {
     }
@@ -60,15 +68,16 @@ final class PlanViewFormatting {
      */
     static String shortTaskState(String locale, @Nullable String status) {
         if (status == null) {
-            return MessageCatalogue.format(locale, "plan.node.state.short.planned", Map.of());
+            return MessageCatalogue.format(locale, SHORT_PLANNED, Map.of());
         }
         return switch (status.toLowerCase(Locale.ROOT)) {
-            case "done", "submitted" -> MessageCatalogue.format(locale, "plan.node.state.short.done", Map.of());
-            case "running", "executing" -> MessageCatalogue.format(locale, "plan.node.state.short.running", Map.of());
-            case "waiting", "waiting_for_you" ->
-                MessageCatalogue.format(locale, "plan.node.state.short.waiting", Map.of());
-            case "failed" -> MessageCatalogue.format(locale, "plan.node.state.short.failed", Map.of());
-            default -> MessageCatalogue.format(locale, "plan.node.state.short.unknown", Map.of());
+            case "done", "submitted" -> MessageCatalogue.format(locale, SHORT_DONE, Map.of());
+            case RUNNING, "executing" -> MessageCatalogue.format(locale, SHORT_RUNNING, Map.of());
+            case "waiting", "waiting_for_you" -> MessageCatalogue.format(locale, SHORT_WAITING, Map.of());
+            case "failed" -> MessageCatalogue.format(locale, SHORT_FAILED, Map.of());
+            case "planned" -> MessageCatalogue.format(locale, SHORT_PLANNED, Map.of());
+            case "waits_slot" -> MessageCatalogue.format(locale, SHORT_WAITS_SLOT, Map.of());
+            default -> MessageCatalogue.format(locale, SHORT_UNKNOWN, Map.of());
         };
     }
 
@@ -78,13 +87,13 @@ final class PlanViewFormatting {
      */
     private static String shortKey(NodeState state) {
         return switch (state) {
-            case DONE -> "plan.node.state.short.done";
-            case RUNNING -> "plan.node.state.short.running";
-            case WAITING_FOR_OPERATOR -> "plan.node.state.short.waiting";
-            case FAILED -> "plan.node.state.short.failed";
+            case DONE -> SHORT_DONE;
+            case RUNNING -> SHORT_RUNNING;
+            case WAITING_FOR_OPERATOR -> SHORT_WAITING;
+            case FAILED -> SHORT_FAILED;
             case NOT_TAKEN -> "plan.node.state.short.not_taken";
             case NOT_IN_PLAN -> "plan.node.state.short.not_in_plan";
-            case PLANNED -> "plan.node.state.short.planned";
+            case PLANNED -> SHORT_PLANNED;
         };
     }
 
@@ -94,10 +103,10 @@ final class PlanViewFormatting {
      * @return the localized state label
      */
     static String phaseState(String locale, @Nullable String state) {
-        var clean = state != null ? state : "running";
+        var clean = state != null ? state : RUNNING;
         return switch (clean.toLowerCase(Locale.ROOT)) {
             case "done" -> MessageCatalogue.format(locale, "plan.node.state.done", Map.of());
-            case "running" -> MessageCatalogue.format(locale, "plan.node.state.running", Map.of());
+            case RUNNING -> MessageCatalogue.format(locale, "plan.node.state.running", Map.of());
             case "waiting", "waiting_for_you", "waiting_for_operator" ->
                 MessageCatalogue.format(locale, "plan.node.state.waiting", Map.of());
             case "failed" -> MessageCatalogue.format(locale, "plan.node.state.failed", Map.of());
