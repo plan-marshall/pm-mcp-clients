@@ -24,6 +24,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -95,8 +96,9 @@ public final class RuntimeCommand implements Callable<Integer> {
             return 0;
         }
         var err = spec.commandLine().getErr();
-        err.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                            "operator.system.timing_conflict", Map.of()));
+        err.println(OperatorStyle.of(context).paint(Style.Role.DANGER,
+                            MessageCatalogue.format(context.clientEnvironment().locale(),
+                                                "operator.system.timing_conflict", Map.of())));
         err.flush();
         return 2;
     }
@@ -133,9 +135,10 @@ public final class RuntimeCommand implements Callable<Integer> {
             var out = spec.commandLine().getOut();
             var locale = context.clientEnvironment().locale();
             var pid = status.get("pid");
-            out.println(pid != null
+            var line = pid != null
                                 ? MessageCatalogue.format(locale, "operator.runtime.status_running", Map.of("pid", pid))
-                                : MessageCatalogue.format(locale, "operator.runtime.status_running_no_pid", Map.of()));
+                                : MessageCatalogue.format(locale, "operator.runtime.status_running_no_pid", Map.of());
+            out.println(OperatorStyle.of(context).paint(Style.Role.RUNNING, line));
             out.flush();
             return 0;
         }
@@ -196,7 +199,9 @@ public final class RuntimeCommand implements Callable<Integer> {
                     throw new OperatorRefusedException("runtime stop", response);
                 }
                 var statusKey = stopNow ? "operator.runtime.status_stopping" : "operator.runtime.status_draining";
-                out.println(MessageCatalogue.get(context.clientEnvironment().locale(), statusKey));
+                var role = stopNow ? Style.Role.DANGER : Style.Role.ATTENTION;
+                out.println(OperatorStyle.of(context).paint(role,
+                                    MessageCatalogue.get(context.clientEnvironment().locale(), statusKey)));
             } catch (RuntimeUnavailableException _) {
                 var refusal = RuntimeActDialogue.notStopped(context);
                 RuntimeActDialogue.print(context, out, spec.commandLine().getErr(), refusal);
@@ -216,8 +221,10 @@ public final class RuntimeCommand implements Callable<Integer> {
         private int withdraw(PrintWriter out) throws IOException {
             var response = context.runtime(false).send(HttpRequest.delete(OPERATOR_STOP));
             var locale = context.clientEnvironment().locale();
+            var style = OperatorStyle.of(context);
             if (response.status() == 200 || response.status() == 204) {
-                out.println(MessageCatalogue.format(locale, "system.stopping.withdrawn", Map.of()));
+                out.println(style.paint(Style.Role.DONE,
+                                    MessageCatalogue.format(locale, "system.stopping.withdrawn", Map.of())));
                 out.flush();
                 return 0;
             }
@@ -226,7 +233,7 @@ public final class RuntimeCommand implements Callable<Integer> {
                 throw new OperatorRefusedException("runtime stop --withdraw", response);
             }
             var err = spec.commandLine().getErr();
-            err.println(MessageCatalogue.format(locale, refusal, Map.of()));
+            err.println(style.paint(Style.Role.DANGER, MessageCatalogue.format(locale, refusal, Map.of())));
             err.flush();
             return PmOperator.EXIT_FAILURE;
         }
@@ -298,7 +305,9 @@ public final class RuntimeCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", OPERATOR_STOP, JsonTree.write(body)));
             if (response.status() == 200 || response.status() == 202) {
-                out.println(MessageCatalogue.get(context.clientEnvironment().locale(), "operator.runtime.status_restarting"));
+                out.println(OperatorStyle.of(context).paint(Style.Role.RUNNING,
+                                    MessageCatalogue.get(context.clientEnvironment().locale(),
+                                                        "operator.runtime.status_restarting")));
                 out.flush();
                 return 0;
             }
@@ -375,7 +384,8 @@ public final class RuntimeCommand implements Callable<Integer> {
             if (response.status() != 200) {
                 throw new OperatorRefusedException("runtime upgrade --check", response);
             }
-            out.println(MessageCatalogue.get(locale, "operator.runtime.upgrade.check_completed"));
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                MessageCatalogue.get(locale, "operator.runtime.upgrade.check_completed")));
             out.flush();
             return 0;
         }
@@ -386,7 +396,8 @@ public final class RuntimeCommand implements Callable<Integer> {
             if (response.status() != 200 && response.status() != 204) {
                 throw new OperatorRefusedException("runtime upgrade --withdraw", response);
             }
-            out.println(MessageCatalogue.get(locale, "operator.runtime.status_upgrade_withdrawn"));
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                MessageCatalogue.get(locale, "operator.runtime.status_upgrade_withdrawn")));
             out.flush();
             return 0;
         }
@@ -412,7 +423,9 @@ public final class RuntimeCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", "/api/v1/operator/runtime/upgrade", JsonTree.write(body)));
             if (response.status() == 200 || response.status() == 202) {
-                out.println(MessageCatalogue.get(context.clientEnvironment().locale(), "operator.runtime.status_upgrading"));
+                out.println(OperatorStyle.of(context).paint(Style.Role.RUNNING,
+                                    MessageCatalogue.get(context.clientEnvironment().locale(),
+                                                        "operator.runtime.status_upgrading")));
                 out.flush();
                 return 0;
             }

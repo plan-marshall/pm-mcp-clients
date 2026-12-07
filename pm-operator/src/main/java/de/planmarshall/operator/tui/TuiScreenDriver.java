@@ -265,8 +265,8 @@ public final class TuiScreenDriver {
         Objects.requireNonNull(renderer, "renderer");
         Objects.requireNonNull(handler, "handler");
         if (terminal.getColumns() < TuiLayout.MIN_COLUMNS) {
-            terminal.writer().println(MessageCatalogue.format(locale,
-                                "operator.overview.too_narrow", Map.of()));
+            terminal.writer().println(layout.text(layout.style().paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(locale, "operator.overview.too_narrow", Map.of()))));
             terminal.writer().flush();
             return Result.TOO_NARROW;
         }

@@ -32,6 +32,7 @@ import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.overview.OverviewFullScreenApp.InitialSelection;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiScreenDriver;
 
@@ -139,7 +140,8 @@ public final class ProjectsCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         if (response.status() == 200) {
             var explorer = parseExplorer(response.body());
-            renderExplorer(out, explorer, filter, context.clientEnvironment().locale(), context.clock());
+            renderExplorer(out, explorer, filter, context.clientEnvironment().locale(), context.clock(),
+                                OperatorStyle.of(context));
         } else {
             throw new OperatorRefusedException("projects", response);
         }
@@ -176,109 +178,127 @@ public final class ProjectsCommand implements Callable<Integer> {
     }
 
     private static void renderExplorer(PrintWriter out, ProjectExplorer explorer, @Nullable String filter, String locale,
-                        Clock clock) {
+                        Clock clock, Style style) {
         if (explorer.allProjects().isEmpty() && explorer.beingAdded().isEmpty() && explorer.favourites().isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "project.explorer.empty", Map.of()));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.format(locale, "project.explorer.empty", Map.of())));
             return;
         }
 
-        out.println(MessageCatalogue.format(locale, "project.explorer.title", Map.of()));
-        out.println(Glyphs.RULE.repeat(77));
+        out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "project.explorer.title", Map.of())));
+        out.println(style.paint(Style.Role.MUTED, Glyphs.RULE.repeat(77)));
 
         if (filter != null && !filter.isBlank()) {
-            renderFiltered(out, explorer.allProjects(), filter, locale, clock);
+            renderFiltered(out, explorer.allProjects(), filter, locale, clock, style);
             return;
         }
 
-        renderBeingAdded(out, explorer.beingAdded(), locale);
-        renderFavourites(out, explorer.favourites(), locale, clock);
-        renderRecent(out, explorer.recent(), locale, clock);
-        renderAll(out, explorer.allProjects(), locale, clock);
+        renderBeingAdded(out, explorer.beingAdded(), locale, style);
+        renderFavourites(out, explorer.favourites(), locale, clock, style);
+        renderRecent(out, explorer.recent(), locale, clock, style);
+        renderAll(out, explorer.allProjects(), locale, clock, style);
     }
 
     private static void renderFiltered(PrintWriter out, List<EnrolledProject> allProjects, String filter, String locale,
-                        Clock clock) {
+                        Clock clock, Style style) {
         var query = filter.trim().toLowerCase(Locale.ROOT);
         var matches = allProjects.stream()
                             .filter(p -> p.projectId().toLowerCase(Locale.ROOT).contains(query)
                                                 || p.displayName().toLowerCase(Locale.ROOT).contains(query))
                             .toList();
         if (matches.isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "project.explorer.no_matches",
-                                Map.of("filter", OutputSafety.stripControlSequences(filter))));
+            out.println(style.paint(Style.Role.MUTED, MessageCatalogue.format(locale, "project.explorer.no_matches",
+                                Map.of("filter", OutputSafety.stripControlSequences(filter)))));
         } else {
-            out.println(MessageCatalogue.format(locale, "project.explorer.matches", Map.of(
-                                "filter", OutputSafety.stripControlSequences(filter), KEY_COUNT, matches.size())));
+            out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "project.explorer.matches", Map.of(
+                                "filter", OutputSafety.stripControlSequences(filter), KEY_COUNT, matches.size()))));
             for (var p : matches) {
-                printProjectRow(out, p, locale, clock);
+                printProjectRow(out, p, locale, clock, style);
             }
         }
     }
 
-    private static void renderBeingAdded(PrintWriter out, List<BeingAddedProject> beingAdded, String locale) {
+    private static void renderBeingAdded(PrintWriter out, List<BeingAddedProject> beingAdded, String locale,
+                        Style style) {
         if (beingAdded.isEmpty()) {
             return;
         }
-        out.println(MessageCatalogue.format(locale, "project.adding.title", Map.of()));
+        out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "project.adding.title", Map.of())));
         for (var b : beingAdded) {
             var safePath = OutputSafety.stripControlSequences(b.checkoutPath());
             var safeStep = OutputSafety.stripControlSequences(b.currentStep());
-            out.println("    " + MessageCatalogue.format(locale, "project.adding.row", Map.of(
+            var row = MessageCatalogue.format(locale, "project.adding.row", Map.of(
                                 "path", safePath, "step", safeStep,
-                                "done", b.stepNumber(), "total", b.totalSteps())));
+                                "done", b.stepNumber(), "total", b.totalSteps()));
+            int pathIndex = row.indexOf(safePath);
+            int searchFrom = pathIndex >= 0 ? pathIndex + safePath.length() : 0;
+            int stepStart = row.indexOf(safeStep, searchFrom);
+            var painted = stepStart >= 0
+                                ? row.substring(0, stepStart) + style.paint(Style.Role.RUNNING, row.substring(stepStart))
+                                : row;
+            out.println("    " + painted);
         }
     }
 
-    private static void renderFavourites(PrintWriter out, List<EnrolledProject> favourites, String locale, Clock clock) {
+    private static void renderFavourites(PrintWriter out, List<EnrolledProject> favourites, String locale, Clock clock,
+                        Style style) {
         if (favourites.isEmpty()) {
             return;
         }
-        out.println(MessageCatalogue.format(locale, "project.explorer.favourites", Map.of()));
+        out.println(style.paint(Style.Role.PLACE,
+                            MessageCatalogue.format(locale, "project.explorer.favourites", Map.of())));
         for (var p : favourites) {
-            printProjectRow(out, p, locale, clock);
+            printProjectRow(out, p, locale, clock, style);
         }
     }
 
-    private static void renderRecent(PrintWriter out, List<EnrolledProject> recent, String locale, Clock clock) {
+    private static void renderRecent(PrintWriter out, List<EnrolledProject> recent, String locale, Clock clock,
+                        Style style) {
         if (recent.isEmpty()) {
             return;
         }
-        out.println(MessageCatalogue.format(locale, "project.explorer.recent", Map.of()));
+        out.println(style.paint(Style.Role.PLACE,
+                            MessageCatalogue.format(locale, "project.explorer.recent", Map.of())));
         for (var p : recent) {
-            printProjectRow(out, p, locale, clock);
+            printProjectRow(out, p, locale, clock, style);
         }
     }
 
-    private static void renderAll(PrintWriter out, List<EnrolledProject> allProjects, String locale, Clock clock) {
+    private static void renderAll(PrintWriter out, List<EnrolledProject> allProjects, String locale, Clock clock,
+                        Style style) {
         if (allProjects.isEmpty()) {
             return;
         }
         var allTitle = MessageCatalogue.format(locale, "project.explorer.all", Map.of());
         var byName = MessageCatalogue.format(locale, "project.explorer.by_name", Map.of());
-        out.println(allTitle + " (" + byName + ")");
+        out.println(style.paint(Style.Role.PLACE, allTitle + " (" + byName + ")"));
         for (var p : allProjects) {
-            printProjectRow(out, p, locale, clock);
+            printProjectRow(out, p, locale, clock, style);
         }
     }
 
-    private static void printProjectRow(PrintWriter out, EnrolledProject project, String locale, Clock clock) {
+    private static void printProjectRow(PrintWriter out, EnrolledProject project, String locale, Clock clock,
+                        Style style) {
         var mark = project.isFavourite() ? "  " + Glyphs.STAR + " " : "    ";
         var name = OutputSafety.stripControlSequences(project.displayName());
         var readiness = switch (project.readiness()) {
-            case READY -> MessageCatalogue.format(locale, "project.state.ready", Map.of());
-            case RELEASED -> MessageCatalogue.format(locale, "project.state.released", Map.of());
-            case SETUP_NEEDS -> MessageCatalogue.format(locale, "project.state.setup_needs", Map.of("need",
-                                project.setupNeedsSummary() != null
-                                                    ? OutputSafety.stripControlSequences(project.setupNeedsSummary())
-                                                    : MessageCatalogue.format(locale, "project.state.setup", Map.of())));
+            case READY -> style.paint(Style.Role.DONE, MessageCatalogue.format(locale, "project.state.ready", Map.of()));
+            case RELEASED -> style.paint(Style.Role.MUTED,
+                                MessageCatalogue.format(locale, "project.state.released", Map.of()));
+            case SETUP_NEEDS -> style.paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(locale, "project.state.setup_needs", Map.of("need",
+                                                    project.setupNeedsSummary() != null
+                                                                        ? OutputSafety.stripControlSequences(project.setupNeedsSummary())
+                                                                        : MessageCatalogue.format(locale, "project.state.setup", Map.of()))));
         };
 
         var sb = new StringBuilder();
         sb.append(mark).append(String.format("%-18s", name)).append("   ").append(readiness);
 
         if (project.needsOperatorCount() > 0) {
-            sb.append("   ").append(MessageCatalogue.format(locale, "project.explorer.needs_you",
-                                Map.of(KEY_COUNT, project.needsOperatorCount())));
+            sb.append("   ").append(style.paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(locale, "project.explorer.needs_you",
+                                                    Map.of(KEY_COUNT, project.needsOperatorCount()))));
         }
 
         var work = new ArrayList<String>();
@@ -291,11 +311,11 @@ public final class ProjectsCommand implements Callable<Integer> {
                                 Map.of(KEY_COUNT, project.activeEpicsCount())));
         }
         if (!work.isEmpty()) {
-            sb.append("   ").append(String.join(Glyphs.SEP, work));
+            sb.append("   ").append(style.paint(Style.Role.MUTED, String.join(Glyphs.SEP, work)));
         }
 
         if (project.lastActive() != null) {
-            sb.append("   ").append(formatRelativeTime(locale, project.lastActive(), clock));
+            sb.append("   ").append(style.paint(Style.Role.MUTED, formatRelativeTime(locale, project.lastActive(), clock)));
         }
 
         out.println(sb.toString().stripTrailing());

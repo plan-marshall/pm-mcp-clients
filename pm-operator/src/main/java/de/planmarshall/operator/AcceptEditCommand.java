@@ -392,8 +392,9 @@ public final class AcceptEditCommand implements Callable<Integer> {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             final String line;
             try {
-                line = reader.readLine(MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of())
-                                    + " " + Glyphs.CHEVRON + " ");
+                line = reader.readLine(AsciiOutput.text(context,
+                                    MessageCatalogue.format(locale, "enrolment.accept.confirm", Map.of())
+                                                        + " " + Glyphs.CHEVRON + " "));
             } catch (UserInterruptException _) {
                 throw new StartPrompt.InterruptException();
             } catch (EndOfFileException | IOError _) {

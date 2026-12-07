@@ -545,6 +545,7 @@ class ExitCodesTest {
 
     private Map<String, String> environment() {
         var environment = new HashMap<>(fixture.environment());
+        environment.putIfAbsent("TERM", "dumb");
         environment.putAll(extraEnvironment);
         return environment;
     }

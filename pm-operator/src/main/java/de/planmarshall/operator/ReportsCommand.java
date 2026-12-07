@@ -14,6 +14,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
@@ -25,6 +26,7 @@ import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -75,33 +77,35 @@ public final class ReportsCommand implements Callable<Integer> {
 
         var response = context.runtime(true).send(HttpRequest.get(path));
         if (response.status() == 200) {
-            printReports(out, context.clientEnvironment().locale(), response.bodyText());
+            printReports(out, context.clientEnvironment().locale(), response.bodyText(), OperatorStyle.of(context));
             return 0;
         }
         throw new OperatorRefusedException("reports", response);
     }
 
-    private static void printReports(PrintWriter out, String locale, String bodyText) throws IOException {
+    private static void printReports(PrintWriter out, String locale, String bodyText, Style style) throws IOException {
         var page = ReportsPage.fromJson(bodyText);
         if (page.items().isEmpty()) {
-            out.println(MessageCatalogue.get(locale, "report.list.empty"));
+            out.println(style.paint(Style.Role.MUTED, MessageCatalogue.get(locale, "report.list.empty")));
             out.flush();
             return;
         }
 
-        out.println(MessageCatalogue.format(locale, "operator.reports.title",
-                            Map.of(KEY_COUNT, page.unreadCount())));
+        out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "operator.reports.title",
+                            Map.of(KEY_COUNT, page.unreadCount()))));
 
         var projectGroups = groupReportsByProject(page.items(), locale);
         for (var entry : projectGroups.entrySet()) {
-            printProjectGroup(out, locale, entry.getKey(), entry.getValue());
+            printProjectGroup(out, locale, entry.getKey(), entry.getValue(), style);
         }
 
         var firstId = page.items().get(0).id();
-        out.println(MessageCatalogue.format(locale, "operator.reports.read_hint", Map.of("id", firstId)));
+        out.println(style.paint(Style.Role.MUTED,
+                            MessageCatalogue.format(locale, "operator.reports.read_hint", Map.of("id", firstId))));
 
         if (page.hasOlder() && page.olderCount() > 0) {
-            out.println(MessageCatalogue.format(locale, "operator.reports.older", Map.of(KEY_COUNT, page.olderCount())));
+            out.println(style.paint(Style.Role.MUTED, MessageCatalogue.format(locale, "operator.reports.older",
+                                Map.of(KEY_COUNT, page.olderCount()))));
         }
         out.flush();
     }
@@ -120,8 +124,8 @@ public final class ReportsCommand implements Callable<Integer> {
     }
 
     private static void printProjectGroup(PrintWriter out, String locale, String projectName,
-                        List<ReportItem> projectItems) {
-        out.println(ConsoleNotice.stripControlSequences(projectName));
+                        List<ReportItem> projectItems, Style style) {
+        out.println(style.paint(Style.Role.PLACE, ConsoleNotice.stripControlSequences(projectName)));
 
         var epicGroups = new LinkedHashMap<String, List<ReportItem>>();
         var planItems = new ArrayList<ReportItem>();
@@ -138,16 +142,17 @@ public final class ReportsCommand implements Callable<Integer> {
         }
 
         for (var epicEntry : epicGroups.entrySet()) {
-            out.println("  " + ConsoleNotice.stripControlSequences(epicEntry.getKey()));
+            out.println(style.paint(Style.Role.PLACE,
+                                "  " + ConsoleNotice.stripControlSequences(epicEntry.getKey())));
             for (var item : epicEntry.getValue()) {
-                printReportItem(out, locale, item, "    ");
+                printReportItem(out, locale, item, "    ", style);
             }
         }
         for (var item : planItems) {
-            printReportItem(out, locale, item, "  ");
+            printReportItem(out, locale, item, "  ", style);
         }
         for (var item : projSelfItems) {
-            printReportItem(out, locale, item, "  ");
+            printReportItem(out, locale, item, "  ", style);
         }
     }
 
@@ -162,7 +167,7 @@ public final class ReportsCommand implements Callable<Integer> {
         return ConsoleNotice.stripControlSequences(targetName);
     }
 
-    private static void printReportItem(PrintWriter out, String locale, ReportItem item, String indent) {
+    private static void printReportItem(PrintWriter out, String locale, ReportItem item, String indent, Style style) {
         var id = ConsoleNotice.stripControlSequences(item.id());
         var targetName = resolveTargetName(item, locale);
         var subject = ConsoleNotice.stripControlSequences(item.subject());
@@ -172,27 +177,68 @@ public final class ReportsCommand implements Callable<Integer> {
                             Map.of("time", ConsoleNotice.stripControlSequences(item.sent())))
                             : created;
 
-        out.printf("%s%-10s %-19s %-37s %s%n", indent, id, targetName, subject, timeStr);
+        var subjectRole = subjectRole(item);
+        var subjectCol = String.format("%-37s", subject);
+        var styledSubject = subjectRole == null
+                            ? subjectCol
+                            : OperatorStyle.highlight(subjectCol, subject, subjectRole, style, 0);
+        out.println(String.format("%s%-10s %-19s ", indent, id, targetName)
+                            + styledSubject + " " + style.paint(Style.Role.MUTED, timeStr));
 
         var body = item.body() != null && !item.body().isBlank() ? ConsoleNotice.stripControlSequences(item.body()) : "";
         var detailHint = item.detail() != null && !item.detail().isBlank()
                             ? MessageCatalogue.format(locale, "operator.reports.open_hint", Map.of("id", id)) : "";
 
-        printItemBodyAndDetail(out, indent, body, detailHint);
+        printItemBodyAndDetail(out, indent, body, detailHint, style);
     }
 
-    private static void printItemBodyAndDetail(PrintWriter out, String indent, String body, String detailHint) {
+    private static Style.@Nullable Role subjectRole(ReportItem item) {
+        return switch (item.kind()) {
+            case PROJECT_ONBOARDED, PROJECT_RELEASED, PLAN_HOLD_RELEASED, EPIC_THROUGH, EPIC_RECUT_APPLIED ->
+                Style.Role.DONE;
+            case TASK_OFF_TRACK, SOURCE_FLAGGED, EPIC_WAITS_OVERLAP, DECISION_CLOSED_ELSEWHERE,
+                SYSTEM_CLEANUP_DUE -> Style.Role.ATTENTION;
+            case PLAN_ENDED, EPIC_ENDED -> endedRole(item);
+            case PLAN_STARTED, PLAN_REVISED, EPIC_LAUNCHABLE -> null;
+        };
+    }
+
+    private static Style.@Nullable Role endedRole(ReportItem item) {
+        var outcome = item.subjectParams().get("outcome");
+        if (outcome != null) {
+            return OperatorStyle.stateRole(String.valueOf(outcome));
+        }
+        var lower = item.subject().toLowerCase(Locale.ROOT);
+        int marker = lower.indexOf("ended:");
+        if (marker < 0) {
+            marker = lower.indexOf("beendet:");
+        }
+        var tail = marker >= 0 ? lower.substring(marker) : "";
+        if (tail.contains("failed") || tail.contains("aborted") || tail.contains("cancelled")
+                            || tail.contains("abandoned")) {
+            return Style.Role.DANGER;
+        }
+        if (tail.contains("merged") || tail.contains("completed") || tail.contains("done")) {
+            return Style.Role.DONE;
+        }
+        return null;
+    }
+
+    private static void printItemBodyAndDetail(PrintWriter out, String indent, String body, String detailHint,
+                        Style style) {
         if (body.isEmpty() && detailHint.isEmpty()) {
             return;
         }
         var secondIndent = indent + "          ";
+        String line;
         if (!body.isEmpty() && !detailHint.isEmpty()) {
-            out.printf("%s%-48s %s%n", secondIndent, body, detailHint);
-        } else if (!body.isEmpty()) {
-            out.printf("%s%s%n", secondIndent, body);
+            line = String.format("%s%-48s %s", secondIndent, body, detailHint);
+        } else if (body.isEmpty()) {
+            line = String.format("%s%48s%s", secondIndent, "", detailHint);
         } else {
-            out.printf("%s%48s%s%n", secondIndent, "", detailHint);
+            line = String.format("%s%s", secondIndent, body);
         }
+        out.println(style.paint(Style.Role.MUTED, line));
     }
 
     @Command(name = "read", description = "Marks reports read.")
@@ -250,14 +296,16 @@ public final class ReportsCommand implements Callable<Integer> {
                                                     ReadReportsRequest.of(ids).toJson()));
             if (response.status() == 200 || response.status() == 204) {
                 var parsed = ReadReportsResponse.fromJson(response.bodyText());
-                out.println(GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(), KEY_READ_DONE,
-                                    Map.of(KEY_COUNT, parsed.markedCount())));
+                var style = OperatorStyle.of(context);
+                out.println(style.paint(Style.Role.DONE, GLYPH_CHECK + MessageCatalogue.format(
+                                    context.clientEnvironment().locale(), KEY_READ_DONE,
+                                    Map.of(KEY_COUNT, parsed.markedCount()))));
                 // The command reads only the first page it lists: say so instead of letting the
                 // operator read "marked read" as "nothing unread is left" (decision 10).
                 if (page.hasOlder() && page.olderCount() > 0) {
-                    out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                        "operator.reports.read_all.older",
-                                        Map.of(KEY_COUNT, page.olderCount())));
+                    out.println(style.paint(Style.Role.MUTED, MessageCatalogue.format(
+                                        context.clientEnvironment().locale(), "operator.reports.read_all.older",
+                                        Map.of(KEY_COUNT, page.olderCount()))));
                 }
                 out.flush();
                 return 0;
@@ -284,16 +332,21 @@ public final class ReportsCommand implements Callable<Integer> {
                 // A body that names its cause words the refusal, as `plan <id>` does; a bare 404 keeps
                 // the report's own line.
                 var refusal = new OperatorRefusedException("reports read", response);
+                var style = OperatorStyle.of(context);
                 if (response.status() == 404 && refusal.rawCode() == null && refusal.serverMessage() == null) {
-                    err.println(MessageCatalogue.format(locale, "operator.reports.not_found", Map.of("id", id)));
+                    err.println(style.paint(Style.Role.DANGER,
+                                        MessageCatalogue.format(locale, "operator.reports.not_found",
+                                                            Map.of("id", id))));
                     err.flush();
                 } else {
-                    RefusalRenderer.render(err, locale, refusal);
+                    RefusalRenderer.render(err, locale, refusal, style);
                 }
             }
             if (marked > 0) {
                 // The success line names what was marked; with nothing marked there is no success.
-                out.println(GLYPH_CHECK + MessageCatalogue.format(locale, KEY_READ_DONE, Map.of(KEY_COUNT, marked)));
+                out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                    GLYPH_CHECK + MessageCatalogue.format(locale, KEY_READ_DONE,
+                                                        Map.of(KEY_COUNT, marked))));
                 out.flush();
             }
             return refused ? 1 : 0;

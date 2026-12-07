@@ -202,9 +202,9 @@ public final class ProjectWorkLevel {
         var details = detailsParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailsParts);
 
         return new TuiRow(epic.epicId(), List.of(
-                            markerText.isEmpty() ? TuiSegment.plain(markerCol)
-                                                : TuiSegment.styled(markerCol, Style.Role.ATTENTION),
-                            TuiSegment.plain(String.format("%s  %-30s %s", kindText, title, progress))),
+                                                markerText.isEmpty() ? TuiSegment.plain(markerCol)
+                                                                    : TuiSegment.styled(markerCol, Style.Role.ATTENTION),
+                                                TuiSegment.plain(String.format("%s  %-30s %s", kindText, title, progress))),
                             details, needs, true);
     }
 
@@ -226,7 +226,7 @@ public final class ProjectWorkLevel {
         } else {
             var markerCol = formatMarkerColumn(markerText);
             segments.add(markerText.isEmpty() ? TuiSegment.plain(markerCol)
-                                                : TuiSegment.styled(markerCol, Style.Role.ATTENTION));
+                                : TuiSegment.styled(markerCol, Style.Role.ATTENTION));
             segments.add(TuiSegment.plain(String.format("%s  %-30s ", kind, title)));
         }
         var stateRole = roleOfPhaseState(plan.phaseState());

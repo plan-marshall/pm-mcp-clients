@@ -29,6 +29,8 @@ import de.planmarshall.operator.tui.Glyphs;
 @UtilityClass
 public class AsciiOutput {
 
+    private static final String ENVIRONMENT = "environment";
+
     /**
      * @param out         the writer the verb prints on
      * @param environment the process environment, whose locale decides
@@ -36,8 +38,36 @@ public class AsciiOutput {
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment) {
         Objects.requireNonNull(out, "out");
-        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(environment, ENVIRONMENT);
+        if (out instanceof AsciiPrintWriter) {
+            return out;
+        }
         return Glyphs.asciiMode(environment) ? new AsciiPrintWriter(out) : out;
+    }
+
+    /**
+     * Converts a prompt, title, notification, or {@code printAbove} text through the ASCII table
+     * when the operator context's environment is not UTF-8.
+     *
+     * @param context the operator context
+     * @param text    the text to convert
+     * @return the text, converted when the context's locale is not UTF-8
+     */
+    public static String text(OperatorContext context, String text) {
+        return text(Objects.requireNonNull(context, "context").environment(), text);
+    }
+
+    /**
+     * Converts text through the ASCII table when the environment's locale is not UTF-8.
+     *
+     * @param environment the process environment
+     * @param text        the text to convert
+     * @return the text, converted when the environment's locale is not UTF-8
+     */
+    public static String text(Map<String, String> environment, String text) {
+        Objects.requireNonNull(environment, ENVIRONMENT);
+        Objects.requireNonNull(text, "text");
+        return Glyphs.asciiMode(environment) ? Glyphs.ascii(text) : text;
     }
 
     /**
@@ -49,7 +79,7 @@ public class AsciiOutput {
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment, boolean machineReadable) {
         Objects.requireNonNull(out, "out");
-        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(environment, ENVIRONMENT);
         return machineReadable ? out : of(out, environment);
     }
 

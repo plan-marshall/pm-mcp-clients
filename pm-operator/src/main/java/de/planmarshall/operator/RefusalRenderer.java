@@ -199,7 +199,20 @@ public final class RefusalRenderer {
      * Renders an {@link OperatorRefusedException} to a writer, with the arguments its texts name.
      */
     public static void render(PrintWriter out, @Nullable String locale, OperatorRefusedException exception) {
-        var style = Style.forProcess();
+        render(out, locale, exception, Style.forProcess());
+    }
+
+    /**
+     * Renders an {@link OperatorRefusedException} to a writer, its title line in the design's
+     * danger role.
+     *
+     * @param out       the writer
+     * @param locale    the interface locale, or {@code null}
+     * @param exception the refusal
+     * @param style     the colour roles and weights the terminal allows
+     */
+    public static void render(PrintWriter out, @Nullable String locale, OperatorRefusedException exception,
+                        Style style) {
         for (var line : linesOf(locale, exception)) {
             out.println(line.startsWith(GLYPH_REFUSED) ? style.paint(Style.Role.DANGER, line) : line);
         }

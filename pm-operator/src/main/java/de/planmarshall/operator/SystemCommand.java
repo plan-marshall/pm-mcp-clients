@@ -12,6 +12,10 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -22,12 +26,17 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.runtime.RuntimeUnavailableException;
+import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
+import de.planmarshall.api.system.WorkerMetric;
+import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.system.SystemFormatting;
+import de.planmarshall.operator.system.SystemLevel;
 import de.planmarshall.operator.system.SystemView;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiScreenDriver;
 
@@ -48,6 +57,7 @@ public final class SystemCommand implements Callable<Integer> {
 
     private static final String FOOTER = "plans" + Glyphs.SEP + "cleanup" + Glyphs.SEP + "system --window today"
                         + Glyphs.SEP + "system --by role";
+    private static final String KEY_COUNT = "count";
 
     private final OperatorContext context;
 
@@ -187,15 +197,163 @@ public final class SystemCommand implements Callable<Integer> {
      */
     void printSnapshot(PrintWriter out, SystemSnapshot snapshot) {
         var locale = context.clientEnvironment().locale();
-        var lifecycle = SystemView.lifecycleLine(locale, readStatus());
+        var style = OperatorStyle.of(context);
+        var status = readStatus();
+        var lifecycle = SystemView.lifecycleLine(locale, status);
         if (lifecycle != null) {
-            out.println(lifecycle);
+            var lifecycleRole = status != null && (status.state() == RuntimeLifecycleState.STOPPING
+                                || status.state() == RuntimeLifecycleState.STOPPED)
+                                ? Style.Role.DANGER
+                                : Style.Role.ATTENTION;
+            out.println(style.paint(lifecycleRole, lifecycle));
         }
-        out.println(MessageCatalogue.format(locale, "system.view.title", Map.of()));
-        for (var line : SystemView.printedLines(snapshot, locale, by)) {
-            out.println(line);
+        out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "system.view.title", Map.of())));
+        for (var figure : SystemView.root(snapshot, locale, snapshot.window(), by)) {
+            printFigure(out, snapshot, figure, locale, style);
         }
-        out.println(FOOTER);
+        out.println(style.paint(Style.Role.MUTED, FOOTER));
+    }
+
+    private static void printFigure(PrintWriter out, SystemSnapshot snapshot, SystemView.Figure figure,
+                        String locale, Style style) {
+        var header = String.format(Locale.ROOT, "%-9s ", figure.label());
+        if (figure.printedHeadline() != null) {
+            header += figure.printedHeadline() + SystemView.DOT;
+        }
+        var paintedHeader = OperatorStyle.highlight(header, figure.label(), Style.Role.PLACE, style, 0);
+        var lineText = hasStateTokens(figure.id())
+                            ? paintSystemStates(figure.line(), locale, style)
+                            : figure.line();
+        out.println(paintedHeader + lineText);
+        if (SystemLevel.ROW_WORKERS.equals(figure.id())) {
+            for (var worker : snapshot.workers()) {
+                out.println("          " + paintWorkerDetail(worker, locale, style));
+            }
+            return;
+        }
+        for (var detail : figure.details()) {
+            out.println("          " + paintSystemDetail(figure.id(), detail, locale, style));
+        }
+    }
+
+    private static String paintWorkerDetail(WorkerMetric worker, String locale, Style style) {
+        var role = OperatorStyle.stateRole(worker.state().value());
+        if (role == null) {
+            return style.paint(Style.Role.MUTED, SystemView.workerLine(locale, worker));
+        }
+        return SystemView.workerLine(locale, worker, state -> style.paint(role, state));
+    }
+
+    private static boolean hasStateTokens(String figureId) {
+        return SystemLevel.ROW_WORK.equals(figureId)
+                            || SystemLevel.ROW_WORKERS.equals(figureId)
+                            || SystemLevel.ROW_JOBS.equals(figureId)
+                            || SystemLevel.ROW_MODELS.equals(figureId);
+    }
+
+    private static String paintSystemDetail(String figureId, String detail, String locale, Style style) {
+        if (hasStateTokens(figureId)) {
+            var painted = paintSystemStates(detail, locale, style);
+            if (!painted.equals(detail)) {
+                return painted;
+            }
+        }
+        return style.paint(Style.Role.MUTED, detail);
+    }
+
+    private static String paintSystemStates(String line, String locale, Style style) {
+        var tokens = new LinkedHashMap<String, Style.Role>();
+        for (var state : List.of("running", "waiting_for_you", "held", "paused", "pausing")) {
+            putStateToken(tokens, overviewState(locale, state), OperatorStyle.stateRole(state));
+        }
+        for (var worker : WorkerState.values()) {
+            putStateToken(tokens, MessageCatalogue.format(locale, "system.workers.state",
+                                Map.of("state", worker.value())), OperatorStyle.stateRole(worker.value()));
+        }
+        putStateToken(tokens, MessageCatalogue.format(locale, "system.work.recovering", Map.of()),
+                            Style.Role.ATTENTION);
+        var result = highlightTokens(line, tokens, style);
+        return paintModelCounters(result, locale, style);
+    }
+
+    private static void putStateToken(Map<String, Style.Role> tokens, String text, Style.@Nullable Role role) {
+        if (!text.isEmpty() && role != null) {
+            tokens.putIfAbsent(text, role);
+        }
+    }
+
+    private static String paintModelCounters(String line, String locale, Style style) {
+        int extrasStart = modelExtrasStart(line);
+        if (extrasStart < 0) {
+            return line;
+        }
+        var result = line;
+        var errorWord = wordAfterNumber(MessageCatalogue.format(locale, "system.models.error", Map.of(KEY_COUNT, 2)));
+        var retryWord = wordAfterNumber(MessageCatalogue.format(locale, "system.models.retry", Map.of(KEY_COUNT, 2)));
+        var singleError = wordAfterNumber(MessageCatalogue.format(locale, "system.models.error", Map.of(KEY_COUNT, 1)));
+        var singleRetry = wordAfterNumber(MessageCatalogue.format(locale, "system.models.retry", Map.of(KEY_COUNT, 1)));
+        result = OperatorStyle.highlight(result, errorWord, Style.Role.DANGER, style, extrasStart);
+        if (result.equals(line)) {
+            result = OperatorStyle.highlight(result, singleError, Style.Role.DANGER, style, extrasStart);
+        }
+        var afterError = result;
+        result = OperatorStyle.highlight(result, retryWord, Style.Role.ATTENTION, style, extrasStart);
+        if (result.equals(afterError)) {
+            result = OperatorStyle.highlight(result, singleRetry, Style.Role.ATTENTION, style, extrasStart);
+        }
+        return result;
+    }
+
+    private static int modelExtrasStart(String line) {
+        int col = Math.min(22, line.length());
+        while (col < line.length() && line.charAt(col) == ' ') {
+            col++;
+        }
+        int sep = line.indexOf("   ", col);
+        return sep >= 0 ? sep + 3 : -1;
+    }
+
+    private static String wordAfterNumber(String phrase) {
+        int space = phrase.indexOf(' ');
+        return space >= 0 && space + 1 < phrase.length() ? phrase.substring(space + 1) : phrase;
+    }
+
+    private static String highlightTokens(String line, Map<String, Style.Role> tokens, Style style) {
+        if (tokens.isEmpty() || line.isEmpty()) {
+            return line;
+        }
+        var ordered = tokens.entrySet().stream()
+                            .sorted(Comparator.<Map.Entry<String, Style.Role>>comparingInt(
+                                                entry -> entry.getKey().length()).reversed())
+                            .toList();
+        var out = new StringBuilder(line.length());
+        int pos = 0;
+        while (pos < line.length()) {
+            var matched = findTokenAt(line, pos, ordered);
+            if (matched != null) {
+                out.append(style.paint(matched.getValue(), matched.getKey()));
+                pos += matched.getKey().length();
+            } else {
+                out.append(line.charAt(pos));
+                pos++;
+            }
+        }
+        return out.toString();
+    }
+
+    private static Map.@Nullable Entry<String, Style.Role> findTokenAt(String line, int pos,
+                        List<Map.Entry<String, Style.Role>> ordered) {
+        for (var entry : ordered) {
+            var word = entry.getKey();
+            if (line.startsWith(word, pos)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    private static String overviewState(String locale, String state) {
+        return MessageCatalogue.format(locale, "overview.state." + state, Map.of());
     }
 
     /**

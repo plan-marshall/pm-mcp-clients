@@ -28,10 +28,12 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.EpicProcess;
+import de.planmarshall.api.process.EpicProcessPlan;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -141,7 +143,8 @@ public final class EpicCommand implements Callable<Integer> {
             var parsed = JsonTree.parse(response.body());
             if (parsed instanceof List<?> list && !list.isEmpty()) {
                 ActionSupport.printWorkList(out, MessageCatalogue.format(context.locale(),
-                                    "operator.epic.running_title", Map.of()), "state", list);
+                                                        "operator.epic.running_title", Map.of()), "state", list,
+                                    OperatorStyle.of(context));
             } else {
                 out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
                                     "operator.epic.none_running", Map.of()));
@@ -166,112 +169,141 @@ public final class EpicCommand implements Callable<Integer> {
 
     private void printResource(PrintWriter out, EpicResource epic, boolean tokens) {
         var locale = context.clientEnvironment().locale();
+        var style = OperatorStyle.of(context);
         var state = EpicViewFormatting.stateText(locale, epic);
-        var head = new StringBuilder(OutputSafety.stripControlSequences(epic.epicId()))
-                            .append(Glyphs.SEP + "epic" + Glyphs.SEP).append(state)
+        var stateRole = OperatorStyle.stateRole(epic.state());
+        var titlePart = style.paint(Style.Role.PLACE,
+                            OutputSafety.stripControlSequences(epic.epicId()) + Glyphs.SEP + "epic");
+        var head = new StringBuilder(titlePart)
+                            .append(Glyphs.SEP).append(stateRole == null ? state : style.paint(stateRole, state))
                             .append(DOT_SEPARATOR).append(EpicViewFormatting.modeText(locale, epic))
                             .append(DOT_SEPARATOR)
                             .append(EpicViewFormatting.atOnce(locale, epic.running(), epic.scope()));
         if (epic.findings().newCount() > 0) {
-            head.append(DOT_SEPARATOR).append(MessageCatalogue.format(locale, "operator.actions.epic.needs_you", Map.of()))
-                                .append(": ").append(epic.findings().newCount());
+            var needs = MessageCatalogue.format(locale, "operator.actions.epic.needs_you", Map.of())
+                                + ": " + epic.findings().newCount();
+            head.append(DOT_SEPARATOR).append(style.paint(Style.Role.ATTENTION, needs));
         }
         out.println(head);
-        out.printf("  %-44s %s%n", MessageCatalogue.format(locale, "operator.plan.tree.context",
-                                                Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(epic.projectId()))),
-                            MessageCatalogue.format(locale, "operator.plan.tree.hint_project",
-                                                Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(epic.projectId()))));
-        printWorkstreams(out, locale, epic);
-        printSources(out, locale, epic);
-        printLandings(out, locale, epic);
-        printRegisters(out, locale, epic);
-        out.printf(FMT_LABEL_ROW, MessageCatalogue.format(locale, KEY_TOKENS, Map.of()),
+        var ctxLabel = MessageCatalogue.format(locale, "operator.plan.tree.context",
+                            Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(epic.projectId())));
+        var hintLabel = MessageCatalogue.format(locale, "operator.plan.tree.hint_project",
+                            Map.of(KEY_PROJECT, OutputSafety.stripControlSequences(epic.projectId())));
+        var ctxLine = String.format("  %-44s %s", ctxLabel, hintLabel);
+        ctxLine = OperatorStyle.highlight(ctxLine, ctxLabel, Style.Role.MUTED, style, 0);
+        out.println(OperatorStyle.highlight(ctxLine, hintLabel, Style.Role.MUTED, style,
+                            ctxLine.lastIndexOf(hintLabel)));
+        printWorkstreams(out, locale, epic, style);
+        printSources(out, locale, epic, style);
+        printLandings(out, locale, epic, style);
+        printRegisters(out, locale, epic, style);
+        var tokensLabel = MessageCatalogue.format(locale, KEY_TOKENS, Map.of());
+        var tokensRow = String.format(FMT_LABEL_ROW, tokensLabel,
                             EpicViewFormatting.tokensText(locale, epic.tokens(), planCount(epic)));
-        printEvents(out, locale, epic);
+        out.print(OperatorStyle.highlight(tokensRow, tokensLabel, Style.Role.PLACE, style, 0));
+        printEvents(out, locale, epic, style);
         if (tokens) {
-            printTokens(out, locale, epic);
+            printTokens(out, locale, epic, style);
         }
         out.flush();
     }
 
-    private void printWorkstreams(PrintWriter out, String locale, EpicResource epic) {
+    private void printWorkstreams(PrintWriter out, String locale, EpicResource epic, Style style) {
         for (var workstream : epic.workstreams()) {
-            out.println("  " + OutputSafety.stripControlSequences(workstream.id()) + " "
-                                + OutputSafety.stripControlSequences(workstream.name()) + "   "
-                                + EpicViewFormatting.countsText(locale, workstream.rows()));
+            var wsHeader = OutputSafety.stripControlSequences(workstream.id()) + " "
+                                + OutputSafety.stripControlSequences(workstream.name());
+            out.println("  " + style.paint(Style.Role.PLACE, wsHeader) + "   "
+                                + style.paint(Style.Role.MUTED,
+                                EpicViewFormatting.countsText(locale, workstream.rows())));
             for (var row : workstream.rows()) {
                 var status = EpicViewFormatting.statusText(locale, row);
+                var statusRole = OperatorStyle.stateRole(EpicViewFormatting.statusKey(row.status()));
                 var line = new StringBuilder("    ")
                                     .append(String.format("%-17s ", status))
                                     .append(OutputSafety.stripControlSequences(row.planId()));
                 if (row.pullRequestNumber() != null) {
-                    line.append("   #").append(row.pullRequestNumber());
+                    line.append("   ").append(style.paint(Style.Role.MUTED, "#" + row.pullRequestNumber()));
                 }
                 if (STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
-                    line.append("   ").append(EpicViewFormatting.waitText(locale, row, epic.running(), epic.scope()));
+                    line.append("   ").append(style.paint(Style.Role.MUTED,
+                                        EpicViewFormatting.waitText(locale, row, epic.running(), epic.scope())));
                 }
-                out.println(line);
+                out.println(OperatorStyle.highlight(line.toString(), status, statusRole, style, 0));
             }
         }
     }
 
-    private void printSources(PrintWriter out, String locale, EpicResource epic) {
+    private void printSources(PrintWriter out, String locale, EpicResource epic, Style style) {
         if (!epic.sources().isEmpty()) {
-            out.printf(FMT_LABEL_ROW, MessageCatalogue.format(locale, "operator.epic.sources", Map.of()),
+            var label = MessageCatalogue.format(locale, "operator.epic.sources", Map.of());
+            var row = String.format(FMT_LABEL_ROW, label,
                                 String.join(", ", epic.sources().stream()
                                                     .map(OutputSafety::stripControlSequences).toList()));
+            out.print(OperatorStyle.highlight(row, label, Style.Role.PLACE, style, 0));
         }
     }
 
-    private void printLandings(PrintWriter out, String locale, EpicResource epic) {
+    private void printLandings(PrintWriter out, String locale, EpicResource epic, Style style) {
         if (epic.landings() == 0) {
             return;
         }
-        out.printf("  %-14s %d%n", MessageCatalogue.format(locale, "operator.epic.landings", Map.of()),
-                            epic.landings());
+        var label = MessageCatalogue.format(locale, "operator.epic.landings", Map.of());
+        var header = String.format("  %-14s %d%n", label, epic.landings());
+        out.print(OperatorStyle.highlight(header, label, Style.Role.PLACE, style, 0));
         for (var workstream : epic.workstreams()) {
             for (var row : workstream.rows()) {
                 if (row.pullRequestNumber() != null) {
-                    out.println("    " + OutputSafety.stripControlSequences(row.planId()) + "   #"
-                                        + row.pullRequestNumber());
+                    out.println("    " + OutputSafety.stripControlSequences(row.planId()) + "   "
+                                        + style.paint(Style.Role.MUTED, "#" + row.pullRequestNumber()));
                 }
             }
         }
     }
 
-    private void printRegisters(PrintWriter out, String locale, EpicResource epic) {
-        out.printf(FMT_LABEL_ROW,
-                            MessageCatalogue.format(locale, "operator.epic.findings", Map.of()),
+    private void printRegisters(PrintWriter out, String locale, EpicResource epic, Style style) {
+        var findingsLabel = MessageCatalogue.format(locale, "operator.epic.findings", Map.of());
+        var findingsRow = String.format(FMT_LABEL_ROW, findingsLabel,
                             MessageCatalogue.format(locale, "operator.epic.findings_line", Map.of(
                                                 "counts", EpicViewFormatting.registerCounts(locale, epic.findings(), "findings"),
                                                 "epic", OutputSafety.stripControlSequences(epic.epicId()))));
-        out.printf(FMT_LABEL_ROW,
-                            MessageCatalogue.format(locale, "operator.epic.watches", Map.of()),
+        var paintedFindings = OperatorStyle.highlight(findingsRow, findingsLabel, Style.Role.PLACE, style, 0);
+        if (epic.findings().newCount() > 0) {
+            paintedFindings = OperatorStyle.highlight(paintedFindings,
+                                String.valueOf(epic.findings().newCount()), Style.Role.ATTENTION, style,
+                                findingsLabel.length());
+        }
+        out.print(paintedFindings);
+        var watchesLabel = MessageCatalogue.format(locale, "operator.epic.watches", Map.of());
+        var watchesRow = String.format(FMT_LABEL_ROW, watchesLabel,
                             MessageCatalogue.format(locale, "operator.epic.watches_line", Map.of(
                                                 "counts", EpicViewFormatting.registerCounts(locale, epic.watches(), "watches"),
                                                 "epic", OutputSafety.stripControlSequences(epic.epicId()))));
+        out.print(OperatorStyle.highlight(watchesRow, watchesLabel, Style.Role.PLACE, style, 0));
     }
 
-    private void printEvents(PrintWriter out, String locale, EpicResource epic) {
+    private void printEvents(PrintWriter out, String locale, EpicResource epic, Style style) {
         if (epic.events().isEmpty()) {
             return;
         }
-        out.printf(FMT_LABEL_ROW, MessageCatalogue.format(locale, "operator.epic.events", Map.of()),
+        var label = MessageCatalogue.format(locale, "operator.epic.events", Map.of());
+        var header = String.format(FMT_LABEL_ROW, label,
                             MessageCatalogue.format(locale, "operator.actions.epic.events", Map.of()));
+        out.print(OperatorStyle.highlight(header, label, Style.Role.PLACE, style, 0));
         int shown = 0;
         for (var event : epic.events()) {
             if (shown++ == 10) {
-                out.println("    " + MessageCatalogue.format(locale, "operator.epic.event_more",
-                                    Map.of("count", epic.events().size() - 10)));
+                out.println("    " + style.paint(Style.Role.MUTED, MessageCatalogue.format(locale,
+                                    "operator.epic.event_more", Map.of("count", epic.events().size() - 10))));
                 break;
             }
-            out.println("    " + OutputSafety.stripControlSequences(Display.eventTime(event.at(), context.clock())) + "  "
+            var time = OutputSafety.stripControlSequences(Display.eventTime(event.at(), context.clock()));
+            out.println("    " + style.paint(Style.Role.MUTED, time) + "  "
                                 + OutputSafety.stripControlSequences(event.text()));
         }
     }
 
-    private void printTokens(PrintWriter out, String locale, EpicResource epic) {
-        out.println("  " + MessageCatalogue.format(locale, KEY_TOKENS, Map.of()));
+    private void printTokens(PrintWriter out, String locale, EpicResource epic, Style style) {
+        out.println("  " + style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, KEY_TOKENS, Map.of())));
         for (var plan : epic.tokens().plans()) {
             var planWord = MessageCatalogue.format(locale, "common.kind.plan", Map.of());
             out.printf("    %-34s %-28s %s %s%n",
@@ -298,65 +330,79 @@ public final class EpicCommand implements Callable<Integer> {
 
     private void printEpicProcess(PrintWriter out, EpicProcess epic) {
         var locale = context.clientEnvironment().locale();
+        var style = OperatorStyle.of(context);
         var project = OutputSafety.stripControlSequences(epic.project());
         var cleanEpicId = OutputSafety.stripControlSequences(epic.epicId());
         var epicTitle = OutputSafety.stripControlSequences(Display.title(locale, epic.title(), epic.epicId()));
-        out.printf("%s " + Glyphs.CHEVRON + " %s%n", project, epicTitle);
+        out.println(style.paint(Style.Role.PLACE, project + " " + Glyphs.CHEVRON + " " + epicTitle));
 
         var state = OutputSafety.stripControlSequences(epicStateWord(locale, epic.state()));
-        var runningCount = epic.runningPlans().size();
-        var stagedCount = epic.stagedPlans().size();
+        var stateRole = OperatorStyle.stateRole(epic.state());
         var counts = MessageCatalogue.format(locale, "overview.epic.plans",
-                            Map.of("running", runningCount, STAGED, stagedCount));
+                            Map.of("running", epic.runningPlans().size(), STAGED, epic.stagedPlans().size()));
         var epicKind = MessageCatalogue.format(locale, "common.kind.epic", Map.of());
-        out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%n", cleanEpicId, epicKind, state, counts);
+        out.printf("%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s" + Glyphs.SEP + "%s%n", cleanEpicId, epicKind,
+                            stateRole == null ? state : style.paint(stateRole, state), counts);
 
-        out.printf("  %-48s %s%n",
-                            MessageCatalogue.format(locale, "operator.plan.tree.context", Map.of(KEY_PROJECT, project)),
-                            MessageCatalogue.format(locale, "operator.plan.tree.hint_project", Map.of(KEY_PROJECT, project)));
+        var ctxLabel = MessageCatalogue.format(locale, "operator.plan.tree.context", Map.of(KEY_PROJECT, project));
+        var hintLabel = MessageCatalogue.format(locale, "operator.plan.tree.hint_project",
+                            Map.of(KEY_PROJECT, project));
+        var ctxLine = String.format("  %-48s %s", ctxLabel, hintLabel);
+        ctxLine = OperatorStyle.highlight(ctxLine, ctxLabel, Style.Role.MUTED, style, 0);
+        out.println(OperatorStyle.highlight(ctxLine, hintLabel, Style.Role.MUTED, style,
+                            ctxLine.lastIndexOf(hintLabel)));
 
-        var noneText = MessageCatalogue.format(locale, "epic.plans.none", Map.of());
-        var runningWord = Display.word(locale, "plan", "running");
-        out.println("  " + MessageCatalogue.format(locale, "epic.plans.running", Map.of()) + ":");
-        if (epic.runningPlans().isEmpty()) {
-            out.println("    " + noneText);
-        } else {
-            for (var plan : epic.runningPlans()) {
-                var planTitle = OutputSafety.stripControlSequences(
-                                    Display.title(locale, plan.title(), plan.planId()));
-                var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
-                var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
-                out.printf("    " + Glyphs.RUNNING + " %-9s %-25s %s" + Glyphs.SEP + "%s%n", runningWord, planTitle, phase, pState);
-            }
-        }
-
-        var stagedWord = Display.word(locale, "plan", STAGED);
-        out.println("  " + MessageCatalogue.format(locale, "epic.plans.staged", Map.of()) + ":");
-        if (epic.stagedPlans().isEmpty()) {
-            out.println("    " + noneText);
-        } else {
-            for (var plan : epic.stagedPlans()) {
-                var planTitle = OutputSafety.stripControlSequences(
-                                    Display.title(locale, plan.title(), plan.planId()));
-                var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
-                var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
-                out.printf("    " + Glyphs.PLANNED + " %-9s %-25s %s" + Glyphs.SEP + "%s%n", stagedWord, planTitle, phase, pState);
-            }
-        }
+        printPlanGroup(out, locale, style, epic.runningPlans(), true);
+        printPlanGroup(out, locale, style, epic.stagedPlans(), false);
 
         var reviewTitle = MessageCatalogue.format(locale, "epic.review.title", Map.of());
         var reviewStatus = MessageCatalogue.format(locale,
                             epic.reviewReady() ? "epic.review.ready" : "epic.review.not_ready", Map.of());
-        out.printf("  %s: %s%n", reviewTitle, reviewStatus);
+        out.printf("  %s: %s%n", reviewTitle,
+                            style.paint(epic.reviewReady() ? Style.Role.DONE : Style.Role.ATTENTION, reviewStatus));
 
-        if (!epic.alongsideLandings().isEmpty()) {
-            out.println("  " + MessageCatalogue.format(locale, "overview.group.alongside", Map.of()) + ":");
-            for (var landing : epic.alongsideLandings()) {
-                out.printf("    " + Glyphs.CHECK + " %s%n", OutputSafety.stripControlSequences(landingTitle(locale, landing)));
-            }
-        }
+        printAlongsideLandings(out, locale, style, epic.alongsideLandings());
 
         out.flush();
+    }
+
+    private static void printPlanGroup(PrintWriter out, String locale, Style style,
+                        List<EpicProcessPlan> plans, boolean running) {
+        var titleKey = running ? "epic.plans.running" : "epic.plans.staged";
+        var noneText = MessageCatalogue.format(locale, "epic.plans.none", Map.of());
+        out.println("  " + style.paint(Style.Role.PLACE,
+                            MessageCatalogue.format(locale, titleKey, Map.of()) + ":"));
+        if (plans.isEmpty()) {
+            out.println("    " + style.paint(Style.Role.MUTED, noneText));
+            return;
+        }
+        var stateWord = Display.word(locale, "plan", running ? "running" : STAGED);
+        var glyph = running ? Glyphs.RUNNING : Glyphs.PLANNED;
+        for (var plan : plans) {
+            var planTitle = OutputSafety.stripControlSequences(
+                                Display.title(locale, plan.title(), plan.planId()));
+            var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
+            var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
+            var pRole = OperatorStyle.stateRole(plan.phaseState());
+            var row = String.format("    %s %-9s %-25s %s%s%s",
+                                glyph, stateWord, planTitle, phase, Glyphs.SEP,
+                                pRole == null ? pState : style.paint(pRole, pState));
+            out.println(running
+                                ? OperatorStyle.highlight(row, glyph, Style.Role.RUNNING, style, 0)
+                                : row);
+        }
+    }
+
+    private void printAlongsideLandings(PrintWriter out, String locale, Style style, List<String> landings) {
+        if (landings.isEmpty()) {
+            return;
+        }
+        out.println("  " + style.paint(Style.Role.PLACE,
+                            MessageCatalogue.format(locale, "overview.group.alongside", Map.of()) + ":"));
+        for (var landing : landings) {
+            out.println("    " + style.paint(Style.Role.DONE,
+                                Glyphs.CHECK + " " + OutputSafety.stripControlSequences(landingTitle(locale, landing))));
+        }
     }
 
     private static String epicStateWord(String locale, @Nullable String state) {
@@ -617,16 +663,17 @@ public final class EpicCommand implements Callable<Integer> {
             var response = context.runtime(true).send(
                                 HttpRequest.json("POST", path, JsonTree.write(payload)));
             if (response.status() == 200 || response.status() == 202) {
+                var style = OperatorStyle.of(context);
                 if (commonFiles != null) {
-                    out.println(GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                        "operator.epic.auto_common_files", Map.of(
-                                                            "epic", OutputSafety.stripControlSequences(epicId),
-                                                            "count", commonFiles)));
+                    out.println(style.paint(Style.Role.DONE, GLYPH_CHECK + MessageCatalogue.format(
+                                        context.clientEnvironment().locale(), "operator.epic.auto_common_files",
+                                        Map.of("epic", OutputSafety.stripControlSequences(epicId),
+                                                            "count", commonFiles))));
                 } else {
-                    out.println(GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                        "operator.epic.auto_mode", Map.of(
-                                                            "epic", OutputSafety.stripControlSequences(epicId),
-                                                            "mode", OutputSafety.stripControlSequences(mode))));
+                    out.println(style.paint(Style.Role.DONE, GLYPH_CHECK + MessageCatalogue.format(
+                                        context.clientEnvironment().locale(), "operator.epic.auto_mode",
+                                        Map.of("epic", OutputSafety.stripControlSequences(epicId),
+                                                            "mode", OutputSafety.stripControlSequences(mode)))));
                 }
                 out.flush();
                 return 0;
@@ -656,9 +703,10 @@ public final class EpicCommand implements Callable<Integer> {
             var path = EPICS_API + OperatorUrlUtil.encodePathSegment(epicId) + "/archive";
             var response = context.runtime(true).send(HttpRequest.json("POST", path, "{}"));
             if (response.status() == 200 || response.status() == 204) {
-                out.println(GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.epic.archived",
-                                    Map.of("epic", OutputSafety.stripControlSequences(epicId))));
+                out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                    GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
+                                                        "operator.epic.archived",
+                                                        Map.of("epic", OutputSafety.stripControlSequences(epicId)))));
                 out.flush();
                 return 0;
             }
@@ -798,10 +846,11 @@ public final class EpicCommand implements Callable<Integer> {
             var path = EPICS_API + OperatorUrlUtil.encodePathSegment(options.id != null ? options.id : "") + "/cancel";
             var response = context.runtime(true).send(HttpRequest.json("POST", path, JsonTree.write(payload)));
             if (response.status() == 200 || response.status() == 202) {
-                out.println(GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                    "operator.epic.cancelled",
-                                    Map.of("epic", OutputSafety.stripControlSequences(
-                                                        options.id != null ? options.id : ""))));
+                out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                    GLYPH_CHECK + MessageCatalogue.format(context.clientEnvironment().locale(),
+                                                        "operator.epic.cancelled",
+                                                        Map.of("epic", OutputSafety.stripControlSequences(
+                                                                            options.id != null ? options.id : "")))));
                 out.flush();
                 return 0;
             }

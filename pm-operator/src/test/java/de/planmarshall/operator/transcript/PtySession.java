@@ -46,6 +46,7 @@ public final class PtySession implements AutoCloseable {
 
     /** The console's prompt without badges and with them; a screen line ends at the last glyph. */
     private static final String CONSOLE_PROMPT_BARE = "pm \u203a";
+    private static final String CONSOLE_PROMPT_ASCII = "pm >";
     private static final String CONSOLE_PROMPT_BADGED = "pm [";
 
     private final Process process;
@@ -165,7 +166,9 @@ public final class PtySession implements AutoCloseable {
 
     private boolean atConsolePrompt() {
         var screen = screenText();
-        return screen.contains(CONSOLE_PROMPT_BARE) || screen.contains(CONSOLE_PROMPT_BADGED);
+        return screen.contains(CONSOLE_PROMPT_BARE)
+                            || screen.contains(CONSOLE_PROMPT_ASCII)
+                            || screen.contains(CONSOLE_PROMPT_BADGED);
     }
 
     /**

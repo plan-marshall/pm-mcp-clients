@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Instant;
@@ -614,6 +615,38 @@ class OverviewExplorerKeysTest {
             keys.handle(TuiKeyAction.ABANDON);
 
             assertEquals("Failed to abandon onboarding", statusLine());
+        }
+
+        @Test
+        @DisplayName("confirmation prompt converts chevron under LANG=C")
+        void confirmsAsciiUnderLangC() throws Exception {
+            var cEnv = new HashMap<>(fixture.environment());
+            cEnv.remove("LC_ALL");
+            cEnv.remove("LC_CTYPE");
+            cEnv.put("LANG", "C");
+            var cContext = new OperatorContext(cEnv, fixture.base().getParent(), true,
+                                ClientEnvironment.capture(cEnv), virtual::terminal, null);
+            cContext.useTerminal(virtual.terminal());
+            var cApp = new OverviewFullScreenApp(cContext, virtual.terminal(),
+                                OverviewFullScreenApp.InitialSelection.explorerRoot(), clock,
+                                new OverviewStateStore(cContext.stateDirectory()), new ConsoleNoticeBuffer());
+            cApp.loadInitialData(cContext.runtime(false));
+            var cKeys = cApp.keyHandler();
+            cApp.stack().select(ProjectsExplorerLevel.BEING_ADDED_PREFIX + checkout);
+            int before = virtual.rawOutput().length();
+            virtual.type("n\n");
+
+            cKeys.handle(TuiKeyAction.ABANDON);
+
+            var written = virtual.rawOutput().substring(before);
+            var bytes = written.getBytes(StandardCharsets.UTF_8);
+            for (int index = 0; index < bytes.length; index++) {
+                int value = bytes[index] & 0xFF;
+                int offset = index;
+                assertTrue(value < 0x80,
+                                    () -> "non-ASCII byte 0x%02X at %d: %s".formatted(value, offset, written));
+            }
+            assertTrue(written.contains("  > "), written);
         }
     }
 

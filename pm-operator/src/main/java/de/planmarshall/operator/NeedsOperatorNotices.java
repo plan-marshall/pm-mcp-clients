@@ -25,6 +25,7 @@ import de.planmarshall.api.overview.NeedsOperatorChangedEvent;
 import de.planmarshall.api.overview.NeedsOperatorItemRef;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.api.overview.NeedsOperatorSummary;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * The console's notice rule for a {@code needs_operator} change (04-console.adoc#pushed): a notice is
@@ -134,7 +135,23 @@ public final class NeedsOperatorNotices {
      * @return the notices, in the summary's order; empty for an event that adds nothing
      */
     public List<Notice> noticesOf(String locale, @Nullable String eventName, Map<String, Object> event) {
+        return noticesOf(locale, eventName, event, new Style(false, false));
+    }
+
+    /**
+     * Reads the notices one event raises with design roles: one per item it adds of a kind no other
+     * event announces.
+     *
+     * @param locale    the interface locale
+     * @param eventName the SSE event name, or {@code null}
+     * @param event     the parsed event frame
+     * @param style     the colour roles and weights the terminal allows
+     * @return the notices, in the summary's order; empty for an event that adds nothing
+     */
+    public List<Notice> noticesOf(String locale, @Nullable String eventName, Map<String, Object> event,
+                        Style style) {
         Objects.requireNonNull(locale, "locale");
+        Objects.requireNonNull(style, "style");
         if (!isNeedsOperatorChanged(eventName, event)) {
             return List.of();
         }
@@ -164,7 +181,7 @@ public final class NeedsOperatorNotices {
                 continue;
             }
             var where = placeOfItem(item);
-            var text = ConsoleNotice.formatHoldNotice(locale, item.kind().value(), where, "");
+            var text = ConsoleNotice.formatHoldNotice(locale, item.kind().value(), where, "", style);
             var scope = where.isBlank() ? MessageCatalogue.format(locale, "common.kind.machine", Map.of()) : where;
             notices.add(new Notice(item.kind().value(), text, scope));
         }

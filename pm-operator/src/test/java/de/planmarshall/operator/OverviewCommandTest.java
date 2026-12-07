@@ -9,22 +9,42 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.start.EntryKind;
+import de.planmarshall.api.start.EntryResource;
+import de.planmarshall.api.start.SourceKind;
+import de.planmarshall.api.start.SourceKindOffer;
+import de.planmarshall.api.start.SourceResource;
+import de.planmarshall.api.start.SourceState;
+import de.planmarshall.api.start.SourceTrust;
+import de.planmarshall.api.start.StartState;
+import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.mock.MockRuntime;
+import de.planmarshall.mock.MockRuntimeConfig;
+import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.mock.runtime.MockTiming;
+import de.planmarshall.operator.tui.Glyphs;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -298,31 +318,151 @@ class OverviewCommandTest {
     }
 
     @Test
-    @DisplayName("LANG=C prints every printed path in ASCII, with no byte above 0x7F")
-    void langCPrintsAsciiOnEveryPrintedPath() {
-        langOverride = "C";
-        var paths = List.of(
-                            List.of("status"),
-                            List.of("plans"),
-                            List.of("plan", "fix-relay"),
-                            List.of("projects", "--list"),
-                            List.of("needs"),
-                            List.of("system"),
-                            List.of("find", "fix-relay"),
-                            List.of("runtime"),
-                            List.of("reports"));
+    @DisplayName("LANG=C prints every printed path and dialogue source in ASCII, with no byte above 0x7F")
+    void langCPrintsAsciiOnEveryPrintedPath() throws Exception {
+        try (var runningWork = startScenarioRuntime(StandardScenarios.RUNNING_WORK);
+             var projectsAndStart = startScenarioRuntime(StandardScenarios.PROJECTS_AND_START);
+             var reportsAndSystem = startScenarioRuntime(StandardScenarios.REPORTS_AND_SYSTEM)) {
+            reportsAndSystem.goToState("system.running");
+            projectsAndStart.goToState("projects.being-added");
 
-        for (var path : paths) {
-            out.getBuffer().setLength(0);
-            err.getBuffer().setLength(0);
-            run(path.toArray(String[]::new));
-            var printed = out.toString() + err;
-            var highByte = printed.codePoints().filter(codePoint -> codePoint > 0x7F).findFirst();
-            assertTrue(highByte.isEmpty(),
-                                path + " carries U+"
-                                                    + (highByte.isPresent() ? Integer.toHexString(highByte.getAsInt()) : "")
-                                                    + " under LANG=C:\n" + printed);
+            var printedPaths = List.of(
+                                List.of("status"),
+                                List.of("plans"),
+                                List.of("plan", "fix-relay"),
+                                List.of("projects", "--list"),
+                                List.of("needs"),
+                                List.of("find", "fix", "--print"),
+                                List.of("runtime"),
+                                List.of("reports"),
+                                List.of("epic", "relay-hardening"));
+            for (var path : printedPaths) {
+                var rendered = executeMockLangC(runningWork, "", path.toArray(String[]::new));
+                assertAsciiOutput(path.toString(), rendered);
+            }
+            assertAsciiOutput("[system]", executeMockLangC(reportsAndSystem, "", "system"));
+
+            // Named sources in D2: StartRenderer, StartPrompt, StartDialogue, ConsolePrompt,
+            // ReviewDialogue, WorkActionDialogue, WorkChatDialogue, StateDialogue, ConsoleNotice
+            var rendererBuf = new StringWriter();
+            var rendererEnv = langCEnvironment(runningWork);
+            var rendererCtx = new OperatorContext(rendererEnv, runningWork.base().getParent(), true,
+                                ClientEnvironment.capture(rendererEnv));
+            var startPrompt = new StartPrompt(rendererCtx, new PrintWriter(rendererBuf, true), "en", true);
+            var startState = StartStateResource.of(new EntryResource("E-1", EntryKind.PLAN, "pm-mcp-clients",
+                                StartState.SOURCES, "A title", "a-title",
+                                List.of(new SourceResource("s-1", SourceKind.DOCUMENTS, "doc/spec.adoc", null,
+                                                    SourceState.STORED, SourceTrust.TRUSTED, null, null, List.of(),
+                                                    null, null, List.of(), "sha256:x")),
+                                List.of(new SourceKindOffer(SourceKind.DESCRIPTION, true, null, Map.of())),
+                                true, true, null, null, List.of(), null), null, null, null, null, List.of());
+            new StartRenderer(startPrompt).sources(startState, 1, 2, "pm-mcp-clients", false);
+            assertAsciiOutput("StartRenderer", rendererBuf.toString());
+
+            var promptTerm = new ByteArrayOutputStream();
+            var promptBuf = new StringWriter();
+            var promptCtx = new OperatorContext(rendererEnv, runningWork.base().getParent(), true,
+                                ClientEnvironment.capture(rendererEnv),
+                                () -> new DumbTerminal(
+                                                    new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.UTF_8)), promptTerm),
+                                null);
+            var directPrompt = new StartPrompt(promptCtx, new PrintWriter(promptBuf, true), "en", false);
+            directPrompt.above("  " + Glyphs.RUNNING + " active");
+            directPrompt.askInlineRaw("Ask" + StartPrompt.SUFFIX, "s", "n", null, null);
+            assertAsciiOutput("StartPrompt", promptBuf.toString() + promptTerm.toString(StandardCharsets.UTF_8));
+
+            var startDialogue = executeMockLangC(projectsAndStart, "q\n",
+                                "plan", "add", "--project", "pm-mcp-clients");
+            assertAll(
+                                () -> assertAsciiOutput("StartDialogue", startDialogue),
+                                () -> assertTrue(startDialogue.contains(" - "), startDialogue));
+
+            var consolePromptBuf = new StringWriter();
+            AsciiOutput.of(new PrintWriter(consolePromptBuf, true), Map.of("LANG", "C"))
+                                .print(ConsolePrompt.format("en", List.of("1 question", "setup 2/7"), false));
+            assertAsciiOutput("ConsolePrompt", consolePromptBuf.toString());
+
+            var reviewDialogue = executeMockLangC(runningWork, "q\n", "epic", "findings", "relay-hardening");
+            assertAll(
+                                () -> assertAsciiOutput("ReviewDialogue", reviewDialogue),
+                                () -> assertTrue(reviewDialogue.contains("findings review"), reviewDialogue));
+
+            var runtimeStopDialogue = executeMockLangC(reportsAndSystem, "k\n", "runtime", "stop");
+            assertAll(
+                                () -> assertAsciiOutput("RuntimeActDialogue", runtimeStopDialogue),
+                                () -> assertTrue(runtimeStopDialogue.contains("1) Stop when done <-"),
+                                                    runtimeStopDialogue));
+
+            var actionTerm = new ByteArrayOutputStream();
+            var actionBuf = new StringWriter();
+            var actionEnv = langCEnvironment(runningWork);
+            var actionCtx = new OperatorContext(actionEnv, runningWork.base().getParent(), true,
+                                ClientEnvironment.capture(actionEnv),
+                                () -> new DumbTerminal(
+                                                    new ByteArrayInputStream("k\n".getBytes(StandardCharsets.UTF_8)), actionTerm),
+                                null);
+            WorkActionDialogue.run(actionCtx, new PrintWriter(actionBuf, true),
+                                "plan", "fix-relay", "pause", false, null);
+            assertAsciiOutput("WorkActionDialogue", actionBuf.toString() + actionTerm.toString(StandardCharsets.UTF_8));
+
+            var workChatDialogue = executeMockLangC(runningWork, "q\n", "plan", "chat", "fix-relay");
+            assertAll(
+                                () -> assertAsciiOutput("WorkChatDialogue", workChatDialogue),
+                                () -> assertTrue(workChatDialogue.contains("Chat"), workChatDialogue));
+
+            var stateDialogue = executeMockLangC(projectsAndStart, "q\n", "project", "setup", "cui-parent");
+            assertAll(
+                                () -> assertAsciiOutput("StateDialogue", stateDialogue),
+                                () -> assertTrue(stateDialogue.contains("1) Record this choice <-"), stateDialogue));
+
+            var noticeBuf = new StringWriter();
+            var noticeOut = AsciiOutput.of(new PrintWriter(noticeBuf, true), Map.of("LANG", "C"));
+            noticeOut.println(ConsoleNotice.formatPairedNotice("Firefox"));
+            noticeOut.println(ConsoleNotice.formatHoldNotice("stalled", "fix-relay", "check"));
+            assertAsciiOutput("ConsoleNotice", noticeBuf.toString());
         }
+    }
+
+    private static MockRuntime startScenarioRuntime(String scenario) throws IOException {
+        var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                            .webPort(0).scenario(scenario).timing(MockTiming.ORDERED).build());
+        var stateDir = runtime.paths().stateDir();
+        Files.createDirectories(stateDir);
+        var self = ProcessHandle.current();
+        Files.writeString(stateDir.resolve("runtime.json"),
+                            "{\"pid\":" + self.pid() + ",\"start_instant\":\""
+                                                + self.info().startInstant().orElseThrow() + "\"}");
+        Files.writeString(stateDir.resolve("control.token"), "mock-token");
+        return runtime;
+    }
+
+    private static Map<String, String> langCEnvironment(MockRuntime runtime) {
+        var env = new HashMap<>(runtime.environment());
+        env.remove("LC_ALL");
+        env.remove("LC_CTYPE");
+        env.remove("LC_MESSAGES");
+        env.put("LANG", "C");
+        return env;
+    }
+
+    private static String executeMockLangC(MockRuntime runtime, String input, String... args) {
+        var env = langCEnvironment(runtime);
+        var outBuf = new StringWriter();
+        var errBuf = new StringWriter();
+        var termOut = new ByteArrayOutputStream();
+        var inStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));
+        var context = new OperatorContext(env, runtime.base().getParent(), true,
+                            ClientEnvironment.capture(env), () -> new DumbTerminal(inStream, termOut), null);
+        PmOperator.execute(context, new PrintWriter(outBuf, true), new PrintWriter(errBuf, true), args);
+        return outBuf.toString() + errBuf + termOut.toString(StandardCharsets.UTF_8);
+    }
+
+    private static void assertAsciiOutput(String surface, String text) {
+        assertFalse(text.isBlank(), surface + " produced empty output");
+        var highByte = text.codePoints().filter(codePoint -> codePoint > 0x7F).findFirst();
+        assertTrue(highByte.isEmpty(), surface + " carries U+"
+                            + (highByte.isPresent() ? Integer.toHexString(highByte.getAsInt()) : "")
+                            + " under LANG=C:\n" + text);
     }
 
     private void writeLiveRecord() throws IOException {

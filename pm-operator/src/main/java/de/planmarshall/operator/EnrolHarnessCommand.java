@@ -247,7 +247,8 @@ public final class EnrolHarnessCommand implements Callable<Integer> {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             String line;
             try {
-                line = reader.readLine(MessageCatalogue.get(locale, "enrolment.harness.confirm") + " " + Glyphs.CHEVRON + " ");
+                line = reader.readLine(AsciiOutput.text(context,
+                                    MessageCatalogue.get(locale, "enrolment.harness.confirm") + " " + Glyphs.CHEVRON + " "));
             } catch (UserInterruptException _) {
                 // The interrupt is the exit-code table's 130, not a declined confirmation.
                 throw new StartPrompt.InterruptException();

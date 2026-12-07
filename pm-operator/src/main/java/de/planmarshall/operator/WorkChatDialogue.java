@@ -47,6 +47,7 @@ import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * The chat with a plan's or an epic's planning role ({@code chat.open}, {@code chat.turn},
@@ -997,11 +998,11 @@ final class WorkChatDialogue {
         var cleanSubject = OutputSafety.stripControlSequences(subjectId);
         if (proposal.state() == ProposalState.LAPSED && loop.reportedLapsedTurnIds.add(proposal.turnId())) {
             printProposalReadBack(proposal, loop.endedChat, loop.readBackTurnIds);
-            prompt.line("control.chat.lapsed", Map.of(KEY_PLAN, cleanSubject));
+            prompt.line(Style.Role.ATTENTION, "control.chat.lapsed", Map.of(KEY_PLAN, cleanSubject));
         } else if (!loop.endedChat && proposal.state() == ProposalState.APPLIED
                             && loop.acceptedProposalTurnIds.contains(proposal.turnId())
                             && loop.reportedAppliedTurnIds.add(proposal.turnId())) {
-            prompt.line("operator.actions.chat.applied",
+            prompt.line(Style.Role.DONE, "operator.actions.chat.applied",
                                 Map.of(KEY_SUBJECT, cleanSubject, KEY_VERSION, resolveVersion(chat)));
         }
     }
@@ -1145,7 +1146,7 @@ final class WorkChatDialogue {
     private void reportAppliedOutcome(ChatResource answered, ChatProposal updated, ChatLoopState loop,
                         String cleanSubject) {
         if (loop.reportedAppliedTurnIds.add(updated.turnId())) {
-            prompt.line("operator.actions.chat.applied",
+            prompt.line(Style.Role.DONE, "operator.actions.chat.applied",
                                 Map.of(KEY_SUBJECT, cleanSubject, KEY_VERSION, resolveVersion(answered)));
         }
     }
@@ -1153,7 +1154,7 @@ final class WorkChatDialogue {
     private void reportLapsedOutcome(ChatProposal updated, ChatLoopState loop, String cleanSubject) {
         if (loop.reportedLapsedTurnIds.add(updated.turnId())) {
             loop.readBackTurnIds.add(updated.turnId());
-            prompt.line("control.chat.lapsed", Map.of(KEY_PLAN, cleanSubject));
+            prompt.line(Style.Role.ATTENTION, "control.chat.lapsed", Map.of(KEY_PLAN, cleanSubject));
         }
     }
 
@@ -1163,13 +1164,13 @@ final class WorkChatDialogue {
         if (applies != null && applies.key().endsWith(ON_START)) {
             var onStart = appliesText(updated);
             if (onStart != null) {
-                prompt.raw("  " + OutputSafety.stripControlSequences(onStart));
+                prompt.raw(Style.Role.DONE, "  " + OutputSafety.stripControlSequences(onStart));
             }
             showQueuedRevisionStatus(updated, loop);
             return;
         }
         var boundary = applies != null && applies.key().endsWith("after_task");
-        prompt.line("operator.actions.chat.accepted",
+        prompt.line(Style.Role.DONE, "operator.actions.chat.accepted",
                             Map.of("when", boundary ? "boundary" : "other"));
         if (boundary) {
             showQueuedRevisionStatus(updated, loop);
@@ -1217,19 +1218,19 @@ final class WorkChatDialogue {
         if (!readBackTurnIds.add(proposal.turnId())) {
             return;
         }
-        prompt.raw(MessageCatalogue.format(prompt.locale(), endedChat
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), endedChat
                             ? "operator.actions.chat.proposed_follow_up"
                             : "operator.actions.chat.proposed", Map.of()));
-        prompt.raw("  + " + OutputSafety.stripControlSequences(proposal.summary()));
+        prompt.raw(Style.Role.PLACE, "  + " + OutputSafety.stripControlSequences(proposal.summary()));
         if (proposal.before() != null) {
-            prompt.raw("  - " + OutputSafety.stripControlSequences(proposal.before()));
+            prompt.raw(Style.Role.DANGER, "  - " + OutputSafety.stripControlSequences(proposal.before()));
         }
         if (proposal.after() != null) {
-            prompt.raw("  + " + OutputSafety.stripControlSequences(proposal.after()));
+            prompt.raw(Style.Role.DONE, "  + " + OutputSafety.stripControlSequences(proposal.after()));
         }
         var applies = appliesText(proposal);
         if (applies != null) {
-            prompt.raw("  " + OutputSafety.stripControlSequences(applies));
+            prompt.raw(Style.Role.MUTED, "  " + OutputSafety.stripControlSequences(applies));
         }
     }
 
@@ -1294,7 +1295,7 @@ final class WorkChatDialogue {
             }
             // Any other input is answered with one line and the proposal is asked again; only the leave
             // key leaves the chat (design Dialogues, links as keys).
-            prompt.line("?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
+            prompt.line(Style.Role.ATTENTION, "?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
                                 Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer), KEY_OFFERED,
                                                     rejectKey + ", " + leaveKey() + ", ?"));
         }
@@ -1318,7 +1319,7 @@ final class WorkChatDialogue {
             if (ChoicePrompt.isLeave(prompt.locale(), answer)) {
                 throw new StartPrompt.StartLeftException();
             }
-            prompt.line("?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
+            prompt.line(Style.Role.ATTENTION, "?".equals(answer) ? "operator.dialogue.no_explanation" : KEY_NOT_OFFERED,
                                 Map.of(KEY_INPUT, TerminalSanitizer.sanitizeLine(answer), KEY_OFFERED,
                                                     rejectKey + ", " + leaveKey() + ", ?"));
         }
@@ -1339,16 +1340,17 @@ final class WorkChatDialogue {
             case ARCHIVE -> "operator.actions.chat.scope.archive";
             default -> "operator.actions.chat.scope.plan";
         };
-        prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.head",
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.chat.head",
                             Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(chat.subject().id()),
                                                 "role", OutputSafety.stripControlSequences(chat.role().name()),
                                                 "scope", MessageCatalogue.format(prompt.locale(), scope, Map.of())))
-                            + "   " + MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave",
-                            Map.of()));
+                            + "   " + prompt.paint(Style.Role.MUTED,
+                            MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave",
+                                                Map.of())));
         showKnows(chat.role().name(), chat.context());
         if (endedChat) {
-            prompt.raw("  " + MessageCatalogue.format(prompt.locale(), "operator.actions.chat.read_only",
-                                Map.of()));
+            prompt.raw(Style.Role.MUTED, "  " + MessageCatalogue.format(prompt.locale(),
+                                "operator.actions.chat.read_only", Map.of()));
         }
     }
 
@@ -1529,15 +1531,27 @@ final class WorkChatDialogue {
     }
 
     private void printStatusLine(String mark, String text, String tail) {
-        var line = "  " + mark + " " + text;
+        var role = statusRole(mark);
+        var head = mark + " " + text;
+        var line = "  " + (role == null ? head : prompt.paint(role, head));
         if (!tail.isBlank()) {
-            line = line + "   " + tail;
+            line = line + "   " + prompt.paint(Style.Role.MUTED, tail);
         }
         if (statusAbove) {
             prompt.above(line);
         } else {
             prompt.raw(line);
         }
+    }
+
+    private static Style.@Nullable Role statusRole(String mark) {
+        if (Glyphs.DIAMOND.equals(mark) || Glyphs.PAUSED.equals(mark)) {
+            return Style.Role.ATTENTION;
+        }
+        if (Glyphs.REFRESH.equals(mark)) {
+            return Style.Role.RUNNING;
+        }
+        return null;
     }
 
     private String openHint() {
@@ -1592,13 +1606,15 @@ final class WorkChatDialogue {
         var role = ROLE_OPERATOR.equals(turn.author())
                             ? MessageCatalogue.format(prompt.locale(), "operator.actions.chat.you", Map.of())
                             : OutputSafety.stripControlSequences(turn.author());
+        var renderedRole = prompt.paint(Style.Role.PLACE, role);
         var text = OutputSafety.stripControlSequences(turn.text()).replace('\n', ' ');
         if (turn.untrusted()) {
             text = "\"" + text + "\"   "
-                                + MessageCatalogue.format(prompt.locale(), "operator.actions.review.untrusted",
-                                Map.of());
+                                + prompt.paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(prompt.locale(),
+                                                    "operator.actions.review.untrusted", Map.of()));
         }
-        prompt.raw("  " + role + "  " + text);
+        prompt.raw("  " + renderedRole + "  " + text);
     }
 
     /**

@@ -573,9 +573,11 @@ public final class AnswerCommand implements Callable<Integer> {
      * Reads one answer line. The end of the input at any prompt leaves the dialogue as {@code q}
      * does: {@code handleInteractive} prints the {@code Left} line and exits 0.
      */
-    private static String readLineSafe(LineReader reader, String prompt) {
+    private static String readLineSafe(LineReader reader, Map<String, String> environment, String prompt) {
         try {
-            return Objects.requireNonNullElse(reader.readLine(TerminalSanitizer.sanitizeLine(prompt)), "");
+            return Objects.requireNonNullElse(
+                                reader.readLine(AsciiOutput.text(environment, TerminalSanitizer.sanitizeLine(prompt))),
+                                "");
         } catch (UserInterruptException _) {
             // The interrupt is the exit-code table's 130, never an unanswered question.
             throw new StartPrompt.InterruptException();
@@ -584,7 +586,8 @@ public final class AnswerCommand implements Callable<Integer> {
         }
     }
 
-    private record DialogueSession(RuntimeClient runtime, PrintWriter out, LineReader reader, String locale) {
+    private record DialogueSession(RuntimeClient runtime, PrintWriter out, LineReader reader, String locale,
+    Map<String, String> environment) {
     }
 
     private enum DecisionStake {
@@ -625,7 +628,7 @@ public final class AnswerCommand implements Callable<Integer> {
         try (var lease = context.openTerminal()) {
             var terminal = lease.terminal();
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
-            var session = new DialogueSession(runtime, out, reader, locale);
+            var session = new DialogueSession(runtime, out, reader, locale, context.environment());
             if (envelope.isWaiver()) {
                 return runInteractiveWaiver(session, envelope);
             }
@@ -665,7 +668,7 @@ public final class AnswerCommand implements Callable<Integer> {
 
         var prompt = getMessage(session.locale(), "operator.decision.waiver_prompt_full");
         while (true) {
-            var choice = readLineSafe(session.reader(), prompt);
+            var choice = readLineSafe(session.reader(), session.environment(), prompt);
             if (choice.isBlank()) {
                 printWaiverNeedsAnswer(session.out(), session.locale());
                 continue;
@@ -749,14 +752,17 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     private int executeWaiverAct(DialogueSession session, DecisionEnvelope envelope, String act) throws IOException {
-        String reqReason = promptWaiverReason(session.reader(), session.out(), session.locale());
+        String reqReason = promptWaiverReason(session.reader(), session.out(), session.locale(),
+                            session.environment());
         return sendWaiverAnswer(session.runtime(), session.out(), envelope, act, reqReason, session.locale());
     }
 
-    private static String promptWaiverReason(LineReader reader, PrintWriter out, String locale) {
+    private static String promptWaiverReason(LineReader reader, PrintWriter out, String locale,
+                        Map<String, String> environment) {
         String reqReason = "";
         while (reqReason.isBlank()) {
-            var line = readLineSafe(reader, getMessage(locale, "operator.decision.reason_prompt") + " " + Glyphs.CHEVRON + " ");
+            var line = readLineSafe(reader, environment,
+                                getMessage(locale, "operator.decision.reason_prompt") + " " + Glyphs.CHEVRON + " ");
             if (line.isBlank()) {
                 out.println(getMessage(locale, "operator.decision.reason_required"));
                 out.flush();
@@ -985,7 +991,7 @@ public final class AnswerCommand implements Callable<Integer> {
         while (true) {
             var prompt = buildPartPrompt(context.part(), context.stake(), context.recommended(),
                                 context.index(), context.currentNote(), session.locale());
-            var choice = readLineSafe(session.reader(), prompt).trim();
+            var choice = readLineSafe(session.reader(), this.context.environment(), prompt).trim();
             if (handleInfo(session, envelope, context, choice)) {
                 continue;
             }
@@ -1023,7 +1029,7 @@ public final class AnswerCommand implements Callable<Integer> {
         }
         if (Keys.of(locale).note().equalsIgnoreCase(choice) && context.part().allowNote()) {
             return new PartOutcome(PartSignal.NOTE, null,
-                                promptNote(session.reader(), locale, context.currentNote()), 0);
+                                promptNote(session.reader(), this.context.environment(), locale, context.currentNote()), 0);
         }
         if (KEY_OWN_WORDS.equalsIgnoreCase(choice) && context.part().allowOwnWords()) {
             var ownWordsAnswer = readOwnWords(session, envelope, locale);
@@ -1383,8 +1389,10 @@ public final class AnswerCommand implements Callable<Integer> {
                             .findFirst().orElse(null);
     }
 
-    private static @Nullable String promptNote(LineReader reader, String locale, @Nullable String currentNote) {
-        var noteInput = readLineSafe(reader, getMessage(locale, "operator.decision.note_prompt") + " " + Glyphs.CHEVRON + " ");
+    private static @Nullable String promptNote(LineReader reader, Map<String, String> environment, String locale,
+                        @Nullable String currentNote) {
+        var noteInput = readLineSafe(reader, environment,
+                            getMessage(locale, "operator.decision.note_prompt") + " " + Glyphs.CHEVRON + " ");
         if (!noteInput.isBlank()) {
             return noteInput.trim();
         }
@@ -1403,7 +1411,8 @@ public final class AnswerCommand implements Callable<Integer> {
                         DecisionPart part, PartAnswer answer) {
         // An answer that is no own words was picked from the part's options, so it names one.
         var picked = Objects.requireNonNull(pickOption(part, answer.value()));
-        return confirmNonReversible(session.reader(), session.out(), envelope, picked, session.locale());
+        return confirmNonReversible(session.reader(), session.environment(), session.out(), envelope, picked,
+                            session.locale());
     }
 
     private ConfirmOutcome confirmMultipart(DialogueSession session, DecisionEnvelope envelope,
@@ -1416,7 +1425,7 @@ public final class AnswerCommand implements Callable<Integer> {
                                 ? MessageCatalogue.format(locale, "operator.decision.confirm_parts_prompt",
                                 Map.of(RANGE_KEY, "1-" + parts.size()))
                                 : getMessage(locale, "operator.decision.confirm_single_prompt");
-            var line = readLineSafe(session.reader(), prompt);
+            var line = readLineSafe(session.reader(), session.environment(), prompt);
             var result = confirmChoice(line.trim(), parts, out, envelope, locale);
             if (result != null) {
                 return result;
@@ -1549,7 +1558,7 @@ public final class AnswerCommand implements Callable<Integer> {
                             PROJECT_KEY, projectNoun(envelope, locale)
         )) + " [Enter]   " + getMessage(locale, "operator.decision.prompt.back") + "   " + Glyphs.CHEVRON + " ";
         while (true) {
-            var confirm = readLineSafe(reader, confirmPrompt);
+            var confirm = readLineSafe(reader, context.environment(), confirmPrompt);
             var choice = confirm.trim();
             if (isBackChoice(choice, locale)) {
                 return false;
@@ -1583,8 +1592,8 @@ public final class AnswerCommand implements Callable<Integer> {
      * {@code decision.confirm} of a decision that is not reversible: {@code Enter} decides, the back
      * key returns to the part, {@code ?} shows the evidence, and every other input is not offered.
      */
-    private static ConfirmOutcome confirmNonReversible(LineReader reader, PrintWriter out,
-                        DecisionEnvelope envelope, DecisionOption picked,
+    private static ConfirmOutcome confirmNonReversible(LineReader reader, Map<String, String> environment,
+                        PrintWriter out, DecisionEnvelope envelope, DecisionOption picked,
                         String locale) {
         out.println();
         out.println(MessageCatalogue.format(locale, confirmTitleKey(envelope), Map.of(ID_KEY, envelope.id())));
@@ -1593,7 +1602,7 @@ public final class AnswerCommand implements Callable<Integer> {
             out.println("  " + MessageCatalogue.format(locale, "operator.decision.follows", Map.of("consequence", OutputSafety.stripControlSequences(picked.consequences()))));
         }
         while (true) {
-            var confirm = readLineSafe(reader, getMessage(locale, "operator.decision.confirm_prompt"));
+            var confirm = readLineSafe(reader, environment, getMessage(locale, "operator.decision.confirm_prompt"));
             var choice = confirm.trim();
             if (choice.isEmpty()) {
                 return new ConfirmOutcome(true, null, 0);
@@ -1621,7 +1630,7 @@ public final class AnswerCommand implements Callable<Integer> {
                         String locale) throws IOException {
         var wordsPrompt = getMessage(locale, "operator.decision.own_words_prompt") + " " + Glyphs.CHEVRON + " ";
         while (true) {
-            var wordsInput = readLineSafe(session.reader(), wordsPrompt).trim();
+            var wordsInput = readLineSafe(session.reader(), session.environment(), wordsPrompt).trim();
             if (wordsInput.isEmpty()) {
                 return null;
             }
@@ -1658,7 +1667,8 @@ public final class AnswerCommand implements Callable<Integer> {
                             Map.of("reading", TerminalSanitizer.sanitizeLine(reading)));
         out.println(understood);
         while (true) {
-            var answer = readLineSafe(session.reader(), getMessage(locale, "operator.decision.readback_confirm")).trim();
+            var answer = readLineSafe(session.reader(), session.environment(),
+                                getMessage(locale, "operator.decision.readback_confirm")).trim();
             if (KEY_CHOOSE_OPTION.equalsIgnoreCase(answer)) {
                 // The operator chooses an option instead: nothing is recorded.
                 return new ReadBack(false, null);
@@ -1688,7 +1698,8 @@ public final class AnswerCommand implements Callable<Integer> {
                             ROLE_KEY, "interpret",
                             "question", TerminalSanitizer.sanitizeLine(question)
         )));
-        var reply = readLineSafe(session.reader(), getMessage(locale, "operator.decision.reply_prompt") + " " + Glyphs.CHEVRON + " ");
+        var reply = readLineSafe(session.reader(), session.environment(),
+                            getMessage(locale, "operator.decision.reply_prompt") + " " + Glyphs.CHEVRON + " ");
         var combinedWords = words + ". " + reply.trim();
         var clarifiedInterp = interpret(session, envelope, combinedWords);
         if (clarifiedInterp.interpretationType() != InterpretationType.UNCLEAR) {

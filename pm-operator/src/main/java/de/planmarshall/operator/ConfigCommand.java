@@ -143,7 +143,7 @@ public final class ConfigCommand implements Callable<Integer> {
         // cause on stderr.
         var settings = readSettingsQuiet();
         var items = settings != null ? itemsOf(locale, settings, devicesItem(locale)) : itemsOfValues(locale);
-        printSettings(out, locale, settings, items);
+        printSettings(context, out, locale, settings, items);
         if (context.isInteractiveTerminal() && !items.isEmpty()) {
             out.flush();
             openItem(out, locale, items);
@@ -322,8 +322,8 @@ public final class ConfigCommand implements Callable<Integer> {
      * ({@code CLI-UC-F-05}): the index is right-aligned and the label padded to the widest one, so a
      * value starts in the same column on every row.
      */
-    private static void printSettings(PrintWriter out, String locale, @Nullable MachineSettingsRecord settings,
-                        List<Item> items) {
+    private static void printSettings(OperatorContext context, PrintWriter out, String locale,
+                        @Nullable MachineSettingsRecord settings, List<Item> items) {
         out.println(MessageCatalogue.format(locale, "onboard.settings.title", Map.of()));
         if (settings != null) {
             out.println("  " + MessageCatalogue.format(locale, "operator.settings.revision_short",
@@ -331,10 +331,11 @@ public final class ConfigCommand implements Callable<Integer> {
         }
         printItems(out, locale, items);
         if (!items.isEmpty()) {
-            out.print(MessageCatalogue.format(locale, "operator.settings.open_prompt",
-                                Map.of(RANGE, "1-" + items.size()))
-                                + "   q) " + MessageCatalogue.format(locale, "operator.devices.leave", Map.of())
-                                + "   ?   " + Glyphs.CHEVRON + " ");
+            out.print(AsciiOutput.text(context,
+                                MessageCatalogue.format(locale, "operator.settings.open_prompt",
+                                                    Map.of(RANGE, "1-" + items.size()))
+                                                    + "   q) " + MessageCatalogue.format(locale, "operator.devices.leave", Map.of())
+                                                    + "   ?   " + Glyphs.CHEVRON + " "));
         } else {
             out.println(MessageCatalogue.format(locale, "operator.settings.none", Map.of()));
         }
@@ -804,7 +805,8 @@ public final class ConfigCommand implements Callable<Integer> {
             while (true) {
                 String line;
                 try {
-                    line = reader.readLine(MessageCatalogue.format(locale, APPLY_AGAIN, Map.of("keep", keep)));
+                    line = reader.readLine(AsciiOutput.text(context,
+                                        MessageCatalogue.format(locale, APPLY_AGAIN, Map.of("keep", keep))));
                 } catch (EndOfFileException _) {
                     line = null;
                 }
@@ -1407,10 +1409,11 @@ public final class ConfigCommand implements Callable<Integer> {
         private void interact(PrintWriter out, String locale, MachineSettingsRecord settings) throws IOException {
             try (var lease = context.openTerminal()) {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-                var line = reader.readLine(MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
-                                    Map.of(RANGE, "1-" + settings.consents().size()))
-                                    + "   q) " + MessageCatalogue.format(locale, "operator.consents.quit", Map.of())
-                                    + "   ?   " + Glyphs.CHEVRON + " ");
+                var line = reader.readLine(AsciiOutput.text(context,
+                                    MessageCatalogue.format(locale, "operator.consents.withdraw_prompt",
+                                                        Map.of(RANGE, "1-" + settings.consents().size()))
+                                                        + "   q) " + MessageCatalogue.format(locale, "operator.consents.quit", Map.of())
+                                                        + "   ?   " + Glyphs.CHEVRON + " "));
                 if (line == null || line.isBlank() || "q".equalsIgnoreCase(line.trim())) {
                     return;
                 }
@@ -1494,7 +1497,8 @@ public final class ConfigCommand implements Callable<Integer> {
             }
             try (var lease = context.openTerminal()) {
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
-                var line = reader.readLine(MessageCatalogue.format(locale, "operator.config.documents.prompt", Map.of()));
+                var line = reader.readLine(AsciiOutput.text(context,
+                                    MessageCatalogue.format(locale, "operator.config.documents.prompt", Map.of())));
                 if (line == null || line.isBlank()) {
                     return null;
                 }
