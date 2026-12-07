@@ -25,6 +25,11 @@ Seven web plans shipped and left small defects that a user can see and no plan o
 3. **The dialogs and the forms close their gaps** (PLAN-207, PLAN-218 and PLAN-211 minors). An adopt or a capture completing after Escape shows no stale "adopted" panel on the next open (`GitSourceIntakeModal.svelte`, `adopted` at `:50`); the archive dialog shows a named error, not a bare "…", after a failed check read; a popover outside the box that holds focus under a dialog is not pulled back by the `MutationObserver`; `submitPullRequest` (`StartView.svelte:672`) has no re-entry guard today and awaits `projectRemoteRead` (`:95`, `:628`) so a bare `#12` is not sent as `unknown_forge`; the noun labels that show bare under reduced motion carry their phrase. Done-when: a test per behaviour fails before its fix and passes after it (Escape then a late adopt leaves the panel absent on reopen; a double submit sends one request; a bare `#12` waits for the remote read and is resolved), and the archive dialog's failed-read state is asserted by its test id (evidence order: `test-first`).
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Persona: implementer
+4. An own web answer posts no answered-elsewhere notice (PLAN-137 L3-1)
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: implementer
+
+Done when: When the operator answers a decision in this web app while its chat is open, the `decision.answered` event of that own answer posts no answered-elsewhere notice and does not close the chat a second time; an answer given on another device or channel still posts the notice and ends the chat (the gate in the event handler at `DecisionView.svelte:884-926` tests `own`, as the `kept` words already do, before `endChatOf`). `DecisionView.test.ts` holds a case that emits `decision.answered` carrying the own `request_id` with the chat open and asserts that no notice with the id `<decision>-chat` is shown, and it fails on a revert; the existing foreign-answer case at `DecisionView.test.ts:1913-1928` stays and still passes (evidence order: test-first, the failing run before the fix is named in the progress record). The other PLAN-137 minors (L2-2, L2-6, L3-3) stay in `landings/PLAN-137.md`.
 
 ## Standing Constraints
 
@@ -84,6 +89,8 @@ Seven web plans shipped and left small defects that a user can see and no plan o
 - OBSERVED: `pm-api/src/main/resources/messages/intent.de.properties` — present at `616e64c6` (cleanup 2026-12-07)
 - OBSERVED: `pm-api/src/main/resources/messages/control.en.properties` — present at `616e64c6` (cleanup 2026-12-07)
 - OBSERVED: `pm-api/src/main/resources/messages/control.de.properties` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.test.ts`
 
 
 ## Dependencies and Sequencing

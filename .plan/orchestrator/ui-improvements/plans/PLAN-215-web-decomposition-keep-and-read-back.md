@@ -88,10 +88,12 @@ workstream: WS-03
  - **The Start wizard:**
    - A null-plan instruction (`add`, `rewrite`) sets the read-back for the plan it removed or added (`StartView.svelte:842-847`).
    - `DecompositionReviewView` accepts `after: null` (`:15-19`) and shows the removed plan's old line alone (`:118-133`).
+ - **The switch from one epic to another (PLAN-204 L3-1, folded by handle-open 2026-12-07):** the epic effect (`EpicDecompositionView.svelte:58-66`) resets `cut`, `committed`, `readBack`, `errorMessage` and the resolved project when `epicId` changes, and closes an open instruct dialog, so `submitInstruct` (`:201-221`) never posts the old epic's project with the new epic's id.
  - No new catalogue key unless the outline shows one is needed. A needed key comes in en and de, with its design Texts row in the same pull request.
  - Persona: plan-marshall:persona-implementer
  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
  - Done when:
+ - `EpicDecompositionView.test.ts`: after a switch from epic A to epic B before B's resource read lands, the previous cut, banner and error are not shown and an instruct sent in that window carries B's project or is refused; it fails on a revert (evidence order: `test-first`).
  - `EpicDecompositionView.test.ts`: a draft-again instruction whose answer lacks `relay-auth-v2` shows a read-back titled with `relay-auth-v2`, with its old objective and no new one, never the first plan's. An answer equal to the cut shows no plan's rows. It fails on a revert (evidence order: `test-first`).
  - `StartView.test.ts`: a null-plan `rewrite` whose answer lacks a plan shows the read-back of that plan before Agree. It fails on a revert (evidence order: `test-first`).
  - Browser check (Playwright MCP), scenario `running-work`:
@@ -105,6 +107,7 @@ workstream: WS-03
  - **The four `'dropped'` assertions** (`DecompositionReviewView.test.ts:119`, `EpicDecompositionView.test.ts:344,406`, `StartView.test.ts:424`):
    - Each asserts the plan's status element: `plan-status-<id>` in the review view (`DecompositionReviewView.svelte:179-184`), and the `StatusLabel` of the check in the Epic view (`EpicDecompositionView.svelte:122-125,380`).
    - The fixture plan gets a title without the word.
+ - **"Read once per epic" is counted (PLAN-204 L2-2, folded by handle-open 2026-12-07):** the test "reuses the epic's project on an event-driven reload" (`EpicDecompositionView.test.ts:187-202`) keeps its spy on `getEpicResource` and asserts it was called once across the first load and the event-driven reload, so a load that re-read the resource every time fails it (evidence order: `mutation-after`).
  - **The e2e rewrite to `status: 'dropped'`** (`decomposition.spec.js:80-92`) goes.
    - If a scenario can serve a wire-dropped plan (`StagedPlanRecord.STATUS_DROPPED`) in a decomposition that no other suite counts, the e2e reads it from there.
    - Otherwise the e2e keeps only its "no Drop act" checks (`:101-102`), and the dropped mark stays with the unit tests. The PR states which.
