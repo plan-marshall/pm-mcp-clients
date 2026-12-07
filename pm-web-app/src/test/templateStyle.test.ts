@@ -31,4 +31,25 @@ describe('templateStyle: styleRulesOf', () => {
 
     expect(styleRulesOf(css).map((rule) => rule.selector)).toEqual(['.kept']);
   });
+
+  it('reads the rule that follows a statement at-rule', () => {
+    const css = [
+      "@import './choice-screen.css';",
+      '.after-import { border: 1px solid var(--control-border); }',
+    ].join('\n');
+
+    expect(styleRulesOf(css).map((rule) => rule.selector)).toEqual(['.after-import']);
+  });
+
+  it('keeps a brace inside a string out of the rule depth', () => {
+    const css = [
+      '.label::after { content: "{"; color: var(--color-text-primary); }',
+      '.after-string { border: 1px solid var(--control-border); }',
+    ].join('\n');
+
+    const rules = styleRulesOf(css);
+
+    expect(rules.map((rule) => rule.selector)).toEqual(['.label::after', '.after-string']);
+    expect(rules[1].body).toContain('border: 1px solid var(--control-border)');
+  });
 });

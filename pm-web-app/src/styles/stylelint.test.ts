@@ -122,6 +122,20 @@ describe('stylelint: the token rules', () => {
         line: 2,
       },
       {
+        name: 'a dot token padded inside var()',
+        file: 'src/styles/fixture.css',
+        code: cssFixture('color: var( --color-attention );'),
+        rule: 'declaration-property-value-disallowed-list',
+        line: 2,
+      },
+      {
+        name: 'a dot token with a fallback',
+        file: 'src/styles/fixture.css',
+        code: cssFixture('color: var(--color-attention, currentColor);'),
+        rule: 'declaration-property-value-disallowed-list',
+        line: 2,
+      },
+      {
         name: 'the neutral dot token used as text',
         file: 'src/styles/fixture.css',
         code: cssFixture('color: var(--color-neutral);'),
@@ -153,6 +167,10 @@ describe('stylelint: the token rules', () => {
   describe('an allowed value is no finding', () => {
     it.each([
       { name: 'the attention text token', declaration: 'color: var(--color-attention-text);' },
+      {
+        name: 'the attention text token with a fallback',
+        declaration: 'color: var(--color-attention-text, currentColor);',
+      },
       { name: 'a dot token as a background', declaration: 'background: var(--color-attention);' },
       {
         name: 'color-mix() with token arguments',
@@ -198,6 +216,20 @@ describe('stylelint: the token rules', () => {
 
       expect(findings.map((finding) => finding.rule)).toEqual(['--report-descriptionless-disables']);
       expect(findings[0].line).toBe(2);
+    });
+
+    it('is a finding when it names no rule, whatever reason it carries', async () => {
+      const code = [
+        '/* stylelint-disable -- the fixture is a whole file of literals */',
+        '.fixture {',
+        '  color: #ffffff;',
+        '}',
+        '',
+      ].join('\n');
+
+      const findings = await lintFixture(code, 'src/styles/fixture.css');
+
+      expect(findings.map((finding) => finding.rule)).toEqual(['--report-unscoped-disables']);
     });
   });
 });
