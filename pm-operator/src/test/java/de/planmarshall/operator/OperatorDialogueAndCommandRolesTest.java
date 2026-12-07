@@ -149,7 +149,7 @@ class OperatorDialogueAndCommandRolesTest {
 
     @Test
     @DisplayName("ConsolePrompt paints prompt badges as attention and pm as place")
-    void consolePromptCarriesRoles() throws Exception {
+    void consolePromptCarriesRoles() {
         var coloured = runConsolePrompt(false, false);
         var noColor = runConsolePrompt(true, false);
         var dumb = runConsolePrompt(true, true);
@@ -396,30 +396,11 @@ class OperatorDialogueAndCommandRolesTest {
         }
     }
 
-    private String runConsolePrompt(boolean noColor, boolean dumb) throws Exception {
-        try (var fixture = RuntimeFixture.create()) {
-            writeLive(fixture);
-            fixture.start((request, response) -> {
-                if ("/api/v1/status".equals(request.target())) {
-                    response.json(200, "{\"version\":\"0.9.1\",\"needs_operator\":{\"question\":1}}");
-                } else if ("/api/v1/onboarding".equals(request.target())) {
-                    response.json(200, "{\"state\":\"completed\"}");
-                } else if ("/api/v1/projects".equals(request.target())) {
-                    response.json(200, "[]");
-                } else {
-                    response.send(404, null, "");
-                }
-            });
-            var env = env(fixture.environment(), noColor, dumb);
-            try (var terminal = VirtualScreenTerminal.create(120, 30)) {
-                terminal.type("exit\n");
-                terminal.endOfInput();
-                var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
-                                    terminal::terminal, null);
-                new PmConsole(ctx).run();
-                return terminal.rawOutput();
-            }
-        }
+    private String runConsolePrompt(boolean noColor, boolean dumb) {
+        var env = env(Map.of(), noColor, dumb);
+        var style = OperatorStyle.of(new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env)));
+        return ConsolePrompt.format("en", List.of("1 question", "setup 2/7"), false, style) + "\n"
+                            + ConsolePrompt.format("en", List.of(), true, style);
     }
 
     private String runConsoleNotice(boolean noColor, boolean dumb) throws Exception {
