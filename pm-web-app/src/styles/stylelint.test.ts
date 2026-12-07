@@ -206,4 +206,20 @@ describe('stylelint: the tree', () => {
 
     expect(result.results[0].ignored).toBe(true);
   });
+
+  it.each([
+    'src/lib/components/SegmentedControl.svelte',
+    'src/lib/components/NodeNarrative.svelte',
+    'src/lib/views/CleanupView.svelte',
+    'src/lib/views/OverviewView.svelte',
+    'src/lib/views/PlanView.svelte',
+  ])('finds no literal duration in %s', async (file) => {
+    const code = fs.readFileSync(path.join(APP_DIR, file), 'utf8');
+
+    const findings = (await lintFixture(code, file)).filter(
+      (finding) => finding.rule === 'declaration-property-value-disallowed-list',
+    );
+
+    expect(findings, `${file} animates on the motion tokens`).toEqual([]);
+  });
 });
