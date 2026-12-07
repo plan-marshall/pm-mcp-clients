@@ -42,6 +42,8 @@ workstream: WS-07
 
 > **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). PLAN-225 landed WITHOUT the routing: `WorkActionsClient.chatRoutes` (`:645-646`) is still plan and epic only, `DecisionChatIT` and `screen-captures/PLAN-140.txt` do not exist, and `ChatDialogue` is still used (`StartDialogue.java:898`). The spec holds two contradictory orderings and the operator decision of 2026-12-06 (two plans, D3 first) is not yet staged as two rows: it cannot be emitted as written. The surface also names `StartRegistry`, `StartRendererTest`, `StartDialogueContractTest`, `ChatDialogueIT`, `ChatStreamFollower` and its test, `WorkChatDialogueTest`, `pm-api` `StartCatalogueTest` (under `.../api/message/`), `19-actions.adoc`, `chat.adoc` and `projects-and-start.json`. The dependency list now names PLAN-225. Follow-up named by handle-open 2026-12-07 (PLAN-219 landing L3-1): the start-chat part takes the typed `StartStateResource.LINK_PICK` (`StartStateResource.java:124`) for the literal `"pick"` at `StartDialogue.java:540`.
 
+> **Split 2026-12-07 (the operator, handle-open item 19: "1"; binds over the body, the Re-Scoped section of 2026-11-30 and every earlier note where they differ). THIS plan is now PART B.** PART A, the start's chat, is staged as **PLAN-244** `cli-start-chat-dialogue` (`ChatDialogue` replaced by the shared dialogue, the terminal-only `start.chat.*` keys and the seven `pm-api` chat types deleted, the `StartApi` poll stops on an interrupt, the entry case of `WorkActionsClient.chatRoutes`, the start chat evidence): deliverable 3 below and every Expected Surface line that serves it LEFT this spec. What stays here: the routing of the DECISION subjects in `WorkActionsClient.chatRoutes` (plan-decision, epic-decision, entry-decision, workspace-decision; the entry chat case is PLAN-244's), D1 the decision's chat (with `decision.chat.answered` for the answered-elsewhere line, decision (f2)), D4 the menus (only the queued-revision, view and row cases), D5 the evidence (`DecisionChatIT`, `PLAN-140.txt`, `26-cleanup.adoc:50`, the "(iPad)" example of `14-transcripts-decisions.adoc:258`) and the folded PLAN-225 and PLAN-138 residue; D2 (the review and decomposition chats) stays blocked and out. With the residue this part passes the six-deliverable guard: its outline splits the residue off if the count says so, and says so. ORDER (the operator): PLAN-241 first, then PLAN-244, then this plan; this plan edits `WorkActionsClient.java` and the packs after PLAN-244 and rebases on it. Not emitted; the emit is the operator's word.
+
 ## Objective
 
 The dialogue of PLAN-138 and PLAN-139 holds for every place a chat opens; the terminal has the plan's, the epic's and ended work's. This plan adds
@@ -79,17 +81,7 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
  - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
  - Done when:
    - Tests assert the item scope is the one requested, a register scope the other, an accepted change lands on the item, and the chat ends with the review (evidence order: `test-first`).
-3. **The start's chat**
- - What:
-   - Replace `ChatDialogue` and its `start.chat.*` texts with the shared dialogue: `h) chat` at `start.sources` and `start-epic.sources` offered once a source is stored and each source from outside the machine is
-     screened, for a plan and an epic, never for a recipe; the proposals are a rewrite of or an addition to the description, stored through `start.store-description`, never another source; an empty line leaves
-     the chat (it no longer ends it).
-   - Delete `ChatDialogue.java`, the `start.chat.*` keys it used, and `StartChatResource` and `FollowUpProposalResource` with their codecs and tests where PLAN-138 left them.
- - Persona: plan-marshall:persona-implementer
- - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
- - Done when:
-   - `git grep -n "ChatDialogue\|start.chat" -- pm-operator pm-api` is empty (evidence order: `none`).
-   - Tests assert the offering rule, a recipe without the key, an untrusted source marked, the stored description, and that an empty line keeps the chat (evidence order: `test-first`).
+3. **The start's chat: MOVED to PLAN-244** (staged 2026-12-07, Part A). Nothing of it is built by this plan.
 4. **`h) chat` in the menus and the ended views**
  - What:
    - `h) chat` in the menu below a row and in the menu of `a` on ended work and an ended view opens the same dialogue with its scope (`ActionMenus`, `ActionsMenu`); on ended work the chat is
@@ -150,36 +142,17 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/AnswerCommand.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java` — present at `1cc0e10e`
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java` — present at `1cc0e10e`
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ChatDialogue.java` — present at `1cc0e10e`; deleted by this plan
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StartApi.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/DecomposeCommand.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionMenus.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionsMenu.java` — present at `1cc0e10e`
-- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/StartDialogueTest.java` — present at `1cc0e10e`
-- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/StartApiTest.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AnswerMultipartTest.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/AnswerDialogueIT.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/DecisionChatIT.java` — absent at `1cc0e10e`; created by this plan
 - OBSERVED: `pm-operator/src/test/resources/screen-captures/PLAN-140.txt` — absent; created by this plan
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/start/StartChatResource.java` — present at `1cc0e10e`; deleted by this plan
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/start/FollowUpProposalResource.java` — present at `1cc0e10e`; deleted by this plan
-- OBSERVED: `pm-api/src/main/resources/messages/start.en.properties` — present at `1cc0e10e`
-- OBSERVED: `pm-api/src/main/resources/messages/start.de.properties` — present at `1cc0e10e`
 - OBSERVED: `doc/design/terminal-client/14-transcripts-decisions.adoc` — present at `1cc0e10e`
 - OBSERVED: `doc/design/terminal-client/22-texts-actions.adoc` — present at `1cc0e10e`
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ChatTurnResource.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ChatProposalResource.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ChatScope.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ChatState.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/control/ChatRole.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/start/StartStateResource.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
-- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/control/ControlCataloguesTest.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
-- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/start/StartCodecTest.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
-- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/start/StartContractTest.java` — present at `dc811fb3` (added by the cleanup of 2026-11-14)
 - OBSERVED: `pm-api/src/main/resources/messages/control.en.properties` — present at `7adb56c2` (D-R134)
 - OBSERVED: `pm-api/src/main/resources/messages/control.de.properties` — present at `7adb56c2` (D-R134)
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WorkChatDialogue.java` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WorkActionDialogue.java` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ActionSupport.java` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/OperatorActions.java` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
@@ -187,9 +160,6 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 - OBSERVED: `pm-api/src/main/resources/messages/decisions.en.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/decisions.de.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/EpicDecompositionDialogue.java` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
-- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/start/StartChatResourceTest.java` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
-- OBSERVED: `pm-api/src/test/java/de/planmarshall/api/start/FollowUpProposalResourceTest.java` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
-- OBSERVED: `doc/design/terminal-client/18-starting.adoc` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `doc/design/terminal-client/28-chat.adoc` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java` — present at HEAD 33aed802 (cleanup 2026-11-28, declared surface understated)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java` — present at HEAD 33aed802 (cleanup 2026-11-28, declared surface understated)
@@ -197,7 +167,8 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-123, PLAN-138, PLAN-139, PLAN-225
+- Depends on: PLAN-123, PLAN-138, PLAN-139, PLAN-225, PLAN-241, PLAN-244
+- Dependency notes (split 2026-12-07): PLAN-241 (running) and PLAN-244 (Part A, staged) come first, in that order (the operator, handle-open item 19); this plan edits `WorkActionsClient.java` and the packs after PLAN-244.
 - Dependency notes (cleanup 2026-12-07): PLAN-225 (landed, #677) joins the declaration: it builds the routing and the repaired dialogue this plan opens, and through it PLAN-220.
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-138`, `PLAN-139`; `PLAN-123` landing; the operator's answer to O10.
 - Overlaps with:
