@@ -30,6 +30,8 @@ workstream: WS-03
 > - D2's "`-Pe2e` passes" cannot hold: the guard sits in `theme-readability.spec.js`, which `-Pe2e` ignores (`playwright.config.js:18`); failing-mode evidence runs `npm run test:theme`. The `designer.spec.js:264/272` and `chrome.spec.js:31` reds are not what fails now: re-measure `-Pe2e` separately.
 > - The baseline has entries for `ProcessDesigner` (de 9, en 8) and `ProjectExplorerView` (2+2) only; 23 views, not "22 x 2". Anchors: tool spans `PlanView.svelte:2064-2065`; `unit.*` keys `common.en.properties:394-407`; baseline reader `theme-readability.spec.js:64-155, 1072-1077`; `FIXED_RULES` `textGuard.js:75-81`. Surface additions: `ProcessDesigner.test.ts` (`:1753`), `ProcessDesigner.svelte` `:2206` (the 2026-12-05 two-pane threshold). "Never beside PLAN-210" is moot (#711).
 
+> **Emit note 2026-12-07** (the operator, on the overlap question: "Emit PLAN-73"; binds over the body where they differ). The red-workflow fix the re-grounding note called D0 is appended as the LAST deliverable (the `BrowserSettingsView` declaration, its baseline entry and the `?tab=browser` visit; it is the one to land first, in the plan's own order, because it turns the workflow green again). Gates at emit: surface declarative with 12 resolved paths, `corpus spec-skills` `emit_allowed: true`, the one contradicted claim (claim 1) absorbed by the re-grounding note, dependencies PLAN-70 and PLAN-76 shipped. Overlap accepted by the operator: 4 code files with the running PLAN-204 (`EpicView.svelte`, `EpicView.test.ts`, `EpicDecompositionView.svelte`, `EpicDecompositionView.test.ts`; below the five-file blocking line); whichever merges second merges `main` and keeps both changes, and never touches the other plan's branch. PLAN-137 and PLAN-242 shipped; PLAN-241 runs beside it (CLI, disjoint).
+
 ## Objective
 
 Switch the text guard to failing mode with an empty baseline, after the view plans replaced the affected screens (CC-S-07).
@@ -71,6 +73,11 @@ Source of this plan (read before scoping):
      - Adding a raw enum to a view fails the spec (evidence order: `mutation-after`)
      - `PM_MOCK_WEB_PORT=20730 PM_WEB_PORT=20731 ./mvnw -pl pm-web-e2e verify -Pe2e` passes (evidence order: `none`)
      - Browser check (Playwright MCP) shows this deliverable's change as specified on: `fully-onboarded` and `running-work`: every route of the rail/header (overview, plan, epic, projects, decisions, reports, designer, system, cleanup, settings) in `de` and `en`; baseline and after snapshots plus screenshots kept in the plan's working area, re-taken after any later visual fix (the pull request lists them after the push; not a gate before it) (evidence order: `none`)
+3. The theme-readability audit declares BrowserSettingsView (the red workflow on main)
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: implementer
+
+Done when: BrowserSettingsView (new in #729) is listed in DECLARED_VIEWS of theme-readability.spec.js, has an entry in text-guard-baseline.json, and the audit visits ?tab=browser in both locales, so the declared-inventory assertion (theme-readability.spec.js, the view-files check) compares equal and every declared view is recorded as audited; npm run test:theme in pm-web-e2e passes at the head, and the .github/workflows/theme-readability.yml run on the merge commit is green (evidence order: test-first: the failing npm run test:theme output before the fix is named in the progress record); a baseline entry for the view carries only violations the guard actually reports and is never written with TEXT_GUARD_BOOTSTRAP=1.
 
 ## Standing Constraints
 
