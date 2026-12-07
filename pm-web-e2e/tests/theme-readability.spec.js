@@ -39,6 +39,7 @@ export const DECLARED_VIEWS = [
   'SystemView',
   'CleanupView',
   'SettingsView',
+  'BrowserSettingsView',
   'ProcessDesigner',
   'ProjectExplorerView',
   'StartView',
@@ -373,7 +374,7 @@ const GUARD_JOURNEYS = [
   },
   {
     title: 'settings and designer',
-    views: ['SettingsView', 'ProcessDesigner'],
+    views: ['SettingsView', 'BrowserSettingsView', 'ProcessDesigner'],
     async open(page, request, locale) {
       await pairInLocale(page, request, 'designer', locale);
     },
@@ -385,6 +386,13 @@ const GUARD_JOURNEYS = [
       await expect(page.locator('.loading-text')).toHaveCount(0, { timeout: 15000 });
       await record('SettingsView');
 
+      await page.goto('/settings?tab=browser');
+      await expect(page.getByTestId('settings-view')).toBeVisible();
+      await expect(page.getByTestId('browser-settings')).toBeVisible();
+      await record('BrowserSettingsView');
+
+      await page.goto('/settings');
+      await expect(page.getByTestId('settings-view')).toBeVisible();
       await page.getByTestId('open-designer-btn').click();
       await expect(page.getByTestId('process-designer')).toBeVisible();
       await record('ProcessDesigner');
@@ -878,6 +886,21 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           await auditView(page, testInfo, { view: 'SettingsView (setup)', theme, viewport: vp });
         });
 
+        test(`BrowserSettingsView in ${theme} (${vp.name})`, async ({
+          page,
+          request,
+        }, testInfo) => {
+          await switchScenario(request, 'designer');
+          await pair(page, request);
+          await setTheme(page, theme);
+
+          await page.goto('/settings?tab=browser');
+          await expect(page.getByTestId('settings-view')).toBeVisible();
+          await expect(page.getByTestId('browser-settings')).toBeVisible();
+
+          await auditView(page, testInfo, { view: 'BrowserSettingsView', theme, viewport: vp });
+        });
+
         test(`ProcessDesigner in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
           await switchScenario(request, 'designer');
           await pair(page, request);
@@ -1231,7 +1254,7 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
   });
 
   test.describe('Declared View Coverage Guard', () => {
-    test('all 22 declared views in src/lib/views/ are present and were audited', () => {
+    test('all declared views in src/lib/views/ are present and were audited', () => {
       const viewsDir = path.resolve(__dirname, '../../pm-web-app/src/lib/views');
       const viewFiles = fs
         .readdirSync(viewsDir)
