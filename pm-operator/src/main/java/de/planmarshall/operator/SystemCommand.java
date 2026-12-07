@@ -29,6 +29,7 @@ import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
+import de.planmarshall.api.system.WorkerMetric;
 import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.system.SystemFormatting;
@@ -217,11 +218,25 @@ public final class SystemCommand implements Callable<Integer> {
                                 ? paintSystemStates(figure.line(), locale, style)
                                 : figure.line();
             out.println(paintedHeader + lineText);
-            for (var detail : figure.details()) {
-                out.println("          " + paintSystemDetail(figure.id(), detail, locale, style));
+            if (SystemLevel.ROW_WORKERS.equals(figure.id())) {
+                for (var worker : snapshot.workers()) {
+                    out.println("          " + paintWorkerDetail(worker, locale, style));
+                }
+            } else {
+                for (var detail : figure.details()) {
+                    out.println("          " + paintSystemDetail(figure.id(), detail, locale, style));
+                }
             }
         }
         out.println(style.paint(Style.Role.MUTED, FOOTER));
+    }
+
+    private static String paintWorkerDetail(WorkerMetric worker, String locale, Style style) {
+        var role = OperatorStyle.stateRole(worker.state().value());
+        if (role == null) {
+            return style.paint(Style.Role.MUTED, SystemView.workerLine(locale, worker));
+        }
+        return SystemView.workerLine(locale, worker, state -> style.paint(role, state));
     }
 
     private static boolean hasStateTokens(String figureId) {
