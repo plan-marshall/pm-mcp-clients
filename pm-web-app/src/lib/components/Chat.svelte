@@ -850,7 +850,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     font-size: var(--text-xs);
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .chat__body {
@@ -870,7 +870,7 @@
 
   .chat__error-line {
     margin: 0;
-    color: var(--color-danger-text);
+    color: var(--color-danger);
     font-size: var(--text-base);
   }
 
@@ -881,13 +881,13 @@
     gap: var(--space-2);
     padding: var(--space-1) var(--space-3);
     font-size: var(--text-xs);
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .chat__act-error {
     padding: var(--space-1) var(--space-3);
     font-size: var(--text-sm);
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .chat__empty {
@@ -991,6 +991,6 @@
   }
 
   .chat__counter--over {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 </style>

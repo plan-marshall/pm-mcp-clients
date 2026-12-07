@@ -1557,12 +1557,12 @@
   .unread-count {
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
-    color: var(--color-primary);
+    color: var(--color-brand);
   }
 
   .error-line {
     background: var(--color-danger-subtle);
-    border: 1px solid var(--color-danger-border);
+    border: 1px solid var(--color-danger);
     color: var(--color-danger);
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-md);
@@ -1651,7 +1651,7 @@
 
   .report-card {
     background: var(--color-bg-subtle);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     padding: var(--space-3) var(--space-4);
     display: flex;
@@ -1704,8 +1704,8 @@
   }
 
   .report-card--active {
-    border-color: var(--color-primary);
-    box-shadow: inset 3px 0 0 var(--color-primary);
+    border-color: var(--color-brand);
+    box-shadow: inset 3px 0 0 var(--color-brand);
   }
 
   .report-card__lead {

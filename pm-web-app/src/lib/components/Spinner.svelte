@@ -26,7 +26,7 @@
     width: 1.25rem;
     height: 1.25rem;
     border: 2px solid var(--color-border);
-    border-top-color: var(--color-primary);
+    border-top-color: var(--color-brand);
     border-radius: 50%;
   }
 

@@ -1994,13 +1994,13 @@
   .alert--danger {
     background-color: var(--color-danger-subtle);
     color: var(--color-danger);
-    border: 1px solid var(--color-danger-border);
+    border: 1px solid var(--color-danger);
   }
 
   .alert--warning {
-    background-color: var(--color-warning-subtle);
-    color: var(--color-warning);
-    border: 1px solid var(--color-warning-border);
+    background-color: var(--color-attention-subtle);
+    color: var(--color-attention-text);
+    border: 1px solid var(--color-attention);
     flex-direction: column;
     align-items: stretch;
   }
@@ -2020,7 +2020,7 @@
 
   .notice-text {
     font-size: var(--text-sm);
-    color: var(--color-primary);
+    color: var(--color-brand);
   }
 
   .error-text {

@@ -1649,7 +1649,7 @@
     align-items: center;
     justify-content: space-between;
     padding: var(--space-4);
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .sidebar-title {
@@ -1680,12 +1680,12 @@
   }
 
   .project-row {
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .project-row--pinned {
     border-left: 3px solid var(--color-border-strong);
-    background-color: var(--color-primary-subtle);
+    background-color: var(--color-brand-subtle);
   }
 
   .project-row__counts {
@@ -1761,7 +1761,7 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     padding: var(--space-2);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-1);
   }
 
   .plan-card {
@@ -1797,7 +1797,7 @@
     margin-top: var(--space-3);
     padding-top: var(--space-3);
     padding-left: 0;
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -1822,7 +1822,7 @@
     gap: var(--space-3);
     padding: var(--space-2) var(--space-3);
     background: var(--color-bg-surface);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     font-size: var(--text-sm);
   }
@@ -1837,7 +1837,7 @@
     display: inline-block;
     margin-inline-start: 0.35rem;
     padding: 0 0.35rem;
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -1892,7 +1892,7 @@
   }
 
   .ended-table-wrap .data-table tbody tr + tr td {
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
   }
 
   .ended-table-wrap .data-table th:nth-child(1),

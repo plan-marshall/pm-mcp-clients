@@ -2692,7 +2692,7 @@
     background: none;
     border: none;
     padding: 0;
-    color: var(--color-primary);
+    color: var(--color-brand);
     cursor: pointer;
     font-size: var(--text-xs);
   }
@@ -2729,7 +2729,7 @@
     background: none;
     border: none;
     padding: 0;
-    color: var(--color-primary);
+    color: var(--color-brand);
     cursor: pointer;
     font-size: var(--text-xs);
     font-family: inherit;
@@ -2737,7 +2737,7 @@
   }
 
   .tokens-toggle:hover {
-    color: var(--color-primary-hover);
+    color: var(--color-brand-hover);
   }
 
   .ended-banner {
@@ -2747,7 +2747,7 @@
     gap: var(--space-3);
     flex-wrap: wrap;
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-left: 3px solid var(--color-text-muted);
     border-radius: var(--radius-md);
     background-color: var(--color-bg-subtle);
@@ -2769,7 +2769,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
     padding-top: var(--space-3);
   }
 
@@ -2801,7 +2801,7 @@
   .token-table td {
     padding: var(--space-1) var(--space-2);
     text-align: right;
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .token-table th:first-child,
@@ -2845,17 +2845,17 @@
   }
 
   .node-item {
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background-color: var(--color-bg-surface);
   }
 
   .node-item--running {
-    border-left: 3px solid var(--color-accent);
+    border-left: 3px solid var(--color-brand);
   }
 
   .node-item--waiting {
-    border-left: 3px solid var(--color-warning);
+    border-left: 3px solid var(--color-attention);
   }
 
   .node-row {
@@ -2870,7 +2870,7 @@
   }
 
   .node-row--selected {
-    background-color: var(--color-primary-subtle);
+    background-color: var(--color-brand-subtle);
   }
 
   .node-select {
@@ -2964,7 +2964,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
   }
 
   .node-item--sub {
@@ -2999,12 +2999,12 @@
   }
 
   .task-row:hover {
-    background-color: var(--color-bg-subtle-hover);
+    background-color: var(--color-bg-raised);
   }
 
   .task-row--selected {
-    background-color: var(--color-primary-subtle);
-    border-color: var(--color-accent);
+    background-color: var(--color-brand-subtle);
+    border-color: var(--color-brand);
   }
 
   .task-glyph {
@@ -3088,10 +3088,10 @@
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3);
-    background-color: var(--color-warning-subtle);
-    border: 1px solid var(--color-warning-border);
+    background-color: var(--color-attention-subtle);
+    border: 1px solid var(--color-attention);
     border-radius: var(--radius-md);
-    color: var(--color-warning-text);
+    color: var(--color-attention-text);
     font-size: var(--text-sm);
     font-weight: 500;
   }
@@ -3112,7 +3112,7 @@
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     background-color: var(--color-bg-surface);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     font-size: var(--text-xs);
   }
@@ -3150,7 +3150,7 @@
 
   .tool-name {
     font-weight: 600;
-    color: var(--color-accent);
+    color: var(--color-brand);
   }
 
   .tool-target {

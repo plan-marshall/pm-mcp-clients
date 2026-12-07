@@ -159,36 +159,6 @@ const BREAKPOINT_TOKENS: Record<string, string> = {
   '--breakpoint-desktop': '1280px',
 };
 
-/** Every old token name the views still use, and the v2 token it now reads. */
-const ALIASES: Record<string, string> = {
-  '--color-bg-base': '--color-bg-app',
-  '--color-bg-inset': '--color-bg-subtle',
-  '--color-bg-subtle-hover': '--color-bg-raised',
-  '--color-border-subtle': '--color-border',
-  '--color-text-inverse': '--color-on-brand',
-  '--color-primary': '--color-brand',
-  '--color-primary-hover': '--color-brand-hover',
-  '--color-primary-subtle': '--color-brand-subtle',
-  '--color-primary-text': '--color-on-brand',
-  '--color-accent': '--color-brand',
-  '--color-accent-hover': '--color-brand-hover',
-  '--color-success-hover': '--color-success',
-  '--color-success-border': '--color-success',
-  '--color-success-text': '--color-success',
-  '--color-warning': '--color-attention',
-  '--color-warning-hover': '--color-attention',
-  '--color-warning-subtle': '--color-attention-subtle',
-  '--color-warning-border': '--color-attention',
-  '--color-warning-text': '--color-attention-text',
-  '--color-danger-hover': '--color-danger',
-  '--color-danger-border': '--color-danger',
-  '--color-danger-text': '--color-danger',
-  '--color-danger-contrast': '--color-on-brand',
-  '--color-star': '--color-attention-text',
-  '--shadow-sm': '--shadow-1',
-  '--shadow-md': '--shadow-2',
-};
-
 /** The 26 v1 token names retired by VD-S-08. */
 const OLD_TOKEN_NAMES: readonly string[] = [
   '--color-bg-base',
@@ -268,7 +238,7 @@ const TEXT_PAIRS: Array<[string, string]> = [
   ['--color-text-muted', '--color-diff-removed'],
   ['--color-success', '--color-diff-added'],
   ['--color-danger', '--color-diff-removed'],
-  ['--color-star', '--color-bg-surface'],
+  ['--color-attention-text', '--color-bg-surface'],
   ['--color-running', '--color-bg-surface'],
   ['--color-danger', '--color-bg-surface'],
   ['--color-success', '--color-bg-surface'],
@@ -401,9 +371,7 @@ describe('tokens.css: the design system v2 contract', () => {
       const rootNames = declaredNames(blockOf(stylesheet, ':root'));
       const rootThemed = [...rootNames].filter(isThemedName);
       expect(
-        rootThemed.filter(
-          (name) => !themed.has(name) && !(name in ALIASES) && !(name in MASCOT_TOKENS),
-        ),
+        rootThemed.filter((name) => !themed.has(name) && !(name in MASCOT_TOKENS)),
       ).toEqual([]);
       expect([...themed].filter((name) => !rootNames.has(name))).toEqual([]);
 
@@ -437,12 +405,6 @@ describe('tokens.css: the design system v2 contract', () => {
           Object.keys(MASCOT_TOKENS).filter((name) => declared.has(name)),
           `${label} overrides a mascot token`,
         ).toEqual([]);
-      }
-    });
-
-    it('keeps every old token name as an alias of its v2 token', () => {
-      for (const [oldName, newName] of Object.entries(ALIASES)) {
-        expect(themes.root[oldName], `${oldName} is not declared`).toBe(`var(${newName})`);
       }
     });
   });

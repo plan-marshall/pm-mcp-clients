@@ -470,7 +470,7 @@
   }
 
   .chat-turn__status--error {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .chat-turn__client-notice {
@@ -491,7 +491,7 @@
     align-items: center;
     gap: var(--space-2);
     font-size: var(--text-xs);
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .chat-turn__failed-label {

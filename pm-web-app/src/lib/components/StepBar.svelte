@@ -147,7 +147,7 @@
   }
 
   .step-bar__item--active {
-    color: var(--color-primary);
+    color: var(--color-brand);
     font-weight: 600;
   }
 
@@ -172,16 +172,16 @@
   }
 
   .step-bar__item--active .step-bar__indicator {
-    background-color: var(--color-primary);
-    color: var(--color-primary-text);
-    border-color: var(--color-primary);
+    background-color: var(--color-brand);
+    color: var(--color-on-brand);
+    border-color: var(--color-brand);
   }
 
   .step-summary {
     margin-top: var(--space-3);
     padding: var(--space-3) var(--space-4);
     background-color: var(--color-bg-subtle);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     max-width: 100%;
   }

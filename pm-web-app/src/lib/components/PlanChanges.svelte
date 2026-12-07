@@ -585,7 +585,7 @@
 
   .change-unplanned {
     flex: 0 0 auto;
-    color: var(--color-attention);
+    color: var(--color-attention-text);
   }
 
   .change-file {
