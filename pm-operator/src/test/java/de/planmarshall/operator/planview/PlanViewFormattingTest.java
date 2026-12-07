@@ -85,7 +85,7 @@ class PlanViewFormattingTest {
     }
 
     @Test
-    @DisplayName("a task line carries id, role, harness, model, attempt and duration, never its state twice")
+    @DisplayName("a task line carries id, role, harness, model and attempt, never its state or duration")
     void taskLine() {
         var task = new LeafTask("TASK-003", "implement", "claude", "sonnet", 2, "running", null, 360, 48000, null, null);
         var line = PlanViewFormatting.taskLine("en", task);
@@ -140,7 +140,6 @@ class PlanViewFormattingTest {
                             () -> assertEquals("l\u00e4uft", PlanViewFormatting.taskStatus("de", "running")),
                             () -> assertEquals("Erfolg", PlanViewFormatting.taskOutcome("de", "success")),
                             () -> assertEquals("Fehlschlag", PlanViewFormatting.taskOutcome("de", "failure")),
-                            () -> assertEquals("l\u00e4uft", PlanViewFormatting.jobStatus("de", "running")),
                             () -> assertEquals("Fehlschlag", PlanViewFormatting.jobOutcome("de", "failure")),
                             () -> assertEquals("unbekannt", PlanViewFormatting.taskStatus("de", "submitted")),
                             () -> assertEquals("keine", PlanViewFormatting.taskOutcome("de", null))

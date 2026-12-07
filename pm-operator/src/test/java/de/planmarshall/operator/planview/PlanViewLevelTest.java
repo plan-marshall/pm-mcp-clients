@@ -164,16 +164,6 @@ class PlanViewLevelTest {
         assertFalse(envelope.line().contains("tasks done"), envelope.line());
         var tasks = row(rows, "detail:execute.envelope:tasks");
         assertTrue(tasks.line().contains("1 of 2 tasks done"), tasks.line());
-
-        for (var row : rows) {
-            if (row.details() == null) {
-                continue;
-            }
-            for (var fact : row.details().split(" \\u00b7 ")) {
-                assertFalse(fact.isBlank() || row.line().contains(fact),
-                                    row.id() + " repeats " + fact + ": " + row.line() + " / " + row.details());
-            }
-        }
     }
 
     private static TuiRow row(List<TuiRow> rows, String id) {

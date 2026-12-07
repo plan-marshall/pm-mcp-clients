@@ -28,6 +28,7 @@ import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.DecisionBlockWords;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * Pure formatting and ordering helpers for the full-screen overview
@@ -282,16 +283,15 @@ public final class OverviewFormatting {
      * @param phaseState the raw phase state, or {@code null}
      * @return the role the design gives the state, or {@code null} for a state it does not colour
      */
-    public static de.planmarshall.operator.tui.Style.@Nullable Role stateRole(@Nullable String phaseState) {
+    public static Style.@Nullable Role stateRole(@Nullable String phaseState) {
         if (phaseState == null || phaseState.isBlank()) {
-            return de.planmarshall.operator.tui.Style.Role.RUNNING;
+            return Style.Role.RUNNING;
         }
         return switch (phaseState) {
-            case "running" -> de.planmarshall.operator.tui.Style.Role.RUNNING;
-            case "pausing", KIND_PAUSED, "held", "waiting", "waiting_for_you" ->
-                de.planmarshall.operator.tui.Style.Role.ATTENTION;
-            case "failed" -> de.planmarshall.operator.tui.Style.Role.DANGER;
-            case "done", "completed", "merged" -> de.planmarshall.operator.tui.Style.Role.DONE;
+            case "running" -> Style.Role.RUNNING;
+            case "pausing", KIND_PAUSED, "held", "waiting", "waiting_for_you" -> Style.Role.ATTENTION;
+            case "failed" -> Style.Role.DANGER;
+            case "done", "completed", "merged" -> Style.Role.DONE;
             default -> null;
         };
     }

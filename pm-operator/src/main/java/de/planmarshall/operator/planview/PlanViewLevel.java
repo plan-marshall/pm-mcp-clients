@@ -693,8 +693,7 @@ public final class PlanViewLevel {
         var reason = node.pruneReason() != null && !node.pruneReason().isBlank()
                             ? " (" + PlanViewFormatting.clean(node.pruneReason()).replace('_', ' ') + ")"
                             : "";
-        var state = Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, ascii) + " "
-                            + MessageCatalogue.format(locale, "plan.node.state.short.not_in_plan", Map.of());
+        var state = Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, ascii);
         return RowLayout.builder()
                             .state(state, null)
                             .title(CHILD_INDENT.repeat(depth)
@@ -733,7 +732,6 @@ public final class PlanViewLevel {
         return MessageCatalogue.format(locale, "plan.leaf.job", Map.of(
                             "kind", PlanViewFormatting.clean(job.kind())));
     }
-
 
     /**
      * The glyph of a leaf task's or leaf job's status, shared by the full-screen tree and the

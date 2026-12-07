@@ -22,17 +22,17 @@ import org.jspecify.annotations.Nullable;
  * <p>The grid applies from {@link TuiLayout#DETAIL_COLUMNS} columns on: the need, state, label and
  * sub-label cells take their declared widths ({@link #NEED_COLUMNS}, {@link #STATE_COLUMNS},
  * {@link #LABEL_COLUMNS}, {@link #SUB_LABEL_COLUMNS}), and the title and the facts share what is
- * left. Below that width the grid is not applied: the cells are joined with one space each, so the
- * line stays one line and is cut at the right edge — the facts first, the title last.
+ * left. Below that width the fixed cells keep their widths, but the title is not padded to reserve
+ * a facts column: the line stays one line, the facts follow the title and are cut first.
  *
  * <p>Truncation is this class's own job, because the renderer's {@link TuiLayout} cuts a line from
  * left to right and would reach the id before the title. The id is kept whole: the facts give way
  * first, then the title's text is cut, and the id is never cut for the title's sake.
  *
  * <p>Every cell carries a colour role, never an escape sequence: the state glyph takes its state's
- * role, the need and the attention role, and the facts the muted weight. {@link TuiLayout} maps the
- * roles to the terminal's attributes, so a screen under {@code NO_COLOR} keeps the same visible
- * text.
+ * role, the need the attention role, the id the place weight, and the facts the muted weight.
+ * {@link TuiLayout} maps the roles to the terminal's attributes, so a screen under {@code NO_COLOR}
+ * keeps the same visible text.
  */
 public final class RowLayout {
 
@@ -122,14 +122,6 @@ public final class RowLayout {
     }
 
     /**
-     * @param text the visible text
-     * @return a row with that text in its title cell
-     */
-    public static RowLayout of(String text) {
-        return builder().title(text).build();
-    }
-
-    /**
      * @return the row's cells in the order they are drawn
      */
     public List<Cell> cells() {
@@ -185,12 +177,7 @@ public final class RowLayout {
         if (!facts.isEmpty() && !factsText.isEmpty()) {
             var desired = TuiLayout.displayWidth(factsText);
             factsWidth = Math.min(desired, Math.max(0, room - TITLE_MIN_COLUMNS - 1));
-            if (factsWidth == 0) {
-                // no room beside the title's floor: the facts give way first
-                titleWidth = room;
-            } else {
-                titleWidth = room - factsWidth - 1;
-            }
+            titleWidth = factsWidth == 0 ? room : room - factsWidth - 1;
         }
         if (idText.isEmpty() && titleText.isEmpty()) {
             titleWidth = 0;
@@ -430,7 +417,7 @@ public final class RowLayout {
          * @return this builder
          */
         public Builder id(@Nullable String text) {
-            return cell(Kind.ID, text, null);
+            return cell(Kind.ID, text, Style.Role.PLACE);
         }
 
         /**
@@ -465,8 +452,10 @@ public final class RowLayout {
          * @return this builder
          */
         public Builder cell(Kind kind, @Nullable String text, Style.@Nullable Role role) {
-            if (text != null && !text.isEmpty()) {
-                var safe = TuiLayout.sanitizeCell(text);
+            var fixed = kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL
+                                || kind == Kind.SUB_LABEL;
+            if (text != null && !text.isEmpty() || fixed) {
+                var safe = text == null ? "" : TuiLayout.sanitizeCell(text);
                 cells.add(new Cell(kind, List.of(role == null
                                                 ? TuiSegment.plain(safe) : new TuiSegment(safe, role))));
             }

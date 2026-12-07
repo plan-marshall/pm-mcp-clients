@@ -30,3 +30,15 @@ reports-100x30-en | running-work | - | plans | q | 100x30 | en_US.UTF-8 | - | R
 reports-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | R
 reports-120x30-de | running-work | - | plans | q | 120x30 | de_DE.UTF-8 | - | R
 reports-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | R
+
+projects-120x30-en | running-work | - | projects | q | 120x30 | en_US.UTF-8 | - | -
+projects-100x30-en | running-work | - | projects | q | 100x30 | en_US.UTF-8 | - | -
+projects-80x24-en | running-work | - | projects | q | 80x24 | en_US.UTF-8 | - | -
+projects-120x30-de | running-work | - | projects | q | 120x30 | de_DE.UTF-8 | - | -
+projects-80x24-de | running-work | - | projects | q | 80x24 | de_DE.UTF-8 | - | -
+
+printed-tree-120x30-en | running-work | - | status | - | 120x30 | en_US.UTF-8 | - | -
+printed-tree-100x30-en | running-work | - | status | - | 100x30 | en_US.UTF-8 | - | -
+printed-tree-80x24-en | running-work | - | status | - | 80x24 | en_US.UTF-8 | - | -
+printed-tree-120x30-de | running-work | - | status | - | 120x30 | de_DE.UTF-8 | - | -
+printed-tree-80x24-de | running-work | - | status | - | 80x24 | de_DE.UTF-8 | - | -

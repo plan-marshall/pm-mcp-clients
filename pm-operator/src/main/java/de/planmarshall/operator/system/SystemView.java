@@ -189,14 +189,6 @@ public final class SystemView {
     }
 
     /**
-     * @param figure the figure
-     * @return the figure's row as the full-screen view draws it
-     */
-    public static String rowLine(Figure figure) {
-        return figureLayout(figure).line();
-    }
-
-    /**
      * @param locale the interface locale
      * @param worker the worker
      * @return the worker's row: its role in the label column, its harness in the sub-label column,

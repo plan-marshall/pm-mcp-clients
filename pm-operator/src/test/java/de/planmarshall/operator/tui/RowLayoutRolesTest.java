@@ -11,9 +11,9 @@ package de.planmarshall.operator.tui;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -33,21 +33,23 @@ import de.planmarshall.operator.overview.ProjectWorkLevel;
 import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.projects.ProjectsExplorerLevel;
 import de.planmarshall.operator.reports.ReportsLevel;
-import de.planmarshall.operator.system.SystemView;
+import de.planmarshall.operator.system.SystemLevel;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * The role of every cell the shared grid draws (D3): the state glyph by its state, the need, and the
- * facts dim. The rows are composed at the grid's width, and the visible text is proved identical to
+ * The role of every cell the shared grid draws (D3): the state glyph by its state, the need, the id
+ * and the facts dim. Each view's own rows are read through {@link TuiRow#segments()}, which a row
+ * carries composed at the grid's width beside its layout. The visible text is proved identical to
  * the text {@code NO_COLOR} produces — the roles add colour, never a different text.
  */
 @DisplayName("the row roles of the shared column grid")
+@EnableGeneratorController
 class RowLayoutRolesTest {
 
-    private static final int GRID_COLUMNS = 120;
+    private static final int GRID_CELLS = TuiLayout.DETAIL_COLUMNS - 3;
 
     private static final String PLAN_TREE = """
                         {"plan_id":"p","title":"P","project":{"project_id":"x","display_name":"x"},
@@ -92,9 +94,13 @@ class RowLayoutRolesTest {
                           "window":"hour"}
                         """;
 
-    private static List<TuiSegment> drawn(TuiRow row) {
-        assertNotNull(row.layout(), "the row follows the grid: " + row.id());
-        return row.layout().compose(GRID_COLUMNS - 3, true);
+    private static List<TuiSegment> cells(TuiRow row) {
+        assertTrue(row.segments().size() >= 2, "the row carries its composed cells: " + row.id());
+        return row.segments();
+    }
+
+    private static boolean gridded(TuiRow row) {
+        return row.segments().size() >= 2;
     }
 
     private static Style.@Nullable Role roleOf(List<TuiSegment> segments, String text) {
@@ -106,9 +112,19 @@ class RowLayoutRolesTest {
         throw new AssertionError("no cell carries " + text + ": " + segments);
     }
 
+    private static String text(List<TuiSegment> segments) {
+        var text = new StringBuilder();
+        for (var segment : segments) {
+            text.append(segment.text());
+        }
+        return text.toString();
+    }
+
     /**
-     * @param segments the drawn cells
-     * @return the text the terminal shows, with the roles switched on and off; both must be equal
+     * Proves that a role changes no visible text: the same cells, drawn with the roles on and with
+     * {@code NO_COLOR}, carry the same bytes once the terminal's escapes are removed.
+     *
+     * @param segments the composed cells
      */
     private static void assertPlainTextUnchanged(List<TuiSegment> segments) {
         var on = Style.enabled();
@@ -137,17 +153,18 @@ class RowLayoutRolesTest {
         void taskStates() throws Exception {
             var rows = rows();
             assertAll(
-                                () -> assertEquals(Style.Role.DONE, drawn(row(rows, "task:T1")).getFirst().role()),
-                                () -> assertEquals(Style.Role.DANGER, drawn(row(rows, "task:T2")).getFirst().role()),
-                                () -> assertEquals(Style.Role.ATTENTION, drawn(row(rows, "task:T3")).getFirst().role()));
+                                () -> assertEquals(Style.Role.DONE, roleOf(cells(row(rows, "task:T1")), "done")),
+                                () -> assertEquals(Style.Role.DANGER, roleOf(cells(row(rows, "task:T2")), "failed")),
+                                () -> assertEquals(Style.Role.ATTENTION,
+                                                    roleOf(cells(row(rows, "task:T3")), "waiting")));
         }
 
         @Test
         @DisplayName("the plain text of the rows is the same with the roles switched off")
         void plainTextUnchanged() throws Exception {
             for (var row : rows()) {
-                if (row.layout() != null) {
-                    assertPlainTextUnchanged(drawn(row));
+                if (gridded(row)) {
+                    assertPlainTextUnchanged(cells(row));
                 }
             }
         }
@@ -170,27 +187,37 @@ class RowLayoutRolesTest {
         @DisplayName("a done, a failed and an attention plan carry DONE, DANGER and ATTENTION")
         void planStates() throws Exception {
             var rows = rows();
-            var attention = drawn(row(rows, "attention"));
+            var attention = cells(row(rows, "attention"));
             assertAll(
-                                () -> assertEquals(Style.Role.DONE, roleOf(drawn(row(rows, "done")), "done")),
-                                () -> assertEquals(Style.Role.DANGER, roleOf(drawn(row(rows, "failed")), "failed")),
+                                () -> assertEquals(Style.Role.DONE, roleOf(cells(row(rows, "done")), "done")),
+                                () -> assertEquals(Style.Role.DANGER, roleOf(cells(row(rows, "failed")), "failed")),
                                 () -> assertEquals(Style.Role.ATTENTION, roleOf(attention, "decision")),
                                 () -> assertEquals(Style.Role.ATTENTION, roleOf(attention, "waiting")));
+        }
+
+        @Test
+        @DisplayName("every plan row keeps the need column, with or without a marker")
+        void needColumnIsReserved() throws Exception {
+            var rows = rows();
+            var withMarker = text(cells(row(rows, "attention")));
+            var withoutMarker = text(cells(row(rows, "done")));
+            assertEquals(withMarker.indexOf("\u25b8 plan"), withoutMarker.indexOf("\u25b8 plan"),
+                                "the need cell is one column on every row: " + withMarker + " / " + withoutMarker);
         }
 
         @Test
         @DisplayName("the plain text of the rows is the same with the roles switched off")
         void plainTextUnchanged() throws Exception {
             for (var row : rows()) {
-                if (row.layout() != null) {
-                    assertPlainTextUnchanged(drawn(row));
+                if (gridded(row)) {
+                    assertPlainTextUnchanged(cells(row));
                 }
             }
         }
     }
 
     @Nested
-    @DisplayName("the reports draw their facts dim")
+    @DisplayName("the reports draw their id bold and their facts dim")
     class Reports {
 
         private TuiRow reportRow() {
@@ -204,15 +231,18 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("a report's time is the muted facts cell")
-        void factsRole() {
-            assertEquals(Style.Role.MUTED, drawn(reportRow()).getLast().role());
+        @DisplayName("the report's name is the bold id, its time the muted facts")
+        void idAndFactsRoles() {
+            var row = cells(reportRow());
+            assertAll(
+                                () -> assertEquals(Style.Role.PLACE, roleOf(row, "fix-relay")),
+                                () -> assertEquals(Style.Role.MUTED, row.getLast().role()));
         }
 
         @Test
         @DisplayName("the plain text of the row is the same with the roles switched off")
         void plainTextUnchanged() {
-            assertPlainTextUnchanged(drawn(reportRow()));
+            assertPlainTextUnchanged(cells(reportRow()));
         }
     }
 
@@ -224,22 +254,22 @@ class RowLayoutRolesTest {
         @DisplayName("a figure's label is bold and a busy worker's state is running")
         void labelAndState() throws Exception {
             var snapshot = SystemSnapshot.fromJson(SYSTEM);
-            var figure = SystemView.root(snapshot, "en", SystemWindow.HOUR, null).getFirst();
-            var worker = SystemView.workerLayout("en", snapshot.workers().getFirst());
+            var level = new SystemLevel(snapshot, SystemWindow.HOUR, null, null);
+            var figure = row(level.rows("en"), SystemLevel.ROW_RUNTIME);
+            var worker = level.rows("en", SystemLevel.Section.WORKERS).getFirst();
             assertAll(
-                                () -> assertEquals(Style.Role.PLACE,
-                                                    roleOf(SystemView.figureLayout(figure).compose(117, true),
-                                                                        figure.label())),
-                                () -> assertEquals(Style.Role.RUNNING,
-                                                    roleOf(worker.compose(117, true), "busy")));
+                                () -> assertEquals(Style.Role.PLACE, roleOf(cells(figure), "Runtime")),
+                                () -> assertEquals(Style.Role.RUNNING, roleOf(cells(worker), "busy")));
         }
 
         @Test
         @DisplayName("the plain text of the figures is the same with the roles switched off")
         void plainTextUnchanged() throws Exception {
-            var snapshot = SystemSnapshot.fromJson(SYSTEM);
-            for (var figure : SystemView.root(snapshot, "en", SystemWindow.HOUR, null)) {
-                assertPlainTextUnchanged(SystemView.figureLayout(figure).compose(117, true));
+            var level = new SystemLevel(SystemSnapshot.fromJson(SYSTEM), SystemWindow.HOUR, null, null);
+            for (var figure : level.rows("en")) {
+                if (gridded(figure)) {
+                    assertPlainTextUnchanged(cells(figure));
+                }
             }
         }
     }
@@ -248,26 +278,28 @@ class RowLayoutRolesTest {
     @DisplayName("the projects explorer draws the need")
     class Explorer {
 
-        @Test
-        @DisplayName("a project that needs the operator carries an attention need cell")
-        void needRole() {
+        private TuiRow projectRow() {
             var project = new EnrolledProject("x", "x", null, ProjectReadiness.READY, null, 2, 0, 0,
                                 java.time.Instant.parse("2026-10-20T12:00:00Z"), true, false);
             var rows = new ProjectsExplorerLevel(new ProjectExplorer(List.of(project), List.of(), List.of(),
                                 List.of()), false).rows("en", java.time.Clock.systemUTC());
-            var row = rows.stream().filter(candidate -> candidate.id().contains(":fav:x")).findFirst().orElseThrow();
-            assertEquals(Style.Role.ATTENTION, drawn(row).getFirst().role());
+            return rows.stream().filter(candidate -> candidate.id().contains(":fav:x")).findFirst().orElseThrow();
+        }
+
+        @Test
+        @DisplayName("a project that needs the operator carries an attention need cell")
+        void needRole() {
+            var need = cells(projectRow()).getFirst().text();
+            assertAll(
+                                () -> assertEquals(Style.Role.ATTENTION, roleOf(cells(projectRow()), need)),
+                                () -> assertTrue(need.startsWith("! ") && !need.startsWith("! ! "), need),
+                                () -> assertTrue(need.contains("2"), need));
         }
 
         @Test
         @DisplayName("the plain text of the row is the same with the roles switched off")
         void plainTextUnchanged() {
-            var project = new EnrolledProject("x", "x", null, ProjectReadiness.READY, null, 2, 0, 0,
-                                java.time.Instant.parse("2026-10-20T12:00:00Z"), true, false);
-            var rows = new ProjectsExplorerLevel(new ProjectExplorer(List.of(project), List.of(), List.of(),
-                                List.of()), false).rows("en", java.time.Clock.systemUTC());
-            assertPlainTextUnchanged(drawn(rows.stream()
-                                .filter(candidate -> candidate.id().contains(":fav:x")).findFirst().orElseThrow()));
+            assertPlainTextUnchanged(cells(projectRow()));
         }
     }
 
@@ -290,6 +322,13 @@ class RowLayoutRolesTest {
                                 () -> assertEquals(Style.Role.DANGER, OperatorStyle.stateRole("failed")),
                                 () -> assertEquals(Style.Role.ATTENTION,
                                                     OperatorStyle.stateRole("waiting_for_operator")));
+        }
+
+        @Test
+        @DisplayName("NO_COLOR leaves the printed state word plain")
+        void plainUnderNoColor() {
+            var off = Style.forEnvironment(true, Map.of("NO_COLOR", "1"));
+            assertEquals("done", off.paint(OperatorStyle.stateRole("done"), "done"));
         }
     }
 }

@@ -345,7 +345,7 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
         var title = (project.isFavourite() ? STAR : "") + OutputSafety.stripControlSequences(project.projectId());
         return TuiRow.laidOut(projectRowId(group, project.projectId()),
                             RowLayout.builder()
-                                                .need(needs ? "! " + needText : "", needs ? Style.Role.ATTENTION : null)
+                                                .need(needs ? needText : "", needs ? Style.Role.ATTENTION : null)
                                                 .title(title)
                                                 .facts(String.join(DOT_SEPARATOR, facts))
                                                 .build(),

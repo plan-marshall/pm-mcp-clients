@@ -303,6 +303,22 @@ class PlanViewFullScreenTest {
 
 
     @Test
+    @DisplayName("the printed process tree carries the state's colour role (D3)")
+    void printedTreeCarriesStateRoles() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(160, 40)) {
+            var context = createContext(virtual);
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var code = PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                                "plan", "fix-relay", "--all");
+            assertEquals(0, code);
+            var printed = out.toString() + err + virtual.rawOutput();
+            assertTrue(printed.contains("\u001b[32m"), "the done state is green: " + printed);
+            assertTrue(printed.contains("\u001b[36m"), "the running state is cyan: " + printed);
+        }
+    }
+
+    @Test
     @DisplayName("open, close, open all, where it is and the lane toggle change the tree")
     void shouldUseTreeKeys() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {

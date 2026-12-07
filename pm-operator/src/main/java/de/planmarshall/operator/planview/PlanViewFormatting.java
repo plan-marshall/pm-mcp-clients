@@ -68,7 +68,7 @@ final class PlanViewFormatting {
             case "waiting", "waiting_for_you" ->
                 MessageCatalogue.format(locale, "plan.node.state.short.waiting", Map.of());
             case "failed" -> MessageCatalogue.format(locale, "plan.node.state.short.failed", Map.of());
-            default -> MessageCatalogue.format(locale, "plan.node.state.short.planned", Map.of());
+            default -> MessageCatalogue.format(locale, "plan.node.state.short.unknown", Map.of());
         };
     }
 
@@ -135,9 +135,7 @@ final class PlanViewFormatting {
                             "role", clean(task.role()),
                             "harness", clean(task.harness()),
                             "model", clean(task.model()),
-                            "attempt", task.attempt(),
-                            "status", taskStatus(locale, task.status()),
-                            "outcome", taskOutcome(locale, task.outcome())));
+                            "attempt", task.attempt()));
     }
 
     /**
@@ -156,15 +154,6 @@ final class PlanViewFormatting {
      */
     static String taskOutcome(String locale, @Nullable String outcome) {
         return closedWord(locale, "plan.task.outcome.", outcome);
-    }
-
-    /**
-     * @param locale the interface locale
-     * @param status the job's status value
-     * @return its catalogue word, or the cleaned value when the closed list has no key
-     */
-    static String jobStatus(String locale, @Nullable String status) {
-        return closedWord(locale, "plan.job.status.", status);
     }
 
     /**

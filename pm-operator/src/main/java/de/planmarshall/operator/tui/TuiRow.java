@@ -104,7 +104,7 @@ boolean openable, @Nullable RowLayout layout) {
      * @return a leaf row drawn on the shared column grid
      */
     public static TuiRow laidOut(String id, RowLayout layout, @Nullable String details) {
-        return new TuiRow(id, List.of(), details, false, false, Objects.requireNonNull(layout, "layout"));
+        return laidOut(id, layout, details, false, false);
     }
 
     /**
@@ -117,7 +117,9 @@ boolean openable, @Nullable RowLayout layout) {
      */
     public static TuiRow laidOut(String id, RowLayout layout, @Nullable String details, boolean needsOperator,
                         boolean openable) {
-        return new TuiRow(id, List.of(), details, needsOperator, openable, Objects.requireNonNull(layout, "layout"));
+        var positioned = Objects.requireNonNull(layout, "layout");
+        return new TuiRow(id, positioned.compose(TuiLayout.DETAIL_COLUMNS - 3, true), details, needsOperator,
+                            openable, positioned);
     }
 
     /**

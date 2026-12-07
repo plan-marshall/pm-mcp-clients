@@ -202,7 +202,7 @@ public final class ProjectWorkLevel {
 
         return TuiRow.laidOut(epic.epicId(),
                             RowLayout.builder()
-                                                .need(markerText, labelRole(markerText))
+                                                .need(markerText.isEmpty() ? "" : "! " + markerText, labelRole(markerText))
                                                 .title(kindText + "  " + title)
                                                 .facts(progress)
                                                 .build(),
@@ -233,7 +233,7 @@ public final class ProjectWorkLevel {
         var planKind = treeBranch == null ? kind : "    " + treeBranch + " " + kind;
         return TuiRow.laidOut(plan.planId(),
                             RowLayout.builder()
-                                                .need(markerText, labelRole(markerText))
+                                                .need(markerText.isEmpty() ? "" : "! " + markerText, labelRole(markerText))
                                                 .state(stateText, stateRole)
                                                 .title(planKind + "  " + title)
                                                 .facts(facts)
