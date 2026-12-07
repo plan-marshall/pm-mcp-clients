@@ -59,6 +59,9 @@ public final class PlansCommand implements Callable<Integer> {
     private static final String EPICS = "epics";
     private static final String NEEDS = "needs";
 
+    /** The verb the refusals of this command name. */
+    private static final String VERB = "plans";
+
     /** The project id that names every project, as {@code status --project} reads it. */
     private static final String ALL_PROJECTS = ".";
 
@@ -95,7 +98,17 @@ public final class PlansCommand implements Callable<Integer> {
             // A machine-readable run never opens a terminal: the document is the whole output.
             return printOverviewJson(out);
         }
+        return runPrinted(out);
+    }
 
+    /**
+     * Runs the printed paths: the full-screen view where the terminal allows it, else the status
+     * tree.
+     *
+     * @param out the command's output
+     * @return the exit code
+     */
+    private int runPrinted(PrintWriter out) throws IOException {
         Terminal terminal = null;
         try {
             terminal = context.createTerminal();
@@ -197,7 +210,7 @@ public final class PlansCommand implements Callable<Integer> {
     private List<ProjectSummary> fetchProjects(RuntimeClient runtime) throws IOException {
         var response = runtime.send(HttpRequest.get("/api/v1/projects"));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("plans", response);
+            throw new OperatorRefusedException(VERB, response);
         }
         return ProjectOverviewResponse.fromJson(response.bodyText()).projects().stream()
                             .filter(this::keeps)
@@ -212,7 +225,7 @@ public final class PlansCommand implements Callable<Integer> {
     private static ProjectDetailResponse fetchDetail(RuntimeClient runtime, String projectId) throws IOException {
         var response = runtime.send(HttpRequest.get(StatusCommand.projectPath(projectId)));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("plans", response);
+            throw new OperatorRefusedException(VERB, response);
         }
         return ProjectDetailResponse.fromJson(response.bodyText());
     }
@@ -246,7 +259,7 @@ public final class PlansCommand implements Callable<Integer> {
                             : MachineApiPaths.NEEDS_OPERATOR + "?page=" + pageNumber;
         var response = runtime.send(HttpRequest.get(path));
         if (response.status() != 200) {
-            throw new OperatorRefusedException("plans", response);
+            throw new OperatorRefusedException(VERB, response);
         }
         return NeedsOperatorPage.fromJson(response.bodyText());
     }

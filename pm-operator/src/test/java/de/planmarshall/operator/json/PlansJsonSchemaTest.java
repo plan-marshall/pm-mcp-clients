@@ -224,7 +224,7 @@ class PlansJsonSchemaTest {
         }).toList();
     }
 
-    private static Run execute(Map<String, String> environment, String... args) throws IOException {
+    private static Run execute(Map<String, String> environment, String... args) {
         var env = new HashMap<>(environment);
         env.put("LANG", "en_US.UTF-8");
         var out = new StringWriter();
