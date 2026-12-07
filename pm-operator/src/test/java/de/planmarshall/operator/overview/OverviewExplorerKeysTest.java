@@ -619,7 +619,7 @@ class OverviewExplorerKeysTest {
 
         @Test
         @DisplayName("confirmation prompt converts chevron under LANG=C")
-        void confirmsAsciiUnderLangC() throws IOException {
+        void confirmsAsciiUnderLangC() throws Exception {
             var cEnv = new HashMap<>(fixture.environment());
             cEnv.remove("LC_ALL");
             cEnv.remove("LC_CTYPE");

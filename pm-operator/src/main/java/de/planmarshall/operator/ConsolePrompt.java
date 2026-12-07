@@ -81,9 +81,9 @@ public final class ConsolePrompt {
         if (reconnecting) {
             return base + " ("
                                 + style.paint(Style.Role.ATTENTION,
-                                                    MessageCatalogue.format(locale,
-                                                                        "operator.console.badge.reconnecting",
-                                                                        Map.of()))
+                                MessageCatalogue.format(locale,
+                                                    "operator.console.badge.reconnecting",
+                                                    Map.of()))
                                 + ")" + PROMPT_SUFFIX;
         }
         if (badges == null || badges.isEmpty()) {

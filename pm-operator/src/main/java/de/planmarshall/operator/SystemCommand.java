@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -203,7 +204,7 @@ public final class SystemCommand implements Callable<Integer> {
         }
         out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "system.view.title", Map.of())));
         for (var figure : SystemView.root(snapshot, locale, snapshot.window(), by)) {
-            var header = String.format(java.util.Locale.ROOT, "%-9s ", figure.label());
+            var header = String.format(Locale.ROOT, "%-9s ", figure.label());
             if (figure.printedHeadline() != null) {
                 header += figure.printedHeadline() + SystemView.DOT;
             }

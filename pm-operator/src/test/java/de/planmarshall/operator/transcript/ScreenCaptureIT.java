@@ -315,7 +315,7 @@ class ScreenCaptureIT {
         if (plain.contains(StartPrompt.SUFFIX) || plain.contains(ASCII_SUFFIX)
                             || plain.stripTrailing().endsWith("\u203a")
                             || (console && (plain.contains(CONSOLE_PROMPT) || plain.contains(CONSOLE_PROMPT_ASCII)
-                                                || plain.contains(BADGED_CONSOLE_PROMPT)))) {
+                            || plain.contains(BADGED_CONSOLE_PROMPT)))) {
             return System.nanoTime() - start >= MIN_WAIT.toNanos();
         }
         return session.screen().alternateScreenActive();

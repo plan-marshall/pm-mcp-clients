@@ -321,8 +321,8 @@ class OverviewCommandTest {
     @DisplayName("LANG=C prints every printed path and dialogue source in ASCII, with no byte above 0x7F")
     void langCPrintsAsciiOnEveryPrintedPath() throws Exception {
         try (var runningWork = startScenarioRuntime(StandardScenarios.RUNNING_WORK);
-                            var projectsAndStart = startScenarioRuntime(StandardScenarios.PROJECTS_AND_START);
-                            var reportsAndSystem = startScenarioRuntime(StandardScenarios.REPORTS_AND_SYSTEM)) {
+             var projectsAndStart = startScenarioRuntime(StandardScenarios.PROJECTS_AND_START);
+             var reportsAndSystem = startScenarioRuntime(StandardScenarios.REPORTS_AND_SYSTEM)) {
             reportsAndSystem.goToState("system.running");
             projectsAndStart.goToState("projects.being-added");
 

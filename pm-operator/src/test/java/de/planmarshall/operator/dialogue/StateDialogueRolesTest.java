@@ -111,7 +111,7 @@ class StateDialogueRolesTest {
             var err = new StringWriter();
             var env = env(fixture.environment(), noColor, dumb);
             try (var terminal = new DumbTerminal(
-                                new ByteArrayInputStream("1\n1\n".getBytes(StandardCharsets.UTF_8)), termOut)) {
+                                     new ByteArrayInputStream("1\n1\n".getBytes(StandardCharsets.UTF_8)), termOut)) {
                 var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal,
                                     null);
                 PmOperator.execute(ctx, new PrintWriter(out, true), new PrintWriter(err, true),

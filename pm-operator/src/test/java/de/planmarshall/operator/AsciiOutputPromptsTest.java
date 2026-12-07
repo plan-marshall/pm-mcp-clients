@@ -28,16 +28,13 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
-import de.planmarshall.api.MachinePaths;
+import de.planmarshall.api.chat.ChatEndedEvent;
 import de.planmarshall.api.resource.HarnessEnrolmentResource;
 import de.planmarshall.api.resource.StoreDigestComparison;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -137,8 +134,8 @@ class AsciiOutputPromptsTest {
     void jlineDoesNotConvertGlyphsOnDumbOrAsciiTerminal() throws Exception {
         var asciiOut = new ByteArrayOutputStream();
         try (var asciiTerm = new DumbTerminal("dumb-ascii", "dumb",
-                            new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.US_ASCII)),
-                            asciiOut, StandardCharsets.US_ASCII)) {
+                                 new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.US_ASCII)),
+                                 asciiOut, StandardCharsets.US_ASCII)) {
             var reader = LineReaderBuilder.builder().terminal(asciiTerm).build();
             reader.readLine("Ask" + StartPrompt.SUFFIX);
             reader.printAbove("  " + Glyphs.RUNNING + " hello");
@@ -147,7 +144,7 @@ class AsciiOutputPromptsTest {
 
         var utf8Out = new ByteArrayOutputStream();
         try (var utf8Term = new DumbTerminal(
-                            new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.UTF_8)), utf8Out)) {
+                                 new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.UTF_8)), utf8Out)) {
             var reader = LineReaderBuilder.builder().terminal(utf8Term).build();
             reader.readLine("Ask" + StartPrompt.SUFFIX);
         }
@@ -441,7 +438,7 @@ class AsciiOutputPromptsTest {
         });
         var termOut = new ByteArrayOutputStream();
         try (var terminal = new DumbTerminal(
-                            new ByteArrayInputStream(new byte[0]), termOut)) {
+                                 new ByteArrayInputStream(new byte[0]), termOut)) {
             var env = langCEnv();
             var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
                                 () -> terminal, null);
@@ -453,7 +450,7 @@ class AsciiOutputPromptsTest {
                 }
 
                 @Override
-                public boolean ended(de.planmarshall.api.chat.ChatEndedEvent ended) {
+                public boolean ended(ChatEndedEvent ended) {
                     return false;
                 }
             }, true);
@@ -579,7 +576,7 @@ class AsciiOutputPromptsTest {
         var termOut = new ByteArrayOutputStream();
         var env = langCEnv();
         try (var terminal = new DumbTerminal(
-                            new ByteArrayInputStream("e\n".getBytes(StandardCharsets.UTF_8)), termOut)) {
+                                 new ByteArrayInputStream("e\n".getBytes(StandardCharsets.UTF_8)), termOut)) {
             var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
                                 () -> terminal, null);
             var reader = LineReaderBuilder.builder().terminal(terminal).build();

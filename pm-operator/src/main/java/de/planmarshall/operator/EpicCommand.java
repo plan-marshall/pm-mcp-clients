@@ -142,7 +142,7 @@ public final class EpicCommand implements Callable<Integer> {
             var parsed = JsonTree.parse(response.body());
             if (parsed instanceof List<?> list && !list.isEmpty()) {
                 ActionSupport.printWorkList(out, MessageCatalogue.format(context.locale(),
-                                    "operator.epic.running_title", Map.of()), "state", list,
+                                                        "operator.epic.running_title", Map.of()), "state", list,
                                     OperatorStyle.of(context));
             } else {
                 out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
@@ -213,7 +213,7 @@ public final class EpicCommand implements Callable<Integer> {
                                 + OutputSafety.stripControlSequences(workstream.name());
             out.println("  " + style.paint(Style.Role.PLACE, wsHeader) + "   "
                                 + style.paint(Style.Role.MUTED,
-                                                    EpicViewFormatting.countsText(locale, workstream.rows())));
+                                EpicViewFormatting.countsText(locale, workstream.rows())));
             for (var row : workstream.rows()) {
                 var status = EpicViewFormatting.statusText(locale, row);
                 var statusRole = OperatorStyle.stateRole(EpicViewFormatting.statusKey(row.status()));

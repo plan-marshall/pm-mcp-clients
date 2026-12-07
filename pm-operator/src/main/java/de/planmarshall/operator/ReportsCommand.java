@@ -14,6 +14,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
@@ -192,7 +193,7 @@ public final class ReportsCommand implements Callable<Integer> {
     }
 
     private static Style.@Nullable Role subjectRole(String subject) {
-        var lower = subject.toLowerCase(java.util.Locale.ROOT);
+        var lower = subject.toLowerCase(Locale.ROOT);
         if (lower.contains("failed") || lower.contains("aborted") || lower.contains("cancelled")
                             || lower.contains("abandoned")) {
             return Style.Role.DANGER;
@@ -216,8 +217,8 @@ public final class ReportsCommand implements Callable<Integer> {
         var secondIndent = indent + "          ";
         var line = !body.isEmpty() && !detailHint.isEmpty()
                             ? String.format("%s%-48s %s", secondIndent, body, detailHint)
-                            : !body.isEmpty() ? String.format("%s%s", secondIndent, body)
-                            : String.format("%s%48s%s", secondIndent, "", detailHint);
+                            : body.isEmpty() ? String.format("%s%48s%s", secondIndent, "", detailHint)
+                            : String.format("%s%s", secondIndent, body);
         out.println(style.paint(Style.Role.MUTED, line));
     }
 

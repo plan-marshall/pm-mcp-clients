@@ -207,8 +207,8 @@ public final class ConsoleNotice {
         }
         return style.paint(Style.Role.ATTENTION, head.toString()) + '\n'
                             + style.paint(Style.Role.MUTED,
-                                                MessageCatalogue.format(locale, "operator.console.question.hint",
-                                                                    Map.of(ID, id)));
+                            MessageCatalogue.format(locale, "operator.console.question.hint",
+                                                Map.of(ID, id)));
     }
 
     /**
@@ -383,8 +383,8 @@ public final class ConsoleNotice {
                             MessageCatalogue.format(locale, "operator.console.new_code",
                                                 Map.of("code", code, "time", validUntil)))
                             + "\n" + style.paint(Style.Role.MUTED,
-                                                MessageCatalogue.format(locale, "operator.console.url_indent",
-                                                                    Map.of("url", TerminalSanitizer.sanitizeLine(url))));
+                            MessageCatalogue.format(locale, "operator.console.url_indent",
+                                                Map.of("url", TerminalSanitizer.sanitizeLine(url))));
     }
 
     /**

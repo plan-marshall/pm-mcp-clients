@@ -667,8 +667,8 @@ public final class EpicViewLevel {
         }
         var stateRole = roleOfStatus(EpicViewFormatting.statusKey(epic.state()));
         return new TuiRow(SUMMARY_ID, List.of(TuiSegment.plain(prefix),
-                            stateRole == null ? TuiSegment.plain(state) : TuiSegment.styled(state, stateRole),
-                            TuiSegment.plain(tail.toString())),
+                                                stateRole == null ? TuiSegment.plain(state) : TuiSegment.styled(state, stateRole),
+                                                TuiSegment.plain(tail.toString())),
                             joinOrNull(needs), epic.findings().newCount() > 0, false);
     }
 

@@ -26,6 +26,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -99,7 +100,7 @@ class FindCommandTest {
     }
 
     private OperatorContext context(Map<String, String> environment) {
-        var withDumb = new java.util.HashMap<>(environment);
+        var withDumb = new HashMap<>(environment);
         withDumb.putIfAbsent("TERM", "dumb");
         return context(withDumb, false, "");
     }

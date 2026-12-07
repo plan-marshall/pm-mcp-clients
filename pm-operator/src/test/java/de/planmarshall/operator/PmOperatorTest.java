@@ -29,6 +29,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -93,7 +94,7 @@ class PmOperatorTest {
     }
 
     private int run(String... args) {
-        var env = new java.util.HashMap<>(fixture.environment());
+        var env = new HashMap<>(fixture.environment());
         env.putIfAbsent("TERM", "dumb");
         var context = new OperatorContext(
                             env,

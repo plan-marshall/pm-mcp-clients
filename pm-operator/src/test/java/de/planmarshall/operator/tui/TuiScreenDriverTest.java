@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.awaitility.Awaitility;
 import org.jline.terminal.Attributes;
+import org.jline.terminal.Size;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.OperatorContext;
@@ -555,8 +556,8 @@ class TuiScreenDriverTest {
     void tooNarrowPrintsAsciiInAsciiMode() throws Exception {
         var narrowOut = new ByteArrayOutputStream();
         try (var narrow = new DumbTerminal("narrow", "dumb",
-                            new ByteArrayInputStream(new byte[0]), narrowOut, StandardCharsets.UTF_8)) {
-            narrow.setSize(org.jline.terminal.Size.of(40, 24));
+                                 new ByteArrayInputStream(new byte[0]), narrowOut, StandardCharsets.UTF_8)) {
+            narrow.setSize(Size.of(40, 24));
             var stack = stack(1);
             var driver = new TuiScreenDriver(narrow, "de", true);
 

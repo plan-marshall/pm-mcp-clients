@@ -23,16 +23,15 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
-import de.planmarshall.api.config.ConfigOrigin;
 import de.planmarshall.api.source.git.ChangedFile;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.api.start.EntryResource;
@@ -45,10 +44,8 @@ import de.planmarshall.api.start.SourceKindOffer;
 import de.planmarshall.api.start.SourceResource;
 import de.planmarshall.api.start.SourceState;
 import de.planmarshall.api.start.SourceTrust;
-import de.planmarshall.api.start.StartReadyResource;
 import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
-import de.planmarshall.api.start.UnscreenedDisposition;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.MockRuntimeConfig;
@@ -401,7 +398,7 @@ class OperatorDialogueAndCommandRolesTest {
         var err = new StringWriter();
         var env = env(Map.of(), noColor, dumb);
         try (var terminal = new DumbTerminal(new ByteArrayInputStream("yes\n".getBytes(StandardCharsets.UTF_8)),
-                            termOut)) {
+                                 termOut)) {
             var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
             var prompt = new StartPrompt(ctx, new PrintWriter(out, true), new PrintWriter(err, true), "en", false);
             prompt.line("start.adopt.done", Map.of("epic", "ep-1"));
@@ -414,8 +411,8 @@ class OperatorDialogueAndCommandRolesTest {
 
     private String runStartDialogue(boolean noColor, boolean dumb) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                            .webPort(0).scenario(StandardScenarios.PROJECTS_AND_START).timing(MockTiming.ORDERED)
-                            .build())) {
+                                 .webPort(0).scenario(StandardScenarios.PROJECTS_AND_START).timing(MockTiming.ORDERED)
+                                 .build())) {
             writeRecord(runtime);
             var termOut = new ByteArrayOutputStream();
             var out = new StringWriter();
@@ -530,7 +527,7 @@ class OperatorDialogueAndCommandRolesTest {
             var env = env(fixture.environment(), noColor, dumb);
             var out = new StringWriter();
             try (var term = new DumbTerminal(new ByteArrayInputStream("1\n".getBytes(StandardCharsets.UTF_8)),
-                                new ByteArrayOutputStream())) {
+                                     new ByteArrayOutputStream())) {
                 var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> term, null);
                 var writer = new PrintWriter(out, true);
                 WorkActionDialogue.run(ctx, writer, "plan", "fix", "pause", false, null);
@@ -558,7 +555,7 @@ class OperatorDialogueAndCommandRolesTest {
                                 """;
             var appliedChat = chatJson.replace("\"state\":\"open\"", "\"state\":\"accepted\"")
                                 .replace("\"state\":\"chat.read-back\"", "\"state\":\"chat.turn\"");
-            var applied = new java.util.concurrent.atomic.AtomicBoolean();
+            var applied = new AtomicBoolean();
             fixture.start((request, response) -> {
                 if (request.target().endsWith("/proposal/accept")) {
                     applied.set(true);
@@ -749,7 +746,7 @@ class OperatorDialogueAndCommandRolesTest {
 
     private String runNeedsCommand(boolean noColor, boolean dumb) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                            .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
+                                 .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
             writeRecord(runtime);
             return executePrinted(runtime.environment(), noColor, dumb, "needs");
         }
@@ -824,7 +821,7 @@ class OperatorDialogueAndCommandRolesTest {
         var err = new StringWriter();
         var env = env(baseEnv, noColor, dumb);
         try (var terminal = new DumbTerminal(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
-                            termOut)) {
+                                 termOut)) {
             var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
             PmOperator.execute(ctx, new PrintWriter(out, true), new PrintWriter(err, true), args);
             return out.toString() + err.toString() + termOut.toString(StandardCharsets.UTF_8);

@@ -1345,8 +1345,8 @@ final class WorkChatDialogue {
                                                 "role", OutputSafety.stripControlSequences(chat.role().name()),
                                                 "scope", MessageCatalogue.format(prompt.locale(), scope, Map.of())))
                             + "   " + prompt.paint(Style.Role.MUTED,
-                                                MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave",
-                                                                    Map.of())));
+                            MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave",
+                                                Map.of())));
         showKnows(chat.role().name(), chat.context());
         if (endedChat) {
             prompt.raw(Style.Role.MUTED, "  " + MessageCatalogue.format(prompt.locale(),
@@ -1611,8 +1611,8 @@ final class WorkChatDialogue {
         if (turn.untrusted()) {
             text = "\"" + text + "\"   "
                                 + prompt.paint(Style.Role.ATTENTION,
-                                                    MessageCatalogue.format(prompt.locale(),
-                                                                        "operator.actions.review.untrusted", Map.of()));
+                                MessageCatalogue.format(prompt.locale(),
+                                                    "operator.actions.review.untrusted", Map.of()));
         }
         prompt.raw("  " + renderedRole + "  " + text);
     }

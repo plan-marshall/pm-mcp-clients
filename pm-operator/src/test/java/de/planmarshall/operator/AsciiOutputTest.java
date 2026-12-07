@@ -25,6 +25,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.jline.terminal.impl.DumbTerminal;
@@ -246,7 +247,7 @@ class AsciiOutputTest {
     @DisplayName("StartDialogue renders plan add dialogue in ASCII under LANG=C")
     void startDialogueIsAscii(@TempDir Path tempDir) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                            .webPort(0).scenario(StandardScenarios.PROJECTS_AND_START).timing(MockTiming.ORDERED).build())) {
+                                 .webPort(0).scenario(StandardScenarios.PROJECTS_AND_START).timing(MockTiming.ORDERED).build())) {
             var termOut = new ByteArrayOutputStream();
             var out = new StringWriter();
             var err = new StringWriter();
@@ -283,7 +284,7 @@ class AsciiOutputTest {
     @DisplayName("ReviewDialogue renders findings review in ASCII under LANG=C")
     void reviewDialogueIsAscii(@TempDir Path tempDir) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                            .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
+                                 .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
             var termOut = new ByteArrayOutputStream();
             var out = new StringWriter();
             var err = new StringWriter();
@@ -305,7 +306,7 @@ class AsciiOutputTest {
     @DisplayName("WorkActionDialogue renders runtime stop dialogue in ASCII under LANG=C")
     void workActionDialogueIsAscii(@TempDir Path tempDir) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                            .webPort(0).scenario(StandardScenarios.REPORTS_AND_SYSTEM).timing(MockTiming.ORDERED).build())) {
+                                 .webPort(0).scenario(StandardScenarios.REPORTS_AND_SYSTEM).timing(MockTiming.ORDERED).build())) {
             runtime.goToState("system.running");
             var termOut = new ByteArrayOutputStream();
             var out = new StringWriter();
@@ -326,7 +327,7 @@ class AsciiOutputTest {
     @DisplayName("WorkChatDialogue renders plan chat dialogue in ASCII under LANG=C")
     void workChatDialogueIsAscii(@TempDir Path tempDir) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                            .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
+                                 .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
             var termOut = new ByteArrayOutputStream();
             var out = new StringWriter();
             var err = new StringWriter();
@@ -348,7 +349,7 @@ class AsciiOutputTest {
     @DisplayName("StateDialogue renders project setup state in ASCII under LANG=C")
     void stateDialogueIsAscii(@TempDir Path tempDir) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
-                            .webPort(0).scenario(StandardScenarios.PROJECTS_AND_START).timing(MockTiming.ORDERED).build())) {
+                                 .webPort(0).scenario(StandardScenarios.PROJECTS_AND_START).timing(MockTiming.ORDERED).build())) {
             runtime.goToState("projects.being-added");
             var termOut = new ByteArrayOutputStream();
             var out = new StringWriter();
@@ -397,7 +398,7 @@ class AsciiOutputTest {
                             "{\"pid\":" + self.pid() + ",\"start_instant\":\""
                                                 + self.info().startInstant().orElseThrow() + "\"}");
         Files.writeString(stateDir.resolve("control.token"), "mock-token");
-        var env = new java.util.HashMap<>(runtime.environment());
+        var env = new HashMap<>(runtime.environment());
         env.remove("LC_ALL");
         env.remove("LC_CTYPE");
         env.remove("LC_MESSAGES");

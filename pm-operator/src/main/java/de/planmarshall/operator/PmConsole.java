@@ -239,7 +239,8 @@ public final class PmConsole {
      * @return the trimmed line, or {@code null} when the console is to leave
      */
     @Nullable
-    String readCommand(LineReader reader, PrintWriter out, String locale) {        while (running.get()) {
+    String readCommand(LineReader reader, PrintWriter out, String locale) {
+        while (running.get()) {
             try {
                 // JLine reads `%` in a prompt as its own escape introducer (`%{...%}` is zero-width
                 // text): a checkout directory such as `%{repo%}` must reach the screen as typed, so
@@ -819,8 +820,8 @@ public final class PmConsole {
             if (!"paired".equals(type)) {
                 var label = JsonTree.string(payload, "label");
                 printAboveOrHold(reader, ConsoleNotice.formatPairedNotice(locale, label != null && !label.isBlank()
-                                    ? label
-                                    : MessageCatalogue.format(locale, "common.unknown", Map.of()),
+                                                        ? label
+                                                        : MessageCatalogue.format(locale, "common.unknown", Map.of()),
                                     OperatorStyle.of(context)));
             }
             issueFreshCodeAbove(reader);

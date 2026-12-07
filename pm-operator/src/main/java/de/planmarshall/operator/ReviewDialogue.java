@@ -340,8 +340,8 @@ final class ReviewDialogue {
         if (item.isUntrusted()) {
             return "\"" + statement + "\"   "
                                 + prompt.paint(Style.Role.ATTENTION,
-                                                    MessageCatalogue.format(prompt.locale(),
-                                                                        "operator.actions.review.untrusted", Map.of()));
+                                MessageCatalogue.format(prompt.locale(),
+                                                    "operator.actions.review.untrusted", Map.of()));
         }
         return statement;
     }
