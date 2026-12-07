@@ -66,6 +66,7 @@ final class WorkChatDialogue {
 
     private static final String STATE_ID = "control.chat";
     private static final String KEY_SUBJECT = "subject";
+    private static final String KEY_SCOPE = "scope";
     private static final String KEY_PLAN = "plan";
     private static final String KEY_VERSION = "version";
     private static final String KEY_PROJECT = "project";
@@ -700,7 +701,7 @@ final class WorkChatDialogue {
     private Map<String, Object> scopeArgs(ChatResource chat) {
         var args = new LinkedHashMap<String, Object>();
         args.put("role", OutputSafety.stripControlSequences(chat.role().name()));
-        args.put("scope", chat.scope().wireValue());
+        args.put(KEY_SCOPE, chat.scope().wireValue());
         if (chat.scope() == ChatScopeKind.ITEM || chat.scope() == ChatScopeKind.DECISION) {
             args.put("item", OutputSafety.stripControlSequences(chat.subject().id()));
         }
@@ -1383,14 +1384,14 @@ final class WorkChatDialogue {
             case EPIC -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.epic", Map.of());
             case ARCHIVE -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.archive", Map.of());
             case ENTRY -> MessageCatalogue.format(prompt.locale(), "control.chat.scope",
-                                Map.of("scope", ChatScopeKind.ENTRY.wireValue()));
+                                Map.of(KEY_SCOPE, ChatScopeKind.ENTRY.wireValue()));
             default -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.plan", Map.of());
         };
         var headSubject = "entry".equals(kind) ? displaySubject : chat.subject().id();
         prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.chat.head",
                             Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(headSubject),
                                                 "role", OutputSafety.stripControlSequences(chat.role().name()),
-                                                "scope", scope))
+                                                KEY_SCOPE, scope))
                             + "   " + prompt.paint(Style.Role.MUTED,
                             MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave",
                                                 Map.of())));

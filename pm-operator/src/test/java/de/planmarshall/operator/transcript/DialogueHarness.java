@@ -126,7 +126,9 @@ final class DialogueHarness implements AutoCloseable {
         var environment = new HashMap<>(runtime.environment());
         environment.put("USER", "operator");
         environment.put("HOSTNAME", "dialogue-host");
-        environment.put("LANG", locale);
+        environment.put("LANG", "en_US.UTF-8");
+        environment.put("LC_CTYPE", "en_US.UTF-8");
+        environment.put("LC_MESSAGES", locale);
         environment.put("TERM", "xterm-256color");
         environment.put("PATH", "/usr/bin:/bin");
         // The views keep a saved selection outside the machine base; keep it in the test's tree.

@@ -68,6 +68,7 @@ final class StartDialogue {
     private static final String KEY_INDEX = "index";
     private static final String KEY_ORIGIN = "origin";
     private static final String KEY_STATE = "state";
+    private static final String KEY_ENTRY = "entry";
     private static final String KEY_STATE_SOURCES = "start.sources";
     private static final String KEY_STATE_READY = "start.ready";
     private static final String KEY_STATE_RECIPE_PARAMETERS = "recipe.parameters";
@@ -898,7 +899,7 @@ final class StartDialogue {
         var entryId = entry.entryId();
         var displaySubject = text("start.chat.subject", Map.of(KEY_KIND, kind.wireValue(), KEY_PROJECT, project));
         try {
-            WorkChatDialogue.run(context, prompt, "entry", entryId, displaySubject, false);
+            WorkChatDialogue.run(context, prompt, KEY_ENTRY, entryId, displaySubject, false);
         } catch (OperatorRefusedException refused) {
             prompt.raw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
         }
@@ -968,7 +969,7 @@ final class StartDialogue {
     }
 
     private EntryResource entry() {
-        return Objects.requireNonNull(state.entry(), "entry");
+        return Objects.requireNonNull(state.entry(), KEY_ENTRY);
     }
 
     private boolean offered(SourceKind sourceKind) {
@@ -1038,7 +1039,7 @@ final class StartDialogue {
             prompt.raw(JsonTree.write(Map.of(
                                 KEY_STATE, missing.state(),
                                 "need", missing.need(),
-                                "entry", missing.entryId())));
+                                KEY_ENTRY, missing.entryId())));
         }
     }
 
