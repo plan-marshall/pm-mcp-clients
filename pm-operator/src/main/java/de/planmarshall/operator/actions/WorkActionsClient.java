@@ -345,7 +345,7 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * Opens the subject's SSE event stream ({@code /api/v1/{plans|epics}/{id}/events}).
+     * Opens the subject's SSE event stream ({@code /api/v1/{plans|epics|entries}/{id}/events}).
      *
      * @param kind the subject kind
      * @param id   the subject id
@@ -357,9 +357,9 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * Opens or returns the chat for a plan or an epic ({@code POST …/chat}).
+     * Opens or returns the chat for a plan, an epic, or a start entry ({@code POST …/chat}).
      *
-     * @param kind the subject kind ({@code plan} or {@code epic})
+     * @param kind the subject kind ({@code plan}, {@code epic}, or {@code entry})
      * @param id   the subject id
      * @return the chat, opened if it did not exist yet
      * @throws IOException when the runtime refuses or cannot be reached
@@ -375,9 +375,9 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * Ends the open chat for a plan or an epic ({@code POST …/chat/end}).
+     * Ends the open chat for a plan, an epic, or a start entry ({@code POST …/chat/end}).
      *
-     * @param kind the subject kind ({@code plan} or {@code epic})
+     * @param kind the subject kind ({@code plan}, {@code epic}, or {@code entry})
      * @param id   the subject id
      * @return the ended chat
      * @throws IOException when the runtime refuses or cannot be reached
@@ -553,7 +553,7 @@ public record WorkActionsClient(OperatorContext context) {
      * Polls for the completion of a turn already accepted on the runtime when the live SSE stream
      * dropped before delivery.
      *
-     * @param kind           the subject kind: {@code plan} or {@code epic}
+     * @param kind           the subject kind: {@code plan}, {@code epic}, or {@code entry}
      * @param subjectId      the subject id
      * @param operatorTurnId the already accepted operator turn id
      * @param fallback       last chat snapshot to retain if reads keep failing
@@ -632,7 +632,7 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * @param kind the subject kind: {@code plan} or {@code epic}
+     * @param kind the subject kind: {@code plan}, {@code epic}, or {@code entry}
      * @param id   the subject id
      * @return the chat's routes
      */

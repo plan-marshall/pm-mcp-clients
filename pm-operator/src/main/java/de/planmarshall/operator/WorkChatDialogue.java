@@ -51,11 +51,12 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 /**
- * The chat with a plan's or an epic's planning role ({@code chat.open}, {@code chat.turn},
- * {@code chat.read-back}, {@code chat.apply}, {@code chat.end}).
+ * The chat with a plan's, an epic's, or a start entry's planning role ({@code chat.open},
+ * {@code chat.turn}, {@code chat.read-back}, {@code chat.apply}, {@code chat.end}).
  *
- * <p>One dialogue wherever it is opened; here it is the one of a plan's or an epic's actions and of
- * ended work. A message is never interpreted or read back: the role answers it, and only a change
+ * <p>One dialogue wherever it is opened; here it is the one of a plan's or an epic's actions, of a
+ * start entry, and of ended work. A message is never interpreted or read back: the role answers it,
+ * and only a change
  * the role proposes is read back, old against new, and applied only when the operator accepts it.
  * The chat about ended work never changes the archive; its one proposal is a follow-up plan's
  * description, and answering it accepts it on the runtime, which opens the start and names no way
