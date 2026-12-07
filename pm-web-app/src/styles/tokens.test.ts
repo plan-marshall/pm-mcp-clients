@@ -189,6 +189,36 @@ const ALIASES: Record<string, string> = {
   '--shadow-md': '--shadow-2',
 };
 
+/** The 26 v1 token names retired by VD-S-08. */
+const OLD_TOKEN_NAMES: readonly string[] = [
+  '--color-bg-base',
+  '--color-bg-inset',
+  '--color-bg-subtle-hover',
+  '--color-border-subtle',
+  '--color-text-inverse',
+  '--color-primary',
+  '--color-primary-hover',
+  '--color-primary-subtle',
+  '--color-primary-text',
+  '--color-accent',
+  '--color-accent-hover',
+  '--color-success-hover',
+  '--color-success-border',
+  '--color-success-text',
+  '--color-warning',
+  '--color-warning-hover',
+  '--color-warning-subtle',
+  '--color-warning-border',
+  '--color-warning-text',
+  '--color-danger-hover',
+  '--color-danger-border',
+  '--color-danger-text',
+  '--color-danger-contrast',
+  '--color-star',
+  '--shadow-sm',
+  '--shadow-md',
+];
+
 /** The surfaces text is rendered on. */
 const SURFACES = [
   '--color-bg-app',
@@ -936,6 +966,88 @@ describe('tokens.css: static scans over the source tree', () => {
             value: match[1],
             snippet: sanitized.slice(snippetStart, snippetEnd).trim().replace(/\s+/g, ' '),
           });
+        }
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('removes every v1 token name from tokens.css and from every .svelte and .css file under src/', () => {
+    const oldSet = new Set(OLD_TOKEN_NAMES);
+    expect(oldSet.size).toBe(26);
+
+    const srcDir = path.resolve(__dirname, '..');
+    const sourceFiles = walkFiles(srcDir, ['.svelte', '.css']);
+    const tokenRegex = /--[a-zA-Z0-9_-]+/g;
+    const violations: { file: string; line: number; token: string }[] = [];
+
+    for (const file of sourceFiles) {
+      const sanitized = sanitizeSource(fs.readFileSync(file, 'utf8'), file.endsWith('.css'));
+      const lines = sanitized.split('\n');
+      lines.forEach((line, idx) => {
+        let match: RegExpExecArray | null;
+        while ((match = tokenRegex.exec(line)) !== null) {
+          if (oldSet.has(match[0])) {
+            violations.push({
+              file: path.relative(srcDir, file).replace(/\\/g, '/'),
+              line: idx + 1,
+              token: match[0],
+            });
+          }
+        }
+      });
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('forbids dot-only state tokens in color: declarations across src/', () => {
+    const textOnSurface = new Set(
+      TEXT_PAIRS.filter(([, ground]) => ground === '--color-bg-surface').map(([fg]) => fg),
+    );
+    const dotOnlyTokens = new Set(STATE_DOTS.filter((dot) => !textOnSurface.has(dot)));
+    expect([...dotOnlyTokens].sort()).toEqual(['--color-attention', '--color-neutral']);
+
+    const srcDir = path.resolve(__dirname, '..');
+    const sourceFiles = walkFiles(srcDir, ['.svelte', '.css']);
+    const colorDeclRegex = /(?:^|[;{\s])color\s*:\s*([^;{}]+)/gi;
+    const tokenRegex = /--[a-zA-Z0-9_-]+/g;
+    const violations: { file: string; line: number; token: string; declaration: string }[] = [];
+
+    expect(colorDeclRegex.test('background-color: var(--color-attention);')).toBe(false);
+    expect(colorDeclRegex.test('border-color: var(--color-attention);')).toBe(false);
+    colorDeclRegex.lastIndex = 0;
+
+    for (const file of sourceFiles) {
+      const raw = fs.readFileSync(file, 'utf8');
+      const isCss = file.endsWith('.css');
+      const blocks = isCss
+        ? [{ offset: 0, text: raw }]
+        : [...raw.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => ({
+            offset: raw.slice(0, m.index! + m[0].indexOf('>') + 1).split('\n').length - 1,
+            text: m[1],
+          }));
+
+      for (const block of blocks) {
+        const sanitized = sanitizeSource(block.text, true);
+        let match: RegExpExecArray | null;
+        while ((match = colorDeclRegex.exec(sanitized)) !== null) {
+          const declValue = match[1];
+          let tokMatch: RegExpExecArray | null;
+          while ((tokMatch = tokenRegex.exec(declValue)) !== null) {
+            if (dotOnlyTokens.has(tokMatch[0])) {
+              const colorOffset = match[0].toLowerCase().indexOf('color');
+              const line =
+                block.offset + sanitized.slice(0, match.index + colorOffset).split('\n').length;
+              violations.push({
+                file: path.relative(srcDir, file).replace(/\\/g, '/'),
+                line,
+                token: tokMatch[0],
+                declaration: match[0].trim(),
+              });
+            }
+          }
         }
       }
     }
