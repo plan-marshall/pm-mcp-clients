@@ -18,6 +18,8 @@ workstream: WS-05
 > - CLI-UX-V-05 asserts "`epic <id>` opens full screen; `epic <id> --print` prints"; the design says `epic` prints and `--print` is only on `plan` and `find` (`01-commands.adoc:119-125,132,161`): amend the check or record the amendment before running.
 > - CLI-CC-V-03 overlaps `verify-shared-foundation.adoc:136-154,190`: cite or re-run, do not duplicate. CLI-CC-V-06 is covered by `verify-cli-acts.adoc:268,340`. The hand-off command is the runbook lane, not `/plan-marshall task=`; `doc-review` becomes `docs review` + `validate` + `verify-links`. "Six phases against seven": `sanity-check` is in no pm-api or mock-runtime source at `89d3df45`; count the scenario's phases at emit.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). NOT emit-ready: PLAN-48, PLAN-50 and PLAN-241 have not landed and PLAN-24 is parked, so most checks would read 'not verified' unless the operator allows a 'now' part. The hand-off still names the plan-marshall lane (runbook is the lane in use), and CLI-UX-V-05 asserts a full-screen epic the design denies.
+
 ## Objective
 
 Run the presentation checks and the key-task walk of the terminal client against the merged code. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20630`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -71,9 +73,9 @@ Run the presentation checks and the key-task walk of the terminal client against
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cli/visual-design/verification.adoc`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: all 21 listed check ids exist: CLI-VD-V-01..07, CLI-UX-V-01..07, CLI-CC-V-01..05,07,08; claude_review/README.adoc:116 #limits (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: all 21 check ids exist in doc/claude_review/cli/*/verification.adoc
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural clause: PLAN-48, 50 and 24 have not landed, so their checks would be not verified (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural clause; premise true at HEAD (PLAN-48, 50, 24 not landed)
 
 ## Expected Surface
 

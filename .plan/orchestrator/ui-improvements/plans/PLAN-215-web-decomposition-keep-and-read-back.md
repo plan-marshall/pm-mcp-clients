@@ -22,6 +22,8 @@ workstream: WS-03
 > - **D2 needs a label for the read-back `<dt>`**: `DecompositionReviewView.svelte:127` uses `start.decomposition.keep`, the before-row `:120` uses `start.decomposition.edit`; retiring the key leaves `:127` unlabelled, so a new key (en+de plus its Texts row) or reuse of `start.decomposition.edit` must be decided at emit.
 > - Anchors: `StartView.svelte` instruct `:877-906`, read-back set `:898-900`, `DecompositionReviewView` call `:1213-1229`, `onKeep` `:1217`, `onChat` `:1231`; `StartView.test.ts:753`; `client.ts :2017` and `:3492-3601`; mock `MockRuntimeEngine.java:660-662`, `:5077`; `starting-work.adoc:206,:211`; `EpicDecompositionView.svelte:22` still `selectedProjectId || 'pm-mcp-clients'`. The 218 and 219 overlaps are closed (#709, #735).
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). The dependency PLAN-204 has landed (#692); `EpicDecompositionView` resolves its project through `getEpicResource` (`:88`). Every body anchor moved: `EpicDecompositionView.svelte` Keep `:403-410` is `:431-438`, `firstChangedPlan` `:276-291` is `:302-317` (the first-plan fallback `:316`), `:431` is `:457`; `StartView.svelte` `:1156` is `:1253` (call `:1249-1267`), the instruct block `:877-906` is `:917-946`, the read-back `:935-940`; `StartView.test.ts` `:424` and `:753` are `:750`; `EpicDecompositionView.test.ts` `:344` and `:406` are `:474` and `:536`; `DecompositionReviewView.test.ts:119`. PLAN-137 (#744) reshaped `StartView` and its tests: `DecompositionReviewView`'s `onChat` now opens the entry chat (`StartView.svelte:1267`). D0 is settled as proposal 2, so the Keep key definitions are certain, not hypothetical, and join the surface below. The read-back `<dt>` label (`DecompositionReviewView.svelte:127`, `start.decomposition.keep`) still has no decided key.
+
 ## Objective
 
 - **Keep does nothing (L3-2):**
@@ -86,10 +88,12 @@ workstream: WS-03
  - **The Start wizard:**
    - A null-plan instruction (`add`, `rewrite`) sets the read-back for the plan it removed or added (`StartView.svelte:842-847`).
    - `DecompositionReviewView` accepts `after: null` (`:15-19`) and shows the removed plan's old line alone (`:118-133`).
+ - **The switch from one epic to another (PLAN-204 L3-1, folded by handle-open 2026-12-07):** the epic effect (`EpicDecompositionView.svelte:58-66`) resets `cut`, `committed`, `readBack`, `errorMessage` and the resolved project when `epicId` changes, and closes an open instruct dialog, so `submitInstruct` (`:201-221`) never posts the old epic's project with the new epic's id.
  - No new catalogue key unless the outline shows one is needed. A needed key comes in en and de, with its design Texts row in the same pull request.
  - Persona: plan-marshall:persona-implementer
  - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
  - Done when:
+ - `EpicDecompositionView.test.ts`: after a switch from epic A to epic B before B's resource read lands, the previous cut, banner and error are not shown and an instruct sent in that window carries B's project or is refused; it fails on a revert (evidence order: `test-first`).
  - `EpicDecompositionView.test.ts`: a draft-again instruction whose answer lacks `relay-auth-v2` shows a read-back titled with `relay-auth-v2`, with its old objective and no new one, never the first plan's. An answer equal to the cut shows no plan's rows. It fails on a revert (evidence order: `test-first`).
  - `StartView.test.ts`: a null-plan `rewrite` whose answer lacks a plan shows the read-back of that plan before Agree. It fails on a revert (evidence order: `test-first`).
  - Browser check (Playwright MCP), scenario `running-work`:
@@ -103,6 +107,7 @@ workstream: WS-03
  - **The four `'dropped'` assertions** (`DecompositionReviewView.test.ts:119`, `EpicDecompositionView.test.ts:344,406`, `StartView.test.ts:424`):
    - Each asserts the plan's status element: `plan-status-<id>` in the review view (`DecompositionReviewView.svelte:179-184`), and the `StatusLabel` of the check in the Epic view (`EpicDecompositionView.svelte:122-125,380`).
    - The fixture plan gets a title without the word.
+ - **"Read once per epic" is counted (PLAN-204 L2-2, folded by handle-open 2026-12-07):** the test "reuses the epic's project on an event-driven reload" (`EpicDecompositionView.test.ts:187-202`) keeps its spy on `getEpicResource` and asserts it was called once across the first load and the event-driven reload, so a load that re-read the resource every time fails it (evidence order: `mutation-after`).
  - **The e2e rewrite to `status: 'dropped'`** (`decomposition.spec.js:80-92`) goes.
    - If a scenario can serve a wire-dropped plan (`StagedPlanRecord.STATUS_DROPPED`) in a decomposition that no other suite counts, the e2e reads it from there.
    - Otherwise the e2e keeps only its "no Drop act" checks (`:101-102`), and the dropped mark stays with the unit tests. The PR states which.
@@ -159,35 +164,35 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 ## Claim Labels
 
 - OBSERVED: the Epic view's Keep button has no handler — read at `pm-web-app/src/lib/views/EpicDecompositionView.svelte:403-410`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicDecompositionView.svelte:403-411 Keep button plan-keep-{id} has no onclick; Edit :412-420 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicDecompositionView.svelte:431-438 Keep has no onclick; Edit :439-446 has one (anchors +28 by PLAN-204)
 - OBSERVED: the Start wizard passes a no-op Keep — read at `pm-web-app/src/lib/views/StartView.svelte:1156`, `DecompositionReviewView.svelte:203-210`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:1217 onKeep no-op; DecompositionReviewView.svelte:21 default no-op, Keep :206-210 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:1253 onKeep no-op; DecompositionReviewView.svelte:21,206-210
 - OBSERVED: the engine offers `keep`, `edit`, `drop` per plan, with `keep` leading to `decomposition.check` — read at pm-mcp-core `3315b8a7` `doc/specification/state-catalogue/17-epic-decomposition-and-review.adoc:32,41-42`, `model-work/08-epic-coordination.adoc:189,194`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: pm-mcp-core 17-epic-decomposition-and-review.adoc:32, :41-42; 08-epic-coordination.adoc:189 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: pm-mcp-core 17-epic-decomposition-and-review.adoc:32,41,42; 08-epic-coordination.adoc:189 (local ref 3e377e87)
 - OBSERVED: the client contract and the mock carry no `keep` or `drop` route — read at `pm-web-app/src/lib/api/client.ts:2001-2005,3460-3572`, `pm-mock-runtime/.../MockRuntimeEngine.java:646-648`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: client.ts decomposition routes get :3496, check :3500, instruct :3538, commit :3595; mock MockRuntimeEngine.java:660-662 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: client.ts:3497,3503,3545,3601 no keep or drop route; MockRuntimeEngine.java:660-662
 - OBSERVED: the terminal's Keep returns to the cut without a call — read at `pm-operator/src/main/java/de/planmarshall/operator/EpicDecompositionDialogue.java:286-301`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicDecompositionDialogue.java:301 case KEEP, BACK -> cut (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicDecompositionDialogue.java:301 KEEP and BACK to cut; PlanAct :73
 - OBSERVED: the Epic view's read-back walks only the new cut and falls back to the first plan — read at `EpicDecompositionView.svelte:241-264,276-291,431`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicDecompositionView.svelte:241-265 readBackRows; :243 instructPlanId ?? firstChangedPlan; :276-291, :431 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicDecompositionView.svelte:267-269,302-317,457 first-plan fallback at :316
 - OBSERVED: the wizard sets no read-back for a plan missing from the answer, and the review view's `after` is never null — read at `StartView.svelte:822-853`, `DecompositionReviewView.svelte:15-19,114-133`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:895-900 sets decompositionReadBack only if (after); DecompositionReviewView.svelte:15-19, :128-133 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:935-940 read-back only if after; DecompositionReviewView.svelte:15-19,127-133
 - OBSERVED: the design asks for a read-back of a removal and for Keep and Edit — read at `doc/design/shared/starting-work.adoc:207,212`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: starting-work.adoc:206 and :211 (spec said :207, :212) (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/design/shared/starting-work.adoc:206,211 (spec says :207/:212)
 - OBSERVED: the stale terminal key — read at `doc/design/terminal-client/21-texts-starting.adoc:204-206`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: 21-texts-starting.adoc:204 operator.start.decomposition.drop; :200 keep stays (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: 21-texts-starting.adoc:204 operator.start.decomposition.drop row; :200 keep stays
 - OBSERVED: four `'dropped'` text assertions on `relay-dropped` cards — read at `DecompositionReviewView.test.ts:95-96,119`, `EpicDecompositionView.test.ts:261-262,344,386-387,406`, `StartView.test.ts:404-408,424`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: four vacuous assertions DecompositionReviewView.test.ts:119; EpicDecompositionView.test.ts:344, :406; StartView.test.ts:753 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: toHaveTextContent dropped at DecompositionReviewView.test.ts:119, EpicDecompositionView.test.ts:474,536, StartView.test.ts:750
 - OBSERVED: the e2e rewrites the GET to a wire `dropped` — read at `pm-web-e2e/tests/decomposition.spec.js:80-107`; the contract defines it at `pm-api/src/main/java/de/planmarshall/api/decomposition/StagedPlanRecord.java:63`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: decomposition.spec.js:76-107 rewrite of status dropped (:89); StagedPlanRecord.java:63 STATUS_DROPPED (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: decomposition.spec.js:76-107 page.route rewrite to dropped; StagedPlanRecord.java:63
 - OBSERVED: the mock rewrites the first open plan on a null plan id — read at `MockRuntimeEngine.java:5055`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: MockRuntimeEngine.java:5077 instruct.planId() fallback firstOpenPlanId; helper :5168 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: MockRuntimeEngine.java:5077,5168 targetId from instruct.planId or firstOpenPlanId
 - HYPOTHESIS: no route of the daemon carries the engine's `keep` — confirm/refute in D0; a refutation that needs a `pm-api` change stops the plan before deliverable 1
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: no decomposition keep route in client or mock; daemon names only check, instruct, commit; D0 settled as proposal 2 on 2026-11-30 (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: client and mock halves read, no keep route; daemon half unreadable; settled by Amendment 2026-11-30 (D0 proposal 2)
 - HYPOTHESIS: a scenario can serve a wire-dropped staged plan without changing another suite's counts — confirm/refute at outline (verify-at-outline); if refuted, the e2e keeps only its "no Drop act" checks
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: needs a scenario edit and the other suites' counts (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: needs a scenario edit and the other suites' counts
 - HYPOTHESIS: the `projects-and-start` epic start reaches the decomposition step in the browser (`StartView.test.ts:363`) — confirm at the browser check; if not, the wizard's Keep is shown by its unit test only, as stated in the PR
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: needs a browser run (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: needs a browser run
 
 ## Expected Surface
 
@@ -202,6 +207,13 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 - HYPOTHESIS: a shared read-back module beside the views (new, with its test), or the function kept in one view and imported — settled at outline
 - HYPOTHESIS: `pm-mock-runtime/src/main/resources/scenarios/running-work.json` — present at `0dad9a66`, touched only for the dropped row of deliverable 3
 - HYPOTHESIS: `pm-web-app/src/lib/i18n/catalogue.test.ts`, `pm-api/src/main/resources/messages/{start,decomposition}.{en,de}.properties` and `doc/design/shared/starting-work.adoc` — touched only on D0's proposal 2
+- OBSERVED: `pm-api/src/main/resources/messages/decomposition.en.properties` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-api/src/main/resources/messages/decomposition.de.properties` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-api/src/main/resources/messages/start.en.properties` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-api/src/main/resources/messages/start.de.properties` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-web-app/src/lib/i18n/catalogue.test.ts` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `doc/design/shared/starting-work-texts.adoc` — present at `616e64c6` (cleanup 2026-12-07)
+
 
 ## Dependencies and Sequencing
 

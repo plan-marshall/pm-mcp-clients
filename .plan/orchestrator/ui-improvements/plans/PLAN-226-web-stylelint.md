@@ -213,33 +213,33 @@ The plan also carries:
 ## Claim Labels
 
 - OBSERVED: the operator's decision for stylelint in the Maven build — read at `doc/design/web-app/README.adoc:47,52`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/design/web-app/README.adoc:47 and :52 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/design/web-app/README.adoc:47,52
 - OBSERVED: no stylelint and no `postcss-html` in the app; `lint` is `eslint . && node scripts/vocabulary-lint.mjs` — read at `pm-web-app/package.json:25,32-56`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: package.json:25 lint = eslint . && vocabulary-lint; no stylelint or postcss-html; engines :7-8 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: package.json:25 lint script; no stylelint in the tree
 - OBSERVED: Maven runs `npm run lint` in `verify` and installs with `npm ci` — read at `pm-web-app/pom.xml:66,91-98`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: pom.xml npm ci :65, npm-lint :91-97 run lint (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: pom.xml:65,91-97 npm-install and npm-lint
 - OBSERVED: the raw-colour scan reads hex, `rgb()` and `hsl()` per line, skips comment-like lines, and walks every `.svelte` and `.css` file under `src/`, `src/test` included — read at `pm-web-app/src/styles/tokens.test.ts:330-341,792-833`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.test.ts:332 walkFiles, :794 raw-colour scan (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.test.ts:332,794-834 raw-colour scan
 - OBSERVED: no named colour, `color-mix()`, `oklch()`, `rgb()` or `hsl()` in a style block outside `tokens.css`; `PairingQr.svelte` carries `#ffffff` and `#0f172a` in its style block — read by `git grep` and at `pm-web-app/src/lib/components/PairingQr.svelte:85,99`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: only PairingQr.svelte :85 #ffffff, :99 #0f172a; ALLOWLISTED_COLOR_LITERAL_FILES :38-40 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PairingQr.svelte:85,99 literal colours; ALLOWLISTED_COLOR_LITERAL_FILES tokens.test.ts:38-40
 - OBSERVED: the literal transition times — read at `SegmentedControl.svelte:122-124`, `NodeNarrative.svelte:323`, `CleanupView.svelte:817`, `OverviewView.svelte:1428`, `PlanView.svelte:2730`, `Toggle.svelte:92-94` (PLAN-211's); the motion tokens at `tokens.css:65-66`
-  - verdict: contradicted | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: yes | evidence: of six transition literals OverviewView was removed by #695 and Toggle by PLAN-211 #708; present: SegmentedControl:122-124, NodeNarrative:353, CleanupView:844, PlanView:2994; D3 shrinks 5 to 4 (89d3df45)
+  - verdict: contradicted | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: yes | evidence: four literal transitions at HEAD (SegmentedControl.svelte:122-124, NodeNarrative.svelte:353, CleanupView.svelte:844, PlanView.svelte:2994), not five; absorbed by the Re-grounding 2026-12-06 note (D3 shrinks from 5 to 4)
 - OBSERVED: 62 `var(--x, literal)` fallbacks in 21 files, none a colour — read by `git grep` under `pm-web-app/src`
-  - verdict: contradicted | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: yes | evidence: var(--x, literal) fallbacks are 49 single-line occurrences in 19 files, not 62 in 21 (89d3df45)
+  - verdict: contradicted | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: yes | evidence: 48 single-line var(--x, literal) fallbacks in 19 files at HEAD, not 62 in 21; absorbed by the Re-grounding 2026-12-06 note (about 49 in 19)
 - OBSERVED: the z-index allowlist names `ProjectExplorerView.svelte`, which declares no numeric `z-index`; the other five entries each declare one — read at `tokens.test.ts:44-51`, the regex at `:882`
-  - verdict: contradicted | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: yes | evidence: ALLOWLISTED_Z_INDEX_FILES tokens.test.ts:46-49 has two entries (ProjectExplorerView declares no z-index; SideColumn.svelte:85 uses var(--layer-menu)), not six (89d3df45)
+  - verdict: contradicted | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: yes | evidence: ALLOWLISTED_Z_INDEX_FILES has 2 entries (tokens.test.ts:46-49), not six; absorbed by the Re-grounding 2026-12-06 two-entry bullet
 - OBSERVED: `readSvelteControlMetadata` (`:941-991`, `\bclass` at `:977`), `collectStyleRules` (`:993-1017`), the border helpers (`:1055-1074`), and the scan walking `src/lib` only (`:1076-1108`) — read at `tokens.test.ts`; the readers `rulesOf` and `ruleOf` — read at `pm-web-app/src/test/templateStyle.ts:41,75`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.test.ts readSvelteControlMetadata :1075, collectStyleRules :1127, isBorderlessDeclaration :1190, collectBorderDeclarations :1204; templateStyle.ts rulesOf :41, ruleOf :75 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: tokens.test.ts:1075,1127,1190,1204,1216; templateStyle.ts:41,75 (the line anchors are stale)
 - OBSERVED: `views/theme.test.ts` reads `tokens.css` in `beforeAll` (`:189`) and again in the per-theme loop (`:205`, `:234-237`), and its contrast loop (`:239-248`) repeats a `TEXT_PAIRS` pair — read at `pm-web-app/src/lib/views/theme.test.ts`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: theme.test.ts beforeAll read of tokens.css :189; second read :234-237; contrast loop :244 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: theme.test.ts:189,230,234-249
 - HYPOTHESIS: the built-in rules `color-no-hex`, `color-named`, `function-disallowed-list`, `declaration-property-value-disallowed-list` and the config options `customSyntax` (in `overrides`), `reportDescriptionlessDisables` and `reportNeedlessDisables` cover every rule of deliverable 2 without a plugin, and `color-named: 'never'` leaves `transparent` and `currentColor` alone — confirm with the fixtures; if a rule needs a plugin, stop and ask
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: stylelint not installed (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: stylelint is not installed; a hypothesis about built-in rules
 - HYPOTHESIS: `postcss-html` parses every `.svelte` file of the tree, including Svelte expression attributes such as `style={…}` (`ActMenu.svelte:194`) — confirm with the first tree lint; a file it cannot parse is reported in the PR, never ignored
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: ActMenu.svelte:199 style expression; DataTable :80, Icon :28, WorkflowIcon :21 also (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: postcss-html parsing of Svelte cannot be settled by reading
 - HYPOTHESIS: stylelint's Node API runs under vitest's node environment — confirm in deliverable 2; if not, the test runs the CLI with `execFileSync` on temporary files under `target/`, as `vocabularyLint.test.ts:320-…` does
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: vite.config.ts:163 jsdom global; the node-environment plan stands; precedent differs (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: vite.config.ts:163 jsdom is global; a node-environment run is a run result
 - HYPOTHESIS: the widened bordered-control scan finds no violation in `src/routes` or `base.css` — confirm at deliverable 4; a finding is fixed with `--control-border` in that rule and named in the PR
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: no raw input, select or textarea in src/routes .svelte (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: no input, select or textarea under pm-web-app/src/routes
 
 ## Expected Surface
 

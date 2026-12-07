@@ -26,6 +26,8 @@ workstream: WS-05
 > - Surface omissions: `TuiSegment.java`, `TuiRowText.java`, `SystemView.java`, `ProjectWorkLevel`, `EndedWorkLevel`, `OverviewFullScreenApp`, `EpicViewLevel`, `Glyphs.java`, `16-plan-view.adoc`, `25-system.adoc#full-screen`, `screen-captures/PLAN-50.txt` (new), the `*FullScreenTest` classes. Anchors moved: `PlanViewLevel` tasks-done `:603,675`; `plan_view.en.properties` task `:35` / tasks_done `:34`; report age `ReportsLevel:190-197` and `:208`. Drop the PLAN-77 clause.
 > - Open decision (g): PLAN-240's landing follow-up L1-1 (the roles of the reports, system and explorer views, `PlanCommand.renderNode`, plan-view task rows `PlanViewLevel:606`) names this plan as the natural fold. It is not in the spec until the operator decides.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). NOT emit-ready: the design-amendment deliverable (the `15-overview.adoc` full-screen-grid rule, 'below 100 columns no grid') must be added first, and `RowLayout` needs the level-width question settled (the levels build rows without the width). `RowLayout` is to be created in `tui/`; the old `layout/` entry is void. The surface additions below are certain. It overlaps the running PLAN-241 on `tui/Glyphs` and the console (declared).
+
 ## Objective
 
 Lay every row of the overview, plan view, reports and system view on one grid (marker, need, state, kind and title, facts) and remove the repeats (CLI-VD-S-04; CLI-VD-P-03, CLI-VD-P-04).
@@ -72,11 +74,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/visual-design/plan.adoc#CLI-VD-S-04`, `doc/claude_review/cli/visual-design/proposals.adoc#CLI-VD-P-03` — read at `doc/claude_review/cli/visual-design/plan.adoc`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:40-41 CLI-VD-S-04; proposals.adoc:76-77,112-113; findings.adoc:72-73 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:40-41 CLI-VD-S-04; proposals.adoc:76-77,112-113; findings.adoc:72-73
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): RowLayout still not created: operator/layout/ holds only OperatorLayout.java and package-info; system/ now has SystemView, SystemLevel, SystemFormatting from PLAN-26 (spec's system view grid work must start from those); transcript/ resources now include console-settings, plan-view, status etc. already updated by PLAN-26/PLAN-91.
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: RowLayout appears in no file of pm-operator or pm-api; operator/layout/ holds only OperatorLayout and package-info (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: no RowLayout anywhere; operator/layout holds OperatorLayout only
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -98,10 +100,31 @@ Source of this plan (read before scoping):
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/projects/ProjectsExplorerLevel.java` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/plan_view.en.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/plan_view.de.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiSegment.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiRowText.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/Glyphs.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemView.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectWorkLevel.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/EndedWorkLevel.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFullScreenApp.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/epicview/EpicViewLevel.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanViewLevel.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `doc/design/terminal-client/16-plan-view.adoc` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `doc/design/terminal-client/25-system.adoc` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/OverviewFullScreenTest.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ProjectsFullScreenTest.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/EpicViewFullScreenTest.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PlanViewFullScreenTest.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/SystemFullScreenTest.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ReportsFullScreenTest.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/ActionsFullScreenTest.java` — present at `616e64c6` (cleanup 2026-12-07)
+
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-240
+- Depends on: PLAN-240, PLAN-241
+- Dependency notes (cleanup 2026-12-07): PLAN-241 joins the declaration because it edits `tui/Glyphs` and the console roles of the printed commands that this plan's grid builds on (the operator's order of 2026-12-06).
 - Dependency notes (2026-12-05, PLAN-44 landed as 44a only, #733; the second half is PLAN-240): the column grid builds on the styled-segment row model, which PLAN-240 delivers, so the dependency moved from PLAN-44 (shipped) to PLAN-240.
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-44` (`cli-colour-roles-and-brand`)
 - Overlaps with: none known at staging
@@ -141,7 +164,7 @@ Verdicts persisted per claim at `dc811fb3` (`corpus set-verdict`, by `ui-improve
 
 Verdicts persisted per claim by `ui-improvements/cleanup` (`corpus set-verdict`, origin/main `7b60cec0`; sibling repos read at their local refs only). Contradicted claims are stamped `rescoped: yes` with the corrections below; read before the outline:
 
-- Stale: the Expected Surface names `layout/` (installation layout); `RowLayout` belongs in `tui/`. Repeats still present: `plan.leaf.task` `{status} · {outcome}` (`plan_view.en.properties:33`) and "{done} of {total} tasks done" (`:32`); the system view's double "not measured" is fixed (#299). Design conflict on the need/state column widths (`15-overview`) unresolved. Depends on PLAN-44 (staged).
+- Stale: the Expected Surface names `layout/` (installation layout); `RowLayout` belongs in `tui/`. Repeats still present: `plan.leaf.task` `{status} · {outcome}` (`plan_view.en.properties:33`) and "{done} of {total} tasks done" (`:32`); the system view's double "not measured" is fixed (#299). Design conflict on the need/state column widths (`15-overview`) unresolved. Earlier dependency note (superseded by the declaration above; PLAN-44 shipped as 44a and PLAN-240): PLAN-44 (staged).
 
 
 ## Re-Grounding 2026-11-25
