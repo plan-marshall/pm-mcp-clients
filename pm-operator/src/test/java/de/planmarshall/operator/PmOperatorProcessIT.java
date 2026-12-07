@@ -49,6 +49,7 @@ import de.planmarshall.api.testsupport.CliProcess;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.api.testsupport.StagedDaemon;
 import de.planmarshall.api.testsupport.VerificationResults;
+import de.planmarshall.operator.tui.Glyphs;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -296,6 +297,21 @@ class PmOperatorProcessIT {
             assertTrue(stdout.contains("Runtime pm-mcpd"), "expected runtime status header; got: " + stdout);
             assertTrue(stdout.contains("pm-mcp-clients"), "expected project in overview; got: " + stdout);
             assertTrue(stdout.contains("Console history of answers"), "expected plan in overview; got: " + stdout);
+        }
+    }
+
+    @Test
+    @DisplayName("a refused plans --json prints nothing on stdout and the refusal on stderr (PLAN-48 D1)")
+    void plansJsonRefusalSplitStreams() throws Exception {
+        PmOperatorTest.writeLiveRecord(fixture);
+        fixture.start((request, response) -> response.send(404, null,
+                            "{\"error\":\"project_not_enrolled\",\"message\":\"no project\"}"));
+
+        try (var process = operator(environment(), "plans", "--json")) {
+            assertEquals(1, process.awaitExit(WAIT), process.stderr());
+            assertEquals(0, process.stdout().length, "no partial document reaches stdout: " + process.stdout());
+            assertTrue(process.stderr().startsWith(Glyphs.CROSS),
+                                "the refusal is the renderer's, not the generic failure: " + process.stderr());
         }
     }
 

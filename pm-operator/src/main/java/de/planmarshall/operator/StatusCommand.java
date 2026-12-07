@@ -67,6 +67,9 @@ final class StatusCommand implements Callable<Integer> {
     /** The blanks of a plan row's indent, also used where a row has no marker to show. */
     private static final String PLAN_INDENT = "     ";
 
+    /** The document a machine-readable run prints when no runtime answers. */
+    static final String NOT_RUNNING_JSON = "{\"running\":false}";
+
     /** The state word of what runs: a plan, a landing, the runtime itself. */
     private static final String RUNNING = "running";
 
@@ -192,7 +195,7 @@ final class StatusCommand implements Callable<Integer> {
      * @return the project's resource, its id one encoded path segment: an id is never read as
      *         path or query syntax
      */
-    private static String projectPath(String projectId) {
+    static String projectPath(String projectId) {
         return "/api/v1/projects/" + OperatorUrlUtil.encodePathSegment(projectId);
     }
 
@@ -713,7 +716,7 @@ final class StatusCommand implements Callable<Integer> {
     private int notRunning() {
         var out = spec.commandLine().getOut();
         out.println(json
-                            ? "{\"running\":false}"
+                            ? NOT_RUNNING_JSON
                             : MessageCatalogue.get(context.clientEnvironment().locale(),
                             "operator.runtime.status_not_running"));
         out.flush();
