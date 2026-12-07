@@ -396,6 +396,39 @@ class OperatorDialogueAndCommandRolesTest {
     }
 
     @Test
+    @DisplayName("FindCommand paints localized German outcome rather than matching wire token in id")
+    void findOutcomeRoleMatchesLocalizedGermanOutcome() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            writeLive(fixture);
+            var findJson = """
+                                {"query":"q","total":1,"matches":[
+                                  {"kind":"plan","id":"cancelled-plan","title":"Abbruch",
+                                   "project":{"id":"proj-1","title":"Demo"},
+                                   "ended":true,"outcome":"cancelled"}]}
+                                """;
+            fixture.start((request, response) -> {
+                if (request.target().startsWith("/api/v1/find")) {
+                    response.json(200, findJson);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var env = env(fixture.environment(), false, false);
+            env.put("LANG", "de_DE.UTF-8");
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+            PmOperator.execute(ctx, new PrintWriter(out, true), new PrintWriter(err, true), "find", "q", "--print");
+            var coloured = out.toString() + err.toString();
+            assertAll(
+                                () -> assertTrue(coloured.contains("\u001b[31mabgebrochen\u001b[0m"),
+                                                    "localized German outcome must carry DANGER: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[31mcancelled\u001b[0m-plan"),
+                                                    "plan id must remain MUTED: " + coloured));
+        }
+    }
+
+    @Test
     @DisplayName("ProjectsCommand being_added highlights step field rather than matching path segment")
     void projectsCommandBeingAddedSkipsMatchingPathSegment() throws Exception {
         try (var fixture = RuntimeFixture.create()) {
@@ -496,6 +529,47 @@ class OperatorDialogueAndCommandRolesTest {
                                                     "error counter must carry DANGER: " + coloured),
                                 () -> assertTrue(coloured.contains("1 \u001b[33mretry\u001b[0m"),
                                                     "retry counter must carry ATTENTION: " + coloured));
+        }
+    }
+
+    @Test
+    @DisplayName("SystemCommand paints starting and restarting worker states from WorkerState")
+    void systemCommandPaintsStartingAndRestartingWorkerStates() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            writeLive(fixture);
+            var snapshot = """
+                                {"runtime":{"version":"0.9.1","build":"b1","started_at":"today 08:00",
+                                  "uptime_seconds":100,"heap_used_bytes":1000,"heap_max_bytes":2000,
+                                  "resident_memory_bytes":3000,"cpu_percent":1.0,"machine_store_bytes":4000,
+                                  "disk_free_bytes":5000,"measured_at":"12:00","socket_active":true,
+                                  "loopback_listener":"127.0.0.1:7420","network_listener":"off",
+                                  "paired_devices_count":0,"sessions_older_version_count":0,
+                                  "started_at_iso":"2026-10-16T08:00:00Z"},
+                                 "work":{"plans_by_state":{},"epics_by_state":{},"tasks_running":0,"tasks_queued":0,
+                                  "active_projects_count":0,"recovering_projects":[]},
+                                 "workers":[
+                                   {"role":"planner","harness":"claude","model":"opus","state":"starting","current_plan_title":"s"},
+                                   {"role":"implementer","harness":"claude","model":"sonnet","state":"restarting","current_plan_title":"r"}],
+                                 "jobs":{},
+                                 "models":[],
+                                 "cleanup":{"plans":0,"epics":0,"logs":0,"read_reports":0,"unenrolled":0,"bytes":0,"kept":1,"last_sweep":"today","next_sweep":"tomorrow"},
+                                 "window":"hour"}
+                                """;
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, "{\"status\":\"ready\",\"version\":\"0.9.1\"}");
+                } else if (request.target().startsWith("/api/v1/system")) {
+                    response.json(200, snapshot);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var coloured = executePrinted(fixture.environment(), false, false, "system");
+            assertAll(
+                                () -> assertTrue(coloured.contains("\u001b[36mstarting\u001b[0m"),
+                                                    "starting worker state must carry RUNNING: " + coloured),
+                                () -> assertTrue(coloured.contains("\u001b[36mrestarting\u001b[0m"),
+                                                    "restarting worker state must carry RUNNING: " + coloured));
         }
     }
 
