@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The server-side checks of a decomposition ({@code decomposition.check}, UC-STA-6): the surface
@@ -32,10 +33,10 @@ public class DecompositionValidator {
     /**
      * Runs every check over the workstreams.
      *
-     * @param workstreams the workstreams of the cut
+     * @param workstreams the workstreams of the cut, or {@code null} when the cut has none
      * @return the findings, in a stable order; empty when every check passes
      */
-    public static List<DecompositionCheckFinding> validate(List<WorkstreamRecord> workstreams) {
+    public static List<DecompositionCheckFinding> validate(@Nullable List<WorkstreamRecord> workstreams) {
         var safe = workstreams == null ? List.<WorkstreamRecord>of() : workstreams;
         var findings = new ArrayList<DecompositionCheckFinding>();
         findings.addAll(checkWorkstreamIntegrity(safe));

@@ -279,6 +279,8 @@ class IntentContractTest {
                     () -> new OutlineResource("p", 1, "summary", orphaned));
             assertThrows(IllegalArgumentException.class,
                     () -> new OutlineResource("p", 1, "summary", self));
+            assertThrows(IllegalArgumentException.class,
+                    () -> new OutlineResource("p", 1, "summary", null));
         }
 
         @Test

@@ -185,9 +185,9 @@ public record StartStateResource(
     }
 
     /**
-     * @return the entry's id
+     * @return the entry's id, or {@code null} when the operator state names none
      */
-    public String entryId() {
+    public @Nullable String entryId() {
         return operator.scope().id();
     }
 

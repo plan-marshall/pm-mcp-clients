@@ -146,6 +146,17 @@ class HarnessRolesResourcesTest {
     }
 
     @Test
+    @DisplayName("RoleSummaryResource reads the qualification from its nested object")
+    void roleSummaryNestedQualification() throws Exception {
+        var summary = RoleSummaryResource.fromMap(Map.of(
+                "role", "judge",
+                "start_failure_guard_held", false,
+                "qualification", Map.of("state", "qualified")));
+
+        assertEquals(RoleQualificationState.QUALIFIED, summary.qualificationState());
+    }
+
+    @Test
     @DisplayName("RoleSummaryResource refuses an invalid role and an unknown qualification state")
     void roleSummaryRefusals() {
         assertAll(

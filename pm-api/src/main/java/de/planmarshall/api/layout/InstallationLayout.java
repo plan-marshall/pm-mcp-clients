@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The installation layout seen from a client binary (PM-ARCH-1, PM-ARCH-7, PM-DIST-1): the
@@ -262,7 +263,11 @@ public final class InstallationLayout {
         return true;
     }
 
-    private static boolean writableByOthers(Path directory) {
+    /**
+     * @param directory the directory to inspect, or {@code null} when it does not exist
+     * @return whether group or others may write it; {@code false} for no directory
+     */
+    static boolean writableByOthers(@Nullable Path directory) {
         if (directory == null) {
             return false;
         }

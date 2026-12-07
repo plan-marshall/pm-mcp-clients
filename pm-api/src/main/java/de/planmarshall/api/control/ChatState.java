@@ -11,6 +11,7 @@ package de.planmarshall.api.control;
 
 import java.util.Arrays;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The states a chat passes through (design <em>Chatting with the Planning Role</em>).
@@ -67,11 +68,11 @@ public enum ChatState {
     /**
      * Resolves a state from its wire value or its full state id, ignoring case.
      *
-     * @param value the wire value or state id
+     * @param value the wire value or state id, or {@code null} when none is named
      * @return the matching state
-     * @throws IllegalArgumentException if no state carries that value
+     * @throws IllegalArgumentException if the value is {@code null} or no state carries it
      */
-    public static ChatState fromWire(String value) {
+    public static ChatState fromWire(@Nullable String value) {
         if (value == null) {
             throw new IllegalArgumentException("Chat state must not be null");
         }

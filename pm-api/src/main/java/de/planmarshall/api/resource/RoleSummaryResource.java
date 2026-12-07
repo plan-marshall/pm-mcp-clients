@@ -250,7 +250,9 @@ public record RoleSummaryResource(
             if (qualification instanceof String text) {
                 wire = text;
             } else if (qualification instanceof Map<?, ?> nested) {
-                wire = JsonTree.string(JsonTree.asObject(nested), "state");
+                if (nested.get("state") instanceof String text) {
+                    wire = text;
+                }
             }
         }
         if (wire == null || wire.isBlank()) {

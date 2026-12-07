@@ -99,5 +99,6 @@ class ControlCataloguesTest {
         assertThrows(IllegalArgumentException.class, () -> ChatRole.parse("x"));
         assertThrows(IllegalArgumentException.class, () -> ChatScope.parse("x"));
         assertThrows(IllegalArgumentException.class, () -> ChatState.fromWire("x"));
+        assertThrows(IllegalArgumentException.class, () -> ChatState.fromWire(null));
     }
 }

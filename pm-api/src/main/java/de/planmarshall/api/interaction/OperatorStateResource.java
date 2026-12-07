@@ -323,7 +323,7 @@ public record OperatorStateResource(
         }
     }
 
-    private static List<OperatorText> textsFromArray(Object array) throws IOException {
+    private static List<OperatorText> textsFromArray(@Nullable Object array) throws IOException {
         if (array == null) {
             return List.of();
         }
@@ -342,7 +342,7 @@ public record OperatorStateResource(
         return List.copyOf(texts);
     }
 
-    private static List<OperatorProposal> proposalFromArray(Object array) throws IOException {
+    private static List<OperatorProposal> proposalFromArray(@Nullable Object array) throws IOException {
         if (array == null) {
             return List.of();
         }

@@ -12,6 +12,7 @@ package de.planmarshall.api.control;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -73,11 +74,11 @@ public record TokenFigure(
     }
 
     /**
-     * @param map the input map
+     * @param map the input map, or {@code null} when the value is not an object
      * @return the parsed figure
      * @throws IOException if the value is not an object
      */
-    public static TokenFigure fromMap(Map<String, Object> map) throws IOException {
+    public static TokenFigure fromMap(@Nullable Map<String, Object> map) throws IOException {
         if (map == null) {
             throw new JsonFormatException("Expected object for TokenFigure");
         }

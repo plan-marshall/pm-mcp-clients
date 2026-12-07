@@ -47,7 +47,9 @@ import de.planmarshall.api.control.ChatState;
 import de.planmarshall.api.control.ChatTurnResource;
 import de.planmarshall.api.interaction.OperatorLink;
 import de.planmarshall.api.interaction.OperatorLinkRelation;
+import de.planmarshall.api.interaction.OperatorScope;
 import de.planmarshall.api.interaction.OperatorScopeKind;
+import de.planmarshall.api.interaction.OperatorStateResource;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.source.git.ChangedFile;
@@ -384,6 +386,8 @@ class StartContractTest {
             assertThrows(IllegalArgumentException.class, () -> RecipePlanId.derive(null, at));
             assertThrows(IllegalArgumentException.class, () -> RecipePlanId.derive("Coverage", at));
             assertThrows(IllegalArgumentException.class, () -> RecipePlanId.derive("", at));
+            assertTrue(RecipePlanId.isRecipePlanId(RecipePlanId.derive("coverage", null)),
+                    "an absent instant derives an id at the current time");
         }
 
         @Test
@@ -617,6 +621,18 @@ class StartContractTest {
             var roundTrip = StartStateResource.fromJson(state.toJson());
             assertEquals(state.toJson(), roundTrip.toJson());
             assertEquals(state, readStreaming(state.toJson(), StartStateResource::readFrom));
+        }
+
+        @Test
+        @DisplayName("StartStateResource answers no entry id when the operator state names none")
+        void startStateWithoutEntryId() {
+            var scope = new OperatorScope(OperatorScopeKind.MACHINE, null, null, null);
+            var operator = new OperatorStateResource(scope, StartState.SOURCES.wireValue(), null, null, null, null,
+                    null, null, null, null, null, null, null);
+
+            var state = new StartStateResource(operator, null, null, null, null, null, List.of());
+
+            assertNull(state.entryId());
         }
 
         @Test
