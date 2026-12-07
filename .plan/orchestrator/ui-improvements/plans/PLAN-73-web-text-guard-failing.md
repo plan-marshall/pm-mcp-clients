@@ -24,6 +24,14 @@ workstream: WS-03
 
 > **Operator decision 2026-12-05** (the operator, on the walk of the open items after handle-open: "Raise the threshold"; binds over the body): the process designer's two-pane threshold is raised from `calc(40rem + 1px)` (`ProcessDesigner.svelte:2206`, the `@container designer` rule) to about 45rem, so the text pane is at least about 400 px between 641 and 767 px; the design's "two tabs at phone width" (`process-designer.adoc:268-271`) stays the read-only `isPhone` case only. Taken here because this plan already edits `ProcessDesigner` (D1a): one CSS line and one test of the container rule, no new plan. Re-ground the line at emit; never beside PLAN-210's successors in `ProcessDesigner`.
 
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped (claim 1 contradicted, D1 already re-scoped). Emit-ready after this refresh; no file conflict with PLAN-137 or PLAN-204. Facts that bind over the body:
+>
+> - **Add a D0 (or hand it to a tiny plan): declare `BrowserSettingsView` (new in #729) in `DECLARED_VIEWS` (`theme-readability.spec.js:31`), give it a `text-guard-baseline.json` entry and visit `?tab=browser` in the audit.** The workflow is RED on `main` since #729 on exactly this guard (`:1234-1242`, run 47686395275); no plan owns it. "Trustworthy suite" is therefore not met.
+> - D2's "`-Pe2e` passes" cannot hold: the guard sits in `theme-readability.spec.js`, which `-Pe2e` ignores (`playwright.config.js:18`); failing-mode evidence runs `npm run test:theme`. The `designer.spec.js:264/272` and `chrome.spec.js:31` reds are not what fails now: re-measure `-Pe2e` separately.
+> - The baseline has entries for `ProcessDesigner` (de 9, en 8) and `ProjectExplorerView` (2+2) only; 23 views, not "22 x 2". Anchors: tool spans `PlanView.svelte:2064-2065`; `unit.*` keys `common.en.properties:394-407`; baseline reader `theme-readability.spec.js:64-155, 1072-1077`; `FIXED_RULES` `textGuard.js:75-81`. Surface additions: `ProcessDesigner.test.ts` (`:1753`), `ProcessDesigner.svelte` `:2206` (the 2026-12-05 two-pane threshold). "Never beside PLAN-210" is moot (#711).
+
+> **Emit note 2026-12-07** (the operator, on the overlap question: "Emit PLAN-73"; binds over the body where they differ). The red-workflow fix the re-grounding note called D0 is appended as the LAST deliverable (the `BrowserSettingsView` declaration, its baseline entry and the `?tab=browser` visit; it is the one to land first, in the plan's own order, because it turns the workflow green again). Gates at emit: surface declarative with 12 resolved paths, `corpus spec-skills` `emit_allowed: true`, the one contradicted claim (claim 1) absorbed by the re-grounding note, dependencies PLAN-70 and PLAN-76 shipped. Overlap accepted by the operator: 4 code files with the running PLAN-204 (`EpicView.svelte`, `EpicView.test.ts`, `EpicDecompositionView.svelte`, `EpicDecompositionView.test.ts`; below the five-file blocking line); whichever merges second merges `main` and keeps both changes, and never touches the other plan's branch. PLAN-137 and PLAN-242 shipped; PLAN-241 runs beside it (CLI, disjoint).
+
 ## Objective
 
 Switch the text guard to failing mode with an empty baseline, after the view plans replaced the affected screens (CC-S-07).
@@ -65,6 +73,11 @@ Source of this plan (read before scoping):
      - Adding a raw enum to a view fails the spec (evidence order: `mutation-after`)
      - `PM_MOCK_WEB_PORT=20730 PM_WEB_PORT=20731 ./mvnw -pl pm-web-e2e verify -Pe2e` passes (evidence order: `none`)
      - Browser check (Playwright MCP) shows this deliverable's change as specified on: `fully-onboarded` and `running-work`: every route of the rail/header (overview, plan, epic, projects, decisions, reports, designer, system, cleanup, settings) in `de` and `en`; baseline and after snapshots plus screenshots kept in the plan's working area, re-taken after any later visual fix (the pull request lists them after the push; not a gate before it) (evidence order: `none`)
+3. The theme-readability audit declares BrowserSettingsView (the red workflow on main)
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Persona: implementer
+
+Done when: BrowserSettingsView (new in #729) is listed in DECLARED_VIEWS of theme-readability.spec.js, has an entry in text-guard-baseline.json, and the audit visits ?tab=browser in both locales, so the declared-inventory assertion (theme-readability.spec.js, the view-files check) compares equal and every declared view is recorded as audited; npm run test:theme in pm-web-e2e passes at the head, and the .github/workflows/theme-readability.yml run on the merge commit is green (evidence order: test-first: the failing npm run test:theme output before the fix is named in the progress record); a baseline entry for the view carries only violations the guard actually reports and is never written with TEXT_GUARD_BOOTSTRAP=1.
 
 ## Standing Constraints
 
@@ -81,11 +94,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cross-cutting/plan.adoc#CC-S-07`, `doc/claude_review/cross-cutting/proposals.adoc#CC-P-09` — read at `doc/claude_review/cross-cutting/plan.adoc`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/plan.adoc:52-55 (CC-S-07 names theme-readability.spec.js); proposals.adoc:102-103 CC-P-09 (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/plan.adoc:52-54 CC-S-07, CC-P-09; proposals.adoc:102-103 (89d3df45)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): Baseline text-guard-baseline.json and textGuard.js still exist (CC-S-07 says delete the baseline); baseline is non-empty (e.g. EpicView de foreign-word paused, DecisionView de raw-enum ci_check) and was last touched by 9890d74b/5f9e60da; many views listed as touched changed since the anchor, so the amount of residue should be re-counted at outline.
-  - verdict: contradicted | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: yes | evidence: baseline unchanged since 3dea04b2: only ProcessDesigner de 9/en 8 and ProjectExplorerView 2+2 remain; all other views empty (33aed802)
+  - verdict: contradicted | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: yes | evidence: text-guard-baseline.json holds entries only for ProcessDesigner (de 9, en 8) and ProjectExplorerView (2+2); EpicView and DecisionView are empty; 23 views (D1 already re-scoped to the two views) (89d3df45)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural (33aed802)
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
 
 ## Expected Surface
 

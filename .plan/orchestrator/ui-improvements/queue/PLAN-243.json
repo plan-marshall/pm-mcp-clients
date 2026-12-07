@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-204",
-  "slug": "web-epic-name-and-decomposition-project",
+  "id": "PLAN-243",
+  "slug": "web-landing-residue",
   "workstream": "WS-03",
-  "status": "running",
+  "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 204
+  "seq": 243
 }

@@ -1,0 +1,17 @@
+package fixture;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+class NewInputStreamJavadocReadFixture {
+
+    InputStream reads(Path root) throws IOException {
+        return Files.newInputStream(root.resolve("javadoc/example.md"));
+    }
+
+    InputStream readsAdoc(Path root) throws IOException {
+        return Files.newInputStream(root.resolve("adoc/example.md"));
+    }
+}

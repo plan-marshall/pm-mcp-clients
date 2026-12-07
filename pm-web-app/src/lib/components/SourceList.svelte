@@ -5,6 +5,7 @@
   import { failureMessage, offerReason, resetTime, settledSource } from '../start/sourceLabels';
   import Icon from './Icon.svelte';
   import Button from './Button.svelte';
+  import CountBadge from './CountBadge.svelte';
   import ActMenu, { type ActMenuItem } from './ActMenu.svelte';
 
   export let sources: StartSource[] = [];
@@ -12,6 +13,8 @@
   export let canContinue = false;
   export let chatAvailable = false;
   export let chatDisabledReason = '';
+  /** The replies that arrived while the chat was hidden, which the chat's act counts. */
+  export let chatCount = 0;
   export let busy = false;
   export let onAdd: (kind: string) => void = () => {};
   export let onRemove: (sourceId: string) => void = () => {};
@@ -259,6 +262,12 @@
       on:click={onChat}
     >
       {$t('start.sources.chat')}
+      {#if chatCount > 0}
+        <CountBadge
+          count={chatCount}
+          label={$t('control.chat.replies', { count: chatCount })}
+        />
+      {/if}
     </Button>
     {#if !canContinue}
       <span class="source-list__waits" data-testid="source-waits">

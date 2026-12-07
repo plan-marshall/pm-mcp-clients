@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-242",
+  "slug": "test-guard-residue",
+  "workstream": "WS-01",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-242-test-guard-residue",
+  "pr": "751",
+  "landing": "landings/PLAN-242.md",
+  "seq": 242
+}
