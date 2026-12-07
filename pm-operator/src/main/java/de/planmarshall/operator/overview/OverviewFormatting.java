@@ -236,6 +236,67 @@ public final class OverviewFormatting {
     }
 
     /**
+     * Formats the short closed word the grid's state column carries for a plan's phase state. The
+     * longer wording ({@code waiting for you}, {@code pausing after the task}) moves to the facts.
+     *
+     * @param locale     the target locale
+     * @param phaseState the raw phase state, or {@code null}
+     * @return the short state word
+     */
+    public static String shortPhaseState(String locale, @Nullable String phaseState) {
+        if (phaseState == null || phaseState.isBlank()) {
+            return MessageCatalogue.format(locale, "overview.state.short.running", Map.of());
+        }
+        return switch (phaseState) {
+            case "running" -> MessageCatalogue.format(locale, "overview.state.short.running", Map.of());
+            case "pausing" -> MessageCatalogue.format(locale, "overview.state.short.pausing", Map.of());
+            case KIND_PAUSED -> MessageCatalogue.format(locale, "overview.state.short.paused", Map.of());
+            case "waiting", "waiting_for_you" ->
+                MessageCatalogue.format(locale, "overview.state.short.waiting", Map.of());
+            case "held" -> MessageCatalogue.format(locale, "overview.state.short.held", Map.of());
+            case "failed" -> MessageCatalogue.format(locale, "overview.state.short.failed", Map.of());
+            case "done", "completed", "merged" ->
+                MessageCatalogue.format(locale, "overview.state.short.done", Map.of());
+            default -> clean(phaseState);
+        };
+    }
+
+    /**
+     * @param phaseState the raw phase state, or {@code null}
+     * @return the glyph the state column carries
+     */
+    public static String stateGlyph(@Nullable String phaseState) {
+        if (phaseState == null || phaseState.isBlank()) {
+            return Glyphs.RUNNING;
+        }
+        return switch (phaseState) {
+            case "done", "completed", "merged" -> Glyphs.CHECK;
+            case "failed" -> Glyphs.CROSS;
+            case "waiting", "waiting_for_you" -> "!";
+            case KIND_PAUSED, "pausing", "held" -> Glyphs.PAUSED_BARS;
+            default -> Glyphs.RUNNING;
+        };
+    }
+
+    /**
+     * @param phaseState the raw phase state, or {@code null}
+     * @return the role the design gives the state, or {@code null} for a state it does not colour
+     */
+    public static de.planmarshall.operator.tui.Style.@Nullable Role stateRole(@Nullable String phaseState) {
+        if (phaseState == null || phaseState.isBlank()) {
+            return de.planmarshall.operator.tui.Style.Role.RUNNING;
+        }
+        return switch (phaseState) {
+            case "running" -> de.planmarshall.operator.tui.Style.Role.RUNNING;
+            case "pausing", KIND_PAUSED, "held", "waiting", "waiting_for_you" ->
+                de.planmarshall.operator.tui.Style.Role.ATTENTION;
+            case "failed" -> de.planmarshall.operator.tui.Style.Role.DANGER;
+            case "done", "completed", "merged" -> de.planmarshall.operator.tui.Style.Role.DONE;
+            default -> null;
+        };
+    }
+
+    /**
      * Formats a relative activity timestamp through the display layer (e.g. {@code "2 min ago"}).
      *
      * @param locale  target locale

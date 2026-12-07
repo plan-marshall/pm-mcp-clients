@@ -279,6 +279,30 @@ class PlanViewFullScreenTest {
     }
 
     @Test
+    @DisplayName("a phase's and a task's state start in the same column (D1)")
+    void statesStartInOneColumn() throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(160, 40)) {
+            var context = createContext(virtual);
+            var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
+
+            await(() -> virtual.alternateScreenActive() && shows(virtual, "TASK-001") && shows(virtual, "phase init"));
+
+            var lines = virtual.screen().lines();
+            var phase = lines.stream().filter(line -> line.contains("phase init")).findFirst().orElseThrow();
+            var task = lines.stream().filter(line -> line.contains("TASK-001")).findFirst().orElseThrow();
+            assertEquals(phase.indexOf("\u2713"), task.indexOf("\u2713"),
+                                "the phase and the task state start in one column:\n" + phase + "\n" + task);
+            assertEquals(2, phase.indexOf("\u2713"), phase);
+            assertEquals(2, task.indexOf("\u2713"), task);
+
+            delay(200L);
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+
+    @Test
     @DisplayName("open, close, open all, where it is and the lane toggle change the tree")
     void shouldUseTreeKeys() throws Exception {
         try (var virtual = VirtualScreenTerminal.create(160, 40)) {

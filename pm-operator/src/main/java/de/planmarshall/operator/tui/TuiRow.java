@@ -17,11 +17,14 @@ import org.jspecify.annotations.Nullable;
  * One row of a full-screen view: the styled segments of its first line, the details printed below it
  * on a wide terminal (and by {@code ?}), and what the row offers.
  *
- * <p>The line is an ordered list of {@link TuiSegment}s, each carrying visible text and the colour
- * role it is drawn with — or no role, which is the terminal's default. The row therefore never
- * carries an escape sequence: {@link TuiLayout} maps a segment's role to the terminal's attributes,
- * counts the width on the visible text, cuts the visible text at the right edge, and inverts every
- * segment of a selected row.
+ * <p>The line is either an ordered list of {@link TuiSegment}s or, when the row follows the shared
+ * column grid, a {@link RowLayout} the renderer composes at the terminal's width. The layout is what
+ * lets a row keep one state column across levels while the facts give way first on a narrow
+ * terminal; a row without one draws its segments as composed.
+ *
+ * <p>The row therefore never carries an escape sequence: {@link TuiLayout} maps a segment's role to
+ * the terminal's attributes, counts the width on the visible text, cuts the visible text at the
+ * right edge, and inverts every segment of a selected row.
  *
  * <p>The text is untrusted until it is drawn: a row may carry a plan title, a file name, or a
  * branch name from the runtime. {@link TuiLayout} sanitizes and truncates it; this record only
@@ -32,9 +35,10 @@ import org.jspecify.annotations.Nullable;
  * @param details       the details line, or {@code null} when the row has none
  * @param needsOperator {@code true} when the row carries the marker {@code !}
  * @param openable      {@code true} when {@code Enter} opens a level from this row
+ * @param layout        the row's grid cells composed at the terminal's width, or {@code null}
  */
 public record TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
-boolean openable) {
+boolean openable, @Nullable RowLayout layout) {
 
     /**
      * @param id            the stable id of the row
@@ -49,9 +53,24 @@ boolean openable) {
     }
 
     /**
+     * @param id            the stable id of the row
+     * @param segments      the ordered segments of the first line
+     * @param details       the details line, or {@code null}
+     * @param needsOperator whether the row carries the {@code !} marker
+     * @param openable      whether {@code Enter} opens a level from this row
+     */
+    public TuiRow(String id, List<TuiSegment> segments, @Nullable String details, boolean needsOperator,
+                        boolean openable) {
+        this(id, segments, details, needsOperator, openable, null);
+    }
+
+    /**
      * @return the visible text of the first line, without any role and without an escape sequence
      */
     public String line() {
+        if (layout != null) {
+            return layout.line();
+        }
         var text = new StringBuilder();
         for (var segment : segments) {
             text.append(segment.text());
@@ -76,6 +95,29 @@ boolean openable) {
      */
     public static TuiRow openable(String id, String line, @Nullable String details) {
         return new TuiRow(id, List.of(TuiSegment.plain(Objects.requireNonNull(line, "line"))), details, false, true);
+    }
+
+    /**
+     * @param id      the stable id of the row
+     * @param layout  the row's grid cells
+     * @param details the details line, or {@code null}
+     * @return a leaf row drawn on the shared column grid
+     */
+    public static TuiRow laidOut(String id, RowLayout layout, @Nullable String details) {
+        return new TuiRow(id, List.of(), details, false, false, Objects.requireNonNull(layout, "layout"));
+    }
+
+    /**
+     * @param id            the stable id of the row
+     * @param layout        the row's grid cells
+     * @param details       the details line, or {@code null}
+     * @param needsOperator whether the row carries the {@code !} marker
+     * @param openable      whether {@code Enter} opens a level from this row
+     * @return a row drawn on the shared column grid
+     */
+    public static TuiRow laidOut(String id, RowLayout layout, @Nullable String details, boolean needsOperator,
+                        boolean openable) {
+        return new TuiRow(id, List.of(), details, needsOperator, openable, Objects.requireNonNull(layout, "layout"));
     }
 
     /**

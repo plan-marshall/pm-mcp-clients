@@ -152,6 +152,44 @@ class PlanViewLevelTest {
         assertTrue(deLine.contains("2 T"), deLine);
     }
 
+    @Test
+    @DisplayName("no row repeats a fact of its own row or its details line (D2)")
+    void noRowRepeatsAFact() throws Exception {
+        var rows = view().rows("en");
+
+        var doneTask = row(rows, "task:TASK-001");
+        assertEquals(1, occurrences(doneTask.line(), "done"), doneTask.line());
+
+        var envelope = row(rows, "node:execute.envelope");
+        assertFalse(envelope.line().contains("tasks done"), envelope.line());
+        var tasks = row(rows, "detail:execute.envelope:tasks");
+        assertTrue(tasks.line().contains("1 of 2 tasks done"), tasks.line());
+
+        for (var row : rows) {
+            if (row.details() == null) {
+                continue;
+            }
+            for (var fact : row.details().split(" \\u00b7 ")) {
+                assertFalse(fact.isBlank() || row.line().contains(fact),
+                                    row.id() + " repeats " + fact + ": " + row.line() + " / " + row.details());
+            }
+        }
+    }
+
+    private static TuiRow row(List<TuiRow> rows, String id) {
+        return rows.stream().filter(row -> id.equals(row.id())).findFirst().orElseThrow();
+    }
+
+    private static int occurrences(String text, String part) {
+        int count = 0;
+        int index = text.indexOf(part);
+        while (index >= 0) {
+            count++;
+            index = text.indexOf(part, index + part.length());
+        }
+        return count;
+    }
+
     private static List<String> ids(PlanViewLevel view) {
         return view.rows("en").stream().map(TuiRow::id).toList();
     }

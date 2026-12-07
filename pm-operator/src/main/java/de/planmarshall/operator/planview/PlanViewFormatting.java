@@ -14,7 +14,6 @@ import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.LeafTask;
 import de.planmarshall.api.process.NodeState;
@@ -48,24 +47,44 @@ final class PlanViewFormatting {
     /**
      * @param locale the interface locale
      * @param state  the node state
-     * @param node   run counts
-     * @return the localized state label ({@code done ×2}, {@code running · run 3}, ...)
+     * @return the short closed word the state column carries ({@code running}, {@code done}, ...)
      */
-    static String nodeState(String locale, NodeState state, int runCount, int currentRun) {
+    static String shortState(String locale, NodeState state) {
+        return MessageCatalogue.format(locale, shortKey(state), Map.of());
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param status the task's status value, or {@code null}
+     * @return the short closed word the state column carries for that task status
+     */
+    static String shortTaskState(String locale, @Nullable String status) {
+        if (status == null) {
+            return MessageCatalogue.format(locale, "plan.node.state.short.planned", Map.of());
+        }
+        return switch (status.toLowerCase(Locale.ROOT)) {
+            case "done", "submitted" -> MessageCatalogue.format(locale, "plan.node.state.short.done", Map.of());
+            case "running", "executing" -> MessageCatalogue.format(locale, "plan.node.state.short.running", Map.of());
+            case "waiting", "waiting_for_you" ->
+                MessageCatalogue.format(locale, "plan.node.state.short.waiting", Map.of());
+            case "failed" -> MessageCatalogue.format(locale, "plan.node.state.short.failed", Map.of());
+            default -> MessageCatalogue.format(locale, "plan.node.state.short.planned", Map.of());
+        };
+    }
+
+    /**
+     * @param state the node state
+     * @return the catalogue key of the short state word
+     */
+    private static String shortKey(NodeState state) {
         return switch (state) {
-            case DONE -> runCount > 1
-                                ? MessageCatalogue.format(locale, "plan.node.state.done_times",
-                                Map.of("count", runCount))
-                                : MessageCatalogue.format(locale, "plan.node.state.done", Map.of());
-            case RUNNING -> currentRun > 1
-                                ? MessageCatalogue.format(locale, "plan.node.state.running_run",
-                                Map.of("run", currentRun))
-                                : MessageCatalogue.format(locale, "plan.node.state.running", Map.of());
-            case WAITING_FOR_OPERATOR -> MessageCatalogue.format(locale, "plan.node.state.waiting", Map.of());
-            case FAILED -> MessageCatalogue.format(locale, "plan.node.state.failed", Map.of());
-            case NOT_TAKEN -> MessageCatalogue.format(locale, "plan.node.state.not_taken", Map.of());
-            case NOT_IN_PLAN -> MessageCatalogue.format(locale, "plan.node.state.not_in_plan", Map.of());
-            case PLANNED -> MessageCatalogue.format(locale, "plan.node.state.planned", Map.of());
+            case DONE -> "plan.node.state.short.done";
+            case RUNNING -> "plan.node.state.short.running";
+            case WAITING_FOR_OPERATOR -> "plan.node.state.short.waiting";
+            case FAILED -> "plan.node.state.short.failed";
+            case NOT_TAKEN -> "plan.node.state.short.not_taken";
+            case NOT_IN_PLAN -> "plan.node.state.short.not_in_plan";
+            case PLANNED -> "plan.node.state.short.planned";
         };
     }
 
@@ -111,7 +130,7 @@ final class PlanViewFormatting {
      * @return the task's one-line detail
      */
     static String taskLine(String locale, LeafTask task) {
-        var line = clean(task.taskId()) + DOT_SEPARATOR
+        return clean(task.taskId()) + DOT_SEPARATOR
                             + MessageCatalogue.format(locale, "plan.leaf.task", Map.of(
                             "role", clean(task.role()),
                             "harness", clean(task.harness()),
@@ -119,9 +138,6 @@ final class PlanViewFormatting {
                             "attempt", task.attempt(),
                             "status", taskStatus(locale, task.status()),
                             "outcome", taskOutcome(locale, task.outcome())));
-        return task.durationSeconds() > 0
-                            ? line + DOT_SEPARATOR + Display.duration(locale, task.durationSeconds())
-                            : line;
     }
 
     /**
@@ -168,15 +184,6 @@ final class PlanViewFormatting {
         return MessageCatalogue.format(locale,
                             MessageCatalogue.hasKey(locale, key) ? key : "common.unknown",
                             Map.of());
-    }
-
-    /**
-     * @param glyph the state glyph of a task
-     * @param line  the task line
-     * @return the row line with the glyph in front
-     */
-    static String withGlyph(String glyph, String line) {
-        return glyph + " " + line;
     }
 
     /**

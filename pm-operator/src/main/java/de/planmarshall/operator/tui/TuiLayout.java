@@ -465,7 +465,7 @@ public final class TuiLayout {
         for (int index = 0; index < rows.size(); index++) {
             var row = rows.get(index);
             boolean selected = index == screen.selectedIndex();
-            lines.add(new BodyLine(rowLine(selected, row, width), index));
+            lines.add(new BodyLine(rowLine(selected, row, width, columns), index));
             if (columns >= detailsFromColumns(screen.kind()) && row.details() != null && !row.details().isBlank()) {
                 for (var detail : row.details().split("\n", -1)) {
                     lines.add(new BodyLine(roleLine(text(DETAIL_INDENT + detail), width, Style.Role.MUTED), index));
@@ -536,19 +536,26 @@ public final class TuiLayout {
     }
 
     /**
-     * Draws a row's first line: the selection marker, then the row's own segments, each in its role,
-     * padded to the cell width on the visible text and cut at the right edge with the locale's
-     * suffix. A selected row inverts every run — its segments, the marker and the padding alike.
+     * Draws a row's first line: the selection marker, then the row's own segments — or, for a row
+     * that follows the shared column grid, the cells {@link RowLayout} composes at the terminal's
+     * width — each in its role, padded to the cell width on the visible text and cut at the right
+     * edge with the locale's suffix. A selected row inverts every run — its segments, the marker and
+     * the padding alike.
      *
      * @param selected whether the row is the selected one
      * @param row      the row
      * @param width    the columns of the line
+     * @param columns  the terminal's width, which decides whether the grid applies
      * @return the drawn line
      */
-    private AttributedString rowLine(boolean selected, TuiRow row, int width) {
-        var runs = new ArrayList<Run>(row.segments().size() + 1);
+    private AttributedString rowLine(boolean selected, TuiRow row, int width, int columns) {
+        var segments = row.layout() == null
+                            ? row.segments()
+                            : row.layout().compose(Math.max(0, width - displayWidth(CURSOR)),
+                                                columns >= DETAIL_COLUMNS);
+        var runs = new ArrayList<Run>(segments.size() + 1);
         runs.add(new Run(text(cursor(selected)), selected ? Style.Role.RUNNING : null));
-        for (var segment : row.segments()) {
+        for (var segment : segments) {
             runs.add(new Run(text(segment.text()), segment.role()));
         }
         return styledLine(runs, width, selected);

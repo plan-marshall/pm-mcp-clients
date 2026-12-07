@@ -69,12 +69,12 @@ Every row of the overview, the plan view, the reports, and the system view follo
 |`▶` for the selection, else blank
 
 |need
-|14
-|`! decision`, `! landing` (the kind, cut to 12), else blank
+|12
+|`! decision`, `! landing` (the kind, cut to 10 plus `…`), else blank
 
 |state
 |12
-|`▶ running`, `✓ done`, `○ planned`, `‖ paused`
+|the short closed word with its state glyph: `▶ running`, `✓ done`, `○ planned`, `‖ paused`, `✗ failed`, `! waiting`
 
 |kind and title
 |flexible, 40 at least
@@ -85,8 +85,15 @@ Every row of the overview, the plan view, the reports, and the system view follo
 |`execute · 2 of 3 tasks · 25 min · #214`, dim except the number that matters
 |===
 
-* *Task rows* use the same state column as phase rows.
-* *System view*: the system view gets a label column (10) and a sub-label column (12).
+* *Task rows* use the same state column as phase rows, so a phase's and its task's state start in
+  one column.
+* *Longer state wording* (`waiting for you`, `pausing after the task`, `run 3`) moves to the facts:
+  the state column holds only the short closed word. German words are chosen to fit the column
+  (for example `Fehler` in the state and `Landung` in the need).
+* *System view*: the system view gets a label column (10, including its separator) and a sub-label
+  column (12).
+* *Below 100 columns the grid is not applied*: the row stays one line, the title is cut last and
+  the facts first, as today; 80 columns is defined as "no grid".
 * *Truncation*: truncation cuts the title last and the facts first; ids are never cut.
 * *Segments*: a row's first line is an ordered list of segments, each a visible text and an
   optional colour role, and the layout draws it — a row never carries an escape sequence. Width is

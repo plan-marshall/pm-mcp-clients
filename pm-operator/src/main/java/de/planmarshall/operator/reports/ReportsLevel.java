@@ -20,8 +20,8 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiRow;
-import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * The unread reports as a level of the full-screen view
@@ -192,24 +192,22 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
             time += DOT + MessageCatalogue.format(locale, "report.list.sent_at",
                                 Map.of("time", sanitize(report.sent())));
         }
-        var line = indent + glyph
-                            + String.format("%-24s %-40s %s", sanitize(name), sanitize(report.subject()), time);
-        return new TuiRow(REPORT_PREFIX + report.id(), List.of(TuiSegment.plain(line.stripTrailing())),
+        return TuiRow.laidOut(REPORT_PREFIX + report.id(),
+                            RowLayout.builder()
+                                                .id(indent + glyph + sanitize(name))
+                                                .title(sanitize(report.subject()))
+                                                .facts(time)
+                                                .build(),
                             details(locale, report), false, true);
     }
 
     private static String details(String locale, ReportItem report) {
-        var parts = new ArrayList<String>(4);
+        var parts = new ArrayList<String>(2);
         var body = trimToNull(report.body());
         if (body != null) {
             parts.add(sanitize(body));
         }
         parts.add(sanitize(report.id()));
-        parts.add(sanitize(report.created()));
-        if (report.isSentLater()) {
-            parts.add(MessageCatalogue.format(locale, "report.list.sent_at",
-                                Map.of("time", sanitize(report.sent()))));
-        }
         return String.join(DOT, parts);
     }
 

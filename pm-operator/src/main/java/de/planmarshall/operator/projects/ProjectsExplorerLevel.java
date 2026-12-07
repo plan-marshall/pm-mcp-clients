@@ -28,10 +28,10 @@ import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
-import de.planmarshall.operator.tui.TuiLayout;
+import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
-import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * The explorer's view model ({@code doc/design/terminal-client/17-projects.adoc#explorer}): the
@@ -82,7 +82,6 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
     private static final String SEPARATOR = "   ";
     private static final String DOT_SEPARATOR = Glyphs.SEP;
     private static final String STAR = Glyphs.STAR + " ";
-    private static final int NAME_COLUMNS = 20;
 
     /**
      * @param explorer   the runtime's report
@@ -328,26 +327,29 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
     }
 
     private TuiRow projectRow(String locale, EnrolledProject project, Clock clock, String group) {
-        var line = new StringBuilder();
-        line.append(project.isFavourite() ? STAR : "  ");
-        line.append(TuiLayout.pad(OutputSafety.stripControlSequences(project.projectId()), NAME_COLUMNS));
-        line.append(SEPARATOR).append(readiness(locale, project));
-
-        if (project.needsOperatorCount() > 0) {
-            line.append(SEPARATOR).append(MessageCatalogue.format(locale, "operator.projects.list.needs_you",
-                                Map.of("count", project.needsOperatorCount())));
-        }
+        var needs = project.needsOperatorCount() > 0;
+        var needText = needs
+                            ? MessageCatalogue.format(locale, "overview.needs.count",
+                                                Map.of("count", project.needsOperatorCount()))
+                            : "";
+        var facts = new ArrayList<String>();
+        facts.add(readiness(locale, project));
         if (project.activePlansCount() > 0 || project.activeEpicsCount() > 0) {
-            line.append(SEPARATOR).append(MessageCatalogue.format(locale, "project.explorer.counts",
+            facts.add(MessageCatalogue.format(locale, "project.explorer.counts",
                                 Map.of("plans", project.activePlansCount(), "epics", project.activeEpicsCount())));
         }
         var active = OverviewFormatting.formatRelativeActivity(locale, project.lastActive(), clock);
         if (!active.isEmpty()) {
-            line.append(SEPARATOR).append(active);
+            facts.add(active);
         }
-        return new TuiRow(projectRowId(group, project.projectId()),
-                            List.of(TuiSegment.plain(line.toString().stripTrailing())), null,
-                            project.needsOperatorCount() > 0, true);
+        var title = (project.isFavourite() ? STAR : "") + OutputSafety.stripControlSequences(project.projectId());
+        return TuiRow.laidOut(projectRowId(group, project.projectId()),
+                            RowLayout.builder()
+                                                .need(needs ? "! " + needText : "", needs ? Style.Role.ATTENTION : null)
+                                                .title(title)
+                                                .facts(String.join(DOT_SEPARATOR, facts))
+                                                .build(),
+                            null, needs, true);
     }
 
     private static String readiness(String locale, EnrolledProject project) {

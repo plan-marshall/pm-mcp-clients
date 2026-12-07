@@ -65,6 +65,7 @@ import de.planmarshall.operator.planview.PlanChangeSizes;
 import de.planmarshall.operator.planview.PlanCompletionLevel;
 import de.planmarshall.operator.planview.PlanViewLevel;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiScreenDriver;
@@ -726,7 +727,8 @@ public final class PlanCommand implements Callable<Integer> {
         }
         var titleCol = kindPrefix.isEmpty() ? title : kindPrefix + " " + title;
 
-        printRow(out, indent, glyph, stateCol, titleCol, nodeInfo(node, stateEnum, locale));
+        printRow(out, indent, glyph, paintState(OperatorStyle.stateRole(stateEnum.value()), stateCol),
+                            titleCol, nodeInfo(node, stateEnum, locale));
 
         if ((level + 1) <= maxDepth && !node.leafTasks().isEmpty()) {
             printLeafTasks(out, locale, node.leafTasks(), level + 1);
@@ -798,7 +800,9 @@ public final class PlanCommand implements Callable<Integer> {
                 taskInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
                                     Map.of(KEY_SIGNAL, OutputSafety.stripControlSequences(task.offTrack().signal()))));
             }
-            printRow(out, taskIndent, taskGlyph, taskStateCol, taskDesc, String.join(Glyphs.SEP, taskInfoParts));
+            printRow(out, taskIndent, taskGlyph,
+                                paintState(OperatorStyle.stateRole(task.status()), taskStateCol),
+                                taskDesc, String.join(Glyphs.SEP, taskInfoParts));
         }
     }
 
@@ -818,7 +822,13 @@ public final class PlanCommand implements Callable<Integer> {
         if (job.outcome() != null && !job.outcome().isBlank()) {
             jobInfoParts.add(OutputSafety.stripControlSequences(job.outcome()));
         }
-        printRow(out, jobIndent, jobGlyph, jobStateCol, jobDesc, String.join(Glyphs.SEP, jobInfoParts));
+        printRow(out, jobIndent, jobGlyph,
+                            paintState(OperatorStyle.stateRole(job.status()), jobStateCol),
+                            jobDesc, String.join(Glyphs.SEP, jobInfoParts));
+    }
+
+    private String paintState(Style.@Nullable Role role, String text) {
+        return role == null ? text : OperatorStyle.of(context).paint(role, text);
     }
 
     private static void printRow(PrintWriter out, String indent, String glyph, String stateCol, String titleCol,

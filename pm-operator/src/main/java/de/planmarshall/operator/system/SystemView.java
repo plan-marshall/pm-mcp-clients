@@ -34,6 +34,8 @@ import de.planmarshall.api.system.WorkerMetric;
 import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * The one formatter of the system view: it turns the snapshot the runtime served into the six
@@ -176,10 +178,42 @@ public final class SystemView {
 
     /**
      * @param figure the figure
+     * @return the figure's row as the full-screen view draws it: its label in the label column, its
+     *         line in the title column
+     */
+    public static RowLayout figureLayout(Figure figure) {
+        return RowLayout.builder()
+                            .label(clean(figure.label()))
+                            .title(clean(figure.line()))
+                            .build();
+    }
+
+    /**
+     * @param figure the figure
      * @return the figure's row as the full-screen view draws it
      */
     public static String rowLine(Figure figure) {
-        return String.format(Locale.ROOT, LABEL_FORMAT, figure.label()) + figure.line();
+        return figureLayout(figure).line();
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param worker the worker
+     * @return the worker's row: its role in the label column, its harness in the sub-label column,
+     *         its state and model after them, and its plan as the facts
+     */
+    public static RowLayout workerLayout(String locale, WorkerMetric worker) {
+        var state = MessageCatalogue.format(locale, "system.workers.state",
+                            Map.of(PARAM_STATE, worker.state().value()));
+        var plan = worker.currentPlanTitle();
+        var role = worker.state() == WorkerState.BUSY ? Style.Role.RUNNING : null;
+        return RowLayout.builder()
+                            .label(clean(worker.role()))
+                            .subLabel(clean(worker.harness()))
+                            .state(state, role)
+                            .title(clean(worker.model()))
+                            .facts(plan == null || plan.isBlank() ? "" : clean(plan))
+                            .build();
     }
 
     /**
