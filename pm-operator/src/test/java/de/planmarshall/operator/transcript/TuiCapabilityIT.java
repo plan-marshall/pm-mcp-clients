@@ -360,7 +360,9 @@ class TuiCapabilityIT {
 
             assertEquals(0, session.exitCode(), session.rawOutput());
             assertEquals(0, session.alternateScreenEntries(), session.rawOutput());
-            assertTrue(session.rawOutput().contains("\"status\""), session.rawOutput());
+            assertTrue(session.rawOutput().contains("\"projects\""), session.rawOutput());
+            assertTrue(session.rawOutput().contains("\"needs\""), session.rawOutput());
+            assertFalse(session.rawOutput().contains("\"workers_count\""), session.rawOutput());
         }
     }
 

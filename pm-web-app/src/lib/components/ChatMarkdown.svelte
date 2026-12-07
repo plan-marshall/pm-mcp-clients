@@ -305,7 +305,7 @@
 
   .chat-markdown__copy-error {
     font-size: var(--text-xs);
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .chat-markdown__pre {
