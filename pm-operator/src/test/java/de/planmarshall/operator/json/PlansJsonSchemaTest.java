@@ -176,10 +176,10 @@ class PlansJsonSchemaTest {
             } else if (target.startsWith("/api/v1/machine/needs-operator")) {
                 response.json(200, target.contains("page=2")
                                     ? "{\"page\":2,\"total_pages\":2,\"has_newer\":true,\"has_older\":false,"
-                                                        + "\"total\":3,\"items\":[{\"kind\":\"waiver\",\"blocks\":\"nothing\"}]}"
+                                    + "\"total\":3,\"items\":[{\"kind\":\"waiver\",\"blocks\":\"nothing\"}]}"
                                     : "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,"
-                                                        + "\"total\":3,\"items\":[{\"kind\":\"decision\",\"blocks\":\"plan\"},"
-                                                        + "{\"kind\":\"decision\",\"blocks\":\"epic\"}]}");
+                                    + "\"total\":3,\"items\":[{\"kind\":\"decision\",\"blocks\":\"plan\"},"
+                                    + "{\"kind\":\"decision\",\"blocks\":\"epic\"}]}");
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
             }
