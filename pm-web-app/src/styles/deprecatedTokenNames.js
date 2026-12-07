@@ -42,5 +42,5 @@ export const DEPRECATED_TOKEN_NAMES = [
  */
 export const DEPRECATED_TOKEN_PATTERNS = DEPRECATED_TOKEN_NAMES.map(
   // eslint-disable-next-line security/detect-non-literal-regexp -- the retired names are the data
-  (name) => new RegExp(`${name}(?![\\w-])`),
+  (name) => new RegExp(String.raw`${name}(?![\w-])`),
 );
