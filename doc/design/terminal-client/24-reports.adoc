@@ -121,7 +121,7 @@ pm › config roles --pro
 |the report's project, its epic: their views, without reading it
 
 |`?`
-|the report's line of details: its body in full, created and sent, its id
+|the report's line of details: its body in full and its id; the created and sent times stand on the row
 |===
 
 The keys are keys of navigation, the same in every language, like those of the overview. The level follows the runtime's events: a new report is added at its place without moving the selection, a report read elsewhere leaves it.
