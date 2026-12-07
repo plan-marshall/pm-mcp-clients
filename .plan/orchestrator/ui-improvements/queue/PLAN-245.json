@@ -2,7 +2,7 @@
   "id": "PLAN-245",
   "slug": "sonar-null-flow-bugs",
   "workstream": "WS-05",
-  "status": "staged",
+  "status": "running",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
