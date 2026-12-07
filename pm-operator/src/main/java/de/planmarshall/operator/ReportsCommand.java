@@ -24,6 +24,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.ReadReportsRequest;
 import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReportItem;
+import de.planmarshall.api.report.ReportKind;
 import de.planmarshall.api.report.ReportsPage;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -177,13 +178,13 @@ public final class ReportsCommand implements Callable<Integer> {
                             Map.of("time", ConsoleNotice.stripControlSequences(item.sent())))
                             : created;
 
-        var subjectRole = subjectRole(subject);
-        var painted = String.format("%s%-10s %-19s %-37s %s", indent, id, targetName, subject, timeStr);
-        if (subjectRole != null) {
-            painted = OperatorStyle.highlight(painted, subject, subjectRole, style, indent.length());
-        }
-        painted = OperatorStyle.highlight(painted, timeStr, Style.Role.MUTED, style, indent.length());
-        out.println(painted);
+        var subjectRole = subjectRole(item);
+        var subjectCol = String.format("%-37s", subject);
+        var styledSubject = subjectRole == null
+                            ? subjectCol
+                            : OperatorStyle.highlight(subjectCol, subject, subjectRole, style, 0);
+        out.println(String.format("%s%-10s %-19s ", indent, id, targetName)
+                            + styledSubject + " " + style.paint(Style.Role.MUTED, timeStr));
 
         var body = item.body() != null && !item.body().isBlank() ? ConsoleNotice.stripControlSequences(item.body()) : "";
         var detailHint = item.detail() != null && !item.detail().isBlank()
@@ -192,18 +193,33 @@ public final class ReportsCommand implements Callable<Integer> {
         printItemBodyAndDetail(out, indent, body, detailHint, style);
     }
 
-    private static Style.@Nullable Role subjectRole(String subject) {
-        var lower = subject.toLowerCase(Locale.ROOT);
-        if (lower.contains("failed") || lower.contains("aborted") || lower.contains("cancelled")
-                            || lower.contains("abandoned")) {
+    private static Style.@Nullable Role subjectRole(ReportItem item) {
+        return switch (item.kind()) {
+            case PROJECT_ONBOARDED, PROJECT_RELEASED, PLAN_HOLD_RELEASED, EPIC_THROUGH, EPIC_RECUT_APPLIED ->
+                Style.Role.DONE;
+            case TASK_OFF_TRACK, SOURCE_FLAGGED, EPIC_WAITS_OVERLAP, DECISION_CLOSED_ELSEWHERE,
+                SYSTEM_CLEANUP_DUE -> Style.Role.ATTENTION;
+            case PLAN_ENDED, EPIC_ENDED -> endedRole(item);
+            case PLAN_STARTED, PLAN_REVISED, EPIC_LAUNCHABLE -> null;
+        };
+    }
+
+    private static Style.@Nullable Role endedRole(ReportItem item) {
+        var outcome = item.subjectParams().get("outcome");
+        if (outcome != null) {
+            return OperatorStyle.stateRole(String.valueOf(outcome));
+        }
+        var lower = item.subject().toLowerCase(Locale.ROOT);
+        int marker = lower.indexOf("ended:");
+        if (marker < 0) {
+            marker = lower.indexOf("beendet:");
+        }
+        var tail = marker >= 0 ? lower.substring(marker) : "";
+        if (tail.contains("failed") || tail.contains("aborted") || tail.contains("cancelled")
+                            || tail.contains("abandoned")) {
             return Style.Role.DANGER;
         }
-        if (lower.contains("waiting") || lower.contains("decision") || lower.contains("paused")
-                            || lower.contains("held") || lower.contains("stalled")) {
-            return Style.Role.ATTENTION;
-        }
-        if (lower.contains("merged") || lower.contains("completed") || lower.contains("done")
-                            || lower.contains("onboarded")) {
+        if (tail.contains("merged") || tail.contains("completed") || tail.contains("done")) {
             return Style.Role.DONE;
         }
         return null;
@@ -215,10 +231,14 @@ public final class ReportsCommand implements Callable<Integer> {
             return;
         }
         var secondIndent = indent + "          ";
-        var line = !body.isEmpty() && !detailHint.isEmpty()
-                            ? String.format("%s%-48s %s", secondIndent, body, detailHint)
-                            : body.isEmpty() ? String.format("%s%48s%s", secondIndent, "", detailHint)
-                            : String.format("%s%s", secondIndent, body);
+        String line;
+        if (!body.isEmpty() && !detailHint.isEmpty()) {
+            line = String.format("%s%-48s %s", secondIndent, body, detailHint);
+        } else if (body.isEmpty()) {
+            line = String.format("%s%48s%s", secondIndent, "", detailHint);
+        } else {
+            line = String.format("%s%s", secondIndent, body);
+        }
         out.println(style.paint(Style.Role.MUTED, line));
     }
 

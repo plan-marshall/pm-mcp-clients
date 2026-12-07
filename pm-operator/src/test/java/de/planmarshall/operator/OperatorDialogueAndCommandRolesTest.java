@@ -368,134 +368,136 @@ class OperatorDialogueAndCommandRolesTest {
                                 () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
         }
 
-        @Test
-        @DisplayName("FindCommand paints outcome role even when location title contains outcome word")
-        void findOutcomeRoleSkipsMatchingLocationTitle() throws Exception {
-            try (var fixture = RuntimeFixture.create()) {
-                writeLive(fixture);
-                var findJson = """
-                                    {"query":"q","total":1,"matches":[
-                                      {"kind":"plan","id":"p-1","title":"Retry Plan",
-                                       "project":{"id":"proj-1","title":"failed-retry"},
-                                       "ended":true,"outcome":"failed"}]}
-                                    """;
-                fixture.start((request, response) -> {
-                    if (request.target().startsWith("/api/v1/find")) {
-                        response.json(200, findJson);
-                    } else {
-                        response.send(404, null, "");
-                    }
-                });
-                var coloured = executePrinted(fixture.environment(), false, false, "find", "q", "--print");
-                assertAll(
-                                    () -> assertTrue(coloured.contains("\u001b[2mfailed-retry"),
-                                                        "location title must remain MUTED: " + coloured),
-                                    () -> assertTrue(coloured.contains("\u001b[31mfailed\u001b[0m"),
-                                                        "outcome token must carry DANGER: " + coloured));
-            }
+    @Test
+    @DisplayName("FindCommand paints outcome role even when location title contains outcome word")
+    void findOutcomeRoleSkipsMatchingLocationTitle() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            writeLive(fixture);
+            var findJson = """
+                                {"query":"q","total":1,"matches":[
+                                  {"kind":"plan","id":"p-1","title":"Retry Plan",
+                                   "project":{"id":"proj-1","title":"aborted-retry"},
+                                   "ended":true,"outcome":"aborted"}]}
+                                """;
+            fixture.start((request, response) -> {
+                if (request.target().startsWith("/api/v1/find")) {
+                    response.json(200, findJson);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var coloured = executePrinted(fixture.environment(), false, false, "find", "q", "--print");
+            assertAll(
+                                () -> assertTrue(coloured.contains("\u001b[2maborted-retry"),
+                                                    "location title must remain MUTED: " + coloured),
+                                () -> assertTrue(coloured.contains("\u001b[31maborted\u001b[0m"),
+                                                    "outcome token must carry DANGER: " + coloured));
         }
+    }
 
-        @Test
-        @DisplayName("ProjectsCommand being_added highlights step field rather than matching path segment")
-        void projectsCommandBeingAddedSkipsMatchingPathSegment() throws Exception {
-            try (var fixture = RuntimeFixture.create()) {
-                writeLive(fixture);
-                var explorerJson = """
-                                    {"favourites":[],"recent":[],
-                                     "being_added":[{"checkout_path":"/work/Identity/project",
-                                       "current_step":"Identity","step_number":2,"total_steps":5}],
-                                     "all_projects":[]}
-                                    """;
-                fixture.start((request, response) -> {
-                    if ("/api/v1/projects".equals(request.target())) {
-                        response.json(200, explorerJson);
-                    } else {
-                        response.send(404, null, "");
-                    }
-                });
-                var coloured = executePrinted(fixture.environment(), false, false, "projects", "--list");
-                assertAll(
-                                    () -> assertTrue(coloured.contains("/work/Identity/project"), coloured),
-                                    () -> assertFalse(coloured.contains("/work/\u001b[36m"),
-                                                        "path must not be coloured RUNNING: " + coloured),
-                                    () -> assertTrue(coloured.contains("\u001b[36mIdentity"),
-                                                        "step column must carry RUNNING: " + coloured));
-            }
+    @Test
+    @DisplayName("ProjectsCommand being_added highlights step field rather than matching path segment")
+    void projectsCommandBeingAddedSkipsMatchingPathSegment() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            writeLive(fixture);
+            var explorerJson = """
+                                {"favourites":[],"recent":[],
+                                 "being_added":[{"checkout_path":"/work/Identity/project",
+                                   "current_step":"Identity","step_number":2,"total_steps":5}],
+                                 "all_projects":[]}
+                                """;
+            fixture.start((request, response) -> {
+                if ("/api/v1/projects".equals(request.target())) {
+                    response.json(200, explorerJson);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var coloured = executePrinted(fixture.environment(), false, false, "projects", "--list");
+            assertAll(
+                                () -> assertTrue(coloured.contains("/work/Identity/project"), coloured),
+                                () -> assertFalse(coloured.contains("/work/\u001b[36m"),
+                                                    "path must not be coloured RUNNING: " + coloured),
+                                () -> assertTrue(coloured.contains("\u001b[36mIdentity"),
+                                                    "step column must carry RUNNING: " + coloured));
         }
+    }
 
-        @Test
-        @DisplayName("ReportsCommand styles timestamp separately and classifies by ReportKind rather than name")
-        void reportsCommandSeparatesTimestampAndClassifiesByKind() throws Exception {
-            try (var fixture = RuntimeFixture.create()) {
-                writeLive(fixture);
-                var reportsJson = """
-                                    {"items":[
-                                      {"id":"R-10","kind":"project.onboarded","from":{"project_id":"failed-build"},
-                                       "subject":"failed-build is onboarded","created_at":"today 10:00"},
-                                      {"id":"R-11","kind":"plan.ended","from":{"project_id":"pm","plan_id":"p1"},
-                                       "subject":"completed today 11:20","subject_params":{"outcome":"completed"},
-                                       "created_at":"today 11:20"}],
-                                     "unread_count":2,"has_older":false,"older_count":0}
-                                    """;
-                fixture.start((request, response) -> {
-                    if (request.target().startsWith("/api/v1/reports")) {
-                        response.json(200, reportsJson);
-                    } else {
-                        response.send(404, null, "");
-                    }
-                });
-                var coloured = executePrinted(fixture.environment(), false, false, "reports");
-                assertAll(
-                                    () -> assertTrue(coloured.contains("\u001b[32mfailed-build is onboarded\u001b[0m"),
-                                                        "PROJECT_ONBOARDED must be DONE even with 'failed' in name: " + coloured),
-                                    () -> assertFalse(coloured.contains("\u001b[31mfailed-build"),
-                                                        "PROJECT_ONBOARDED must not turn DANGER: " + coloured),
-                                    () -> assertTrue(coloured.contains("\u001b[32mcompleted today 11:20\u001b[0m"),
-                                                        "timestamp style must not split matching subject: " + coloured),
-                                    () -> assertTrue(coloured.contains("\u001b[2mtoday 11:20\u001b[0m"),
-                                                        "trailing timestamp must carry MUTED: " + coloured));
-            }
+    @Test
+    @DisplayName("ReportsCommand styles timestamp separately and classifies by ReportKind rather than name")
+    void reportsCommandSeparatesTimestampAndClassifiesByKind() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            writeLive(fixture);
+            var reportsJson = """
+                                {"items":[
+                                  {"id":"R-10","kind":"project.onboarded","from":{"project_id":"failed-build"},
+                                   "subject":"failed-build is onboarded","created_at":"today 10:00"},
+                                  {"id":"R-11","kind":"plan.ended","from":{"project_id":"pm","plan_id":"p1"},
+                                   "subject":"completed today 11:20","subject_params":{"outcome":"completed"},
+                                   "created_at":"today 11:20"}],
+                                 "unread_count":2,"has_older":false,"older_count":0}
+                                """;
+            fixture.start((request, response) -> {
+                if (request.target().startsWith("/api/v1/reports")) {
+                    response.json(200, reportsJson);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var coloured = executePrinted(fixture.environment(), false, false, "reports");
+            assertAll(
+                                () -> assertTrue(coloured.contains("\u001b[32mfailed-build is onboarded\u001b[0m"),
+                                                    "PROJECT_ONBOARDED must be DONE even with 'failed' in name: " + coloured),
+                                () -> assertFalse(coloured.contains("\u001b[31mfailed-build"),
+                                                    "PROJECT_ONBOARDED must not turn DANGER: " + coloured),
+                                () -> assertTrue(coloured.contains("\u001b[32mcompleted today 11:20\u001b[0m"),
+                                                    "timestamp style must not split matching subject: " + coloured),
+                                () -> assertTrue(coloured.contains("\u001b[2mtoday 11:20\u001b[0m"),
+                                                    "trailing timestamp must carry MUTED: " + coloured));
         }
+    }
 
-        @Test
-        @DisplayName("SystemCommand paints error/retry counters without matching model name")
-        void systemCommandPaintsCounterFieldAfterModelName() throws Exception {
-            try (var fixture = RuntimeFixture.create()) {
-                writeLive(fixture);
-                var snapshot = """
-                                    {"runtime":{"version":"0.9.1","build":"b1","started_at":"today 08:00",
-                                      "uptime_seconds":100,"heap_used_bytes":1000,"heap_max_bytes":2000,
-                                      "resident_memory_bytes":3000,"cpu_percent":1.0,"machine_store_bytes":4000,
-                                      "disk_free_bytes":5000,"measured_at":"12:00","socket_active":true,
-                                      "loopback_listener":"127.0.0.1:7420","network_listener":"off",
-                                      "paired_devices_count":0,"sessions_older_version_count":0,
-                                      "started_at_iso":"2026-10-16T08:00:00Z"},
-                                     "work":{"plans_by_state":{},"epics_by_state":{},"tasks_running":0,"tasks_queued":0,
-                                      "active_projects_count":0,"recovering_projects":[]},
-                                     "workers":[],"jobs":{},
-                                     "models":[{"model":"claude:errors-bench","role":"planner","calls":10,"tokens":1000,
-                                      "input_tokens":800,"output_tokens":200,"errors":1,"retries":1,"unmeasured":false,"unmeasured_calls":0}],
-                                     "cleanup":{"plans":0,"epics":0,"logs":0,"read_reports":0,"unenrolled":0,"bytes":0,"kept":1,"last_sweep":"today","next_sweep":"tomorrow"},
-                                     "window":"hour"}
-                                    """;
-                fixture.start((request, response) -> {
-                    if ("/api/v1/status".equals(request.target())) {
-                        response.json(200, "{\"status\":\"ready\",\"version\":\"0.9.1\"}");
-                    } else if (request.target().startsWith("/api/v1/system")) {
-                        response.json(200, snapshot);
-                    } else {
-                        response.send(404, null, "");
-                    }
-                });
-                var coloured = executePrinted(fixture.environment(), false, false, "system");
-                assertAll(
-                                    () -> assertTrue(coloured.contains("claude:errors-bench"), coloured),
-                                    () -> assertFalse(coloured.contains("claude:\u001b[31merrors\u001b[0m-bench"),
-                                                        "model name must not be highlighted: " + coloured),
-                                    () -> assertTrue(coloured.contains("1 \u001b[31merror\u001b[0m"),
-                                                        "error counter must carry DANGER: " + coloured));
-            }
+    @Test
+    @DisplayName("SystemCommand paints error/retry counters without matching model name")
+    void systemCommandPaintsCounterFieldAfterModelName() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            writeLive(fixture);
+            var snapshot = """
+                                {"runtime":{"version":"0.9.1","build":"b1","started_at":"today 08:00",
+                                  "uptime_seconds":100,"heap_used_bytes":1000,"heap_max_bytes":2000,
+                                  "resident_memory_bytes":3000,"cpu_percent":1.0,"machine_store_bytes":4000,
+                                  "disk_free_bytes":5000,"measured_at":"12:00","socket_active":true,
+                                  "loopback_listener":"127.0.0.1:7420","network_listener":"off",
+                                  "paired_devices_count":0,"sessions_older_version_count":0,
+                                  "started_at_iso":"2026-10-16T08:00:00Z"},
+                                 "work":{"plans_by_state":{},"epics_by_state":{},"tasks_running":0,"tasks_queued":0,
+                                  "active_projects_count":0,"recovering_projects":[]},
+                                 "workers":[],"jobs":{},
+                                 "models":[{"harness_and_model":"claude:errors-bench","role":"planner","calls_count":10,"tokens_total":1000,
+                                  "tokens_in":800,"tokens_out":200,"errors_count":1,"retries_count":1,"is_floor":false,"unmeasured_calls":0}],
+                                 "cleanup":{"plans":0,"epics":0,"logs":0,"read_reports":0,"unenrolled":0,"bytes":0,"kept":1,"last_sweep":"today","next_sweep":"tomorrow"},
+                                 "window":"hour"}
+                                """;
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, "{\"status\":\"ready\",\"version\":\"0.9.1\"}");
+                } else if (request.target().startsWith("/api/v1/system")) {
+                    response.json(200, snapshot);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var coloured = executePrinted(fixture.environment(), false, false, "system");
+            assertAll(
+                                () -> assertTrue(coloured.contains("claude:errors-bench"), coloured),
+                                () -> assertFalse(coloured.contains("claude:\u001b[31merrors\u001b[0m-bench"),
+                                                    "model name must not be highlighted: " + coloured),
+                                () -> assertTrue(coloured.contains("1 \u001b[31merror\u001b[0m"),
+                                                    "error counter must carry DANGER: " + coloured),
+                                () -> assertTrue(coloured.contains("1 \u001b[33mretry\u001b[0m"),
+                                                    "retry counter must carry ATTENTION: " + coloured));
         }
+    }
 
     @Test
     @DisplayName("RuntimeCommand paints check done, conflict danger, stop attention and running cyan")
@@ -809,11 +811,14 @@ class OperatorDialogueAndCommandRolesTest {
             writeLive(fixture);
             var reportsJson = """
                                 {"items":[
-                                  {"id":"R-1","from":{"project_id":"pm","plan_id":"p1"},"subject":"Ended: merged (#1)",
+                                  {"id":"R-1","kind":"plan.ended","from":{"project_id":"pm","plan_id":"p1"},
+                                   "subject":"Ended: merged (#1)","subject_params":{"outcome":"merged"},
                                    "body":"All checks passed","detail":"more","created_at":"2026-10-16T10:00:00Z"},
-                                  {"id":"R-2","from":{"project_id":"pm","plan_id":"p2"},"subject":"Failed: landing failed",
+                                  {"id":"R-2","kind":"plan.ended","from":{"project_id":"pm","plan_id":"p2"},
+                                   "subject":"Failed: landing failed","subject_params":{"outcome":"failed"},
                                    "created_at":"2026-10-16T10:05:00Z"},
-                                  {"id":"R-3","from":{"project_id":"pm","plan_id":"p3"},"subject":"Waiting for your decision",
+                                  {"id":"R-3","kind":"task.off_track","from":{"project_id":"pm","plan_id":"p3"},
+                                   "subject":"Waiting for your decision",
                                    "created_at":"2026-10-16T10:10:00Z"}],
                                  "unread_count":3,"has_older":true,"older_count":1}
                                 """;

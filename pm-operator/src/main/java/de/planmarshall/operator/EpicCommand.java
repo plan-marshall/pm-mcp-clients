@@ -28,6 +28,7 @@ import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.EpicProcess;
+import de.planmarshall.api.process.EpicProcessPlan;
 import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.start.EntryKind;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
@@ -353,40 +354,12 @@ public final class EpicCommand implements Callable<Integer> {
 
         var noneText = MessageCatalogue.format(locale, "epic.plans.none", Map.of());
         var runningWord = Display.word(locale, "plan", "running");
-        out.println("  " + style.paint(Style.Role.PLACE,
-                            MessageCatalogue.format(locale, "epic.plans.running", Map.of()) + ":"));
-        if (epic.runningPlans().isEmpty()) {
-            out.println("    " + style.paint(Style.Role.MUTED, noneText));
-        } else {
-            for (var plan : epic.runningPlans()) {
-                var planTitle = OutputSafety.stripControlSequences(
-                                    Display.title(locale, plan.title(), plan.planId()));
-                var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
-                var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
-                var pRole = OperatorStyle.stateRole(plan.phaseState());
-                var row = String.format("    " + Glyphs.RUNNING + " %-9s %-25s %s" + Glyphs.SEP + "%s",
-                                    runningWord, planTitle, phase,
-                                    pRole == null ? pState : style.paint(pRole, pState));
-                out.println(OperatorStyle.highlight(row, Glyphs.RUNNING, Style.Role.RUNNING, style, 0));
-            }
-        }
+        printPlanGroup(out, locale, style, "epic.plans.running", noneText, epic.runningPlans(),
+                            runningWord, Glyphs.RUNNING, true);
 
         var stagedWord = Display.word(locale, "plan", STAGED);
-        out.println("  " + style.paint(Style.Role.PLACE,
-                            MessageCatalogue.format(locale, "epic.plans.staged", Map.of()) + ":"));
-        if (epic.stagedPlans().isEmpty()) {
-            out.println("    " + style.paint(Style.Role.MUTED, noneText));
-        } else {
-            for (var plan : epic.stagedPlans()) {
-                var planTitle = OutputSafety.stripControlSequences(
-                                    Display.title(locale, plan.title(), plan.planId()));
-                var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
-                var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
-                var pRole = OperatorStyle.stateRole(plan.phaseState());
-                out.printf("    " + Glyphs.PLANNED + " %-9s %-25s %s" + Glyphs.SEP + "%s%n", stagedWord, planTitle,
-                                    phase, pRole == null ? pState : style.paint(pRole, pState));
-            }
-        }
+        printPlanGroup(out, locale, style, "epic.plans.staged", noneText, epic.stagedPlans(),
+                            stagedWord, Glyphs.PLANNED, false);
 
         var reviewTitle = MessageCatalogue.format(locale, "epic.review.title", Map.of());
         var reviewStatus = MessageCatalogue.format(locale,
@@ -394,16 +367,45 @@ public final class EpicCommand implements Callable<Integer> {
         out.printf("  %s: %s%n", reviewTitle,
                             style.paint(epic.reviewReady() ? Style.Role.DONE : Style.Role.ATTENTION, reviewStatus));
 
-        if (!epic.alongsideLandings().isEmpty()) {
-            out.println("  " + style.paint(Style.Role.PLACE,
-                                MessageCatalogue.format(locale, "overview.group.alongside", Map.of()) + ":"));
-            for (var landing : epic.alongsideLandings()) {
-                out.println("    " + style.paint(Style.Role.DONE,
-                                    Glyphs.CHECK + " " + OutputSafety.stripControlSequences(landingTitle(locale, landing))));
-            }
-        }
+        printAlongsideLandings(out, locale, style, epic.alongsideLandings());
 
         out.flush();
+    }
+
+    private static void printPlanGroup(PrintWriter out, String locale, Style style, String titleKey,
+                        String noneText, List<EpicProcessPlan> plans,
+                        String stateWord, String glyph, boolean highlightGlyph) {
+        out.println("  " + style.paint(Style.Role.PLACE,
+                            MessageCatalogue.format(locale, titleKey, Map.of()) + ":"));
+        if (plans.isEmpty()) {
+            out.println("    " + style.paint(Style.Role.MUTED, noneText));
+            return;
+        }
+        for (var plan : plans) {
+            var planTitle = OutputSafety.stripControlSequences(
+                                Display.title(locale, plan.title(), plan.planId()));
+            var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
+            var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
+            var pRole = OperatorStyle.stateRole(plan.phaseState());
+            var row = String.format("    " + glyph + " %-9s %-25s %s" + Glyphs.SEP + "%s",
+                                stateWord, planTitle, phase,
+                                pRole == null ? pState : style.paint(pRole, pState));
+            out.println(highlightGlyph
+                                ? OperatorStyle.highlight(row, glyph, Style.Role.RUNNING, style, 0)
+                                : row);
+        }
+    }
+
+    private void printAlongsideLandings(PrintWriter out, String locale, Style style, List<String> landings) {
+        if (landings.isEmpty()) {
+            return;
+        }
+        out.println("  " + style.paint(Style.Role.PLACE,
+                            MessageCatalogue.format(locale, "overview.group.alongside", Map.of()) + ":"));
+        for (var landing : landings) {
+            out.println("    " + style.paint(Style.Role.DONE,
+                                Glyphs.CHECK + " " + OutputSafety.stripControlSequences(landingTitle(locale, landing))));
+        }
     }
 
     private static String epicStateWord(String locale, @Nullable String state) {

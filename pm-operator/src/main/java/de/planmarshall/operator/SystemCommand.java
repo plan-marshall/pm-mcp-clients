@@ -53,6 +53,7 @@ public final class SystemCommand implements Callable<Integer> {
 
     private static final String FOOTER = "plans" + Glyphs.SEP + "cleanup" + Glyphs.SEP + "system --window today"
                         + Glyphs.SEP + "system --by role";
+    private static final String KEY_COUNT = "count";
 
     private final OperatorContext context;
 
@@ -256,21 +257,34 @@ public final class SystemCommand implements Callable<Integer> {
     }
 
     private static String paintModelCounters(String line, String locale, Style style) {
+        int extrasStart = modelExtrasStart(line);
+        if (extrasStart < 0) {
+            return line;
+        }
         var result = line;
-        var errorWord = wordAfterNumber(MessageCatalogue.format(locale, "system.models.error", Map.of("count", 2)));
-        var retryWord = wordAfterNumber(MessageCatalogue.format(locale, "system.models.retry", Map.of("count", 2)));
-        var singleError = wordAfterNumber(MessageCatalogue.format(locale, "system.models.error", Map.of("count", 1)));
-        var singleRetry = wordAfterNumber(MessageCatalogue.format(locale, "system.models.retry", Map.of("count", 1)));
-        result = OperatorStyle.highlight(result, errorWord, Style.Role.DANGER, style, 0);
+        var errorWord = wordAfterNumber(MessageCatalogue.format(locale, "system.models.error", Map.of(KEY_COUNT, 2)));
+        var retryWord = wordAfterNumber(MessageCatalogue.format(locale, "system.models.retry", Map.of(KEY_COUNT, 2)));
+        var singleError = wordAfterNumber(MessageCatalogue.format(locale, "system.models.error", Map.of(KEY_COUNT, 1)));
+        var singleRetry = wordAfterNumber(MessageCatalogue.format(locale, "system.models.retry", Map.of(KEY_COUNT, 1)));
+        result = OperatorStyle.highlight(result, errorWord, Style.Role.DANGER, style, extrasStart);
         if (result.equals(line)) {
-            result = OperatorStyle.highlight(result, singleError, Style.Role.DANGER, style, 0);
+            result = OperatorStyle.highlight(result, singleError, Style.Role.DANGER, style, extrasStart);
         }
         var afterError = result;
-        result = OperatorStyle.highlight(result, retryWord, Style.Role.ATTENTION, style, 0);
+        result = OperatorStyle.highlight(result, retryWord, Style.Role.ATTENTION, style, extrasStart);
         if (result.equals(afterError)) {
-            result = OperatorStyle.highlight(result, singleRetry, Style.Role.ATTENTION, style, 0);
+            result = OperatorStyle.highlight(result, singleRetry, Style.Role.ATTENTION, style, extrasStart);
         }
         return result;
+    }
+
+    private static int modelExtrasStart(String line) {
+        int col = Math.min(22, line.length());
+        while (col < line.length() && line.charAt(col) == ' ') {
+            col++;
+        }
+        int sep = line.indexOf("   ", col);
+        return sep >= 0 ? sep + 3 : -1;
     }
 
     private static String wordAfterNumber(String phrase) {

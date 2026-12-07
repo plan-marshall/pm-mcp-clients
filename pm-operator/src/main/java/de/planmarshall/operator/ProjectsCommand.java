@@ -230,7 +230,9 @@ public final class ProjectsCommand implements Callable<Integer> {
             var row = MessageCatalogue.format(locale, "project.adding.row", Map.of(
                                 "path", safePath, "step", safeStep,
                                 "done", b.stepNumber(), "total", b.totalSteps()));
-            int stepStart = row.indexOf(safeStep);
+            int pathIndex = row.indexOf(safePath);
+            int searchFrom = pathIndex >= 0 ? pathIndex + safePath.length() : 0;
+            int stepStart = row.indexOf(safeStep, searchFrom);
             var painted = stepStart >= 0
                                 ? row.substring(0, stepStart) + style.paint(Style.Role.RUNNING, row.substring(stepStart))
                                 : row;

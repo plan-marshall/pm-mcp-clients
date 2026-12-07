@@ -28,8 +28,8 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -163,18 +163,20 @@ class AsciiOutputPromptsTest {
     @Test
     @DisplayName("StartPrompt.askInlineRaw converts SUFFIX chevron to '>' under LANG=C")
     void startPromptReadRawConvertsUnderLangC() {
+        var input = Generators.letterStrings(4, 10).next();
+        var label = Generators.letterStrings(4, 10).next();
         var termOut = new ByteArrayOutputStream();
-        var context = langCContext("hello\n", termOut);
+        var context = langCContext(input + "\n", termOut);
         var prompt = new StartPrompt(context, new PrintWriter(out), "en", false);
 
-        var answer = prompt.askInlineRaw("Prompt" + StartPrompt.SUFFIX, "s", "n", null, null);
+        var answer = prompt.askInlineRaw(label + StartPrompt.SUFFIX, "s", "n", null, null);
 
         var bytes = termOut.toByteArray();
         var text = new String(bytes, StandardCharsets.UTF_8);
         assertAll(
-                            () -> assertEquals("hello", answer),
+                            () -> assertEquals(input, answer),
                             () -> assertAllAscii(bytes, "StartPrompt.askInlineRaw"),
-                            () -> assertTrue(text.contains("Prompt  > "), text));
+                            () -> assertTrue(text.contains(label + "  > "), text));
     }
 
     @Test
@@ -436,11 +438,16 @@ class AsciiOutputPromptsTest {
                         return;
                     }
                     stream.send("chat.turn.started",
-                                        "{\"event\":\"chat.turn.started\",\"data\":{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\",\"kind\":\"message\",\"author\":\"planner\"}}");
+                                        "{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\","
+                                                            + "\"kind\":\"message\",\"author\":\"planner\",\"format\":\"markdown\","
+                                                            + "\"untrusted\":false,\"model\":\"sonnet\","
+                                                            + "\"context\":{\"knows\":[],\"as_of\":\"2026-10-16T10:00:00Z\"}}");
                     stream.send("chat.turn.delta",
-                                        "{\"event\":\"chat.turn.delta\",\"data\":{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\",\"text\":\"ok\\n\"}}");
+                                        "{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\",\"text\":\"b\\u00fcro \\u25b6 ok\\n\"}");
                     stream.send("chat.turn.completed",
-                                        "{\"event\":\"chat.turn.completed\",\"data\":{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\",\"kind\":\"message\",\"author\":\"planner\"}}");
+                                        "{\"turn_id\":\"t-1\",\"chat_id\":\"c-1\","
+                                                            + "\"kind\":\"message\",\"status\":\"complete\",\"untrusted\":false,"
+                                                            + "\"text\":\"b\\u00fcro \\u25b6 ok\\n\"}");
                 }
             } else {
                 response.send(404, null, "");
@@ -474,7 +481,7 @@ class AsciiOutputPromptsTest {
             });
             try (follower) {
                 var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
-                follower.followReply(reader, "c-1", "t-op", "planner", Set.of());
+                follower.followReply(reader, "c-1", "t-op", "planner", new HashSet<>());
             }
             releaser.get(5L, TimeUnit.SECONDS);
 
@@ -482,7 +489,8 @@ class AsciiOutputPromptsTest {
             var bytes = raw.getBytes(StandardCharsets.UTF_8);
             assertAll(
                                 () -> assertAllAscii(bytes, "ChatStreamFollower"),
-                                () -> assertTrue(raw.contains("> "), raw));
+                                () -> assertTrue(raw.contains("> "), raw),
+                                () -> assertTrue(raw.contains("b?ro > ok"), raw));
         }
     }
 

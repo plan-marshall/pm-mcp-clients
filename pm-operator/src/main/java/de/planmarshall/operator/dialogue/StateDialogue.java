@@ -305,9 +305,9 @@ public final class StateDialogue {
         var header = stepLine(frame);
         var kindRole = OperatorStyle.stateRole(frame.kind());
         if (kindRole != null) {
-            var separator = " " + Glyphs.SEP + " ";
+            var separator = Glyphs.SEP + title(frame);
             int sepIndex = header.indexOf(separator);
-            int split = sepIndex > 0 ? sepIndex + separator.length() : header.indexOf("] ") + 2;
+            int split = sepIndex > 0 ? sepIndex + Glyphs.SEP.length() : header.indexOf("] ") + 2;
             if (split > 1 && split < header.length()) {
                 out.println(style.paint(Style.Role.PLACE, header.substring(0, split))
                                     + style.paint(kindRole, header.substring(split)));

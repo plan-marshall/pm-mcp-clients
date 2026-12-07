@@ -16,6 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -53,6 +55,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 @DisplayName("the console and dialogue output under a non-UTF-8 locale")
+@EnableGeneratorController
 class AsciiOutputTest {
 
     private static boolean hasHighByte(String text) {
@@ -202,9 +205,10 @@ class AsciiOutputTest {
         var source = new SourceResource("s-1", SourceKind.DOCUMENTS, "doc/spec.adoc", null,
                             SourceState.STORED, SourceTrust.TRUSTED, null, null, List.of(), null, null,
                             List.of(), "sha256:x");
+        var generatedTitle = Generators.letterStrings(4, 10).next();
         var offer = new SourceKindOffer(SourceKind.DESCRIPTION, true, null, Map.of());
         var entry = new EntryResource("E-1", EntryKind.PLAN, "pm-mcp-clients", StartState.SOURCES,
-                            "A title", "a-title", List.of(source), List.of(offer), true, true, null, null,
+                            generatedTitle, "a-title", List.of(source), List.of(offer), true, true, null, null,
                             List.of(), null);
         var state = StartStateResource.of(entry, null, null, null, null, List.of());
 
@@ -220,7 +224,7 @@ class AsciiOutputTest {
 
     @Test
     @DisplayName("StartPrompt renders prompts and printAbove in ASCII under LANG=C")
-    void startPromptIsAscii(@TempDir Path tempDir) throws Exception {
+    void startPromptIsAscii(@TempDir Path tempDir) {
         var buffer = new StringWriter();
         var termOut = new ByteArrayOutputStream();
         var env = Map.of("LANG", "C", "TERM", "dumb", "NO_COLOR", "1");
@@ -303,8 +307,27 @@ class AsciiOutputTest {
     }
 
     @Test
-    @DisplayName("WorkActionDialogue renders runtime stop dialogue in ASCII under LANG=C")
+    @DisplayName("WorkActionDialogue renders plan action dialogue in ASCII under LANG=C")
     void workActionDialogueIsAscii(@TempDir Path tempDir) throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
+                                 .webPort(0).scenario(StandardScenarios.RUNNING_WORK).timing(MockTiming.ORDERED).build())) {
+            var termOut = new ByteArrayOutputStream();
+            var out = new StringWriter();
+            var context = mockLangCContext(runtime, tempDir, "k\n", termOut);
+
+            WorkActionDialogue.run(context, new PrintWriter(out, true), "plan", "fix-relay", "pause", false, null);
+
+            var combined = out.toString() + termOut.toString(StandardCharsets.UTF_8);
+            assertAll(
+                                () -> assertFalse(hasHighByte(combined), combined),
+                                () -> assertTrue(combined.contains("1) "), combined),
+                                () -> assertTrue(combined.contains("  > "), combined));
+        }
+    }
+
+    @Test
+    @DisplayName("RuntimeActDialogue renders runtime stop dialogue in ASCII under LANG=C")
+    void runtimeActDialogueIsAscii(@TempDir Path tempDir) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder()
                                  .webPort(0).scenario(StandardScenarios.REPORTS_AND_SYSTEM).timing(MockTiming.ORDERED).build())) {
             runtime.goToState("system.running");

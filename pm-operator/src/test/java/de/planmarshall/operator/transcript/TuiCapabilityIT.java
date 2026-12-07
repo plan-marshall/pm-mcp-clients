@@ -765,13 +765,19 @@ class TuiCapabilityIT {
         // ConsolePrompt on FULLY_ONBOARDED (badged prompt converted with '-' and '>')
         try (var session = start(List.of(), langC, 120, 30)) {
             assertTrue(session.awaitConsolePrompt(TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("] >", TIMEOUT), session.rawOutput());
             var screen = session.screenText();
             assertNoHighByte("ConsolePrompt unbadged", screen);
             assertTrue(screen.contains("] >"), screen);
             session.send("exit\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
+    }
 
+    @Test
+    @DisplayName("LANG=C renders console notices, chat, review, and action dialogues in ASCII")
+    void langCRendersAsciiRunningWorkAndSystem() throws Exception {
+        var langC = Map.of("LANG", "C");
         // WorkChatDialogue and ReviewDialogue on RUNNING_WORK
         startScenario(StandardScenarios.RUNNING_WORK);
         try (var session = start(List.of("epic", "findings", "relay-hardening"), langC, 120, 30)) {
@@ -798,6 +804,27 @@ class TuiCapabilityIT {
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
 
+        // WorkActionDialogue and printed system on REPORTS_AND_SYSTEM
+        startScenario(StandardScenarios.REPORTS_AND_SYSTEM);
+        runtime.goToState("system.running");
+        try (var session = start(List.of("system"), langC, 120, 30)) {
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+            assertEquals(0, session.exitCode(), session.rawOutput());
+            assertNoHighByte("printed system", session.screenText());
+        }
+        try (var session = start(List.of("runtime", "stop"), langC, 120, 30)) {
+            assertTrue(session.awaitText("1) Stop when done <-", TIMEOUT), session.rawOutput());
+            assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
+            assertNoHighByte("WorkActionDialogue", session.screenText());
+            session.send("k\n");
+            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
+        }
+    }
+
+    @Test
+    @DisplayName("LANG=C renders start and state dialogues in ASCII")
+    void langCRendersAsciiStartAndStateDialogues() throws Exception {
+        var langC = Map.of("LANG", "C");
         // StartRenderer, StartDialogue, StartPrompt, and StateDialogue on PROJECTS_AND_START
         startScenario(StandardScenarios.PROJECTS_AND_START);
         try (var session = start(List.of("plan", "add", "--project", "pm-mcp-clients"), langC, 120, 30)) {
@@ -813,22 +840,6 @@ class TuiCapabilityIT {
             assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
             assertNoHighByte("StateDialogue", session.screenText());
             session.send("q\n");
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
-        }
-
-        // WorkActionDialogue and printed system on REPORTS_AND_SYSTEM
-        startScenario(StandardScenarios.REPORTS_AND_SYSTEM);
-        runtime.goToState("system.running");
-        try (var session = start(List.of("system"), langC, 120, 30)) {
-            assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
-            assertEquals(0, session.exitCode(), session.rawOutput());
-            assertNoHighByte("printed system", session.screenText());
-        }
-        try (var session = start(List.of("runtime", "stop"), langC, 120, 30)) {
-            assertTrue(session.awaitText("1) Stop when done <-", TIMEOUT), session.rawOutput());
-            assertTrue(session.awaitText("  >", TIMEOUT), session.rawOutput());
-            assertNoHighByte("WorkActionDialogue", session.screenText());
-            session.send("k\n");
             assertTrue(session.awaitExit(TIMEOUT), session.rawOutput());
         }
     }

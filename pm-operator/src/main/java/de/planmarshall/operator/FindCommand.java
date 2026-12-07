@@ -227,7 +227,7 @@ public final class FindCommand implements Callable<Integer> {
             var role = OperatorStyle.stateRole(cleanOutcome);
             if (role != null) {
                 var paintedOutcome = style.paint(role, cleanOutcome);
-                int idx = raw.indexOf(cleanOutcome);
+                int idx = raw.indexOf(cleanOutcome, locationOf(match, locale).length());
                 if (idx >= 0) {
                     var before = raw.substring(0, idx);
                     var after = raw.substring(idx + cleanOutcome.length());
@@ -507,7 +507,7 @@ public final class FindCommand implements Callable<Integer> {
                 return text.toString().strip();
             }
             if (erases(typed)) {
-                eraseLast(terminal, text);
+                eraseLast(terminal, environment, text);
             } else if (!Character.isISOControl(typed)) {
                 text.append((char) typed);
                 echo(terminal, environment, (char) typed);
@@ -553,8 +553,8 @@ public final class FindCommand implements Callable<Integer> {
         terminal.writer().flush();
     }
 
-    private static void eraseLast(Terminal terminal, StringBuilder text) {
-        var chars = removeLastCodePoint(text);
+    private static void eraseLast(Terminal terminal, Map<String, String> environment, StringBuilder text) {
+        var chars = removeLastCodePoint(text, environment);
         if (chars == 0) {
             return;
         }
@@ -572,13 +572,18 @@ public final class FindCommand implements Callable<Integer> {
      *         be narrower than its two UTF-16 units), {@code 0} for an empty text
      */
     static int removeLastCodePoint(StringBuilder text) {
+        return removeLastCodePoint(text, Map.of("LANG", "en_US.UTF-8"));
+    }
+
+    static int removeLastCodePoint(StringBuilder text, Map<String, String> environment) {
         if (text.isEmpty()) {
             return 0;
         }
         var codePoint = text.codePointBefore(text.length());
         var chars = Character.charCount(codePoint);
         text.delete(text.length() - chars, text.length());
-        return TuiLayout.displayWidth(new String(Character.toChars(codePoint)));
+        var emitted = AsciiOutput.text(environment, new String(Character.toChars(codePoint)));
+        return TuiLayout.displayWidth(emitted);
     }
 
     private static void endField(Terminal terminal) {

@@ -29,6 +29,8 @@ import de.planmarshall.operator.tui.Glyphs;
 @UtilityClass
 public class AsciiOutput {
 
+    private static final String ENVIRONMENT = "environment";
+
     /**
      * @param out         the writer the verb prints on
      * @param environment the process environment, whose locale decides
@@ -36,7 +38,7 @@ public class AsciiOutput {
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment) {
         Objects.requireNonNull(out, "out");
-        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(environment, ENVIRONMENT);
         if (out instanceof AsciiPrintWriter) {
             return out;
         }
@@ -63,7 +65,7 @@ public class AsciiOutput {
      * @return the text, converted when the environment's locale is not UTF-8
      */
     public static String text(Map<String, String> environment, String text) {
-        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(environment, ENVIRONMENT);
         Objects.requireNonNull(text, "text");
         return Glyphs.asciiMode(environment) ? Glyphs.ascii(text) : text;
     }
@@ -77,7 +79,7 @@ public class AsciiOutput {
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment, boolean machineReadable) {
         Objects.requireNonNull(out, "out");
-        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(environment, ENVIRONMENT);
         return machineReadable ? out : of(out, environment);
     }
 

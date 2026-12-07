@@ -387,10 +387,23 @@ class OverviewCommandTest {
                                 () -> assertAsciiOutput("ReviewDialogue", reviewDialogue),
                                 () -> assertTrue(reviewDialogue.contains("findings review"), reviewDialogue));
 
-            var workActionDialogue = executeMockLangC(reportsAndSystem, "k\n", "runtime", "stop");
+            var runtimeStopDialogue = executeMockLangC(reportsAndSystem, "k\n", "runtime", "stop");
             assertAll(
-                                () -> assertAsciiOutput("WorkActionDialogue", workActionDialogue),
-                                () -> assertTrue(workActionDialogue.contains("1) Stop when done <-"), workActionDialogue));
+                                () -> assertAsciiOutput("RuntimeActDialogue", runtimeStopDialogue),
+                                () -> assertTrue(runtimeStopDialogue.contains("1) Stop when done <-"),
+                                                    runtimeStopDialogue));
+
+            var actionTerm = new ByteArrayOutputStream();
+            var actionBuf = new StringWriter();
+            var actionEnv = langCEnvironment(runningWork);
+            var actionCtx = new OperatorContext(actionEnv, runningWork.base().getParent(), true,
+                                ClientEnvironment.capture(actionEnv),
+                                () -> new DumbTerminal(
+                                                    new ByteArrayInputStream("k\n".getBytes(StandardCharsets.UTF_8)), actionTerm),
+                                null);
+            WorkActionDialogue.run(actionCtx, new PrintWriter(actionBuf, true),
+                                "plan", "fix-relay", "pause", false, null);
+            assertAsciiOutput("WorkActionDialogue", actionBuf.toString() + actionTerm.toString(StandardCharsets.UTF_8));
 
             var workChatDialogue = executeMockLangC(runningWork, "q\n", "plan", "chat", "fix-relay");
             assertAll(

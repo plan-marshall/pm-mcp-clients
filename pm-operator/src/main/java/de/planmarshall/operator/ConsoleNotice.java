@@ -54,6 +54,7 @@ public final class ConsoleNotice {
     private static final String KEY_PROJECT = "project";
     private static final String DETAIL = "detail";
     private static final String EPIC = "epic";
+    private static final String KEY_STYLE = "style";
 
     /** The channel of an answer this console posted itself (02-operator-channel.adoc). */
     private static final String CHANNEL_CLI = "cli";
@@ -120,7 +121,7 @@ public final class ConsoleNotice {
                         @Nullable String text, @Nullable String recommendation, Style style) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(scope, SCOPE);
-        Objects.requireNonNull(style, "style");
+        Objects.requireNonNull(style, KEY_STYLE);
         var head = new StringBuilder(BULLET);
         head.append(MessageCatalogue.format(locale, "operator.console.question.notice",
                             Map.of(ID, id, SCOPE, scope)));
@@ -196,7 +197,7 @@ public final class ConsoleNotice {
                         Style style) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(scope, SCOPE);
-        Objects.requireNonNull(style, "style");
+        Objects.requireNonNull(style, KEY_STYLE);
         var head = new StringBuilder(BULLET);
         if (gate != null && !gate.isBlank()) {
             head.append(MessageCatalogue.format(locale, "operator.console.notice.waiver",
@@ -248,7 +249,7 @@ public final class ConsoleNotice {
      */
     public static String formatHoldNotice(String locale, String kind, String scope, @Nullable String detail,
                         Style style) {
-        Objects.requireNonNull(style, "style");
+        Objects.requireNonNull(style, KEY_STYLE);
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
         var safeDetail = TerminalSanitizer.sanitizeLine(detail);
         var text = switch (kind) {
@@ -492,7 +493,7 @@ public final class ConsoleNotice {
      */
     public static @Nullable String fromEventMap(String locale, @Nullable String eventName,
                         @Nullable Map<String, Object> event, Style style) {
-        Objects.requireNonNull(style, "style");
+        Objects.requireNonNull(style, KEY_STYLE);
         if (event == null) {
             return null;
         }
@@ -885,7 +886,7 @@ public final class ConsoleNotice {
      * @return formatted quiet notice string
      */
     public static @Nullable String formatReportNotice(String locale, Map<String, Object> event, Style style) {
-        Objects.requireNonNull(style, "style");
+        Objects.requireNonNull(style, KEY_STYLE);
         var count = wholeCount(event.get(COUNT));
         if (count > 1) {
             var scope = String.valueOf(event.getOrDefault(SCOPE, event.getOrDefault(KEY_PROJECT, "plan-marshall")));

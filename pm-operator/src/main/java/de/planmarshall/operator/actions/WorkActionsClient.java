@@ -55,8 +55,10 @@ import de.planmarshall.operator.OperatorUrlUtil;
  * ({@link #openDecision(String)}), which falls back to the scoped decisions list where the
  * plan-scoped collection is absent. The client is read-only on {@code pm-mock-runtime} and
  * {@code pm-api}; it only sends what those contracts define.
+ *
+ * @param context the operator context
  */
-public final class WorkActionsClient {
+public record WorkActionsClient(OperatorContext context) {
 
     private static final String PLANS = "/api/v1/plans/";
     private static final String EPICS = "/api/v1/epics/";
@@ -71,22 +73,6 @@ public final class WorkActionsClient {
     private static final long CHAT_READ_PAUSE = 250L;
     /** The suffix that names a chat's refusal after the subject kind, one spelling for every act. */
     private static final String CHAT = " chat";
-
-    private final OperatorContext context;
-
-    /**
-     * @param context the operator context
-     */
-    public WorkActionsClient(OperatorContext context) {
-        this.context = context;
-    }
-
-    /**
-     * @return the operator context backing this client
-     */
-    public OperatorContext context() {
-        return context;
-    }
 
     /**
      * @param kind the subject kind: {@code plan} or {@code epic}
