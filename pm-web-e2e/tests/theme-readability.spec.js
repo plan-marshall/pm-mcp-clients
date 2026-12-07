@@ -310,9 +310,7 @@ const GUARD_JOURNEYS = [
       await page.goto('/settings?tab=browser');
       await expect(page.getByTestId('settings-view')).toBeVisible();
       await expect(page.getByTestId('browser-settings')).toBeVisible();
-      await expect(
-        page.getByTestId('browser-settings').getByRole('group').first(),
-      ).toBeVisible();
+      await expect(page.getByTestId('browser-settings').getByRole('group').first()).toBeVisible();
       await record('BrowserSettingsView');
 
       await page.goto('/settings');

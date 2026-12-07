@@ -473,6 +473,7 @@
                 <p class="own-call-description" data-model-text>{call.description}</p>
                 {#if call.limit || call.ends_when}
                   <p class="own-call-detail text-muted">
+                    <!-- data-model-text shields interpolated model fields inside the translated sentence -->
                     {#if call.limit}
                       <span data-model-text
                         >{$t('report.completion.own_call_limit', { limit: call.limit })}</span
@@ -505,6 +506,7 @@
               label={displayState('change_map', data.change_map.state, $t)}
             />
           </div>
+          <!-- data-model-text shields the interpolated model cause inside the translated sentence -->
           {#if data.change_map.cause}
             <p class="change-map-cause text-muted" data-model-text>
               {$t('report.completion.change_map_cause', { cause: data.change_map.cause })}

@@ -7,20 +7,23 @@
  * interface iconography, and interface words of the other language inside a localised page.
  *
  * The guard only reads the DOM. Content the model writes carries `data-model-text` and is
- * skipped. Raw enums and state ids are also skipped in code, in DSL token triggers carrying
- * `data-dsl-token` (where the workflow editor names exact unit/block identifiers for screen
- * readers), and in chips whose class token starts with `badge`, `chip` or `tag` (`badge--danger`,
- * `badge-subject`); a prefixed tag such as `entry-kind-tag` or `status-tag` is read, because there
- * the raw identifier is the defect. The other four rules (`placeholder`, `iso-time`, `emoji`,
- * `foreign-word`) report everywhere outside model-written content, including inside chips/badges
- * and `aria-label` / `title` attributes.
+ * skipped. Raw enums and state ids are also skipped in code, in DSL token elements carrying
+ * `data-dsl-token` (where the workflow editor names exact unit/block/icon identifiers), and in chips
+ * whose class token starts with `badge`, `chip` or `tag` (`badge--danger`, `badge-subject`); a
+ * prefixed tag such as `entry-kind-tag` or `status-tag` is read, because there the raw identifier
+ * is the defect. The other four rules (`placeholder`, `iso-time`, `emoji`, `foreign-word`) report
+ * everywhere outside model-written content, including inside chips/badges and `aria-label`/`title`
+ * attributes.
  *
- * Host-shaped dotted tokens (for example `github.com`, `de.cuioss`, multi-label domains, or URL
- * authority segments) are excluded from `state-id` structurally without an allowlist. Editable
- * workflow source buffers marked with `data-code-editor` (`ProcessDesigner`'s DSL `<textarea>`) are
- * skipped as code, while ordinary form textareas are scanned. Inline sibling phrasing elements are
- * also joined within their block so a token split across inline tags (`<span>waiting</span><span>_for_you</span>`)
- * cannot evade detection.
+ * Host-shaped / coordinate dotted tokens inside a structural URL or coordinate context (`://`,
+ * `@`, `/path`, `groupId:artifactId`, or `host:port`) are excluded from `state-id` structurally with
+ * no allowlist, while 2-segment and 3+-segment dotted catalogue keys (`common.action.save`,
+ * `state.plan.running`) continue to fail. Editable workflow source buffers marked with
+ * `data-code-editor` (`ProcessDesigner`'s DSL `<textarea>`) are skipped as code, while ordinary form
+ * textareas are scanned. Contiguous inline phrasing runs are joined across sibling tags without
+ * crossing skipped subtrees (`[data-model-text]`, `code`, chips/badges, unrendered nodes) or block
+ * boundaries so tokens split across inline elements (`<span>waiting</span><span>_for_you</span>`)
+ * are caught without gluing unrelated spans.
  *
  * Audited gaps from PLAN-01 review:
  * - `ThemeChoice.svelte` / CC-F-05: verified resolved; `ThemeChoice` uses `RadioGroup` with
@@ -112,50 +115,25 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     'u',
     'var',
   ]);
-  const HOST_DOMAIN_LABELS = new Set([
-    'com',
-    'org',
-    'net',
-    'io',
-    'dev',
-    'de',
-    'uk',
-    'eu',
-    'ch',
-    'at',
-    'fr',
-    'nl',
-    'edu',
-    'gov',
-    'local',
-    'app',
-    'ai',
-  ]);
-  const FIXED_RULES = [
-    { rule: 'raw-enum', pattern: /\b[a-z]+_[a-z_]+\b/g, skipInChip: true },
-    { rule: 'state-id', pattern: /\b[a-z]+\.[a-z][a-z-]+\b/g, skipInChip: true },
-    { rule: 'placeholder', pattern: /\{[a-z_]+\}/g, skipInChip: false },
-    { rule: 'iso-time', pattern: /\d{4}-\d{2}-\d{2}T\d{2}:/g, skipInChip: false },
-    { rule: 'emoji', pattern: /\p{Extended_Pictographic}/gu, skipInChip: false },
-  ];
-
-  function isHostShapedStateId(text, match) {
+  function isHostOrCoordinateToken(text, match) {
     const start = match.index ?? 0;
     const end = start + match[0].length;
-    const before = text.slice(Math.max(0, start - 3), start);
-    const after = text.slice(end, end + 2);
-    if (
-      before.endsWith('.') ||
-      before.endsWith('://') ||
-      before.endsWith('@') ||
-      after.startsWith('.') ||
-      /^:\d/.test(after) ||
-      after.startsWith('/')
-    ) {
-      return true;
+    let tokenStart = start;
+    while (tokenStart > 0 && !/\s/.test(text[tokenStart - 1])) {
+      tokenStart -= 1;
     }
-    const [prefix, suffix] = match[0].split('.');
-    return HOST_DOMAIN_LABELS.has(prefix) || HOST_DOMAIN_LABELS.has(suffix);
+    let tokenEnd = end;
+    while (tokenEnd < text.length && !/\s/.test(text[tokenEnd])) {
+      tokenEnd += 1;
+    }
+    const beforeMatch = text.slice(tokenStart, start);
+    const afterMatch = text.slice(end, tokenEnd);
+    return (
+      beforeMatch.includes('://') ||
+      beforeMatch.includes('@') ||
+      afterMatch.includes('/') ||
+      /^:[a-z0-9_-]/i.test(afterMatch)
+    );
   }
   const violations = [];
   const seen = new Set();
@@ -204,13 +182,21 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     return false;
   }
 
+  const FIXED_RULES = [
+    { rule: 'raw-enum', pattern: /\b[a-z]+_[a-z_]+\b/g, skipInChip: true },
+    { rule: 'state-id', pattern: /\b[a-z]+\.[a-z][a-z-]+\b/g, skipInChip: true },
+    { rule: 'placeholder', pattern: /\{[a-z_]+\}/g, skipInChip: false },
+    { rule: 'iso-time', pattern: /\d{4}-\d{2}-\d{2}T\d{2}:/g, skipInChip: false },
+    { rule: 'emoji', pattern: /\p{Extended_Pictographic}/gu, skipInChip: false },
+  ];
+
   function scan(text, { context, inChip }) {
     for (const rule of FIXED_RULES) {
       if (inChip && rule.skipInChip) {
         continue;
       }
       for (const match of text.matchAll(new RegExp(rule.pattern.source, rule.pattern.flags))) {
-        if (rule.rule === 'state-id' && isHostShapedStateId(text, match)) {
+        if (rule.rule === 'state-id' && isHostOrCoordinateToken(text, match)) {
           continue;
         }
         const word = rule.rule === 'iso-time' ? isoPlaceholder : match[0];
@@ -243,49 +229,60 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     scan(text, { context: describe(element), inChip: isChipOrCode(element) });
   }
 
-  // Catch tokens split across sibling inline elements (e.g. `<span>waiting</span><span>_for_you</span>`)
-  // without bridging separate block containers or skipping into `[data-model-text]` / code.
-  function collectInlineRun(node) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      return node.nodeValue ?? '';
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) {
-      return '';
-    }
-    const el = /** @type {Element} */ (node);
-    if (
-      el.matches(SKIPPED_SUBTREES) ||
-      CODE_TAGS.has(el.tagName.toLowerCase()) ||
-      !isRendered(el)
-    ) {
-      return '';
-    }
-    let out = '';
-    for (const child of el.childNodes) {
-      out += collectInlineRun(child);
-    }
-    return out;
+  // Catch tokens split across contiguous sibling inline elements (e.g.
+  // `<span>waiting</span><span>_for_you</span>`) while breaking cleanly on blocks, `[data-model-text]`,
+  // code, chips/badges, DSL tokens, and unrendered nodes.
+  function scanContainerInlineRuns(container) {
+    let buf = '';
+    let inlineParts = 0;
+    const flush = () => {
+      if (inlineParts >= 2 && buf.trim()) {
+        scan(buf, { context: describe(container), inChip: false });
+      }
+      buf = '';
+      inlineParts = 0;
+    };
+    const visit = (nodes) => {
+      for (const node of nodes) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          buf += node.nodeValue ?? '';
+          continue;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+          continue;
+        }
+        const el = /** @type {Element} */ (node);
+        const tag = el.tagName.toLowerCase();
+        if (
+          !isRendered(el) ||
+          el.matches(SKIPPED_SUBTREES) ||
+          CODE_TAGS.has(tag) ||
+          isChipOrCode(el) ||
+          el.hasAttribute('data-dsl-token') ||
+          tag === 'br' ||
+          !INLINE_JOIN_TAGS.has(tag)
+        ) {
+          flush();
+          continue;
+        }
+        inlineParts += 1;
+        visit(el.childNodes);
+      }
+    };
+    visit(container.childNodes);
+    flush();
   }
 
   for (const container of document.body.querySelectorAll('*')) {
     if (
       !isRendered(container) ||
       container.closest(SKIPPED_SUBTREES) ||
-      isChipOrCode(container)
+      isChipOrCode(container) ||
+      container.hasAttribute('data-dsl-token')
     ) {
       continue;
     }
-    const childElements = Array.from(container.children);
-    if (
-      childElements.length < 2 ||
-      !childElements.every((child) => INLINE_JOIN_TAGS.has(child.tagName.toLowerCase()))
-    ) {
-      continue;
-    }
-    const joined = collectInlineRun(container);
-    if (joined.trim()) {
-      scan(joined, { context: describe(container), inChip: false });
-    }
+    scanContainerInlineRuns(container);
   }
 
   for (const element of document.querySelectorAll('[aria-label], [title]')) {
@@ -335,7 +332,7 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
       continue;
     }
     const context = describe(control);
-    const inChip = isChipOrCode(control);
+    const inChip = isChipOrCode(control) || Boolean(control.closest('[data-dsl-token]'));
     const texts = [control.getAttribute('placeholder')];
     if (!control.hasAttribute('data-code-editor')) {
       texts.push(displayedValue(control));

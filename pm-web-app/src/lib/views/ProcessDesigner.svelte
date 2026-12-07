@@ -1374,6 +1374,7 @@
                 value={frontmatter.icon}
                 readonly={isPhone || isCompiledOnly}
                 oninput={(event) => setField('icon', event.currentTarget.value)}
+                data-dsl-token="true"
                 data-testid="frontmatter-icon"
               />
             </div>

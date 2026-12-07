@@ -98,16 +98,18 @@ test.describe('Text guard rules', () => {
     expect(violations.map((violation) => violation.word).sort()).toEqual(['busy', 'done']);
   });
 
-  test('excludes host-shaped dotted values from state-id while flagging real state ids', async ({
+  test('excludes structural URL and coordinate tokens from state-id while flagging 2- and 3-segment keys', async ({
     page,
   }) => {
     await page.setContent(`<!doctype html>
 <html lang="de">
   <head><title>Start</title></head>
   <body>
-    <a href="https://github.com/org/repo">github.com</a>
-    <span>de.cuioss</span>
-    <span>api.example.org</span>
+    <a href="https://github.com/org/repo">https://github.com/org/repo</a>
+    <span>de.cuioss:cui-http</span>
+    <span>git@git.internal:org/repo</span>
+    <span>dev.components</span>
+    <span>common.action.save</span>
     <span>plan.held</span>
     <span>landing.open</span>
   </body>
@@ -116,12 +118,14 @@ test.describe('Text guard rules', () => {
     const violations = await collectTextGuardViolations(page, { locale: 'de' });
 
     expect(violations).toEqual([
+      expect.objectContaining({ rule: 'state-id', word: 'common.action' }),
+      expect.objectContaining({ rule: 'state-id', word: 'dev.components' }),
       expect.objectContaining({ rule: 'state-id', word: 'landing.open' }),
       expect.objectContaining({ rule: 'state-id', word: 'plan.held' }),
     ]);
   });
 
-  test('scans aria-label, title, split inline elements, and skips code-editor textarea values', async ({
+  test('scans aria-label, title, contiguous inline runs, and respects chip and model-text boundaries', async ({
     page,
   }) => {
     await page.setContent(`<!doctype html>
@@ -131,7 +135,10 @@ test.describe('Text guard rules', () => {
     <button aria-label="button_label_enum">Aktion</button>
     <span title="title_attr_enum">Info</span>
     <button aria-label="Insert git.commit_and_push" data-dsl-token="true">Einfügen</button>
-    <div><span>split</span><span>_enum</span></div>
+    <input value="axis.landing.pr" data-dsl-token="true" />
+    <div><p>Hinweis</p><span>split</span><span>_enum</span></div>
+    <div><span class="badge">chip_enum</span><span>extra</span></div>
+    <div><span>half</span><span data-model-text>model</span><span>_other</span></div>
     <textarea data-code-editor="true">done -&gt; merged
 state landing.open</textarea>
   </body>
