@@ -496,15 +496,23 @@ class StartDialogueTest {
     }
 
     @Test
-    @DisplayName("h opens the entry's chat on its chat route and reads its transcript")
+    @DisplayName("h opens the entry's chat in the shared dialogue and reads its transcript")
     void chatOpensAndReads() throws Exception {
-        var rendered = run(START_CHAT, "h\nx\n\nq\n",
+        var rendered = run(START_CHAT, "h\nq\nq\n",
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         assertAll(
+                            () -> assertTrue(rendered.contains(
+                                                "Chat · a new plan in " + PROJECT + " · with refine · the request"),
+                                                rendered),
+                            () -> assertTrue(rendered.contains("an empty line leaves it"), rendered),
                             () -> assertTrue(rendered.contains("What did you understand, and what is unclear?"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("A provider that reads Codeberg issues"), rendered),
+                            () -> assertTrue(rendered.contains("Proposed addition to the description"), rendered),
                             () -> assertTrue(rendered.contains("An addition to the description"), rendered),
+                            () -> assertTrue(rendered.contains(
+                                                "Left the chat; it stays with a new plan in " + PROJECT + "."),
+                                                rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
 
@@ -512,7 +520,7 @@ class StartDialogueTest {
     @DisplayName("a message in the entry's chat is taken and the role's reply is read with it")
     void chatSendsAMessage() throws Exception {
         var message = Generators.letterStrings(8, 16).next();
-        var rendered = run(START_CHAT, String.join("\n", "h", "x", message, "x", "", "q", ""),
+        var rendered = run(START_CHAT, String.join("\n", "h", "r", message, "", "", "q", ""),
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var echoed = rendered.indexOf(message);
         assertAll(
@@ -527,7 +535,7 @@ class StartDialogueTest {
     void chatWaitsForTheWrittenReply() throws Exception {
         var message = Generators.letterStrings(8, 16).next();
         var outcome = runWithCode(MockTiming.REALISTIC, null, START_CHAT,
-                            String.join("\n", "h", "x", message, "x", "", "q", ""),
+                            String.join("\n", "h", "r", message, "", "", "q", ""),
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var rendered = outcome.rendered();
         var reply = rendered.indexOf(REPLY, rendered.indexOf(message));
@@ -548,9 +556,11 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains("description stored"), rendered),
+                            () -> assertFalse(rendered.contains("version becomes"), rendered),
                             () -> assertTrue(outcome.posted(ChatRoutes.entry(CHAT_ENTRY).accept())
                                                 .contains("\"turn_id\":\"" + SEEDED_PROPOSAL + "\"")),
-                            () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).reject())));
+                            () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).reject())),
+                            () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).end())));
     }
 
     @Test
@@ -565,6 +575,76 @@ class StartDialogueTest {
                             () -> assertTrue(outcome.posted(ChatRoutes.entry(CHAT_ENTRY).reject())
                                                 .contains("\"turn_id\":\"" + SEEDED_PROPOSAL + "\"")),
                             () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).accept())));
+    }
+
+    @Test
+    @DisplayName("empty first line leaves the start chat without ending it and keeps the transcript")
+    void chatEmptyFirstLineLeavesAndKeepsIt() throws Exception {
+        var outcome = runWithCode(MockTiming.ORDERED, null, START_CHAT,
+                            String.join("\n", "h", "r", "", "h", "q", "q", ""),
+                            "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
+        var rendered = outcome.rendered();
+        assertAll(
+                            () -> assertEquals(0, outcome.code(), rendered),
+                            () -> assertTrue(rendered.contains(
+                                                "Left the chat; it stays with a new plan in " + PROJECT + "."),
+                                                rendered),
+                            () -> assertFalse(rendered.contains("The chat has ended"), rendered),
+                            () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).end())));
+    }
+
+    @Test
+    @DisplayName("offering rule: stored description and screened outside source offer h) chat; recipe does not")
+    void chatOfferingRule() throws Exception {
+        var description = Generators.letterStrings(8, 16).next();
+        var planWithDesc = run(StandardScenarios.START_SOURCES, "d\n" + description + "\n\nq\n",
+                            "plan", "add", "--project", PROJECT);
+        var planWithPullRequest = run(StandardScenarios.START_PULL_REQUEST, "p\n214\nu\nreason\nq\n",
+                            "plan", "add", "--project", PROJECT);
+        var epicWithDesc = run(StandardScenarios.START_EPIC, "d\n" + description + "\n\nq\n",
+                            "epic", "add", "--project", PROJECT);
+        var recipeAudit = run(StandardScenarios.START_SOURCES, "\nd\n" + description + "\n\nh\nq\n",
+                            "recipe", "run", "audit", "--project", PROJECT);
+        assertAll(
+                            () -> assertTrue(planWithDesc.contains("h) chat"), planWithDesc),
+                            () -> assertTrue(planWithPullRequest.contains("h) chat"), planWithPullRequest),
+                            () -> assertTrue(epicWithDesc.contains("h) chat"), epicWithDesc),
+                            () -> assertFalse(recipeAudit.contains("h) chat"), recipeAudit),
+                            () -> assertTrue(recipeAudit.contains("h is not offered here"), recipeAudit));
+    }
+
+    @Test
+    @DisplayName("an untrusted source and an untrusted reply in the start chat are marked untrusted")
+    void untrustedSourceAndReplyMarkedUntrusted() throws Exception {
+        var firstMsg = Generators.letterStrings(6, 12).next();
+        var secondMsg = Generators.letterStrings(6, 12).next();
+        var sourceRendered = run(StandardScenarios.START_ISSUE_FAILED,
+                            "r\nu\nread as data\nq\n",
+                            "plan", "add", "--project", PROJECT, "--entry", "ent-3f9a2c41");
+        var chatRendered = run(START_CHAT,
+                            String.join("\n", "h", "r", firstMsg, "", secondMsg, "", "", "q", ""),
+                            "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
+        assertAll(
+                            () -> assertTrue(sourceRendered.contains("untrusted"), sourceRendered),
+                            () -> assertTrue(sourceRendered.contains("h) chat"), sourceRendered),
+                            () -> assertTrue(chatRendered.contains("untrusted"), chatRendered));
+    }
+
+    @Test
+    @DisplayName("epic start opens its chat in the shared dialogue with decompose and keeps it on empty line")
+    void epicStartChatUsesSharedDialogue() throws Exception {
+        var description = Generators.letterStrings(8, 16).next();
+        var msg = Generators.letterStrings(6, 12).next();
+        var rendered = run(StandardScenarios.START_EPIC,
+                            String.join("\n", "d", description, "", "h", msg, "", "", "q", ""),
+                            "epic", "add", "--project", PROJECT);
+        assertAll(
+                            () -> assertTrue(rendered.contains(
+                                                "Chat · a new epic in " + PROJECT + " · with decompose · the request"),
+                                                rendered),
+                            () -> assertTrue(rendered.contains("Left the chat; it stays with a new epic in "
+                                                + PROJECT + "."), rendered),
+                            () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
 
     @Test

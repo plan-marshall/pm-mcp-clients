@@ -23,7 +23,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import org.awaitility.Awaitility;
 
 import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.decomposition.DecompositionInstructRequest;
@@ -288,6 +293,49 @@ class StartApiTest {
         assertAll(
                             () -> assertEquals(3, reads.get()),
                             () -> assertTrue(StartApi.isWriting(chat)));
+    }
+
+    @Test
+    @DisplayName("interrupting the thread waiting for a start-chat reply ends the wait without the next read")
+    void entryChatTurnStopsOnInterruptWithoutNextRead() throws Exception {
+        var reads = new AtomicInteger();
+        var firstReadDone = new CountDownLatch(1);
+        serve((request, response) -> {
+            if ("POST".equals(request.method())) {
+                response.json(202, "{\"turn_id\":\"T-1\"}");
+            } else {
+                reads.incrementAndGet();
+                response.json(200, chatJson("chat.reply", "streaming", ""));
+                firstReadDone.countDown();
+            }
+        });
+        var waiting = new StartApi(context, new StartApi.ReplyWait(5, Duration.ofSeconds(10)));
+        var chatRef = new AtomicReference<de.planmarshall.api.chat.ChatResource>();
+        var failureRef = new AtomicReference<Throwable>();
+        var interruptedFlag = new AtomicBoolean();
+        var message = Generators.letterStrings(6, 12).next();
+        var caller = Thread.ofPlatform().unstarted(() -> {
+            try {
+                chatRef.set(waiting.entryChatTurn(ENTRY, message));
+                interruptedFlag.set(Thread.currentThread().isInterrupted());
+            } catch (IOException | RuntimeException e) {
+                failureRef.set(e);
+            }
+        });
+        caller.start();
+        assertTrue(firstReadDone.await(5, TimeUnit.SECONDS), "first chat read must complete");
+        Awaitility.await().atMost(Duration.ofSeconds(5))
+                            .until(() -> caller.getState() == Thread.State.TIMED_WAITING);
+        caller.interrupt();
+        caller.join(5_000);
+
+        assertAll(
+                            () -> assertFalse(caller.isAlive(), "waiting thread must exit after interrupt"),
+                            () -> assertNull(failureRef.get(), "interrupt must not fail entryChatTurn: " + failureRef.get()),
+                            () -> assertEquals(1, reads.get(), "must stop without performing the next read"),
+                            () -> assertTrue(interruptedFlag.get(), "interrupt status must be preserved"),
+                            () -> assertTrue(StartApi.isWriting(chatRef.get()),
+                                                "chat stays in writing state as last read"));
     }
 
     @Test

@@ -1,0 +1,111 @@
+/*
+ * Copyright © 2026-present Oliver Wolff
+ *
+ * SPDX-License-Identifier: LicenseRef-Proprietary
+ *
+ * All rights reserved. This file is part of plan-marshall-mcp, which is proprietary software.
+ * No right to use, copy, modify or distribute this file is granted; see the LICENSE.md file at
+ * the root of this repository.
+ */
+package de.planmarshall.operator.actions;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import de.planmarshall.api.chat.ChatRoutes;
+import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.OperatorContext;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Verifies that {@link WorkActionsClient} routes entry chats through {@link ChatRoutes#entry(String)}
+ * and opens entry SSE streams on {@code /api/v1/entries/{id}/events}.
+ */
+@EnableGeneratorController
+@DisplayName("WorkActionsClient entry chat routes")
+class WorkActionsClientTest {
+
+    private RuntimeFixture fixture;
+    private WorkActionsClient client;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        fixture = RuntimeFixture.create();
+        var self = ProcessHandle.current();
+        Files.createDirectories(fixture.paths().stateDir());
+        Files.writeString(fixture.paths().runtimeRecord(), "{\"pid\":" + self.pid() + ",\"start_instant\":\""
+                            + self.info().startInstant().orElseThrow() + "\"}");
+        fixture.writeToken("test-token");
+        var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true);
+        client = new WorkActionsClient(context);
+    }
+
+    @AfterEach
+    void tearDown() throws IOException {
+        fixture.close();
+    }
+
+    @Test
+    @DisplayName("entry chat operations and event stream reach the entry's routes")
+    void reachesEntryChatRoutes() throws Exception {
+        var entryId = "ent-" + Generators.letterStrings(4, 10).next();
+        var turnId = "T-" + Generators.integers(1, 999).next();
+        var clientTurnId = Generators.letterStrings(6, 12).next();
+        var message = Generators.letterStrings(6, 16).next();
+        var routes = ChatRoutes.entry(entryId);
+        var requests = new CopyOnWriteArrayList<String>();
+        var chatJson = """
+                            {"id":"C-1","subject":{"kind":"entry","id":"%s"},\
+                            "role":{"name":"refine","model":"sonnet"},"scope":"entry","state":"chat.turn",\
+                            "context":{"knows":[],"as_of":"2026-10-19T10:00:05Z"},"turns":[]}"""
+                            .formatted(entryId);
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if (request.target().endsWith("/events")) {
+                response.send(200, "text/event-stream", "");
+            } else if (request.target().endsWith("/turns")) {
+                response.json(202, "{\"turn_id\":\"" + turnId + "\"}");
+            } else {
+                response.json(200, chatJson);
+            }
+        });
+
+        client.openChat("entry", entryId);
+        client.chat("entry", entryId);
+        client.postTurn("entry", entryId, message, clientTurnId);
+        client.chatPage("entry", entryId, turnId);
+        client.chatProposal("entry", entryId, turnId, true);
+        client.chatProposal("entry", entryId, turnId, false);
+        client.stopReply("entry", entryId, turnId);
+        client.endChat("entry", entryId);
+        try (var events = client.openEvents("entry", entryId)) {
+            assertEquals(200, events.status());
+        }
+
+        assertAll(
+                            () -> assertEquals(List.of(
+                                                "POST " + routes.chat(),
+                                                "GET " + routes.chat(),
+                                                "POST " + routes.turns(),
+                                                "GET " + routes.page(turnId),
+                                                "POST " + routes.accept(),
+                                                "POST " + routes.reject(),
+                                                "POST " + routes.stop(turnId),
+                                                "POST " + routes.end(),
+                                                "GET /api/v1/entries/" + entryId + "/events"),
+                                                requests),
+                            () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/plans/"))));
+    }
+}
