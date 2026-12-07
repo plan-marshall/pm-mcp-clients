@@ -153,8 +153,12 @@ final class StartApi {
             throw new StartActException(CHAT, response);
         }
         var chat = chat(send(HttpRequest.get(routes.chat())));
-        for (int read = 1; read < replyWait.reads() && isWriting(chat); read++) {
+        for (int read = 1; read < replyWait.reads() && isWriting(chat) && !Thread.currentThread().isInterrupted();
+                            read++) {
             LockSupport.parkNanos(replyWait.pause().toNanos());
+            if (Thread.currentThread().isInterrupted()) {
+                return chat;
+            }
             chat = chat(send(HttpRequest.get(routes.chat())));
         }
         return chat;

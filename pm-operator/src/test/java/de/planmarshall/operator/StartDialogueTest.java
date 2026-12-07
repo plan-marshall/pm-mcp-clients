@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatRoutes;
@@ -43,6 +44,7 @@ import de.planmarshall.mock.StandardScenarios;
 import de.planmarshall.mock.http.MockHttpRequest;
 import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.transcript.TerminalTestDriver;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -504,7 +506,7 @@ class StartDialogueTest {
                             () -> assertTrue(rendered.contains(
                                                 "Chat · a new plan in " + PROJECT + " · with refine · the request"),
                                                 rendered),
-                            () -> assertTrue(rendered.contains("an empty line leaves it"), rendered),
+                            () -> assertTrue(rendered.contains("an empty first line leaves it"), rendered),
                             () -> assertTrue(rendered.contains("What did you understand, and what is unclear?"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("A provider that reads Codeberg issues"), rendered),
@@ -534,13 +536,19 @@ class StartDialogueTest {
     @DisplayName("a reply the runtime writes over time is shown once written, with its proposal")
     void chatWaitsForTheWrittenReply() throws Exception {
         var message = Generators.letterStrings(8, 16).next();
-        var outcome = runWithCode(MockTiming.REALISTIC, null, START_CHAT,
-                            String.join("\n", "h", "r", message, "", "", "q", ""),
-                            "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
-        var rendered = outcome.rendered();
+        var rendered = runChatWithMockTiming(MockTiming.REALISTIC, virtual -> {
+            virtual.type("h\nr\n" + message + "\n\n");
+            try {
+                assertTrue(virtual.awaitOutput(NEW_PROPOSAL, 1, 10_000), virtual.rawOutput());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
+            virtual.type("q\nq\n");
+            virtual.endOfInput();
+        }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         var reply = rendered.indexOf(REPLY, rendered.indexOf(message));
         assertAll(
-                            () -> assertEquals(0, outcome.code(), rendered),
                             () -> assertTrue(reply > 0, "the written reply is shown: " + rendered),
                             () -> assertTrue(rendered.indexOf(NEW_PROPOSAL, reply) > reply,
                                                 "the reply's proposal is read back: " + rendered),
@@ -599,17 +607,17 @@ class StartDialogueTest {
         var description = Generators.letterStrings(8, 16).next();
         var planWithDesc = run(StandardScenarios.START_SOURCES, "d\n" + description + "\n\nq\n",
                             "plan", "add", "--project", PROJECT);
-        var planWithPullRequest = run(StandardScenarios.START_PULL_REQUEST, "p\n214\nu\nreason\nq\n",
+        var planWithPullRequest = run(StandardScenarios.START_PULL_REQUEST, "p\n214\nq\n",
                             "plan", "add", "--project", PROJECT);
         var epicWithDesc = run(StandardScenarios.START_EPIC, "d\n" + description + "\n\nq\n",
                             "epic", "add", "--project", PROJECT);
-        var recipeAudit = run(StandardScenarios.START_SOURCES, "\nd\n" + description + "\n\nh\nq\n",
+        var recipeAudit = run(StandardScenarios.START_SOURCES, "\nh\nq\n",
                             "recipe", "run", "audit", "--project", PROJECT);
         assertAll(
-                            () -> assertTrue(planWithDesc.contains("h) chat"), planWithDesc),
-                            () -> assertTrue(planWithPullRequest.contains("h) chat"), planWithPullRequest),
-                            () -> assertTrue(epicWithDesc.contains("h) chat"), epicWithDesc),
-                            () -> assertFalse(recipeAudit.contains("h) chat"), recipeAudit),
+                            () -> assertTrue(planWithDesc.contains("Continue   Chat"), planWithDesc),
+                            () -> assertTrue(planWithPullRequest.contains("Continue   Chat"), planWithPullRequest),
+                            () -> assertTrue(epicWithDesc.contains("Continue   Chat"), epicWithDesc),
+                            () -> assertFalse(recipeAudit.contains("Continue   Chat"), recipeAudit),
                             () -> assertTrue(recipeAudit.contains("h is not offered here"), recipeAudit));
     }
 
@@ -619,14 +627,24 @@ class StartDialogueTest {
         var firstMsg = Generators.letterStrings(6, 12).next();
         var secondMsg = Generators.letterStrings(6, 12).next();
         var sourceRendered = run(StandardScenarios.START_ISSUE_FAILED,
-                            "r\nu\nread as data\nq\n",
-                            "plan", "add", "--project", PROJECT, "--entry", "ent-3f9a2c41");
-        var chatRendered = run(START_CHAT,
-                            String.join("\n", "h", "r", firstMsg, "", secondMsg, "", "", "q", ""),
+                            "r\nu\nread as data\nr\nq\n",
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
+        var chatRendered = runChatWithMockTiming(MockTiming.ORDERED, virtual -> {
+            virtual.type("h\nr\n" + firstMsg + "\n\n");
+            try {
+                assertTrue(virtual.awaitOutput(NEW_PROPOSAL, 1, 10_000), virtual.rawOutput());
+                virtual.type("r\n" + secondMsg + "\n\n");
+                assertTrue(virtual.awaitOutput("untrusted", 1, 10_000), virtual.rawOutput());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
+            virtual.type("q\nq\n");
+            virtual.endOfInput();
+        }, "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         assertAll(
                             () -> assertTrue(sourceRendered.contains("untrusted"), sourceRendered),
-                            () -> assertTrue(sourceRendered.contains("h) chat"), sourceRendered),
+                            () -> assertTrue(sourceRendered.contains("Continue   Chat"), sourceRendered),
                             () -> assertTrue(chatRendered.contains("untrusted"), chatRendered));
     }
 
@@ -772,6 +790,29 @@ class StartDialogueTest {
      * @param failure the chat failure armed before the verb runs, as {@code POST /mock/inject} takes it,
      *                or {@code null}
      */
+    private static String runChatWithMockTiming(MockTiming timing, Consumer<VirtualScreenTerminal> script,
+                        String... args) throws Exception {
+        try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(START_CHAT)
+                                 .timing(timing).build());
+             var virtual = VirtualScreenTerminal.create(160, 40)) {
+            recordLiveRuntime(runtime);
+            var env = new HashMap<>(runtime.environment());
+            env.put(LANG, ENGLISH);
+            env.put("USER", "operator");
+            var context = new OperatorContext(env, runtime.base().getParent(), true,
+                                ClientEnvironment.capture(env), virtual::terminal, null);
+            var code = new AtomicInteger(-1);
+            var writer = new PrintWriter(virtual.terminal().writer(), true);
+            var runner = Thread.ofPlatform().start(() -> code.set(TranscriptVerbRunner.run(context, writer,
+                                writer, args)));
+            script.accept(virtual);
+            runner.join(10_000);
+            var rendered = virtual.rawOutput();
+            assertEquals(0, code.get(), rendered);
+            return rendered;
+        }
+    }
+
     private static Outcome runWithCode(MockTiming timing, String failure, String scenario, String input,
                         String... args) throws Exception {
         try (var runtime = MockRuntime.start(MockRuntimeConfig.builder().scenario(scenario)

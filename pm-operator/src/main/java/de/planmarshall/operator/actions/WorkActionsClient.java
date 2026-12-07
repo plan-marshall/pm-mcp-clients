@@ -62,6 +62,7 @@ public record WorkActionsClient(OperatorContext context) {
 
     private static final String PLANS = "/api/v1/plans/";
     private static final String EPICS = "/api/v1/epics/";
+    private static final String ENTRIES = "/api/v1/entries/";
     private static final String DECISIONS = "/api/v1/decisions";
     private static final String ACTIONS = "/actions";
     private static final String HOLDS = "/holds/";
@@ -636,7 +637,11 @@ public record WorkActionsClient(OperatorContext context) {
      * @return the chat's routes
      */
     private static ChatRoutes chatRoutes(String kind, String id) {
-        return "epic".equals(kind) ? ChatRoutes.epic(id) : ChatRoutes.plan(id);
+        return switch (kind) {
+            case "epic" -> ChatRoutes.epic(id);
+            case "entry" -> ChatRoutes.entry(id);
+            default -> ChatRoutes.plan(id);
+        };
     }
 
     /**
@@ -778,7 +783,11 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     private static String prefix(String kind) {
-        return "epic".equals(kind) ? EPICS : PLANS;
+        return switch (kind) {
+            case "epic" -> EPICS;
+            case "entry" -> ENTRIES;
+            default -> PLANS;
+        };
     }
 
     private static String path(String segment) {

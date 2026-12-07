@@ -308,7 +308,7 @@ final class StartDialogue {
             }
             return;
         }
-        if ("h".equals(key)) {
+        if ("h".equals(key) && entry.recipe() == null) {
             openChat();
             return;
         }
@@ -896,9 +896,10 @@ final class StartDialogue {
         // The chat is the entry's own chat resource (Starting Work, Chatting About the Request): it is
         // opened on the entry's chat route, and a refusal is said and leaves the sources as they are.
         var entryId = entry.entryId();
+        var displaySubject = text("start.chat.subject", Map.of(KEY_KIND, kind.wireValue(), KEY_PROJECT, project));
         try {
-            new ChatDialogue(api, prompt, kind, project).run(entryId, api.openEntryChat(entryId));
-        } catch (StartApi.StartActException refused) {
+            WorkChatDialogue.run(context, prompt, "entry", entryId, displaySubject, false);
+        } catch (OperatorRefusedException refused) {
             prompt.raw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
         }
         state = api.fetch(entryId);
