@@ -1,0 +1,11 @@
+class PunctuationReason {
+    void boundary() {
+        try {
+            run();
+            // --- !!! ...
+            // cui-rewrite:disable InvalidExceptionUsageRecipe
+        } catch (IOException | RuntimeException e) {
+            report(e);
+        }
+    }
+}

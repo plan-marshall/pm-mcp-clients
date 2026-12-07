@@ -1,0 +1,11 @@
+package fixture;
+
+import java.nio.file.Path;
+
+class ResolveJavadocReadFixture {
+
+    Path reads(Path root) {
+        return root.resolve("javadoc/example.md")
+                .resolve("adoc/example.md");
+    }
+}

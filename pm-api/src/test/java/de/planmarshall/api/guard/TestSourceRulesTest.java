@@ -44,8 +44,10 @@ import org.junit.jupiter.params.provider.MethodSource;
  * <li>No test reads a documentation file. ADR {@code 002-tests-read-no-documentation} states that a
  * test reads the {@code src/} of a module and never a file below {@code doc/}; this guard also forbids
  * reading any {@code *.adoc} file. The rule keys on a file-API call ({@code Path.of},
- * {@code Paths.get}, {@code Files.read*}, {@code Files.lines}, {@code Files.newBufferedReader},
- * {@code new File}, {@code getResource*}) whose arguments name a path segment {@code doc} or end
+ * {@code Paths.get}, {@code .resolve(}, {@code Files.read*}, {@code Files.lines},
+ * {@code Files.newBufferedReader}, {@code Files.newInputStream}, {@code Files.walk},
+ * {@code Files.list}, {@code new File}, {@code new FileReader}, {@code new Scanner},
+ * {@code getPath(}, {@code getResource*}) whose arguments name a path segment {@code doc} or end
  * {@code .adoc}, because a bare mention of a {@code doc/} path is contract data in many tests and a
  * literal such as {@code javadoc/} is not the {@code doc} directory.</li>
  * <li>Every class carrying {@code @EnableTestLogger} also carries {@code @ResourceLock} on the shared
@@ -219,6 +221,101 @@ class TestSourceRulesTest {
             assertEquals(List.of(),
                     violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-javadoc.txt"),
                     "a literal whose segment is javadoc or adoc does not name the doc directory");
+        }
+
+        @Test
+        @DisplayName("a .resolve doc read is found")
+        void resolveReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-resolve.txt");
+
+            assertEquals(1, violations.size(), () -> "a .resolve doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains(".resolve("), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.newInputStream doc read is found")
+        void newInputStreamReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-new-input-stream.txt");
+
+            assertEquals(1, violations.size(),
+                    () -> "a Files.newInputStream doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.newInputStream"),
+                    violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.walk doc read is found")
+        void filesWalkReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-files-walk.txt");
+
+            assertEquals(1, violations.size(), () -> "a Files.walk doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.walk"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a Files.list doc read is found")
+        void filesListReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-files-list.txt");
+
+            assertEquals(1, violations.size(), () -> "a Files.list doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("Files.list"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a new FileReader doc read is found")
+        void fileReaderReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads,
+                    "doc-read-file-reader.txt");
+
+            assertEquals(1, violations.size(),
+                    () -> "a new FileReader doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("new FileReader"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a new Scanner doc read is found")
+        void scannerReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-scanner.txt");
+
+            assertEquals(1, violations.size(), () -> "a new Scanner doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("new Scanner"), violations.getFirst().detail());
+        }
+
+        @Test
+        @DisplayName("a getPath doc read is found")
+        void getPathReadIsFound() throws Exception {
+            var violations = violationsInFixture(TestSourceRulesTest::documentationReads, "doc-read-get-path.txt");
+
+            assertEquals(1, violations.size(), () -> "a getPath doc read must trip the rule: " + violations);
+            assertTrue(violations.getFirst().detail().contains("getPath("), violations.getFirst().detail());
+        }
+
+        @ParameterizedTest(name = "{0} with javadoc or adoc segment stays silent")
+        @MethodSource("docReadJavadocFixtures")
+        @DisplayName("a javadoc or adoc segment in any added form stays silent")
+        void addedFormsSimilarSegmentIsIgnored(String fixture) throws Exception {
+            assertEquals(List.of(),
+                    violationsInFixture(TestSourceRulesTest::documentationReads, fixture),
+                    "a literal whose segment is javadoc or adoc does not name the doc directory");
+        }
+
+        /** Discovers every {@code doc-read-*-javadoc.txt} negative control under the fixture directory. */
+        static Stream<String> docReadJavadocFixtures() throws IOException {
+            var dir = REPOSITORY.resolve(FIXTURES);
+            final List<String> fixtures;
+            try (var entries = Files.list(dir)) {
+                fixtures = entries
+                        .filter(Files::isRegularFile)
+                        .map(path -> path.getFileName().toString())
+                        .filter(name -> name.startsWith("doc-read-") && name.endsWith("-javadoc.txt"))
+                        .sorted()
+                        .toList();
+            }
+            if (fixtures.isEmpty()) {
+                throw new IllegalStateException("no doc-read-*-javadoc.txt fixtures under " + dir);
+            }
+            return fixtures.stream();
         }
     }
 
@@ -487,8 +584,10 @@ class TestSourceRulesTest {
      */
     private static List<Violation> documentationReads(Views views) {
         var byLine = new LinkedHashMap<Integer, Violation>();
-        var calls = Pattern.compile("\\b(?:Path\\.of|Paths\\.get|Files\\.(?:read\\w*|lines|newBufferedReader)"
-                + "|new\\s+File|getResource(?:AsStream)?)\\s*\\(").matcher(views.code());
+        var calls = Pattern.compile("(?:\\b(?:Path\\.of|Paths\\.get"
+                + "|Files\\.(?:read\\w*|lines|newBufferedReader|newInputStream|walk|list)"
+                + "|new\\s+(?:File(?:Reader)?|Scanner)|getPath|getResource(?:AsStream)?)"
+                + "|\\.resolve)\\s*\\(").matcher(views.code());
         while (calls.find()) {
             var open = calls.end() - 1;
             var close = matchingCloseParen(views.code(), open);

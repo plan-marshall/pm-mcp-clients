@@ -1,0 +1,11 @@
+class NonAsciiReason {
+    void boundary() {
+        try {
+            run();
+            // λόγος
+            // cui-rewrite:disable InvalidExceptionUsageRecipe
+        } catch (IOException | RuntimeException e) {
+            report(e);
+        }
+    }
+}
