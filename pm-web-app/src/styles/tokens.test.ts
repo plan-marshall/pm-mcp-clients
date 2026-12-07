@@ -41,14 +41,11 @@ const ALLOWLISTED_COLOR_LITERAL_FILES = new Set([
 ]);
 
 /**
- * Allowlisted modals and views that still draw their own z-index layer,
- * each mapped to the part or plan that removes it.
- */
-/**
  * Allowlisted modals and views that still draw their own z-index layer, each mapped to the part
  * or plan that removes it. It is empty: neither `ProjectExplorerView` (which declares no z-index,
  * its entry stale since PLAN-59) nor `SideColumn` (which draws `var(--layer-menu)`, a token)
- * declares a numeric z-index, and the guard below keeps a future entry honest.
+ * declares a numeric z-index. Reintroducing an entry means deleting the list-is-empty assertion
+ * below as a deliberate act, and the per-entry check then holds the new entry to a real one.
  */
 const ALLOWLISTED_Z_INDEX_FILES: Record<string, string> = {};
 
@@ -944,6 +941,8 @@ describe('tokens.css: static scans over the source tree', () => {
     const srcDir = path.resolve(__dirname, '..');
     const sourceFiles = walkFiles(srcDir, ['.svelte', '.css']);
     const entries = Object.keys(ALLOWLISTED_Z_INDEX_FILES);
+    // This plan took the last two entries out, both stale. The emptiness is asserted so that a
+    // reintroduced entry is a deliberate edit that also has to pass the per-entry check below.
     expect(entries.length, 'the allowlist names no file any more').toBe(0);
 
     for (const file of entries) {

@@ -12,9 +12,10 @@
  * finding, and so is a disable that no longer suppresses anything.
  */
 
-/** The 26 v1 token names retired by VD-S-08, each as a whole token: the trailing guard keeps
- * `--color-success` from matching `--color-success-hover`, and `--shadow-sm` from matching a
- * longer name that starts the same way. */
+/** The 26 v1 token names retired by VD-S-08, each as a whole token: the trailing guard makes
+ * `--color-primary` match `var(--color-primary)` only, never a name that merely starts with it
+ * (today its `-hover`, `-subtle` and `-text` siblings are listed as well, so the guard changes
+ * nothing; it keeps a future token that shares the prefix out of the rule). */
 const OLD_TOKEN_PATTERNS = [
   /--color-bg-base(?![\w-])/,
   /--color-bg-inset(?![\w-])/,

@@ -13,10 +13,11 @@ import stylelint from 'stylelint';
  * dispatches on, so a `.svelte` fixture is parsed through `postcss-html` exactly as a component
  * is, and a `.css` fixture through the PostCSS parser.
  *
- * The suite runs in the project's default environment. The `node` environment is not available
- * to a test here: `src/setupTests.ts` is global and clears `sessionStorage` in a `beforeEach`, so
- * every file of a node run fails before its first assertion. Stylelint's Node API is
- * environment-agnostic and works unchanged under jsdom.
+ * The suite runs in the project's default environment rather than the `node` one the tool would
+ * prefer: `src/setupTests.ts` is global and clears `sessionStorage` in a `beforeEach`, so a file
+ * that opts into `node` fails before its first assertion unless it also defines that browser
+ * global. Stylelint's Node API is environment-agnostic and works unchanged under jsdom, so the
+ * fixtures stay inline strings instead of temporary files.
  */
 
 const APP_DIR = path.resolve(__dirname, '../..');
@@ -117,6 +118,13 @@ describe('stylelint: the token rules', () => {
         name: 'a dot token used as text',
         file: 'src/styles/fixture.css',
         code: cssFixture('color: var(--color-attention);'),
+        rule: 'declaration-property-value-disallowed-list',
+        line: 2,
+      },
+      {
+        name: 'the neutral dot token used as text',
+        file: 'src/styles/fixture.css',
+        code: cssFixture('color: var(--color-neutral);'),
         rule: 'declaration-property-value-disallowed-list',
         line: 2,
       },
