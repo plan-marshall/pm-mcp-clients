@@ -8,6 +8,8 @@ workstream: WS-03
 
 > **Staged 2026-12-06, not re-grounded for emit; queued behind the running web plans.** Every anchor below was read at `main` `b53ed47c`, except where a claim is labelled OBSERVED, by a read-only leaf at the landing of its plan and not re-read: the code has moved since (PLAN-236 landed in `OverviewView.svelte`, `PlanView.svelte` and `StartView.svelte`). The plan re-reads each file at its own head before the first edit, confirms or refutes every claim, and drops a claim that no longer holds; it records each in its progress record. The orchestrator re-grounds this spec (a read-only leaf, one `corpus spec-skills`, `corpus cross-check`) at emit. It shares `pm-web-app` files with the running PLAN-137 and PLAN-204 and with the staged PLAN-209, 72, 73, 215 and 239: the cross-check at emit decides the order.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). The claim of the dropped focus-return assertions is contradicted: `control.spec.js:408-431` already asserts that focus returns to the row's menu trigger after the pause dialog and after the chat panel close, and `:246`, `:336` do it for the hold and archive dialogs, so that item is dropped from D1 unless the outline finds a dialog those four do not cover. `StartView.svelte` anchors moved by PLAN-137 (#744): `projectRemoteRead` `:100`, awaited `:746`, `submitPullRequest` `:790-799`, which does NOT await `projectRemoteRead` and has no re-entry or busy guard (the PLAN-218 questions are settled). Two hypotheses cannot be settled by reading (the double load per act, `WorkControlPanel.svelte:611-614`; a stale `intentAnnounced` banner, `PlanView.svelte:671-675`): the verify-first clause governs, a claim that no failing test can pin at the outline is dropped and named in the progress record. The Expected Surface additions below are certain. Its dependencies are now declared (PLAN-72, 73, 226).
+
 ## Objective
 
 Seven web plans shipped and left small defects that a user can see and no plan owns: a failed background read blanks the overview rows, a pinned project's detail goes stale, the plan changes list says "0 more files not shown" for a list the terminal refuses, a failed first read of a plan's outline shows nothing and offers no retry, an adopt completing after Escape shows a stale panel, and a form can submit twice. This plan fixes each, with a test that fails before the fix, so that none of them is left standing as an unowned minor.
@@ -44,14 +46,23 @@ Seven web plans shipped and left small defects that a user can see and no plan o
 ## Claim Labels
 
 - OBSERVED: `PlanChanges.svelte:404` renders `$t('plan.changes.list_truncated', { files: answer.files_omitted ?? 0 })` — read at `pm-web-app/src/lib/components/PlanChanges.svelte` at `b53ed47c` by the orchestrator
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanChanges.svelte:404 files_omitted ?? 0; PlanChanges.java:72-74 refuses a cut list without a count
 - OBSERVED: `StartView.svelte` declares `projectRemoteRead` (`:95`), awaits it at `:628` and defines `submitPullRequest` at `:672` — read at `b53ed47c` by the orchestrator (whether `submitPullRequest` awaits it is the claim of PLAN-218; the outline settles it)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:100,746,790-799; submitPullRequest does not await projectRemoteRead (anchors moved by PLAN-137)
 - OBSERVED: `OverviewView.svelte` has a fail-soft catch of the background refresh at `:481` and `loadRowAvailability` at `:535` — read at `b53ed47c` by the orchestrator
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: OverviewView.svelte:481 fail-soft catch; loadRowAvailability :535
 - HYPOTHESIS: a failed background read replaces the rows (`OverviewView.svelte:445-449` at the landing; the code has moved) — taken from `landings/PLAN-216.md`, not re-read
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: OverviewView.svelte:445-449 a failed background read blanks the rows
 - HYPOTHESIS: a pinned project's detail goes stale (`:472-479` at the landing), a double load per act (`WorkControlPanel.svelte:613-614`) and the dropped focus-return assertions (`control.spec.js:408-428`; the test name was not found by the re-read of 2026-12-06) — taken from the landing, not re-read
+  - verdict: contradicted | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: yes | evidence: focus-return assertions already exist (control.spec.js:408-431, :246, :336); pinned detail stale confirmed (OverviewView.svelte:468-482); double load per act not settled by reading; absorbed by the Re-grounding 2026-12-07 note
 - HYPOTHESIS: a failed first outline read has no retry and no announcement, and "the record changed" fires on a tab reopen (`PlanView.svelte`, `landings/PLAN-221.md`) — not re-read
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: first outline read has no retry confirmed (PlanView.svelte:2530-2531); the reopen banner is a request-timing claim not settled by reading
 - HYPOTHESIS: an adopt or capture completing after Escape shows a stale "adopted" panel, the archive dialog shows a bare "…" after a failed check read, and a popover under a dialog is pulled back by the `MutationObserver` (`landings/PLAN-207.md`) — not re-read
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: GitSourceIntakeModal.svelte:45-58 late adopt; WorkControlPanel.svelte:1107-1157,1155 bare ellipsis; Dialog.svelte:84-96 MutationObserver pull-back
 - HYPOTHESIS: `submitPullRequest` has no re-entry guard (`landings/PLAN-218.md`) — not re-read
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartView.svelte:790-799 no re-entry guard; act() :615-638 busy never tested
 - Verify-first clause: before each deliverable, re-read the named files at the current HEAD and confirm or refute every claim above; a refuted claim re-scopes the deliverable and the plan says so in the progress record.
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -67,10 +78,18 @@ Seven web plans shipped and left small defects that a user can see and no plan o
 - OBSERVED: `pm-api/src/test/java/de/planmarshall/api/message/PlanViewCatalogueTest.java` — present at `b53ed47c`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/planview/PlanViewCatalogueTest.java` — present at `b53ed47c`
 - HYPOTHESIS: the archive dialog and the popover pull-back live in `pm-web-app/src/lib/components/` and `pm-web-app/src/lib/views/ProcessDesigner.svelte` (the landing did not name the file; the outline finds it by `git grep`); the tests sit beside each file as `*.test.ts`.
+- OBSERVED: `pm-web-app/src/lib/components/Dialog.svelte` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/changes/PlanChanges.java` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-api/src/main/resources/messages/intent.en.properties` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-api/src/main/resources/messages/intent.de.properties` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-api/src/main/resources/messages/control.en.properties` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-api/src/main/resources/messages/control.de.properties` — present at `616e64c6` (cleanup 2026-12-07)
+
 
 ## Dependencies and Sequencing
 
-- Depends on: none (PLAN-216, 214, 221, 207, 218, 211 and 236 shipped).
+- Depends on: PLAN-72, PLAN-73, PLAN-226
+- Dependency notes (cleanup 2026-12-07): the plan carries the residue of PLAN-216, 214, 221, 207, 218, 211 and 236 (all shipped), so nothing it fixes waits on them; PLAN-72, 73 and 226 are declared because they share 5 to 8 code files with it (the overlap line below) and it emits only after they have landed.
 - Overlaps with (`corpus cross-check` at staging, shared code files): PLAN-72 (8) and PLAN-73 (8), PLAN-226 (5), PLAN-193 parked (5), PLAN-209 (3), and one each with the running PLAN-137 (`StartView.svelte`) and the staged PLAN-215, 239 and PLAN-50. Five or more shared code files may block: emit AFTER PLAN-72, 73 and 226 have landed (and PLAN-193 only if it is un-parked); whichever merges second merges `main` and keeps both changes. The running PLAN-204 names none of these files.
 - Adjacent to: PLAN-236 D6 owns the StartView spinner and is shipped; the nits of the seven landings stay in their records.
 
