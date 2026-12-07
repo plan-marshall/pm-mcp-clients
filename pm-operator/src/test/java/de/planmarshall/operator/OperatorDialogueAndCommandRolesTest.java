@@ -288,6 +288,43 @@ class OperatorDialogueAndCommandRolesTest {
     }
 
     @Test
+    @DisplayName("SystemCommand paints localized German state tokens and keeps Runtime prose unstyled")
+    void systemCommandGermanStatesAndProse() throws Exception {
+        var english = runSystemCommand("en_US.UTF-8", false, false);
+        var german = runSystemCommand("de_DE.UTF-8", false, false);
+
+        assertAll(
+                            () -> assertFalse(english.contains("\u001b[36mrunning\u001b[0m since"),
+                                                "Runtime prose must not be highlighted: " + english),
+                            () -> assertTrue(german.contains("\u001b[36ml\u00e4uft\u001b[0m"),
+                                                "expected German running token cyan: " + german),
+                            () -> assertTrue(german.contains("\u001b[36mbesch\u00e4ftigt\u001b[0m"),
+                                                "expected German busy token cyan: " + german));
+    }
+
+    @Test
+    @DisplayName("ReportsCommand read refusal body paints DANGER using context style")
+    void reportsReadRefusalBodyCarriesDangerRole() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            writeLive(fixture);
+            fixture.start((request, response) -> {
+                if ("POST".equals(request.method()) && "/api/v1/reports/R-1/read".equals(request.target())) {
+                    response.json(409, "{\"code\":\"conflict\",\"message\":\"locked\"}");
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            var env = env(fixture.environment(), false, false);
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+            PmOperator.execute(ctx, new PrintWriter(out, true), new PrintWriter(err, true),
+                                "reports", "read", "R-1");
+            assertTrue(err.toString().contains("\u001b[31m\u2717"), "expected DANGER on stderr: " + err);
+        }
+    }
+
+    @Test
     @DisplayName("PlansCommand narrow fallback paints done, failed, attention and running roles")
     void plansCommandCarriesRoles() throws Exception {
         var coloured = runPlansCommand(false, false);
@@ -329,6 +366,8 @@ class OperatorDialogueAndCommandRolesTest {
                             () -> assertTrue(coloured.contains("\u001b[33m"), "expected ATTENTION (33m): " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[1m"), "expected PLACE (1m): " + coloured),
                             () -> assertTrue(coloured.contains("\u001b[2m"), "expected MUTED (2m): " + coloured),
+                            () -> assertFalse(dumb.contains("Relay Merged\n\n"),
+                                                "must not emit extra blank line between title and detail: " + dumb),
                             () -> assertNoColorAndPlainEqual(coloured, noColor, dumb));
     }
 
@@ -596,6 +635,10 @@ class OperatorDialogueAndCommandRolesTest {
     }
 
     private String runSystemCommand(boolean noColor, boolean dumb) throws Exception {
+        return runSystemCommand("en_US.UTF-8", noColor, dumb);
+    }
+
+    private String runSystemCommand(String lang, boolean noColor, boolean dumb) throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             writeLive(fixture);
             var snapshot = """
@@ -625,7 +668,13 @@ class OperatorDialogueAndCommandRolesTest {
                     response.send(404, null, "");
                 }
             });
-            return executePrinted(fixture.environment(), noColor, dumb, "system");
+            var env = env(fixture.environment(), noColor, dumb);
+            env.put("LANG", lang);
+            var out = new StringWriter();
+            var err = new StringWriter();
+            var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
+            PmOperator.execute(ctx, new PrintWriter(out, true), new PrintWriter(err, true), "system");
+            return out.toString() + err.toString();
         }
     }
 
