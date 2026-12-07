@@ -13,6 +13,7 @@ import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -420,6 +421,10 @@ public final class OperatorContext {
                             .system(interactive)
                             .ffm(true)
                             .dumb(true)
+                            .encoding(StandardCharsets.UTF_8)
+                            .stdinEncoding(StandardCharsets.UTF_8)
+                            .stdoutEncoding(StandardCharsets.UTF_8)
+                            .stderrEncoding(StandardCharsets.UTF_8)
                             .build();
     }
 

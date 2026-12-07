@@ -355,7 +355,7 @@ class OverviewCommandTest {
                                                     SourceState.STORED, SourceTrust.TRUSTED, null, null, List.of(),
                                                     null, null, List.of(), "sha256:x")),
                                 List.of(new SourceKindOffer(SourceKind.DESCRIPTION, true, null, Map.of())),
-                                true, true, null, null, List.of(), null), null, null, null, null, List.of());
+                                true, true, null, null, List.of(), null), null, null, null, List.of());
             new StartRenderer(startPrompt).sources(startState, 1, 2, "pm-mcp-clients", false);
             assertAsciiOutput("StartRenderer", rendererBuf.toString());
 

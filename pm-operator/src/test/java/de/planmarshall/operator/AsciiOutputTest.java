@@ -210,7 +210,7 @@ class AsciiOutputTest {
         var entry = new EntryResource("E-1", EntryKind.PLAN, "pm-mcp-clients", StartState.SOURCES,
                             generatedTitle, "a-title", List.of(source), List.of(offer), true, true, null, null,
                             List.of(), null);
-        var state = StartStateResource.of(entry, null, null, null, null, List.of());
+        var state = StartStateResource.of(entry, null, null, null, List.of());
 
         new StartRenderer(prompt).sources(state, 1, 2, "pm-mcp-clients", false);
 

@@ -1265,7 +1265,7 @@ final class StartRegistry {
                 planId, List.copyOf(entry.sources), List.copyOf(entry.offers), entry.canContinue,
                 entry.chatAvailable, entry.chatDisabledReason, entry.recipe,
                 entry.kind.epic() ? entry.adoptable : List.of(), entry.adoptionFailure);
-        return StartStateResource.of(resource, STATE_READY.equals(effective) ? ready : null, null,
+        return StartStateResource.of(resource, STATE_READY.equals(effective) ? ready : null,
                 STATE_REFUSED.equals(effective) ? refusalOf(entry) : null,
                 STATE_EPIC_ADOPT_FAILED.equals(effective) ? entry.adoptionFailure : null,
                 entry.recipes);

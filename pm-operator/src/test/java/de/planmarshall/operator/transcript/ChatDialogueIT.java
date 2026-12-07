@@ -256,6 +256,53 @@ class ChatDialogueIT {
         }
     }
 
+    @Test
+    @DisplayName("start dialogue opens start chat in English and German via WorkChatDialogue")
+    void startChatInEnglishAndGerman() throws Exception {
+        var entry = "ent-3f9a2c41";
+        assertStartChat("en_US.UTF-8", entry, "Chat",
+                            "Chat \u00b7 a new plan in pm-mcp-clients \u00b7 with refine \u00b7 the request",
+                            "Proposed addition to the description", "Accept?", "description stored",
+                            "you  \u203a", "Left the chat; it stays with a new plan in pm-mcp-clients.", "q");
+        assertStartChat("de_DE.UTF-8", entry, "Weiter   Chat",
+                            "Chat \u00b7 ein neuer Plan in pm-mcp-clients \u00b7 mit refine \u00b7 die Anfrage",
+                            "Vorgeschlagene Erg\u00e4nzung der Beschreibung", "Annehmen?",
+                            "Beschreibung gespeichert", "du  \u203a",
+                            "Chat verlassen; er bleibt bei ein neuer Plan in pm-mcp-clients.", "v");
+    }
+
+    private static void assertStartChat(String lang, String entry, String sourcesMarker, String expectedHead,
+                        String expectedProposal, String acceptPrompt, String expectedStored,
+                        String turnPrompt, String expectedLeft, String leaveKey) throws Exception {
+        try (var harness = DialogueHarness.start(StandardScenarios.PROJECTS_AND_START).goTo("start.chat");
+             var session = harness.openWithLocale(lang, "plan", "add", "--project", "pm-mcp-clients",
+                                 "--entry", entry)) {
+            awaitAfter(session, sourcesMarker, "?  \u203a");
+            DialogueHarness.type(session, "h\n");
+            assertTrue(session.awaitText(acceptPrompt, DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, "\n");
+            awaitAfter(session, expectedStored, turnPrompt);
+            DialogueHarness.type(session, "\n");
+            assertTrue(session.awaitText(expectedLeft, DialogueHarness.TIMEOUT), session.rawOutput());
+            DialogueHarness.type(session, leaveKey + "\n");
+            assertTrue(session.awaitExit(DialogueHarness.TIMEOUT), session.rawOutput());
+
+            var screen = session.screenText();
+            assertAll(
+                                () -> assertEquals(0, session.exitCode(), session.rawOutput()),
+                                () -> assertTrue(screen.contains(expectedHead), screen),
+                                () -> assertTrue(screen.contains(expectedProposal), screen),
+                                () -> assertTrue(screen.contains(expectedStored), screen),
+                                () -> assertTrue(screen.contains(expectedLeft), screen),
+                                () -> harness.assertAct("POST", "/api/v1/entries/" + entry + "/chat"),
+                                () -> harness.assertAct("POST",
+                                                    "/api/v1/entries/" + entry + "/chat/proposal/accept"),
+                                () -> assertFalse(harness.acts().stream().anyMatch(
+                                                                        act -> act.path().endsWith("/chat/end")),
+                                                    harness.acts().toString()));
+        }
+    }
+
     private static void awaitAfter(PtySession session, String earlier, String expected)
                         throws InterruptedException {
         awaitScreen(session, screen -> {

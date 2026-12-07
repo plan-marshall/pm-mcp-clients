@@ -330,7 +330,7 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
         var needs = project.needsOperatorCount() > 0;
         var needText = needs
                             ? MessageCatalogue.format(locale, "overview.needs.count",
-                                                Map.of("count", project.needsOperatorCount()))
+                            Map.of("count", project.needsOperatorCount()))
                             : "";
         var facts = new ArrayList<String>();
         facts.add(readiness(locale, project));

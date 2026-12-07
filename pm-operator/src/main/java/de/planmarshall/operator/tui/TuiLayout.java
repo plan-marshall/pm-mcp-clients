@@ -552,7 +552,7 @@ public final class TuiLayout {
         var segments = row.layout() == null
                             ? row.segments()
                             : row.layout().compose(Math.max(0, width - displayWidth(CURSOR)),
-                                                columns >= DETAIL_COLUMNS, ascii);
+                            columns >= DETAIL_COLUMNS, ascii);
         var runs = new ArrayList<Run>(segments.size() + 1);
         runs.add(new Run(text(cursor(selected)), selected ? Style.Role.RUNNING : null));
         for (var segment : segments) {

@@ -96,7 +96,7 @@ class OperatorDialogueAndCommandRolesTest {
                             "My title", "my-title", List.of(failed, flagged, checking, byOthers),
                             List.of(SourceKindOffer.available(SourceKind.DESCRIPTION)), true, true, null, null,
                             List.of(), null);
-        var state = StartStateResource.of(entry, null, null, null, null, List.of());
+        var state = StartStateResource.of(entry, null, null, null, List.of());
 
         var coloured = renderStart(state, false, false);
         var noColor = renderStart(state, true, false);
