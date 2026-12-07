@@ -2,7 +2,7 @@
  * Text guard of CC-P-09.
  *
  * It collects the visible text of a page and reports the six classes of defect the interface
- * review found, without failing: raw enums, state ids and placeholders that reach the operator
+ * review found so the suite fails on any regression: raw enums, state ids and placeholders that reach the operator
  * as catalogue keys instead of words, ISO timestamps beside the localised times, emoji as
  * interface iconography, and interface words of the other language inside a localised page.
  *
@@ -359,24 +359,6 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
 }
 
 /**
- * Orders two entries by rule and then by word, with a plain code-unit comparison so a written
- * baseline stays byte-identical across machines.
- *
- * @param {{ rule: string, word: string }} left the first entry
- * @param {{ rule: string, word: string }} right the second entry
- * @returns {number} the comparison result
- */
-function compareEntries(left, right) {
-  if (left.rule !== right.rule) {
-    return left.rule < right.rule ? -1 : 1;
-  }
-  if (left.word === right.word) {
-    return 0;
-  }
-  return left.word < right.word ? -1 : 1;
-}
-
-/**
  * Collects the text-guard violations of the page that is open.
  *
  * A view fills asynchronously, so the page is read until the document has stopped changing: a
@@ -481,42 +463,6 @@ export async function collectTextGuardViolations(page, options) {
   throw new Error(
     `The page did not settle in ${SETTLE_ATTEMPTS} reads of ${SETTLE_INTERVAL_MS} ms; its text is still changing.`,
   );
-}
-
-/**
- * Reduces violations to the comparable form a baseline holds: rule and word, sorted, without
- * the location.
- *
- * @param {Array<{ rule: string, word: string }>} violations the collected violations
- * @returns {Array<{ rule: string, word: string }>} one entry per rule and word
- */
-export function normalizeViolations(violations) {
-  const seen = new Map();
-  for (const { rule, word } of violations) {
-    seen.set(`${rule}\u0000${word}`, { rule, word });
-  }
-  return [...seen.values()].sort((left, right) => compareEntries(left, right));
-}
-
-/**
- * Compares a view's baseline entries with the violations a run collected.
- *
- * @param {Array<{ rule: string, word: string }>} baseline the committed entries of the view
- * @param {Array<{ rule: string, word: string }>} actual the entries the run collected
- * @returns {{ added: Array<{ rule: string, word: string }>, removed: Array<{ rule: string, word: string }> }}
- *   `added` are violations the view gained (the guard's failure), `removed` are entries the
- *   baseline still holds for a defect that is gone (the baseline must shrink)
- */
-export function diffViolations(baseline, actual) {
-  const expected = normalizeViolations(baseline);
-  const observed = normalizeViolations(actual);
-  const keyOf = (entry) => `${entry.rule}\u0000${entry.word}`;
-  const expectedKeys = new Set(expected.map(keyOf));
-  const observedKeys = new Set(observed.map(keyOf));
-  return {
-    added: observed.filter((entry) => !expectedKeys.has(keyOf(entry))),
-    removed: expected.filter((entry) => !observedKeys.has(keyOf(entry))),
-  };
 }
 
 /**

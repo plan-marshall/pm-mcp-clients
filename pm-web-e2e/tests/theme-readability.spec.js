@@ -11,12 +11,7 @@ import {
   addDescription,
   continueAndStart,
 } from './helpers/pairing.js';
-import {
-  collectTextGuardViolations,
-  normalizeViolations,
-  diffViolations,
-  formatViolation,
-} from './helpers/textGuard.js';
+import { collectTextGuardViolations, formatViolation } from './helpers/textGuard.js';
 import { auditViewA11y, formatViolation as formatA11yViolation } from './helpers/a11y.js';
 import { openAnyPlan } from './helpers/plans.js';
 import { makeRuntimeUnreachable } from './helpers/unreachable.js';
@@ -25,7 +20,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /**
- * Declared inventory of the 23 view targets in `pm-web-app/src/lib/views/`
+ * Declared inventory of the 24 view targets in `pm-web-app/src/lib/views/`
  * (excluding the top-level dispatcher `AppRouter.svelte`).
  */
 export const DECLARED_VIEWS = [
@@ -62,97 +57,23 @@ const auditedViews = new Set();
 /** The two interface locales every declared view is read in. */
 const GUARD_LOCALES = ['de', 'en'];
 
-/** The committed text-guard baseline: one violation list per view and locale. */
-const GUARD_BASELINE_FILE = path.resolve(__dirname, 'text-guard-baseline.json');
-
 /**
- * Reads the committed baseline, or an empty one while the baseline is still being bootstrapped.
+ * Asserts that every view collected during a journey has zero text-guard violations.
  *
- * @returns {{ schema: string, views: Record<string, Record<string, Array<{ rule: string, word: string }>>> }}
- *   the baseline document
- */
-function readGuardBaseline() {
-  if (!fs.existsSync(GUARD_BASELINE_FILE)) {
-    return { schema: 'text-guard-baseline/1', views: {} };
-  }
-  return JSON.parse(fs.readFileSync(GUARD_BASELINE_FILE, 'utf8'));
-}
-
-/**
- * Stores one view's entries in the baseline document and writes it back, views and locales in
- * declaration order so the committed file has one stable shape.
- *
- * @param {{ schema: string, views: object }} baseline the baseline document to extend
- * @param {string} view the declared view
- * @param {string} locale the interface locale
- * @param {Array<{ rule: string, word: string }>} violations the collected entries
- */
-function writeGuardBaselineEntry(baseline, view, locale, violations) {
-  baseline.views[view] = { ...(baseline.views[view] ?? {}), [locale]: violations };
-  const ordered = { schema: baseline.schema, views: {} };
-  for (const name of DECLARED_VIEWS) {
-    const byLocale = baseline.views[name];
-    if (!byLocale) {
-      continue;
-    }
-    ordered.views[name] = {};
-    for (const active of GUARD_LOCALES) {
-      if (byLocale[active]) {
-        ordered.views[name][active] = byLocale[active];
-      }
-    }
-  }
-  // Written beside the target and renamed, so an interrupted write can never leave half a
-  // baseline behind.
-  const scratch = `${GUARD_BASELINE_FILE}.tmp`;
-  fs.writeFileSync(scratch, `${JSON.stringify(ordered, null, 2)}\n`);
-  fs.renameSync(scratch, GUARD_BASELINE_FILE);
-}
-
-/**
- * Holds the views one journey collected against the committed baseline: a view that gained a
- * violation fails with the view and the word, and an entry for a defect that is gone asks for
- * the baseline to shrink. Only an explicit `TEXT_GUARD_BOOTSTRAP=1` run writes a missing entry;
- * every other run fails on one, so the baseline never grows behind a review.
- *
- * @param {Record<string, Array<{ rule: string, word: string }>>} collected the violations per view
+ * @param {Record<string, Array<{ rule: string, word: string, context?: string }>>} located the
+ *   violations per view with the element they stand in, so any failure names its source
  * @param {string} locale the interface locale the views were read in
- * @param {Record<string, Array<{ rule: string, word: string, context?: string }>>} [located] the
- *   violations per view with the element they stand in, so a gained entry names its source
  */
-function verifyGuardViews(collected, locale, located = {}) {
-  const baseline = readGuardBaseline();
-  const bootstrap = process.env.TEXT_GUARD_BOOTSTRAP === '1';
+function assertNoGuardViolations(located, locale) {
   const failures = [];
-  for (const [view, violations] of Object.entries(collected)) {
-    const recorded = baseline.views?.[view]?.[locale];
-    if (!recorded) {
-      if (bootstrap) {
-        writeGuardBaselineEntry(baseline, view, locale, violations);
-        console.log(`[text-guard] baseline entry written: ${view} (${locale})`);
-      } else {
-        failures.push(
-          `${view} (${locale}) has no entry in ${path.basename(GUARD_BASELINE_FILE)}; run with TEXT_GUARD_BOOTSTRAP=1 to record it`,
-        );
-      }
-      continue;
-    }
-    const { added, removed } = diffViolations(recorded, violations);
-    for (const violation of added) {
-      const where = (located[view] ?? []).find(
-        (entry) => entry.rule === violation.rule && entry.word === violation.word,
-      );
-      failures.push(`${view} (${locale}) gained ${formatViolation(where ?? violation)}`);
-    }
-    for (const violation of removed) {
-      failures.push(
-        `${view} (${locale}) no longer shows ${formatViolation(violation)}; shrink the baseline`,
-      );
+  for (const [view, violations] of Object.entries(located)) {
+    for (const violation of violations) {
+      failures.push(`${view} (${locale}): ${formatViolation(violation)}`);
     }
   }
   expect(
     failures,
-    `The text guard baseline differs from the page.\n${failures.join('\n')}`,
+    `The text guard found interface text violations.\n${failures.join('\n')}`,
   ).toEqual([]);
 }
 
@@ -1106,18 +1027,10 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
     }
   }
 
-  test.describe('Text Guard, report mode', () => {
+  test.describe('Text Guard', () => {
     test('every declared view is reached by exactly one journey', () => {
       const reached = GUARD_JOURNEYS.flatMap((journey) => journey.views);
       expect(reached.slice().sort()).toEqual(DECLARED_VIEWS.slice().sort());
-    });
-
-    test('the baseline holds every declared view and no retired one', () => {
-      if (process.env.TEXT_GUARD_BOOTSTRAP === '1') {
-        return;
-      }
-      const baseline = readGuardBaseline();
-      expect(Object.keys(baseline.views).sort()).toEqual(DECLARED_VIEWS.slice().sort());
     });
 
     test('the guard covers every locale the application declares', () => {
@@ -1140,20 +1053,16 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           test(`${journey.title} (${locale})`, async ({ page, request }) => {
             await page.setViewportSize({ width: 1440, height: 900 });
             await journey.open(page, request, locale);
-            const collected = {};
             const located = {};
             await journey.walk(page, async (view) => {
               const found = await collectTextGuardViolations(page, { locale });
-              const violations = normalizeViolations(found);
-              collected[view] = violations;
               located[view] = found;
-              // The log names the element each word stands in, so a gained entry points at its source.
               const listed =
                 found.map((violation) => formatViolation(violation)).join(', ') || 'none';
-              console.log(`[text-guard] ${view} (${locale}): ${violations.length} - ${listed}`);
+              console.log(`[text-guard] ${view} (${locale}): ${found.length} - ${listed}`);
             });
-            expect(Object.keys(collected).sort()).toEqual(journey.views.slice().sort());
-            verifyGuardViews(collected, locale, located);
+            expect(Object.keys(located).sort()).toEqual(journey.views.slice().sort());
+            assertNoGuardViolations(located, locale);
           });
         }
       });
