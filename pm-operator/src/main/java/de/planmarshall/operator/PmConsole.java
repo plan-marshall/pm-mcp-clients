@@ -249,7 +249,8 @@ public final class PmConsole {
                                     .map(ConsoleBadge::text)
                                     .map(badge -> badge.replace("%", "%%"))
                                     .toList();
-                var line = reader.readLine(ascii(ConsolePrompt.format(locale, promptBadges, reconnecting.get())));
+                var line = reader.readLine(ascii(ConsolePrompt.format(locale, promptBadges, reconnecting.get(),
+                                    OperatorStyle.of(context))));
                 return line == null ? null : line.trim();
             } catch (UserInterruptException e) {
                 var partial = e.getPartialLine();
@@ -349,8 +350,10 @@ public final class PmConsole {
     private void continueOnboarding(PrintWriter out, LineReader reader, String locale, Terminal terminal) {
         try {
             var runtime = context.runtime(true);
-            var dialogue = new StateDialogue(new OnboardingSource(runtime, context.gate(), entryFlow.aspects()), out, locale,
-                                stateId -> new ChoicePrompt(reader, out, locale, stateId));
+            var style = OperatorStyle.of(context);
+            var dialogue = new StateDialogue(new OnboardingSource(runtime, context.gate(), entryFlow.aspects()), out,
+                                locale, stateId -> new ChoicePrompt(reader, out, locale, stateId).style(style))
+                                .style(style);
             dialogue.run();
         } catch (StartPrompt.StartLeftException | StartPrompt.MissingInputException _) {
             // leaving the dialogue sends nothing; the runtime keeps the state it reports, and the
@@ -817,7 +820,8 @@ public final class PmConsole {
                 var label = JsonTree.string(payload, "label");
                 printAboveOrHold(reader, ConsoleNotice.formatPairedNotice(locale, label != null && !label.isBlank()
                                     ? label
-                                    : MessageCatalogue.format(locale, "common.unknown", Map.of())));
+                                    : MessageCatalogue.format(locale, "common.unknown", Map.of()),
+                                    OperatorStyle.of(context)));
             }
             issueFreshCodeAbove(reader);
         } else if ("fresh_code".equals(type)) {
@@ -837,13 +841,14 @@ public final class PmConsole {
      */
     private List<NeedsOperatorNotices.Notice> noticesOf(String locale, @Nullable String eventName,
                         Map<String, Object> eventMap) {
-        var notice = ConsoleNotice.fromEventMap(locale, eventName, eventMap);
+        var style = OperatorStyle.of(context);
+        var notice = ConsoleNotice.fromEventMap(locale, eventName, eventMap, style);
         if (notice != null) {
             var kind = ConsoleNotice.noticeKindOf(eventName, eventMap);
             return List.of(new NeedsOperatorNotices.Notice(kind != null ? kind.notice() : "",
                                 notice, ConsoleNotice.scopeOf(eventMap)));
         }
-        return needsNotices.noticesOf(locale, eventName, eventMap);
+        return needsNotices.noticesOf(locale, eventName, eventMap, style);
     }
 
     /**

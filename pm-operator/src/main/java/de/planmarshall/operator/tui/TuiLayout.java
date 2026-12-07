@@ -101,6 +101,13 @@ public final class TuiLayout {
     }
 
     /**
+     * @return the colour roles and weights the screen uses
+     */
+    Style style() {
+        return style;
+    }
+
+    /**
      * @param screen  what to draw
      * @param columns the terminal's width in columns
      * @param rows    the terminal's height in lines

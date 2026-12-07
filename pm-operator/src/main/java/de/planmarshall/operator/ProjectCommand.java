@@ -255,13 +255,15 @@ public final class ProjectCommand implements Callable<Integer> {
             var pilotUsed = new AtomicBoolean(false);
             try {
                 started = resolveSource(response);
+                var style = OperatorStyle.of(context);
                 var dialogue = new StateDialogue(started.source(), out, locale, stateId -> {
                     if ("project.identity".equals(stateId) && pilot) {
                         pilotUsed.set(true);
-                        return new ChoicePrompt(new BufferedReader(new StringReader("\n")), out, locale, stateId);
+                        return new ChoicePrompt(new BufferedReader(new StringReader("\n")), out, locale, stateId)
+                                            .style(style);
                     }
                     return new ChoicePrompt(startPrompt, stateId);
-                }, context.projectSetupWorkingTimeout());
+                }, context.projectSetupWorkingTimeout()).style(style);
                 var finalFrame = dialogue.run();
                 if (pilot && !pilotUsed.get()) {
                     out.println(MessageCatalogue.format(locale, "operator.config.argument_unused",
@@ -466,7 +468,7 @@ public final class ProjectCommand implements Callable<Integer> {
             var startPrompt = new StartPrompt(context, out, locale, false);
             var dialogue = new StateDialogue(source, out, locale,
                                 stateId -> new ChoicePrompt(startPrompt, stateId),
-                                context.projectSetupWorkingTimeout());
+                                context.projectSetupWorkingTimeout()).style(OperatorStyle.of(context));
             try {
                 if (step != null && !step.isBlank()) {
                     var frame = source.choose(step);

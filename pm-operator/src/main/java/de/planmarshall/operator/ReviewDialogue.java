@@ -26,6 +26,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * The findings or watches review of an epic ({@code review.open}, {@code review.item},
@@ -123,15 +124,19 @@ final class ReviewDialogue {
     }
 
     private void show(ReviewResource review, ReviewItemResource item) {
-        prompt.raw(MessageCatalogue.format(prompt.locale(), "control.review.title",
+        var style = prompt.style();
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "control.review.title",
                             Map.of("epic", OutputSafety.stripControlSequences(epicId),
                                                 REGISTER_FIELD, register)));
-        prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.actions.review.progress",
+        prompt.raw(Style.Role.MUTED, MessageCatalogue.format(prompt.locale(), "operator.actions.review.progress",
                             Map.of("done", review.decided(), "total", review.total())));
-        prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.actions.review.item",
+        var disposition = item.disposition().value();
+        var itemLine = MessageCatalogue.format(prompt.locale(), "operator.actions.review.item",
                             Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
                                                 "title", firstLine(item.statement()),
-                                                "state", item.disposition().value())));
+                                                "state", disposition));
+        prompt.raw(OperatorStyle.highlight(itemLine, disposition, OperatorStyle.stateRole(disposition), style,
+                            itemLine.lastIndexOf(disposition)));
         field("control.review.statement", text(item));
         if (!item.rules().isEmpty()) {
             field("control.review.rules", String.join("; ", cleanAll(item.rules())));
@@ -147,7 +152,7 @@ final class ReviewDialogue {
     }
 
     private void showDraft(DraftedPlan draft) {
-        prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.actions.review.draft",
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.review.draft",
                             Map.of("plan", OutputSafety.stripControlSequences(draft.planId()))));
         if (draft.objective() != null) {
             field("decomposition.objective", OutputSafety.stripControlSequences(draft.objective()));
@@ -212,7 +217,7 @@ final class ReviewDialogue {
     }
 
     private void notOffered(String answer, String offered) {
-        prompt.line("operator.dialogue.not_offered",
+        prompt.line(Style.Role.ATTENTION, "operator.dialogue.not_offered",
                             Map.of("input", OutputSafety.stripControlSequences(answer), "offered", offered));
     }
 
@@ -245,11 +250,11 @@ final class ReviewDialogue {
         var disposition = stay ? keptValue() : movedValue();
         var updated = client.disposition(epicId, item.itemId(), disposition, null);
         if (stay) {
-            prompt.line("operator.actions.review.kept",
+            prompt.line(Style.Role.DONE, "operator.actions.review.kept",
                                 Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
                                                     REGISTER_FIELD, register));
         } else {
-            prompt.line("operator.actions.review.moved",
+            prompt.line(Style.Role.DONE, "operator.actions.review.moved",
                                 Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
                                                     REGISTER_FIELD, other));
         }
@@ -261,7 +266,7 @@ final class ReviewDialogue {
                             text("control.review.drop"), epicId);
         leaveIf(reason);
         var updated = client.disposition(epicId, item.itemId(), ReviewDisposition.DROPPED.value(), reason);
-        prompt.line("operator.actions.review.dropped",
+        prompt.line(Style.Role.DANGER, "operator.actions.review.dropped",
                             Map.of("item", OutputSafety.stripControlSequences(item.itemId())));
         return updated;
     }
@@ -284,7 +289,7 @@ final class ReviewDialogue {
         var updated = review;
         for (var item : open) {
             updated = client.disposition(epicId, item.itemId(), keptValue(), null);
-            prompt.line("operator.actions.review.kept",
+            prompt.line(Style.Role.DONE, "operator.actions.review.kept",
                                 Map.of("item", OutputSafety.stripControlSequences(item.itemId()),
                                                     REGISTER_FIELD, register));
         }
@@ -299,7 +304,7 @@ final class ReviewDialogue {
             return 0;
         }
         var finished = client.commitReview(epicId);
-        prompt.line("operator.actions.review.finished",
+        prompt.line(Style.Role.DONE, "operator.actions.review.finished",
                             Map.of("epic", OutputSafety.stripControlSequences(epicId),
                                                 "done", finished.decided(), "total", finished.total()));
         return 0;
@@ -334,8 +339,9 @@ final class ReviewDialogue {
         var statement = OutputSafety.stripControlSequences(item.statement()).replace('\n', ' ');
         if (item.isUntrusted()) {
             return "\"" + statement + "\"   "
-                                + MessageCatalogue.format(prompt.locale(), "operator.actions.review.untrusted",
-                                Map.of());
+                                + prompt.paint(Style.Role.ATTENTION,
+                                                    MessageCatalogue.format(prompt.locale(),
+                                                                        "operator.actions.review.untrusted", Map.of()));
         }
         return statement;
     }

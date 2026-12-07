@@ -195,7 +195,7 @@ class AsciiOutputTest {
     @DisplayName("StartRenderer renders sources and separators in ASCII under LANG=C")
     void startRendererIsAscii(@TempDir Path tempDir) {
         var buffer = new StringWriter();
-        var env = Map.of("LANG", "C");
+        var env = Map.of("LANG", "C", "TERM", "dumb", "NO_COLOR", "1");
         var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env));
         var prompt = new StartPrompt(context, new PrintWriter(buffer, true), "en", true);
         var source = new SourceResource("s-1", SourceKind.DOCUMENTS, "doc/spec.adoc", null,
@@ -222,7 +222,7 @@ class AsciiOutputTest {
     void startPromptIsAscii(@TempDir Path tempDir) throws Exception {
         var buffer = new StringWriter();
         var termOut = new ByteArrayOutputStream();
-        var env = Map.of("LANG", "C");
+        var env = Map.of("LANG", "C", "TERM", "dumb", "NO_COLOR", "1");
         var context = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
                             () -> new DumbTerminal(
                                                 new ByteArrayInputStream("ok\n".getBytes(StandardCharsets.UTF_8)), termOut),
@@ -402,6 +402,8 @@ class AsciiOutputTest {
         env.remove("LC_CTYPE");
         env.remove("LC_MESSAGES");
         env.put("LANG", "C");
+        env.put("TERM", "dumb");
+        env.put("NO_COLOR", "1");
         return new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
                             () -> new DumbTerminal(
                                                 new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), terminalOut),

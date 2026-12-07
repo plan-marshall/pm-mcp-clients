@@ -93,11 +93,13 @@ class PmOperatorTest {
     }
 
     private int run(String... args) {
+        var env = new java.util.HashMap<>(fixture.environment());
+        env.putIfAbsent("TERM", "dumb");
         var context = new OperatorContext(
-                            fixture.environment(),
+                            env,
                             fixture.base().getParent(),
                             true,
-                            ClientEnvironment.capture(fixture.environment()),
+                            ClientEnvironment.capture(env),
                             null,
                             uri -> {
                                 if (simulateBrowserError) {

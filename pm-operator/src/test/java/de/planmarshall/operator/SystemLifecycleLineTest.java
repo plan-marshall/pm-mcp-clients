@@ -126,6 +126,7 @@ class SystemLifecycleLineTest {
     private OperatorContext context(String lang) {
         var environment = new HashMap<>(fixture.environment());
         environment.put("LANG", lang);
+        environment.put("TERM", "dumb");
         environment.remove("LC_ALL");
         environment.remove("LC_MESSAGES");
         return new OperatorContext(environment, tempDir, true, ClientEnvironment.capture(environment));

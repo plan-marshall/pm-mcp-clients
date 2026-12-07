@@ -40,6 +40,7 @@ import de.planmarshall.api.start.SourceState;
 import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * The terminal client's starting dialogue (design <em>Terminal Client: Starting Work</em>): the
@@ -635,8 +636,9 @@ final class StartDialogue {
         if (name == null || name.isBlank()) {
             throw new JsonFormatException("The runtime's answer to create names no " + kind.wireValue() + " id");
         }
-        prompt.line("start.started.console_title", Map.of("name", OutputSafety.stripControlSequences(name)));
-        prompt.line("start.started.follow", Map.of());
+        prompt.line(Style.Role.DONE, "start.started.console_title",
+                            Map.of("name", OutputSafety.stripControlSequences(name)));
+        prompt.line(Style.Role.MUTED, "start.started.follow", Map.of());
         if (kind.epic()) {
             new EpicDecompositionDialogue(api, prompt, project, name, answers.instruction).run();
         }
@@ -842,7 +844,7 @@ final class StartDialogue {
             state = api.fetch(entryId);
             return;
         }
-        prompt.line("start.adopt.done", Map.of("epic", OutputSafety.stripControlSequences(epicId)));
+        prompt.line(Style.Role.DONE, "start.adopt.done", Map.of("epic", OutputSafety.stripControlSequences(epicId)));
         adopted = true;
     }
 
@@ -867,7 +869,7 @@ final class StartDialogue {
             }
             case "x" -> {
                 state = act("abandon", Map.of());
-                prompt.line("start.entry.abandoned", Map.of());
+                prompt.line(Style.Role.DANGER, "start.entry.abandoned", Map.of());
                 throw new StartPrompt.StartLeftException();
             }
             default -> {
@@ -888,7 +890,7 @@ final class StartDialogue {
         if (!entry.chatAvailable()) {
             var disabled = entry.chatDisabledReason();
             var reason = disabled != null ? text(disabled, Map.of(KEY_KIND, kind.wireValue())) : "";
-            prompt.line("start.chat.waits_title", Map.of(KEY_REASON, reason));
+            prompt.line(Style.Role.ATTENTION, "start.chat.waits_title", Map.of(KEY_REASON, reason));
             return;
         }
         // The chat is the entry's own chat resource (Starting Work, Chatting About the Request): it is
@@ -993,17 +995,18 @@ final class StartDialogue {
      */
     private void unoffered(String answer, String offered) {
         if (answer.isEmpty()) {
-            prompt.line("operator.dialogue.enter_no_default", Map.of());
+            prompt.line(Style.Role.ATTENTION, "operator.dialogue.enter_no_default", Map.of());
         } else if ("?".equals(answer)) {
-            prompt.line("operator.dialogue.no_explanation", Map.of());
+            prompt.line(Style.Role.MUTED, "operator.dialogue.no_explanation", Map.of());
         } else {
             notOffered(answer, offered);
         }
     }
 
     private void notOffered(String answer, String offered) {
-        prompt.line("operator.dialogue.not_offered", Map.of("input", TerminalSanitizer.sanitizeLine(answer),
-                            "offered", offered));
+        prompt.line(Style.Role.ATTENTION, "operator.dialogue.not_offered",
+                            Map.of("input", TerminalSanitizer.sanitizeLine(answer),
+                                                "offered", offered));
     }
 
     /**
@@ -1027,7 +1030,7 @@ final class StartDialogue {
     }
 
     private void printMissing(StartPrompt.MissingInputException missing) {
-        prompt.line("start.no_input.need", Map.of(
+        prompt.line(Style.Role.ATTENTION, "start.no_input.need", Map.of(
                             KEY_STATE, missing.state(),
                             "need", missing.need()));
         if (missing.entryId() != null) {

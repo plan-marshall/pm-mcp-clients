@@ -24,6 +24,7 @@ import de.planmarshall.api.runtime.RuntimeRecord;
 import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.system.SystemView;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * The confirmation of a runtime act ({@code 25-system.adoc#t-stop}, {@code #t-restart},
@@ -168,8 +169,9 @@ final class RuntimeActDialogue {
             return new Answer(null, StartDialogue.EXIT_MISSING_INPUT, null);
         } catch (StartPrompt.MissingInputException _) {
             var locale = context.clientEnvironment().locale();
-            out.println(MessageCatalogue.format(locale, "operator.system.stopped_no_input",
-                                Map.of("act", act.value())));
+            out.println(OperatorStyle.of(context).paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(locale, "operator.system.stopped_no_input",
+                                                    Map.of("act", act.value()))));
             out.flush();
             return new Answer(null, StartDialogue.EXIT_MISSING_INPUT, null);
         }
@@ -202,6 +204,10 @@ final class RuntimeActDialogue {
                             .leaveLabel(MessageCatalogue.format(locale,
                                                 "operator.dialogue.label." + act.value(), Map.of()))
                             .keepKey(MessageCatalogue.format(locale, "operator.system.keep", Map.of()));
+        if (act == Act.STOP) {
+            out.println(prompt.paint(Style.Role.ATTENTION, title(locale, act, target, snapshot)));
+            choice.title("");
+        }
         choice.addChoice(DRAIN, when(locale, act, DRAIN),
                             MessageCatalogue.format(locale, "system.confirm.drain_explain", Map.of()), null, true);
         choice.addChoice(NOW, when(locale, act, NOW),
@@ -236,7 +242,8 @@ final class RuntimeActDialogue {
      */
     static void print(OperatorContext context, PrintWriter out, PrintWriter err, Refusal refusal) {
         var target = refusal.exitCode() == 0 ? out : err;
-        target.println(MessageCatalogue.format(context.clientEnvironment().locale(), refusal.key(), Map.of()));
+        var text = MessageCatalogue.format(context.clientEnvironment().locale(), refusal.key(), Map.of());
+        target.println(refusal.exitCode() == 0 ? text : OperatorStyle.of(context).paint(Style.Role.DANGER, text));
         target.flush();
     }
 

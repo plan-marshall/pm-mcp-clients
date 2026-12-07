@@ -93,7 +93,7 @@ class OperatorDialogueAndCommandRolesTest {
                             List.of(), "sha256:3");
         var byOthers = new SourceResource("s-4", SourceKind.DOCUMENTS, "doc/colleague.md", null,
                             SourceState.COPIED, SourceTrust.THIRD_PARTY, ScreeningVerdict.CLEAN, null,
-                            List.of(), UnscreenedDisposition.ACCEPT_UNTRUSTED, null,
+                            List.of(), null, null,
                             List.of(new ChangedFile("a/A.java", 1, 0, true, false)), "sha256:4");
         var entry = new EntryResource("E-1", EntryKind.PLAN, "pm-mcp-clients", StartState.SOURCES,
                             "My title", "my-title", List.of(failed, flagged, checking, byOthers),
@@ -390,7 +390,8 @@ class OperatorDialogueAndCommandRolesTest {
             PmOperator.execute(ctx, new PrintWriter(out, true), new PrintWriter(err, true),
                                 "plan", "add", "--project", "pm-mcp-clients", "--description", "Do work");
             PmOperator.execute(ctx, new PrintWriter(out, true), new PrintWriter(err, true),
-                                "plan", "add", "--project", "pm-mcp-clients", "--copy", "--move", "doc/a.md");
+                                "plan", "add", "--project", "pm-mcp-clients", "--copy", "--move",
+                                "--document", "doc/a.md");
             return out.toString() + err.toString() + termOut.toString(StandardCharsets.UTF_8);
         }
     }
@@ -409,15 +410,15 @@ class OperatorDialogueAndCommandRolesTest {
                     response.send(404, null, "");
                 }
             });
-            var out = new StringWriter();
-            var termOut = new ByteArrayOutputStream();
             var env = env(fixture.environment(), noColor, dumb);
-            try (var terminal = new DumbTerminal(new ByteArrayInputStream("exit\n".getBytes(StandardCharsets.UTF_8)),
-                                termOut)) {
-                var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> terminal, null);
+            try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+                terminal.type("exit\n");
+                terminal.endOfInput();
+                var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env),
+                                    terminal::terminal, null);
                 new PmConsole(ctx).run();
+                return terminal.rawOutput();
             }
-            return termOut.toString(StandardCharsets.UTF_8);
         }
     }
 
@@ -447,30 +448,36 @@ class OperatorDialogueAndCommandRolesTest {
             writeLive(fixture);
             var stage = new AtomicInteger();
             var reviewOne = """
-                                {"epic_id":"relay","register":"findings","decided":0,"total":2,
-                                 "open_items":[{"item_id":"F-1","statement":"Check timeout","rules":["R-1"],
-                                   "origin":"review","untrusted":true,"disposition":"open"},
-                                  {"item_id":"F-2","statement":"Drop duplicate","rules":[],
-                                   "origin":"review","untrusted":false,"disposition":"open"}]}
+                                {"review_id":"R-1","epic_id":"relay","register":"findings","state":"open",
+                                 "decided":0,"total":2,"items":[
+                                   {"item_id":"F-1","register":"findings","statement":"Check timeout",
+                                    "rules":["R-1"],"origin":"review","trust":"untrusted","state":"open"},
+                                   {"item_id":"F-2","register":"findings","statement":"Drop duplicate",
+                                    "rules":[],"origin":"review","trust":"trusted","state":"open"}]}
                                 """;
             var reviewTwo = """
-                                {"epic_id":"relay","register":"findings","decided":1,"total":2,
-                                 "open_items":[{"item_id":"F-2","statement":"Drop duplicate","rules":[],
-                                   "origin":"review","untrusted":false,"disposition":"open"}]}
+                                {"review_id":"R-1","epic_id":"relay","register":"findings","state":"open",
+                                 "decided":1,"total":2,"items":[
+                                   {"item_id":"F-2","register":"findings","statement":"Drop duplicate",
+                                    "rules":[],"origin":"review","trust":"trusted","state":"open"}]}
                                 """;
-            var reviewDone = "{\"epic_id\":\"relay\",\"register\":\"findings\",\"decided\":2,\"total\":2,\"open_items\":[]}";
+            var reviewDone = "{\"review_id\":\"R-1\",\"epic_id\":\"relay\",\"register\":\"findings\","
+                                + "\"state\":\"committed\",\"decided\":2,\"total\":2,\"items\":[]}";
             fixture.start((request, response) -> {
-                if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/epics/relay/review")) {
+                var target = request.target();
+                if ("GET".equals(request.method()) && target.startsWith("/api/v1/epics/relay/review")) {
                     int s = stage.get();
                     response.json(200, s == 0 ? reviewOne : s == 1 ? reviewTwo : reviewDone);
-                } else if (request.target().contains("/disposition") && "POST".equals(request.method())) {
+                } else if (target.contains("/disposition") && "POST".equals(request.method())) {
                     int s = stage.incrementAndGet();
                     response.json(200, s == 1 ? reviewTwo : reviewDone);
+                } else if (target.endsWith("/commit") && "POST".equals(request.method())) {
+                    response.json(200, reviewDone);
                 } else {
                     response.send(404, null, "");
                 }
             });
-            return executeWithInput(fixture.environment(), noColor, dumb, "k\n1\nd\nnot needed\nn\n",
+            return executeWithInput(fixture.environment(), noColor, dumb, "k\n1\nd\nnot needed\n\n",
                                 "epic", "findings", "relay");
         }
     }
@@ -492,19 +499,25 @@ class OperatorDialogueAndCommandRolesTest {
                                         + "\"lines\":[{\"label\":\"control.archive.no_plan_active\",\"passed\":true},"
                                         + "{\"label\":\"control.archive.open_findings\",\"passed\":false,\"note\":\"2 open\"}],"
                                         + "\"carried_findings\":1,\"carried_watches\":0}");
-                } else if (target.endsWith("/pause") || target.endsWith("/start")) {
-                    response.json(200, "{\"ok\":true}");
+                } else if (target.endsWith("/actions/pause") || target.endsWith("/actions/start")) {
+                    response.json(200, "{\"subject_id\":\"fix\",\"subject_kind\":\"plan\",\"state\":\"paused\","
+                                        + "\"actions\":[{\"action\":\"pause\",\"available\":true},"
+                                        + "{\"action\":\"start\",\"available\":true}]}");
                 } else {
                     response.send(404, null, "");
                 }
             });
-            var part1 = executeWithInput(fixture.environment(), noColor, dumb, "now\n",
-                                "plan", "pause", "fix");
-            var part2 = executeWithInput(fixture.environment(), noColor, dumb, "",
-                                "plan", "start", "fix");
-            var part3 = executeWithInput(fixture.environment(), noColor, dumb, "",
-                                "epic", "archive", "relay");
-            return part1 + part2 + part3;
+            var env = env(fixture.environment(), noColor, dumb);
+            var out = new StringWriter();
+            try (var term = new DumbTerminal(new ByteArrayInputStream("1\n".getBytes(StandardCharsets.UTF_8)),
+                                new ByteArrayOutputStream())) {
+                var ctx = new OperatorContext(env, tempDir, true, ClientEnvironment.capture(env), () -> term, null);
+                var writer = new PrintWriter(out, true);
+                WorkActionDialogue.run(ctx, writer, "plan", "fix", "pause", false, null);
+                WorkActionDialogue.run(ctx, writer, "plan", "fix", "start", false, null);
+                WorkActionDialogue.run(ctx, writer, "epic", "relay", "archive", false, null);
+            }
+            return out.toString();
         }
     }
 
@@ -514,23 +527,31 @@ class OperatorDialogueAndCommandRolesTest {
             var chatJson = """
                                 {"id":"C-1","subject":{"kind":"plan","id":"fix"},
                                  "role":{"name":"replan","model":"sonnet"},"scope":"plan",
-                                 "state":"chat.proposal","context":{"knows":[],"as_of":"2026-10-16T10:00:00Z"},
-                                 "turns":[{"turn_id":"T-1","who":"model","status":"done","text":"Proposal ready."}],
-                                 "proposal":{"proposal_id":"P-1","turn_id":"T-1","summary":"Update retry",
-                                   "before":"one try","after":"three tries","state":"open"}}
+                                 "state":"chat.read-back","context":{"knows":[],"as_of":"2026-10-16T10:00:00Z"},
+                                 "turns":[{"turn_id":"T-1","kind":"message","author":"replan","status":"complete",
+                                   "format":"markdown","untrusted":false,"model":"sonnet","text":"Proposal ready.",
+                                   "steps":[],"refs":[],"at":"2026-10-16T10:00:00Z"}],
+                                 "proposal":{"turn_id":"T-2","reply_turn_id":"T-1","kind":"revision",
+                                   "summary":"Update retry","before":"one try","after":"three tries",
+                                   "applies":{"key":"chat.applies.after_task","args":{"task_id":"TASK-4"}},
+                                   "state":"open"}}
                                 """;
+            var appliedChat = chatJson.replace("\"state\":\"open\"", "\"state\":\"accepted\"")
+                                .replace("\"state\":\"chat.read-back\"", "\"state\":\"chat.turn\"");
+            var applied = new java.util.concurrent.atomic.AtomicBoolean();
             fixture.start((request, response) -> {
-                if (request.target().endsWith("/chat")) {
-                    response.json(200, chatJson);
-                } else if (request.target().endsWith("/apply")) {
-                    response.json(200, "{\"ok\":true,\"applies\":\"on_start\"}");
+                if (request.target().endsWith("/proposal/accept")) {
+                    applied.set(true);
+                    response.json(200, appliedChat);
+                } else if (request.target().endsWith("/chat")) {
+                    response.json(200, applied.get() ? appliedChat : chatJson);
                 } else if (request.target().endsWith("/events")) {
                     response.send(200, "text/event-stream", "");
                 } else {
                     response.send(404, null, "");
                 }
             });
-            return executeWithInput(fixture.environment(), noColor, dumb, "bad\na\nq\n",
+            return executeWithInput(fixture.environment(), noColor, dumb, "bad\n\nq\n",
                                 "plan", "chat", "fix");
         }
     }
@@ -616,7 +637,7 @@ class OperatorDialogueAndCommandRolesTest {
                                 """;
             fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
-                    response.json(200, "{\"state\":\"stopping\"}");
+                    response.json(200, "{\"status\":\"ready\",\"version\":\"0.9.1\",\"lifecycle_state\":\"stopping\"}");
                 } else if (request.target().startsWith("/api/v1/system")) {
                     response.json(200, snapshot);
                 } else {
@@ -710,7 +731,7 @@ class OperatorDialogueAndCommandRolesTest {
             var findJson = """
                                 {"query":"relay","matches":[
                                   {"kind":"plan","id":"p-done","title":"Relay Merged","ended":true,"outcome":"merged"},
-                                  {"kind":"plan","id":"p-fail","title":"Relay Failed","ended":true,"outcome":"failed"},
+                                  {"kind":"plan","id":"p-fail","title":"Relay Failed","ended":true,"outcome":"returned"},
                                   {"kind":"decision","id":"Q-1","title":"Pick Relay Mode","ended":false}]}
                                 """;
             fixture.start((request, response) -> {

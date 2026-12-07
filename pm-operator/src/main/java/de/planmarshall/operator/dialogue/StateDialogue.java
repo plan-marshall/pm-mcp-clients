@@ -27,8 +27,10 @@ import de.planmarshall.api.display.Display;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.onboarding.OnboardingAspect;
+import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.TerminalSanitizer;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * One dialogue over the states a runtime reports ({@code CLI-UC-S-06}, {@code CLI-UC-P-01}): fetch
@@ -177,6 +179,7 @@ public final class StateDialogue {
     private final Function<String, ChoicePrompt> prompts;
     private final List<OnboardingAspect> aspects;
     private final long workingTimeoutNanos;
+    private Style style = new Style(false, false);
 
     /**
      * Creates a dialogue that gives up on a working state after {@link #WORKING_TIMEOUT}.
@@ -239,6 +242,15 @@ public final class StateDialogue {
     }
 
     /**
+     * @param style the colour roles and weights the terminal allows
+     * @return this dialogue
+     */
+    public StateDialogue style(Style style) {
+        this.style = Objects.requireNonNull(style, "style");
+        return this;
+    }
+
+    /**
      * Runs the dialogue until the state is final or the operator leaves it.
      *
      * @return the final state
@@ -259,7 +271,8 @@ public final class StateDialogue {
             }
             if (frame.links().isEmpty()) {
                 if (System.nanoTime() > deadline) {
-                    out.println(MessageCatalogue.format(locale, "onboard.state.waits", Map.of()));
+                    out.println(style.paint(Style.Role.ATTENTION,
+                                        MessageCatalogue.format(locale, "onboard.state.waits", Map.of())));
                     out.flush();
                     return frame;
                 }
@@ -289,10 +302,24 @@ public final class StateDialogue {
     }
 
     private void render(Frame frame) {
-        out.println(stepLine(frame));
+        var header = stepLine(frame);
+        var kindRole = OperatorStyle.stateRole(frame.kind());
+        if (kindRole != null) {
+            var separator = " " + Glyphs.SEP + " ";
+            int sepIndex = header.indexOf(separator);
+            int split = sepIndex > 0 ? sepIndex + separator.length() : header.indexOf("] ") + 2;
+            if (split > 1 && split < header.length()) {
+                out.println(style.paint(Style.Role.PLACE, header.substring(0, split))
+                                    + style.paint(kindRole, header.substring(split)));
+            } else {
+                out.println(style.paint(kindRole, header));
+            }
+        } else {
+            out.println(style.paint(Style.Role.PLACE, header));
+        }
         for (var line : content(frame)) {
             for (var wrapped : wrap(line, CONTENT_WIDTH)) {
-                out.println("  " + wrapped);
+                out.println(style.paint(Style.Role.MUTED, "  " + wrapped));
             }
         }
         out.flush();

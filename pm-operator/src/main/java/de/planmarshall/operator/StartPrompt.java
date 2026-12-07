@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * The input and output surface of the starting dialogue: every line the operator reads comes from
@@ -42,6 +43,7 @@ public final class StartPrompt {
     private static final String EMPTY = "";
 
     private final OperatorContext context;
+    private final Style style;
     private final PrintWriter out;
     private final PrintWriter err;
     private final String locale;
@@ -74,10 +76,18 @@ public final class StartPrompt {
     public StartPrompt(OperatorContext context, PrintWriter out, PrintWriter err, String locale,
                         boolean noInput) {
         this.context = Objects.requireNonNull(context, "context");
+        this.style = OperatorStyle.of(context);
         this.out = AsciiOutput.of(Objects.requireNonNull(out, "out"), context.environment());
         this.err = AsciiOutput.of(Objects.requireNonNull(err, "err"), context.environment());
         this.locale = Objects.requireNonNull(locale, "locale");
         this.noInput = noInput;
+    }
+
+    /**
+     * @return the colour roles and weights the terminal allows
+     */
+    public Style style() {
+        return style;
     }
 
     /**
@@ -116,7 +126,19 @@ public final class StartPrompt {
      * @param args the arguments
      */
     void line(String key, Map<String, ?> args) {
-        out.println(MessageCatalogue.format(locale, key, args));
+        out.println(OperatorStyle.paintByLeadingGlyph(MessageCatalogue.format(locale, key, args), style));
+        out.flush();
+    }
+
+    /**
+     * Prints a catalogue line in a design role.
+     *
+     * @param role the role
+     * @param key  the message key
+     * @param args the arguments
+     */
+    void line(Style.Role role, String key, Map<String, ?> args) {
+        out.println(style.paint(role, MessageCatalogue.format(locale, key, args)));
         out.flush();
     }
 
@@ -126,8 +148,28 @@ public final class StartPrompt {
      * @param text the line
      */
     void raw(String text) {
-        out.println(text);
+        out.println(OperatorStyle.paintByLeadingGlyph(text, style));
         out.flush();
+    }
+
+    /**
+     * Prints an already rendered line in a design role.
+     *
+     * @param role the role
+     * @param text the line
+     */
+    void raw(Style.Role role, String text) {
+        out.println(style.paint(role, text));
+        out.flush();
+    }
+
+    /**
+     * @param role the role
+     * @param text the text to paint
+     * @return the painted text
+     */
+    String paint(Style.Role role, String text) {
+        return style.paint(role, text);
     }
 
     /**
@@ -146,7 +188,7 @@ public final class StartPrompt {
      * @param text the line
      */
     void refusalRaw(String text) {
-        err.println(text);
+        err.println(style.paint(Style.Role.DANGER, text));
         err.flush();
     }
 
@@ -191,7 +233,7 @@ public final class StartPrompt {
         requireAsk(state, need, entryId);
         var lineReader = reader();
         var question = MessageCatalogue.format(locale, key, args);
-        out.print(question + SUFFIX);
+        out.print((question.isEmpty() ? "" : style.paint(Style.Role.PLACE, question)) + SUFFIX);
         out.flush();
         return read(lineReader);
     }
@@ -208,7 +250,8 @@ public final class StartPrompt {
     String askRaw(String question, String state, String need, @Nullable String entryId) {
         requireAsk(state, need, entryId);
         var lineReader = reader();
-        out.print(ascii(question + SUFFIX));
+        var rendered = (question.isEmpty() ? "" : style.paint(Style.Role.PLACE, question)) + SUFFIX;
+        out.print(ascii(rendered));
         out.flush();
         return read(lineReader);
     }

@@ -62,7 +62,9 @@ class SystemCommandTest {
     }
 
     private int execute(String... args) {
-        var context = new OperatorContext(fixture.environment(), tempDir, true);
+        var env = new java.util.HashMap<>(fixture.environment());
+        env.putIfAbsent("TERM", "dumb");
+        var context = new OperatorContext(env, tempDir, true);
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 

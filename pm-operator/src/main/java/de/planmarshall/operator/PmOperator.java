@@ -267,7 +267,7 @@ public final class PmOperator implements Callable<Integer> {
             return ose.exitCode();
         }
         if (exception instanceof OperatorRefusedException ore) {
-            RefusalRenderer.render(err, context.locale(), ore);
+            RefusalRenderer.render(err, context.locale(), ore, OperatorStyle.of(context));
             err.flush();
             return ore.exitCode();
         }

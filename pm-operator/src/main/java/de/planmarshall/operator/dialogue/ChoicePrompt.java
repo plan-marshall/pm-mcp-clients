@@ -169,6 +169,7 @@ public final class ChoicePrompt {
         this.locale = prompt.locale();
         this.stateId = stateId;
         this.noInput = !prompt.asks();
+        this.style = prompt.style();
         this.startPrompt = prompt;
     }
 

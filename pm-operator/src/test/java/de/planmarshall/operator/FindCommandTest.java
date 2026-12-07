@@ -99,7 +99,9 @@ class FindCommandTest {
     }
 
     private OperatorContext context(Map<String, String> environment) {
-        return context(environment, false, "");
+        var withDumb = new java.util.HashMap<>(environment);
+        withDumb.putIfAbsent("TERM", "dumb");
+        return context(withDumb, false, "");
     }
 
     private static MockRuntime runningWork() throws IOException {

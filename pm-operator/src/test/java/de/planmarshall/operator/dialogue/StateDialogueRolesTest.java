@@ -69,7 +69,8 @@ class StateDialogueRolesTest {
     private static String runFrames(Path tempDir, boolean noColor, boolean dumb) throws Exception {
         try (var fixture = RuntimeFixture.create()) {
             writeLive(fixture);
-            var step = new AtomicInteger();
+            var getStep = new AtomicInteger();
+            var postStep = new AtomicInteger();
             var working = """
                                 {"state":"detect","step":2,"total_steps":10,
                                  "operator":{"state":{"state_id":"project.detect","kind":"working"},
@@ -95,10 +96,10 @@ class StateDialogueRolesTest {
             fixture.start((request, response) -> {
                 if ("/api/v1/projects/cui-parent/setup".equals(request.target())) {
                     if ("POST".equals(request.method())) {
-                        int n = step.incrementAndGet();
+                        int n = postStep.incrementAndGet();
                         response.json(200, n == 1 ? failed : completed);
                     } else {
-                        int n = step.getAndIncrement();
+                        int n = getStep.getAndIncrement();
                         response.json(200, n == 0 ? working : waiting);
                     }
                 } else {

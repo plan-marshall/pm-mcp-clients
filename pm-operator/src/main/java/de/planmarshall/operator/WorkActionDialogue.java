@@ -27,6 +27,7 @@ import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.epicview.EpicViewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * One action of a plan or an epic, run as its dialogue ({@code doc/design/terminal-client/19-actions.adoc}).
@@ -156,13 +157,13 @@ final class WorkActionDialogue {
         }
         var availability = actions.action(action);
         if (availability == null) {
-            prompt.line("operator.actions.refused",
+            prompt.line(Style.Role.DANGER, "operator.actions.refused",
                                 Map.of("name", id, KEY_STATE, actions.state(),
                                                     "actions", allowed(actions)));
             return 1;
         }
         if (!availability.available()) {
-            prompt.line("control.action.disabled",
+            prompt.line(Style.Role.DANGER, "control.action.disabled",
                                 Map.of(KEY_ACTION, action, KEY_REASON, availability.reason() != null
                                                     ? availability.reason() : ""));
             return 1;
@@ -183,7 +184,7 @@ final class WorkActionDialogue {
                 ReviewDialogue.run(context, out, id, ReviewDialogue.REGISTER_WATCHES, !prompt.asks());
             case "archive" -> archive();
             default -> {
-                prompt.line("operator.actions.refused",
+                prompt.line(Style.Role.DANGER, "operator.actions.refused",
                                     Map.of("name", id, KEY_STATE, actions.state(),
                                                         "actions", allowed(actions)));
                 yield 1;
@@ -206,7 +207,7 @@ final class WorkActionDialogue {
 
     private int generic(String action) throws IOException {
         client.perform(kind, id, action, Map.of());
-        prompt.line("operator.actions.result.done", Map.of(KEY_ACTION, action, "subject", id));
+        prompt.line(Style.Role.DONE, "operator.actions.result.done", Map.of(KEY_ACTION, action, "subject", id));
         return 0;
     }
 
@@ -215,29 +216,31 @@ final class WorkActionDialogue {
         var point = choice.key();
         client.perform(kind, id, "pause", Map.of("point", point));
         if ("now".equals(point)) {
-            prompt.line("operator.actions.result.paused", Map.of(PLAN, id));
+            prompt.line(Style.Role.ATTENTION, "operator.actions.result.paused", Map.of(PLAN, id));
         } else {
-            prompt.line("operator.actions.result.pausing", Map.of(PLAN, id, "point", point));
+            prompt.line(Style.Role.ATTENTION, "operator.actions.result.pausing", Map.of(PLAN, id, "point", point));
         }
         return 0;
     }
 
     private int start() throws IOException {
         client.perform(kind, id, "start", Map.of());
-        prompt.line("operator.actions.result.started", Map.of(PLAN, id));
+        prompt.line(Style.Role.DONE, "operator.actions.result.started", Map.of(PLAN, id));
         return 0;
     }
 
     private int end(String action, WorkActions actions) throws IOException {
         var outcome = integrityPaused(actions) ? ACTION_ABORT : action;
-        prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.actions.end.title",
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.end.title",
                             Map.of(KEY_ACTION, outcome, PLAN, id)));
         if (actions.epicId() != null) {
-            prompt.raw("  " + MessageCatalogue.format(prompt.locale(), "operator.actions.end.its_epic", Map.of())
+            prompt.raw(Style.Role.MUTED, "  " + MessageCatalogue.format(prompt.locale(),
+                                "operator.actions.end.its_epic", Map.of())
                                 + "   " + MessageCatalogue.format(prompt.locale(), "operator.actions.end.told",
                                 Map.of("epic", actions.epicId())));
         }
-        prompt.raw("  " + MessageCatalogue.format(prompt.locale(), "operator.actions.end.afterwards", Map.of())
+        prompt.raw(Style.Role.DANGER, "  " + MessageCatalogue.format(prompt.locale(),
+                            "operator.actions.end.afterwards", Map.of())
                             + "   " + MessageCatalogue.format(prompt.locale(), "operator.actions.end.afterwards_text",
                             Map.of("outcome", afterwardsWord(action, outcome))));
         var reason = ActionSupport.askEndReason(prompt, STATE_ID, dialogueLabel(action), id);
@@ -331,7 +334,7 @@ final class WorkActionDialogue {
         payload.put(KEY_REASON, reason);
         payload.put(WITH_PLANS, withPlans);
         client.perform(EPIC, id, ACTION_CANCEL, payload);
-        prompt.line("operator.actions.epic.cancel.done", Map.of("epic", id));
+        prompt.line(Style.Role.DANGER, "operator.actions.epic.cancel.done", Map.of("epic", id));
         return 0;
     }
 
@@ -346,7 +349,7 @@ final class WorkActionDialogue {
 
     private int next(@Nullable EpicResource epic) throws IOException {
         if (epic == null) {
-            prompt.line("control.epic.next_waiting", Map.of());
+            prompt.line(Style.Role.ATTENTION, "control.epic.next_waiting", Map.of());
             return 0;
         }
         var running = epic.running();
@@ -356,7 +359,7 @@ final class WorkActionDialogue {
             var candidate = launchable != null ? launchable : nextScopeBlocked(epic);
             if (candidate != null) {
                 if (!askRaise(epic, running, candidate)) {
-                    prompt.line("operator.dialogue.left_raise_scope", Map.of());
+                    prompt.line(Style.Role.MUTED, "operator.dialogue.left_raise_scope", Map.of());
                     return 0;
                 }
                 client.perform(kind, id, "next", Map.of("raise_scope", true));
@@ -397,19 +400,19 @@ final class WorkActionDialogue {
             if (answer.equalsIgnoreCase(leaveKey)) {
                 return false;
             }
-            prompt.line("control.epic.next_invalid", Map.of("raise", raiseKey, "leave", leaveKey));
+            prompt.line(Style.Role.ATTENTION, "control.epic.next_invalid", Map.of("raise", raiseKey, "leave", leaveKey));
         }
     }
 
     private int started(EpicResource epic, @Nullable String plan, long scope) {
         if (plan != null) {
             var running = epic.running();
-            prompt.line("operator.actions.result.next_started",
+            prompt.line(Style.Role.DONE, "operator.actions.result.next_started",
                                 Map.<String, Object>of(PLAN, plan,
                                                     RUNNING, running != null ? ((long) running) + 1 : EpicViewFormatting.UNKNOWN_COUNT,
                                                     SCOPE, scope));
         } else {
-            prompt.line("control.epic.next_none",
+            prompt.line(Style.Role.ATTENTION, "control.epic.next_none",
                                 Map.of("reasons", String.join(", ", waitReasons(epic))));
         }
         return 0;
@@ -433,9 +436,9 @@ final class WorkActionDialogue {
         boolean enabled = !resource.autoStart();
         client.perform(kind, id, "auto", Map.of("enabled", enabled));
         if (enabled) {
-            prompt.line("operator.actions.result.auto_on", Map.of("epic", id));
+            prompt.line(Style.Role.DONE, "operator.actions.result.auto_on", Map.of("epic", id));
         } else {
-            prompt.line("control.epic.auto_off_done", Map.of("epic", id));
+            prompt.line(Style.Role.ATTENTION, "control.epic.auto_off_done", Map.of("epic", id));
         }
         return 0;
     }
@@ -453,11 +456,11 @@ final class WorkActionDialogue {
         }
         // The count of files two plans may share is a number of files: a negative one is no answer.
         if (count < 0) {
-            prompt.line("operator.actions.common_files.invalid", Map.of());
+            prompt.line(Style.Role.ATTENTION, "operator.actions.common_files.invalid", Map.of());
             return 1;
         }
         client.perform(kind, id, "common_files", Map.of(COUNT, count));
-        prompt.line("control.epic.overlap_done",
+        prompt.line(Style.Role.DONE, "control.epic.overlap_done",
                             Map.of("epic", id, COUNT, count, "started", "none"));
         return 0;
     }
@@ -469,38 +472,44 @@ final class WorkActionDialogue {
 
     private int archive() throws IOException {
         var check = client.archiveCheck(id);
-        prompt.raw(MessageCatalogue.format(prompt.locale(), "operator.actions.archive.title", Map.of("epic", id)));
+        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(),
+                            "operator.actions.archive.title", Map.of("epic", id)));
         if (check.completionReviewFirst()) {
-            prompt.raw("  " + MessageCatalogue.format(prompt.locale(), "control.archive.review_first", Map.of()));
+            prompt.raw(Style.Role.ATTENTION,
+                                "  " + MessageCatalogue.format(prompt.locale(), "control.archive.review_first",
+                                                    Map.of()));
             return 0;
         }
         for (var line : check.lines()) {
             prompt.raw(checkLine(line));
         }
-        prompt.raw("  " + MessageCatalogue.format(prompt.locale(), "operator.actions.archive.carried",
-                            Map.of("findings", check.carriedFindings(), "watches", check.carriedWatches())));
+        prompt.raw(Style.Role.MUTED,
+                            "  " + MessageCatalogue.format(prompt.locale(), "operator.actions.archive.carried",
+                                                Map.of("findings", check.carriedFindings(),
+                                                                    "watches", check.carriedWatches())));
         if (!check.passed()) {
-            prompt.line("operator.actions.result.not_archivable", Map.of("epic", id));
+            prompt.line(Style.Role.DANGER, "operator.actions.result.not_archivable", Map.of("epic", id));
             return 1;
         }
         var answer = prompt.askRaw(MessageCatalogue.format(prompt.locale(), "control.archive.action", Map.of())
                             + "   " + MessageCatalogue.format(prompt.locale(), "operator.actions.yes_no",
-                            Map.of()) + StartPrompt.SUFFIX, STATE_ID,
+                            Map.of()), STATE_ID,
                             MessageCatalogue.format(prompt.locale(), "control.archive.action", Map.of()), id);
         if (!Answers.isYes(answer)) {
             return 0;
         }
         client.perform(kind, id, "archive", Map.of());
-        prompt.line("operator.actions.result.archived", Map.of("epic", id));
+        prompt.line(Style.Role.DONE, "operator.actions.result.archived", Map.of("epic", id));
         return 0;
     }
 
     private String checkLine(ArchiveCheckLine line) {
         var label = label(line.label());
         var note = line.note() != null ? OutputSafety.stripControlSequences(line.note()) : null;
-        return MessageCatalogue.format(prompt.locale(), "operator.actions.archive.check",
+        var rendered = MessageCatalogue.format(prompt.locale(), "operator.actions.archive.check",
                             Map.of("mark", line.passed() ? Glyphs.CHECK : Glyphs.CROSS, "label", label,
                                                 "note", note != null ? note : ""));
+        return prompt.paint(line.passed() ? Style.Role.DONE : Style.Role.DANGER, rendered);
     }
 
     private String label(String label) {

@@ -26,6 +26,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.actions.WorkActionsClient;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
@@ -258,9 +259,11 @@ final class ActionSupport {
         var endpoint = "/api/v1/" + kind + "s/" + OperatorUrlUtil.encodePathSegment(id) + "/" + actionVerb;
         var response = context.runtime(true).send(HttpRequest.json("POST", endpoint, JsonTree.write(payload)));
         if (response.status() == 200 || response.status() == 202) {
-            out.println(Glyphs.CHECK + " " + MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "operator.actions.result.ended",
-                                Map.of("plan", id, "outcome", endedOutcome(response.bodyText(), act))));
+            out.println(OperatorStyle.of(context).paint(Style.Role.DONE,
+                                Glyphs.CHECK + " " + MessageCatalogue.format(context.clientEnvironment().locale(),
+                                                    "operator.actions.result.ended",
+                                                    Map.of("plan", id,
+                                                                        "outcome", endedOutcome(response.bodyText(), act)))));
             out.flush();
             return 0;
         }
@@ -281,8 +284,9 @@ final class ActionSupport {
     private static EndAnswer askForReason(OperatorContext context, PrintWriter out, String kind, String id,
                         String actionVerb, boolean noInput) {
         if (noInput) {
-            out.println(MessageCatalogue.format(context.locale(), "operator.actions.end.reason_missing",
-                                Map.of("action", actionVerb.toLowerCase(Locale.ROOT))));
+            out.println(OperatorStyle.of(context).paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(context.locale(), "operator.actions.end.reason_missing",
+                                                    Map.of("action", actionVerb.toLowerCase(Locale.ROOT)))));
             out.flush();
             return new EndAnswer(3, null, null);
         }
@@ -441,17 +445,33 @@ final class ActionSupport {
      * @param list     the list of work item maps
      */
     static void printWorkList(PrintWriter out, String heading, String stateKey, List<?> list) {
+        printWorkList(out, heading, stateKey, list, new Style(false, false));
+    }
+
+    /**
+     * Renders a list of running work items (plans, epics) with design roles.
+     *
+     * @param out      the output writer
+     * @param heading  the list header, in the operator's locale
+     * @param stateKey the property name for state/phase
+     * @param list     the list of work item maps
+     * @param style    the colour roles and weights the terminal allows
+     */
+    static void printWorkList(PrintWriter out, String heading, String stateKey, List<?> list, Style style) {
         Objects.requireNonNull(out, "out");
         Objects.requireNonNull(heading, "heading");
         Objects.requireNonNull(stateKey, "stateKey");
-        out.println(heading);
+        Objects.requireNonNull(style, "style");
+        out.println(style.paint(Style.Role.PLACE, heading));
         for (var item : list) {
             if (item instanceof Map<?, ?> work) {
                 var title = work.get("title");
-                out.printf("  %-20s %-12s %s%n",
+                var state = String.valueOf(work.get(stateKey));
+                var row = String.format("  %-20s %-12s %s",
                                     work.get("id"),
-                                    work.get(stateKey),
+                                    state,
                                     title != null ? title : "");
+                out.println(OperatorStyle.highlight(row, state, OperatorStyle.stateRole(state), style, 0));
             } else {
                 out.println("  " + item);
             }

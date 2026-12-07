@@ -37,6 +37,7 @@ import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
@@ -188,24 +189,54 @@ public final class FindCommand implements Callable<Integer> {
     private void printMatches(PrintWriter out, FindPage page, String locale, boolean numbered, String typed) {
         // The text the operator typed, never the runtime's echo: an echo can be absent or another
         // text, and the operator must see what was searched for.
+        var style = OperatorStyle.of(context);
         var query = TerminalSanitizer.sanitizeLine(typed);
         if (page.matches().isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "overview.find.empty", Map.of("text", query)));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.format(locale, "overview.find.empty", Map.of("text", query))));
             return;
         }
-        out.println(MessageCatalogue.format(locale, "overview.find.title", Map.of()));
-        out.println(MessageCatalogue.format(locale, "operator.find.header",
-                            Map.of("text", query, "count", page.matches().size())));
+        out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "overview.find.title", Map.of())));
+        out.println(style.paint(Style.Role.MUTED, MessageCatalogue.format(locale, "operator.find.header",
+                            Map.of("text", query, "count", page.matches().size()))));
         var index = 0;
         for (var match : page.matches()) {
             index++;
-            printMatch(out, match, locale, numbered ? String.valueOf(index) : "");
+            printMatch(out, match, locale, numbered ? String.valueOf(index) : "", style);
         }
     }
 
-    private void printMatch(PrintWriter out, FindMatch match, String locale, String number) {
-        out.printf(TITLE_LINE, number, kindOf(match.kind(), locale), titleOfMatch(match, locale));
-        out.printf(TITLE_LINE, "", "", details(match, locale));
+    private void printMatch(PrintWriter out, FindMatch match, String locale, String number, Style style) {
+        var kind = kindOf(match.kind(), locale);
+        var title = titleOfMatch(match, locale);
+        var titleLine = String.format(TITLE_LINE, number, kind, title);
+        var kindRole = match.kind() == FindKind.DECISION ? Style.Role.ATTENTION : null;
+        titleLine = OperatorStyle.highlight(titleLine, kind, kindRole, style, 0);
+        titleLine = OperatorStyle.highlight(titleLine, title, Style.Role.PLACE, style, titleLine.lastIndexOf(title));
+        out.println(titleLine);
+
+        var detailLine = String.format(TITLE_LINE, "", "", paintDetails(match, locale, style));
+        out.println(detailLine);
+    }
+
+    private static String paintDetails(FindMatch match, String locale, Style style) {
+        var raw = details(match, locale);
+        var outcome = match.outcome();
+        if (outcome != null && !outcome.isBlank()) {
+            var cleanOutcome = TerminalSanitizer.sanitizeLine(outcome);
+            var role = OperatorStyle.stateRole(cleanOutcome);
+            if (role != null) {
+                var paintedOutcome = style.paint(role, cleanOutcome);
+                int idx = raw.indexOf(cleanOutcome);
+                if (idx >= 0) {
+                    var before = raw.substring(0, idx);
+                    var after = raw.substring(idx + cleanOutcome.length());
+                    return style.paint(Style.Role.MUTED, before) + paintedOutcome
+                                        + style.paint(Style.Role.MUTED, after);
+                }
+            }
+        }
+        return style.paint(Style.Role.MUTED, raw);
     }
 
     /**
@@ -350,11 +381,13 @@ public final class FindCommand implements Callable<Integer> {
      */
     private int choose(FindPage page, String locale, PrintWriter out) throws IOException {
         var matches = page.matches();
+        var style = OperatorStyle.of(context);
         try (var lease = context.openTerminal()) {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             while (true) {
-                out.print(MessageCatalogue.format(locale, "operator.find.choice",
-                                    Map.of("count", matches.size())) + StartPrompt.SUFFIX);
+                out.print(style.paint(Style.Role.PLACE,
+                                    MessageCatalogue.format(locale, "operator.find.choice",
+                                                        Map.of("count", matches.size()))) + StartPrompt.SUFFIX);
                 out.flush();
                 var line = readChoice(reader);
                 if (line == null || ChoicePrompt.isLeave(locale, line)) {
@@ -365,9 +398,10 @@ public final class FindCommand implements Callable<Integer> {
                 if (selected != null) {
                     return open(matches.get(selected - 1), out, lease.terminal());
                 }
-                out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                    Map.of("input", TerminalSanitizer.sanitizeLine(line),
-                                                        "offered", offered(matches.size(), locale))));
+                out.println(style.paint(Style.Role.ATTENTION,
+                                    MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                                                        Map.of("input", TerminalSanitizer.sanitizeLine(line),
+                                                                            "offered", offered(matches.size(), locale)))));
                 out.flush();
             }
         } catch (UserInterruptException _) {

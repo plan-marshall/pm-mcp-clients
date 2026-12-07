@@ -21,6 +21,7 @@ import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * Formats notice blocks printed above the prompt (via {@code LineReader.printAbove(...)}) when
@@ -100,15 +101,33 @@ public final class ConsoleNotice {
      */
     public static String formatQuestion(String locale, String id, String scope, @Nullable String summary,
                         @Nullable String text, @Nullable String recommendation) {
+        return formatQuestion(locale, id, scope, summary, text, recommendation, new Style(false, false));
+    }
+
+    /**
+     * Formats a decision / question notice block with design roles.
+     *
+     * @param locale         the interface locale
+     * @param id             the question id (e.g. "Q-007")
+     * @param scope          the plan or epic scope (e.g. "plan fix-relay")
+     * @param summary        summary note (e.g. "blocks the plan")
+     * @param text           the question body text
+     * @param recommendation recommendation string or {@code null}
+     * @param style          the colour roles and weights the terminal allows
+     * @return multi-line formatted notice
+     */
+    public static String formatQuestion(String locale, String id, String scope, @Nullable String summary,
+                        @Nullable String text, @Nullable String recommendation, Style style) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(scope, SCOPE);
-        var sb = new StringBuilder(BULLET);
-        sb.append(MessageCatalogue.format(locale, "operator.console.question.notice",
+        Objects.requireNonNull(style, "style");
+        var head = new StringBuilder(BULLET);
+        head.append(MessageCatalogue.format(locale, "operator.console.question.notice",
                             Map.of(ID, id, SCOPE, scope)));
         if (summary != null && !summary.isBlank()) {
-            sb.append(Glyphs.SEP).append(TerminalSanitizer.sanitizeLine(summary));
+            head.append(Glyphs.SEP).append(TerminalSanitizer.sanitizeLine(summary));
         }
-        sb.append('\n');
+        var sb = new StringBuilder(style.paint(Style.Role.ATTENTION, head.toString())).append('\n');
         if (text != null && !text.isBlank()) {
             appendBody(sb, locale, text);
         }
@@ -116,7 +135,8 @@ public final class ConsoleNotice {
             sb.append(MessageCatalogue.format(locale, "operator.console.question.recommended",
                                 Map.of(OPTION, TerminalSanitizer.sanitizeLine(recommendation)))).append('\n');
         }
-        sb.append(MessageCatalogue.format(locale, "operator.console.question.hint", Map.of(ID, id)));
+        sb.append(style.paint(Style.Role.MUTED,
+                            MessageCatalogue.format(locale, "operator.console.question.hint", Map.of(ID, id))));
         return sb.toString();
     }
 
@@ -159,19 +179,36 @@ public final class ConsoleNotice {
      * @return multi-line formatted notice
      */
     public static String formatWaiverRequest(String locale, String id, String scope, @Nullable String gate) {
+        return formatWaiverRequest(locale, id, scope, gate, new Style(false, false));
+    }
+
+    /**
+     * Formats a waiver request notice block with design roles.
+     *
+     * @param locale the interface locale
+     * @param id     the waiver request id (e.g. "WR-2")
+     * @param scope  the plan scope (e.g. "plan fix-relay")
+     * @param gate   the target gate (e.g. "integration-tests")
+     * @param style  the colour roles and weights the terminal allows
+     * @return multi-line formatted notice
+     */
+    public static String formatWaiverRequest(String locale, String id, String scope, @Nullable String gate,
+                        Style style) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(scope, SCOPE);
-        var sb = new StringBuilder(BULLET);
+        Objects.requireNonNull(style, "style");
+        var head = new StringBuilder(BULLET);
         if (gate != null && !gate.isBlank()) {
-            sb.append(MessageCatalogue.format(locale, "operator.console.notice.waiver",
+            head.append(MessageCatalogue.format(locale, "operator.console.notice.waiver",
                                 Map.of(ID, id, SCOPE, scope, "gate", Display.gate(locale, TerminalSanitizer.sanitizeLine(gate)))));
         } else {
-            sb.append(MessageCatalogue.format(locale, "operator.console.notice.waiver_plain",
+            head.append(MessageCatalogue.format(locale, "operator.console.notice.waiver_plain",
                                 Map.of(ID, id, SCOPE, scope)));
         }
-        sb.append('\n');
-        sb.append(MessageCatalogue.format(locale, "operator.console.question.hint", Map.of(ID, id)));
-        return sb.toString();
+        return style.paint(Style.Role.ATTENTION, head.toString()) + '\n'
+                            + style.paint(Style.Role.MUTED,
+                                                MessageCatalogue.format(locale, "operator.console.question.hint",
+                                                                    Map.of(ID, id)));
     }
 
     /**
@@ -196,6 +233,22 @@ public final class ConsoleNotice {
      * @return formatted single-line notice
      */
     public static String formatHoldNotice(String locale, String kind, String scope, @Nullable String detail) {
+        return formatHoldNotice(locale, kind, scope, detail, new Style(false, false));
+    }
+
+    /**
+     * Formats a notice for holds, pauses, waits, or findings with design roles.
+     *
+     * @param locale the interface locale
+     * @param kind   the notice kind
+     * @param scope  the plan or epic scope
+     * @param detail additional explanation
+     * @param style  the colour roles and weights the terminal allows
+     * @return formatted single-line notice
+     */
+    public static String formatHoldNotice(String locale, String kind, String scope, @Nullable String detail,
+                        Style style) {
+        Objects.requireNonNull(style, "style");
         var safeScope = TerminalSanitizer.sanitizeLine(scope);
         var safeDetail = TerminalSanitizer.sanitizeLine(detail);
         var text = switch (kind) {
@@ -222,7 +275,8 @@ public final class ConsoleNotice {
             default -> MessageCatalogue.format(locale, "operator.console.notice.generic",
                                 Map.of("kind", otherKindLabel(locale), SCOPE, safeScope, DETAIL, safeDetail));
         };
-        return BULLET + text;
+        var role = "landing_failed".equals(kind) ? Style.Role.DANGER : Style.Role.ATTENTION;
+        return style.paint(role, BULLET + text);
     }
 
     /**
@@ -271,8 +325,20 @@ public final class ConsoleNotice {
      * @return formatted notice
      */
     public static String formatPairedNotice(String locale, String label) {
-        return CHECK + MessageCatalogue.format(locale, "operator.console.paired",
-                            Map.of(LABEL, TerminalSanitizer.sanitizeLine(label)));
+        return formatPairedNotice(locale, label, new Style(false, false));
+    }
+
+    /**
+     * Formats a browser pairing notification with design roles.
+     *
+     * @param locale the interface locale
+     * @param label  device label (e.g. "local (Firefox on mbp-oliver)")
+     * @param style  the colour roles and weights the terminal allows
+     * @return formatted notice
+     */
+    public static String formatPairedNotice(String locale, String label, Style style) {
+        return style.paint(Style.Role.DONE, CHECK + MessageCatalogue.format(locale, "operator.console.paired",
+                            Map.of(LABEL, TerminalSanitizer.sanitizeLine(label))));
     }
 
     /**
@@ -297,11 +363,28 @@ public final class ConsoleNotice {
      * @return formatted notice
      */
     public static String formatFreshCodeNotice(String locale, String code, String validUntil, String url) {
+        return formatFreshCodeNotice(locale, code, validUntil, url, new Style(false, false));
+    }
+
+    /**
+     * Formats a fresh pairing code notification after the previous code was redeemed, with design
+     * roles.
+     *
+     * @param locale     the interface locale
+     * @param code       fresh pairing code
+     * @param validUntil validity time string
+     * @param url        pairing URL
+     * @param style      the colour roles and weights the terminal allows
+     * @return formatted notice
+     */
+    public static String formatFreshCodeNotice(String locale, String code, String validUntil, String url, Style style) {
         // The catalogue's line carries its own check mark.
-        return MessageCatalogue.format(locale, "operator.console.new_code",
-                            Map.of("code", code, "time", validUntil))
-                            + "\n" + MessageCatalogue.format(locale, "operator.console.url_indent",
-                            Map.of("url", TerminalSanitizer.sanitizeLine(url)));
+        return style.paint(Style.Role.DONE,
+                            MessageCatalogue.format(locale, "operator.console.new_code",
+                                                Map.of("code", code, "time", validUntil)))
+                            + "\n" + style.paint(Style.Role.MUTED,
+                                                MessageCatalogue.format(locale, "operator.console.url_indent",
+                                                                    Map.of("url", TerminalSanitizer.sanitizeLine(url))));
     }
 
     /**
@@ -330,14 +413,34 @@ public final class ConsoleNotice {
      */
     public static String formatAnsweredElsewhere(String locale, String id, String channel, @Nullable String device,
                         @Nullable String answer) {
+        return formatAnsweredElsewhere(locale, id, channel, device, answer, new Style(false, false));
+    }
+
+    /**
+     * Formats an answered-elsewhere notice with design roles.
+     *
+     * @param locale  the interface locale
+     * @param id      question ID
+     * @param channel channel name ("web app", "console")
+     * @param device  device description
+     * @param answer  chosen option or answer
+     * @param style   the colour roles and weights the terminal allows
+     * @return formatted notice
+     */
+    public static String formatAnsweredElsewhere(String locale, String id, String channel, @Nullable String device,
+                        @Nullable String answer, Style style) {
         var safeAnswer = TerminalSanitizer.sanitizeLine(answer);
         if (device != null && !device.isBlank()) {
-            return DASH + MessageCatalogue.format(locale, "operator.console.question.answered_elsewhere",
-                                Map.of(ID, id, CHANNEL, channel, "device", TerminalSanitizer.sanitizeLine(device),
-                                                    OPTION, safeAnswer));
+            return style.paint(Style.Role.MUTED,
+                                DASH + MessageCatalogue.format(locale, "operator.console.question.answered_elsewhere",
+                                                    Map.of(ID, id, CHANNEL, channel,
+                                                                        "device", TerminalSanitizer.sanitizeLine(device),
+                                                                        OPTION, safeAnswer)));
         }
-        return DASH + MessageCatalogue.format(locale, "operator.console.question.answered_elsewhere_plain",
-                            Map.of(ID, id, CHANNEL, channel, OPTION, safeAnswer));
+        return style.paint(Style.Role.MUTED,
+                            DASH + MessageCatalogue.format(locale,
+                                                "operator.console.question.answered_elsewhere_plain",
+                                                Map.of(ID, id, CHANNEL, channel, OPTION, safeAnswer)));
     }
 
     /**
@@ -373,6 +476,23 @@ public final class ConsoleNotice {
      */
     public static @Nullable String fromEventMap(String locale, @Nullable String eventName,
                         @Nullable Map<String, Object> event) {
+        return fromEventMap(locale, eventName, event, new Style(false, false));
+    }
+
+    /**
+     * Formats the notice an SSE event becomes with design roles: the event name decides the notice
+     * through the shared table of {@link EventKind}, and the {@code type} member of the data is the
+     * fallback only (CLI-UC-P-04).
+     *
+     * @param locale    the interface locale
+     * @param eventName the SSE event name, or {@code null} when the caller has none
+     * @param event     the event data map
+     * @param style     the colour roles and weights the terminal allows
+     * @return formatted notice, or {@code null} if event requires no notice
+     */
+    public static @Nullable String fromEventMap(String locale, @Nullable String eventName,
+                        @Nullable Map<String, Object> event, Style style) {
+        Objects.requireNonNull(style, "style");
         if (event == null) {
             return null;
         }
@@ -382,16 +502,16 @@ public final class ConsoleNotice {
             return null;
         }
         return switch (kind) {
-            case QUESTION -> questionNotice(locale, payload);
-            case WAIVER -> waiverNotice(locale, payload);
-            case ANSWERED_ELSEWHERE -> answeredElsewhere(locale, payload);
-            case PAIRED -> formatPairedNotice(locale, pairedLabel(locale, payload));
-            case FRESH_CODE -> freshCodeNotice(locale, payload);
+            case QUESTION -> questionNotice(locale, payload, style);
+            case WAIVER -> waiverNotice(locale, payload, style);
+            case ANSWERED_ELSEWHERE -> answeredElsewhere(locale, payload, style);
+            case PAIRED -> formatPairedNotice(locale, pairedLabel(locale, payload), style);
+            case FRESH_CODE -> freshCodeNotice(locale, payload, style);
             case OPERATOR_WAIT -> formatOperatorWait(locale, scopeOf(event), detailOf(payload),
-                                isEpicScope(event, payload));
+                                isEpicScope(event, payload), style);
             case INTEGRITY_PAUSE, STALLED, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE ->
-                formatHoldNotice(locale, kind.notice(), scopeOf(event), detailOf(payload));
-            case REPORT -> formatReportNotice(locale, reportOf(payload));
+                formatHoldNotice(locale, kind.notice(), scopeOf(event), detailOf(payload), style);
+            case REPORT -> formatReportNotice(locale, reportOf(payload), style);
             case HOLD -> null;
         };
     }
@@ -412,14 +532,14 @@ public final class ConsoleNotice {
      * @return the fresh code's notice, or {@code null} when the event names no code: a code the
      *         event does not carry is no code to show
      */
-    private static @Nullable String freshCodeNotice(String locale, Map<String, Object> payload) {
+    private static @Nullable String freshCodeNotice(String locale, Map<String, Object> payload, Style style) {
         var code = stringOf(payload, "code");
         if (code == null || code.isBlank()) {
             return null;
         }
         return formatFreshCodeNotice(locale, TerminalSanitizer.sanitize(code),
                             TerminalSanitizer.sanitize(textOr(payload, "valid_until", "")),
-                            textOr(payload, "url", ""));
+                            textOr(payload, "url", ""), style);
     }
 
     /**
@@ -431,12 +551,16 @@ public final class ConsoleNotice {
      * @param scope  the plan or epic that waits
      * @param detail what it waits for
      * @param epic   whether the wait is an epic's
+     * @param style  the colour roles and weights the terminal allows
      * @return the notice line
      */
-    static String formatOperatorWait(String locale, String scope, @Nullable String detail, boolean epic) {
-        return BULLET + MessageCatalogue.format(locale, epic ? "operator.console.notice.operator_wait.epic"
-                                                : "operator.console.notice.operator_wait",
-                            Map.of("name", TerminalSanitizer.sanitizeLine(scope), "what", TerminalSanitizer.sanitizeLine(detail)));
+    static String formatOperatorWait(String locale, String scope, @Nullable String detail, boolean epic, Style style) {
+        return style.paint(Style.Role.ATTENTION,
+                            BULLET + MessageCatalogue.format(locale,
+                                                epic ? "operator.console.notice.operator_wait.epic"
+                                                                    : "operator.console.notice.operator_wait",
+                                                Map.of("name", TerminalSanitizer.sanitizeLine(scope),
+                                                                    "what", TerminalSanitizer.sanitizeLine(detail))));
     }
 
     /**
@@ -501,7 +625,7 @@ public final class ConsoleNotice {
      * @param event  the event data
      * @return the notice, or {@code null}
      */
-    private static @Nullable String answeredElsewhere(String locale, Map<String, Object> event) {
+    private static @Nullable String answeredElsewhere(String locale, Map<String, Object> event, Style style) {
         var channel = stringOf(event, CHANNEL);
         if (channel == null || channel.isBlank() || CHANNEL_CLI.equalsIgnoreCase(channel)) {
             return null;
@@ -510,7 +634,8 @@ public final class ConsoleNotice {
                             TerminalSanitizer.sanitizeLine(textOr(event, ID, "Q-???")),
                             channelText(locale, channel),
                             stringOf(event, "device"),
-                            stringOf(event, "answer"));
+                            stringOf(event, "answer"),
+                            style);
     }
 
     private static String channelText(String locale, String channel) {
@@ -529,14 +654,15 @@ public final class ConsoleNotice {
      * @param event  the event data
      * @return the question notice
      */
-    private static String questionNotice(String locale, Map<String, Object> event) {
+    private static String questionNotice(String locale, Map<String, Object> event, Style style) {
         var source = decisionSource(event);
         return formatQuestion(locale,
                             TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(event, ID, "Q-???"))),
                             TerminalSanitizer.sanitizeLine(firstText(source, event, SCOPE, SUBJECT, "plan")),
                             summaryOf(locale, source),
                             firstText(source, event, "description", "text", null),
-                            recommendationOf(source));
+                            recommendationOf(source),
+                            style);
     }
 
     /**
@@ -545,14 +671,16 @@ public final class ConsoleNotice {
      *
      * @param locale the interface locale
      * @param event  the event data
+     * @param style  the colour roles and weights the terminal allows
      * @return the waiver notice
      */
-    private static String waiverNotice(String locale, Map<String, Object> event) {
+    private static String waiverNotice(String locale, Map<String, Object> event, Style style) {
         var source = decisionSource(event);
         return formatWaiverRequest(locale,
                             TerminalSanitizer.sanitizeLine(textOr(source, ID, textOr(event, ID, "WR-?"))),
                             TerminalSanitizer.sanitizeLine(firstText(source, event, SCOPE, SUBJECT, "plan")),
-                            firstText(source, event, "waiver_gate", "gate", null));
+                            firstText(source, event, "waiver_gate", "gate", null),
+                            style);
     }
 
     /**
@@ -745,11 +873,25 @@ public final class ConsoleNotice {
      * @return formatted quiet notice string
      */
     public static @Nullable String formatReportNotice(String locale, Map<String, Object> event) {
+        return formatReportNotice(locale, event, new Style(false, false));
+    }
+
+    /**
+     * Formats a quiet notice for an incoming report pushed over SSE with design roles.
+     *
+     * @param locale the interface locale
+     * @param event  the event map
+     * @param style  the colour roles and weights the terminal allows
+     * @return formatted quiet notice string
+     */
+    public static @Nullable String formatReportNotice(String locale, Map<String, Object> event, Style style) {
+        Objects.requireNonNull(style, "style");
         var count = wholeCount(event.get(COUNT));
         if (count > 1) {
             var scope = String.valueOf(event.getOrDefault(SCOPE, event.getOrDefault(KEY_PROJECT, "plan-marshall")));
-            return QUIET + MessageCatalogue.format(locale, "operator.console.notice.reports_many",
-                                Map.of(COUNT, count, SCOPE, TerminalSanitizer.sanitizeLine(scope)));
+            return style.paint(Style.Role.MUTED,
+                                QUIET + MessageCatalogue.format(locale, "operator.console.notice.reports_many",
+                                                    Map.of(COUNT, count, SCOPE, TerminalSanitizer.sanitizeLine(scope))));
         }
         var id = String.valueOf(event.getOrDefault(ID, ""));
         var subject = stringOf(event, SUBJECT);
@@ -764,11 +906,14 @@ public final class ConsoleNotice {
         var safeLeaf = TerminalSanitizer.sanitizeLine(leaf);
         var safeSubject = TerminalSanitizer.sanitizeLine(subject);
         if (id.isBlank()) {
-            return QUIET + MessageCatalogue.format(locale, "operator.console.notice.report_line",
-                                Map.of("leaf", safeLeaf, SUBJECT, safeSubject));
+            return style.paint(Style.Role.MUTED,
+                                QUIET + MessageCatalogue.format(locale, "operator.console.notice.report_line",
+                                                    Map.of("leaf", safeLeaf, SUBJECT, safeSubject)));
         }
-        return QUIET + MessageCatalogue.format(locale, "operator.console.notice.report_line_open",
-                            Map.of("leaf", safeLeaf, SUBJECT, safeSubject, ID, TerminalSanitizer.sanitizeLine(id)));
+        return style.paint(Style.Role.MUTED,
+                            QUIET + MessageCatalogue.format(locale, "operator.console.notice.report_line_open",
+                                                Map.of("leaf", safeLeaf, SUBJECT, safeSubject,
+                                                                    ID, TerminalSanitizer.sanitizeLine(id))));
     }
 
     private static @Nullable String stringOf(Map<String, Object> event, String key) {
