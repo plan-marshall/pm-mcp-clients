@@ -1790,13 +1790,13 @@
     margin: 0;
     padding: var(--space-2) var(--space-6);
     background-color: var(--color-success-subtle);
-    color: var(--color-success-text);
+    color: var(--color-success);
     font-size: var(--text-sm);
   }
 
   .designer__note {
-    background-color: var(--color-warning-subtle);
-    color: var(--color-warning-text);
+    background-color: var(--color-attention-subtle);
+    color: var(--color-attention-text);
   }
 
   .designer__intake {
@@ -1880,7 +1880,7 @@
   }
 
   .designer__unit-row--active {
-    background-color: var(--color-primary-subtle);
+    background-color: var(--color-brand-subtle);
   }
 
   .designer__unit-open {
@@ -1921,7 +1921,7 @@
     align-items: center;
     justify-content: space-between;
     padding: var(--space-1) var(--space-3);
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .designer__editor-wrap {
@@ -1929,7 +1929,7 @@
     display: grid;
     grid-template-columns: auto 1fr;
     overflow: hidden;
-    background-color: var(--color-bg-inset);
+    background-color: var(--color-bg-subtle);
   }
 
   .designer__gutter {
@@ -1973,7 +1973,7 @@
     font-family: var(--font-mono, monospace);
     font-size: var(--text-sm);
     line-height: 1.6;
-    background-color: var(--color-bg-inset);
+    background-color: var(--color-bg-subtle);
     color: var(--color-text-primary);
   }
 
@@ -2030,8 +2030,8 @@
   }
 
   .designer__structure-state--active {
-    border-left-color: var(--color-primary);
-    background-color: var(--color-primary-subtle);
+    border-left-color: var(--color-brand);
+    background-color: var(--color-brand-subtle);
   }
 
   .designer__structure-state--finding {
@@ -2100,9 +2100,9 @@
     flex-direction: column;
     gap: var(--space-1);
     padding: var(--space-2);
-    border: 1px solid var(--color-warning-border);
+    border: 1px solid var(--color-attention);
     border-radius: var(--radius-sm);
-    background-color: var(--color-warning-subtle);
+    background-color: var(--color-attention-subtle);
     margin-bottom: var(--space-2);
   }
 
@@ -2212,7 +2212,7 @@
   }
 
   .diff-row--change {
-    background-color: var(--color-warning-subtle);
+    background-color: var(--color-attention-subtle);
   }
 
   .diff-no {

@@ -852,7 +852,7 @@
   .change-map-diagram {
     margin: 0;
     padding: var(--space-3);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     background: var(--color-bg-subtle);
     font-size: var(--text-xs);
@@ -870,7 +870,7 @@
 
   .breakdown-group {
     margin-top: var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
     padding-top: var(--space-3);
   }
 

@@ -118,10 +118,6 @@ Each size carries its line height as `--line-height-xs` to `--line-height-3xl`; 
 * *Motion*: `--duration-fast` 120 ms, `--duration-base` 200 ms and `--ease-standard` `cubic-bezier(0.2, 0, 0, 1)`; `prefers-reduced-motion: reduce` sets both durations to `0ms`, so everything that takes its duration from a token stops, and `base.css` turns off smooth scrolling. A component that still hard-codes a duration is migrated to the motion tokens in VD-S-06.
 * *Breakpoints*: `--breakpoint-tablet` 768 px and `--breakpoint-desktop` 1280 px name the three widths of the proposal: phone below 768 px, tablet 768–1279 px, desktop from 1280 px.
 
-=== Old Token Names as Aliases
-
-During the migration every v1 token name stays declared once in `:root` as `var(--<v2 token>)`, so a view that still names `--color-primary`, `--color-warning`, `--shadow-sm` or any other v1 name renders the v2 value of its theme. The two mappings the proposal states are `--color-primary: var(--color-brand)` and `--color-warning: var(--color-attention)`; a pair of the same kind exists for every v1 name. `--color-star` maps onto `--color-attention-text`, because the favourite star renders as text and the attention dot colour does not meet the normal-text threshold on a light surface. `pm-web-app/src/styles/tokens.test.ts` asserts every mapping; VD-S-08 removes them.
-
 === Base Reset Invariant
 
 All interactive elements (`button`, `input`, `select`, `textarea`) in `pm-web-app/src/styles/base.css` must declare:
@@ -197,13 +193,13 @@ The test pyramid enforces theme readability across three automated tiers:
 
 . **Static & Token Unit Tests (`pm-web-app/src/styles/tokens.test.ts`):**
   * Verifies exact key parity between `:root`, `[data-theme="light"]`, `@media (prefers-color-scheme: dark)`, and `[data-theme="dark"]` for every token of VD-P-02.
-  * Asserts the type scale of VD-P-03, the spacing, radius, elevation, motion and breakpoint tokens of VD-P-04, and every old token name as an alias of its v2 token.
+  * Asserts the type scale of VD-P-03, and the spacing, radius, elevation, motion and breakpoint tokens of VD-P-04.
   * Audits the WCAG 2.1 AA contrast of the declared pairs in light, dark, and system-dark: every text pair at 4.5:1 or above, every state dot at 3:1 or above, and `--control-border` at 3:1 or above against `--control-bg` and `--color-bg-app`/`--color-bg-surface`/`--color-bg-raised`/`--color-bg-subtle`.
   * Parses all `.svelte` and `.css` files to ensure every `var(--...)` reference exists in the token catalogue.
   * Static regex scanner asserting zero hard-coded `#hex`, `rgb()`, or `hsl()` literals outside the documented colour-literal exceptions.
 
 . **Component Theme Tests (`pm-web-app/src/lib/views/theme.test.ts`):**
-  * Reads `--color-primary` → `--color-brand` on `--color-bg-surface` from `tokens.css` via `parseThemes` and `tokenOf` across `light`, `:root`, `dark`, and system-dark, verifying ≥ 4.5:1 contrast.
+  * Reads `--color-text-primary` on `--color-bg-surface` from `tokens.css` via `parseThemes` and `tokenOf` across `light`, `:root`, `dark`, and system-dark, verifying ≥ 4.5:1 contrast.
   * Mounts representative components (`EpicView`, `OverviewView`, `FindingsReviewModal`) under `data-theme="light"` and `data-theme="dark"`.
   * Asserts computed token styles, classes, and explicit readability on the "Prüfen" action button and modal dialogs.
 

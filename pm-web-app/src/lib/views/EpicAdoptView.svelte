@@ -102,7 +102,7 @@
   }
 
   .epic-adopt__failure {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
   }
 
   .epic-adopt__actions {

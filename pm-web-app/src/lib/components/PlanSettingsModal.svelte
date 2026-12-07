@@ -373,8 +373,8 @@
   .settings-modal__notice {
     margin: 0 0 var(--space-2) 0;
     padding: var(--space-2);
-    border-left: 3px solid var(--color-warning);
-    background-color: var(--color-warning-subtle);
+    border-left: 3px solid var(--color-attention);
+    background-color: var(--color-attention-subtle);
     font-size: var(--text-sm);
   }
 
@@ -384,9 +384,9 @@
     gap: var(--space-2);
     margin: 0 0 var(--space-3) 0;
     padding: var(--space-3);
-    border: 1px solid var(--color-warning);
+    border: 1px solid var(--color-attention);
     border-radius: var(--radius-md);
-    background-color: var(--color-warning-subtle);
+    background-color: var(--color-attention-subtle);
   }
 
   .settings-modal__conflict-title {

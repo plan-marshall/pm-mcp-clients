@@ -224,13 +224,13 @@
     background-color: var(--color-bg-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-2);
     overflow: hidden;
   }
 
   .revoked-banner {
     background-color: var(--color-danger-subtle);
-    border-bottom: 1px solid var(--color-danger-border);
+    border-bottom: 1px solid var(--color-danger);
     padding: var(--space-4) var(--space-6);
   }
 
@@ -344,7 +344,7 @@
   .pair-card__footer {
     display: flex;
     justify-content: flex-end;
-    border-top: 1px solid var(--color-border-subtle);
+    border-top: 1px solid var(--color-border);
     padding-top: var(--space-4);
   }
 
