@@ -40,10 +40,7 @@ import de.planmarshall.mock.runtime.MockTiming;
 import de.planmarshall.operator.transcript.TerminalTestDriver;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -498,7 +495,7 @@ class StartDialogueTest {
                             "plan", "add", "--project", PROJECT, "--entry", CHAT_ENTRY);
         assertAll(
                             () -> assertTrue(rendered.contains(
-                                                "Chat · a new plan in " + PROJECT + " · with refine · the request"),
+                                                                    "Chat · a new plan in " + PROJECT + " · with refine · the request"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("an empty first line leaves it"), rendered),
                             () -> assertTrue(rendered.contains("What did you understand, and what is unclear?"),
@@ -507,7 +504,7 @@ class StartDialogueTest {
                             () -> assertTrue(rendered.contains("Proposed addition to the description"), rendered),
                             () -> assertTrue(rendered.contains("An addition to the description"), rendered),
                             () -> assertTrue(rendered.contains(
-                                                "Left the chat; it stays with a new plan in " + PROJECT + "."),
+                                                                    "Left the chat; it stays with a new plan in " + PROJECT + "."),
                                                 rendered),
                             () -> assertTrue(rendered.contains("Left the start"), rendered));
     }
@@ -588,7 +585,7 @@ class StartDialogueTest {
         assertAll(
                             () -> assertEquals(0, outcome.code(), rendered),
                             () -> assertTrue(rendered.contains(
-                                                "Left the chat; it stays with a new plan in " + PROJECT + "."),
+                                                                    "Left the chat; it stays with a new plan in " + PROJECT + "."),
                                                 rendered),
                             () -> assertFalse(rendered.contains("The chat has ended"), rendered),
                             () -> assertFalse(outcome.wasPosted(ChatRoutes.entry(CHAT_ENTRY).end())));
@@ -646,7 +643,7 @@ class StartDialogueTest {
                             "epic", "add", "--project", PROJECT);
         assertAll(
                             () -> assertTrue(rendered.contains(
-                                                "Chat · a new epic in " + PROJECT + " · with decompose · the request"),
+                                                                    "Chat · a new epic in " + PROJECT + " · with decompose · the request"),
                                                 rendered),
                             () -> assertTrue(rendered.contains("Left the chat; it stays with a new epic in "
                                                 + PROJECT + "."), rendered),

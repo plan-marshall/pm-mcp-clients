@@ -154,7 +154,7 @@ final class StartApi {
         }
         var chat = chat(send(HttpRequest.get(routes.chat())));
         for (int read = 1; read < replyWait.reads() && isWriting(chat) && !Thread.currentThread().isInterrupted();
-                            read++) {
+             read++) {
             LockSupport.parkNanos(replyWait.pause().toNanos());
             if (Thread.currentThread().isInterrupted()) {
                 return chat;

@@ -30,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.awaitility.Awaitility;
 
+import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.decomposition.DecompositionInstructRequest;
 import de.planmarshall.api.decomposition.InstructAction;
@@ -310,7 +311,7 @@ class StartApiTest {
             }
         });
         var waiting = new StartApi(context, new StartApi.ReplyWait(5, Duration.ofSeconds(10)));
-        var chatRef = new AtomicReference<de.planmarshall.api.chat.ChatResource>();
+        var chatRef = new AtomicReference<ChatResource>();
         var failureRef = new AtomicReference<Throwable>();
         var interruptedFlag = new AtomicBoolean();
         var message = Generators.letterStrings(6, 12).next();

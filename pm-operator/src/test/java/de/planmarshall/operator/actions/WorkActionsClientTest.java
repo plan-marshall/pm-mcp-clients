@@ -96,15 +96,15 @@ class WorkActionsClientTest {
 
         assertAll(
                             () -> assertEquals(List.of(
-                                                "POST " + routes.chat(),
-                                                "GET " + routes.chat(),
-                                                "POST " + routes.turns(),
-                                                "GET " + routes.page(turnId),
-                                                "POST " + routes.accept(),
-                                                "POST " + routes.reject(),
-                                                "POST " + routes.stop(turnId),
-                                                "POST " + routes.end(),
-                                                "GET /api/v1/entries/" + entryId + "/events"),
+                                                                    "POST " + routes.chat(),
+                                                                    "GET " + routes.chat(),
+                                                                    "POST " + routes.turns(),
+                                                                    "GET " + routes.page(turnId),
+                                                                    "POST " + routes.accept(),
+                                                                    "POST " + routes.reject(),
+                                                                    "POST " + routes.stop(turnId),
+                                                                    "POST " + routes.end(),
+                                                                    "GET /api/v1/entries/" + entryId + "/events"),
                                                 requests),
                             () -> assertTrue(requests.stream().noneMatch(r -> r.contains("/plans/"))));
     }
