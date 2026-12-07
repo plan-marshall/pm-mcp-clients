@@ -26,10 +26,10 @@ import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
-import de.planmarshall.operator.tui.TuiRowText;
 import de.planmarshall.operator.tui.TuiSegment;
 
 /**
@@ -181,7 +181,6 @@ public final class ProjectWorkLevel {
     private TuiRow formatEpicRow(ActiveEpicSummary epic, String locale, Clock clock) {
         boolean needs = OverviewFormatting.needsOperator(epic);
         var markerText = OverviewFormatting.formatAttentionMarker(locale, epic.needsOperatorKind(), epic.needsOperatorCount());
-        var markerCol = formatMarkerColumn(markerText);
 
         var kindText = OverviewFormatting.EPIC_GLYPH + " " + MessageCatalogue.format(locale, "common.kind.epic", Map.of());
         var title = OverviewFormatting.clean(epic.title());
@@ -201,10 +200,15 @@ public final class ProjectWorkLevel {
         }
         var details = detailsParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailsParts);
 
-        return new TuiRow(epic.epicId(), List.of(
-                                                markerText.isEmpty() ? TuiSegment.plain(markerCol)
-                                                                    : TuiSegment.styled(markerCol, Style.Role.ATTENTION),
-                                                TuiSegment.plain(String.format("%s  %-30s %s", kindText, title, progress))),
+        return TuiRow.laidOut(epic.epicId(),
+                            RowLayout.builder()
+                                                .need(OverviewFormatting.needText(locale, epic.needsOperatorKind(),
+                                                                    epic.needsOperatorCount()),
+                                                                    labelRole(markerText))
+                                                .state("", null)
+                                                .title(kindText + "  " + title)
+                                                .facts(progress)
+                                                .build(),
                             details, needs, true);
     }
 
@@ -215,41 +219,35 @@ public final class ProjectWorkLevel {
 
         var kind = OverviewFormatting.PLAN_GLYPH + " " + MessageCatalogue.format(locale, "common.kind.plan", Map.of());
         var title = OverviewFormatting.clean(plan.title());
-        var stateStr = plan.currentPhase() + DOT_SEPARATOR + OverviewFormatting.formatPhaseState(locale, plan.phaseState(), plan.pausingPoint());
+        var stateText = OverviewFormatting.stateGlyph(plan.phaseState()) + " "
+                            + OverviewFormatting.shortPhaseState(locale, plan.phaseState());
+        var stateRole = OverviewFormatting.stateRole(plan.phaseState());
 
         var detailParts = buildPlanDetailParts(plan, locale, clock, helpVisible, insideEpic);
         var details = detailParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailParts);
-        var segments = new ArrayList<TuiSegment>(3);
-        if (treeBranch != null) {
-            // Nested child under epic: e.g. "        ├─    ▸ plan  Overview resource...   execute · running"
-            segments.add(TuiSegment.plain(String.format("        %-6s%s  %-30s ", treeBranch, kind, title)));
-        } else {
-            var markerCol = formatMarkerColumn(markerText);
-            segments.add(markerText.isEmpty() ? TuiSegment.plain(markerCol)
-                                : TuiSegment.styled(markerCol, Style.Role.ATTENTION));
-            segments.add(TuiSegment.plain(String.format("%s  %-30s ", kind, title)));
+        var factsParts = new ArrayList<String>();
+        factsParts.add(OverviewFormatting.clean(plan.currentPhase()));
+        var longState = OverviewFormatting.formatPhaseState(locale, plan.phaseState(), plan.pausingPoint());
+        var shortState = OverviewFormatting.shortPhaseState(locale, plan.phaseState());
+        if (!longState.equalsIgnoreCase(shortState)) {
+            factsParts.add(longState);
         }
-        var stateRole = roleOfPhaseState(plan.phaseState());
-        var state = stateStr.stripTrailing();
-        segments.add(stateRole == null ? TuiSegment.plain(state) : TuiSegment.styled(state, stateRole));
-        return new TuiRow(plan.planId(), segments, details, needs, true);
+        var facts = String.join(DOT_SEPARATOR, factsParts);
+        var planKind = treeBranch == null ? kind : "    " + treeBranch + " " + kind;
+        return TuiRow.laidOut(plan.planId(),
+                            RowLayout.builder()
+                                                .need(OverviewFormatting.needText(locale, plan.needsOperatorKind(),
+                                                                    plan.needsOperatorCount()),
+                                                                    labelRole(markerText))
+                                                .state(stateText, stateRole)
+                                                .title(planKind + "  " + title)
+                                                .facts(facts)
+                                                .build(),
+                            details, needs, true);
     }
 
-    /**
-     * @param phaseState the raw phase state of a plan, or {@code null}
-     * @return the role the design gives the state, or {@code null} for a state it does not colour
-     */
-    private static Style.@Nullable Role roleOfPhaseState(@Nullable String phaseState) {
-        if (phaseState == null || phaseState.isBlank()) {
-            return Style.Role.RUNNING;
-        }
-        return switch (phaseState) {
-            case RUNNING -> Style.Role.RUNNING;
-            case "pausing", "paused", "held", "waiting", "waiting_for_you" -> Style.Role.ATTENTION;
-            case "failed" -> Style.Role.DANGER;
-            case "done", "completed", "merged" -> Style.Role.DONE;
-            default -> null;
-        };
+    private static Style.@Nullable Role labelRole(String markerText) {
+        return markerText.isEmpty() ? null : Style.Role.ATTENTION;
     }
 
     private static List<String> buildPlanDetailParts(ActivePlanSummary plan, String locale, Clock clock,
@@ -286,8 +284,8 @@ public final class ProjectWorkLevel {
         if (plan.phaseEnteredAt() != null) {
             var phaseDur = OverviewFormatting.clean(Display.duration(locale, plan.phaseEnteredAt(), clock));
             if (!phaseDur.isEmpty()) {
-                detailParts.add(MessageCatalogue.format(locale, "overview.time.in_phase",
-                                    Map.of("phase", OverviewFormatting.clean(plan.currentPhase()), KEY_DURATION, phaseDur)));
+                detailParts.add(MessageCatalogue.format(locale, "overview.time.in_phase_only",
+                                    Map.of(KEY_DURATION, phaseDur)));
             }
         }
     }
@@ -322,9 +320,11 @@ public final class ProjectWorkLevel {
         if (setupNeedsOperator) {
             var marker = MessageCatalogue.format(locale, "overview.needs.setup", Map.of());
             var text = MessageCatalogue.format(locale, "overview.project.setup", Map.of());
-            var line = String.format("%-18s %s", "! " + marker, text);
-            rows.add(new TuiRow("setup:" + detail.projectId(),
-                                TuiRowText.segments(line, new TuiRowText.Mark("! " + marker, Style.Role.ATTENTION)),
+            rows.add(TuiRow.laidOut("setup:" + detail.projectId(),
+                                RowLayout.builder()
+                                                    .need("! " + marker, Style.Role.ATTENTION)
+                                                    .title(text)
+                                                    .build(),
                                 null, true, true));
         }
     }
@@ -344,26 +344,15 @@ public final class ProjectWorkLevel {
                                 Map.of("unit", unitTitle, "state", state));
         }
 
-        String line;
-        String marker = null;
-        if (failed) {
-            marker = MessageCatalogue.format(locale, "overview.needs.landing_failed", Map.of());
-            line = String.format("%-18s %s", marker, text);
-        } else {
-            line = "  " + text;
-        }
-
         var id = "landing:" + (landing.unit() != null ? landing.unit() : landing.kind());
-        return new TuiRow(id, marker == null ? List.of(TuiSegment.plain(line.stripTrailing()))
-                                                : TuiRowText.segments(line.stripTrailing(),
-                                                new TuiRowText.Mark(marker, Style.Role.DANGER)),
+        return TuiRow.laidOut(id,
+                            RowLayout.builder()
+                                                .need(failed
+                                                                    ? OverviewFormatting.needText(locale, "landing_failed", 1)
+                                                                    : "",
+                                                                    failed ? Style.Role.DANGER : null)
+                                                .title(text)
+                                                .build(),
                             null, failed, false);
-    }
-
-    private static String formatMarkerColumn(String markerText) {
-        if (markerText.isEmpty()) {
-            return "              ";
-        }
-        return String.format("%-14s", markerText);
     }
 }

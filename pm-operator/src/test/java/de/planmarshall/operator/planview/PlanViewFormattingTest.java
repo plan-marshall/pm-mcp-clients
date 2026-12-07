@@ -11,11 +11,11 @@ package de.planmarshall.operator.planview;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.process.LeafTask;
-import de.planmarshall.api.process.NodeState;
 import de.planmarshall.api.process.ProcessTokens;
 
 import org.junit.jupiter.api.DisplayName;
@@ -45,25 +45,6 @@ class PlanViewFormattingTest {
                             () -> assertEquals("1 h 5 min", Display.duration("en", 3900)),
                             () -> assertEquals("2 d", Display.duration("en", 172_800)),
                             () -> assertEquals("2 T", Display.duration("de", 172_800))
-        );
-    }
-
-    @Test
-    @DisplayName("every node state has its label, including the run counts")
-    void nodeStates() {
-        assertAll(
-                            () -> assertEquals("done", PlanViewFormatting.nodeState("en", NodeState.DONE, 1, 1)),
-                            () -> assertEquals("done \u00d72", PlanViewFormatting.nodeState("en", NodeState.DONE, 2, 1)),
-                            () -> assertEquals("running", PlanViewFormatting.nodeState("en", NodeState.RUNNING, 1, 1)),
-                            () -> assertEquals("running \u00b7 run 3",
-                                                PlanViewFormatting.nodeState("en", NodeState.RUNNING, 1, 3)),
-                            () -> assertEquals("waiting for you",
-                                                PlanViewFormatting.nodeState("en", NodeState.WAITING_FOR_OPERATOR, 1, 1)),
-                            () -> assertEquals("failed", PlanViewFormatting.nodeState("en", NodeState.FAILED, 1, 1)),
-                            () -> assertEquals("not taken", PlanViewFormatting.nodeState("en", NodeState.NOT_TAKEN, 1, 1)),
-                            () -> assertEquals("not in this plan",
-                                                PlanViewFormatting.nodeState("en", NodeState.NOT_IN_PLAN, 1, 1)),
-                            () -> assertEquals("planned", PlanViewFormatting.nodeState("en", NodeState.PLANNED, 1, 1))
         );
     }
 
@@ -104,7 +85,7 @@ class PlanViewFormattingTest {
     }
 
     @Test
-    @DisplayName("a task line carries id, role, harness, model, attempt, status, outcome and duration")
+    @DisplayName("a task line carries id, role, harness, model and attempt, never its state or duration")
     void taskLine() {
         var task = new LeafTask("TASK-003", "implement", "claude", "sonnet", 2, "running", null, 360, 48000, null, null);
         var line = PlanViewFormatting.taskLine("en", task);
@@ -113,14 +94,13 @@ class PlanViewFormattingTest {
                             () -> assertTrue(line.contains("implement")),
                             () -> assertTrue(line.contains("claude sonnet")),
                             () -> assertTrue(line.contains("attempt 2")),
-                            () -> assertTrue(line.contains("running")),
-                            () -> assertTrue(line.contains("6 min"))
+                            () -> assertFalse(line.contains("running"), line),
+                            () -> assertFalse(line.contains("6 min"), line)
         );
-        assertEquals("TASK-1 \u00b7 implement \u00b7 agent default \u00b7 attempt 1 \u00b7 planned \u00b7 none",
+        assertEquals("TASK-1 \u00b7 implement \u00b7 agent default \u00b7 attempt 1",
                             PlanViewFormatting.taskLine("en",
                                                 new LeafTask("TASK-1", "implement", null, null, 1, "planned", null, 0,
                                                                     0, null, null)));
-        assertEquals("\u2713 line", PlanViewFormatting.withGlyph("\u2713", "line"));
     }
 
     @Test
@@ -160,12 +140,11 @@ class PlanViewFormattingTest {
                             () -> assertEquals("l\u00e4uft", PlanViewFormatting.taskStatus("de", "running")),
                             () -> assertEquals("Erfolg", PlanViewFormatting.taskOutcome("de", "success")),
                             () -> assertEquals("Fehlschlag", PlanViewFormatting.taskOutcome("de", "failure")),
-                            () -> assertEquals("l\u00e4uft", PlanViewFormatting.jobStatus("de", "running")),
                             () -> assertEquals("Fehlschlag", PlanViewFormatting.jobOutcome("de", "failure")),
                             () -> assertEquals("unbekannt", PlanViewFormatting.taskStatus("de", "submitted")),
                             () -> assertEquals("keine", PlanViewFormatting.taskOutcome("de", null))
         );
-        assertEquals("TASK-1 \u00b7 implement \u00b7 agent default \u00b7 Versuch 1 \u00b7 fertig \u00b7 Erfolg",
+        assertEquals("TASK-1 \u00b7 implement \u00b7 agent default \u00b7 Versuch 1",
                             PlanViewFormatting.taskLine("de",
                                                 new LeafTask("TASK-1", "implement", null, null, 1, "done", "success",
                                                                     0, 0, null, null)));

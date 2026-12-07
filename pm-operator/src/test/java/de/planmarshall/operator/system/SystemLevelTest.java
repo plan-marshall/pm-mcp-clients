@@ -273,7 +273,8 @@ class SystemLevelTest {
             var figure = figures.get(i);
             var row = rows.get(i);
             assertEquals(figure.id(), row.id());
-            assertEquals(SystemView.rowLine(figure), row.line());
+            assertTrue(row.line().contains(figure.label()), row.line());
+            assertTrue(row.line().contains(figure.line()), row.line());
             assertEquals(SystemView.rowDetails(figure), row.details());
             var levelFigure = SystemLevel.figureOf(row.id());
             assertNotNull(levelFigure, row.id());

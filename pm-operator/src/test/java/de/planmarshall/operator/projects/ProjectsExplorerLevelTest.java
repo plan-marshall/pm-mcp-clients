@@ -58,7 +58,7 @@ class ProjectsExplorerLevelTest {
         assertTrue(text.contains("Identity (2 of 10)"), text);
         assertTrue(text.contains("Favourites"), text);
         assertTrue(text.contains("pm-mcp-clients"), text);
-        assertTrue(text.contains("needs you: 2"), text);
+        assertTrue(text.contains("! 2"), text);
         assertTrue(text.contains("3 plans \u00b7 1 epic"), text);
         assertTrue(text.contains("2 min ago"), text);
         assertTrue(text.contains("Recent"), text);

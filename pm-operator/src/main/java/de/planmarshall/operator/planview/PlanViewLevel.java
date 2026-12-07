@@ -30,13 +30,12 @@ import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.report.TokenFormat;
 import de.planmarshall.operator.ChatRevisionText;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiKeyAction;
 import de.planmarshall.operator.tui.TuiKeyRegistry;
-import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
-import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * Level 3 of the full-screen view: one plan's process as a tree that opens and closes
@@ -580,15 +579,14 @@ public final class PlanViewLevel {
         var state = NodeState.fromValue(node.state());
         if (state == NodeState.NOT_IN_PLAN) {
             if (showNonLane) {
-                rows.add(new TuiRow(NODE_PREFIX + node.nodeId(), notInPlanLine(node, depth, locale), null, false,
-                                    false));
+                rows.add(TuiRow.laidOut(NODE_PREFIX + node.nodeId(), notInPlanLine(node, depth, locale), null));
             }
             return;
         }
         boolean children = hasChildren(node);
         boolean open = expandedNodes.contains(node.nodeId());
-        var line = nodeLine(node, depth, children, open, locale);
-        rows.add(new TuiRow(NODE_PREFIX + node.nodeId(), line, null,
+        var layout = nodeLine(node, depth, children, open, locale);
+        rows.add(TuiRow.laidOut(NODE_PREFIX + node.nodeId(), layout, null,
                             state == NodeState.WAITING_FOR_OPERATOR, children));
         if (!open) {
             return;
@@ -603,38 +601,91 @@ public final class PlanViewLevel {
                                 childIndent + MessageCatalogue.format(locale, "plan.leaf.tasks_done",
                                                     Map.of(ARG_DONE, done, ARG_TOTAL, node.leafTasks().size()))));
             for (var task : node.leafTasks()) {
-                rows.add(TuiRow.leaf(TASK_PREFIX + task.taskId(),
-                                    childIndent + PlanViewFormatting.withGlyph(taskGlyph(task.status(), ascii),
-                                                        PlanViewFormatting.taskLine(locale, task))));
+                var taskState = taskGlyph(task.status(), ascii) + " "
+                                    + PlanViewFormatting.shortTaskState(locale, task.status());
+                rows.add(TuiRow.laidOut(TASK_PREFIX + task.taskId(),
+                                    RowLayout.builder()
+                                                        .state(taskState, taskRole(task.status()))
+                                                        .title(childIndent + PlanViewFormatting.taskLine(locale, task))
+                                                        .facts(taskFacts(locale, task))
+                                                        .build(),
+                                    null));
             }
         }
         var job = node.leafJob();
         if (job != null) {
-            rows.add(TuiRow.leaf(DETAIL_PREFIX + node.nodeId() + ":job",
-                                childIndent + PlanViewFormatting.withGlyph(jobGlyph(job), jobLine(locale, job))));
+            var jobState = taskGlyph(job.status(), ascii) + " "
+                                + PlanViewFormatting.shortTaskState(locale, job.status());
+            rows.add(TuiRow.laidOut(DETAIL_PREFIX + node.nodeId() + ":job",
+                                RowLayout.builder()
+                                                    .state(jobState, taskRole(job.status()))
+                                                    .title(childIndent + jobLine(locale, job))
+                                                    .facts(jobFacts(locale, job))
+                                                    .build(),
+                                null));
         }
         for (var sub : node.subNodes()) {
             appendNode(rows, sub, depth + 1, locale);
         }
     }
 
-    private List<TuiSegment> nodeLine(ProcessNode node, int depth, boolean children, boolean open, String locale) {
+    /**
+     * @param status the task's or job's status as the runtime sent it, or {@code null}
+     * @return the role the design gives the state cell, or {@code null} for a neutral status
+     */
+    private static Style.@Nullable Role taskRole(@Nullable String status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status.toLowerCase(Locale.ROOT)) {
+            case STATUS_DONE, STATUS_SUBMITTED, "success" -> Style.Role.DONE;
+            case "running", "executing" -> Style.Role.RUNNING;
+            case "waiting", "waiting_for_you" -> Style.Role.ATTENTION;
+            case "failed", "failure" -> Style.Role.DANGER;
+            default -> null;
+        };
+    }
+
+    private static String taskFacts(String locale, LeafTask task) {
+        var parts = new ArrayList<String>(3);
+        if (task.durationSeconds() > 0) {
+            parts.add(Display.duration(locale, task.durationSeconds()));
+        }
+        if (task.outcome() != null && !task.outcome().isBlank()) {
+            parts.add(PlanViewFormatting.taskOutcome(locale, task.outcome()));
+        }
+        if (task.offTrack() != null) {
+            parts.add(MessageCatalogue.format(locale, "operator.plan.tree.off_track",
+                                Map.of("signal", PlanViewFormatting.clean(task.offTrack().signal()))));
+        }
+        return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
+    }
+
+    private static String jobFacts(String locale, LeafJob job) {
+        var parts = new ArrayList<String>(3);
+        if (job.durationSeconds() > 0) {
+            parts.add(Display.duration(locale, job.durationSeconds()));
+        }
+        if (job.waitsSlot()) {
+            parts.add(MessageCatalogue.format(locale, "plan.leaf.job_waits_slot", Map.of()));
+        }
+        if (job.outcome() != null && !job.outcome().isBlank()) {
+            parts.add(PlanViewFormatting.jobOutcome(locale, job.outcome()));
+        }
+        return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
+    }
+
+    private RowLayout nodeLine(ProcessNode node, int depth, boolean children, boolean open, String locale) {
         var state = NodeState.fromValue(node.state());
         var indent = CHILD_INDENT.repeat(depth);
         var expand = expandMarker(children, open);
-        var stateLabel = PlanViewFormatting.nodeState(locale, state, node.runCount(), node.currentRun());
-        var title = nodeTitle(node, locale);
-        var info = nodeInfo(node, locale);
-        var stateCell = Glyphs.stateGlyph(state, ascii) + " " + TuiLayout.pad(stateLabel, 16);
-        var base = indent + expand + stateCell + " " + TuiLayout.pad(title, 30);
-        var line = info.isEmpty() ? base.stripTrailing() : base + " " + info;
-        var role = roleOf(state);
-        if (role == null) {
-            return List.of(TuiSegment.plain(line));
-        }
-        var rest = line.substring(indent.length() + expand.length() + stateCell.length());
-        return List.of(TuiSegment.plain(indent + expand), new TuiSegment(stateCell, role),
-                            TuiSegment.plain(rest));
+        var stateCell = Glyphs.stateGlyph(state, ascii) + " " + PlanViewFormatting.shortState(locale, state);
+        var title = indent + expand + nodeTitle(node, locale);
+        return RowLayout.builder()
+                            .state(stateCell, roleOf(state))
+                            .title(title)
+                            .facts(nodeInfo(node, state, locale))
+                            .build();
     }
 
     /**
@@ -652,28 +703,31 @@ public final class PlanViewLevel {
         };
     }
 
-    private List<TuiSegment> notInPlanLine(ProcessNode node, int depth, String locale) {
+    private RowLayout notInPlanLine(ProcessNode node, int depth, String locale) {
         var reason = node.pruneReason() != null && !node.pruneReason().isBlank()
                             ? " (" + PlanViewFormatting.clean(node.pruneReason()).replace('_', ' ') + ")"
                             : "";
-        return List.of(TuiSegment.plain(CHILD_INDENT.repeat(depth)
-                            + Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, ascii) + " "
-                            + MessageCatalogue.format(locale, "plan.node.state.not_in_plan", Map.of())
-                            + ": " + stripKindTitle(node) + reason));
+        var state = Glyphs.stateGlyph(NodeState.NOT_IN_PLAN, ascii);
+        return RowLayout.builder()
+                            .state(state, null)
+                            .title(CHILD_INDENT.repeat(depth)
+                                                + MessageCatalogue.format(locale, "plan.node.state.not_in_plan", Map.of())
+                                                + ": " + stripKindTitle(node) + reason)
+                            .build();
     }
 
-    private String nodeInfo(ProcessNode node, String locale) {
+    private String nodeInfo(ProcessNode node, NodeState state, String locale) {
         var parts = new ArrayList<String>();
+        if (state == NodeState.RUNNING && node.currentRun() > 1) {
+            parts.add(MessageCatalogue.format(locale, "operator.plan.tree.run",
+                                Map.of("run", node.currentRun())));
+        }
+        if (state == NodeState.DONE && node.runCount() > 1) {
+            parts.add(MessageCatalogue.format(locale, "plan.node.state.times",
+                                Map.of("count", node.runCount())));
+        }
         if (node.durationSeconds() > 0) {
             parts.add(Display.duration(locale, node.durationSeconds()));
-        }
-        if (!node.leafTasks().isEmpty()) {
-            long done = node.leafTasks().stream()
-                                .filter(task -> STATUS_DONE.equalsIgnoreCase(task.status())
-                                                    || STATUS_SUBMITTED.equalsIgnoreCase(task.status()))
-                                .count();
-            parts.add(MessageCatalogue.format(locale, "plan.leaf.tasks_done",
-                                Map.of(ARG_DONE, done, ARG_TOTAL, node.leafTasks().size())));
         }
         if (node.waitsFor() != null && !node.waitsFor().isBlank()) {
             parts.add(PlanViewFormatting.clean(node.waitsFor()));
@@ -690,14 +744,7 @@ public final class PlanViewLevel {
 
     private static String jobLine(String locale, LeafJob job) {
         return MessageCatalogue.format(locale, "plan.leaf.job", Map.of(
-                            "kind", PlanViewFormatting.clean(job.kind()),
-                            "status", PlanViewFormatting.jobStatus(locale, job.status()),
-                            "duration", Display.duration(locale, job.durationSeconds()),
-                            "outcome", PlanViewFormatting.jobOutcome(locale, job.outcome())));
-    }
-
-    private String jobGlyph(LeafJob job) {
-        return taskGlyph(job.status(), ascii);
+                            "kind", PlanViewFormatting.clean(job.kind())));
     }
 
     /**

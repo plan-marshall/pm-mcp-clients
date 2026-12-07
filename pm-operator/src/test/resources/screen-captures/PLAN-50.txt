@@ -1,0 +1,45 @@
+# PLAN-50's terminal check: the one column grid, the task and phase states in one column, the
+# repeats removed and the colour roles of the views, at the documented sizes and in both languages.
+#
+# One capture per line, pipe separated:
+#   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
+#
+# The reports and the projects explorer are reached by their keys, so their captures are the
+# `.after` screens of the keys named last. The printed tree is `plan fix-relay --all`, the plan tree
+# the client prints outside a view.
+
+overview-120x30-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | -
+overview-100x30-en | running-work | - | plans | q | 100x30 | en_US.UTF-8 | - | -
+overview-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | -
+overview-120x30-de | running-work | - | plans | q | 120x30 | de_DE.UTF-8 | - | -
+overview-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | -
+
+plan-view-120x30-en | running-work | - | plan fix-relay | q | 120x30 | en_US.UTF-8 | - | -
+plan-view-100x30-en | running-work | - | plan fix-relay | q | 100x30 | en_US.UTF-8 | - | -
+plan-view-80x24-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | - | -
+plan-view-120x30-de | running-work | - | plan fix-relay | q | 120x30 | de_DE.UTF-8 | - | -
+plan-view-80x24-de | running-work | - | plan fix-relay | q | 80x24 | de_DE.UTF-8 | - | -
+
+system-120x30-en | reports-and-system | - |  | - | 120x30 | en_US.UTF-8 | - | system\n
+system-100x30-en | reports-and-system | - |  | - | 100x30 | en_US.UTF-8 | - | system\n
+system-80x24-en | reports-and-system | - |  | - | 80x24 | en_US.UTF-8 | - | system\n
+system-120x30-de | reports-and-system | - |  | - | 120x30 | de_DE.UTF-8 | - | system\n
+system-80x24-de | reports-and-system | - |  | - | 80x24 | de_DE.UTF-8 | - | system\n
+
+reports-120x30-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | R
+reports-100x30-en | running-work | - | plans | q | 100x30 | en_US.UTF-8 | - | R
+reports-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | R
+reports-120x30-de | running-work | - | plans | q | 120x30 | de_DE.UTF-8 | - | R
+reports-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | R
+
+projects-120x30-en | running-work | - | projects | q | 120x30 | en_US.UTF-8 | - | -
+projects-100x30-en | running-work | - | projects | q | 100x30 | en_US.UTF-8 | - | -
+projects-80x24-en | running-work | - | projects | q | 80x24 | en_US.UTF-8 | - | -
+projects-120x30-de | running-work | - | projects | q | 120x30 | de_DE.UTF-8 | - | -
+projects-80x24-de | running-work | - | projects | q | 80x24 | de_DE.UTF-8 | - | -
+
+printed-tree-120x30-en | running-work | - | plan fix-relay --all | - | 120x30 | en_US.UTF-8 | - | -
+printed-tree-100x30-en | running-work | - | plan fix-relay --all | - | 100x30 | en_US.UTF-8 | - | -
+printed-tree-80x24-en | running-work | - | plan fix-relay --all | - | 80x24 | en_US.UTF-8 | - | -
+printed-tree-120x30-de | running-work | - | plan fix-relay --all | - | 120x30 | de_DE.UTF-8 | - | -
+printed-tree-80x24-de | running-work | - | plan fix-relay --all | - | 80x24 | de_DE.UTF-8 | - | -

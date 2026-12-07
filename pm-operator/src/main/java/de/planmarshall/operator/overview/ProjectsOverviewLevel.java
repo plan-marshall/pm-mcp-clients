@@ -23,10 +23,10 @@ import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectSummary;
 import de.planmarshall.operator.LoadRefusal;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
-import de.planmarshall.operator.tui.TuiRowText;
 import de.planmarshall.operator.tui.TuiSegment;
 
 /**
@@ -138,27 +138,22 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
         boolean needs = OverviewFormatting.needsOperator(project);
         int attentionCount = OverviewFormatting.projectAttentionCount(project);
 
-        String markerText = "";
-        String marker;
-        if (attentionCount > 0) {
-            markerText = MessageCatalogue.format(locale, "overview.needs.count",
-                                Map.of("count", attentionCount));
-            marker = String.format("%-5s", markerText);
-        } else {
-            marker = "     ";
-        }
+        String markerText = attentionCount > 0
+                            ? MessageCatalogue.format(locale, "overview.needs.count", Map.of("count", attentionCount))
+                            : "";
 
         var name = project.displayName();
         var cleanName = OverviewFormatting.clean(name);
-
         var summary = formatSummary(locale, project);
         var relativeTime = OverviewFormatting.formatRelativeActivity(locale, project.lastActivityAt(), clock);
+        var facts = relativeTime.isEmpty() ? summary : summary + Glyphs.SEP + relativeTime;
 
-        return new TuiRow(project.projectId(), List.of(
-                                                new TuiSegment(marker, markerText.isEmpty() ? null : Style.Role.ATTENTION),
-                                                TuiSegment.plain(relativeTime.isEmpty()
-                                                                    ? String.format("%-16s %-36s", cleanName, summary)
-                                                                    : String.format("%-16s %-36s %s", cleanName, summary, relativeTime))),
+        return TuiRow.laidOut(project.projectId(),
+                            RowLayout.builder()
+                                                .need(markerText, markerText.isEmpty() ? null : Style.Role.ATTENTION)
+                                                .title(cleanName)
+                                                .facts(facts)
+                                                .build(),
                             null, needs, true);
     }
 
@@ -234,21 +229,29 @@ public record ProjectsOverviewLevel(List<ProjectSummary> projects, @Nullable Nee
                             false, false));
 
         for (var item : needsOperator.items()) {
-            var kindLabel = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
+            var kindLabel = OverviewFormatting.shortNeedsItemKind(item.kind(), locale);
             var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
             var blocks = OverviewFormatting.formatNeedsItemBlocks(item.blocks(), locale);
             var since = OverviewFormatting.formatNeedsItemSince(item.since(), locale, clock);
             var cmd = OverviewFormatting.formatNeedsItemCommand(item);
 
-            var line = String.format("%-16s %-16s %-19s %-13s %s",
-                                "! " + kindLabel,
-                                subject,
-                                blocks,
-                                since,
-                                cmd).stripTrailing();
+            var facts = new ArrayList<String>(3);
+            if (!blocks.isEmpty()) {
+                facts.add(blocks);
+            }
+            if (!since.isEmpty()) {
+                facts.add(since);
+            }
+            if (!cmd.isEmpty()) {
+                facts.add(cmd);
+            }
 
-            rows.add(new TuiRow(rowIdOf(item),
-                                TuiRowText.segments(line, new TuiRowText.Mark("! " + kindLabel, Style.Role.ATTENTION)),
+            rows.add(TuiRow.laidOut(rowIdOf(item),
+                                RowLayout.builder()
+                                                    .need("! " + kindLabel, Style.Role.ATTENTION)
+                                                    .title(subject)
+                                                    .facts(String.join(Glyphs.SEP, facts))
+                                                    .build(),
                                 null, true, true));
         }
     }

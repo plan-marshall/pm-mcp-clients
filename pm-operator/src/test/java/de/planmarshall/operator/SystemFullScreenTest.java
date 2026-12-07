@@ -480,7 +480,7 @@ class SystemFullScreenTest {
             var context = createContext(virtual);
             var thread = startAndOpenSystem(virtual, createApp(context, virtual));
 
-            await(() -> shows(virtual, "Runtime   running since"));
+            await(() -> shows(virtual, "Runtime running since"));
             assertFalse(shows(virtual, "memory 412 MB"), virtual.screen().lines().toString());
 
             virtual.type("?");
