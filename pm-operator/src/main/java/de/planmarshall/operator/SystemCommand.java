@@ -12,6 +12,8 @@ package de.planmarshall.operator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,6 +29,7 @@ import de.planmarshall.api.runtime.RuntimeUnavailableException;
 import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
+import de.planmarshall.api.system.WorkerState;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.system.SystemFormatting;
 import de.planmarshall.operator.system.SystemLevel;
@@ -239,21 +242,24 @@ public final class SystemCommand implements Callable<Integer> {
     }
 
     private static String paintSystemStates(String line, String locale, Style style) {
-        var result = line;
-        for (var entry : List.of(
-                            Map.entry("running", overviewState(locale, "running")),
-                            Map.entry("waiting_for_you", overviewState(locale, "waiting_for_you")),
-                            Map.entry("held", overviewState(locale, "held")),
-                            Map.entry("paused", overviewState(locale, "paused")),
-                            Map.entry("pausing", overviewState(locale, "pausing")),
-                            Map.entry("busy", MessageCatalogue.format(locale, "system.workers.state",
-                                                Map.of("state", "busy"))))) {
-            result = highlightAll(result, entry.getValue(), OperatorStyle.stateRole(entry.getKey()), style);
+        var tokens = new LinkedHashMap<String, Style.Role>();
+        for (var state : List.of("running", "waiting_for_you", "held", "paused", "pausing")) {
+            putStateToken(tokens, overviewState(locale, state), OperatorStyle.stateRole(state));
         }
-        result = highlightAll(result, MessageCatalogue.format(locale, "system.work.recovering", Map.of()),
-                            Style.Role.ATTENTION, style);
-        result = paintModelCounters(result, locale, style);
-        return result;
+        for (var worker : WorkerState.values()) {
+            putStateToken(tokens, MessageCatalogue.format(locale, "system.workers.state",
+                                Map.of("state", worker.value())), OperatorStyle.stateRole(worker.value()));
+        }
+        putStateToken(tokens, MessageCatalogue.format(locale, "system.work.recovering", Map.of()),
+                            Style.Role.ATTENTION);
+        var result = highlightTokens(line, tokens, style);
+        return paintModelCounters(result, locale, style);
+    }
+
+    private static void putStateToken(Map<String, Style.Role> tokens, String text, Style.@Nullable Role role) {
+        if (!text.isEmpty() && role != null) {
+            tokens.putIfAbsent(text, role);
+        }
     }
 
     private static String paintModelCounters(String line, String locale, Style style) {
@@ -292,21 +298,38 @@ public final class SystemCommand implements Callable<Integer> {
         return space >= 0 && space + 1 < phrase.length() ? phrase.substring(space + 1) : phrase;
     }
 
-    private static String highlightAll(String line, String word, Style.@Nullable Role role, Style style) {
-        if (role == null || word.isEmpty()) {
+    private static String highlightTokens(String line, Map<String, Style.Role> tokens, Style style) {
+        if (tokens.isEmpty() || line.isEmpty()) {
             return line;
         }
-        var result = line;
-        int from = 0;
-        while (true) {
-            int found = result.indexOf(word, from);
-            if (found < 0) {
-                return result;
+        var ordered = tokens.entrySet().stream()
+                            .sorted(Comparator.<Map.Entry<String, Style.Role>>comparingInt(
+                                                entry -> entry.getKey().length()).reversed())
+                            .toList();
+        var out = new StringBuilder(line.length());
+        int pos = 0;
+        while (pos < line.length()) {
+            var matched = findTokenAt(line, pos, ordered);
+            if (matched != null) {
+                out.append(style.paint(matched.getValue(), matched.getKey()));
+                pos += matched.getKey().length();
+            } else {
+                out.append(line.charAt(pos));
+                pos++;
             }
-            var painted = style.paint(role, word);
-            result = result.substring(0, found) + painted + result.substring(found + word.length());
-            from = found + painted.length();
         }
+        return out.toString();
+    }
+
+    private static Map.@Nullable Entry<String, Style.Role> findTokenAt(String line, int pos,
+                        List<Map.Entry<String, Style.Role>> ordered) {
+        for (var entry : ordered) {
+            var word = entry.getKey();
+            if (line.startsWith(word, pos)) {
+                return entry;
+            }
+        }
+        return null;
     }
 
     private static String overviewState(String locale, String state) {

@@ -352,14 +352,8 @@ public final class EpicCommand implements Callable<Integer> {
         out.println(OperatorStyle.highlight(ctxLine, hintLabel, Style.Role.MUTED, style,
                             ctxLine.lastIndexOf(hintLabel)));
 
-        var noneText = MessageCatalogue.format(locale, "epic.plans.none", Map.of());
-        var runningWord = Display.word(locale, "plan", "running");
-        printPlanGroup(out, locale, style, "epic.plans.running", noneText, epic.runningPlans(),
-                            runningWord, Glyphs.RUNNING, true);
-
-        var stagedWord = Display.word(locale, "plan", STAGED);
-        printPlanGroup(out, locale, style, "epic.plans.staged", noneText, epic.stagedPlans(),
-                            stagedWord, Glyphs.PLANNED, false);
+        printPlanGroup(out, locale, style, epic.runningPlans(), true);
+        printPlanGroup(out, locale, style, epic.stagedPlans(), false);
 
         var reviewTitle = MessageCatalogue.format(locale, "epic.review.title", Map.of());
         var reviewStatus = MessageCatalogue.format(locale,
@@ -372,25 +366,28 @@ public final class EpicCommand implements Callable<Integer> {
         out.flush();
     }
 
-    private static void printPlanGroup(PrintWriter out, String locale, Style style, String titleKey,
-                        String noneText, List<EpicProcessPlan> plans,
-                        String stateWord, String glyph, boolean highlightGlyph) {
+    private static void printPlanGroup(PrintWriter out, String locale, Style style,
+                        List<EpicProcessPlan> plans, boolean running) {
+        var titleKey = running ? "epic.plans.running" : "epic.plans.staged";
+        var noneText = MessageCatalogue.format(locale, "epic.plans.none", Map.of());
         out.println("  " + style.paint(Style.Role.PLACE,
                             MessageCatalogue.format(locale, titleKey, Map.of()) + ":"));
         if (plans.isEmpty()) {
             out.println("    " + style.paint(Style.Role.MUTED, noneText));
             return;
         }
+        var stateWord = Display.word(locale, "plan", running ? "running" : STAGED);
+        var glyph = running ? Glyphs.RUNNING : Glyphs.PLANNED;
         for (var plan : plans) {
             var planTitle = OutputSafety.stripControlSequences(
                                 Display.title(locale, plan.title(), plan.planId()));
             var phase = OutputSafety.stripControlSequences(phaseWord(locale, plan.currentPhase()));
             var pState = OutputSafety.stripControlSequences(planStateWord(locale, plan.phaseState()));
             var pRole = OperatorStyle.stateRole(plan.phaseState());
-            var row = String.format("    " + glyph + " %-9s %-25s %s" + Glyphs.SEP + "%s",
-                                stateWord, planTitle, phase,
+            var row = String.format("    %s %-9s %-25s %s%s%s",
+                                glyph, stateWord, planTitle, phase, Glyphs.SEP,
                                 pRole == null ? pState : style.paint(pRole, pState));
-            out.println(highlightGlyph
+            out.println(running
                                 ? OperatorStyle.highlight(row, glyph, Style.Role.RUNNING, style, 0)
                                 : row);
         }

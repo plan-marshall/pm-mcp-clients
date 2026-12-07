@@ -226,11 +226,14 @@ public final class FindCommand implements Callable<Integer> {
             var cleanOutcome = TerminalSanitizer.sanitizeLine(outcome);
             var role = OperatorStyle.stateRole(cleanOutcome);
             if (role != null) {
-                var paintedOutcome = style.paint(role, cleanOutcome);
-                int idx = raw.indexOf(cleanOutcome, locationOf(match, locale).length());
+                var shown = TerminalSanitizer.sanitizeLine(
+                                    MessageCatalogue.format(locale, "overview.ended.outcome",
+                                                        Map.of("outcome", cleanOutcome)));
+                var paintedOutcome = style.paint(role, shown);
+                int idx = raw.indexOf(shown, locationOf(match, locale).length());
                 if (idx >= 0) {
                     var before = raw.substring(0, idx);
-                    var after = raw.substring(idx + cleanOutcome.length());
+                    var after = raw.substring(idx + shown.length());
                     return style.paint(Style.Role.MUTED, before) + paintedOutcome
                                         + style.paint(Style.Role.MUTED, after);
                 }
