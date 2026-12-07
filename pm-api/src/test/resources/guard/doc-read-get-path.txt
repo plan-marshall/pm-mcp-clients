@@ -1,0 +1,11 @@
+package fixture;
+
+import java.nio.file.FileSystem;
+import java.nio.file.Path;
+
+class GetPathDocReadFixture {
+
+    Path reads(FileSystem fs) {
+        return fs.getPath("doc/specification/example.md");
+    }
+}

@@ -1,0 +1,13 @@
+package fixture;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
+
+class FilesListDocReadFixture {
+
+    Stream<Path> reads(Path root) throws IOException {
+        return Files.list(root.resolve("doc/specification"));
+    }
+}

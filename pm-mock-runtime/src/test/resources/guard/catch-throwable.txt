@@ -1,0 +1,9 @@
+class ThrowableCatch {
+    void run() {
+        try {
+            call();
+        } catch (Throwable e) {
+            report(e);
+        }
+    }
+}

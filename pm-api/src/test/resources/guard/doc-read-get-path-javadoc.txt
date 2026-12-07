@@ -1,0 +1,15 @@
+package fixture;
+
+import java.nio.file.FileSystem;
+import java.nio.file.Path;
+
+class GetPathJavadocReadFixture {
+
+    Path reads(FileSystem fs) {
+        return fs.getPath("javadoc/example.md");
+    }
+
+    Path readsAdoc(FileSystem fs) {
+        return fs.getPath("adoc/example.md");
+    }
+}

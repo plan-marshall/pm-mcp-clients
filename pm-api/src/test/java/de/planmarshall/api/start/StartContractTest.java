@@ -326,9 +326,9 @@ class StartContractTest {
 
             assertEquals(root, ConfinedPath.resolve(root, null));
             assertEquals(root, ConfinedPath.resolve(root, "."));
-            assertEquals(root.resolve("doc/concepts/forgejo.adoc"),
-                    ConfinedPath.resolve(root, "doc/concepts/forgejo.adoc"));
-            assertEquals(root.resolve("doc"), ConfinedPath.resolve(root, "doc/./"));
+            assertEquals(root.resolve("workspace/concepts/forgejo.md"),
+                    ConfinedPath.resolve(root, "workspace/concepts/forgejo.md"));
+            assertEquals(root.resolve("workspace"), ConfinedPath.resolve(root, "workspace/./"));
         }
 
         @Test
@@ -338,11 +338,11 @@ class StartContractTest {
 
             assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(root, "/etc/passwd"));
             assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(root, "C:/Windows"));
-            assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(root, "doc/\0x"));
+            assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(root, "workspace/\0x"));
             assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(root, "../../.ssh/id_rsa"));
-            assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(root, "doc/../../../etc"));
+            assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(root, "workspace/../../../etc"));
             var relativeRoot = Path.of("relative");
-            assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(relativeRoot, "doc"));
+            assertThrows(IllegalArgumentException.class, () -> ConfinedPath.resolve(relativeRoot, "workspace"));
         }
 
         @Test
@@ -350,7 +350,7 @@ class StartContractTest {
         void containment() {
             var root = Path.of("/Users/oliver/git/pm-mcp-clients");
 
-            assertTrue(ConfinedPath.contained(root, root.resolve("doc/a.adoc")));
+            assertTrue(ConfinedPath.contained(root, root.resolve("workspace/a.md")));
             assertTrue(ConfinedPath.contained(root, root));
             assertFalse(ConfinedPath.contained(root, Path.of("/Users/oliver/.ssh/id_rsa")));
             assertFalse(ConfinedPath.contained(root, Path.of("/Users/oliver/git/pm-mcp-clients-evil/a")));

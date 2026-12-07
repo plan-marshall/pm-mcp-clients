@@ -1,0 +1,12 @@
+package fixture;
+
+import java.io.FileReader;
+import java.io.IOException;
+import java.io.Reader;
+
+class FileReaderDocReadFixture {
+
+    Reader reads() throws IOException {
+        return new FileReader("doc/specification/example.adoc");
+    }
+}
