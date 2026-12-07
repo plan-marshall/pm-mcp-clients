@@ -271,4 +271,33 @@ describe('ChatMarkdown', () => {
       copyButtons[2]!.closest('.chat-markdown__code-head')?.querySelector('[role="status"]'),
     ).toBeNull();
   });
+
+  it('keeps application controls in nested code blocks outside data-model-text', () => {
+    const md = [
+      '> Quoted line',
+      '>',
+      '> ```',
+      '> echo quoted',
+      '> ```',
+      '',
+      '- List item',
+      '',
+      '  ```',
+      '  echo listed',
+      '  ```',
+    ].join('\n');
+
+    const { container } = render(ChatMarkdown, { props: { text: md } });
+
+    const codeHeads = container.querySelectorAll('.chat-markdown__code-head');
+    expect(codeHeads).toHaveLength(2);
+    for (const head of codeHeads) {
+      expect(head.closest('[data-model-text]')).toBeNull();
+    }
+    const pres = container.querySelectorAll('pre.chat-markdown__pre');
+    expect(pres).toHaveLength(2);
+    for (const pre of pres) {
+      expect(pre).toHaveAttribute('data-model-text');
+    }
+  });
 });

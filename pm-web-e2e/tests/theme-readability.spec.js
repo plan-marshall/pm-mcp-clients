@@ -11,12 +11,7 @@ import {
   addDescription,
   continueAndStart,
 } from './helpers/pairing.js';
-import {
-  collectTextGuardViolations,
-  normalizeViolations,
-  diffViolations,
-  formatViolation,
-} from './helpers/textGuard.js';
+import { collectTextGuardViolations, formatViolation } from './helpers/textGuard.js';
 import { auditViewA11y, formatViolation as formatA11yViolation } from './helpers/a11y.js';
 import { openAnyPlan } from './helpers/plans.js';
 import { makeRuntimeUnreachable } from './helpers/unreachable.js';
@@ -25,34 +20,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /**
- * Declared inventory of the 23 view targets in `pm-web-app/src/lib/views/`
+ * Authoritative inventory of view targets derived from `pm-web-app/src/lib/views/*.svelte`
  * (excluding the top-level dispatcher `AppRouter.svelte`).
  */
-export const DECLARED_VIEWS = [
-  'OverviewView',
-  'InboxView',
-  'PlanView',
-  'EpicView',
-  'ReportsView',
-  'CompletionReportView',
-  'DecisionView',
-  'SystemView',
-  'CleanupView',
-  'SettingsView',
-  'ProcessDesigner',
-  'ProjectExplorerView',
-  'StartView',
-  'OnboardingView',
-  'ProjectOnboardingView',
-  'PairingView',
-  'RevokedView',
-  'ListenerOffView',
-  'UnreachableView',
-  'EpicDecompositionView',
-  'DecompositionReviewView',
-  'EpicAdoptView',
-  'RecipeReadyView',
-];
+const VIEWS_DIR = path.resolve(__dirname, '../../pm-web-app/src/lib/views');
+
+export const DECLARED_VIEWS = fs
+  .readdirSync(VIEWS_DIR)
+  .filter((f) => f.endsWith('.svelte') && f !== 'AppRouter.svelte')
+  .map((f) => f.replace('.svelte', ''))
+  .sort();
 
 /** Tracks views that have been audited during test execution. */
 const AUDIT_CACHE_FILE = path.resolve(__dirname, '../.audited-views.json');
@@ -61,97 +38,23 @@ const auditedViews = new Set();
 /** The two interface locales every declared view is read in. */
 const GUARD_LOCALES = ['de', 'en'];
 
-/** The committed text-guard baseline: one violation list per view and locale. */
-const GUARD_BASELINE_FILE = path.resolve(__dirname, 'text-guard-baseline.json');
-
 /**
- * Reads the committed baseline, or an empty one while the baseline is still being bootstrapped.
+ * Asserts that every view collected during a journey has zero text-guard violations.
  *
- * @returns {{ schema: string, views: Record<string, Record<string, Array<{ rule: string, word: string }>>> }}
- *   the baseline document
- */
-function readGuardBaseline() {
-  if (!fs.existsSync(GUARD_BASELINE_FILE)) {
-    return { schema: 'text-guard-baseline/1', views: {} };
-  }
-  return JSON.parse(fs.readFileSync(GUARD_BASELINE_FILE, 'utf8'));
-}
-
-/**
- * Stores one view's entries in the baseline document and writes it back, views and locales in
- * declaration order so the committed file has one stable shape.
- *
- * @param {{ schema: string, views: object }} baseline the baseline document to extend
- * @param {string} view the declared view
- * @param {string} locale the interface locale
- * @param {Array<{ rule: string, word: string }>} violations the collected entries
- */
-function writeGuardBaselineEntry(baseline, view, locale, violations) {
-  baseline.views[view] = { ...(baseline.views[view] ?? {}), [locale]: violations };
-  const ordered = { schema: baseline.schema, views: {} };
-  for (const name of DECLARED_VIEWS) {
-    const byLocale = baseline.views[name];
-    if (!byLocale) {
-      continue;
-    }
-    ordered.views[name] = {};
-    for (const active of GUARD_LOCALES) {
-      if (byLocale[active]) {
-        ordered.views[name][active] = byLocale[active];
-      }
-    }
-  }
-  // Written beside the target and renamed, so an interrupted write can never leave half a
-  // baseline behind.
-  const scratch = `${GUARD_BASELINE_FILE}.tmp`;
-  fs.writeFileSync(scratch, `${JSON.stringify(ordered, null, 2)}\n`);
-  fs.renameSync(scratch, GUARD_BASELINE_FILE);
-}
-
-/**
- * Holds the views one journey collected against the committed baseline: a view that gained a
- * violation fails with the view and the word, and an entry for a defect that is gone asks for
- * the baseline to shrink. Only an explicit `TEXT_GUARD_BOOTSTRAP=1` run writes a missing entry;
- * every other run fails on one, so the baseline never grows behind a review.
- *
- * @param {Record<string, Array<{ rule: string, word: string }>>} collected the violations per view
+ * @param {Record<string, Array<{ rule: string, word: string, context?: string }>>} located the
+ *   violations per view with the element they stand in, so any failure names its source
  * @param {string} locale the interface locale the views were read in
- * @param {Record<string, Array<{ rule: string, word: string, context?: string }>>} [located] the
- *   violations per view with the element they stand in, so a gained entry names its source
  */
-function verifyGuardViews(collected, locale, located = {}) {
-  const baseline = readGuardBaseline();
-  const bootstrap = process.env.TEXT_GUARD_BOOTSTRAP === '1';
+function assertNoGuardViolations(located, locale) {
   const failures = [];
-  for (const [view, violations] of Object.entries(collected)) {
-    const recorded = baseline.views?.[view]?.[locale];
-    if (!recorded) {
-      if (bootstrap) {
-        writeGuardBaselineEntry(baseline, view, locale, violations);
-        console.log(`[text-guard] baseline entry written: ${view} (${locale})`);
-      } else {
-        failures.push(
-          `${view} (${locale}) has no entry in ${path.basename(GUARD_BASELINE_FILE)}; run with TEXT_GUARD_BOOTSTRAP=1 to record it`,
-        );
-      }
-      continue;
-    }
-    const { added, removed } = diffViolations(recorded, violations);
-    for (const violation of added) {
-      const where = (located[view] ?? []).find(
-        (entry) => entry.rule === violation.rule && entry.word === violation.word,
-      );
-      failures.push(`${view} (${locale}) gained ${formatViolation(where ?? violation)}`);
-    }
-    for (const violation of removed) {
-      failures.push(
-        `${view} (${locale}) no longer shows ${formatViolation(violation)}; shrink the baseline`,
-      );
+  for (const [view, violations] of Object.entries(located)) {
+    for (const violation of violations) {
+      failures.push(`${view} (${locale}): ${formatViolation(violation)}`);
     }
   }
   expect(
     failures,
-    `The text guard baseline differs from the page.\n${failures.join('\n')}`,
+    `The text guard found interface text violations.\n${failures.join('\n')}`,
   ).toEqual([]);
 }
 
@@ -373,7 +276,7 @@ const GUARD_JOURNEYS = [
   },
   {
     title: 'settings and designer',
-    views: ['SettingsView', 'ProcessDesigner'],
+    views: ['SettingsView', 'BrowserSettingsView', 'ProcessDesigner'],
     async open(page, request, locale) {
       await pairInLocale(page, request, 'designer', locale);
     },
@@ -385,8 +288,19 @@ const GUARD_JOURNEYS = [
       await expect(page.locator('.loading-text')).toHaveCount(0, { timeout: 15000 });
       await record('SettingsView');
 
+      await page.goto('/settings?tab=browser');
+      await expect(page.getByTestId('settings-view')).toBeVisible();
+      await expect(page.getByTestId('browser-settings')).toBeVisible();
+      await expect(page.getByTestId('browser-settings').getByRole('group').first()).toBeVisible();
+      await record('BrowserSettingsView');
+
+      await page.goto('/settings');
+      await expect(page.getByTestId('settings-view')).toBeVisible();
       await page.getByTestId('open-designer-btn').click();
       await expect(page.getByTestId('process-designer')).toBeVisible();
+      await expect(page.getByTestId('designer-title')).toBeVisible();
+      await expect(page.getByTestId('workflow-text')).not.toHaveValue('', { timeout: 15000 });
+      await expect(page.getByTestId('block-palette')).toBeVisible();
       await record('ProcessDesigner');
     },
   },
@@ -407,6 +321,10 @@ const GUARD_JOURNEYS = [
       await add.click();
       await expect(page).toHaveURL(/\/projects\/onboarding$/);
       await expect(page.getByTestId('project-onboarding-view')).toBeVisible();
+      await expect(
+        page.getByTestId('project-onboarding-view').locator('h1.project-onboarding__title'),
+      ).toBeVisible();
+      await expect(page.getByTestId('project-checkout-step')).toBeVisible({ timeout: 15000 });
       await record('ProjectOnboardingView');
     },
   },
@@ -454,6 +372,10 @@ const GUARD_JOURNEYS = [
       await expect(decompose).toBeVisible();
       await decompose.click();
       await expect(page.getByTestId('decomposition-review')).toBeVisible();
+      await expect(
+        page.getByTestId('decomposition-review').getByTestId('decomposition-title'),
+      ).toBeVisible();
+      await expect(page.getByTestId('agree-commit')).toBeVisible({ timeout: 15000 });
       await record('DecompositionReviewView');
     },
   },
@@ -467,6 +389,7 @@ const GUARD_JOURNEYS = [
     async walk(page, record) {
       await expect(page.getByTestId('start-view')).toBeVisible();
       await expect(page.getByTestId('epic-adopt')).toBeVisible();
+      await expect(page.getByTestId('epic-adopt').getByTestId('adopt-new')).toBeVisible();
       await record('EpicAdoptView');
     },
   },
@@ -501,6 +424,7 @@ const GUARD_JOURNEYS = [
     },
     async walk(page, record) {
       await expect(page.getByTestId('pairing-view')).toBeVisible();
+      await expect(page.getByTestId('pairing-view').locator('h1.pair-card__title')).toBeVisible();
       await record('PairingView');
     },
   },
@@ -523,6 +447,7 @@ const GUARD_JOURNEYS = [
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await page.getByTestId('confirm-dialog-confirm').click();
       await expect(page.getByTestId('revoked-view')).toBeVisible();
+      await expect(page.getByTestId('revoked-view').locator('h1.revoked-title')).toBeVisible();
       await record('RevokedView');
     },
   },
@@ -546,6 +471,9 @@ const GUARD_JOURNEYS = [
         });
         await expect(page.getByTestId('listener-off-view')).toBeVisible({ timeout: 1000 });
       }).toPass({ timeout: 15000 });
+      await expect(
+        page.getByTestId('listener-off-view').locator('h1.listener-off__title'),
+      ).toBeVisible();
       await record('ListenerOffView');
     },
   },
@@ -878,6 +806,21 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           await auditView(page, testInfo, { view: 'SettingsView (setup)', theme, viewport: vp });
         });
 
+        test(`BrowserSettingsView in ${theme} (${vp.name})`, async ({
+          page,
+          request,
+        }, testInfo) => {
+          await switchScenario(request, 'designer');
+          await pair(page, request);
+          await setTheme(page, theme);
+
+          await page.goto('/settings?tab=browser');
+          await expect(page.getByTestId('settings-view')).toBeVisible();
+          await expect(page.getByTestId('browser-settings')).toBeVisible();
+
+          await auditView(page, testInfo, { view: 'BrowserSettingsView', theme, viewport: vp });
+        });
+
         test(`ProcessDesigner in ${theme} (${vp.name})`, async ({ page, request }, testInfo) => {
           await switchScenario(request, 'designer');
           await pair(page, request);
@@ -1063,18 +1006,10 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
     }
   }
 
-  test.describe('Text Guard, report mode', () => {
+  test.describe('Text Guard', () => {
     test('every declared view is reached by exactly one journey', () => {
       const reached = GUARD_JOURNEYS.flatMap((journey) => journey.views);
       expect(reached.slice().sort()).toEqual(DECLARED_VIEWS.slice().sort());
-    });
-
-    test('the baseline holds every declared view and no retired one', () => {
-      if (process.env.TEXT_GUARD_BOOTSTRAP === '1') {
-        return;
-      }
-      const baseline = readGuardBaseline();
-      expect(Object.keys(baseline.views).sort()).toEqual(DECLARED_VIEWS.slice().sort());
     });
 
     test('the guard covers every locale the application declares', () => {
@@ -1097,20 +1032,16 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
           test(`${journey.title} (${locale})`, async ({ page, request }) => {
             await page.setViewportSize({ width: 1440, height: 900 });
             await journey.open(page, request, locale);
-            const collected = {};
             const located = {};
             await journey.walk(page, async (view) => {
               const found = await collectTextGuardViolations(page, { locale });
-              const violations = normalizeViolations(found);
-              collected[view] = violations;
               located[view] = found;
-              // The log names the element each word stands in, so a gained entry points at its source.
               const listed =
                 found.map((violation) => formatViolation(violation)).join(', ') || 'none';
-              console.log(`[text-guard] ${view} (${locale}): ${violations.length} - ${listed}`);
+              console.log(`[text-guard] ${view} (${locale}): ${found.length} - ${listed}`);
             });
-            expect(Object.keys(collected).sort()).toEqual(journey.views.slice().sort());
-            verifyGuardViews(collected, locale, located);
+            expect(Object.keys(located).sort()).toEqual(journey.views.slice().sort());
+            assertNoGuardViolations(located, locale);
           });
         }
       });
@@ -1231,17 +1162,10 @@ test.describe('Theme Readability and Contrast Audit Matrix', () => {
   });
 
   test.describe('Declared View Coverage Guard', () => {
-    test('all 22 declared views in src/lib/views/ are present and were audited', () => {
-      const viewsDir = path.resolve(__dirname, '../../pm-web-app/src/lib/views');
-      const viewFiles = fs
-        .readdirSync(viewsDir)
-        .filter((f) => f.endsWith('.svelte') && f !== 'AppRouter.svelte')
-        .map((f) => f.replace('.svelte', ''));
+    test('all discovered views in src/lib/views/ are present and were audited', () => {
+      expect(DECLARED_VIEWS.length).toBeGreaterThan(0);
 
-      // 1. Every Svelte view in src/lib/views/ must be declared in DECLARED_VIEWS
-      expect(DECLARED_VIEWS.slice().sort()).toEqual(viewFiles.sort());
-
-      // 2. Every declared view must have been audited across the matrix execution
+      // Every discovered view must have been audited across the matrix execution
       let recorded = Array.from(auditedViews);
       try {
         if (fs.existsSync(AUDIT_CACHE_FILE)) {

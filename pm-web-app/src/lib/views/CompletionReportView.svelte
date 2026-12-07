@@ -347,8 +347,11 @@
     <header class="report-header">
       <div class="report-header__headline">
         <KindMark kind="plan" />
-        <svelte:element this={`h${titleLevel}`} class="report-title" tabindex="-1"
-          >{data.title || data.plan_id}</svelte:element
+        <svelte:element
+          this={`h${titleLevel}`}
+          class="report-title"
+          tabindex="-1"
+          data-model-text>{data.title || data.plan_id}</svelte:element
         >
         <div class="report-header__actions">
           <Button
@@ -411,7 +414,7 @@
                   ><Icon name={getDeliverableIcon(d.state)} size={16} /></span
                 >
                 <span class="deliverable-state mono">{displayState('task', d.state, $t)}</span>
-                <span class="deliverable-title">{d.name || d.title}</span>
+                <span class="deliverable-title" data-model-text>{d.name || d.title}</span>
               </li>
             {/each}
           </ul>
@@ -425,11 +428,11 @@
           <ul class="replanning-list">
             {#each data.replanning_records as r}
               <li class="replanning-item">
-                <span class="replanning-trigger font-medium">{r.trigger}</span>
+                <span class="replanning-trigger font-medium" data-model-text>{r.trigger}</span>
                 {#if r.time}
                   <span class="replanning-time text-muted">({r.time})</span>
                 {/if}
-                <span class="replanning-change">: {r.change}</span>
+                <span class="replanning-change" data-model-text>: {r.change}</span>
               </li>
             {/each}
           </ul>
@@ -445,7 +448,7 @@
               <li class="decision-item">
                 <Chip value={dec.id} />
                 {#if dec.question || dec.text}
-                  <span class="decision-q">{dec.question || dec.text}</span>
+                  <span class="decision-q" data-model-text>{dec.question || dec.text}</span>
                 {/if}
                 <span class="decision-by text-muted">({formatDecisionBy(dec)})</span>
               </li>
@@ -467,17 +470,20 @@
                   </span>
                   <StatusLabel tone={judgmentTone(call.judgment)} label={judgmentLabel(call)} />
                 </div>
-                <p class="own-call-description">{call.description}</p>
+                <p class="own-call-description" data-model-text>{call.description}</p>
                 {#if call.limit || call.ends_when}
                   <p class="own-call-detail text-muted">
+                    <!-- data-model-text shields interpolated model fields inside the translated sentence -->
                     {#if call.limit}
-                      <span>{$t('report.completion.own_call_limit', { limit: call.limit })}</span>
+                      <span data-model-text
+                        >{$t('report.completion.own_call_limit', { limit: call.limit })}</span
+                      >
                     {/if}
                     {#if call.limit && call.ends_when}
                       <span class="own-call-sep">·</span>
                     {/if}
                     {#if call.ends_when}
-                      <span
+                      <span data-model-text
                         >{$t('report.completion.own_call_ends', {
                           condition: call.ends_when,
                         })}</span
@@ -500,12 +506,13 @@
               label={displayState('change_map', data.change_map.state, $t)}
             />
           </div>
+          <!-- data-model-text shields the interpolated model cause inside the translated sentence -->
           {#if data.change_map.cause}
-            <p class="change-map-cause text-muted">
+            <p class="change-map-cause text-muted" data-model-text>
               {$t('report.completion.change_map_cause', { cause: data.change_map.cause })}
             </p>
           {/if}
-          <pre class="change-map-diagram mono">{data.change_map.diagram}</pre>
+          <pre class="change-map-diagram mono" data-model-text>{data.change_map.diagram}</pre>
         </Card>
       {/if}
 
@@ -654,7 +661,9 @@
                     <span class="waste-tokens mono"
                       >{formatTokens(w.tokens, false, $currentLocale)}</span
                     >
-                    <span class="waste-cause text-muted"
+                    <span
+                      class="waste-cause text-muted"
+                      data-model-text={w.cause_summary ? '' : undefined}
                       >{w.cause_summary ||
                         $t('report.completion.tasks_count', { count: w.tasks_count })}</span
                     >

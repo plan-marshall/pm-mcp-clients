@@ -91,7 +91,7 @@
   {#if isNotice && hasNoticeContent}
     <div class="chat-turn__notice-body">
       {#if turn.text}
-        <p class="chat-turn__plain">{turn.text}</p>
+        <p class="chat-turn__plain" data-model-text>{turn.text}</p>
       {/if}
       {#if turn.lines && turn.lines.length > 0}
         {#if foldLines && !linesExpanded}
@@ -180,7 +180,7 @@
         {/if}
         <span class="chat-turn__author-name">{authorLabel}</span>
         {#if !isOperator && turn.model}
-          <span class="chat-turn__model">{turn.model}</span>
+          <span class="chat-turn__model" data-model-text>{turn.model}</span>
         {/if}
       </header>
     {/if}
@@ -228,7 +228,7 @@
     {#if turn.text}
       <div class="chat-turn__content">
         {#if isOperator || turn.untrusted || turn.format !== 'markdown'}
-          <p class="chat-turn__plain">{turn.text}</p>
+          <p class="chat-turn__plain" data-model-text>{turn.text}</p>
         {:else}
           <ChatMarkdown text={turn.text} refs={turn.refs} {subject} streaming={isStreaming} />
         {/if}
