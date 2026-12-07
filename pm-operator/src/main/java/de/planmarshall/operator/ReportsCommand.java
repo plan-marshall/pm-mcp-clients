@@ -319,7 +319,7 @@ public final class ReportsCommand implements Callable<Integer> {
                                                             Map.of("id", id))));
                     err.flush();
                 } else {
-                    RefusalRenderer.render(err, locale, refusal);
+                    RefusalRenderer.render(err, locale, refusal, style);
                 }
             }
             if (marked > 0) {

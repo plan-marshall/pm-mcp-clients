@@ -287,7 +287,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         try {
             settings = new ConfigCommand(context).readSettingsQuiet();
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(err, locale, e);
+            RefusalRenderer.render(err, locale, e, OperatorStyle.of(context));
             return PmOperator.EXIT_FAILURE;
         }
 

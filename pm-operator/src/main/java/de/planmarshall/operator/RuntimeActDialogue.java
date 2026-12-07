@@ -201,13 +201,10 @@ final class RuntimeActDialogue {
         var target = version != null ? version : newerVersion(snapshot);
         var choice = new ChoicePrompt(prompt, "runtime " + act.value())
                             .title(title(locale, act, target, snapshot))
+                            .titleRole(act == Act.STOP ? Style.Role.ATTENTION : Style.Role.PLACE)
                             .leaveLabel(MessageCatalogue.format(locale,
                                                 "operator.dialogue.label." + act.value(), Map.of()))
                             .keepKey(MessageCatalogue.format(locale, "operator.system.keep", Map.of()));
-        if (act == Act.STOP) {
-            out.println(prompt.paint(Style.Role.ATTENTION, title(locale, act, target, snapshot)));
-            choice.title("");
-        }
         choice.addChoice(DRAIN, when(locale, act, DRAIN),
                             MessageCatalogue.format(locale, "system.confirm.drain_explain", Map.of()), null, true);
         choice.addChoice(NOW, when(locale, act, NOW),

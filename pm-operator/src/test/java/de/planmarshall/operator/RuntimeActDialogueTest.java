@@ -165,7 +165,7 @@ class RuntimeActDialogueTest {
         serve(200, snapshotJson(1, 0, 1, 0, 0, 1));
         var answer = ask("bad\n2\n", Act.STOP, null, false);
         var rendered = out.toString();
-        var styledTitle = "\u001b[33mStop the runtime?\u001b[0m";
+        var styledTitle = "\u001b[33mStop the runtime?";
         int first = rendered.indexOf(styledTitle);
         int second = first >= 0 ? rendered.indexOf(styledTitle, first + styledTitle.length()) : -1;
         assertAll(

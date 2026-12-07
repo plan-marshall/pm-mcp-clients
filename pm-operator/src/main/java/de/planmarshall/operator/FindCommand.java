@@ -108,7 +108,7 @@ public final class FindCommand implements Callable<Integer> {
 
     private static final String PATH_SEPARATOR = " " + Glyphs.CHEVRON + " ";
 
-    private static final String TITLE_LINE = "  %-3s %-12s %s%n";
+    private static final String TITLE_LINE = "  %-3s %-12s %s";
 
     /** The key prefix for the shared kind words in the catalogue. */
     private static final String KIND_KEY_PREFIX = "common.kind.";

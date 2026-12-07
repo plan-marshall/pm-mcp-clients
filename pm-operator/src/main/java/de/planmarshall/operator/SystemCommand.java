@@ -28,6 +28,7 @@ import de.planmarshall.api.system.RuntimeStatus;
 import de.planmarshall.api.system.SystemSnapshot;
 import de.planmarshall.operator.overview.OverviewFullScreenApp;
 import de.planmarshall.operator.system.SystemFormatting;
+import de.planmarshall.operator.system.SystemLevel;
 import de.planmarshall.operator.system.SystemView;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
@@ -207,38 +208,48 @@ public final class SystemCommand implements Callable<Integer> {
                 header += figure.printedHeadline() + SystemView.DOT;
             }
             var paintedHeader = OperatorStyle.highlight(header, figure.label(), Style.Role.PLACE, style, 0);
-            out.println(paintedHeader + paintSystemStates(figure.line(), locale, style));
+            var lineText = hasStateTokens(figure.id())
+                                ? paintSystemStates(figure.line(), locale, style)
+                                : figure.line();
+            out.println(paintedHeader + lineText);
             for (var detail : figure.details()) {
-                out.println("          " + paintSystemDetail(detail, locale, style));
+                out.println("          " + paintSystemDetail(figure.id(), detail, locale, style));
             }
         }
         out.println(style.paint(Style.Role.MUTED, FOOTER));
     }
 
-    private static String paintSystemDetail(String detail, String locale, Style style) {
-        var painted = paintSystemStates(detail, locale, style);
-        if (!painted.equals(detail)) {
-            return painted;
+    private static boolean hasStateTokens(String figureId) {
+        return SystemLevel.ROW_WORK.equals(figureId)
+                            || SystemLevel.ROW_WORKERS.equals(figureId)
+                            || SystemLevel.ROW_JOBS.equals(figureId)
+                            || SystemLevel.ROW_MODELS.equals(figureId);
+    }
+
+    private static String paintSystemDetail(String figureId, String detail, String locale, Style style) {
+        if (hasStateTokens(figureId)) {
+            var painted = paintSystemStates(detail, locale, style);
+            if (!painted.equals(detail)) {
+                return painted;
+            }
         }
         return style.paint(Style.Role.MUTED, detail);
     }
 
     private static String paintSystemStates(String line, String locale, Style style) {
         var result = line;
-        for (var token : List.of(
-                            overviewState(locale, "running"),
-                            overviewState(locale, "waiting_for_you"),
-                            overviewState(locale, "held"),
-                            overviewState(locale, "paused"),
-                            overviewState(locale, "pausing"),
-                            MessageCatalogue.format(locale, "system.work.recovering", Map.of()),
-                            MessageCatalogue.format(locale, "system.workers.state", Map.of("state", "busy")))) {
-            var role = OperatorStyle.stateRole(token);
-            if (role == null && token.equals(MessageCatalogue.format(locale, "system.work.recovering", Map.of()))) {
-                role = Style.Role.ATTENTION;
-            }
-            result = highlightAll(result, token, role, style);
+        for (var entry : List.of(
+                            Map.entry("running", overviewState(locale, "running")),
+                            Map.entry("waiting_for_you", overviewState(locale, "waiting_for_you")),
+                            Map.entry("held", overviewState(locale, "held")),
+                            Map.entry("paused", overviewState(locale, "paused")),
+                            Map.entry("pausing", overviewState(locale, "pausing")),
+                            Map.entry("busy", MessageCatalogue.format(locale, "system.workers.state",
+                                                Map.of("state", "busy"))))) {
+            result = highlightAll(result, entry.getValue(), OperatorStyle.stateRole(entry.getKey()), style);
         }
+        result = highlightAll(result, MessageCatalogue.format(locale, "system.work.recovering", Map.of()),
+                            Style.Role.ATTENTION, style);
         result = paintModelCounters(result, locale, style);
         return result;
     }

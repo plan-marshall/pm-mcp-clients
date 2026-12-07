@@ -109,6 +109,7 @@ public final class ChoicePrompt {
     private @Nullable LineReader reader;
 
     private @Nullable String title;
+    private Style.Role titleRole = Style.Role.PLACE;
     private @Nullable String explanation;
     private @Nullable String epicTold;
     private boolean noInput;
@@ -185,6 +186,15 @@ public final class ChoicePrompt {
 
     public ChoicePrompt title(String title) {
         this.title = title;
+        return this;
+    }
+
+    /**
+     * @param titleRole the colour role of the prompt's title, defaulting to {@link Style.Role#PLACE}
+     * @return this prompt
+     */
+    public ChoicePrompt titleRole(Style.Role titleRole) {
+        this.titleRole = Objects.requireNonNull(titleRole, "titleRole");
         return this;
     }
 
@@ -714,8 +724,8 @@ public final class ChoicePrompt {
 
     private void printTitle() {
         if (title != null) {
-            // The design gives the prompt's question the place weight.
-            out.println(style.paint(Style.Role.PLACE, title));
+            // The design gives the prompt's question the place weight by default, or the caller's role.
+            out.println(style.paint(titleRole, title));
             out.flush();
         }
     }
@@ -743,8 +753,8 @@ public final class ChoicePrompt {
 
     /**
      * @param text the prompt text
-     * @return the text through the ASCII table when the process's locale is not UTF-8, so a prompt
-     *         JLine writes itself carries no byte above {@code 0x7F}
+     * @return the text through the ASCII table when the start prompt's or process's locale is not
+     *         UTF-8, so a prompt JLine writes itself carries no byte above {@code 0x7F}
      */
     private String ascii(String text) {
         if (startPrompt != null) {

@@ -359,7 +359,7 @@ public final class PmConsole {
             // leaving the dialogue sends nothing; the runtime keeps the state it reports, and the
             // badge still follows whatever the dialogue left behind
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(out, locale, e);
+            RefusalRenderer.render(out, locale, e, OperatorStyle.of(context));
             out.flush();
         } catch (IOException _) {
             out.println(MessageCatalogue.format(locale, "onboard.error.no_state", Map.of()));
