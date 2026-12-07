@@ -191,6 +191,35 @@ describe('ProcessDesigner view', () => {
     );
   });
 
+  it('renders plain unit labels reactively when a non-empty cached catalogue is replaced with unit keys', async () => {
+    const baseMessages = loadMessages('en');
+    const withoutUnitKeys = Object.fromEntries(
+      Object.entries(baseMessages).filter(([key]) => !key.startsWith('unit.')),
+    );
+    messagesStore.set(withoutUnitKeys);
+    vi.spyOn(apiClient, 'getWorkflows').mockResolvedValue([
+      units[0],
+      { ...units[0], name: 'landing.pull-request' },
+    ]);
+
+    render(ProcessDesigner);
+    await waitFor(() => expect(screen.getByTestId('workflow-text')).toHaveValue(finalizeText));
+
+    expect(screen.getByTestId('designer-unit').textContent).not.toContain('Finalize');
+    expect(screen.getByTestId('unit-open-landing.pull-request').textContent).not.toContain(
+      'Pull request',
+    );
+
+    messagesStore.set(baseMessages);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('designer-unit')).toHaveTextContent('Finalize');
+      expect(screen.getByTestId('unit-open-landing.pull-request')).toHaveTextContent(
+        'Pull request',
+      );
+    });
+  });
+
   it('shows the unit icon in the installed list and the selected header', async () => {
     render(ProcessDesigner);
 
@@ -1750,7 +1779,7 @@ describe('ProcessDesigner: the dialogs, the removal and the intake (PLAN-178 D2)
 
 describe('ProcessDesigner workspace: the panes switch on its own width (PLAN-210 D1)', () => {
   const stylesheet = stylesheetOf(path.resolve(__dirname, 'ProcessDesigner.svelte'));
-  const twoPanes = '@container designer (min-width: calc(40rem + 1px))';
+  const twoPanes = '@container designer (min-width: 45rem)';
   const threePanes = '@container designer (min-width: calc(62.5rem + 2px))';
   const outsideContainers = (): string => withoutBlocks(stylesheet, twoPanes, threePanes);
 

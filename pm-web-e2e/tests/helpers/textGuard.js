@@ -2,15 +2,32 @@
  * Text guard of CC-P-09.
  *
  * It collects the visible text of a page and reports the six classes of defect the interface
- * review found, without failing: raw enums, state ids and placeholders that reach the operator
+ * review found so the suite fails on any regression: raw enums, state ids and placeholders that reach the operator
  * as catalogue keys instead of words, ISO timestamps beside the localised times, emoji as
  * interface iconography, and interface words of the other language inside a localised page.
  *
  * The guard only reads the DOM. Content the model writes carries `data-model-text` and is
- * skipped. Raw enums and state ids are also skipped in code and in chips whose class token
- * starts with `badge`, `chip` or `tag` (`badge--danger`, `badge-subject`); a prefixed tag such
- * as `entry-kind-tag` or `status-tag` is read, because there the raw identifier is the defect.
- * The other four rules report everywhere outside model-written content.
+ * skipped. Raw enums and state ids are also skipped in code, in DSL token elements carrying
+ * `data-dsl-token` (where the workflow editor names exact unit/block/icon identifiers), and in chips
+ * whose class token starts with `badge`, `chip` or `tag` (`badge--danger`, `badge-subject`); a
+ * prefixed tag such as `entry-kind-tag` or `status-tag` is read, because there the raw identifier
+ * is the defect. The other four rules (`placeholder`, `iso-time`, `emoji`, `foreign-word`) report
+ * everywhere outside model-written content, including inside chips/badges and `aria-label`/`title`
+ * attributes.
+ *
+ * Host-shaped / coordinate dotted tokens inside a structural URL or coordinate context (`://`,
+ * `@`, `/path`, `groupId:artifactId`, or `host:port`) are excluded from `state-id` structurally with
+ * no allowlist, while 2-segment and 3+-segment dotted catalogue keys (`common.action.save`,
+ * `state.plan.running`) continue to fail. Editable workflow source buffers marked with
+ * `data-code-editor` (`ProcessDesigner`'s DSL `<textarea>`) are skipped as code, while ordinary form
+ * textareas are scanned. Contiguous inline phrasing runs are joined across sibling tags without
+ * crossing skipped subtrees (`[data-model-text]`, `code`, chips/badges, unrendered nodes) or block
+ * boundaries so tokens split across inline elements (`<span>waiting</span><span>_for_you</span>`)
+ * are caught without gluing unrelated spans.
+ *
+ * Audited gaps from PLAN-01 review:
+ * - `ThemeChoice.svelte` / CC-F-05: verified resolved; `ThemeChoice` uses `RadioGroup` with
+ *   catalogue labels (`web.frame.theme.*`) and emits no untranslated theme-toggle glyphs.
  *
  * Evidence for the review `doc/claude_review/cross-cutting/proposals.adoc#CC-P-09`.
  */
@@ -72,13 +89,59 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
   const SKIPPED_SUBTREES = '[data-model-text], script, style, noscript, template, svg, head';
   const CODE_TAGS = new Set(['code', 'pre', 'kbd', 'samp']);
   const CHIP_CLASS = /^(badge|chip|tag)(-|--|$)/;
-  const FIXED_RULES = [
-    { rule: 'raw-enum', pattern: /\b[a-z]+_[a-z_]+\b/g, skipInChip: true },
-    { rule: 'state-id', pattern: /\b[a-z]+\.[a-z][a-z-]+\b/g, skipInChip: true },
-    { rule: 'placeholder', pattern: /\{[a-z_]+\}/g, skipInChip: false },
-    { rule: 'iso-time', pattern: /\d{4}-\d{2}-\d{2}T\d{2}:/g, skipInChip: false },
-    { rule: 'emoji', pattern: /\p{Extended_Pictographic}/gu, skipInChip: false },
-  ];
+  const INLINE_DISPLAY_VALUES = new Set([
+    'inline',
+    'inline-block',
+    'inline-flex',
+    'inline-grid',
+    'inline-table',
+    'contents',
+  ]);
+  const INLINE_JOIN_TAGS = new Set([
+    'a',
+    'abbr',
+    'b',
+    'bdi',
+    'bdo',
+    'cite',
+    'data',
+    'del',
+    'dfn',
+    'em',
+    'i',
+    'ins',
+    'mark',
+    'q',
+    's',
+    'small',
+    'span',
+    'strong',
+    'sub',
+    'sup',
+    'time',
+    'u',
+    'var',
+  ]);
+  function isHostOrCoordinateToken(text, match) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    let tokenStart = start;
+    while (tokenStart > 0 && !/\s/.test(text[tokenStart - 1])) {
+      tokenStart -= 1;
+    }
+    let tokenEnd = end;
+    while (tokenEnd < text.length && !/\s/.test(text[tokenEnd])) {
+      tokenEnd += 1;
+    }
+    const beforeMatch = text.slice(tokenStart, start);
+    const afterMatch = text.slice(end, tokenEnd);
+    return (
+      beforeMatch.includes('://') ||
+      beforeMatch.includes('@') ||
+      afterMatch.startsWith('/') ||
+      /^:[a-z0-9_-]/i.test(afterMatch)
+    );
+  }
   const violations = [];
   const seen = new Set();
 
@@ -108,13 +171,13 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     return element.offsetParent !== null;
   }
 
-  /** @param {Element} element @returns {boolean} whether a chip or a code block wraps it */
+  /** @param {Element} element @returns {boolean} whether a chip, code block, or DSL token wraps it */
   function isChipOrCode(element) {
     for (let node = element; node !== null; node = node.parentElement) {
       if (node === document.body) {
         return false;
       }
-      if (CODE_TAGS.has(node.tagName.toLowerCase())) {
+      if (node.hasAttribute('data-dsl-token') || CODE_TAGS.has(node.tagName.toLowerCase())) {
         return true;
       }
       for (const name of node.classList ?? []) {
@@ -126,12 +189,23 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     return false;
   }
 
+  const FIXED_RULES = [
+    { rule: 'raw-enum', pattern: /\b[a-z]+_[a-z_]+\b/g, skipInChip: true },
+    { rule: 'state-id', pattern: /\b[a-z]+\.[a-z][a-z-]+\b/g, skipInChip: true },
+    { rule: 'placeholder', pattern: /\{[a-z_]+\}/g, skipInChip: false },
+    { rule: 'iso-time', pattern: /\d{4}-\d{2}-\d{2}T\d{2}:/g, skipInChip: false },
+    { rule: 'emoji', pattern: /\p{Extended_Pictographic}/gu, skipInChip: false },
+  ];
+
   function scan(text, { context, inChip }) {
     for (const rule of FIXED_RULES) {
       if (inChip && rule.skipInChip) {
         continue;
       }
       for (const match of text.matchAll(new RegExp(rule.pattern.source, rule.pattern.flags))) {
+        if (rule.rule === 'state-id' && isHostOrCoordinateToken(text, match)) {
+          continue;
+        }
         const word = rule.rule === 'iso-time' ? isoPlaceholder : match[0];
         report(rule.rule, word, context);
       }
@@ -156,10 +230,85 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
       continue;
     }
     const element = node.parentElement;
-    if (!element || element.closest(SKIPPED_SUBTREES) || !isRendered(element)) {
+    if (
+      !element ||
+      element.closest(SKIPPED_SUBTREES) ||
+      element.closest('[data-code-editor]') ||
+      !isRendered(element)
+    ) {
       continue;
     }
     scan(text, { context: describe(element), inChip: isChipOrCode(element) });
+  }
+
+  // Catch tokens split across contiguous sibling inline elements (e.g.
+  // `<span>waiting</span><span>_for_you</span>`) while breaking cleanly on blocks, `[data-model-text]`,
+  // code, chips/badges, DSL tokens, and unrendered nodes.
+  function scanContainerInlineRuns(container) {
+    let buf = '';
+    let inlineParts = 0;
+    const flush = () => {
+      if (inlineParts >= 2 && buf.trim()) {
+        scan(buf, { context: describe(container), inChip: false });
+      }
+      buf = '';
+      inlineParts = 0;
+    };
+    const visit = (nodes) => {
+      for (const node of nodes) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          buf += node.nodeValue ?? '';
+          continue;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+          continue;
+        }
+        const el = /** @type {Element} */ (node);
+        const tag = el.tagName.toLowerCase();
+        if (
+          !isRendered(el) ||
+          el.matches(SKIPPED_SUBTREES) ||
+          el.hasAttribute('data-code-editor') ||
+          isChipOrCode(el) ||
+          tag === 'br' ||
+          !INLINE_JOIN_TAGS.has(tag) ||
+          !INLINE_DISPLAY_VALUES.has(getComputedStyle(el).display)
+        ) {
+          flush();
+          continue;
+        }
+        inlineParts += 1;
+        visit(el.childNodes);
+      }
+    };
+    visit(container.childNodes);
+    flush();
+  }
+
+  for (const container of document.body.querySelectorAll('*')) {
+    if (
+      !isRendered(container) ||
+      container.closest(SKIPPED_SUBTREES) ||
+      container.closest('[data-code-editor]') ||
+      isChipOrCode(container)
+    ) {
+      continue;
+    }
+    scanContainerInlineRuns(container);
+  }
+
+  for (const element of document.querySelectorAll('[aria-label], [title]')) {
+    if (!isRendered(element) || element.closest(SKIPPED_SUBTREES)) {
+      continue;
+    }
+    const context = describe(element);
+    const inChip = isChipOrCode(element);
+    for (const attr of ['aria-label', 'title']) {
+      const value = element.getAttribute(attr);
+      if (value) {
+        scan(value, { context: `${context}[${attr}]`, inChip });
+      }
+    }
   }
 
   // A rendered control shows its placeholder and, for the controls that display it, its value as
@@ -196,7 +345,10 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     }
     const context = describe(control);
     const inChip = isChipOrCode(control);
-    const texts = [control.getAttribute('placeholder'), displayedValue(control)];
+    const texts = [control.getAttribute('placeholder')];
+    if (!control.hasAttribute('data-code-editor')) {
+      texts.push(displayedValue(control));
+    }
     for (const text of texts) {
       if (text) {
         scan(String(text), { context, inChip });
@@ -213,24 +365,6 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     }
     return left.word < right.word ? -1 : 1;
   });
-}
-
-/**
- * Orders two entries by rule and then by word, with a plain code-unit comparison so a written
- * baseline stays byte-identical across machines.
- *
- * @param {{ rule: string, word: string }} left the first entry
- * @param {{ rule: string, word: string }} right the second entry
- * @returns {number} the comparison result
- */
-function compareEntries(left, right) {
-  if (left.rule !== right.rule) {
-    return left.rule < right.rule ? -1 : 1;
-  }
-  if (left.word === right.word) {
-    return 0;
-  }
-  return left.word < right.word ? -1 : 1;
 }
 
 /**
@@ -338,42 +472,6 @@ export async function collectTextGuardViolations(page, options) {
   throw new Error(
     `The page did not settle in ${SETTLE_ATTEMPTS} reads of ${SETTLE_INTERVAL_MS} ms; its text is still changing.`,
   );
-}
-
-/**
- * Reduces violations to the comparable form a baseline holds: rule and word, sorted, without
- * the location.
- *
- * @param {Array<{ rule: string, word: string }>} violations the collected violations
- * @returns {Array<{ rule: string, word: string }>} one entry per rule and word
- */
-export function normalizeViolations(violations) {
-  const seen = new Map();
-  for (const { rule, word } of violations) {
-    seen.set(`${rule}\u0000${word}`, { rule, word });
-  }
-  return [...seen.values()].sort((left, right) => compareEntries(left, right));
-}
-
-/**
- * Compares a view's baseline entries with the violations a run collected.
- *
- * @param {Array<{ rule: string, word: string }>} baseline the committed entries of the view
- * @param {Array<{ rule: string, word: string }>} actual the entries the run collected
- * @returns {{ added: Array<{ rule: string, word: string }>, removed: Array<{ rule: string, word: string }> }}
- *   `added` are violations the view gained (the guard's failure), `removed` are entries the
- *   baseline still holds for a defect that is gone (the baseline must shrink)
- */
-export function diffViolations(baseline, actual) {
-  const expected = normalizeViolations(baseline);
-  const observed = normalizeViolations(actual);
-  const keyOf = (entry) => `${entry.rule}\u0000${entry.word}`;
-  const expectedKeys = new Set(expected.map(keyOf));
-  const observedKeys = new Set(observed.map(keyOf));
-  return {
-    added: observed.filter((entry) => !expectedKeys.has(keyOf(entry))),
-    removed: expected.filter((entry) => !observedKeys.has(keyOf(entry))),
-  };
 }
 
 /**
