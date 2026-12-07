@@ -167,8 +167,8 @@ describe('stylelint: the token rules', () => {
   describe('a disable comment', () => {
     it('is silent when it carries a reason and suppresses a finding', async () => {
       const code = [
-        '/* stylelint-disable-next-line color-no-hex -- the QR card stays white in every theme */',
         '.fixture {',
+        '  /* stylelint-disable-next-line color-no-hex -- the QR card stays white in every theme */',
         '  color: #ffffff;',
         '}',
         '',
@@ -179,8 +179,8 @@ describe('stylelint: the token rules', () => {
 
     it('is a finding when it carries no reason', async () => {
       const code = [
-        '/* stylelint-disable-next-line color-no-hex */',
         '.fixture {',
+        '  /* stylelint-disable-next-line color-no-hex */',
         '  color: #ffffff;',
         '}',
         '',
@@ -189,7 +189,7 @@ describe('stylelint: the token rules', () => {
       const findings = await lintFixture(code, 'src/styles/fixture.css');
 
       expect(findings.map((finding) => finding.rule)).toEqual(['--report-descriptionless-disables']);
-      expect(findings[0].line).toBe(1);
+      expect(findings[0].line).toBe(2);
     });
   });
 });
