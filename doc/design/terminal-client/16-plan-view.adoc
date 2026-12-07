@@ -29,16 +29,15 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
  fix-relay · execute · running · 2 h 10 min · #214
  tokens so far   412 k (380 k in · 32 k out)
  ─────────────────────────────────────────────────────────────────────────────
-   ✓ phase  init                                    done · 2 min
-   ✓ phase  refine                                  done · 14 min
-   ✓ phase  outline                                 done · 31 min
-   ✓ phase  plan                                    done · 9 min
- ▾ ▶ phase  execute                                 running · 25 min
-     ✓ envelope-ready                               done ×2
-▶  ▾ ▶ envelope-ready                               running · run 3
-         ▶ tasks  4 of 7 tasks done
-     ○ envelope-close                               planned
- ▸ ○ phase  finalize                                planned
+   ✓ done        phase init                        2 min
+   ✓ done        phase refine                      14 min
+   ✓ done        phase outline                     31 min
+   ✓ done        phase plan                        9 min
+ ▶ running   ▾ phase execute                     25 min
+     ▶ running     ▾ envelope-ready                  6 min
+       2 of 3 tasks done
+         ○ planned       envelope-close
+ ○ planned     phase finalize
  ─────────────────────────────────────────────────────────────────────────────
  ↑↓ move   Enter details   → open   Esc back   a actions   ? help   q leave   e epic   p project   ← close   . where it is
 ----
@@ -58,17 +57,17 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
 ----
  pm-mcp-clients › relay-hardening › fix-relay › finalize › remediation.ci-failure  ● connected
  ─────────────────────────────────────────────────────────────────────────────
- ▾ ▶ phase  finalize                                running · 40 min
-     ✓ create-pr                                    done
-     ✓ automatic-review                             done
-   ▾ ▶ ↳ sub-workflow  remediation.ci-failure       running · run 2
-       ✓ analyze                                    done ×2
-     ▾ ▶ ↳ sub-workflow  git.commit_and_push        running
-▶        ▶ push                                     running · 0:12
-         ○ verify-remote                            planned
-       ○ await-ci                                   planned
-     – await-waiver                                 not taken
-     ○ merge                                        planned
+ ▶ running   ▾ phase finalize                    40 min
+     ✓ done        create-pr
+     ✓ done        automatic-review
+   ▶ running   ▾ ↳ sub-workflow  remediation.ci-failure    run 2
+       ✓ done        analyze          ×2
+     ▶ running   ▾ ↳ sub-workflow  git.commit_and_push
+▶        ▶ running   push    0:12
+         ○ planned     verify-remote
+       ○ planned     await-ci
+     – not taken   await-waiver
+     ○ planned     merge
  ─────────────────────────────────────────────────────────────────────────────
 ----
 

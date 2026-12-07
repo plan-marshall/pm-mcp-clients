@@ -40,11 +40,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.config.ConfigOrigin;
-import de.planmarshall.api.control.ChatProposalResource;
-import de.planmarshall.api.control.ChatRole;
-import de.planmarshall.api.control.ChatScope;
-import de.planmarshall.api.control.ChatState;
-import de.planmarshall.api.control.ChatTurnResource;
 import de.planmarshall.api.interaction.OperatorLink;
 import de.planmarshall.api.interaction.OperatorLinkRelation;
 import de.planmarshall.api.interaction.OperatorScopeKind;
@@ -558,59 +553,15 @@ class StartContractTest {
         }
 
         @Test
-        @DisplayName("StartChatResource round-trips a chat with its transcript and proposal")
-        void startChat() throws Exception {
-            var chat = new StartChatResource("ent-3f9a2c41", ChatRole.REFINE, ChatScope.REQUEST, true, null,
-                    "chat-1", ChatState.READ_BACK,
-                    List.of(new ChatTurnResource(ChatTurnResource.ROLE_OPERATOR, "What did you understand?",
-                                    "2026-10-19T10:00:00Z", false),
-                            new ChatTurnResource(ChatRole.REFINE.value(), "A provider that reads issues.",
-                                    "2026-10-19T10:00:05Z", false)),
-                    new ChatProposalResource("An addition to the description", null,
-                            "Comments are read with the issue.", "the description"),
-                    StartTranscriptState.WITH_ENTRY, "pending/ent-3f9a2c41/chat");
-
-            assertEquals(chat, StartChatResource.fromJson(chat.toJson()));
-            assertTrue(chat.routedByKind(EntryKind.PLAN));
-            assertFalse(chat.routedByKind(EntryKind.EPIC));
-            assertEquals(2, chat.turns().size());
-
-            var disabled = StartChatResource.link("ent-3f9a2c41", ChatRole.DECOMPOSE, false,
-                    StartStateResource.CHAT_ROLE_UNQUALIFIED);
-            assertEquals(disabled, StartChatResource.fromJson(disabled.toJson()));
-            assertTrue(disabled.routedByKind(EntryKind.EPIC));
-        }
-
-        @Test
-        @DisplayName("FollowUpProposalResource routes ended work and refuses a mismatched role")
-        void followUp() throws Exception {
-            var plan = FollowUpProposalResource.proposed("codeberg-issues", EntryKind.PLAN,
-                    new ChatProposalResource("A follow-up plan", null,
-                            "Add the Codeberg issue provider on top of relay-v2.", "a new plan"));
-            assertEquals(plan, FollowUpProposalResource.fromJson(plan.toJson()));
-            assertEquals(ChatRole.REPLAN, plan.role());
-            assertEquals(ChatScope.ARCHIVE, plan.scope());
-
-            var epic = FollowUpProposalResource.proposed("relay-hardening", EntryKind.EPIC,
-                    new ChatProposalResource("A follow-up plan", null, "Harden the relay.", "a new plan"));
-            assertEquals(ChatRole.DECOMPOSE, epic.role());
-
-            assertThrows(IllegalArgumentException.class, () -> new FollowUpProposalResource("relay-hardening",
-                    EntryKind.EPIC, ChatRole.REPLAN, ChatScope.ARCHIVE, true, null, null));
-        }
-
-        @Test
         @DisplayName("StartStateResource derives the links of every start state")
         void startStateLinks() throws Exception {
             var sources = sourcesEntry();
-            var chat = StartChatResource.link("ent-1", ChatRole.REFINE, true, null);
-            var state = StartStateResource.of(sources, null, chat, null, null, List.of());
+            var state = StartStateResource.of(sources, null, null, null, List.of());
 
             assertEquals(StartState.SOURCES, state.state());
             assertEquals(OperatorScopeKind.ENTRY, state.operator().scope().kind());
             assertEquals("ent-1", state.entryId());
             assertNotNull(state.link(StartStateResource.LINK_START));
-            assertNotNull(state.link(StartStateResource.LINK_CHAT));
             assertNotNull(state.link("pick"));
             assertFalse(entryOperatorFields(state.toMap()).isEmpty());
 
@@ -627,7 +578,7 @@ class StartContractTest {
             var epicEntry = new EntryResource("ent-2", EntryKind.EPIC, "pm-mcp-clients", StartState.READY,
                     "Relay hardening", "relay-hardening", List.of(), List.of(), true, false,
                     StartStateResource.CHAT_ROLE_UNQUALIFIED, null, List.of(), null);
-            var state = StartStateResource.of(epicEntry, ready, null, null, null, List.of());
+            var state = StartStateResource.of(epicEntry, ready, null, null, List.of());
 
             assertEquals(ready, state.ready());
             assertNotNull(state.link(StartStateResource.LINK_CREATE));
@@ -635,7 +586,7 @@ class StartContractTest {
 
             var sources = sourcesEntry();
             assertThrows(IllegalArgumentException.class, () -> StartStateResource.of(sources, ready,
-                    null, null, null, List.of()));
+                    null, null, List.of()));
         }
 
         @Test
@@ -646,7 +597,7 @@ class StartContractTest {
             var entry = new EntryResource("ent-3", EntryKind.PLAN, "pm-mcp-clients", StartState.RECIPE,
                     null, null, List.of(), List.of(), false, false,
                     StartStateResource.CHAT_ROLE_UNQUALIFIED, recipe, List.of(), null);
-            var state = StartStateResource.of(entry, null, null, null, null, List.of(recipe));
+            var state = StartStateResource.of(entry, null, null, null, List.of(recipe));
 
             assertEquals(List.of(recipe), state.recipes());
             assertEquals(recipe, StartStateResource.fromJson(state.toJson()).recipes().getFirst());
@@ -654,7 +605,7 @@ class StartContractTest {
             var parameters = new EntryResource("ent-3", EntryKind.PLAN, "pm-mcp-clients",
                     StartState.RECIPE_PARAMETERS, null, null, List.of(), List.of(), false, false,
                     StartStateResource.CHAT_ROLE_UNQUALIFIED, recipe, List.of(), null);
-            var parameterState = StartStateResource.of(parameters, null, null, null, null, List.of(recipe));
+            var parameterState = StartStateResource.of(parameters, null, null, null, List.of(recipe));
             assertNotNull(parameterState.link("set"));
         }
 
@@ -673,8 +624,6 @@ class StartContractTest {
             assertThrows(JsonFormatException.class, () -> StartRefusal.fromJson("[]"));
             assertThrows(JsonFormatException.class, () -> AdoptableEpic.fromJson("[]"));
             assertThrows(JsonFormatException.class, () -> AdoptionFailure.fromJson("[]"));
-            assertThrows(JsonFormatException.class, () -> StartChatResource.fromJson("[]"));
-            assertThrows(JsonFormatException.class, () -> FollowUpProposalResource.fromJson("[]"));
             assertThrows(JsonFormatException.class, () -> StartStateResource.fromJson("[]"));
         }
 
@@ -881,7 +830,7 @@ class StartContractTest {
             var refusal = StartRefusal.machineNotOnboarded(project, "providers");
             var entry = entry(kind, StartState.REFUSED, List.of(), List.of());
 
-            var state = StartStateResource.of(entry, null, null, refusal, null, List.of());
+            var state = StartStateResource.of(entry, null, refusal, null, List.of());
             var roundTrip = StartStateResource.fromJson(state.toJson());
 
             assertEquals(refusal, roundTrip.refusal());
@@ -899,7 +848,7 @@ class StartContractTest {
                     Generators.nonBlankStrings().next());
             var entry = entry(EntryKind.EPIC, StartState.EPIC_ADOPT_FAILED, List.of(), List.of());
 
-            var state = StartStateResource.of(entry, null, null, null, failure, List.of());
+            var state = StartStateResource.of(entry, null, null, failure, List.of());
             var roundTrip = StartStateResource.fromJson(state.toJson());
 
             assertEquals(failure, roundTrip.adoptionFailure());
@@ -915,7 +864,7 @@ class StartContractTest {
             var ready = StartReadyResource.ofEpic(title, "relay-hardening", true, ConfigOrigin.PROJECT, 1, 0);
             var entry = entry(EntryKind.EPIC, StartState.READY, List.of(), List.of());
 
-            var state = StartStateResource.of(entry, ready, null, null, null, List.of());
+            var state = StartStateResource.of(entry, ready, null, null, List.of());
             var roundTrip = StartStateResource.fromJson(state.toJson());
 
             assertEquals(ready, roundTrip.ready());
@@ -930,9 +879,9 @@ class StartContractTest {
             var failure = AdoptionFailure.unreadable("relay-hardening", "epic.json", "permission denied");
 
             assertThrows(IllegalArgumentException.class,
-                    () -> StartStateResource.of(sources, null, null, refusal, null, List.of()));
+                    () -> StartStateResource.of(sources, null, refusal, null, List.of()));
             assertThrows(IllegalArgumentException.class,
-                    () -> StartStateResource.of(sources, null, null, null, failure, List.of()));
+                    () -> StartStateResource.of(sources, null, null, failure, List.of()));
         }
 
         @Test
@@ -942,7 +891,7 @@ class StartContractTest {
             var second = new AdoptableEpic("relay-v2", Generators.nonBlankStrings().next());
             var entry = entry(EntryKind.EPIC, StartState.EPIC_ADOPT, List.of(), List.of(first, second));
 
-            var state = StartStateResource.of(entry, null, null, null, null, List.of());
+            var state = StartStateResource.of(entry, null, null, null, List.of());
 
             assertEquals(List.of("adopt:relay-hardening", "adopt:relay-v2", StartStateResource.LINK_NEW,
                     StartStateResource.LINK_ABANDON), linkIds(state));
@@ -953,7 +902,7 @@ class StartContractTest {
         void chooseState() {
             var entry = entry(EntryKind.PLAN, StartState.CHOOSE, List.of(), List.of());
 
-            var state = StartStateResource.of(entry, null, null, null, null, List.of());
+            var state = StartStateResource.of(entry, null, null, null, List.of());
 
             assertEquals(List.of(StartStateResource.LINK_SOURCES, StartStateResource.LINK_RECIPE,
                     StartStateResource.LINK_ABANDON), linkIds(state));
@@ -971,7 +920,7 @@ class StartContractTest {
         void noRecipeReason(String kind, String stateId, boolean named) {
             var entry = entry(EntryKind.fromWire(kind), StartState.fromWire(stateId), List.of(), List.of());
 
-            var state = StartStateResource.of(entry, null, null, null, null, List.of());
+            var state = StartStateResource.of(entry, null, null, null, List.of());
 
             assertEquals(named, state.operator().facts().containsKey("no_recipe_reason"));
         }
@@ -983,7 +932,7 @@ class StartContractTest {
                     List.of());
             var entry = entry(EntryKind.PLAN, StartState.RECIPE_CHOOSE, List.of(), List.of());
 
-            var state = StartStateResource.of(entry, null, null, null, null, List.of(recipe));
+            var state = StartStateResource.of(entry, null, null, null, List.of(recipe));
 
             assertFalse(state.operator().facts().containsKey("no_recipe_reason"));
             assertEquals("1", state.operator().facts().get("recipe_count"));
@@ -996,7 +945,7 @@ class StartContractTest {
         void createStates(StartState startState) {
             var entry = entry(EntryKind.PLAN, startState, List.of(), List.of());
 
-            var state = StartStateResource.of(entry, null, null, null, null, List.of());
+            var state = StartStateResource.of(entry, null, null, null, List.of());
 
             assertEquals(List.of(StartStateResource.LINK_CREATE), linkIds(state));
             assertTrue(state.link(StartStateResource.LINK_CREATE).preselected());
@@ -1014,7 +963,7 @@ class StartContractTest {
                     UnscreenedDisposition.ACCEPT_UNTRUSTED, reason, List.of(), null);
             var entry = entry(EntryKind.PLAN, StartState.SOURCES, List.of(flagged), List.of());
 
-            var facts = StartStateResource.of(entry, null, null, null, null, List.of())
+            var facts = StartStateResource.of(entry, null, null, null, List.of())
                     .operator().items().getFirst().facts();
 
             assertEquals(title, facts.get("title"));
@@ -1033,7 +982,7 @@ class StartContractTest {
                     List.of(file));
             var entry = entry(EntryKind.PLAN, StartState.SOURCES, List.of(pullRequest), List.of());
 
-            var facts = StartStateResource.of(entry, null, null, null, null, List.of())
+            var facts = StartStateResource.of(entry, null, null, null, List.of())
                     .operator().items().getFirst().facts();
 
             assertEquals(JsonTree.write(List.of(file.toMap())), JsonTree.write(facts.get("changed_files")));
@@ -1044,7 +993,7 @@ class StartContractTest {
         @Test
         @DisplayName("a state read without its start member carries no entry and no recipes")
         void stateWithoutStartMember() throws Exception {
-            var map = new LinkedHashMap<>(StartStateResource.of(sourcesEntry(), null, null, null, null, List.of())
+            var map = new LinkedHashMap<>(StartStateResource.of(sourcesEntry(), null, null, null, List.of())
                     .toMap());
             map.remove(StartStateResource.FIELD_START);
 
@@ -1059,9 +1008,9 @@ class StartContractTest {
         @Test
         @DisplayName("an absent recipe list reads as none")
         void absentRecipesReadAsNone() {
-            var operator = StartStateResource.of(sourcesEntry(), null, null, null, null, List.of()).operator();
+            var operator = StartStateResource.of(sourcesEntry(), null, null, null, List.of()).operator();
 
-            var state = new StartStateResource(operator, null, null, null, null, null, null);
+            var state = new StartStateResource(operator, null, null, null, null, null);
 
             assertTrue(state.recipes().isEmpty());
         }
@@ -1131,7 +1080,7 @@ class StartContractTest {
     @Test
     @DisplayName("the operator links of the start use the shared relation catalogue")
     void linksUseSharedRelations() {
-        var state = StartStateResource.of(sourcesEntry(), null, null, null, null, List.of());
+        var state = StartStateResource.of(sourcesEntry(), null, null, null, List.of());
         for (OperatorLink link : state.operator().links()) {
             assertTrue(OperatorLink.METHODS.contains(link.method()));
             assertTrue(link.href().startsWith("/api/v1/entries/ent-1/links/"));

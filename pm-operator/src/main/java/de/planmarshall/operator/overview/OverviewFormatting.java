@@ -28,6 +28,7 @@ import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.DecisionBlockWords;
 import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * Pure formatting and ordering helpers for the full-screen overview
@@ -42,6 +43,27 @@ public final class OverviewFormatting {
     public static final String EPIC_GLYPH = Glyphs.EPIC;
 
     private static final String KIND_PAUSED = "paused";
+    private static final String STATE_RUNNING = "overview.state.running";
+    private static final String STATE_PAUSING = "overview.state.pausing";
+    private static final String STATE_PAUSED = "overview.state.paused";
+    private static final String STATE_WAITING = "overview.state.waiting_for_you";
+    private static final String STATE_HELD = "overview.state.held";
+    private static final String SHORT_STATE_RUNNING = "overview.state.short.running";
+    private static final String SHORT_STATE_PAUSING = "overview.state.short.pausing";
+    private static final String SHORT_STATE_PAUSED = "overview.state.short.paused";
+    private static final String SHORT_STATE_WAITING = "overview.state.short.waiting";
+    private static final String SHORT_STATE_HELD = "overview.state.short.held";
+    private static final String SHORT_STATE_FAILED = "overview.state.short.failed";
+    private static final String SHORT_STATE_DONE = "overview.state.short.done";
+    private static final String RUNNING = "running";
+    private static final String PAUSING = "pausing";
+    private static final String WAITING = "waiting";
+    private static final String WAITING_FOR_YOU = "waiting_for_you";
+    private static final String HELD = "held";
+    private static final String FAILED = "failed";
+    private static final String DONE = "done";
+    private static final String COMPLETED = "completed";
+    private static final String MERGED = "merged";
     private static final String CMD_ANSWER = "answer";
     private static final String CMD_PLANS = "plans";
     private static final String CMD_PLAN = "plan";
@@ -222,17 +244,111 @@ public final class OverviewFormatting {
      */
     public static String formatPhaseState(String locale, @Nullable String phaseState, @Nullable String pausingPoint) {
         if (phaseState == null || phaseState.isBlank()) {
-            return MessageCatalogue.format(locale, "overview.state.running", Map.of());
+            return MessageCatalogue.format(locale, STATE_RUNNING, Map.of());
         }
         return switch (phaseState) {
-            case "running" -> MessageCatalogue.format(locale, "overview.state.running", Map.of());
-            case "pausing" -> MessageCatalogue.format(locale, "overview.state.pausing",
+            case RUNNING -> MessageCatalogue.format(locale, STATE_RUNNING, Map.of());
+            case PAUSING -> MessageCatalogue.format(locale, STATE_PAUSING,
                                 Map.of("point", pausingPoint != null && !pausingPoint.isBlank() ? clean(pausingPoint) : "phase"));
-            case KIND_PAUSED -> MessageCatalogue.format(locale, "overview.state.paused", Map.of());
-            case "waiting", "waiting_for_you" -> MessageCatalogue.format(locale, "overview.state.waiting_for_you", Map.of());
-            case "held" -> MessageCatalogue.format(locale, "overview.state.held", Map.of());
+            case KIND_PAUSED -> MessageCatalogue.format(locale, STATE_PAUSED, Map.of());
+            case WAITING, WAITING_FOR_YOU -> MessageCatalogue.format(locale, STATE_WAITING, Map.of());
+            case HELD -> MessageCatalogue.format(locale, STATE_HELD, Map.of());
             default -> clean(phaseState);
         };
+    }
+
+    /**
+     * Formats the short closed word the grid's state column carries for a plan's phase state. The
+     * longer wording ({@code waiting for you}, {@code pausing after the task}) moves to the facts.
+     *
+     * @param locale     the target locale
+     * @param phaseState the raw phase state, or {@code null}
+     * @return the short state word
+     */
+    public static String shortPhaseState(String locale, @Nullable String phaseState) {
+        if (phaseState == null || phaseState.isBlank()) {
+            return MessageCatalogue.format(locale, SHORT_STATE_RUNNING, Map.of());
+        }
+        return switch (phaseState) {
+            case RUNNING -> MessageCatalogue.format(locale, SHORT_STATE_RUNNING, Map.of());
+            case PAUSING -> MessageCatalogue.format(locale, SHORT_STATE_PAUSING, Map.of());
+            case KIND_PAUSED -> MessageCatalogue.format(locale, SHORT_STATE_PAUSED, Map.of());
+            case WAITING, WAITING_FOR_YOU -> MessageCatalogue.format(locale, SHORT_STATE_WAITING, Map.of());
+            case HELD -> MessageCatalogue.format(locale, SHORT_STATE_HELD, Map.of());
+            case FAILED -> MessageCatalogue.format(locale, SHORT_STATE_FAILED, Map.of());
+            case DONE, COMPLETED, MERGED -> MessageCatalogue.format(locale, SHORT_STATE_DONE, Map.of());
+            default -> clean(phaseState);
+        };
+    }
+
+    /**
+     * @param phaseState the raw phase state, or {@code null}
+     * @return the glyph the state column carries
+     */
+    public static String stateGlyph(@Nullable String phaseState) {
+        if (phaseState == null || phaseState.isBlank()) {
+            return Glyphs.RUNNING;
+        }
+        return switch (phaseState) {
+            case DONE, COMPLETED, MERGED -> Glyphs.CHECK;
+            case FAILED -> Glyphs.CROSS;
+            case WAITING, WAITING_FOR_YOU -> "!";
+            case KIND_PAUSED, PAUSING, HELD -> Glyphs.PAUSED_BARS;
+            default -> Glyphs.RUNNING;
+        };
+    }
+
+    /**
+     * @param phaseState the raw phase state, or {@code null}
+     * @return the role the design gives the state, or {@code null} for a state it does not colour
+     */
+    public static Style.@Nullable Role stateRole(@Nullable String phaseState) {
+        if (phaseState == null || phaseState.isBlank()) {
+            return Style.Role.RUNNING;
+        }
+        return switch (phaseState) {
+            case RUNNING -> Style.Role.RUNNING;
+            case PAUSING, KIND_PAUSED, HELD, WAITING, WAITING_FOR_YOU -> Style.Role.ATTENTION;
+            case FAILED -> Style.Role.DANGER;
+            case DONE, COMPLETED, MERGED -> Style.Role.DONE;
+            default -> null;
+        };
+    }
+
+    /**
+     * Formats the need cell of the grid: the operator-attention kind, with one {@code !} in front.
+     * The marker {@link #formatAttentionMarker} already carries the {@code !} for a count above one
+     * or an unknown kind; the cell adds it only where it is missing, so it never doubles.
+     *
+     * @param locale the target locale
+     * @param kind   the attention kind, or {@code null}
+     * @param count  the attention count, or {@code null}
+     * @return the need cell's text, or empty when nothing waits
+     */
+    public static String needText(String locale, @Nullable String kind, @Nullable Integer count) {
+        var marker = formatAttentionMarker(locale, kind, count);
+        if (marker.isEmpty()) {
+            return "";
+        }
+        if (marker.startsWith("!")) {
+            return marker;
+        }
+        if ("landing_failed".equals(kind)) {
+            return "! " + MessageCatalogue.format(locale, "overview.needs.short.landing_failed", Map.of());
+        }
+        return "! " + marker;
+    }
+
+    /**
+     * @param locale the target locale
+     * @param kind   the needs-operator kind
+     * @return the short kind word the grid's need cell carries, or the kind's own label
+     */
+    public static String shortNeedsItemKind(NeedsOperatorKind kind, String locale) {
+        if (kind == NeedsOperatorKind.LANDING_FAILED) {
+            return MessageCatalogue.format(locale, "overview.needs.short.landing_failed", Map.of());
+        }
+        return formatNeedsItemKind(kind, locale);
     }
 
     /**

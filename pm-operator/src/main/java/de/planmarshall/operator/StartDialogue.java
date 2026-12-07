@@ -68,6 +68,7 @@ final class StartDialogue {
     private static final String KEY_INDEX = "index";
     private static final String KEY_ORIGIN = "origin";
     private static final String KEY_STATE = "state";
+    private static final String KEY_ENTRY = "entry";
     private static final String KEY_STATE_SOURCES = "start.sources";
     private static final String KEY_STATE_READY = "start.ready";
     private static final String KEY_STATE_RECIPE_PARAMETERS = "recipe.parameters";
@@ -308,7 +309,7 @@ final class StartDialogue {
             }
             return;
         }
-        if ("h".equals(key)) {
+        if ("h".equals(key) && entry.recipe() == null) {
             openChat();
             return;
         }
@@ -896,9 +897,10 @@ final class StartDialogue {
         // The chat is the entry's own chat resource (Starting Work, Chatting About the Request): it is
         // opened on the entry's chat route, and a refusal is said and leaves the sources as they are.
         var entryId = entry.entryId();
+        var displaySubject = text("start.chat.subject", Map.of(KEY_KIND, kind.wireValue(), KEY_PROJECT, project));
         try {
-            new ChatDialogue(api, prompt, kind, project).run(entryId, api.openEntryChat(entryId));
-        } catch (StartApi.StartActException refused) {
+            WorkChatDialogue.run(context, prompt, KEY_ENTRY, entryId, displaySubject, false);
+        } catch (OperatorRefusedException refused) {
             prompt.raw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
         }
         state = api.fetch(entryId);
@@ -967,7 +969,7 @@ final class StartDialogue {
     }
 
     private EntryResource entry() {
-        return Objects.requireNonNull(state.entry(), "entry");
+        return Objects.requireNonNull(state.entry(), KEY_ENTRY);
     }
 
     private boolean offered(SourceKind sourceKind) {
@@ -1037,7 +1039,7 @@ final class StartDialogue {
             prompt.raw(JsonTree.write(Map.of(
                                 KEY_STATE, missing.state(),
                                 "need", missing.need(),
-                                "entry", missing.entryId())));
+                                KEY_ENTRY, missing.entryId())));
         }
     }
 

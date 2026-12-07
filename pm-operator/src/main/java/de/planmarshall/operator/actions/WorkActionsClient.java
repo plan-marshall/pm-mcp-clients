@@ -62,6 +62,7 @@ public record WorkActionsClient(OperatorContext context) {
 
     private static final String PLANS = "/api/v1/plans/";
     private static final String EPICS = "/api/v1/epics/";
+    private static final String ENTRIES = "/api/v1/entries/";
     private static final String DECISIONS = "/api/v1/decisions";
     private static final String ACTIONS = "/actions";
     private static final String HOLDS = "/holds/";
@@ -344,7 +345,7 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * Opens the subject's SSE event stream ({@code /api/v1/{plans|epics}/{id}/events}).
+     * Opens the subject's SSE event stream ({@code /api/v1/{plans|epics|entries}/{id}/events}).
      *
      * @param kind the subject kind
      * @param id   the subject id
@@ -356,9 +357,9 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * Opens or returns the chat for a plan or an epic ({@code POST …/chat}).
+     * Opens or returns the chat for a plan, an epic, or a start entry ({@code POST …/chat}).
      *
-     * @param kind the subject kind ({@code plan} or {@code epic})
+     * @param kind the subject kind ({@code plan}, {@code epic}, or {@code entry})
      * @param id   the subject id
      * @return the chat, opened if it did not exist yet
      * @throws IOException when the runtime refuses or cannot be reached
@@ -374,9 +375,9 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * Ends the open chat for a plan or an epic ({@code POST …/chat/end}).
+     * Ends the open chat for a plan, an epic, or a start entry ({@code POST …/chat/end}).
      *
-     * @param kind the subject kind ({@code plan} or {@code epic})
+     * @param kind the subject kind ({@code plan}, {@code epic}, or {@code entry})
      * @param id   the subject id
      * @return the ended chat
      * @throws IOException when the runtime refuses or cannot be reached
@@ -552,7 +553,7 @@ public record WorkActionsClient(OperatorContext context) {
      * Polls for the completion of a turn already accepted on the runtime when the live SSE stream
      * dropped before delivery.
      *
-     * @param kind           the subject kind: {@code plan} or {@code epic}
+     * @param kind           the subject kind: {@code plan}, {@code epic}, or {@code entry}
      * @param subjectId      the subject id
      * @param operatorTurnId the already accepted operator turn id
      * @param fallback       last chat snapshot to retain if reads keep failing
@@ -631,12 +632,16 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * @param kind the subject kind: {@code plan} or {@code epic}
+     * @param kind the subject kind: {@code plan}, {@code epic}, or {@code entry}
      * @param id   the subject id
      * @return the chat's routes
      */
     private static ChatRoutes chatRoutes(String kind, String id) {
-        return "epic".equals(kind) ? ChatRoutes.epic(id) : ChatRoutes.plan(id);
+        return switch (kind) {
+            case "epic" -> ChatRoutes.epic(id);
+            case "entry" -> ChatRoutes.entry(id);
+            default -> ChatRoutes.plan(id);
+        };
     }
 
     /**
@@ -778,7 +783,11 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     private static String prefix(String kind) {
-        return "epic".equals(kind) ? EPICS : PLANS;
+        return switch (kind) {
+            case "epic" -> EPICS;
+            case "entry" -> ENTRIES;
+            default -> PLANS;
+        };
     }
 
     private static String path(String segment) {

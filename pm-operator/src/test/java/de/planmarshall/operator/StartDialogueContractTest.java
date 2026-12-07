@@ -159,7 +159,7 @@ class StartDialogueContractTest {
 
     private static StartStateResource state(EntryResource entry, @Nullable StartReadyResource ready,
                         List<RecipeRef> recipes) {
-        return StartStateResource.of(entry, ready, null, null, null, recipes);
+        return StartStateResource.of(entry, ready, null, null, recipes);
     }
 
     private static StartTestSupport.Outcome run(FakeRuntimeServer.Handler handler, @Nullable String input,

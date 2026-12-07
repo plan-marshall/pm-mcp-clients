@@ -341,7 +341,7 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
         var figures = SystemView.root(snapshot, locale, window, groupBy);
         var rows = new ArrayList<TuiRow>(figures.size());
         for (var figure : figures) {
-            rows.add(new TuiRow(figure.id(), List.of(TuiSegment.plain(SystemView.rowLine(figure))),
+            rows.add(TuiRow.laidOut(figure.id(), SystemView.figureLayout(figure),
                                 SystemView.rowDetails(figure), false, true));
         }
         return rows;
@@ -353,10 +353,10 @@ public record SystemLevel(@Nullable SystemSnapshot snapshot, SystemWindow window
             return List.of(TuiRow.leaf("sys:workers:none",
                                 MessageCatalogue.format(locale, "system.workers.none", Map.of())));
         }
-        var lines = SystemView.workerLines(locale, workers);
-        var rows = new ArrayList<TuiRow>(lines.size());
-        for (int index = 0; index < lines.size(); index++) {
-            rows.add(TuiRow.leaf("sys:workers:" + index, lines.get(index)));
+        var rows = new ArrayList<TuiRow>(workers.size());
+        for (int index = 0; index < workers.size(); index++) {
+            rows.add(TuiRow.laidOut("sys:workers:" + index,
+                                SystemView.workerLayout(locale, workers.get(index)), null));
         }
         return rows;
     }

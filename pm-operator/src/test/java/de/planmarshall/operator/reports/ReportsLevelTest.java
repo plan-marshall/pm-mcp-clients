@@ -86,7 +86,7 @@ class ReportsLevelTest {
     }
 
     @Test
-    @DisplayName("the details line carries the body, the id, and both times")
+    @DisplayName("the details line carries the body and the id; the times stand on the row itself")
     void detailsCarryBodyIdAndTimes() {
         var level = new ReportsLevel(sample(), 4);
         var rows = level.rows("en");
@@ -95,7 +95,8 @@ class ReportsLevelTest {
         assertNotNull(docs.details());
         assertTrue(docs.details().contains("the plan produced no change"), docs.details());
         assertTrue(docs.details().contains("rep-0139"), docs.details());
-        assertTrue(docs.details().contains("sent "), docs.details());
+        assertFalse(docs.details().contains("sent "), docs.details());
+        assertTrue(docs.line().contains("sent "), docs.line());
         assertTrue(docs.openable());
     }
 

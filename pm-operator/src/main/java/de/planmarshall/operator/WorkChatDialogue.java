@@ -35,6 +35,7 @@ import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.chat.ChatTurn;
 import de.planmarshall.api.chat.MessageText;
 import de.planmarshall.api.chat.NarrativeLine;
+import de.planmarshall.api.chat.ProposalKind;
 import de.planmarshall.api.chat.ProposalState;
 import de.planmarshall.api.chat.TurnKind;
 import de.planmarshall.api.chat.TurnRef;
@@ -50,11 +51,12 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 /**
- * The chat with a plan's or an epic's planning role ({@code chat.open}, {@code chat.turn},
- * {@code chat.read-back}, {@code chat.apply}, {@code chat.end}).
+ * The chat with a plan's, an epic's, or a start entry's planning role ({@code chat.open},
+ * {@code chat.turn}, {@code chat.read-back}, {@code chat.apply}, {@code chat.end}).
  *
- * <p>One dialogue wherever it is opened; here it is the one of a plan's or an epic's actions and of
- * ended work. A message is never interpreted or read back: the role answers it, and only a change
+ * <p>One dialogue wherever it is opened; here it is the one of a plan's or an epic's actions, of a
+ * start entry, and of ended work. A message is never interpreted or read back: the role answers it,
+ * and only a change
  * the role proposes is read back, old against new, and applied only when the operator accepts it.
  * The chat about ended work never changes the archive; its one proposal is a follow-up plan's
  * description, and answering it accepts it on the runtime, which opens the start and names no way
@@ -64,6 +66,7 @@ final class WorkChatDialogue {
 
     private static final String STATE_ID = "control.chat";
     private static final String KEY_SUBJECT = "subject";
+    private static final String KEY_SCOPE = "scope";
     private static final String KEY_PLAN = "plan";
     private static final String KEY_VERSION = "version";
     private static final String KEY_PROJECT = "project";
@@ -165,6 +168,7 @@ final class WorkChatDialogue {
     private final OperatorContext context;
     private final String kind;
     private final String subjectId;
+    private final String displaySubject;
     private final boolean ended;
     private final Clock clock;
     private @Nullable OpenTarget openRequest;
@@ -208,14 +212,15 @@ final class WorkChatDialogue {
         }
     };
 
-    private WorkChatDialogue(OperatorContext context, PrintWriter out, String kind, String subjectId,
-                        boolean ended, boolean noInput) {
+    private WorkChatDialogue(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
+                        @Nullable String displaySubject, boolean ended) {
         this.context = context;
         this.kind = kind;
         this.subjectId = subjectId;
+        this.displaySubject = displaySubject != null && !displaySubject.isBlank() ? displaySubject : subjectId;
         this.ended = ended;
         this.clock = context.clock();
-        this.prompt = new StartPrompt(context, out, context.clientEnvironment().locale(), noInput);
+        this.prompt = prompt;
         this.client = new WorkActionsClient(context);
     }
 
@@ -252,10 +257,29 @@ final class WorkChatDialogue {
      */
     static int run(OperatorContext context, PrintWriter out, String kind, String subjectId,
                         boolean ended, boolean noInput) throws IOException {
-        var outcome = runDetailed(context, out, kind, subjectId, ended, noInput);
+        return run(context, new StartPrompt(context, out, context.clientEnvironment().locale(), noInput), kind,
+                            subjectId, null, ended);
+    }
+
+    /**
+     * Runs one chat sharing an existing dialogue prompt.
+     *
+     * @param context        the operator context
+     * @param prompt         the caller's prompt
+     * @param kind           the subject kind: {@code plan}, {@code epic}, or {@code entry}
+     * @param subjectId      the subject id
+     * @param displaySubject the human label shown for the subject, or {@code null} to use
+     *                       {@code subjectId}
+     * @param ended          {@code true} for the read-only chat about ended work
+     * @return the dialogue's exit code ({@code 0}, {@link StartDialogue#EXIT_MISSING_INPUT})
+     * @throws IOException on transport failure
+     */
+    static int run(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
+                        @Nullable String displaySubject, boolean ended) throws IOException {
+        var outcome = runDetailed(context, prompt, kind, subjectId, displaySubject, ended);
         var target = outcome.openTarget();
         if (target != null) {
-            ActionSupport.open(context, out, target);
+            ActionSupport.open(context, prompt.out(), target);
         }
         return outcome.exitCode();
     }
@@ -274,21 +298,28 @@ final class WorkChatDialogue {
      */
     static Outcome runDetailed(OperatorContext context, PrintWriter out, String kind, String subjectId,
                         boolean ended, boolean noInput) throws IOException {
-        var dialogue = new WorkChatDialogue(context, out, kind, subjectId, ended, noInput);
+        return runDetailed(context, new StartPrompt(context, out, context.clientEnvironment().locale(), noInput),
+                            kind, subjectId, null, ended);
+    }
+
+    private static Outcome runDetailed(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
+                        @Nullable String displaySubject, boolean ended) throws IOException {
+        var dialogue = new WorkChatDialogue(context, prompt, kind, subjectId, displaySubject, ended);
         try {
             return new Outcome(dialogue.execute(), dialogue.openRequest);
         } catch (StartPrompt.MissingInputException _) {
-            out.println(MessageCatalogue.format(dialogue.prompt.locale(), "operator.actions.chat.no_input", Map.of()));
-            out.flush();
+            prompt.out().println(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.no_input",
+                                Map.of()));
+            prompt.out().flush();
             return new Outcome(StartDialogue.EXIT_MISSING_INPUT, null);
         } catch (StartPrompt.InterruptException _) {
             // The chat is one of the view's other dialogues (04-console.adoc#console-dialogue-handoff):
             // q and Ctrl+C both leave it back to the view, and nothing is sent.
             return new Outcome(0, dialogue.openRequest);
         } catch (StartPrompt.StartLeftException _) {
-            out.println(MessageCatalogue.format(dialogue.prompt.locale(), KEY_CHAT_LEFT,
-                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(subjectId))));
-            out.flush();
+            prompt.out().println(MessageCatalogue.format(prompt.locale(), KEY_CHAT_LEFT,
+                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(dialogue.displaySubject))));
+            prompt.out().flush();
             return new Outcome(0, dialogue.openRequest);
         }
     }
@@ -302,15 +333,14 @@ final class WorkChatDialogue {
      * @param chat    the chat read-back
      */
     static void render(OperatorContext context, PrintWriter out, ChatResource chat) {
-        var dialogue = new WorkChatDialogue(context, out, chat.subject().kind().wireValue(), chat.subject().id(),
-                            false, true);
+        var dialogue = new WorkChatDialogue(context,
+                            new StartPrompt(context, out, context.clientEnvironment().locale(), true),
+                            chat.subject().kind().wireValue(), chat.subject().id(), null, false);
         boolean endedChat = chat.scope() == ChatScopeKind.ARCHIVE;
         dialogue.showTranscript(chat, new ChatLoopState(endedChat));
         var proposal = chat.proposal();
         if (proposal != null && chat.hasProposal()) {
-            out.println(MessageCatalogue.format(dialogue.prompt.locale(), endedChat
-                                ? "operator.actions.chat.proposed_follow_up"
-                                : "operator.actions.chat.proposed", Map.of()));
+            out.println(dialogue.proposalHeading(proposal, endedChat));
             out.println("  + " + OutputSafety.stripControlSequences(proposal.summary()));
             if (proposal.before() != null) {
                 out.println("  - " + OutputSafety.stripControlSequences(proposal.before()));
@@ -671,7 +701,7 @@ final class WorkChatDialogue {
     private Map<String, Object> scopeArgs(ChatResource chat) {
         var args = new LinkedHashMap<String, Object>();
         args.put("role", OutputSafety.stripControlSequences(chat.role().name()));
-        args.put("scope", chat.scope().wireValue());
+        args.put(KEY_SCOPE, chat.scope().wireValue());
         if (chat.scope() == ChatScopeKind.ITEM || chat.scope() == ChatScopeKind.DECISION) {
             args.put("item", OutputSafety.stripControlSequences(chat.subject().id()));
         }
@@ -868,7 +898,7 @@ final class WorkChatDialogue {
     private String foldedNotice(int count) {
         return MessageCatalogue.format(prompt.locale(), "operator.actions.chat.lines_folded",
                             Map.of("count", count, KEY_SUBJECT,
-                                                OutputSafety.stripControlSequences(subjectId)));
+                                                OutputSafety.stripControlSequences(displaySubject)));
     }
 
     /**
@@ -876,7 +906,7 @@ final class WorkChatDialogue {
      * prompt. A chat that ends while the operator sits at an idle prompt says it above that prompt.
      */
     private void showEndedCause(ChatEndedEvent ended, boolean above) {
-        var cleanSubject = OutputSafety.stripControlSequences(subjectId);
+        var cleanSubject = OutputSafety.stripControlSequences(displaySubject);
         switch (ended.endedBy()) {
             case OPERATOR -> printEnded(ended.device() != null || ended.channel() != null
                                                     ? "control.chat.ended_elsewhere" : "control.chat.ended",
@@ -944,7 +974,7 @@ final class WorkChatDialogue {
                                 Map.of("kind", openProposal.kind().wireValue()));
             prompt.line("control.chat.new_confirm.body", Map.of(
                                 "kind", kindText,
-                                KEY_SUBJECT, OutputSafety.stripControlSequences(subjectId)));
+                                KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)));
         }
         var title = MessageCatalogue.format(prompt.locale(), "control.chat.new_confirm.title", Map.of());
         var question = newConfirmPrompt(title);
@@ -963,7 +993,7 @@ final class WorkChatDialogue {
                     openChatId = reopened.id();
                 }
                 prompt.line("control.chat.ended",
-                                    Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(subjectId)));
+                                    Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)));
                 showStarters(reopened, loop);
                 return reopened;
             }
@@ -995,22 +1025,21 @@ final class WorkChatDialogue {
         if (proposal == null) {
             return;
         }
-        var cleanSubject = OutputSafety.stripControlSequences(subjectId);
+        var cleanSubject = OutputSafety.stripControlSequences(displaySubject);
         if (proposal.state() == ProposalState.LAPSED && loop.reportedLapsedTurnIds.add(proposal.turnId())) {
             printProposalReadBack(proposal, loop.endedChat, loop.readBackTurnIds);
             prompt.line(Style.Role.ATTENTION, "control.chat.lapsed", Map.of(KEY_PLAN, cleanSubject));
         } else if (!loop.endedChat && proposal.state() == ProposalState.APPLIED
                             && loop.acceptedProposalTurnIds.contains(proposal.turnId())
                             && loop.reportedAppliedTurnIds.add(proposal.turnId())) {
-            prompt.line(Style.Role.DONE, "operator.actions.chat.applied",
-                                Map.of(KEY_SUBJECT, cleanSubject, KEY_VERSION, resolveVersion(chat)));
+            showAppliedOutcome(chat, proposal.kind());
         }
     }
 
     private boolean reportNoProposalOnce(ChatResource chat, boolean saidNoProposal) {
         if (!chat.hasProposal() && !saidNoProposal && proposalMayCome(chat)) {
             prompt.line("operator.actions.chat.no_proposal",
-                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(subjectId)));
+                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)));
             return true;
         }
         return saidNoProposal;
@@ -1076,7 +1105,7 @@ final class WorkChatDialogue {
 
     private @Nullable ChatResource acceptProposal(ChatResource chat, ChatProposal proposal,
                         ChatLoopState loop) throws IOException {
-        var cleanSubject = OutputSafety.stripControlSequences(subjectId);
+        var cleanSubject = OutputSafety.stripControlSequences(displaySubject);
         if (loop.endedChat) {
             client.chatProposal(kind, subjectId, proposal.turnId(), true);
             var resolvedProject = client.endedProject(kind, subjectId);
@@ -1131,7 +1160,7 @@ final class WorkChatDialogue {
                         String cleanSubject) {
         switch (updated.state()) {
             case ACCEPTED -> printAcceptedNotice(updated, loop);
-            case APPLIED -> reportAppliedOutcome(answered, updated, loop, cleanSubject);
+            case APPLIED -> reportAppliedOutcome(answered, updated, loop);
             case LAPSED -> reportLapsedOutcome(updated, loop, cleanSubject);
             case REFUSED -> {
                 // Remains ProposalState.REFUSED: the next loop iteration prints the finding and
@@ -1143,12 +1172,20 @@ final class WorkChatDialogue {
         }
     }
 
-    private void reportAppliedOutcome(ChatResource answered, ChatProposal updated, ChatLoopState loop,
-                        String cleanSubject) {
+    private void reportAppliedOutcome(ChatResource answered, ChatProposal updated, ChatLoopState loop) {
         if (loop.reportedAppliedTurnIds.add(updated.turnId())) {
-            prompt.line(Style.Role.DONE, "operator.actions.chat.applied",
-                                Map.of(KEY_SUBJECT, cleanSubject, KEY_VERSION, resolveVersion(answered)));
+            showAppliedOutcome(answered, updated.kind());
         }
+    }
+
+    private void showAppliedOutcome(ChatResource chat, ProposalKind proposalKind) {
+        if (proposalKind == ProposalKind.DESCRIPTION) {
+            prompt.line(Style.Role.DONE, "start.chat.stored", Map.of());
+            return;
+        }
+        prompt.line(Style.Role.DONE, "operator.actions.chat.applied",
+                            Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject),
+                                                KEY_VERSION, resolveVersion(chat)));
     }
 
     private void reportLapsedOutcome(ChatProposal updated, ChatLoopState loop, String cleanSubject) {
@@ -1218,9 +1255,7 @@ final class WorkChatDialogue {
         if (!readBackTurnIds.add(proposal.turnId())) {
             return;
         }
-        prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), endedChat
-                            ? "operator.actions.chat.proposed_follow_up"
-                            : "operator.actions.chat.proposed", Map.of()));
+        prompt.raw(Style.Role.PLACE, proposalHeading(proposal, endedChat));
         prompt.raw(Style.Role.PLACE, "  + " + OutputSafety.stripControlSequences(proposal.summary()));
         if (proposal.before() != null) {
             prompt.raw(Style.Role.DANGER, "  - " + OutputSafety.stripControlSequences(proposal.before()));
@@ -1251,8 +1286,18 @@ final class WorkChatDialogue {
                             MessageCatalogue.format(prompt.locale(), rendered.key(), args)));
     }
 
+    private String proposalHeading(ChatProposal proposal, boolean endedChat) {
+        if (proposal.kind() == ProposalKind.DESCRIPTION) {
+            return MessageCatalogue.format(prompt.locale(), "start.chat.proposed",
+                                Map.of("change", proposal.before() != null ? "rewrite" : "addition"));
+        }
+        return MessageCatalogue.format(prompt.locale(), endedChat
+                            ? "operator.actions.chat.proposed_follow_up"
+                            : "operator.actions.chat.proposed", Map.of());
+    }
+
     private String resolveVersion(ChatResource chat) {
-        if (!"epic".equals(kind)) {
+        if ("plan".equals(kind)) {
             var version = client.planVersion(subjectId);
             if (version != null) {
                 return String.valueOf(version);
@@ -1336,14 +1381,17 @@ final class WorkChatDialogue {
     private void showHead(ChatResource chat, boolean endedChat) {
         subjectRole = chat.role().name();
         var scope = switch (chat.scope()) {
-            case EPIC -> "operator.actions.chat.scope.epic";
-            case ARCHIVE -> "operator.actions.chat.scope.archive";
-            default -> "operator.actions.chat.scope.plan";
+            case EPIC -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.epic", Map.of());
+            case ARCHIVE -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.archive", Map.of());
+            case ENTRY -> MessageCatalogue.format(prompt.locale(), "control.chat.scope",
+                                Map.of(KEY_SCOPE, ChatScopeKind.ENTRY.wireValue()));
+            default -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.plan", Map.of());
         };
+        var headSubject = "entry".equals(kind) ? displaySubject : chat.subject().id();
         prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.chat.head",
-                            Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(chat.subject().id()),
+                            Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(headSubject),
                                                 "role", OutputSafety.stripControlSequences(chat.role().name()),
-                                                "scope", MessageCatalogue.format(prompt.locale(), scope, Map.of())))
+                                                KEY_SCOPE, scope))
                             + "   " + prompt.paint(Style.Role.MUTED,
                             MessageCatalogue.format(prompt.locale(), "operator.actions.chat_leave",
                                                 Map.of())));
