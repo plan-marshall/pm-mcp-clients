@@ -209,26 +209,31 @@ public final class SystemCommand implements Callable<Integer> {
         }
         out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "system.view.title", Map.of())));
         for (var figure : SystemView.root(snapshot, locale, snapshot.window(), by)) {
-            var header = String.format(Locale.ROOT, "%-9s ", figure.label());
-            if (figure.printedHeadline() != null) {
-                header += figure.printedHeadline() + SystemView.DOT;
-            }
-            var paintedHeader = OperatorStyle.highlight(header, figure.label(), Style.Role.PLACE, style, 0);
-            var lineText = hasStateTokens(figure.id())
-                                ? paintSystemStates(figure.line(), locale, style)
-                                : figure.line();
-            out.println(paintedHeader + lineText);
-            if (SystemLevel.ROW_WORKERS.equals(figure.id())) {
-                for (var worker : snapshot.workers()) {
-                    out.println("          " + paintWorkerDetail(worker, locale, style));
-                }
-            } else {
-                for (var detail : figure.details()) {
-                    out.println("          " + paintSystemDetail(figure.id(), detail, locale, style));
-                }
-            }
+            printFigure(out, snapshot, figure, locale, style);
         }
         out.println(style.paint(Style.Role.MUTED, FOOTER));
+    }
+
+    private static void printFigure(PrintWriter out, SystemSnapshot snapshot, SystemView.Figure figure,
+                        String locale, Style style) {
+        var header = String.format(Locale.ROOT, "%-9s ", figure.label());
+        if (figure.printedHeadline() != null) {
+            header += figure.printedHeadline() + SystemView.DOT;
+        }
+        var paintedHeader = OperatorStyle.highlight(header, figure.label(), Style.Role.PLACE, style, 0);
+        var lineText = hasStateTokens(figure.id())
+                            ? paintSystemStates(figure.line(), locale, style)
+                            : figure.line();
+        out.println(paintedHeader + lineText);
+        if (SystemLevel.ROW_WORKERS.equals(figure.id())) {
+            for (var worker : snapshot.workers()) {
+                out.println("          " + paintWorkerDetail(worker, locale, style));
+            }
+            return;
+        }
+        for (var detail : figure.details()) {
+            out.println("          " + paintSystemDetail(figure.id(), detail, locale, style));
+        }
     }
 
     private static String paintWorkerDetail(WorkerMetric worker, String locale, Style style) {
