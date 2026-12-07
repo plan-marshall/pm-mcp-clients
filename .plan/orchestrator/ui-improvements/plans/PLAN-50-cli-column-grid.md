@@ -16,6 +16,16 @@ workstream: WS-05
 
 > **Landing note 2026-12-04:** PLAN-233 (#714 `9a0b4478`) landed: the cleanup row formats changed (`%-17s`→`%-15s`, `%-32s`→`%-30s`) and the German summary and preview wrap at 80 columns; the `CleanupCommand:707-709` anchor was already stale: re-read at start.
 
+> **Operator decision 2026-12-06** (handle-open, decision (g), the operator: "1"): deliverable 3 is folded in: the roles of the reports, system and explorer views, the printed process tree and the plan-view task rows (PLAN-240 L1-1). The design-amendment deliverable named below is still to be added at emit as the first deliverable (decision of 2026-12-03).
+
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped. No deliverable is done. Facts that bind over the body once it is emitted:
+>
+> - **PLAN-240 shipped (#745), PLAN-44a (#733):** "TuiRow is one plain string", "needs PLAN-44's styled-segment row model", "state glyphs come from NodeState" and "`‖` belongs in PLAN-44's glyph table" are all stale. `TuiRow` is `(id, List<TuiSegment> segments, details, needsOperator, openable)` (`TuiRow.java:36`); `Glyphs.stateGlyph(NodeState[, ascii])` (`Glyphs.java:117,136`), `Glyphs.PAUSED` `:83`; `TuiLayout.rowLine` `:541-548`, `styledLine` `:566-580`, `fitRuns` `:591-627`.
+> - RowLayout fits the segment model with three requirements the spec does not state: (1) pad with `TuiLayout.pad`/`displayWidth` (`:184,200`), never `String.format("%-Ns")` (current grids: `ProjectWorkLevel:325,351,367`, `ProjectsOverviewLevel:146,160-161,243`, `ReportsLevel:196`, `EndedWorkLevel:164`, `SystemView:362,494`); (2) `fitRuns` is a plain left-to-right cut, so "ids never cut" and per-cell priority are RowLayout's own job; (3) the grid applies at 100 columns or more (`TuiLayout.DETAIL_COLUMNS = 100`), but levels build rows without the width (only `TuiLayout.rowLines(screen, width, columns)` `:450` has it): decide at outline.
+> - **Add the design-amendment deliverable FIRST** (`15-overview.adoc#full-screen-grid` `:58-95`: state 12 with the short closed word, need 12, German words fitted, below 100 columns no grid; the operator decision of 2026-12-03 calls it "the first deliverable of this plan").
+> - Surface omissions: `TuiSegment.java`, `TuiRowText.java`, `SystemView.java`, `ProjectWorkLevel`, `EndedWorkLevel`, `OverviewFullScreenApp`, `EpicViewLevel`, `Glyphs.java`, `16-plan-view.adoc`, `25-system.adoc#full-screen`, `screen-captures/PLAN-50.txt` (new), the `*FullScreenTest` classes. Anchors moved: `PlanViewLevel` tasks-done `:603,675`; `plan_view.en.properties` task `:35` / tasks_done `:34`; report age `ReportsLevel:190-197` and `:208`. Drop the PLAN-77 clause.
+> - Open decision (g): PLAN-240's landing follow-up L1-1 (the roles of the reports, system and explorer views, `PlanCommand.renderNode`, plan-view task rows `PlanViewLevel:606`) names this plan as the natural fold. It is not in the spec until the operator decides.
+
 ## Objective
 
 Lay every row of the overview, plan view, reports and system view on one grid (marker, need, state, kind and title, facts) and remove the repeats (CLI-VD-S-04; CLI-VD-P-03, CLI-VD-P-04).
@@ -43,6 +53,10 @@ Source of this plan (read before scoping):
    - Done when:
      - No row repeats a fact of its own row or its details line (transcripts) (evidence order: `test-first`)
      - Terminal check (screen capture) shows this deliverable's change as specified on: `running-work` at 120 × 30, 100 × 30 and 80 × 24: plan view (task and phase state columns), overview, system, reports; before and after captures recorded (evidence order: `none`)
+3. **The remaining views carry the colour roles** (PLAN-240 L1-1, major; folded in by the operator on 2026-12-06, handle-open decision (g)). PLAN-240 applied the roles in the overview, the plan view, the epic view and the headers only: the reports, system and projects explorer views draw plain segments and get only the header's bold and the details' dim, the printed process tree (`PlanCommand.renderNode`) uses `Glyphs.stateGlyph` without a role, and the plan-view task rows (`PlanViewLevel.java:606`) are plain `leaf` rows, so a task's `✓` is not green. The RowLayout of deliverable 1 returns `List<TuiSegment>` with a role per cell (the state glyph by its state, the need, the id, the facts dim), so these views take their roles from the layout and not from a second pass. Done-when: a test per view (reports, system, projects explorer, printed process tree, plan-view task row) asserts the role of the state cell and of the need cell of one `done`, one `failed` and one `attention` row (evidence order: `test-first`); under `NO_COLOR` the plain text of each is byte-identical to before (the PLAN-240 capture set is the reference); a terminal check shows each of the five views before and after.
+   - What: Roles from the layout on every row path.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:java-null-safety, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
 
 ## Standing Constraints
 
@@ -58,11 +72,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/visual-design/plan.adoc#CLI-VD-S-04`, `doc/claude_review/cli/visual-design/proposals.adoc#CLI-VD-P-03` — read at `doc/claude_review/cli/visual-design/plan.adoc`
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: CLI-VD-S-04 at doc/claude_review/cli/visual-design/plan.adoc:40-41; CLI-VD-P-03 at proposals.adoc:76-77.
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/plan.adoc:40-41 CLI-VD-S-04; proposals.adoc:76-77,112-113; findings.adoc:72-73 (89d3df45)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): RowLayout still not created: operator/layout/ holds only OperatorLayout.java and package-info; system/ now has SystemView, SystemLevel, SystemFormatting from PLAN-26 (spec's system view grid work must start from those); transcript/ resources now include console-settings, plan-view, status etc. already updated by PLAN-26/PLAN-91.
-  - verdict: corroborated | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: RowLayout is in no source file (git grep finds it only in plan/review docs). operator/layout/ holds only OperatorLayout.java and package-info.java. system/ has SystemView, SystemLevel, SystemFormatting. Transcript resources console-settings, plan-view, status exist.
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: RowLayout appears in no file of pm-operator or pm-api; operator/layout/ holds only OperatorLayout and package-info (89d3df45)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 46c6977d4198de45485a475802c8b811acadcc50 | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; no artifact to settle by reading.
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
 
 ## Expected Surface
 

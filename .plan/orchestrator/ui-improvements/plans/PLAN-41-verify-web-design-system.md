@@ -20,6 +20,12 @@ workstream: WS-02
 
 > **Handle-open note 2026-12-05** (handle-open, orchestrator, threshold 70 set by the operator: "handle-open. auto-decide at 70%+ confidence"; see `epic.md` Decisions 2026-12-05): lines 13 and 240 ("red on `main` since PLAN-229", "The e2e suite is red on `main` at `designer.spec.js:264/272` and `chrome.spec.js:31`, with no owner") are STALE: the workflow is green on `main` since #721 and the audit can be cited from it; keep CC-V-01, CC-V-07 and VD-V-02 on `npm run test:theme` only where a local run is meant. Its gate (after 207, 209, 211): 209 has not landed, so it stays `staged`, not emitted.
 
+> **Re-grounding 2026-12-06 (cleanup, read-only, at `main` `89d3df45`; NOT an emit).** Verdicts stamped. Content is emit-ready after a text refresh; it stays `staged` only on the orchestrator's own timing rule (after PLAN-209). Facts that bind over the body:
+>
+> - **PLAN-85 is shipped (#729, `27b85c2b`).** "PLAN-85 not built, record the clause `not verified`" is stale: run the "This browser" clause of VD-V-03 / CC-V-04 against `chrome.spec.js:94-129` and `BrowserSettingsView` (`?tab=browser`, `routes.ts:775`).
+> - **The theme-readability workflow is RED on `main` since #729 (18 consecutive failures), not green.** One failing test, `theme-readability.spec.js:1234-1242`: `BrowserSettingsView` is a view file but not in `DECLARED_VIEWS` (`:31`). CC-V-01, CC-V-07 and VD-V-02 on `npm run test:theme` will show that failing guard: record it as a `fail` finding, never `pass`.
+> - Vocabulary baseline is 34 findings in 11 files (not 54/13). VD-V-05: `PENDING_LIST` is `{VoiceInput}` only (`vocabulary.test.ts:77`). Six phase values (`PhaseLabel.svelte:7-14`) against seven in the design (`plan-view.adoc:45`): expect `fail`. axe is at `pm-web-e2e/package.json:27`. The hand-off names the runbook lane, not `plan-marshall`.
+
 ## Objective
 
 Run the design-system checks against the merged code and record the result. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20410`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -59,11 +65,11 @@ Run the design-system checks against the merged code and record the result. Ever
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/visual-design/verification.adoc`
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/verification.adoc VD-V-01..10 :14-63; CC-V-06 :42, CC-V-07 :49; unchanged (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/verification.adoc VD-V-01 :14 .. VD-V-10 :63-68; cross-cutting/verification.adoc CC-V-06 :42, CC-V-07 :49 (89d3df45)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural; PLAN-12/19/25/27/31/35/37/76 and D1-D3/views landed; PLAN-62 running (33aed802)
+  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; every Depends-on plan shipped (89d3df45)
 - HYPOTHESIS: the vocabulary lint runs in the build and can be read as a count per view — confirm/refute at `pm-web-app/eslint.config.js` § `vocabulary` (verify-at-outline)
-  - verdict: corroborated | checked_at: 33aed8021b373d593a70dee99527ee0dd382dfe4 | by: ui-improvements/cleanup | rescoped: n/a | evidence: vocabulary-lint.mjs warns by default (:24), --error :405; package.json:25; baseline 14 files/67 findings (72 at 3dea04b2) (33aed802)
+  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: package.json:25 eslint . && vocabulary-lint; pom.xml:91-98 npm-lint; warning mode exit 0 (vocabulary-lint.mjs:31-32), --error :616; baseline now 34 findings in 11 files (89d3df45)
 
 ## Expected Surface
 
