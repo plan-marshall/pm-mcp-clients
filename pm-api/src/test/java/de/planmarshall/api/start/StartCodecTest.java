@@ -30,11 +30,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import de.planmarshall.api.control.ChatProposalResource;
-import de.planmarshall.api.control.ChatRole;
-import de.planmarshall.api.control.ChatScope;
-import de.planmarshall.api.control.ChatState;
-import de.planmarshall.api.control.ChatTurnResource;
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.source.git.ChangedFile;
 
@@ -152,11 +147,6 @@ class StartCodecTest {
                     AdoptableEpic::fromMap, AdoptableEpic::readFrom, AdoptableEpic::writeTo);
             verify(adoptionFailure(), AdoptionFailure::toJson, AdoptionFailure::toMap, AdoptionFailure::fromJson,
                     AdoptionFailure::fromMap, AdoptionFailure::readFrom, AdoptionFailure::writeTo);
-            verify(chat(), StartChatResource::toJson, StartChatResource::toMap, StartChatResource::fromJson,
-                    StartChatResource::fromMap, StartChatResource::readFrom, StartChatResource::writeTo);
-            verify(followUp(), FollowUpProposalResource::toJson, FollowUpProposalResource::toMap,
-                    FollowUpProposalResource::fromJson, FollowUpProposalResource::fromMap,
-                    FollowUpProposalResource::readFrom, FollowUpProposalResource::writeTo);
             verify(state(), StartStateResource::toJson, StartStateResource::toMap, StartStateResource::fromJson,
                     StartStateResource::fromMap, StartStateResource::readFrom, StartStateResource::writeTo);
         }
@@ -189,8 +179,6 @@ class StartCodecTest {
                     () -> assertTrue(file().pickable()),
                     () -> assertTrue(ready().recipeBound()),
                     () -> assertFalse(ready().recipeBlocked()),
-                    () -> assertTrue(chat().routedByKind(EntryKind.PLAN)),
-                    () -> assertFalse(chat().routedByKind(EntryKind.EPIC)),
                     () -> assertEquals(List.of("recipe-", "recipe_key", "yyyy-mm-dd-hh-mm-ss"), RecipePlanId.parts()),
                     () -> assertTrue(RecipePlanId.matchesKey("code-review")),
                     () -> assertFalse(RecipePlanId.matchesKey("Code")));
@@ -214,8 +202,6 @@ class StartCodecTest {
             assertThrows(IllegalArgumentException.class, () -> new SourceFailure(SourceFailureCause.RATE_LIMITED,
                     null, null));
             assertThrows(IllegalArgumentException.class, () -> new ScreeningSpan(1, 0, "x", "y"));
-            assertThrows(IllegalArgumentException.class, () -> new FollowUpProposalResource("x", EntryKind.EPIC,
-                    ChatRole.REPLAN, ChatScope.ARCHIVE, true, null, null));
             assertNull(SourceKind.fromWireOrNull(null));
             assertThrows(JsonFormatException.class, () -> ConfinedFile.fromJson("[]"));
         }
@@ -311,20 +297,6 @@ class StartCodecTest {
         return AdoptionFailure.unreadable("relay-hardening", "epic.json", "permission denied");
     }
 
-    private static StartChatResource chat() {
-        return new StartChatResource("ent-1", ChatRole.REFINE, ChatScope.REQUEST, true, null, "chat-1",
-                ChatState.READ_BACK,
-                List.of(new ChatTurnResource(ChatTurnResource.ROLE_OPERATOR, "What did you understand?",
-                        "2026-10-19T10:00:00Z", false)),
-                new ChatProposalResource("An addition", null, "Comments are read too.", "the description"),
-                StartTranscriptState.WITH_ENTRY, "pending/ent-1/chat");
-    }
-
-    private static FollowUpProposalResource followUp() {
-        return FollowUpProposalResource.proposed("codeberg-issues", EntryKind.PLAN,
-                new ChatProposalResource("A follow-up plan", null, "Add the provider.", "a new plan"));
-    }
-
     private static StartStateResource state() {
         var entry = new EntryResource("ent-1", EntryKind.PLAN, "pm-mcp-clients", StartState.SOURCES,
                 "Add a provider", "add-a-provider",
@@ -332,7 +304,7 @@ class StartCodecTest {
                         SourceTrust.UNTRUSTED, null, SourceFailure.of(SourceFailureCause.NOT_FOUND), List.of(),
                         null, null, List.of(), null)),
                 List.of(SourceKindOffer.available(SourceKind.DOCUMENTS)), true, true, null, null, List.of(), null);
-        return StartStateResource.of(entry, null, null, null, null, List.of());
+        return StartStateResource.of(entry, null, null, null, List.of());
     }
 
     @FunctionalInterface
