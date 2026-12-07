@@ -30,6 +30,8 @@ workstream: WS-05
 > - **PLAN-240 landing defect in this territory (open decision (g)):** in the console, `PmConsole.java:160,534,555` wraps the writer in `AsciiOutput.of`, and `PmOperator.java:178-180` returns that already-wrapped writer for `--json` (`AsciiOutput.java:50-54`), so `status|plans|needs|system --json` typed in the console is glyph-substituted under `LANG=C`. The deliverables as written do NOT cover it and do not conflict with it. If folded: "console `--json` is never glyph-substituted (stdout AND the JSON error stream; `PmOperator.java:180` always wraps stderr), console path tested under `LANG=C` on the bytes". In the console `execute` receives `out, out`, so "JSON on stderr" cannot be separate there: state that.
 > - Dependencies: PLAN-224 (#676), PLAN-213 (#699) shipped; PLAN-233 (#714) shipped: expect a conflict at the end of both `operator.*.properties` catalogues. No running plan shares a file.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). `NeedsCommand` exists with `--json` (claim 1, rescoped), `plans --json` still delegates to `StatusCommand` (`PlansCommand.java:144`); D2 and D3 still wait on the operator's Q-26 (wire pass-through or client envelope); D4 runs after the running PLAN-241, with which it shares `PmConsole`, `PmOperator` and `AsciiOutput` (declared). The 31 present paths exist; `pm-operator/src/test/java/de/planmarshall/operator/json/` is to be created.
+
 ## Objective
 
 Fix `plans --json` and add `--json` with stable, documented, schema-tested fields to every listing verb; errors as JSON on stderr (CLI-UX-S-06; CLI-UX-P-07).
@@ -81,11 +83,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/ux/plan.adoc#CLI-UX-S-06`, `doc/claude_review/cli/ux/proposals.adoc#CLI-UX-P-07` — read at `doc/claude_review/cli/ux/plan.adoc`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: plan.adoc:56-57 CLI-UX-S-06; proposals.adoc:125-126 CLI-UX-P-07 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/claude_review/cli/ux/plan.adoc:56-57 CLI-UX-S-06; proposals.adoc:125-126 CLI-UX-P-07
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): --json already exists on StatusCommand, PlansCommand and SystemCommand; NeedsCommand and the json/ test dir are still absent (created by this plan, correct). PLAN-26 put 'system' on one SystemView model with exit 1 on refused read: the system --json schema should be built from it.
-  - verdict: contradicted | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: yes | evidence: NeedsCommand exists with --json (NeedsCommand.java:45, :69-73); --json also at PlansCommand:44, StatusCommand:78, SystemCommand:72, PmConsole:547; json/ test directory still absent; Reports/Questions/Projects/Epic/Plan/FindCommand have none (89d3df45)
+  - verdict: contradicted | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: yes | evidence: --json exists on NeedsCommand:45-46,69, PlansCommand:44, StatusCommand:78, SystemCommand:72, PmConsole:547; absorbed by the Re-grounding 2026-12-06 note (claim 1 contradicted, pass-through)
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Re-Grounding 2026-11-30 (cleanup, at `46c6977d`)
 
@@ -128,14 +130,15 @@ Source of this plan (read before scoping):
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AsciiOutputTest.java` — present at `89d3df45` (added by decision (g), 2026-12-06)
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-224
+- Depends on: PLAN-224, PLAN-241
+- Dependency notes (cleanup 2026-12-07): PLAN-241 joins the declaration because D4 shares `PmConsole`, `PmOperator` and `AsciiOutput` with it and runs after it merges (the operator's order of 2026-12-06).
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): PLAN-224 (`cli-verb-modes-42a`, the successor of the superseded PLAN-42; the orchestrator, 2026-11-30). Takes over PLAN-42 D3: one table in `01-commands.adoc` with verb, terminal mode, printed mode and JSON, written against the modes the design states (help console-only, `epic <epic_id>` prints, `--print` on `plan` and `find` only; the operator's Q-24, 2026-11-29).
 - Overlaps with: none known at staging
 - Adjacent to: none
 
 ## Re-grounding 2026-11-07 (cleanup)
 
-Checked at `aa3a9be3`. `NeedsCommand` is PLAN-36's alone (created there); `needs --json` belongs here only after PLAN-36 has landed: this plan depends on PLAN-36 for it, or drops it. `--json` exists on `StatusCommand` and `SystemCommand` only; `PlansCommand:44` declares it ("Prints the status as JSON"); there is no `operator/json/` test directory; the 22-verb tree has no `needs` verb.
+Checked at `aa3a9be3`. `NeedsCommand` is PLAN-36's alone (created there); `needs --json` belongs here only after PLAN-36 has landed: this plan builds on PLAN-36 for it, or drops it. `--json` exists on `StatusCommand` and `SystemCommand` only; `PlansCommand:44` declares it ("Prints the status as JSON"); there is no `operator/json/` test directory; the 22-verb tree has no `needs` verb.
 
 ## Re-grounding 2026-11-10 (cleanup, at `cc0d62af`)
 
@@ -172,7 +175,7 @@ Verdicts persisted per claim at `dc811fb3` (`corpus set-verdict`, by `ui-improve
 Verdicts persisted per claim by `ui-improvements/cleanup` (`corpus set-verdict`, origin/main `7b60cec0`; sibling repos read at their local refs only). Contradicted claims are stamped `rescoped: yes` with the corrections below; read before the outline:
 
 - Claim 1 contradicted (`rescoped: yes`): `NeedsCommand` EXISTS with `--json` (`NeedsCommand:45`); `--json` is on status, plans, system and needs; `fromMap` no longer exists (`NeedsOperatorKind.fromWireOrOther :89`). **`needs` becomes hardening**; still missing: questions, reports, projects `--list`, epic, plan, find. `plans --json` still delegates to the status (`PlansCommand:93,130-133`). `03-dialogues.adoc:276` ("no machine-readable output") contradicts `15-overview.adoc:20`.
-- Depends on PLAN-42 (staged); PLAN-174 (running) touches `Refusal*`, `ReportsCommand`, `ProjectsCommand`, `EpicCommand`, `PlanCommand`. Open decision: schema as wire pass-through or client envelope.
+- Earlier dependency note (superseded by the declaration above; PLAN-42 was superseded and PLAN-174 has landed): PLAN-42 (staged); PLAN-174 (running) touches `Refusal*`, `ReportsCommand`, `ProjectsCommand`, `EpicCommand`, `PlanCommand`. Open decision: schema as wire pass-through or client envelope.
 
 
 ## Re-Grounding 2026-11-25

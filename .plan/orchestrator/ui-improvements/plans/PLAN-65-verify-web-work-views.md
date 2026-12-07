@@ -20,6 +20,8 @@ workstream: WS-03
 > - UX-V-05 / VD-V-06 analogue: the e2e guard "no danger background at rest" does not exist in `theme-readability.spec.js`; record `not verified`, do not write one. UC-V-08: `Chat` is mounted through `ChatPanel` on plan, epic, decision and start; an ended epic still docks the LIVE chat until PLAN-239 lands. UX-V-12's browser tab is now runnable (PLAN-85 #729).
 > - The theme-readability workflow is red on `main` since #729 (see PLAN-41's note); UX-V-08 re-read against #720.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). The gate of the 2026-12-06 note is half met: PLAN-204 landed (#692), PLAN-209 has not, so the restatement at emit must name PLAN-209 alone. Several check texts no longer match the reworked views (UX-V-07 'Settings tab', UX-V-09 column alignment, UX-V-11 and UC-V-08 'since', UC-V-06 six phases against seven, UC-V-08 the read-only chat). The Expected Surface block is duplicated after the Write-Boundary; the first is binding.
+
 ## Objective
 
 Run the checks of the inbox, running work, start, epic, projects, reports, designer and settings. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20650`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -70,9 +72,9 @@ Run the checks of the inbox, running work, start, epic, projects, reports, desig
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/ux/verification.adoc`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/verification.adoc UX-V-01 :58 .. UX-V-13 :131; use-cases/verification.adoc UC-V-04,06,07,08,10; cross-cutting CC-V-08 :55; check texts partly stale (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/verification.adoc UX-V-01..13; use-cases UC-V-04..10; CC-V-08 (the check texts are stale as the spec says)
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; listed deps shipped (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 

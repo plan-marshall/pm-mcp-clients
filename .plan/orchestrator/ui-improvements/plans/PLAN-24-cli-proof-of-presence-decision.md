@@ -20,6 +20,8 @@ workstream: WS-05
 > - The option set must be reconciled with L-1 (`later-improvements.adoc:24-26`: operator passphrase PBKDF2, OS presence, device roles / step-up); the spec names paired-device, OS presence and keychain token. D2 also edits `02-operator-channel.adoc:140`.
 > - The "HEAD c4dc9bb4" and "HEAD 3dea04b2" stamps are stale. No landed plan touches this spec.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). HELD by the operator: L-1 stays deferred, no milestone is scheduled. The ADR location is contradictory: the body and the Standing Constraints say `plan-marshall-documentation`, the notes of 2026-11-25 and 2026-11-28 say `doc/adr/003-*.adoc` in THIS repository (the notes bind). The option set must be reconciled with L-1's three open bullets (`later-improvements.adoc:21-26`, read at the sibling repository's local ref, 2026-11-30).
+
 ## Objective
 
 Write the decision record for replacing the operator gate with a proof of presence a model cannot produce (three options, cheapest first), let the operator decide, change `PM-SEC-3` and `L-1`, and plan the runtime and client work as a work package (CLI-CC-S-06; CLI-CC-P-05 "later").
@@ -60,11 +62,11 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/cli/cross-cutting/plan.adoc#CLI-CC-S-06`, `doc/claude_review/cli/cross-cutting/proposals.adoc#CLI-CC-P-05` — read at `doc/claude_review/cli/cross-cutting/plan.adoc`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: CLI-CC-S-06 plan.adoc:58-59; proposals.adoc:97-98 CLI-CC-P-05; verification.adoc:58-62 CLI-CC-V-08 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/plan.adoc:58-59 CLI-CC-S-06; proposals.adoc:97-98; verification.adoc:58-62
 - HOLD (design audit 2026-11-02, inbox design-audit-001): the plan turns L-1 into PM-SEC-3 text, a package and an ADR while its milestone is unplanned. Do not emit; either rescope it to an operator decision recorded on L-1, or keep it held until the milestone is planned.
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: later-improvements.adoc:17-26 L-1 still Deferred (all three bullets open); roadmap.adoc:208,763 schedule no milestone; 08-security.adoc:57,60; 02-operator-channel.adoc:140 Accepted Risk (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: later-improvements.adoc:17-26 (sibling repo local ref 6661b0d); 02-operator-channel.adoc:140
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; no artifact to settle by reading (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 

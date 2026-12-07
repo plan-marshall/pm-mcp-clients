@@ -33,7 +33,9 @@ workstream: WS-02
 >
 > - The stream-residue fold is a decision note only, not yet a deliverable: add it as one (`runtime.ts:308` `setInterval(retryRuntime)` without keepLive; `client.ts:5327` `stream.closed` read unguarded); its files `client.ts`, `DecisionView.svelte`, `ReportsView.svelte` (dispatch literals) are missing from the surface.
 > - The e2e population is at least 15 specs (chrome, control, designer, devices, epic-view, mobile, navigation, onboarding, overview, plan-changes, plan-view, reports, showroom, system, workspace): derive it by search at the start, not the four-spec hypothesis.
-> - Anchors: `NavRail.svelte:150` (tooltip), `:160-168` (count); `BottomBar.svelte:118-137`, `:128-136`, `:152-160`, `:172-181`, label CSS `:277-282`, count CSS `:285-297`; `PlanView.svelte` Up `:1976`, `:2145`, `:2155`, `parentEpicId` `:2141`; `EpicView.svelte:822`; `runtime.ts` `shownObjectOf` `:1527-1556` (name `:1534,:1542`), `projectOfShownObject` `:1579-1589` (id-checked; only the fallbacks `:1583,:1588` are not). PLAN-85 landed (#729, about 170 lines left `BottomBar`); PLAN-205 (#659), 208, 179, 203 landed: "never beside PLAN-85" and "Depends on PLAN-205" are closed.
+> - Anchors: `NavRail.svelte:150` (tooltip), `:160-168` (count); `BottomBar.svelte:118-137`, `:128-136`, `:152-160`, `:172-181`, label CSS `:277-282`, count CSS `:285-297`; `PlanView.svelte` Up `:1976`, `:2145`, `:2155`, `parentEpicId` `:2141`; `EpicView.svelte:822`; `runtime.ts` `shownObjectOf` `:1527-1556` (name `:1534,:1542`), `projectOfShownObject` `:1579-1589` (id-checked; only the fallbacks `:1583,:1588` are not). PLAN-85 landed (#729, about 170 lines left `BottomBar`); PLAN-205 (#659), 208, 179, 203 landed: "never beside PLAN-85" and "builds on PLAN-205" are closed.
+
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). Claim 10 is contradicted for the EPIC half: PLAN-204 (#692) made the epic notice name id-keyed (`runtime.ts:1552-1554`, `currentEpicTitle?.epicId === address.epicId`, with `chain.ts` `epicTitle`), so D3 keeps only the PLAN half (`runtime.ts:1546`, an unchecked `currentProcessTree?.title`) and the two fallbacks (`:1594`, `:1599`); L3-6's epic half is closed. The anchors moved: `EpicView.svelte:822` is now `:843`; `PlanView.svelte:2145`, `NavRail.svelte:285-286` and `BottomBar.svelte:277-282` hold. The e2e population is 15 specs, not 4 (claim 12; derive by search). PLAN-204 has merged, so the D3 gate of the Cleanup 2026-12-03 note is met. The surface additions below are certain, not hypothetical.
 
 ## Objective
 
@@ -169,33 +171,33 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 ## Claim Labels
 
 - OBSERVED: the collapsed rail hides the label with `display: none`, while the entry's tooltip is the label — read at `pm-web-app/src/lib/shell/NavRail.svelte:152,159,284-287`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: NavRail.svelte:150 title when collapsed; :159 label span; :284-287 collapsed display none (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: NavRail.svelte:150,159,285-286 collapsed label display:none
 - OBSERVED: the counts are hand-built pills, named by an `aria-label` on a generic span — read at `NavRail.svelte:160-168,361-373`, `pm-web-app/src/lib/shell/BottomBar.svelte:136-144,160-167,439-451`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: NavRail.svelte:160-168 count span with aria-label; BottomBar.svelte:128-136, :152-160 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: NavRail.svelte:162-164; BottomBar.svelte:129-133,153-157 count spans with aria-label
 - OBSERVED: `CountBadge` has `count`, `attention` and `label`, and renders `! N` for attention — read at `pm-web-app/src/lib/components/CountBadge.svelte:1-28`; the design at `doc/design/web-app/components-tags.adoc:123-133,312`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: CountBadge.svelte:11-15 props, :24 renders overview.needs.count; properties:13 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: CountBadge.svelte:11-15,24; overview.en/de.properties:13
 - OBSERVED: the bar's label is cut — read at `BottomBar.svelte:431-436`; the design at `doc/design/web-app/README.adoc:160`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: BottomBar.svelte:277-282 label overflow hidden ellipsis nowrap (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: BottomBar.svelte:277-282 label ellipsis and nowrap
 - OBSERVED: `<html lang>` follows the locale — read at `pm-web-app/src/lib/i18n/index.ts:54`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: i18n/index.ts:54 document.documentElement.lang = locale (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: i18n/index.ts:54 document.documentElement.lang
 - OBSERVED: rail, bar and sheet entries are buttons that navigate — read at `NavRail.svelte:144-157`, `BottomBar.svelte:126-133,180-186`; the design at `doc/design/web-app/components.adoc:27,145`, `navigation.adoc:216-218`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: NavRail.svelte:144-157 button; BottomBar.svelte:118-137 and :172-181 buttons (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: NavRail.svelte:144; BottomBar.svelte:118,172 buttons; More :140 stays a button
 - OBSERVED: DQ-03's sentence is in the design — read at `doc/design/web-app/interaction-affordances.adoc:68`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: interaction-affordances.adoc:68 collapsed-rail tooltip (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: interaction-affordances.adoc:68
 - OBSERVED: the narrow Up waits for the first read — read at `pm-web-app/src/lib/views/PlanView.svelte:1906`, `pm-web-app/src/lib/views/EpicView.svelte:704`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanView.svelte:2145 narrowLayout Up; EpicView.svelte:822 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanView.svelte:2145; EpicView.svelte:843 (shifted by PLAN-204)
 - OBSERVED: the work-list column renders only with a project, and the views' Up is narrow-only — read at `PlanView.svelte:1898-1908`, `EpicView.svelte:700-707`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanView.svelte:2137-2143 WorkListColumn only when planProjectId; EpicView.svelte:818-820; narrow-only Up :1976, :2145, :2155 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanView.svelte:2137-2139; EpicView.svelte:839-840; Up narrow-only
 - OBSERVED: the column's Up reads the cached tree and epic without an id check; `parentEpicId` drops to `null` during a switch — read at `pm-web-app/src/lib/components/WorkListColumn.svelte:90-106,219`, `PlanView.svelte:1902`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: WorkListColumn.svelte:90-106 buildChain without id check; Up :219-221; PlanView.svelte:2141 id-checked (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: WorkListColumn.svelte:90-106 chain without id check; chain.ts buildPlanChain :88-127
 - OBSERVED: the fall-back's project and the notice's name come from an unchecked cache — read at `pm-web-app/src/lib/stores/runtime.ts:1384-1401,1436-1446`
-  - verdict: contradicted | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: no | evidence: runtime.ts:1534,1542 take the name from currentProcessTree/currentEpicResource unchecked (true); projectOfShownObject :1579-1589 IS id-checked, only the fallbacks :1583,:1588 are not; body D3 already targets the fallbacks (89d3df45)
+  - verdict: contradicted | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: yes | evidence: the epic half of the notice name is id-checked since PLAN-204 (runtime.ts:1552-1554, currentEpicTitle.epicId); the plan half runtime.ts:1546 and the fallbacks :1594,:1599 stay unchecked; absorbed by the Re-grounding 2026-12-07 note added in this cleanup
 - HYPOTHESIS: `formatAddress({ route: 'inbox', lens: 'waits' })` is `/?lens=waits` and every rail destination has a path — confirm in `routes.ts` at the start; a destination without one keeps its button and is named in the PR
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: routes.ts:311 inbox '/', :644 lens=waits; every RAIL route has a fixed path (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: routes.ts:311,644-647,682,737; RAIL_GROUPS routes have FIXED_ROUTE_PATHS entries
 - HYPOTHESIS: `mobile.spec.js`, `chrome.spec.js`, `work-list.spec.js` and `column-window.spec.js` select rail or bar entries by role `button` — confirm with a search; each one found is updated
-  - verdict: contradicted | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: yes | evidence: rail or bar entries selected by role button in at least 15 e2e specs (chrome, control, designer, devices, epic-view, mobile, navigation, onboarding, overview, plan-changes, plan-view, reports, showroom, system, workspace); population understated (89d3df45)
+  - verdict: contradicted | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: yes | evidence: 15 e2e specs select a rail or bar entry by role button, not 4; absorbed by Re-Grounding 2026-11-30 claim 12, Cleanup 2026-12-03 and Re-grounding 2026-12-06 (at least 15, derive by search)
 - HYPOTHESIS: two lines suffice for every de label at 320 px — confirm in the browser; if not, stop and ask for a short catalogue form
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: needs a 320 px browser run (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: needs a 320 px browser run
 
 ## Re-Grounding 2026-11-30 (cleanup, at `46c6977d`)
 
@@ -217,6 +219,10 @@ Without the MCP server, the browser Done-when is NOT met: a blocker, never repla
 - OBSERVED: `pm-web-app/src/lib/stores/runtime.ts` — present at `0dad9a66`
 - OBSERVED: `pm-web-app/src/lib/stores/runtime.test.ts` — present at `0dad9a66`
 - HYPOTHESIS: `pm-web-e2e/tests/mobile.spec.js`, `chrome.spec.js`, `work-list.spec.js` and `column-window.spec.js` — present at `0dad9a66`; changed only where they select an entry as a button
+- OBSERVED: `pm-web-app/src/lib/api/client.ts` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte` — present at `616e64c6` (cleanup 2026-12-07)
+- OBSERVED: `pm-web-app/src/lib/views/ReportsView.svelte` — present at `616e64c6` (cleanup 2026-12-07)
+
 
 ## Dependencies and Sequencing
 

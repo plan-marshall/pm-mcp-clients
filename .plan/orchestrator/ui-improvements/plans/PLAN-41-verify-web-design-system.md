@@ -26,6 +26,8 @@ workstream: WS-02
 > - **The theme-readability workflow is RED on `main` since #729 (18 consecutive failures), not green.** One failing test, `theme-readability.spec.js:1234-1242`: `BrowserSettingsView` is a view file but not in `DECLARED_VIEWS` (`:31`). CC-V-01, CC-V-07 and VD-V-02 on `npm run test:theme` will show that failing guard: record it as a `fail` finding, never `pass`.
 > - Vocabulary baseline is 34 findings in 11 files (not 54/13). VD-V-05: `PENDING_LIST` is `{VoiceInput}` only (`vocabulary.test.ts:77`). Six phase values (`PhaseLabel.svelte:7-14`) against seven in the design (`plan-view.adoc:45`): expect `fail`. axe is at `pm-web-e2e/package.json:27`. The hand-off names the runbook lane, not `plan-marshall`.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). The theme-readability workflow is RED on `main` since #729 (`BrowserSettingsView` undeclared in `DECLARED_VIEWS`, `theme-readability.spec.js:31`; the last deliverable of the running PLAN-73 fixes it), so the notes that say 'green' are stale and the emit text must follow the red reading. PLAN-85 is shipped (#729); the body's 'PLAN-85 not built' is stale. The first Dependencies heading carries the declaration; the list under the later heading is its text.
+
 ## Objective
 
 Run the design-system checks against the merged code and record the result. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20410`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -65,11 +67,11 @@ Run the design-system checks against the merged code and record the result. Ever
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/visual-design/verification.adoc`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/verification.adoc VD-V-01 :14 .. VD-V-10 :63-68; cross-cutting/verification.adoc CC-V-06 :42, CC-V-07 :49 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: visual-design/verification.adoc VD-V-01..10; cross-cutting CC-V-06,07
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause; every Depends-on plan shipped (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 - HYPOTHESIS: the vocabulary lint runs in the build and can be read as a count per view — confirm/refute at `pm-web-app/eslint.config.js` § `vocabulary` (verify-at-outline)
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: package.json:25 eslint . && vocabulary-lint; pom.xml:91-98 npm-lint; warning mode exit 0 (vocabulary-lint.mjs:31-32), --error :616; baseline now 34 findings in 11 files (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: package.json:25; pom.xml:91-98; vocabulary-lint.mjs:31-32,616; baseline 34 findings in 11 files
 
 ## Expected Surface
 
@@ -81,7 +83,8 @@ Run the design-system checks against the merged code and record the result. Ever
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-12, PLAN-19, PLAN-25, PLAN-31, PLAN-35, PLAN-27, PLAN-37, PLAN-76
+- Depends on: PLAN-01, PLAN-04, PLAN-09, PLAN-16, PLAN-76, PLAN-85
+- Earlier dependency list (superseded by the list under the later heading, cleanup 2026-12-07): PLAN-12, PLAN-19, PLAN-25, PLAN-31, PLAN-35, PLAN-27, PLAN-37, PLAN-76
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-12` (`web-design-tokens-v2`), `PLAN-19` (`web-ui-icon-set`), `PLAN-25` (`web-core-components-controls`), `PLAN-31` (`web-core-components-containers`), `PLAN-35` (`web-data-components`), `PLAN-27` (`web-brand`), `PLAN-37` (`web-accessibility-baseline`), `PLAN-76` (`shared-port-assignment`)
 - Overlaps with: other verification plans may update the same analysis matrix (one shared file)
 - Adjacent to: the plans verified; their code stays untouched
@@ -212,7 +215,7 @@ Run the cross-cutting checks of the web texts plans against the merged code and 
 
 ### Dependencies and Sequencing
 
-- Depends on: `PLAN-01` (`web-text-guard-report`), `PLAN-04` (`web-theme-and-titles`), `PLAN-09` (`web-display-layer`), `PLAN-16` (`web-time-format-and-locale`), `PLAN-76` (`shared-port-assignment`), `PLAN-85` (`web-theme-in-browser-settings`: the theme and the language are chosen on the pairing page and in "This browser", and remembered; checked here beside the titles and the time format)
+- Current dependency list (cleanup 2026-12-07; the declaration at the first heading carries its plan ids, this is its text): `PLAN-01` (`web-text-guard-report`), `PLAN-04` (`web-theme-and-titles`), `PLAN-09` (`web-display-layer`), `PLAN-16` (`web-time-format-and-locale`), `PLAN-76` (`shared-port-assignment`), `PLAN-85` (`web-theme-in-browser-settings`: the theme and the language are chosen on the pairing page and in "This browser", and remembered; checked here beside the titles and the time format)
 - Overlaps with: other verification plans may update the same analysis matrix (one shared file)
 - Adjacent to: the plans verified; their code stays untouched
 

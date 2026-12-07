@@ -24,6 +24,8 @@ workstream: WS-03
 > - "A verification plan changes no tests" conflicts with `visual.spec.js` (new) and VD-V-08 "mobile.spec.js extended" (`mobile.spec.js:13` has only 320x568 and 375x667; the check wants 320/390/768/1280/1920): an explicit exception, or reduce VD-V-07 to "by eye". VD-V-06's "e2e guard over all declared views" does not exist.
 > - "Suite red on main: route red tests as findings" (lines 97, 99): the red now is the `DECLARED_VIEWS` guard (see PLAN-73), not the old designer/chrome failures. The operator decision of 2026-12-05 (guide the operator through VD-V-10 and T1-T5 screen by screen) supersedes the cleanup's `not verified (operator)`. The hand-off names the runbook lane; `doc-review` becomes validators.
 
+> **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). The plan must create `pm-web-e2e/tests/visual.spec.js` (absent) and extend `mobile.spec.js`, which sits against 'no change to tests': the outline settles which wins. Its checks need work not yet landed: CC-V-01 'baseline empty' needs PLAN-73 (the baseline holds 21 entries), VD-V-09 needs PLAN-226, UX-V-13 needs PLAN-74 D2. The Expected Surface block is duplicated; the first is binding.
+
 ## Objective
 
 Run the closing checks of the web review: the guard in failing mode, the visual checks over all views, the design documents, and the key tasks with a person who has not seen the app. Every check below comes from the verification documents of the review (`doc/claude_review/`); each one is run as written there, against the mock runtime (`pm-mock-runtime/start.sh --scenario <name> --web-port 20750`, `POST /mock/goto/<state>`), in Chrome for the web app (both locales, both themes, 1440 px and 390 px), and for the terminal client through the screen capture harness `ScreenCaptureIT` of `cli-pty-dialogue-harness` (`en_US.UTF-8` and `de_DE.UTF-8`, 120 × 30 and 80 × 24) — never by running `pm-operator` in the agent's own shell, which the operator gate refuses by design (`PM-SEC-3`); a check that needs a person at a real terminal asks the operator. Plus the Maven test runs the check names.
@@ -64,11 +66,11 @@ Run the closing checks of the web review: the guard in failing mode, the visual 
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cross-cutting/verification.adoc`
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/verification.adoc CC-V-01 :12; visual-design/verification.adoc VD-V-06 :41 .. VD-V-10 :63; ux/verification.adoc UX-V-13 :131 (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting CC-V-01; VD-V-06..10; UX-V-13
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): mobile.spec.js changed (PLAN-90 green e2e baseline); verify-web-final.adoc and visual.spec.js still absent (created by this plan, correct). Dependencies PLAN-72/73/74 not landed.
-  - verdict: corroborated | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: verify-web-final.adoc and visual.spec.js absent; mobile.spec.js present; PLAN-72, 73, 74 not landed (89d3df45)
+  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: verification-results holds three records; visual.spec.js absent; PLAN-72, 73, 74 not landed
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 89d3df454712394dd432c7d3cb2cfe1787704a7b | by: ui-improvements/cleanup | rescoped: n/a | evidence: Procedural verify-first clause (89d3df45)
+  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
