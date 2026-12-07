@@ -1853,7 +1853,7 @@
   .devices-table td {
     padding: var(--space-3) var(--space-4);
     text-align: left;
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
   }
 
   .devices-table th {
@@ -1874,8 +1874,8 @@
     display: inline-block;
     padding: 2px 6px;
     font-size: var(--text-xs);
-    background-color: var(--color-primary-subtle);
-    color: var(--color-primary);
+    background-color: var(--color-brand-subtle);
+    color: var(--color-brand);
     border-radius: var(--radius-sm);
     margin-left: var(--space-2);
     font-weight: 500;
@@ -1913,7 +1913,7 @@
     padding: var(--space-3) var(--space-4);
     background-color: var(--color-bg-subtle);
     border-radius: var(--radius-md);
-    border: 1px solid var(--color-border-subtle);
+    border: 1px solid var(--color-border);
   }
 
   .listener-status {
@@ -1930,7 +1930,7 @@
 
   .notice-text {
     font-size: var(--text-sm);
-    color: var(--color-primary);
+    color: var(--color-brand);
     margin-top: var(--space-2);
   }
 
@@ -1963,8 +1963,8 @@
   .changed-mark {
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
-    color: var(--color-primary);
-    background-color: var(--color-primary-subtle);
+    color: var(--color-brand);
+    background-color: var(--color-brand-subtle);
     border-radius: var(--radius-sm);
     padding: 1px var(--space-2);
     margin: 0;
@@ -1990,22 +1990,22 @@
   }
 
   .warn {
-    color: var(--color-warning);
+    color: var(--color-attention-text);
   }
 
   .conflict {
     padding: var(--space-4);
     margin-top: var(--space-4);
     margin-bottom: var(--space-6);
-    background-color: var(--color-warning-subtle);
-    border: 1px solid var(--color-warning-border);
+    background-color: var(--color-attention-subtle);
+    border: 1px solid var(--color-attention);
     border-radius: var(--radius-md);
   }
 
   .conflict__title {
     font-size: var(--text-base);
     font-weight: 600;
-    color: var(--color-warning);
+    color: var(--color-attention-text);
     margin-bottom: var(--space-2);
   }
 

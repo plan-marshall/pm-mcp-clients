@@ -575,8 +575,8 @@
   }
 
   .conflict-banner {
-    background-color: var(--color-warning-subtle);
-    border: 1px solid var(--color-warning-border);
+    background-color: var(--color-attention-subtle);
+    border: 1px solid var(--color-attention);
     border-radius: var(--radius-md);
     padding: var(--space-3) var(--space-4);
     font-size: var(--text-sm);
@@ -659,7 +659,7 @@
   }
 
   .plan__conflict {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
     font-size: var(--text-xs);
   }
 

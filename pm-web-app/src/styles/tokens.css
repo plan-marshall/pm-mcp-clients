@@ -3,7 +3,6 @@
  *
  * The `:root` block carries what every theme shares and the light palette as the default; the
  * system-dark media block, `[data-theme='light']` and `[data-theme='dark']` override the palette.
- * The old token names stay at the end as aliases and are removed in VD-S-08.
  */
 
 :root {
@@ -127,34 +126,6 @@
   --shadow-overlay: 0 24px 48px -12px rgb(0 0 0 / 0.25);
 
   --focus-ring: 0 0 0 2px var(--color-bg-surface), 0 0 0 4px var(--color-brand);
-
-  /* Old token names, kept as aliases during the migration and removed in VD-S-08 */
-  --color-bg-base: var(--color-bg-app);
-  --color-bg-inset: var(--color-bg-subtle);
-  --color-bg-subtle-hover: var(--color-bg-raised);
-  --color-border-subtle: var(--color-border);
-  --color-text-inverse: var(--color-on-brand);
-  --color-primary: var(--color-brand);
-  --color-primary-hover: var(--color-brand-hover);
-  --color-primary-subtle: var(--color-brand-subtle);
-  --color-primary-text: var(--color-on-brand);
-  --color-accent: var(--color-brand);
-  --color-accent-hover: var(--color-brand-hover);
-  --color-success-hover: var(--color-success);
-  --color-success-border: var(--color-success);
-  --color-success-text: var(--color-success);
-  --color-warning: var(--color-attention);
-  --color-warning-hover: var(--color-attention);
-  --color-warning-subtle: var(--color-attention-subtle);
-  --color-warning-border: var(--color-attention);
-  --color-warning-text: var(--color-attention-text);
-  --color-danger-hover: var(--color-danger);
-  --color-danger-border: var(--color-danger);
-  --color-danger-text: var(--color-danger);
-  --color-danger-contrast: var(--color-on-brand);
-  --color-star: var(--color-attention-text);
-  --shadow-sm: var(--shadow-1);
-  --shadow-md: var(--shadow-2);
 }
 
 @media (prefers-color-scheme: dark) {

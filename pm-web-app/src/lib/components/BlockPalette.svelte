@@ -251,7 +251,7 @@
   }
 
   .palette__item--selected {
-    background-color: var(--color-primary-subtle);
+    background-color: var(--color-brand-subtle);
   }
 
   .palette__name {
@@ -303,7 +303,7 @@
   .palette__template {
     margin: 0;
     padding: var(--space-2);
-    background-color: var(--color-bg-inset);
+    background-color: var(--color-bg-subtle);
     border-radius: var(--radius-sm);
     font-size: var(--text-xs);
     white-space: pre-wrap;

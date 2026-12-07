@@ -420,7 +420,7 @@
   }
 
   .decomposition-review__conflict {
-    color: var(--color-danger-text);
+    color: var(--color-danger);
     flex-basis: 100%;
   }
 

@@ -736,7 +736,7 @@
 
   .summary-card--highlight,
   .item-row--highlight {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
 
@@ -784,7 +784,7 @@
 
   .summary-freed__text {
     font-weight: 700;
-    color: var(--color-success-text);
+    color: var(--color-success);
   }
 
   .details-head {
@@ -840,7 +840,7 @@
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-5);
-    border-bottom: 1px solid var(--color-border-subtle);
+    border-bottom: 1px solid var(--color-border);
     transition: background-color 0.15s;
   }
 
@@ -897,7 +897,7 @@
 
   .notice-alert--success {
     background-color: var(--color-success-subtle);
-    color: var(--color-success-text);
+    color: var(--color-success);
   }
 
   .notice-alert--danger {
