@@ -30,6 +30,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
@@ -491,9 +493,12 @@ class AsciiOutputPromptsTest {
         try (var virtual = VirtualScreenTerminal.create(120, 30)) {
             var env = langCEnv();
             var reader = LineReaderBuilder.builder().terminal(virtual.terminal()).build();
+            var enteredFuture = CompletableFuture.supplyAsync(
+                                () -> FindCommand.readField(reader, env, "Query" + StartPrompt.SUFFIX));
+            assertTrue(virtual.awaitOutput("Query  > ", 1, 5_000L));
             virtual.type("a\u00e4\r");
 
-            var entered = FindCommand.readField(reader, env, "Query" + StartPrompt.SUFFIX);
+            var entered = enteredFuture.get(5L, TimeUnit.SECONDS);
 
             var raw = virtual.rawOutput();
             assertAllAscii(raw.getBytes(StandardCharsets.UTF_8), "FindCommand.readField echo");
