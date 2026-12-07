@@ -5,7 +5,7 @@ description: Investigate and fix failures of the pm-web-e2e theme-readability Pl
 
 # Theme Readability Audit (`pm-web-e2e`)
 
-The Playwright matrix in `pm-web-e2e/tests/theme-readability.spec.js` audits all 23 declared views in `light` and `dark` themes, three viewports (`desktop`, `mobile`, `narrow`), both locales (`de`, `en`), and axe-core checks (including the command palette). Because it takes longer than 120 s, `.github/workflows/theme-readability.yml` runs it on every push to `main` and on `workflow_dispatch` (non-blocking) rather than on pull requests or the merge queue.
+The Playwright matrix in `pm-web-e2e/tests/theme-readability.spec.js` audits all 24 declared views in `light` and `dark` themes, three viewports (`desktop`, `mobile`, `narrow`), both locales (`de`, `en`), and axe-core checks (including the command palette). Because it takes longer than 120 s, `.github/workflows/theme-readability.yml` runs it on every push to `main` and on `workflow_dispatch` (non-blocking) rather than on pull requests or the merge queue.
 
 Design authority: `doc/design/web-app/theme-readability.adoc`. Repo rules (`CLAUDE.md` Web Standards, `AGENTS.md` Ports) always apply.
 
@@ -33,7 +33,7 @@ Follow `AGENTS.md` (Ports) and `pm-web-app/README.md` (and inspect `pm-web-e2e/p
    (cd pm-web-e2e && PM_MOCK_WEB_PORT=29900 PM_WEB_PORT=29901 npm run test:theme -- -g "<view or test title substring>")
    ```
    Playwright's `pm-web-e2e/global-setup.js` starts `pm-mock-runtime` and the `pm-web-app` dev server automatically when those ports are free.
-3. To run the complete 192-test audit locally:
+3. To run the complete `theme-readability` audit locally:
    ```bash
    (cd pm-web-e2e && npm run test:theme)
    ```
@@ -48,7 +48,7 @@ Follow `AGENTS.md` (Ports) and `pm-web-app/README.md` (and inspect `pm-web-e2e/p
 - Also verify token parity and contrast invariants in `pm-web-app/src/styles/tokens.test.ts` (`npm run test:ci` inside `pm-web-app`).
 - Never silence a red check by deleting/skipping tests or adding an unreasoned exception:
   - Every `CONTRAST_ALLOWLIST` entry in `pm-web-e2e/tests/theme-readability.spec.js:589` must name both `selector` and `reason` (enforced by the guard test at `pm-web-e2e/tests/theme-readability.spec.js:642`).
-  - Do not add entries to `pm-web-e2e/tests/text-guard-baseline.json` to mask newly introduced untranslated or guard-violating strings.
+  - The text guard runs in failing mode with no baseline file; fix any reported violations at their source rather than suppressing them.
 - Re-run both the targeted `-g` reproduction and the full `npm run test:theme` in `pm-web-e2e` before committing.
 
 ## 4. Reference documentation

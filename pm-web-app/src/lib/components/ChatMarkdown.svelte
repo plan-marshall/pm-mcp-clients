@@ -119,7 +119,9 @@
   {#if token.type === 'space'}
     <!-- Ignored whitespace separator between blocks -->
   {:else if token.type === 'paragraph'}
-    <p class="chat-markdown__p">{@render inlineNodes((token as Tokens.Paragraph).tokens)}</p>
+    <p class="chat-markdown__p" data-model-text>
+      {@render inlineNodes((token as Tokens.Paragraph).tokens)}
+    </p>
   {:else if token.type === 'blockquote'}
     <blockquote class="chat-markdown__quote">
       {#each (token as Tokens.Blockquote).tokens as inner (inner)}
@@ -156,21 +158,23 @@
     {/if}
   {:else if token.type === 'text'}
     {@const textBlock = token as Tokens.Text}
-    {#if 'tokens' in textBlock && Array.isArray(textBlock.tokens)}
-      {@render inlineNodes(textBlock.tokens)}
-    {:else}
-      {#each splitTextWithRefs(textBlock.text, refs) as seg (seg)}
-        {#if seg.kind === 'ref' && seg.ref}
-          <Link
-            look="chip"
-            href={hrefForTurnRef(seg.ref, subject)}
-            label={seg.ref.id ?? seg.text}
-          />
-        {:else}
-          {seg.text}
-        {/if}
-      {/each}
-    {/if}
+    <span data-model-text>
+      {#if 'tokens' in textBlock && Array.isArray(textBlock.tokens)}
+        {@render inlineNodes(textBlock.tokens)}
+      {:else}
+        {#each splitTextWithRefs(textBlock.text, refs) as seg (seg)}
+          {#if seg.kind === 'ref' && seg.ref}
+            <Link
+              look="chip"
+              href={hrefForTurnRef(seg.ref, subject)}
+              label={seg.ref.id ?? seg.text}
+            />
+          {:else}
+            {seg.text}
+          {/if}
+        {/each}
+      {/if}
+    </span>
   {:else if token.type === 'code'}
     {@const codeToken = token as Tokens.Code}
     {@const mermaid = isMermaidLanguage(codeToken.lang) ? renderMermaidBlock(codeToken.text) : null}
@@ -178,7 +182,11 @@
     {@const codeBody = mermaid ? mermaid.code : codeToken.text}
     <div class="chat-markdown__code-block">
       <div class="chat-markdown__code-head">
-        <span class="chat-markdown__code-lang">{langLabel || $t('web.chat.code_text')}</span>
+        <span
+          class="chat-markdown__code-lang"
+          data-model-text={langLabel ? '' : undefined}
+          >{langLabel || $t('web.chat.code_text')}</span
+        >
         {#if copyFailedToken === codeToken}
           <span class="chat-markdown__copy-error" role="status">{$t('web.chat.copy_failed')}</span>
         {/if}
@@ -191,12 +199,12 @@
           {$t('web.common.copy')}
         </Button>
       </div>
-      <pre class="chat-markdown__pre"><code>{codeBody}</code></pre>
+      <pre class="chat-markdown__pre" data-model-text><code>{codeBody}</code></pre>
     </div>
   {:else if token.type === 'table'}
     {@const tableToken = token as Tokens.Table}
     <div class="chat-markdown__table-wrap">
-      <table class="chat-markdown__table">
+      <table class="chat-markdown__table" data-model-text>
         <thead>
           <tr>
             {#each tableToken.header as headerCell, idx (idx)}
@@ -221,7 +229,7 @@
     </div>
   {:else}
     <!-- html and any token outside the closed subset render strictly as source text -->
-    <p class="chat-markdown__raw">{token.raw}</p>
+    <p class="chat-markdown__raw" data-model-text>{token.raw}</p>
   {/if}
 {/snippet}
 
