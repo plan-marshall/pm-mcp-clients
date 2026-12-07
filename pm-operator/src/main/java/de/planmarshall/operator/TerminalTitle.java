@@ -9,6 +9,8 @@
  */
 package de.planmarshall.operator;
 
+import java.util.Map;
+import java.util.Objects;
 import org.jline.terminal.Terminal;
 import org.jspecify.annotations.Nullable;
 
@@ -34,7 +36,21 @@ public final class TerminalTitle {
      * @param title    the raw title, may be {@code null}
      */
     public static void set(Terminal terminal, @Nullable String title) {
-        terminal.writer().write(OSC_SET_TITLE + TerminalSanitizer.sanitizeTitle(title) + BEL);
+        set(terminal, System.getenv(), title);
+    }
+
+    /**
+     * Sets the terminal window title to a neutralized text, converting glyphs and non-ASCII
+     * characters when the environment's locale is not UTF-8.
+     *
+     * @param terminal    the terminal whose window title is set
+     * @param environment the process environment deciding ASCII mode
+     * @param title       the raw title, may be {@code null}
+     */
+    public static void set(Terminal terminal, Map<String, String> environment, @Nullable String title) {
+        Objects.requireNonNull(environment, "environment");
+        terminal.writer().write(OSC_SET_TITLE
+                            + AsciiOutput.text(environment, TerminalSanitizer.sanitizeTitle(title)) + BEL);
         terminal.writer().flush();
     }
 }

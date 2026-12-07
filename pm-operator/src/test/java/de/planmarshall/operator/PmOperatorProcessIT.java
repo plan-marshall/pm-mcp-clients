@@ -390,12 +390,14 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "system")) {
             assertEquals(0, process.awaitExit(WAIT), process.stderr());
             var stdout = new String(process.stdout(), StandardCharsets.UTF_8);
-            assertTrue(stdout.contains("Runtime   pm-mcpd 0.9.1"), "expected runtime; got: " + stdout);
-            assertTrue(stdout.contains("Work      plans"), "expected work; got: " + stdout);
-            assertTrue(stdout.contains("Workers   2 · 1 busy · 1 idle"), "expected workers; got: " + stdout);
-            assertTrue(stdout.contains("Jobs      locks"), "expected jobs; got: " + stdout);
-            assertTrue(stdout.contains("Models"), "expected models; got: " + stdout);
-            assertTrue(stdout.contains("Cleanup   due:"), "expected cleanup; got: " + stdout);
+            var plain = stdout.replaceAll("\u001b\\[[0-9;]*m", "");
+            assertTrue(stdout.contains("\u001b[1mSystem\u001b[0m"), "expected bold header; got: " + stdout);
+            assertTrue(plain.contains("Runtime   pm-mcpd 0.9.1"), "expected runtime; got: " + stdout);
+            assertTrue(plain.contains("Work      plans"), "expected work; got: " + stdout);
+            assertTrue(plain.contains("Workers   2 · 1 busy · 1 idle"), "expected workers; got: " + stdout);
+            assertTrue(plain.contains("Jobs      locks"), "expected jobs; got: " + stdout);
+            assertTrue(plain.contains("Models"), "expected models; got: " + stdout);
+            assertTrue(plain.contains("Cleanup   due:"), "expected cleanup; got: " + stdout);
         }
     }
 

@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Pattern;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
 
@@ -65,6 +66,7 @@ import picocli.CommandLine;
 class ScreenCaptureIT {
 
     private static final String SCRIPT = "/usr/bin/script";
+    private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
     private static final String PROPERTY = "pm.screens";
     private static final String OUTPUT_PROPERTY = "pm.screens.out";
     private static final String RESOURCE_DIR = "screen-captures";
@@ -77,6 +79,8 @@ class ScreenCaptureIT {
 
     /** The console prompt's two forms: the bare one and the one carrying the runtime's badges. */
     private static final String CONSOLE_PROMPT = "pm \u203a";
+    private static final String CONSOLE_PROMPT_ASCII = "pm >";
+    private static final String ASCII_SUFFIX = "  > ";
     private static final String BADGED_CONSOLE_PROMPT = "pm [";
 
     /** How long a broadcast may take to draw before a capture settles without it. */
@@ -307,8 +311,11 @@ class ScreenCaptureIT {
             // is not a settled screen, so the capture fails instead of recording the crash.
             return session.exitCode() == expectedExit;
         }
-        if (raw.contains(StartPrompt.SUFFIX) || raw.stripTrailing().endsWith("\u203a")
-                            || (console && (raw.contains(CONSOLE_PROMPT) || raw.contains(BADGED_CONSOLE_PROMPT)))) {
+        var plain = SGR.matcher(raw).replaceAll("");
+        if (plain.contains(StartPrompt.SUFFIX) || plain.contains(ASCII_SUFFIX)
+                            || plain.stripTrailing().endsWith("\u203a")
+                            || (console && (plain.contains(CONSOLE_PROMPT) || plain.contains(CONSOLE_PROMPT_ASCII)
+                            || plain.contains(BADGED_CONSOLE_PROMPT)))) {
             return System.nanoTime() - start >= MIN_WAIT.toNanos();
         }
         return session.screen().alternateScreenActive();

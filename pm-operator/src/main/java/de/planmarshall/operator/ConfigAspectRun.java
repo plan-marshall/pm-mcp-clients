@@ -172,8 +172,9 @@ final class ConfigAspectRun {
     private Outcome runWith(AspectRunSource source, String aspect, Terminal terminal) throws IOException {
         try {
             var reader = LineReaderBuilder.builder().terminal(terminal).build();
+            var style = OperatorStyle.of(context);
             var dialogue = new StateDialogue(source, out, locale,
-                                stateId -> new ChoicePrompt(reader, out, locale, stateId));
+                                stateId -> new ChoicePrompt(reader, out, locale, stateId).style(style)).style(style);
             dialogue.run();
         } catch (StartPrompt.InterruptException _) {
             return outcome(source, StartPrompt.EXIT_INTERRUPTED);

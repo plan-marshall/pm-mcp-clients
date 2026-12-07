@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -62,7 +63,9 @@ class SystemCommandTest {
     }
 
     private int execute(String... args) {
-        var context = new OperatorContext(fixture.environment(), tempDir, true);
+        var env = new HashMap<>(fixture.environment());
+        env.putIfAbsent("TERM", "dumb");
+        var context = new OperatorContext(env, tempDir, true);
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 

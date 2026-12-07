@@ -1160,13 +1160,29 @@ class WorkChatDialogueTest {
                     response.send(404, null, "");
                 }
             });
-            virtual.type("one\n\ntwo\n\nq\n");
-            virtual.endOfInput();
             var out = new StringWriter();
-            int exitCode = WorkChatDialogue.run(context, new PrintWriter(out), "plan", subject, false, false);
+            var exitRef = new AtomicInteger(-1);
+            var runner = Thread.ofPlatform().start(() -> {
+                try (var writer = new PrintWriter(out)) {
+                    exitRef.set(WorkChatDialogue.run(context, writer, "plan", subject, false, false));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            assertTrue(virtual.awaitOutput("you", 1, 5_000L), "expected prompt 1: " + virtual.rawOutput());
+            virtual.type("one\n\n");
+            assertTrue(virtual.awaitOutput("you", 2, 5_000L), "expected prompt 2: " + virtual.rawOutput());
+            virtual.type("two\n\n");
+            assertTrue(virtual.awaitOutput("you", 3, 5_000L), "expected prompt 3: " + virtual.rawOutput());
+            virtual.type("q\n");
+            runner.join(5_000L);
+            boolean finishedBeforeEof = !runner.isAlive();
+            virtual.endOfInput();
+            runner.join(5_000L);
 
             assertAll(
-                                () -> assertEquals(0, exitCode, out.toString()),
+                                () -> assertTrue(finishedBeforeEof, "dialogue must finish on q before EOF"),
+                                () -> assertEquals(0, exitRef.get(), out.toString()),
                                 () -> assertEquals(2, turns.get(), out.toString()),
                                 () -> assertTrue(out.toString().contains("polled one"), out.toString()),
                                 () -> assertTrue(out.toString().contains("polled two"), out.toString()));

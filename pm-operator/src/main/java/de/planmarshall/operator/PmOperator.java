@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
@@ -175,7 +176,7 @@ public final class PmOperator implements Callable<Integer> {
     public static int execute(OperatorContext context, PrintWriter out, PrintWriter err, String... args) {
         var environment = context.clientEnvironment().buildEnvironment();
         // A machine-readable document is never glyph-substituted: its escapes carry meaning.
-        var machineReadable = java.util.Arrays.asList(args).contains("--json");
+        var machineReadable = Arrays.asList(args).contains("--json");
         var stdout = AsciiOutput.of(out, environment, machineReadable);
         var stderr = AsciiOutput.of(err, environment);
         var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
@@ -267,7 +268,7 @@ public final class PmOperator implements Callable<Integer> {
             return ose.exitCode();
         }
         if (exception instanceof OperatorRefusedException ore) {
-            RefusalRenderer.render(err, context.locale(), ore);
+            RefusalRenderer.render(err, context.locale(), ore, OperatorStyle.of(context));
             err.flush();
             return ore.exitCode();
         }

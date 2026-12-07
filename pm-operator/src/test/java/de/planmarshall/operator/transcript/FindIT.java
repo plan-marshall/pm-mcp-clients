@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.time.Duration;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Pattern;
 
 import de.planmarshall.mock.StandardScenarios;
 
@@ -40,6 +41,7 @@ class FindIT {
     private static final String EPIC_VIEW = "\u00b7 epic \u00b7 running";
 
     private static final Duration POLL = Duration.ofMillis(25);
+    private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
 
     @Test
     @DisplayName("/relay lists the matches and selecting the first opens its view")
@@ -49,8 +51,13 @@ class FindIT {
             awaitPrompt(session);
 
             DialogueHarness.type(session, "/relay\n");
-            awaitText(session, "Go to work by name");
-            awaitText(session, "Fix Relay Transport");
+            // 12 matches span 39 lines on a 30-row PTY, so the header and first match scroll past
+            // the viewport once all matches flush; wait on the choice prompt at the bottom, then
+            // verify the header and first match in the full scrollback.
+            awaitText(session, "Open a match:");
+            var plain = SGR.matcher(session.rawOutput()).replaceAll("");
+            assertTrue(plain.contains("Go to work by name"), plain);
+            assertTrue(plain.contains("Fix Relay Transport"), plain);
 
             DialogueHarness.type(session, "1\n");
             awaitText(session, EPIC_VIEW);

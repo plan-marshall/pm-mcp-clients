@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.awaitility.Awaitility;
 import org.jline.terminal.Attributes;
+import org.jline.terminal.Size;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.operator.OperatorContext;
@@ -547,6 +548,31 @@ class TuiScreenDriverTest {
                                                         "the configuration is checked before the width")
                 );
             }
+        }
+    }
+
+    @Test
+    @DisplayName("too_narrow message converts non-ASCII characters when driver is in ASCII mode")
+    void tooNarrowPrintsAsciiInAsciiMode() throws Exception {
+        var narrowOut = new ByteArrayOutputStream();
+        try (var narrow = new DumbTerminal("narrow", "dumb",
+                                 new ByteArrayInputStream(new byte[0]), narrowOut, StandardCharsets.UTF_8)) {
+            narrow.setSize(Size.of(40, 24));
+            var stack = stack(1);
+            var driver = new TuiScreenDriver(narrow, "de", true);
+
+            var result = driver.run(() -> screen(stack, true), handler(stack));
+
+            assertEquals(TuiScreenDriver.Result.TOO_NARROW, result);
+        }
+        var bytes = narrowOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        for (int index = 0; index < bytes.length; index++) {
+            int value = bytes[index] & 0xFF;
+            int offset = index;
+            assertTrue(value < 0x80,
+                                () -> "too_narrow emitted non-ASCII byte 0x%02X at %d: %s"
+                                                    .formatted(value, offset, text));
         }
     }
 

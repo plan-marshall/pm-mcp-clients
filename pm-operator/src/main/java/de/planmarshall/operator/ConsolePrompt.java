@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorKind;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * Formats the terminal client prompt: {@code pm › } when normal,
@@ -62,24 +63,46 @@ public final class ConsolePrompt {
      * @return the formatted prompt string
      */
     public static String format(String locale, @Nullable List<String> badges, boolean reconnecting) {
+        return format(locale, badges, reconnecting, new Style(false, false));
+    }
+
+    /**
+     * Formats the prompt with given badges, reconnection status, and design roles.
+     *
+     * @param locale       the interface locale
+     * @param badges       the badges to display, in order
+     * @param reconnecting {@code true} if reconnecting to the runtime
+     * @param style        the colour roles and weights the terminal allows
+     * @return the formatted prompt string
+     */
+    public static String format(String locale, @Nullable List<String> badges, boolean reconnecting, Style style) {
+        Objects.requireNonNull(style, "style");
+        var base = style.paint(Style.Role.PLACE, PROMPT_BASE);
         if (reconnecting) {
-            return PROMPT_BASE + " (" + MessageCatalogue.format(locale, "operator.console.badge.reconnecting", Map.of())
+            return base + " ("
+                                + style.paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(locale,
+                                                    "operator.console.badge.reconnecting",
+                                                    Map.of()))
                                 + ")" + PROMPT_SUFFIX;
         }
         if (badges == null || badges.isEmpty()) {
-            return PROMPT_BASE + PROMPT_SUFFIX;
+            return base + PROMPT_SUFFIX;
         }
         var effective = new ArrayList<String>();
         if (badges.size() <= 3) {
-            effective.addAll(badges);
+            for (var badge : badges) {
+                effective.add(style.paint(Style.Role.ATTENTION, badge));
+            }
         } else {
-            effective.add(badges.get(0));
-            effective.add(badges.get(1));
-            effective.add(badges.get(2));
-            effective.add(MessageCatalogue.format(locale, "operator.console.badge.more",
-                                Map.of(COUNT, badges.size() - 3)));
+            effective.add(style.paint(Style.Role.ATTENTION, badges.get(0)));
+            effective.add(style.paint(Style.Role.ATTENTION, badges.get(1)));
+            effective.add(style.paint(Style.Role.ATTENTION, badges.get(2)));
+            effective.add(style.paint(Style.Role.ATTENTION,
+                                MessageCatalogue.format(locale, "operator.console.badge.more",
+                                                    Map.of(COUNT, badges.size() - 3))));
         }
-        return PROMPT_BASE + " [" + String.join(PROMPT_SEPARATOR, effective) + "]" + PROMPT_SUFFIX;
+        return base + " [" + String.join(PROMPT_SEPARATOR, effective) + "]" + PROMPT_SUFFIX;
     }
 
     /**

@@ -23,6 +23,7 @@ import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.operator.overview.OverviewFormatting;
+import de.planmarshall.operator.tui.Style;
 
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -83,6 +84,7 @@ public final class NeedsCommand implements Callable<Integer> {
             return 0;
         }
 
+        var style = OperatorStyle.of(context);
         if (list.items().isEmpty()) {
             var emptyKey = MessageCatalogue.hasKey(locale, "operator.needs.empty")
                                 ? "operator.needs.empty"
@@ -92,12 +94,13 @@ public final class NeedsCommand implements Callable<Integer> {
             return 0;
         }
 
-        out.println(MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", list.total())));
+        out.println(style.paint(Style.Role.PLACE,
+                            MessageCatalogue.format(locale, "operator.needs.title", Map.of("total", list.total()))));
 
         for (var item : list.items()) {
-            printItem(out, item, locale);
+            printItem(out, item, locale, style);
         }
-        printShowMore(out, list, locale);
+        printShowMore(out, list, locale, style);
         out.flush();
         return 0;
     }
@@ -110,12 +113,13 @@ public final class NeedsCommand implements Callable<Integer> {
      * @param page   the page the runtime served
      * @param locale the interface locale
      */
-    private static void printShowMore(PrintWriter out, NeedsOperatorPage page, String locale) {
+    private static void printShowMore(PrintWriter out, NeedsOperatorPage page, String locale, Style style) {
         if (page.hasOlder()) {
             // The step is actionable: the next page is one option away, never a silent cut.
-            out.println(MessageCatalogue.format(locale, "overview.needs.more", Map.of()) + " "
-                                + MessageCatalogue.format(locale, "operator.needs.more_hint",
-                                Map.of("page", page.page() + 1)));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.format(locale, "overview.needs.more", Map.of()) + " "
+                                                    + MessageCatalogue.format(locale, "operator.needs.more_hint",
+                                                    Map.of("page", page.page() + 1))));
         }
     }
 
@@ -126,7 +130,7 @@ public final class NeedsCommand implements Callable<Integer> {
         return page <= 1 ? MachineApiPaths.NEEDS_OPERATOR : MachineApiPaths.NEEDS_OPERATOR + "?page=" + page;
     }
 
-    private void printItem(PrintWriter out, NeedsOperatorItem item, String locale) {
+    private void printItem(PrintWriter out, NeedsOperatorItem item, String locale, Style style) {
         var kindLabel = OverviewFormatting.formatNeedsItemKind(item.kind(), locale);
         var badge = MessageCatalogue.format(locale, "overview.needs.badge", Map.of("count", 1, "reason", kindLabel));
         var subject = OverviewFormatting.formatNeedsItemSubject(item, locale);
@@ -134,12 +138,20 @@ public final class NeedsCommand implements Callable<Integer> {
         var since = OverviewFormatting.formatNeedsItemSince(item.since(), locale, context.clock());
         var cmd = OverviewFormatting.formatNeedsItemCommand(item);
 
-        out.printf("  %-16s %-16s %-19s %-13s %s%n",
+        var line = String.format("  %-16s %-16s %-19s %-13s %s",
                             badge,
                             subject,
                             blocks,
                             since,
                             cmd);
+        var painted = OperatorStyle.highlight(line, badge, Style.Role.ATTENTION, style, 0);
+        if (!since.isEmpty()) {
+            painted = OperatorStyle.highlight(painted, since, Style.Role.MUTED, style, painted.indexOf(blocks));
+        }
+        if (!cmd.isEmpty()) {
+            painted = OperatorStyle.highlight(painted, cmd, Style.Role.MUTED, style, painted.length() - cmd.length());
+        }
+        out.println(painted);
     }
 
     @FunctionalInterface

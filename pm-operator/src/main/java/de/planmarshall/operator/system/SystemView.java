@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
@@ -359,12 +360,27 @@ public final class SystemView {
      * @return the worker's line
      */
     public static String workerLine(String locale, WorkerMetric worker) {
-        var line = String.format(Locale.ROOT, "%-14s%-10s%-12s%-12s", clean(worker.role()),
-                            clean(worker.harness()), clean(worker.model()),
-                            MessageCatalogue.format(locale, "system.workers.state",
-                                                Map.of(PARAM_STATE, worker.state().value())));
+        return workerLine(locale, worker, UnaryOperator.identity());
+    }
+
+    /**
+     * @param locale     the interface locale
+     * @param worker     the worker
+     * @param styleState decorator applied strictly to the state cell before appending any plan
+     * @return the worker's line
+     */
+    public static String workerLine(String locale, WorkerMetric worker, UnaryOperator<String> styleState) {
+        var state = MessageCatalogue.format(locale, "system.workers.state",
+                            Map.of(PARAM_STATE, worker.state().value()));
+        var styled = styleState.apply(state);
+        var prefix = String.format(Locale.ROOT, "%-14s%-10s%-12s", clean(worker.role()),
+                            clean(worker.harness()), clean(worker.model()));
         var plan = worker.currentPlanTitle();
-        return plan == null || plan.isBlank() ? line.stripTrailing() : line + clean(plan);
+        if (plan == null || plan.isBlank()) {
+            return (prefix + styled).stripTrailing();
+        }
+        var pad = " ".repeat(Math.max(0, 12 - state.length()));
+        return prefix + styled + pad + clean(plan);
     }
 
     /**

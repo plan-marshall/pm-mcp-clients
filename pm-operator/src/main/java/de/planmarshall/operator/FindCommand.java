@@ -37,6 +37,7 @@ import de.planmarshall.api.overview.FindPage;
 import de.planmarshall.api.overview.WorkLocation;
 import de.planmarshall.operator.dialogue.ChoicePrompt;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 
 import picocli.CommandLine.Command;
@@ -107,7 +108,7 @@ public final class FindCommand implements Callable<Integer> {
 
     private static final String PATH_SEPARATOR = " " + Glyphs.CHEVRON + " ";
 
-    private static final String TITLE_LINE = "  %-3s %-12s %s%n";
+    private static final String TITLE_LINE = "  %-3s %-12s %s";
 
     /** The key prefix for the shared kind words in the catalogue. */
     private static final String KIND_KEY_PREFIX = "common.kind.";
@@ -188,24 +189,57 @@ public final class FindCommand implements Callable<Integer> {
     private void printMatches(PrintWriter out, FindPage page, String locale, boolean numbered, String typed) {
         // The text the operator typed, never the runtime's echo: an echo can be absent or another
         // text, and the operator must see what was searched for.
+        var style = OperatorStyle.of(context);
         var query = TerminalSanitizer.sanitizeLine(typed);
         if (page.matches().isEmpty()) {
-            out.println(MessageCatalogue.format(locale, "overview.find.empty", Map.of("text", query)));
+            out.println(style.paint(Style.Role.MUTED,
+                                MessageCatalogue.format(locale, "overview.find.empty", Map.of("text", query))));
             return;
         }
-        out.println(MessageCatalogue.format(locale, "overview.find.title", Map.of()));
-        out.println(MessageCatalogue.format(locale, "operator.find.header",
-                            Map.of("text", query, "count", page.matches().size())));
+        out.println(style.paint(Style.Role.PLACE, MessageCatalogue.format(locale, "overview.find.title", Map.of())));
+        out.println(style.paint(Style.Role.MUTED, MessageCatalogue.format(locale, "operator.find.header",
+                            Map.of("text", query, "count", page.matches().size()))));
         var index = 0;
         for (var match : page.matches()) {
             index++;
-            printMatch(out, match, locale, numbered ? String.valueOf(index) : "");
+            printMatch(out, match, locale, numbered ? String.valueOf(index) : "", style);
         }
     }
 
-    private void printMatch(PrintWriter out, FindMatch match, String locale, String number) {
-        out.printf(TITLE_LINE, number, kindOf(match.kind(), locale), titleOfMatch(match, locale));
-        out.printf(TITLE_LINE, "", "", details(match, locale));
+    private void printMatch(PrintWriter out, FindMatch match, String locale, String number, Style style) {
+        var kind = kindOf(match.kind(), locale);
+        var title = titleOfMatch(match, locale);
+        var titleLine = String.format(TITLE_LINE, number, kind, title);
+        var kindRole = match.kind() == FindKind.DECISION ? Style.Role.ATTENTION : null;
+        titleLine = OperatorStyle.highlight(titleLine, kind, kindRole, style, 0);
+        titleLine = OperatorStyle.highlight(titleLine, title, Style.Role.PLACE, style, titleLine.lastIndexOf(title));
+        out.println(titleLine);
+
+        var detailLine = String.format(TITLE_LINE, "", "", paintDetails(match, locale, style));
+        out.println(detailLine);
+    }
+
+    private static String paintDetails(FindMatch match, String locale, Style style) {
+        var raw = details(match, locale);
+        var outcome = match.outcome();
+        if (outcome != null && !outcome.isBlank()) {
+            var cleanOutcome = TerminalSanitizer.sanitizeLine(outcome);
+            var role = OperatorStyle.stateRole(cleanOutcome);
+            if (role != null) {
+                var shown = TerminalSanitizer.sanitizeLine(
+                                    MessageCatalogue.format(locale, "overview.ended.outcome",
+                                                        Map.of("outcome", cleanOutcome)));
+                var paintedOutcome = style.paint(role, shown);
+                int idx = raw.indexOf(shown, locationOf(match, locale).length());
+                if (idx >= 0) {
+                    var before = raw.substring(0, idx);
+                    var after = raw.substring(idx + shown.length());
+                    return style.paint(Style.Role.MUTED, before) + paintedOutcome
+                                        + style.paint(Style.Role.MUTED, after);
+                }
+            }
+        }
+        return style.paint(Style.Role.MUTED, raw);
     }
 
     /**
@@ -350,11 +384,13 @@ public final class FindCommand implements Callable<Integer> {
      */
     private int choose(FindPage page, String locale, PrintWriter out) throws IOException {
         var matches = page.matches();
+        var style = OperatorStyle.of(context);
         try (var lease = context.openTerminal()) {
             var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
             while (true) {
-                out.print(MessageCatalogue.format(locale, "operator.find.choice",
-                                    Map.of("count", matches.size())) + StartPrompt.SUFFIX);
+                out.print(style.paint(Style.Role.PLACE,
+                                    MessageCatalogue.format(locale, "operator.find.choice",
+                                                        Map.of("count", matches.size()))) + StartPrompt.SUFFIX);
                 out.flush();
                 var line = readChoice(reader);
                 if (line == null || ChoicePrompt.isLeave(locale, line)) {
@@ -365,9 +401,10 @@ public final class FindCommand implements Callable<Integer> {
                 if (selected != null) {
                     return open(matches.get(selected - 1), out, lease.terminal());
                 }
-                out.println(MessageCatalogue.format(locale, "operator.dialogue.not_offered",
-                                    Map.of("input", TerminalSanitizer.sanitizeLine(line),
-                                                        "offered", offered(matches.size(), locale))));
+                out.println(style.paint(Style.Role.ATTENTION,
+                                    MessageCatalogue.format(locale, "operator.dialogue.not_offered",
+                                                        Map.of("input", TerminalSanitizer.sanitizeLine(line),
+                                                                            "offered", offered(matches.size(), locale)))));
                 out.flush();
             }
         } catch (UserInterruptException _) {
@@ -437,6 +474,10 @@ public final class FindCommand implements Callable<Integer> {
      * @return the typed text, or {@code null} when the operator left the field
      */
     static @Nullable String readField(LineReader reader, String prompt) {
+        return readField(reader, System.getenv(), prompt);
+    }
+
+    static @Nullable String readField(LineReader reader, Map<String, String> environment, String prompt) {
         var terminal = reader.getTerminal();
         var previous = terminal.enterRawMode();
         // The field leaves on Ctrl+C, and a terminal that keeps ISIG turns it into a signal that
@@ -446,16 +487,16 @@ public final class FindCommand implements Callable<Integer> {
         raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
         terminal.setAttributes(raw);
         try {
-            terminal.writer().print(prompt);
+            terminal.writer().print(AsciiOutput.text(environment, prompt));
             terminal.writer().flush();
-            return readKeyedText(terminal);
+            return readKeyedText(terminal, environment);
         } finally {
             terminal.setAttributes(previous);
             terminal.flush();
         }
     }
 
-    private static @Nullable String readKeyedText(Terminal terminal) {
+    private static @Nullable String readKeyedText(Terminal terminal, Map<String, String> environment) {
         var chars = terminal.reader();
         var text = new StringBuilder();
         while (true) {
@@ -469,10 +510,10 @@ public final class FindCommand implements Callable<Integer> {
                 return text.toString().strip();
             }
             if (erases(typed)) {
-                eraseLast(terminal, text);
+                eraseLast(terminal, environment, text);
             } else if (!Character.isISOControl(typed)) {
                 text.append((char) typed);
-                echo(terminal, (char) typed);
+                echo(terminal, environment, (char) typed);
             }
         }
     }
@@ -510,13 +551,13 @@ public final class FindCommand implements Callable<Integer> {
         return typed == BACKSPACE || typed == DELETE;
     }
 
-    private static void echo(Terminal terminal, char typed) {
-        terminal.writer().print(typed);
+    private static void echo(Terminal terminal, Map<String, String> environment, char typed) {
+        terminal.writer().print(AsciiOutput.text(environment, String.valueOf(typed)));
         terminal.writer().flush();
     }
 
-    private static void eraseLast(Terminal terminal, StringBuilder text) {
-        var chars = removeLastCodePoint(text);
+    private static void eraseLast(Terminal terminal, Map<String, String> environment, StringBuilder text) {
+        var chars = removeLastCodePoint(text, environment);
         if (chars == 0) {
             return;
         }
@@ -534,13 +575,18 @@ public final class FindCommand implements Callable<Integer> {
      *         be narrower than its two UTF-16 units), {@code 0} for an empty text
      */
     static int removeLastCodePoint(StringBuilder text) {
+        return removeLastCodePoint(text, Map.of("LANG", "en_US.UTF-8"));
+    }
+
+    static int removeLastCodePoint(StringBuilder text, Map<String, String> environment) {
         if (text.isEmpty()) {
             return 0;
         }
         var codePoint = text.codePointBefore(text.length());
         var chars = Character.charCount(codePoint);
         text.delete(text.length() - chars, text.length());
-        return TuiLayout.displayWidth(new String(Character.toChars(codePoint)));
+        var emitted = AsciiOutput.text(environment, new String(Character.toChars(codePoint)));
+        return TuiLayout.displayWidth(emitted);
     }
 
     private static void endField(Terminal terminal) {

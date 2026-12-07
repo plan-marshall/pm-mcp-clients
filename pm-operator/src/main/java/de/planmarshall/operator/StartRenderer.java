@@ -37,6 +37,7 @@ import de.planmarshall.api.start.StartRefusalReason;
 import de.planmarshall.api.start.StartState;
 import de.planmarshall.api.start.StartStateResource;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.Style;
 
 /**
  * Renders the starting dialogue of the terminal client (design <em>Terminal Client: Starting
@@ -84,8 +85,9 @@ final class StartRenderer {
      */
     void sources(StartStateResource state, int step, int total, String project, boolean fromCwd) {
         var entry = requireEntry(state);
-        prompt.raw(step(step, total) + " " + text("start.step.sources", Map.of()) + MIDDLE_DOT
-                            + text("start.sources.title", Map.of("kind", entry.kind().wireValue()))
+        var style = prompt.style();
+        prompt.raw(style.paint(Style.Role.PLACE, step(step, total) + " " + text("start.step.sources", Map.of())
+                            + MIDDLE_DOT + text("start.sources.title", Map.of("kind", entry.kind().wireValue())))
                             + SEPARATOR + text(fromCwd ? "start.sources.project" : "start.sources.project_only",
                             Map.of(KEY_PROJECT, sanitize(project))));
         for (var source : entry.sources()) {
@@ -120,20 +122,24 @@ final class StartRenderer {
         if (ready == null) {
             return;
         }
-        prompt.raw(step(step, total) + " " + text("start.step.ready", Map.of()) + MIDDLE_DOT
-                            + text("start.ready.heading", Map.of("kind", entry.kind().wireValue())));
+        var style = prompt.style();
+        prompt.raw(style.paint(Style.Role.PLACE, step(step, total) + " " + text("start.step.ready", Map.of())
+                            + MIDDLE_DOT + text("start.ready.heading", Map.of("kind", entry.kind().wireValue()))));
         for (var source : entry.sources()) {
             var label = kindLabel(source.kind());
             var value = source.title() != null ? source.title() : source.reference();
             var row = text("start.ready.row", Map.of("label", label, KEY_VALUE, sanitize(value)));
             if (source.trust() == SourceTrust.THIRD_PARTY) {
-                row += SEPARATOR + text("start.state.by_others", Map.of());
+                // PLAN-240 L1-5 / PLAN-219: "written by others" carries the muted weight as a
+                // provenance detail qualifier alongside the row, distinct from UNTRUSTED attention.
+                row += SEPARATOR + style.paint(Style.Role.MUTED, text("start.state.by_others", Map.of()));
             }
             prompt.raw("  " + row);
         }
         renderReadyValues(ready);
         renderEpicValues(ready);
-        prompt.raw("  " + text("start.ready.prompt", Map.of("kind", entry.kind().wireValue())));
+        prompt.raw("  " + style.paint(Style.Role.PLACE,
+                            text("start.ready.prompt", Map.of("kind", entry.kind().wireValue()))));
     }
 
     private void renderReadyValues(StartReadyResource ready) {
@@ -175,14 +181,16 @@ final class StartRenderer {
      * @param recipes the recipes
      */
     void recipes(List<RecipeRef> recipes) {
-        prompt.raw(text("start.recipe.choose.title", Map.of()));
+        prompt.raw(Style.Role.PLACE, text("start.recipe.choose.title", Map.of()));
+        var style = prompt.style();
         var index = 1;
         for (var recipe : recipes) {
-            prompt.raw("  " + text("start.recipe.option", Map.of(
+            var option = text("start.recipe.option", Map.of(
                                 KEY_INDEX, index,
                                 "key", sanitize(recipe.key()),
                                 "description", sanitize(recipe.description()),
-                                KEY_ORIGIN, origin(recipe))));
+                                KEY_ORIGIN, style.paint(Style.Role.MUTED, origin(recipe))));
+            prompt.raw("  " + option);
             index++;
         }
     }
@@ -202,7 +210,7 @@ final class StartRenderer {
      * @param parameters the resolved parameters
      */
     void parameters(RecipeRef recipe, List<RecipeParameter> parameters) {
-        prompt.raw(text("start.recipe.parameters.title", Map.of("recipe", sanitize(recipe.key()))));
+        prompt.raw(Style.Role.PLACE, text("start.recipe.parameters.title", Map.of("recipe", sanitize(recipe.key()))));
         for (int index = 1; index <= parameters.size(); index++) {
             renderParameter(index, parameters.get(index - 1));
         }
@@ -210,12 +218,13 @@ final class StartRenderer {
     }
 
     private void renderParameter(int index, RecipeParameter parameter) {
+        var style = prompt.style();
         if (!parameter.available()) {
-            prompt.raw("  " + text("start.recipe.param_unavailable", Map.of(
+            prompt.raw("  " + style.paint(Style.Role.MUTED, text("start.recipe.param_unavailable", Map.of(
                                 KEY_INDEX, index,
                                 "name", sanitize(parameter.name()),
                                 KEY_REASON, sanitize(parameter.reason() != null ? parameter.reason()
-                                : text("start.recipe.no_module", Map.of())))));
+                                : text("start.recipe.no_module", Map.of()))))));
             return;
         }
         var options = parameter.proposed() ? text("start.recipe.param_proposed", Map.of()) : "";
@@ -226,9 +235,9 @@ final class StartRenderer {
                             KEY_VALUE, sanitize(parameter.value() != null ? parameter.value() : ""),
                             "options", options)));
         if (!parameter.options().isEmpty()) {
-            prompt.raw("  " + text("start.recipe.param_options",
+            prompt.raw("  " + style.paint(Style.Role.MUTED, text("start.recipe.param_options",
                                 Map.of("options", String.join(MIDDLE_DOT,
-                                                    parameter.options().stream().map(StartRenderer::sanitize).toList()))));
+                                                    parameter.options().stream().map(StartRenderer::sanitize).toList())))));
         }
     }
 
@@ -238,7 +247,8 @@ final class StartRenderer {
      * @param entry the entry
      */
     void adoption(EntryResource entry) {
-        prompt.raw(step(1, 3) + " " + text("start.sources.title", Map.of("kind", entry.kind().wireValue())));
+        prompt.raw(Style.Role.PLACE,
+                            step(1, 3) + " " + text("start.sources.title", Map.of("kind", entry.kind().wireValue())));
         var index = 1;
         for (var epic : entry.adoptableEpics()) {
             prompt.raw("  " + text("start.adopt.line", Map.of("epic", sanitize(epic.epicId()),
@@ -261,7 +271,7 @@ final class StartRenderer {
                             KEY_REASON, failure.reason().wireValue(),
                             "file", sanitize(failure.file() != null ? failure.file() : ""),
                             "detail", sanitize(failure.detail() != null ? failure.detail() : "")));
-        prompt.raw(reason);
+        prompt.raw(Style.Role.DANGER, reason);
         prompt.raw("  " + text("start.adopt.failed.retry", Map.of()) + SEPARATOR
                             + text("start.adopt.failed.back", Map.of()) + SEPARATOR
                             + text("start.adopt.failed.abandon", Map.of()));
@@ -288,35 +298,53 @@ final class StartRenderer {
      * @param source the source
      */
     void sourceLine(SourceResource source) {
+        var style = prompt.style();
+        var role = roleOf(source.state());
+        var glyph = glyph(source.state());
         var label = kindLabel(source.kind());
         var line = source.title() != null
-                            ? text("start.source.line_title", Map.of("glyph", glyph(source.state()),
+                            ? text("start.source.line_title", Map.of("glyph", glyph,
                             "kind", label, "title", sanitize(source.title())))
-                            : text("start.source.line", Map.of("glyph", glyph(source.state()),
+                            : text("start.source.line", Map.of("glyph", glyph,
                             "kind", label, "reference", sanitize(source.reference())));
-        line += text("start.source.suffix", Map.of("state", stateLabel(source.state())));
+        var stateText = stateLabel(source.state());
+        line += text("start.source.suffix", Map.of("state", stateText));
+        line = OperatorStyle.highlight(line, glyph, role, style, 0);
+        line = OperatorStyle.highlight(line, stateText, role, style, line.lastIndexOf(stateText));
         if (source.trust() == SourceTrust.THIRD_PARTY) {
-            line += SEPARATOR + text("start.state.by_others", Map.of());
+            // PLAN-240 L1-5 / PLAN-219: "written by others" carries the muted weight as a
+            // provenance detail qualifier alongside the source line, distinct from UNTRUSTED attention.
+            line += SEPARATOR + style.paint(Style.Role.MUTED, text("start.state.by_others", Map.of()));
         } else if (source.trust() == SourceTrust.UNTRUSTED) {
-            line += SEPARATOR + text("start.state.untrusted", Map.of());
+            line += SEPARATOR + style.paint(Style.Role.ATTENTION, text("start.state.untrusted", Map.of()));
         }
         if (source.dispositionReason() != null) {
-            line += SEPARATOR + sanitize(source.dispositionReason());
+            line += SEPARATOR + style.paint(Style.Role.MUTED, sanitize(source.dispositionReason()));
         }
         prompt.raw(line);
         if (!source.changedFiles().isEmpty()) {
-            prompt.raw(text("start.source.changed", Map.of("count", source.changedFiles().size())));
+            prompt.raw(Style.Role.MUTED, text("start.source.changed", Map.of("count", source.changedFiles().size())));
         }
         if (source.state() == SourceState.FLAGGED) {
-            prompt.raw("  " + text("start.source.flagged_title", Map.of()));
+            prompt.raw("  " + style.paint(Style.Role.ATTENTION, text("start.source.flagged_title", Map.of())));
             for (var span : source.spans()) {
-                prompt.raw(text("start.source.span", Map.of("text", spanText(span),
+                prompt.raw(Style.Role.ATTENTION, text("start.source.span", Map.of("text", spanText(span),
                                     KEY_REASON, sanitize(span.reason()))));
             }
         }
         if (source.failure() != null) {
-            prompt.raw(text("start.source.failure", Map.of(KEY_CAUSE, cause(Objects.requireNonNull(source.failure(), "failure")))));
+            prompt.raw(Style.Role.DANGER, text("start.source.failure",
+                                Map.of(KEY_CAUSE, cause(Objects.requireNonNull(source.failure(), "failure")))));
         }
+    }
+
+    private static Style.Role roleOf(SourceState state) {
+        return switch (state) {
+            case STORED, COPIED, MOVED -> Style.Role.DONE;
+            case CHECKING, FETCHING, SCREENING -> Style.Role.RUNNING;
+            case FLAGGED, UNSCREENED -> Style.Role.ATTENTION;
+            case FAILED -> Style.Role.DANGER;
+        };
     }
 
     private static String spanText(ScreeningSpan span) {

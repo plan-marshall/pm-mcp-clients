@@ -9,9 +9,11 @@
  */
 package de.planmarshall.operator;
 
+import java.util.Locale;
 import lombok.experimental.UtilityClass;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 /**
@@ -50,5 +52,55 @@ public class OperatorStyle {
             return line;
         }
         return line.substring(0, index) + style.paint(role, text) + line.substring(index + text.length());
+    }
+
+    /**
+     * Maps a normalized wire status or state token to its design colour role.
+     *
+     * @param stateKey the raw state or outcome word, or {@code null}
+     * @return the role, or {@code null} for neutral states
+     */
+    public static Style.@Nullable Role stateRole(@Nullable String stateKey) {
+        if (stateKey == null || stateKey.isBlank()) {
+            return null;
+        }
+        return switch (stateKey.trim().toLowerCase(Locale.ROOT).replace(' ', '_')) {
+            case "running", "checking", "fetching", "screening", "busy", "starting", "restarting", "draining",
+                "upgrading", "working" -> Style.Role.RUNNING;
+            case "waiting", "waiting_for_you", "waiting_for_operator", "pausing", "paused", "held", "flagged",
+                "unscreened", "waits", "open", "operator_wait" -> Style.Role.ATTENTION;
+            case "failed", "landing_failed", "cancelled", "abandoned", "aborted", "returned", "stopping", "stopped",
+                "dropped" -> Style.Role.DANGER;
+            case "done", "completed", "shipped", "merged", "ready", "stored", "copied", "moved", "kept" ->
+                Style.Role.DONE;
+            default -> null;
+        };
+    }
+
+    /**
+     * Paints a plain line according to its leading design glyph ({@code ✓}, {@code ✗}, {@code !},
+     * {@code ▶}) if it carries no escape sequence yet.
+     *
+     * @param text  the composed line
+     * @param style the style the terminal allows
+     * @return the painted line, or {@code text} unchanged
+     */
+    public static String paintByLeadingGlyph(String text, Style style) {
+        if (text.indexOf(0x1B) >= 0) {
+            return text;
+        }
+        if (text.startsWith(Glyphs.CHECK + " ")) {
+            return style.paint(Style.Role.DONE, text);
+        }
+        if (text.startsWith(Glyphs.CROSS + " ")) {
+            return style.paint(Style.Role.DANGER, text);
+        }
+        if (text.startsWith("! ")) {
+            return style.paint(Style.Role.ATTENTION, text);
+        }
+        if (text.startsWith(Glyphs.RUNNING + " ")) {
+            return style.paint(Style.Role.RUNNING, text);
+        }
+        return text;
     }
 }

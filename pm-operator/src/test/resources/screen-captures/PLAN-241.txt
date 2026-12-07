@@ -1,0 +1,23 @@
+# Screen captures for PLAN-241: CLI prompts ASCII and dialogue roles (PLAN-240 follow-up)
+# name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
+#
+# Covers the printed commands (D3), dialogues (D1/D2/D3), LANG=C prompts/dialogues, and PLAN-219's
+# `written by others` check in the tree/start flow.
+
+printed-epic-120x30-en | running-work | - | epic | - | 120x30 | en_US.UTF-8 | - | -
+printed-projects-120x30-en | running-work | - | projects --list | - | 120x30 | en_US.UTF-8 | - | -
+printed-system-120x30-en | reports-and-system | system.running | system | - | 120x30 | en_US.UTF-8 | - | -
+printed-reports-120x30-en | running-work | - | reports | - | 120x30 | en_US.UTF-8 | - | -
+printed-needs-120x30-en | running-work | - | needs | - | 120x30 | en_US.UTF-8 | - | -
+printed-find-120x30-en | running-work | - | find fix --print | - | 120x30 | en_US.UTF-8 | - | -
+printed-status-120x30-en | running-work | - | status | - | 120x30 | en_US.UTF-8 | - | -
+plans-too-narrow-50x20-de | running-work | - | plans | - | 50x20 | de_DE.UTF-8 | - | -
+
+project-setup-120x30-en | projects-and-start | projects.being-added | project setup cui-parent | - | 120x30 | en_US.UTF-8 | - | -
+project-setup-120x30-c | projects-and-start | projects.being-added | project setup cui-parent | - | 120x30 | C | - | -
+start-dialogue-120x30-en | projects-and-start | - | plan add --project pm-mcp-clients | - | 120x30 | en_US.UTF-8 | - | -
+start-dialogue-120x30-c | projects-and-start | - | plan add --project pm-mcp-clients | - | 120x30 | C | - | -
+start-by-others-120x30-en | projects-and-start | - |  | - | 120x30 | en_US.UTF-8 | - | plan add --project pm-mcp-clients\nf\ndoc/concepts/forgejo.adoc\no\n1\n
+stop-dialogue-120x30-en | reports-and-system | system.running | runtime stop | - | 120x30 | en_US.UTF-8 | - | -
+console-prompt-120x30-en | running-work | - |  | exit\n | 120x30 | en_US.UTF-8 | - | -
+console-prompt-120x30-c | running-work | - |  | exit\n | 120x30 | C | - | -

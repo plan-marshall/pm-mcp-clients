@@ -508,7 +508,7 @@ public final class WebCommand implements Callable<Integer> {
                                                                             "operator.devices.listener_off", Map.of()),
                                                         "leave", MessageCatalogue.format(locale,
                                                                             "operator.devices.leave", Map.of())));
-                var line = reader.readLine(prompt);
+                var line = reader.readLine(AsciiOutput.text(context, prompt));
                 if (line != null) {
                     return processInteractiveChoice(runtime, out, failures, reader, list, line.trim());
                 }
@@ -564,15 +564,17 @@ public final class WebCommand implements Callable<Integer> {
             out.println(MessageCatalogue.format(locale, "operator.devices.selected",
                                 Map.of(INDEX, num, LABEL, devInfo.label())));
             out.flush();
-            var actLine = reader.readLine(MessageCatalogue.format(locale,
-                                "operator.devices.rename_or_revoke_prompt", Map.of()));
+            var actLine = reader.readLine(AsciiOutput.text(context,
+                                MessageCatalogue.format(locale,
+                                                    "operator.devices.rename_or_revoke_prompt", Map.of())));
             if (actLine == null) {
                 return 0;
             }
             var act = actLine.trim();
             if ("r".equalsIgnoreCase(act) || RENAME.equalsIgnoreCase(act)) {
-                var newLbl = reader.readLine(MessageCatalogue.format(locale, "operator.devices.label_input",
-                                    Map.of(LABEL, devInfo.label())));
+                var newLbl = reader.readLine(AsciiOutput.text(context,
+                                    MessageCatalogue.format(locale, "operator.devices.label_input",
+                                                        Map.of(LABEL, devInfo.label()))));
                 if (newLbl != null && !newLbl.trim().isEmpty()) {
                     this.deviceId = devInfo.id();
                     this.newLabel = newLbl.trim();
@@ -682,7 +684,8 @@ public final class WebCommand implements Callable<Integer> {
                 var termOut = lease.terminal().writer();
                 var reader = LineReaderBuilder.builder().terminal(lease.terminal()).build();
                 var locale = context.clientEnvironment().locale();
-                var prompt = MessageCatalogue.format(locale, "operator.devices.revoke_prompt", Map.of());
+                var prompt = AsciiOutput.text(context,
+                                    MessageCatalogue.format(locale, "operator.devices.revoke_prompt", Map.of()));
                 while (true) {
                     var answer = reader.readLine(prompt);
                     if (answer == null) {

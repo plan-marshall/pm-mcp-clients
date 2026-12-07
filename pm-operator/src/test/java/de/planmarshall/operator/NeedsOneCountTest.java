@@ -68,7 +68,7 @@ class NeedsOneCountTest {
                                  .scenario(StandardScenarios.RUNNING_WORK)
                                  .timing(MockTiming.ORDERED)
                                  .build())) {
-            var environment = Map.of(MachinePaths.ENV_BASE, runtime.base().toString());
+            var environment = Map.of(MachinePaths.ENV_BASE, runtime.base().toString(), "TERM", "dumb");
             var context = new OperatorContext(
                                 environment,
                                 tempDir,
@@ -156,7 +156,7 @@ class NeedsOneCountTest {
                                  .scenario(StandardScenarios.RUNNING_WORK)
                                  .timing(MockTiming.ORDERED)
                                  .build())) {
-            var environment = Map.of(MachinePaths.ENV_BASE, runtime.base().toString());
+            var environment = Map.of(MachinePaths.ENV_BASE, runtime.base().toString(), "TERM", "dumb");
             var context = new OperatorContext(
                                 environment,
                                 tempDir,

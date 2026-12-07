@@ -287,7 +287,7 @@ public final class CredentialsCommand implements Callable<Integer> {
         try {
             settings = new ConfigCommand(context).readSettingsQuiet();
         } catch (OperatorRefusedException e) {
-            RefusalRenderer.render(err, locale, e);
+            RefusalRenderer.render(err, locale, e, OperatorStyle.of(context));
             return PmOperator.EXIT_FAILURE;
         }
 
@@ -348,8 +348,8 @@ public final class CredentialsCommand implements Callable<Integer> {
     private Confirmation confirm(Terminal terminal) {
         var reader = LineReaderBuilder.builder().terminal(terminal).build();
         try {
-            var line = reader.readLine(MessageCatalogue.format(locale(),
-                                "operator.credentials.store_confirm", Map.of()));
+            var line = reader.readLine(AsciiOutput.text(context, MessageCatalogue.format(locale(),
+                                "operator.credentials.store_confirm", Map.of())));
             if (line == null) {
                 return Confirmation.STORE;
             }
