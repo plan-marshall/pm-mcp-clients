@@ -5,7 +5,7 @@ async function pairOnDecompositionScenario(page, request) {
   await switchScenario(request, 'decomposition');
   await pair(page, request);
 
-  await page.goto('/epics/relay-hardening/decomposition?project=pm-mcp-clients');
+  await page.goto('/epics/relay-hardening/decomposition');
   await expect(page.getByTestId('decomposition-title')).toContainText(
     'relay-hardening · decomposition',
     { timeout: 15000 },
@@ -92,7 +92,7 @@ test.describe('Epic Decomposition (UC-STA-6)', () => {
       await route.fulfill({ response, json: body });
     });
 
-    await page.goto('/epics/relay-hardening/decomposition?project=pm-mcp-clients');
+    await page.goto('/epics/relay-hardening/decomposition');
     await expect(page.getByTestId('decomposition-title')).toContainText(
       'relay-hardening · decomposition',
       { timeout: 15000 },

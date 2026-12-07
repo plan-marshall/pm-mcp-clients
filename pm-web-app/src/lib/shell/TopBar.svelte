@@ -41,12 +41,18 @@
     return `${detail} · ${devices}`;
   });
 
+  const epicTitle = $derived.by(() => {
+    const title = $runtimeStore.currentEpicTitle;
+    return title && title.epicId === $runtimeStore.selectedEpicId ? title.title : undefined;
+  });
+
   const chain = $derived(
     buildChain(
       $runtimeStore.currentRoute,
       {
         plan: $runtimeStore.currentProcessTree,
         epic: $runtimeStore.currentEpicResource,
+        epicTitle,
         planId: $runtimeStore.selectedPlanId,
         epicId: $runtimeStore.selectedEpicId,
         taskId: $runtimeStore.selectedTaskId,
