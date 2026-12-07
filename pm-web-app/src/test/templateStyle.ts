@@ -76,6 +76,60 @@ export function ruleOf(style: string, selector: string): string {
   return rulesOf(style, selector)[0] ?? '';
 }
 
+/** A rule of a stylesheet: its selector and the declarations between its braces. */
+export interface StyleRule {
+  selector: string;
+  body: string;
+}
+
+/**
+ * Reads every rule of a stylesheet.
+ *
+ * A rule that sits inside a media query, a feature query or a container query is a rule of the
+ * sheet all the same, so the rules such an at-rule wraps are returned flat: a cap or a border that
+ * applies only below a breakpoint is never missed. A rule of any other at-rule (`@keyframes`,
+ * `@property`) has no selector and is dropped.
+ *
+ * @param style the stylesheet text
+ * @returns every rule of the sheet, in source order
+ */
+export function styleRulesOf(style: string): StyleRule[] {
+  const cleaned = style.replace(CSS_COMMENT, '');
+  const rules: StyleRule[] = [];
+  let position = 0;
+
+  while (position < cleaned.length) {
+    const open = cleaned.indexOf('{', position);
+    if (open < 0) {
+      break;
+    }
+    const selector = cleaned.slice(position, open).trim();
+    let depth = 1;
+    let index = open + 1;
+    while (index < cleaned.length && depth > 0) {
+      if (cleaned[index] === '{') {
+        depth += 1;
+      } else if (cleaned[index] === '}') {
+        depth -= 1;
+      }
+      index += 1;
+    }
+    const body = cleaned.slice(open + 1, index - 1);
+    if (
+      selector.startsWith('@media') ||
+      selector.startsWith('@supports') ||
+      selector.startsWith('@container')
+    ) {
+      rules.push(...styleRulesOf(body));
+    } else if (!selector.startsWith('@')) {
+      rules.push({ selector, body });
+    }
+    position = index;
+  }
+
+  return rules;
+}
+
 /**
  * @param markup a component's markup
  * @param open the index of a tag's opening `<`

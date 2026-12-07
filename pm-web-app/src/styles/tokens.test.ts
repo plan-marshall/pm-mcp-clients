@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { contrastRatio, deltaE00, hueDistance, toOklch } from '../test/colourMetrics';
 import { blockOf, declarations, parseThemes, ruleOf, stylesheetOf, withoutComments } from '../lib/test/stylesheet';
+import { styleRulesOf } from '../test/templateStyle';
 import { REMOVED_OUTLINE, TRANSPARENT_OUTLINE } from '../test/fieldContract';
 
 /**
@@ -43,10 +44,13 @@ const ALLOWLISTED_COLOR_LITERAL_FILES = new Set([
  * Allowlisted modals and views that still draw their own z-index layer,
  * each mapped to the part or plan that removes it.
  */
-const ALLOWLISTED_Z_INDEX_FILES: Record<string, string> = {
-  [path.normalize('lib/views/ProjectExplorerView.svelte')]: 'PLAN-59',
-  [path.normalize('lib/templates/SideColumn.svelte')]: 'the V parts',
-};
+/**
+ * Allowlisted modals and views that still draw their own z-index layer, each mapped to the part
+ * or plan that removes it. It is empty: neither `ProjectExplorerView` (which declares no z-index,
+ * its entry stale since PLAN-59) nor `SideColumn` (which draws `var(--layer-menu)`, a token)
+ * declares a numeric z-index, and the guard below keeps a future entry honest.
+ */
+const ALLOWLISTED_Z_INDEX_FILES: Record<string, string> = {};
 
 /** The z-index scan's own pattern: a numeric z-index, signed, across a line break. */
 const Z_INDEX_PATTERN = /z-index\s*:\s*([+-]?\d+)\b/gi;
@@ -1062,7 +1066,7 @@ describe('tokens.css: static scans over the source tree', () => {
 
   function focusRingRules(): { file: string; selector: string; body: string }[] {
     return styleBlocksUnderSrc().flatMap(({ file, css }) =>
-      collectStyleRules(css)
+      styleRulesOf(css)
         .filter((rule) => rule.body.includes('var(--focus-ring)'))
         .map((rule) => ({ file, selector: rule.selector, body: rule.body })),
     );
@@ -1093,7 +1097,7 @@ describe('tokens.css: static scans over the source tree', () => {
     expect(REMOVED_OUTLINE.test('outline: none !important;')).toBe(true);
     expect(REMOVED_OUTLINE.test('outline: 0 !important;')).toBe(true);
     expect(
-      collectStyleRules('@container (max-width: 30rem) { .foo:focus-visible { outline: none !important; } }'),
+      styleRulesOf('@container (max-width: 30rem) { .foo:focus-visible { outline: none !important; } }'),
     ).toHaveLength(1);
 
     const componentEntries = styleBlocksUnderSrc().filter((entry) =>
@@ -1105,7 +1109,7 @@ describe('tokens.css: static scans over the source tree', () => {
     const offendingImportant: { file: string; selector: string; body: string }[] = [];
 
     for (const { file, css } of componentEntries) {
-      for (const rule of collectStyleRules(css)) {
+      for (const rule of styleRulesOf(css)) {
         if (REMOVED_OUTLINE.test(rule.body)) {
           offendingOutlines.push({ file, selector: rule.selector, body: rule.body });
         }
@@ -1170,6 +1174,68 @@ describe('tokens.css: static scans over the source tree', () => {
     expect(matches).toEqual(['999', '888', '+777', '666']);
   });
 
+  /** @param value a class attribute's value @returns each space-separated class name it spells */
+  function classTokens(value: string): string[] {
+    return value.split(/\s+/).filter((token) => token.length > 0);
+  }
+
+  /**
+   * @param attrs one tag's attributes
+   * @param open the index of the `{` opening a bound attribute value
+   * @returns the index just past the `}` that closes it, or the end of the text
+   */
+  function boundValueEnd(attrs: string, open: number): number {
+    let depth = 0;
+    let quote: string | null = null;
+    for (let index = open; index < attrs.length; index += 1) {
+      const char = attrs[index];
+      if (quote) {
+        if (char === quote && attrs[index - 1] !== '\\') quote = null;
+      } else if (char === '"' || char === "'") {
+        quote = char;
+      } else if (char === '{') {
+        depth += 1;
+      } else if (char === '}') {
+        depth -= 1;
+        if (depth === 0) return index + 1;
+      }
+    }
+    return attrs.length;
+  }
+
+  /**
+   * Reads the class names an attribute list carries: a quoted `class="…"` value whole — a value
+   * that holds the other quote keeps it as part of the class it belongs to — and every string
+   * literal of a bound `class={…}` expression. A `data-class` attribute is not a class attribute.
+   *
+   * @param attrs the attributes of one tag, without the tag name
+   * @returns the class names, in source order
+   */
+  function classNamesOf(attrs: string): string[] {
+    const names: string[] = [];
+    const attribute = /(?:^|[\s/])class\s*=\s*/g;
+    let match: RegExpExecArray | null;
+    while ((match = attribute.exec(attrs)) !== null) {
+      const index = match.index + match[0].length;
+      const char = attrs[index];
+      if (char === '"' || char === "'") {
+        const end = attrs.indexOf(char, index + 1);
+        names.push(...classTokens(attrs.slice(index + 1, end < 0 ? attrs.length : end)));
+        attribute.lastIndex = end < 0 ? attrs.length : end + 1;
+      } else if (char === '{') {
+        const end = boundValueEnd(attrs, index);
+        const expression = attrs.slice(index + 1, end - 1);
+        const literal = /['"]([^'"]*)['"]/g;
+        let literalMatch: RegExpExecArray | null;
+        while ((literalMatch = literal.exec(expression)) !== null) {
+          names.push(...classTokens(literalMatch[1]));
+        }
+        attribute.lastIndex = end;
+      }
+    }
+    return names;
+  }
+
   function readSvelteControlMetadata(template: string): {
     classes: Set<string>;
     tags: Set<string>;
@@ -1207,11 +1273,8 @@ describe('tokens.css: static scans over the source tree', () => {
         }
       }
       tags.add(tagName);
-      const classMatch = /\bclass\s*=\s*["']([^"']+)["']/.exec(attrs);
-      if (classMatch) {
-        for (const cls of classMatch[1].trim().split(/\s+/)) {
-          if (cls) classes.add(cls);
-        }
+      for (const cls of classNamesOf(attrs)) {
+        classes.add(cls);
       }
       const directiveRegex = /\bclass:([a-zA-Z0-9_-]+)/g;
       let dm: RegExpExecArray | null;
@@ -1220,36 +1283,6 @@ describe('tokens.css: static scans over the source tree', () => {
       }
     }
     return { classes, tags };
-  }
-
-  function collectStyleRules(cssText: string): { selector: string; body: string }[] {
-    const cleaned = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
-    const rules: { selector: string; body: string }[] = [];
-    let pos = 0;
-    while (pos < cleaned.length) {
-      const open = cleaned.indexOf('{', pos);
-      if (open === -1) break;
-      const selector = cleaned.slice(pos, open).trim();
-      let depth = 1;
-      let i = open + 1;
-      while (i < cleaned.length && depth > 0) {
-        if (cleaned[i] === '{') depth++;
-        else if (cleaned[i] === '}') depth--;
-        i++;
-      }
-      const body = cleaned.slice(open + 1, i - 1);
-      if (
-        selector.startsWith('@media') ||
-        selector.startsWith('@supports') ||
-        selector.startsWith('@container')
-      ) {
-        rules.push(...collectStyleRules(body));
-      } else if (!selector.startsWith('@')) {
-        rules.push({ selector, body });
-      }
-      pos = i;
-    }
-    return rules;
   }
 
   function selectorTargetsControl(
@@ -1291,7 +1324,9 @@ describe('tokens.css: static scans over the source tree', () => {
     const prop = (colon === -1 ? '' : decl.slice(0, colon)).trim().toLowerCase();
     const value = (colon === -1 ? decl : decl.slice(colon + 1)).trim().toLowerCase();
     const tokens = value.split(/\s+/).filter(Boolean);
-    if (prop === 'border-color' || /^border-(?:top|right|bottom|left)-color$/.test(prop)) {
+    if (
+      /^border-(?:(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?-)?color$/.test(prop)
+    ) {
       return tokens.length > 0 && tokens.every((part) => part === 'transparent');
     }
     return tokens.some(
@@ -1301,7 +1336,10 @@ describe('tokens.css: static scans over the source tree', () => {
 
   function collectBorderDeclarations(ruleBody: string): string[] {
     const declarations: string[] = [];
-    const borderRegex = /(?:^|;)\s*(border(?:-(?:top|right|bottom|left))?(?:-color)?\s*:\s*[^;]+)/gi;
+    // Every side a border can take, the logical sides included: `border-inline-start` and
+    // `border-block-end-color` draw a control's edge as much as `border-bottom` does.
+    const borderRegex =
+      /(?:^|;)\s*(border(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?(?:-color)?\s*:\s*[^;]+)/gi;
     let bm: RegExpExecArray | null;
     while ((bm = borderRegex.exec(ruleBody)) !== null) {
       declarations.push(bm[1].trim());
@@ -1311,8 +1349,9 @@ describe('tokens.css: static scans over the source tree', () => {
 
   /**
    * Every stylesheet the bordered-control scan reads, with the class names and the control tags
-   * its markup declares. A component is read through its markup; a shared stylesheet draws its
-   * control with a raw tag selector and carries no markup of its own.
+   * its markup declares. A component of `src/lib` or `src/routes` is read through its markup; a
+   * shared stylesheet of `src/styles` draws its control with a raw tag selector and carries no
+   * markup of its own. `tokens.css` is excluded: it declares tokens, never a control.
    */
   function borderedControlSources(): {
     file: string;
@@ -1321,7 +1360,10 @@ describe('tokens.css: static scans over the source tree', () => {
     tags: Set<string>;
   }[] {
     const srcDir = path.resolve(__dirname, '..');
-    return walkFiles(path.join(srcDir, 'lib'), ['.svelte']).flatMap((file) => {
+    const components = [
+      ...walkFiles(path.join(srcDir, 'lib'), ['.svelte']),
+      ...walkFiles(path.join(srcDir, 'routes'), ['.svelte']),
+    ].flatMap((file) => {
       const content = fs.readFileSync(file, 'utf8');
       const styleMatch = /<style[^>]*>([\s\S]*?)<\/style>/i.exec(content);
       if (!styleMatch) return [];
@@ -1339,6 +1381,17 @@ describe('tokens.css: static scans over the source tree', () => {
         },
       ];
     });
+
+    const sharedStylesheets = walkFiles(__dirname, ['.css'])
+      .filter((file) => path.resolve(file) !== TOKENS_PATH)
+      .map((file) => ({
+        file: path.relative(srcDir, file).replace(/\\/g, '/'),
+        css: fs.readFileSync(file, 'utf8'),
+        classes: new Set<string>(),
+        tags: new Set(['input', 'select', 'textarea']),
+      }));
+
+    return [...components, ...sharedStylesheets];
   }
 
   it('reads the components, the routes and the shared stylesheets', () => {
@@ -1355,7 +1408,7 @@ describe('tokens.css: static scans over the source tree', () => {
     const violations: { file: string; selector: string; declaration: string }[] = [];
 
     for (const source of borderedControlSources()) {
-      for (const rule of collectStyleRules(source.css)) {
+      for (const rule of styleRulesOf(source.css)) {
         if (!selectorTargetsControl(rule.selector, source.classes, source.tags)) continue;
         for (const decl of collectBorderDeclarations(rule.body)) {
           if (isBorderlessDeclaration(decl)) continue;
