@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import lombok.experimental.UtilityClass;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Reads the CRLF-terminated lines of the HTTP head and of the chunked framing byte by byte, so that
@@ -33,7 +34,7 @@ class HttpLines {
      * @throws IOException           on a read failure
      * @throws HttpProtocolException on an over-long line or an end of stream inside a line
      */
-    static String readLine(InputStream in) throws IOException {
+    static @Nullable String readLine(InputStream in) throws IOException {
         var line = new ByteArrayOutputStream(128);
         int b;
         while ((b = in.read()) != '\n') {

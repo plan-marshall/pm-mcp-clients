@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -111,8 +112,16 @@ public record ProjectDetailResponse(
         T read(Map<String, Object> map) throws IOException;
     }
 
-    /** Reads every object element of a list, in order, skipping the elements that are no object. */
-    private static <T> List<T> readObjects(List<Object> list, ElementReader<T> reader) throws IOException {
+    /**
+     * Reads every object element of a list, in order, skipping the elements that are no object.
+     *
+     * @param list   the parsed array, or {@code null} when the member is absent
+     * @param reader the reader of one element
+     * @return the elements that are objects, in order; empty for an absent array
+     * @throws IOException on format failure
+     */
+    private static <T> List<T> readObjects(@Nullable List<Object> list, ElementReader<T> reader)
+            throws IOException {
         var result = new ArrayList<T>();
         if (list == null) {
             return result;

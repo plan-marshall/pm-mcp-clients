@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -123,7 +124,7 @@ public record OperatorItem(
      * @return the parsed items, empty if the member is absent
      * @throws IOException if the member is no array of item objects
      */
-    public static List<OperatorItem> fromArray(Object array) throws IOException {
+    public static List<OperatorItem> fromArray(@Nullable Object array) throws IOException {
         if (array == null) {
             return List.of();
         }

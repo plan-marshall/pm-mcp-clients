@@ -10,6 +10,7 @@
 package de.planmarshall.api.decomposition;
 
 import java.util.Arrays;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the operator's words ask the planning role to do (UC-STA-6).
@@ -44,11 +45,11 @@ public enum InstructAction {
     /**
      * Resolves an action from its wire value, ignoring case.
      *
-     * @param value the wire value
+     * @param value the wire value, or {@code null} when none is named
      * @return the matching action
-     * @throws IllegalArgumentException if no action carries that value
+     * @throws IllegalArgumentException if the value is {@code null} or no action carries it
      */
-    public static InstructAction fromWire(String value) {
+    public static InstructAction fromWire(@Nullable String value) {
         if (value == null) {
             throw new IllegalArgumentException("Instruct action must not be null");
         }

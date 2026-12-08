@@ -10,6 +10,7 @@
 package de.planmarshall.api.source.git;
 
 import java.util.Arrays;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The lane a plan of a git source runs in (UC-STA-7, UC-STA-9).
@@ -41,11 +42,11 @@ public enum SourceLane {
     /**
      * Resolves a lane from its wire value, ignoring case.
      *
-     * @param value the wire value
+     * @param value the wire value, or {@code null} when none is named
      * @return the matching lane
-     * @throws IllegalArgumentException if no lane carries that value
+     * @throws IllegalArgumentException if the value is {@code null} or no lane carries it
      */
-    public static SourceLane fromWire(String value) {
+    public static SourceLane fromWire(@Nullable String value) {
         if (value == null) {
             throw new IllegalArgumentException("Source lane must not be null");
         }

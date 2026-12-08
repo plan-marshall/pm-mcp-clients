@@ -14,6 +14,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The derivation of a recipe's plan id (Domain Extensions, Recipe Plan ID; State Catalogue,
@@ -39,10 +40,10 @@ public final class RecipePlanId {
      * Derives the plan id of a recipe at an instant.
      *
      * @param recipeKey the recipe's key
-     * @param at        the instant of the creation, in UTC
+     * @param at        the instant of the creation, in UTC, or {@code null} for now
      * @return {@code recipe-{recipe_key}-{yyyy-mm-dd-hh-mm-ss}}
      */
-    public static String derive(String recipeKey, LocalDateTime at) {
+    public static String derive(String recipeKey, @Nullable LocalDateTime at) {
         if (!matchesKey(recipeKey)) {
             throw new IllegalArgumentException("A valid recipe key is required to derive its plan id: " + recipeKey);
         }

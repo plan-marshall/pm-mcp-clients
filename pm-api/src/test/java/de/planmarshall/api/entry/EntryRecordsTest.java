@@ -208,6 +208,7 @@ class EntryRecordsTest {
             assertEquals("KXQB-MRTN", code.display());
             assertTrue(code.matches("kxqb mrtn"));
             assertTrue(code.matches("KXQB-MRTN"));
+            assertFalse(code.matches(null), "an absent input names no code");
         }
 
         @Test
@@ -219,6 +220,7 @@ class EntryRecordsTest {
             assertThrows(IllegalArgumentException.class, () -> new PairingCode("KXQB-MRT0"));
             assertFalse(PairingCode.isValid("KXQB-MRTO"));
             assertTrue(PairingCode.isValid("bcdf-ghjk"));
+            assertFalse(PairingCode.isValid(null), "an absent input is no pairing code");
         }
 
         @Test
