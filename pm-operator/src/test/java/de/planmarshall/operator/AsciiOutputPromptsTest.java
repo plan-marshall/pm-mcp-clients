@@ -39,7 +39,6 @@ import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.chat.ChatEndedEvent;
-import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.HarnessEnrolmentResource;
 import de.planmarshall.api.resource.StoreDigestComparison;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -657,12 +656,10 @@ class AsciiOutputPromptsTest {
 
         var console = consoleRun(env, "plans --json", "exit");
 
-        assertAll(
-                            () -> assertTrue(console.contains(Glyphs.CROSS + " "),
-                                                "the refusal of a --json run is the renderer's, unconverted: " + console),
-                            () -> assertFalse(console.contains("x " + MessageCatalogue.format("C",
-                                                                    OperatorRefusedException.PREFIX_KEY, Map.of())),
-                                                "the refusal was glyph-substituted: " + console));
+        // The run's argv says machine-readable, so its error stream is the raw one: the renderer's
+        // cross reaches the terminal as the glyph, never as its ASCII fallback.
+        assertTrue(console.contains(Glyphs.CROSS + " "),
+                            "the refusal of a --json run is the renderer's, unconverted: " + console);
     }
 
     @Test

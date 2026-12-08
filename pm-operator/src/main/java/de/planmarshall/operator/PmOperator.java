@@ -199,7 +199,7 @@ public final class PmOperator implements Callable<Integer> {
      * @return whether the run prints a machine-readable document, in either spelling picocli
      *         accepts for a boolean option ({@code --json} is the one the help names)
      */
-    private static boolean machineReadable(String... args) {
+    static boolean machineReadable(String... args) {
         for (var arg : args) {
             if ("--json".equals(arg) || "--json=true".equals(arg)) {
                 return true;
@@ -252,7 +252,9 @@ public final class PmOperator implements Callable<Integer> {
                             TerminalSanitizer.sanitizeLine(uae.getUnmatched().get(0)).strip(),
                             context.locale())
                             : TerminalSanitizer.sanitizeLine(ex.getMessage());
-        writer.println(text);
+        // A usage error is human text, never part of a machine-readable document: a run that only
+        // looked machine-readable by its argv gets the ASCII table like every other printed line.
+        writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), text));
         writer.flush();
         return CommandLine.ExitCode.USAGE;
     }
