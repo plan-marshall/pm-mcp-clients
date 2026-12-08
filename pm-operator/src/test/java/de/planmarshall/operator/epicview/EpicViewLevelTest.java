@@ -164,7 +164,7 @@ class EpicViewLevelTest {
                             .findFirst().orElseThrow();
         var layout = row.layout();
         assertNotNull(layout, "the plan row carries a layout");
-        for (var columns : new int[] {100, 160}) {
+        for (var columns : new int[]{100, 160}) {
             var drawn = text(layout.compose(columns, true));
             assertAll(
                                 () -> assertTrue(drawn.indexOf("shipped") < drawn.indexOf("relay-reconnect-backoff"),

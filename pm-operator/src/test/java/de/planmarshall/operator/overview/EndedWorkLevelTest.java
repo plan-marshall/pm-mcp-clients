@@ -106,7 +106,7 @@ class EndedWorkLevelTest {
                             false, false));
         var rows = level.rows("en", clock, false);
 
-        for (var columns : new int[] {100, 160}) {
+        for (var columns : new int[]{100, 160}) {
             var plan = rows.get(0).layout();
             var epic = rows.get(1).layout();
             assertNotNull(plan, "the ended plan row carries a layout");

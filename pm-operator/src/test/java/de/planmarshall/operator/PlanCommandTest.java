@@ -38,11 +38,11 @@ import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.json.JsonTree;
-import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.tui.Glyphs;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

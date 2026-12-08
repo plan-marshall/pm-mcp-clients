@@ -250,7 +250,7 @@ class RowLayoutRolesTest {
         @DisplayName("the need cell keeps its text with the roles switched off")
         void plainTextUnchanged() throws Exception {
             for (var row : rows()) {
-                if (gridded(row) && row.id().equals(PLAN_ATTENTION)) {
+                if (gridded(row) && PLAN_ATTENTION.equals(row.id())) {
                     assertPlainCell(cells(row), "! decision");
                 }
             }
