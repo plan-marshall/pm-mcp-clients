@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-209",
-  "slug": "web-shell-rail-and-bar",
-  "workstream": "WS-02",
+  "id": "PLAN-247",
+  "slug": "sonar-open-code-smells",
+  "workstream": "WS-05",
   "status": "running",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 209
+  "seq": 247
 }
