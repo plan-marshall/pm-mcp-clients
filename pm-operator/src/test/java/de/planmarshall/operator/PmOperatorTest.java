@@ -95,7 +95,8 @@ class PmOperatorTest {
                             () -> assertTrue(PmOperator.machineReadable("plans", "--json")),
                             () -> assertTrue(PmOperator.machineReadable("plans", "--json=TRUE")),
                             () -> assertFalse(PmOperator.machineReadable("plans", "--json=false")),
-                            () -> assertTrue(PmOperator.machineReadable("plans", "--json=false", "--json")));
+                            () -> assertTrue(PmOperator.machineReadable("plans", "--json=false", "--json")),
+                            () -> assertFalse(PmOperator.machineReadable("find", "--", "--json")));
     }
 
     @AfterEach

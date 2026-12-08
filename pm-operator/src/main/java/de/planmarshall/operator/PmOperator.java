@@ -203,6 +203,10 @@ public final class PmOperator implements Callable<Integer> {
     static boolean machineReadable(String... args) {
         var machineReadable = false;
         for (var arg : args) {
+            if ("--".equals(arg)) {
+                // Everything after a lone -- is data, never an option.
+                break;
+            }
             if ("--json".equals(arg)) {
                 machineReadable = true;
             } else if (arg.startsWith("--json=")) {
