@@ -296,6 +296,7 @@
     flex-direction: column;
     flex: 0 1 auto;
     gap: var(--space-4);
+    overflow-x: hidden;
     overflow-y: auto;
   }
 
@@ -371,9 +372,12 @@
     flex: 0 0 auto;
   }
 
+  /* Anchored to the entry's own corner: a wider badge such as "! 18" stays inside the 64 px rail. */
   .nav-rail--collapsed .nav-rail__count {
     position: absolute;
-    transform: translate(14px, -12px);
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    transform: translateY(-4px);
   }
 
   /*
