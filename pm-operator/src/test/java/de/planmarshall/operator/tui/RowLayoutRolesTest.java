@@ -11,6 +11,7 @@ package de.planmarshall.operator.tui;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -131,10 +132,6 @@ class RowLayoutRolesTest {
         return row.segments();
     }
 
-    private static boolean gridded(TuiRow row) {
-        return row.segments().size() >= 2;
-    }
-
     private static Style.@Nullable Role roleOf(List<TuiSegment> segments, String text) {
         for (var segment : segments) {
             if (segment.text().contains(text)) {
@@ -153,20 +150,27 @@ class RowLayoutRolesTest {
     }
 
     /**
-     * Proves that the named cell keeps its visible text under {@code NO_COLOR}: the role adds
-     * colour or weight, never a different text.
+     * Proves that the row's named cell carries exactly the literal text the design names under
+     * {@code NO_COLOR}: the role adds colour or weight, never a different text. The cell is taken by
+     * its kind, never by the text the assertion expects, so a cell whose text, part order or width
+     * changes fails the assertion.
      *
-     * @param segments the composed cells
-     * @param cell     the text of the cell the test names
+     * @param row      the composed row
+     * @param kind     the kind of the cell the test names
+     * @param expected the cell's whole literal text
      */
-    private static void assertPlainCell(List<TuiSegment> segments, String expected) {
+    private static void assertPlainCell(TuiRow row, RowLayout.Kind kind, String expected) {
+        var layout = row.layout();
+        assertNotNull(layout, "the row carries a layout: " + row.id());
+        var cell = layout.cells().stream().filter(candidate -> candidate.kind() == kind).findFirst()
+                            .orElseThrow(() -> new AssertionError("the row carries no " + kind + " cell: " + row.id()));
         var off = Style.forEnvironment(true, Map.of("NO_COLOR", "1"));
-        var named = segments.stream().filter(segment -> segment.text().strip().equals(expected)).findFirst()
-                            .orElseThrow(() -> new AssertionError("no cell equals " + expected + ": " + segments));
-        var painted = named.role() == null ? named.text() : off.paint(named.role(), named.text());
-        var sgr = "\u001b\\[[0-9;]*m";
-        assertEquals(expected, painted.replaceAll(sgr, "").strip(),
-                            "NO_COLOR keeps the named cell's literal text: " + painted);
+        var plain = new StringBuilder();
+        for (var segment : cell.segments()) {
+            var painted = segment.role() == null ? segment.text() : off.paint(segment.role(), segment.text());
+            plain.append(painted.replaceAll("\u001b\\[[0-9;]*m", ""));
+        }
+        assertEquals(expected, plain.toString(), "NO_COLOR keeps the " + kind + " cell's literal text");
     }
 
     @Nested
@@ -191,13 +195,9 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("the done state cell keeps its text with the roles switched off")
+        @DisplayName("the done state cell keeps its whole text with the roles switched off")
         void plainTextUnchanged() throws Exception {
-            for (var row : rows()) {
-                if (gridded(row) && row.id().endsWith(TASK_DONE)) {
-                    assertPlainCell(cells(row), "\u2713 done");
-                }
-            }
+            assertPlainCell(row(rows(), "task:" + TASK_DONE), RowLayout.Kind.STATE, "\u2713 done");
         }
     }
 
@@ -248,13 +248,9 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("the need cell keeps its text with the roles switched off")
+        @DisplayName("the need cell keeps its whole text with the roles switched off")
         void plainTextUnchanged() throws Exception {
-            for (var row : rows()) {
-                if (gridded(row) && PLAN_ATTENTION.equals(row.id())) {
-                    assertPlainCell(cells(row), "! decision");
-                }
-            }
+            assertPlainCell(row(rows(), PLAN_ATTENTION), RowLayout.Kind.NEED, "! decision");
         }
     }
 
@@ -283,9 +279,9 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("the report's subject cell keeps its literal text with the roles switched off")
+        @DisplayName("the report's subject cell keeps its whole literal text with the roles switched off")
         void plainTextUnchanged() {
-            assertPlainCell(cells(reportRow()), REPORT_PLAN + " ended: merged");
+            assertPlainCell(reportRow(), RowLayout.Kind.TITLE, REPORT_PLAN + " ended: merged");
         }
     }
 
@@ -306,11 +302,11 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("the worker's state cell keeps its text with the roles switched off")
+        @DisplayName("the worker's state cell keeps its whole text with the roles switched off")
         void plainTextUnchanged() throws Exception {
             var level = new SystemLevel(SystemSnapshot.fromJson(SYSTEM), SystemWindow.HOUR, null, null);
             var worker = level.rows("en", SystemLevel.Section.WORKERS).getFirst();
-            assertPlainCell(cells(worker), "busy");
+            assertPlainCell(worker, RowLayout.Kind.STATE, "busy");
         }
     }
 
@@ -338,10 +334,9 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("the need cell keeps its text with the roles switched off")
+        @DisplayName("the need cell keeps its whole text with the roles switched off")
         void plainTextUnchanged() {
-            var need = cells(projectRow()).getFirst().text();
-            assertPlainCell(cells(projectRow()), need);
+            assertPlainCell(projectRow(), RowLayout.Kind.NEED, "! 2");
         }
     }
 

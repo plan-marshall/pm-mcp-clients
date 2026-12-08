@@ -21,9 +21,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
+import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiSegment;
 
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 @DisplayName("EndedWorkLevel")
+@EnableGeneratorController
 class EndedWorkLevelTest {
 
     private final Instant baseInstant = Instant.parse("2026-10-20T12:00:00Z");
@@ -125,16 +130,21 @@ class EndedWorkLevelTest {
                                                     roleOf(epic.compose(columns, true), "completed")));
         }
 
-        var longTitle = new EndedWorkItem("pln-long", "plan",
-                            "A title long enough to fill the whole eighty column line and then some more",
-                            "merged", null, 101, null, null, baseInstant.minusSeconds(3600));
-        var longRow = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(longTitle), 1, 1, false,
+        var longId = "pln-" + Generators.letterStrings(4, 8).next();
+        var longTitle = Generators.letterStrings(70, 90).next();
+        var wide = new EndedWorkItem(longId, "plan", longTitle, "merged", null, 101, null, null,
+                            baseInstant.minusSeconds(3600));
+        var wideRow = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(wide), 1, 1, false,
                             false)).rows("en", clock, false).getFirst().layout();
-        assertNotNull(longRow);
-        var at80 = text(longRow.compose(80, false));
+        assertNotNull(wideRow);
+        var at80Cells = wideRow.compose(80, false);
+        var at80 = text(at80Cells);
         assertAll(
-                            () -> assertFalse(at80.contains("\n"), at80),
-                            () -> assertTrue(at80.contains("A title long enough"), at80),
+                            () -> assertTrue(displayWidth(at80Cells) <= 80,
+                                                "the row's cells add up to at most eighty columns: " + at80),
+                            () -> assertTrue(at80.startsWith(stateText(wideRow)), at80),
+                            () -> assertTrue(at80.endsWith("\u2026"),
+                                                "the title is the cell that carries the ellipsis: " + at80),
                             () -> assertFalse(at80.contains("#101"), "the facts give way before the title: " + at80));
     }
 
@@ -144,6 +154,19 @@ class EndedWorkLevelTest {
             text.append(segment.text());
         }
         return text.toString();
+    }
+
+    private static int displayWidth(List<TuiSegment> segments) {
+        int width = 0;
+        for (var segment : segments) {
+            width += TuiLayout.displayWidth(segment.text());
+        }
+        return width;
+    }
+
+    private static String stateText(RowLayout layout) {
+        return layout.cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.STATE)
+                            .map(RowLayout.Cell::text).findFirst().orElseThrow();
     }
 
     private static Style.@Nullable Role roleOf(List<TuiSegment> segments, String part) {
