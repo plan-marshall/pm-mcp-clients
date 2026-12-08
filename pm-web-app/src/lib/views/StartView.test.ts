@@ -129,7 +129,9 @@ describe('StartView', () => {
     const css = stylesheetOf(path.resolve(__dirname, './StartView.svelte'));
     const reduce = blockOf(css, '@media (prefers-reduced-motion: reduce)');
 
-    expect(ruleOf(reduce, '.start-view__gate-check .start-view__status')).toContain('display: none');
+    expect(ruleOf(reduce, '.start-view__gate-check .start-view__status')).toContain(
+      'display: none',
+    );
   });
 
   it('bounds the setup gate at 20 seconds', async () => {
@@ -717,6 +719,123 @@ describe('StartView', () => {
       expect(screen.queryByTestId('decomposition-committed')).toBeNull();
     });
 
+    it('offers no Keep act on a staged plan in English or German', async () => {
+      await adoptEpic();
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
+
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await screen.findByTestId('plan-edit-relay-cursor-order');
+
+      expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+
+      messagesStore.set(loadMessages('de'));
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Behalte ihn' })).toBeNull(),
+      );
+      expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
+    });
+
+    it('reads back the plan a null-plan rewrite removed, before Agree', async () => {
+      await adoptEpic();
+      const twoPlans: EpicDecomposition = {
+        ...CUT,
+        workstreams: [
+          {
+            ...CUT.workstreams[0]!,
+            staged_plans: [
+              ...CUT.workstreams[0]!.staged_plans,
+              {
+                plan_id: 'relay-auth-v2',
+                title: 'relay-auth-v2',
+                objective: 'a token exchange',
+                expected_surface: ['pm-api/src/cursor'],
+                dependencies: [],
+                status: 'staged',
+              },
+            ],
+          },
+        ],
+      };
+      const removed: EpicDecomposition = {
+        ...twoPlans,
+        workstreams: [
+          { ...CUT.workstreams[0]!, staged_plans: [...CUT.workstreams[0]!.staged_plans] },
+        ],
+      };
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(twoPlans);
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(removed);
+
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await fireEvent.click(await screen.findByTestId('decomposition-draft-again'));
+
+      const panel = screen.getByTestId('draft-again-panel');
+      const textbox = within(panel).getByRole('textbox');
+      await fireEvent.input(textbox, { target: { value: 'drop the token work' } });
+      await fireEvent.keyDown(textbox, { key: 'Enter' });
+
+      expect(instruct).toHaveBeenCalledWith(PROJECT, 'relay-hardening', {
+        plan_id: null,
+        instruction: 'drop the token work',
+        action: 'rewrite',
+      });
+
+      const readBack = await screen.findByTestId('decomposition-read-back');
+      expect(readBack).toHaveTextContent('relay-auth-v2: old against new');
+      expect(within(readBack).getByTestId('read-back-before')).toHaveTextContent(
+        'a token exchange',
+      );
+      expect(within(readBack).queryByTestId('read-back-after')).toBeNull();
+      // The read-back stands in place of the review: Agree follows its Accept, never before it.
+      expect(screen.getByTestId('read-back-accept')).toBeInTheDocument();
+      expect(screen.queryByTestId('agree-commit')).toBeNull();
+    });
+
+    it('offers no Instruct again on a removal, so the removal is never reversed', async () => {
+      await adoptEpic();
+      const twoPlans: EpicDecomposition = {
+        ...CUT,
+        workstreams: [
+          {
+            ...CUT.workstreams[0]!,
+            staged_plans: [
+              ...CUT.workstreams[0]!.staged_plans,
+              {
+                plan_id: 'relay-auth-v2',
+                title: 'relay-auth-v2',
+                objective: 'a token exchange',
+                expected_surface: ['pm-api/src/cursor'],
+                dependencies: [],
+                status: 'staged',
+              },
+            ],
+          },
+        ],
+      };
+      const removed: EpicDecomposition = {
+        ...twoPlans,
+        workstreams: [
+          { ...CUT.workstreams[0]!, staged_plans: [...CUT.workstreams[0]!.staged_plans] },
+        ],
+      };
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(twoPlans);
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(removed);
+
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await fireEvent.click(await screen.findByTestId('decomposition-draft-again'));
+
+      const panel = screen.getByTestId('draft-again-panel');
+      const textbox = within(panel).getByRole('textbox');
+      await fireEvent.input(textbox, { target: { value: 'drop the token work' } });
+      await fireEvent.keyDown(textbox, { key: 'Enter' });
+      await screen.findByTestId('decomposition-read-back');
+
+      // The removed plan is not in the cut any more: an "instruct again" naming it would ask the
+      // decomposition to reverse the removal, so the read-back offers Accept and Discard only.
+      expect(screen.queryByTestId('read-back-instruct')).toBeNull();
+      expect(instruct).toHaveBeenCalledTimes(1);
+    });
+
     it('edits a staged plan, reads the change back, offers no Drop act, and shows a wire-dropped plan as dropped', async () => {
       await adoptEpic();
       const cutWithDropped: EpicDecomposition = {
@@ -728,7 +847,7 @@ describe('StartView', () => {
               ...CUT.workstreams[0]!.staged_plans,
               {
                 plan_id: 'relay-dropped',
-                title: 'relay-dropped',
+                title: 'relay-archive',
                 expected_surface: ['pm-relay/src/dropped'],
                 dependencies: [],
                 status: 'dropped',
@@ -747,11 +866,11 @@ describe('StartView', () => {
 
       expect(screen.queryByRole('button', { name: 'Drop' })).toBeNull();
       expect(screen.queryByTestId('plan-drop-relay-cursor-order')).toBeNull();
-      expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('dropped');
+      expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('dropped');
 
       messagesStore.set(loadMessages('de'));
       await vi.waitFor(() =>
-        expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('entfernt'),
+        expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('entfernt'),
       );
       expect(screen.queryByRole('button', { name: 'Lass ihn fallen' })).toBeNull();
       messagesStore.set(loadMessages('en'));
@@ -1069,9 +1188,7 @@ describe('start-documents-by-others: the check and the mark', () => {
       project_id: PROJECT,
       root: 'checkout',
       path: '',
-      entries: [
-        { name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true },
-      ],
+      entries: [{ name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true }],
       truncated: false,
     };
   }

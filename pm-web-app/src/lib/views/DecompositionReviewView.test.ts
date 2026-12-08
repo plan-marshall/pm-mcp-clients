@@ -82,8 +82,7 @@ describe('the decomposition review', () => {
     expect(kv).not.toHaveTextContent('Order');
   });
 
-  it('renders Keep and Edit as secondary buttons, offers no Drop act in English or German, and shows wire-dropped plans as dropped', async () => {
-    const onKeep = vi.fn();
+  it('renders Edit as a secondary button, offers no Keep or Drop act in English or German, and shows wire-dropped plans as dropped', async () => {
     const withDropped = cut({
       workstreams: [
         cut().workstreams[0]!,
@@ -93,7 +92,7 @@ describe('the decomposition review', () => {
             ...cut().workstreams[1]!.staged_plans,
             {
               plan_id: 'relay-dropped',
-              title: 'relay-dropped',
+              title: 'relay-archive',
               expected_surface: ['pm-api/src/dropped'],
               dependencies: [],
               status: 'dropped',
@@ -102,13 +101,10 @@ describe('the decomposition review', () => {
         },
       ],
     });
-    render(DecompositionReviewView, { props: { decomposition: withDropped, onKeep } });
+    render(DecompositionReviewView, { props: { decomposition: withDropped } });
 
-    const keep = screen.getByTestId('plan-keep-relay-auth-v2');
-    expect(keep).toHaveClass('btn--secondary');
-    expect(keep).not.toHaveClass('btn--ghost');
-    await fireEvent.click(keep);
-    expect(onKeep).toHaveBeenCalledWith('relay-auth-v2');
+    expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
 
     const edit = screen.getByTestId('plan-edit-relay-auth-v2');
     expect(edit).toHaveClass('btn--secondary');
@@ -116,7 +112,7 @@ describe('the decomposition review', () => {
 
     expect(screen.queryByRole('button', { name: 'Drop' })).toBeNull();
     expect(screen.queryByTestId('plan-drop-relay-auth-v2')).toBeNull();
-    expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('dropped');
+    expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('dropped');
 
     expect(screen.getByTestId('plan-details-relay-auth-v2')).toHaveTextContent('Objective');
     expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toHaveTextContent(
@@ -125,12 +121,14 @@ describe('the decomposition review', () => {
 
     messagesStore.set(loadMessages('de'));
     await vi.waitFor(() => {
-      expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('entfernt');
+      expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('entfernt');
       expect(screen.getByTestId('plan-details-relay-auth-v2')).toHaveTextContent('Ziel');
       expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toHaveTextContent(
         'Bereich überschneidet sich mit relay-cursor-order',
       );
     });
+    expect(screen.queryByRole('button', { name: 'Behalte ihn' })).toBeNull();
+    expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Lass ihn fallen' })).toBeNull();
   });
 
@@ -246,6 +244,24 @@ describe('the decomposition review', () => {
     await fireEvent.input(textbox, { target: { value: 'the exchange belongs into pm-relay' } });
 
     expect(send).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('shows only the removed plan’s old line when the read-back has no new side', () => {
+    render(DecompositionReviewView, {
+      props: {
+        decomposition: cut({ findings: [] }),
+        readBack: {
+          planId: 'relay-auth-v2',
+          before: cut().workstreams[1]!.staged_plans[0]!,
+          after: null,
+        },
+      },
+    });
+
+    const readBack = screen.getByTestId('decomposition-read-back');
+    expect(readBack).toHaveTextContent('relay-auth-v2: old against new');
+    expect(within(readBack).getByTestId('read-back-before')).toHaveTextContent('a token exchange');
+    expect(within(readBack).queryByTestId('read-back-after')).toBeNull();
   });
 
   it('disables agree while checks fail with disabledReason and agrees once passing', async () => {

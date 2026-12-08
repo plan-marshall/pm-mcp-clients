@@ -201,10 +201,6 @@ The texts of the steps, sources, and states are those of link:../shared/starting
 |keep
 |behalte
 
-|`operator.start.decomposition.drop`
-|drop
-|verwirf
-
 |`operator.start.decomposition.what_change`
 |What should change?
 |Was soll sich ändern?

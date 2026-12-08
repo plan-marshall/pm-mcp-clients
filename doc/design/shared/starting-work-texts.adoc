@@ -306,13 +306,13 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 |{count, plural, one {# plan} other {# plans}}
 |{count, plural, one {# Plan} other {# Pläne}}
 
-|`start.decomposition.keep`
-|Keep
-|Behalte ihn
-
 |`start.decomposition.edit`
 |Edit
 |Bearbeite ihn
+
+|`start.decomposition.after`
+|New
+|Neu
 
 |`start.decomposition.add`
 |Add a plan

@@ -20,8 +20,9 @@ const SOURCE_DIR = path.resolve(__dirname, '../..');
 const I18N_SOURCE = path.resolve(__dirname, 'index.ts');
 
 /**
- * The act keys the catalogue retired when the shared acts got one key each
- * (`texts-and-languages.adoc`, Keys: `common.action.back|close|cancel|save|retry|later`).
+ * The act keys the catalogue retired: when the shared acts got one key each
+ * (`texts-and-languages.adoc`, Keys: `common.action.back|close|cancel|save|retry|later`), and when
+ * Keep left the decomposition views, as Drop did before it.
  *
  * They are named here on purpose: this is the absence assertion a put-back key fails.
  */
@@ -39,6 +40,8 @@ const RETIRED_ACT_KEYS = [
   'decision.waiver.later',
   'decomposition.drop',
   'start.decomposition.drop',
+  'decomposition.keep',
+  'start.decomposition.keep',
 ];
 
 /**
@@ -332,8 +335,8 @@ describe('the catalogue carries every text of the package', () => {
       'start.decomposition.title',
       'start.decomposition.drafting',
       'start.decomposition.plans',
-      'start.decomposition.keep',
       'start.decomposition.edit',
+      'start.decomposition.after',
       'start.decomposition.add',
       'start.decomposition.instruct.title',
       'start.decomposition.read_back.title',
