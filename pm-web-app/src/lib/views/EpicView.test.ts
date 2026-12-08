@@ -1511,6 +1511,37 @@ describe('EpicView component', () => {
       }
     });
 
+    it('names the parent from a cached resource of the shown epic during the first read', () => {
+      mockViewportWidth(true);
+      try {
+        vi.spyOn(apiClient, 'getEpicProcess').mockReturnValue(new Promise(() => {}));
+        vi.spyOn(apiClient, 'getEpicResource').mockReturnValue(new Promise(() => {}));
+        runtimeStore.update((state) => ({
+          ...state,
+          selectedEpicId: 'relay-hardening',
+          selectedProjectId: null,
+          currentEpicResource: {
+            epic_id: 'relay-hardening',
+            project_id: 'pm-mcp-clients',
+            display_name: 'pm-mcp-clients',
+          } as unknown as EpicResource,
+        }));
+
+        render(EpicView);
+
+        // L3-2: a cached resource of the *same* epic is enough while the read is pending, so the
+        // Up names the project instead of the lens.
+        expect(screen.getByTestId('epic-loading')).toBeInTheDocument();
+        const upWrap = screen.getByTestId('epic-view-up');
+        expect(upWrap.querySelector('[data-testid="up-link"]')).toHaveAttribute(
+          'href',
+          '/overview?project=pm-mcp-clients',
+        );
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
     it('ignores stale selectedProjectId and stale currentEpicResource from another epic while loading', () => {
       mockViewportWidth(false);
       try {

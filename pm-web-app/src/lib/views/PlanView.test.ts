@@ -4108,6 +4108,34 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
     });
 
+    it('names the parent from a cached tree of the shown plan during the first read', () => {
+      mockViewportWidth(true);
+      vi.spyOn(apiClient, 'getPlanProcess').mockReturnValue(new Promise(() => {}));
+      runtimeStore.update((state) => ({
+        ...state,
+        selectedPlanId: 'fix-relay',
+        selectedEpicId: null,
+        selectedProjectId: null,
+        currentProcessTree: {
+          plan_id: 'fix-relay',
+          title: 'Fix Relay Transport',
+          project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients', link: '' },
+          epic: { epic_id: 'relay-hardening', title: 'Relay Hardening', link: '' },
+        } as unknown as ProcessTree,
+      }));
+
+      render(PlanView);
+
+      // L3-2: the cached tree of the *same object* is enough while the read is pending, so the Up
+      // names the project's epic instead of the lens.
+      expect(screen.getByTestId('plan-loading')).toBeInTheDocument();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute(
+        'href',
+        '/epics/relay-hardening',
+      );
+    });
+
     it('carries one Up on the task level at wide width, in the work list column', async () => {
       mockViewportWidth(false);
       window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
