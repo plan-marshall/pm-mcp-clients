@@ -26,7 +26,6 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.EpicResource;
-import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -180,7 +179,7 @@ class EpicViewLevelTest {
         assertAll(
                             () -> assertTrue(displayWidth(at80) <= 80,
                                                 "the row's cells add up to at most eighty columns: " + text(at80)),
-                            () -> assertTrue(text(at80).startsWith(stateText(layout)), text(at80)),
+                            () -> assertTrue(text(at80).startsWith("\u2713 shipped"), text(at80)),
                             () -> assertTrue(text(at80).contains("relay-reconnect-backoff"), text(at80)));
         var longTitle = Generators.letterStrings(70, 90).next();
         var wide = new EpicViewLevel(CLOCK, EpicResource.fromJson(EPIC.replace(
@@ -198,8 +197,10 @@ class EpicViewLevelTest {
         assertAll(
                             () -> assertTrue(displayWidth(wideAt80) <= 80,
                                                 "the row's cells add up to at most eighty columns: " + wideDrawn),
-                            () -> assertTrue(wideDrawn.startsWith(stateText(wideLayout)),
+                            () -> assertTrue(wideDrawn.startsWith("\u23f8 paused"),
                                                 "no cell before the title is cut: " + wideDrawn),
+                            () -> assertTrue(wideDrawn.contains(longTitle.substring(0, 20)),
+                                                "the title is drawn, cut at its end: " + wideDrawn),
                             () -> assertTrue(wideDrawn.endsWith("\u2026"),
                                                 "the title is the cell that carries the ellipsis: " + wideDrawn));
         var staged = view.rows("en").stream()                            .filter(candidate -> candidate.id().equals(
@@ -234,11 +235,6 @@ class EpicViewLevelTest {
             width += TuiLayout.displayWidth(segment.text());
         }
         return width;
-    }
-
-    private static String stateText(RowLayout layout) {
-        return layout.cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.STATE)
-                            .map(RowLayout.Cell::text).findFirst().orElseThrow();
     }
 
     private static Style.@Nullable Role roleOf(List<TuiSegment> segments, String part) {

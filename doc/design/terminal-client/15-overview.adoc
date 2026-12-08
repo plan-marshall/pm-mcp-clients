@@ -58,7 +58,7 @@ What the overview of running work shows and in which order is link:../shared/pla
 [#full-screen-grid]
 === One Column Grid for Rows
 
-Every row of the overview, the plan view, the reports, the system view, the epic view, and the projects explorer follows one shared column grid at 100 columns or more. Which cells a row carries is the view's: the overview and the plan view carry the need cell and the state cell; the system view carries the label cell, the sub-label cell, and the state cell; a report carries a role on its subject cell; the epic view carries its status in the state cell; the explorer carries the need marker and the facts. A cell a view does not have is blank, never a new column.
+Every row of the overview, the plan view, the reports, the system view, the epic view, and the projects explorer follows one shared column grid at 100 columns or more. Which cells a row carries is the view's: the overview and the plan view carry the need cell and the state cell; the system view carries the label cell, the sub-label cell, and the state cell; a report carries a role on its subject cell; the epic view carries its status in the state cell; the explorer names its need in words, first among its facts. A cell a view does not have is blank, never a new column.
 
 [cols="1,1,4",options="header"]
 |===
@@ -96,7 +96,7 @@ Every row of the overview, the plan view, the reports, the system view, the epic
   column (12).
 
 * *A cell a view does not have is blank*: a report carries no state cell of its own but a role on
-  its subject cell, the explorer carries the need marker and the facts, and no view invents a column
+  its subject cell, the explorer names its need in words among its facts, and no view invents a column
   for a cell it lacks.
 
 * *Below 100 columns the shared grid is not applied*: the row stays one line, the cells are joined

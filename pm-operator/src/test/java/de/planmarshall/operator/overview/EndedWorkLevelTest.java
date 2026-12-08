@@ -25,7 +25,6 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
-import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
@@ -142,7 +141,9 @@ class EndedWorkLevelTest {
         assertAll(
                             () -> assertTrue(displayWidth(at80Cells) <= 80,
                                                 "the row's cells add up to at most eighty columns: " + at80),
-                            () -> assertTrue(at80.startsWith(stateText(wideRow)), at80),
+                            () -> assertTrue(at80.startsWith("merged "), at80),
+                            () -> assertTrue(at80.contains(longTitle.substring(0, 20)),
+                                                "the title is drawn, cut at its end: " + at80),
                             () -> assertTrue(at80.endsWith("\u2026"),
                                                 "the title is the cell that carries the ellipsis: " + at80),
                             () -> assertFalse(at80.contains("#101"), "the facts give way before the title: " + at80));
@@ -162,11 +163,6 @@ class EndedWorkLevelTest {
             width += TuiLayout.displayWidth(segment.text());
         }
         return width;
-    }
-
-    private static String stateText(RowLayout layout) {
-        return layout.cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.STATE)
-                            .map(RowLayout.Cell::text).findFirst().orElseThrow();
     }
 
     private static Style.@Nullable Role roleOf(List<TuiSegment> segments, String part) {

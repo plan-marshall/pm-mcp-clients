@@ -9,11 +9,13 @@
  */
 package de.planmarshall.operator.reports;
 
+import java.util.List;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.operator.OperatorStyle;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 /**
@@ -22,6 +24,15 @@ import de.planmarshall.operator.tui.Style;
  * report that flags something is attention, and an ended plan or epic takes its outcome's role.
  */
 public final class ReportRoles {
+
+    /** The words an ended outcome carries when it went wrong, in both languages. */
+    private static final List<String> DANGER_WORDS = List.of("failed", "aborted", "cancelled", "abandoned",
+                        "returned", "abgebrochen", "storniert", "aufgegeben", "zurückgegeben");
+
+    /** The words an ended outcome carries when it went through, in both languages. */
+    private static final List<String> DONE_WORDS = List.of("merged", "completed", "done", "shipped", "released",
+                        "no change", "zusammengeführt", "abgeschlossen", "fertig", "abgegeben", "übergeben",
+                        "ohne änderung", "gleich");
 
     private ReportRoles() {
     }
@@ -41,24 +52,46 @@ public final class ReportRoles {
         };
     }
 
+    /**
+     * The outcome arrives as the text the subject carries, not as the wire key the ended work's row
+     * gets: the server renders it, so it may read {@code merged (#214)}. The wire key is taken when
+     * the text is one, and the outcome's words otherwise, in either language.
+     *
+     * @param item the ended report
+     * @return the outcome's role, or {@code null} when its words name none
+     */
     private static Style.@Nullable Role endedRole(ReportItem item) {
-        var outcome = item.subjectParams().get("outcome");
-        if (outcome != null) {
-            return OperatorStyle.stateRole(String.valueOf(outcome));
+        var params = item.subjectParams();
+        var spoken = spokenOutcome(params.get("outcome"), params.get("end"));
+        var direct = OperatorStyle.stateRole(token(spoken));
+        if (direct != null) {
+            return direct;
         }
-        var lower = item.subject().toLowerCase(Locale.ROOT);
-        int marker = lower.indexOf("ended:");
-        if (marker < 0) {
-            marker = lower.indexOf("beendet:");
-        }
-        var tail = marker >= 0 ? lower.substring(marker) : "";
-        if (tail.contains("failed") || tail.contains("aborted") || tail.contains("cancelled")
-                            || tail.contains("abandoned")) {
+        var words = (spoken + " " + item.subject()).toLowerCase(Locale.ROOT);
+        if (DANGER_WORDS.stream().anyMatch(words::contains)) {
             return Style.Role.DANGER;
         }
-        if (tail.contains("merged") || tail.contains("completed") || tail.contains("done")) {
+        if (DONE_WORDS.stream().anyMatch(words::contains)) {
             return Style.Role.DONE;
         }
         return null;
+    }
+
+    private static String spokenOutcome(@Nullable Object outcome, @Nullable Object end) {
+        var value = outcome != null ? outcome : end;
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    /**
+     * @param text the rendered outcome, for example {@code merged (#214)}
+     * @return its leading word, {@code merged}
+     */
+    private static String token(String text) {
+        var trimmed = text.strip();
+        var cut = trimmed.indexOf(" (");
+        if (cut < 0) {
+            cut = trimmed.indexOf(Glyphs.SEP);
+        }
+        return (cut >= 0 ? trimmed.substring(0, cut) : trimmed).strip();
     }
 }
