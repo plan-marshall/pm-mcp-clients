@@ -82,6 +82,9 @@
     loadError = null;
     dialogError = '';
     instructOpen = false;
+    instructPlanId = null;
+    instructAction = 'edit';
+    instruction = '';
     projectId = '';
     projectResolvedFor = '';
   }
@@ -221,6 +224,10 @@
 
   async function submitInstruct() {
     if (!cut || instruction.trim().length === 0) return;
+    // The cut and the epic the instruction belongs to, captured before any await: a later answer
+    // must never turn into the new epic's read-back, and the diff is the one the person asked for.
+    const before = cut;
+    const targetId = epicId;
     busy = true;
     errorMessage = null;
     dialogError = '';
@@ -230,12 +237,13 @@
         instruction: instruction.trim(),
         action: instructAction,
       };
-      const after = await apiClient.instructDecomposition(projectId, epicId, request);
-      readBack = { before: cut, after };
+      const after = await apiClient.instructDecomposition(projectId, targetId, request);
+      if (targetId !== epicId) return;
+      readBack = { before, after };
       instructOpen = false;
     } catch (err: unknown) {
       // The person is still in the dialog, so its failure is drawn there, not behind its backdrop.
-      dialogError = errorCodeOf(err);
+      if (targetId === epicId) dialogError = errorCodeOf(err);
     } finally {
       busy = false;
     }

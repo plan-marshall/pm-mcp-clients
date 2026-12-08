@@ -1,6 +1,7 @@
 import type { EpicDecomposition, StagedPlanRecord } from '../api/client';
 
-/** The plan an instruction changed, with its old and its new side: one of them is `null`. */
+/** The plan an instruction changed, with its old and its new side: a removal has no new side and
+ * an addition no old one. */
 export interface ChangedPlan {
   planId: string;
   before: StagedPlanRecord | null;
