@@ -108,11 +108,13 @@ public record BuildingBlock(
         if (kind == null || name == null) {
             throw new JsonFormatException("BuildingBlock requires a known kind and a name");
         }
+        var summary = JsonTree.string(map, FIELD_SUMMARY);
+        var template = JsonTree.string(map, FIELD_TEMPLATE);
         return new BuildingBlock(
                 kind,
                 name,
-                JsonTree.string(map, FIELD_SUMMARY),
-                JsonTree.string(map, FIELD_TEMPLATE),
+                summary != null ? summary : "",
+                template != null ? template : "",
                 DesignerJson.stringList(map, FIELD_PARAMETERS),
                 DesignerJson.stringList(map, FIELD_CONSTRAINTS),
                 DesignerJson.stringList(map, FIELD_OUTCOMES),

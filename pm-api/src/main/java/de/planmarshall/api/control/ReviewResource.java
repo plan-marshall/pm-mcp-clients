@@ -48,12 +48,15 @@ public record ReviewResource(
         @Nullable ReviewReadBackResource readBack
 ) {
 
+    private static final String DEFAULT_REGISTER = "findings";
+    private static final String DEFAULT_STATE = "open";
+
     public ReviewResource {
         Objects.requireNonNull(reviewId, "reviewId");
         Objects.requireNonNull(epicId, "epicId");
-        register = register != null && !register.isBlank() ? register : "findings";
+        register = register != null && !register.isBlank() ? register : DEFAULT_REGISTER;
         items = items != null ? List.copyOf(items) : List.of();
-        state = state != null && !state.isBlank() ? state : "open";
+        state = state != null && !state.isBlank() ? state : DEFAULT_STATE;
     }
 
     /**
@@ -120,9 +123,12 @@ public record ReviewResource(
         var total = ControlJson.optInteger(map, "total");
         var drafted = JsonTree.asObject(map.get("drafted_plan"));
         var readBack = JsonTree.asObject(map.get("read_back"));
-        return new ReviewResource(reviewId, epicId, JsonTree.string(map, "register"),
+        var register = JsonTree.string(map, "register");
+        var state = JsonTree.string(map, "state");
+        return new ReviewResource(reviewId, epicId,
+                register != null && !register.isBlank() ? register : DEFAULT_REGISTER,
                 readItems(map), decided != null ? decided : 0, total != null ? total : 0,
-                JsonTree.string(map, "state"),
+                state != null && !state.isBlank() ? state : DEFAULT_STATE,
                 drafted != null ? DraftedPlan.fromMap(drafted) : null,
                 readBack != null ? ReviewReadBackResource.fromMap(readBack) : null);
     }

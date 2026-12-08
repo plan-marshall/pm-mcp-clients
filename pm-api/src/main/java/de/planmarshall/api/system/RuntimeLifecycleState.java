@@ -9,6 +9,8 @@
  */
 package de.planmarshall.api.system;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Closed enumeration of the runtime daemon's lifecycle states.
  */
@@ -37,10 +39,10 @@ public enum RuntimeLifecycleState {
     /**
      * Resolves from wire string.
      *
-     * @param value wire representation
+     * @param value wire representation, or {@code null}
      * @return resolved lifecycle state
      */
-    public static RuntimeLifecycleState fromValue(String value) {
+    public static RuntimeLifecycleState fromValue(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return RUNNING;
         }

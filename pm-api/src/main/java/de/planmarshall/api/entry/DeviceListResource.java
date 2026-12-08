@@ -114,7 +114,7 @@ public record DeviceListResource(List<PairedDeviceResource> devices) {
      * @throws IOException on parse failure
      */
     public static DeviceListResource fromJson(String json) throws IOException {
-        return fromTree(JsonTree.parse(json));
+        return fromTree(Objects.requireNonNull(JsonTree.parse(json), "json"));
     }
 
     /**
@@ -125,6 +125,6 @@ public record DeviceListResource(List<PairedDeviceResource> devices) {
      * @throws IOException on parse failure
      */
     public static DeviceListResource readFrom(JsonParser parser) throws IOException {
-        return fromTree(JsonTree.readValue(parser));
+        return fromTree(Objects.requireNonNull(JsonTree.readValue(parser), "parsed value"));
     }
 }

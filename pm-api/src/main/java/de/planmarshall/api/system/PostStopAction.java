@@ -9,6 +9,8 @@
  */
 package de.planmarshall.api.system;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Closed enumeration of what follows stopping the runtime daemon.
  */
@@ -34,10 +36,10 @@ public enum PostStopAction {
     /**
      * Resolves from string.
      *
-     * @param value wire representation
+     * @param value wire representation, or {@code null}
      * @return resolved post-stop action
      */
-    public static PostStopAction fromValue(String value) {
+    public static PostStopAction fromValue(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return EXIT;
         }

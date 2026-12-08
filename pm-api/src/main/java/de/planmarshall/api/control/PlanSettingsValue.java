@@ -36,10 +36,11 @@ public record PlanSettingsValue(
         List<String> choices
 ) {
     private static final String ASPECT_KEY = "aspect";
+    private static final String DEFAULT_ORIGIN = "default";
 
     public PlanSettingsValue {
         Objects.requireNonNull(aspect, ASPECT_KEY);
-        origin = origin != null && !origin.isBlank() ? origin : "default";
+        origin = normalizeOrigin(origin);
         choices = choices != null ? List.copyOf(choices) : List.of();
     }
 
@@ -87,6 +88,10 @@ public record PlanSettingsValue(
             }
         }
         return new PlanSettingsValue(aspect, JsonTree.string(map, "value"),
-                JsonTree.string(map, "origin"), choices);
+                normalizeOrigin(JsonTree.string(map, "origin")), choices);
+    }
+
+    private static String normalizeOrigin(@Nullable String origin) {
+        return origin != null && !origin.isBlank() ? origin : DEFAULT_ORIGIN;
     }
 }

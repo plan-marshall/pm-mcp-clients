@@ -65,6 +65,6 @@ public record ProcessProjectRef(
     }
 
     public static ProcessProjectRef fromJson(String json) throws IOException {
-        return fromMap(JsonTree.asObject(JsonTree.parse(json)));
+        return fromMap(Objects.requireNonNull(JsonTree.asObject(JsonTree.parse(json)), "json"));
     }
 }

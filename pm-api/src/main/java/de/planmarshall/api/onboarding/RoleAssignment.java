@@ -93,11 +93,13 @@ public record RoleAssignment(
         if (role == null) {
             throw new JsonFormatException("Missing role in RoleAssignment");
         }
+        var origin = JsonTree.string(map, "origin");
+        // an absent origin falls back to the record's default before construction
         return new RoleAssignment(role,
                 JsonTree.string(map, "harness_id"),
                 JsonTree.string(map, "model_id"),
                 JsonTree.string(map, "effort"),
-                JsonTree.string(map, "origin"));
+                origin != null && !origin.isBlank() ? origin : "default");
     }
 
     /**

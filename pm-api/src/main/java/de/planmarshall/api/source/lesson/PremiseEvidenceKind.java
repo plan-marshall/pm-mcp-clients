@@ -10,6 +10,7 @@
 package de.planmarshall.api.source.lesson;
 
 import java.util.Arrays;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The closed list of what a lesson's premise cites (UC-STA-8).
@@ -41,11 +42,11 @@ public enum PremiseEvidenceKind {
     /**
      * Resolves a kind from its wire value, ignoring case.
      *
-     * @param value the wire value
+     * @param value the wire value, or {@code null}
      * @return the matching kind
      * @throws IllegalArgumentException if no kind carries that value
      */
-    public static PremiseEvidenceKind fromWire(String value) {
+    public static PremiseEvidenceKind fromWire(@Nullable String value) {
         if (value != null) {
             var clean = value.trim();
             return Arrays.stream(values())

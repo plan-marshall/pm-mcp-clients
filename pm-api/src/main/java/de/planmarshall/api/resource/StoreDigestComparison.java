@@ -112,8 +112,9 @@ public record StoreDigestComparison(
         var currentSha256 = stringOrDefault(map, FIELD_CURRENT_SHA256, "current_digest");
         var mismatchDetails = stringOrDefault(map, FIELD_MISMATCH_DETAILS, "details");
 
-        return new StoreDigestComparison(storePath, recordedSize, recordedSha256,
-                currentSize, currentSha256, mismatchDetails);
+        return new StoreDigestComparison(storePath, recordedSize,
+                recordedSha256 != null ? recordedSha256 : "",
+                currentSize, currentSha256 != null ? currentSha256 : "", mismatchDetails);
     }
 
     private static long size(Map<String, Object> map, String key) {

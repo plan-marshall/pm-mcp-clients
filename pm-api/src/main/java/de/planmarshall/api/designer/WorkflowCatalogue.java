@@ -89,10 +89,13 @@ public record WorkflowCatalogue(
         for (var blockMap : DesignerJson.objectList(map, FIELD_BLOCKS)) { // NOSONAR: the nested codec declares a checked IOException a stream cannot carry
             blocks.add(BuildingBlock.fromMap(blockMap));
         }
+        var scope = JsonTree.string(map, FIELD_SCOPE);
+        var runtimeVersion = JsonTree.string(map, FIELD_RUNTIME_VERSION);
+        var digest = JsonTree.string(map, FIELD_DIGEST);
         return new WorkflowCatalogue(
-                JsonTree.string(map, FIELD_SCOPE),
-                JsonTree.string(map, FIELD_RUNTIME_VERSION),
-                JsonTree.string(map, FIELD_DIGEST),
+                scope != null ? scope : SCOPE_MACHINE,
+                runtimeVersion != null ? runtimeVersion : "",
+                digest != null ? digest : "",
                 blocks
         );
     }

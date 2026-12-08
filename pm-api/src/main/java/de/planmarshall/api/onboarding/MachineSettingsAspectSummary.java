@@ -65,8 +65,10 @@ public record MachineSettingsAspectSummary(
         if (aspect == null) {
             throw new JsonFormatException("Missing or unknown aspect in MachineSettingsAspectSummary");
         }
+        var summary = JsonTree.string(map, "summary");
+        // an absent summary falls back to the aspect's wire value before construction
         return new MachineSettingsAspectSummary(aspect,
-                JsonTree.string(map, "summary"),
+                summary != null ? summary : aspect.wireValue(),
                 JsonTree.string(map, "current"));
     }
 }

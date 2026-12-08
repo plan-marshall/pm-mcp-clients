@@ -43,11 +43,13 @@ public record WorkActions(
         List<ActionAvailability> actions
 ) {
     private static final String EPIC_ID = "epic_id";
+    private static final String DEFAULT_SUBJECT_KIND = "plan";
+    private static final String STATE_RUNNING = "running";
 
     public WorkActions {
         Objects.requireNonNull(subjectId, "subjectId");
-        subjectKind = subjectKind == null || subjectKind.isBlank() ? "plan" : subjectKind;
-        state = state == null || state.isBlank() ? "running" : state;
+        subjectKind = subjectKind == null || subjectKind.isBlank() ? DEFAULT_SUBJECT_KIND : subjectKind;
+        state = state == null || state.isBlank() ? STATE_RUNNING : state;
         actions = actions != null ? List.copyOf(actions) : List.of();
     }
 
@@ -125,10 +127,12 @@ public record WorkActions(
                 }
             }
         }
+        var subjectKind = JsonTree.string(map, "subject_kind");
+        var state = JsonTree.string(map, "state");
         return new WorkActions(
                 subjectId,
-                JsonTree.string(map, "subject_kind"),
-                JsonTree.string(map, "state"),
+                subjectKind != null && !subjectKind.isBlank() ? subjectKind : DEFAULT_SUBJECT_KIND,
+                state != null && !state.isBlank() ? state : STATE_RUNNING,
                 JsonTree.string(map, "pausing_point"),
                 JsonTree.string(map, "hold_kind"),
                 JsonTree.string(map, EPIC_ID),

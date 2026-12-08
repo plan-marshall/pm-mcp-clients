@@ -72,7 +72,8 @@ public record CleanupResidue(
         if (step == null) {
             throw new JsonFormatException("Missing step in CleanupResidue");
         }
-        int count = Objects.requireNonNullElse(JsonTree.integer(map, COUNT_KEY), 0);
+        var countNumber = JsonTree.integer(map, COUNT_KEY);
+        int count = countNumber != null ? countNumber : 0;
         var bytesNumber = JsonTree.number(map, BYTES_KEY);
         var bytes = bytesNumber != null ? bytesNumber.longValue() : 0L;
         var lastSweep = JsonTree.string(map, "last_sweep");

@@ -73,7 +73,10 @@ public record OnboardingStepCompletedEvent(
             throw new JsonFormatException("Missing or unknown aspect in OnboardingStepCompletedEvent");
         }
         var steps = JsonTree.integer(map, "completed_steps");
-        return new OnboardingStepCompletedEvent(aspect, JsonTree.string(map, "state"),
+        var state = JsonTree.string(map, "state");
+        // an absent state falls back to the record's default before construction
+        return new OnboardingStepCompletedEvent(aspect,
+                state != null && !state.isBlank() ? state : "onboard.completed",
                 steps != null ? steps : 0);
     }
 

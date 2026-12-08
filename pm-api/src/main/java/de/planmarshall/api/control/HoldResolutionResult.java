@@ -80,11 +80,12 @@ public record HoldResolutionResult(
         if (holdId == null) {
             throw new JsonFormatException("Missing hold_id in HoldResolutionResult");
         }
+        var subject = JsonTree.string(map, SUBJECT_KEY);
         return new HoldResolutionResult(
                 holdId,
                 Boolean.TRUE.equals(JsonTree.bool(map, "released")),
                 JsonTree.string(map, "cause"),
-                Objects.requireNonNullElse(JsonTree.string(map, SUBJECT_KEY), holdId)
+                subject != null ? subject : holdId
         );
     }
 

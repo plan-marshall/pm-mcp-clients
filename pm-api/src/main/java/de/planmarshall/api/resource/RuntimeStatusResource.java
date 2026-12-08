@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -131,7 +132,7 @@ public record RuntimeStatusResource(
         return fromMap(ResourceLink.objectOf(parser, "RuntimeStatusResource"));
     }
 
-    private static void requireText(String value, String field) {
+    private static void requireText(@Nullable String value, String field) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("Missing " + field + " in RuntimeStatusResource");
         }

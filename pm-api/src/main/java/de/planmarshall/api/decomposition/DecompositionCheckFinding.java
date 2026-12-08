@@ -86,9 +86,10 @@ public record DecompositionCheckFinding(
         if (severity == null || rule == null) {
             throw new JsonFormatException("Missing required fields for DecompositionCheckFinding: severity or rule");
         }
+        var message = JsonTree.string(map, FIELD_MESSAGE);
         return new DecompositionCheckFinding(CheckSeverity.fromWire(severity), rule,
                 StagedPlanRecord.readStrings(map.get(FIELD_AFFECTED_PLANS)),
-                JsonTree.string(map, FIELD_MESSAGE));
+                message != null ? message : "");
     }
 
     /**
