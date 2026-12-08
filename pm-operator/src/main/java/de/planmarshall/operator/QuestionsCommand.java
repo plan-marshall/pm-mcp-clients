@@ -51,6 +51,10 @@ public final class QuestionsCommand implements Callable<Integer> {
     @Nullable
     String plan;
 
+    @Option(names = "--json", descriptionKey = "operator.json.option.questions",
+                        description = "Prints the open decisions and questions as JSON.")
+    boolean json;
+
     QuestionsCommand(OperatorContext context) {
         this.context = context;
     }
@@ -65,6 +69,12 @@ public final class QuestionsCommand implements Callable<Integer> {
                                 HttpRequest.get(OperatorUrlUtil.appendScope("/api/v1/questions", project, plan)));
         }
         if (response.status() == 200) {
+            if (json) {
+                // The runtime's own document, passed through (Q-26 of 2026-12-08).
+                out.println(response.bodyText());
+                out.flush();
+                return 0;
+            }
             printQuestions(out, response.body(), context.clientEnvironment().locale(), context.clock());
             return 0;
         }

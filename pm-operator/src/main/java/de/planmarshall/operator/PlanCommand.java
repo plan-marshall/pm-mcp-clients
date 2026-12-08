@@ -177,6 +177,10 @@ public final class PlanCommand implements Callable<Integer> {
                         description = "Prints the plan into the scrollback instead of opening the full-screen view.")
     boolean print;
 
+    @Option(names = "--json", descriptionKey = "plan.option.json",
+                        description = "Prints the plan as JSON; never opens a view.")
+    boolean json;
+
     PlanCommand(OperatorContext context) {
         this.context = Objects.requireNonNull(context, "context");
     }
@@ -236,16 +240,46 @@ public final class PlanCommand implements Callable<Integer> {
         return PmOperator.EXIT_FAILURE;
     }
 
+    /**
+     * Refuses a local condition the way the run prints: the human line for a printed run, the error
+     * document for a machine-readable one, which carries no human sentence on its error stream.
+     *
+     * @param err  the verb's error output
+     * @param line the refusal's text in the operator's locale
+     * @return the exit code of a refusal
+     * @throws OperatorRefusedException when the run is machine-readable
+     */
+    private int refuseOrThrow(PrintWriter err, String line) throws OperatorRefusedException {
+        if (json) {
+            throw new OperatorRefusedException(line);
+        }
+        return refuse(err, line);
+    }
+
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
         var locale = context.clientEnvironment().locale();
+        if (json && watch) {
+            // A watch is a stream of frames, never one document: the two cannot both be asked for.
+            throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                "operator.json.watch_conflict", Map.of()));
+        }
+        if (json && (changes || changesFile != null || (activity != null && !activity.isBlank()))) {
+            // These select another read than the process tree: printing the tree instead would
+            // answer a document the caller did not ask for.
+            throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                "operator.json.selector_conflict", Map.of()));
+        }
         if (conflictingChangesFlag() != null) {
-            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
+            return refuseOrThrow(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
         }
         if (changesFile != null && changesFile.isBlank()) {
-            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
+            return refuseOrThrow(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
+        }
+        if (json) {
+            return printJson(out);
         }
         var fullScreen = runFullScreen(out);
         if (fullScreen != null) {
@@ -257,6 +291,28 @@ public final class PlanCommand implements Callable<Integer> {
             return showOnePlan(out, err, runtime);
         }
         return listPlans(out, runtime);
+    }
+
+    /**
+     * Prints the runtime's plan document, passed through (Q-26 of 2026-12-08): one plan's process
+     * with its plan id, or the running plans' list when no plan is named.
+     *
+     * @param out the command's output
+     * @return the exit code
+     */
+    private int printJson(PrintWriter out) throws IOException {
+        var runtime = context.runtime(true);
+        var path = planId != null && !planId.isBlank()
+                            ? PLANS_API + OperatorUrlUtil.encodePathSegment(planId) + "/process"
+                            : "/api/v1/plans";
+        var response = runtime.send(HttpRequest.get(path));
+        if (response.status() == 200) {
+            out.println(response.bodyText());
+            out.flush();
+            return 0;
+        }
+        // The handler renders a machine-readable run's refusal as the error document.
+        throw new OperatorRefusedException("plan " + (planId != null ? planId : "list"), response);
     }
 
     private int showOnePlan(PrintWriter out, PrintWriter err, RuntimeClient runtime) throws IOException {
