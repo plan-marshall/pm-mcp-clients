@@ -335,16 +335,18 @@ class RowLayoutRolesTest {
         @CsvSource(delimiter = '|', textBlock = """
                         en | merged (#214)         | DONE
                         en | aborted               | DANGER
+                        en | no change             | NONE
                         de | zusammengeführt (#214) | DONE
                         de | storniert             | DANGER
                         """)
-        @DisplayName("the ended outcome takes the role its words name, in either language")
+        @DisplayName("the ended outcome takes the role its words name, in either language, and none where the ended row has none")
         void endedOutcomeRole(String locale, String wireOutcome, String expectedRole) {
             var row = endedRow(locale, wireOutcome);
             var subject = row.layout().cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.TITLE)
                                 .map(RowLayout.Cell::text).findFirst().orElseThrow();
+            var expected = "NONE".equals(expectedRole) ? null : Style.Role.valueOf(expectedRole);
 
-            assertEquals(Style.Role.valueOf(expectedRole), roleOf(cells(row), subject));
+            assertEquals(expected, roleOf(cells(row), subject));
         }
 
         @Test
