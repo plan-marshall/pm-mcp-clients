@@ -797,7 +797,7 @@ public final class PlanViewLevel {
             // A task at work is `executing` in the design's leaf (16-plan-view.adoc#full-screen-leaf).
             case "running", "executing" -> Glyphs.stateGlyph(NodeState.RUNNING, ascii);
             case "waiting", "waiting_for_you" -> Glyphs.stateGlyph(NodeState.WAITING_FOR_OPERATOR, ascii);
-            case "failed" -> Glyphs.stateGlyph(NodeState.FAILED, ascii);
+            case STATUS_FAILED -> Glyphs.stateGlyph(NodeState.FAILED, ascii);
             default -> Glyphs.stateGlyph(NodeState.PLANNED, ascii);
         };
     }

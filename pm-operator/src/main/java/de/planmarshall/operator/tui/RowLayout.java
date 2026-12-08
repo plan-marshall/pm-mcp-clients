@@ -197,45 +197,49 @@ public final class RowLayout {
                             : plainLine(id, title, head, facts, columns, suffix, ascii);
     }
 
+    /** The cells a row draws, grouped so the line helpers stay within a readable parameter list. */
+    private record Content(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> facts,
+    List<Cell> fixed) {
+    }
+
     private List<TuiSegment> gridLine(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> head,
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
-        var fixed = orderedFixedCells();
-        int room = gridRoom(columns, fixed, head, facts);
+        var content = new Content(id, title, facts, orderedFixedCells());
+        int room = gridRoom(columns, content, head);
         int titleWidth = gridTitleWidth(head, facts, room);
-        int factsWidth = gridFactsWidth(head, facts, room, titleWidth);
-        return emit(id, title, facts, fixed, titleWidth, factsWidth, suffix, ascii, true);
+        int factsWidth = factsWidth(head, facts, room, titleWidth);
+        return emit(content, titleWidth, factsWidth, suffix, ascii, true);
     }
 
     private List<TuiSegment> plainLine(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> head,
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
-        var fixed = orderedFixedCells();
-        int room = plainRoom(columns, fixed, head, facts, ascii);
+        var content = new Content(id, title, facts, orderedFixedCells());
+        int room = plainRoom(columns, content, head, ascii);
         int titleWidth = head.isEmpty() ? 0 : Math.clamp(width(head), 0, room);
-        int factsWidth = plainFactsWidth(head, facts, room, titleWidth);
-        return emit(id, title, facts, fixed, titleWidth, factsWidth, suffix, ascii, false);
+        int factsWidth = factsWidth(head, facts, room, titleWidth);
+        return emit(content, titleWidth, factsWidth, suffix, ascii, false);
     }
 
-    private int gridRoom(int columns, List<Cell> fixed, List<TuiSegment> head, List<TuiSegment> facts) {
+    private int gridRoom(int columns, Content content, List<TuiSegment> head) {
         int fixedWidth = 0;
-        for (var cell : fixed) {
+        for (var cell : content.fixed()) {
             fixedWidth += cell.declaredWidth();
         }
-        int chunks = fixed.size() + presence(head) + presence(facts);
+        int chunks = content.fixed().size() + presence(head) + presence(content.facts());
         return Math.max(0, columns - fixedWidth - Math.max(0, chunks - 1));
     }
 
-    private int plainRoom(int columns, List<Cell> fixed, List<TuiSegment> head, List<TuiSegment> facts,
-                        boolean ascii) {
+    private int plainRoom(int columns, Content content, List<TuiSegment> head, boolean ascii) {
         int fixedWidth = 0;
         int presentFixed = 0;
-        for (var cell : fixed) {
+        for (var cell : content.fixed()) {
             var text = cellText(cell, ascii);
             if (!text.isEmpty()) {
                 fixedWidth += TuiLayout.displayWidth(text);
                 presentFixed++;
             }
         }
-        int chunks = presentFixed + presence(head) + presence(facts);
+        int chunks = presentFixed + presence(head) + presence(content.facts());
         return Math.max(0, columns - fixedWidth - Math.max(0, chunks - 1));
     }
 
@@ -247,32 +251,21 @@ public final class RowLayout {
         if (head.isEmpty()) {
             return 0;
         }
-        if (!facts.isEmpty()) {
-            return Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room);
-        }
+        boolean fixedAfter = !facts.isEmpty() || fixedAfterHead();
         // A fixed cell after the head keeps its own column: the title does not grow into the room
         // that column and the cells after it still start where they start on every row.
-        return fixedAfterHead() ? Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room) : room;
+        return fixedAfter ? Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room) : room;
     }
 
-    private int gridFactsWidth(List<TuiSegment> head, List<TuiSegment> facts, int room, int titleWidth) {
+    private static int factsWidth(List<TuiSegment> head, List<TuiSegment> facts, int room, int titleWidth) {
         if (facts.isEmpty()) {
             return 0;
         }
         return head.isEmpty() ? room : Math.clamp(width(facts), 0, Math.max(0, room - titleWidth));
     }
 
-    private static int plainFactsWidth(List<TuiSegment> head, List<TuiSegment> facts, int room,
-                        int titleWidth) {
-        if (facts.isEmpty()) {
-            return 0;
-        }
-        return head.isEmpty() ? room : Math.clamp(width(facts), 0, Math.max(0, room - titleWidth));
-    }
-
-    private List<TuiSegment> emit(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> facts,
-                        List<Cell> fixed, int titleWidth, int factsWidth, String suffix, boolean ascii,
-                        boolean grid) {
+    private List<TuiSegment> emit(Content content, int titleWidth, int factsWidth, String suffix,
+                        boolean ascii, boolean grid) {
         var line = new ArrayList<TuiSegment>();
         boolean headEmitted = false;
         for (var kind : order) {
@@ -282,10 +275,11 @@ public final class RowLayout {
             var rendered = switch (kind) {
                 case ID, TITLE -> {
                     headEmitted = true;
-                    yield headCells(id, title, titleWidth, suffix);
+                    yield headCells(content.id(), content.title(), titleWidth, suffix);
                 }
-                case FACTS -> factsWidth > 0 ? truncate(facts, factsWidth, suffix) : List.<TuiSegment>of();
-                default -> fixedRendered(cellOf(fixed, kind), suffix, ascii, grid);
+                case FACTS -> factsWidth > 0
+                                    ? truncate(content.facts(), factsWidth, suffix) : List.<TuiSegment>of();
+                default -> fixedRendered(cellOf(content.fixed(), kind), suffix, ascii, grid);
             };
             append(line, rendered);
         }
