@@ -89,11 +89,7 @@ public final class SystemCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
-        if (json && watch) {
-            // A watch is a stream of frames, never one document: the two cannot both be asked for.
-            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "operator.json.watch_conflict", Map.of()));
-        }
+        refuseWatchWithJson();
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
             return printNotRunning(out);
@@ -107,32 +103,59 @@ public final class SystemCommand implements Callable<Integer> {
         }
 
         try {
-            var runtime = context.runtime(false);
-            var query = new ArrayList<String>();
-            if (window != null && !window.isBlank()) {
-                query.add("window=" + OperatorUrlUtil.encodePathSegment(window));
-            }
-            if (project != null && !project.isBlank() && !".".equals(project)) {
-                query.add("project=" + OperatorUrlUtil.encodePathSegment(project));
-            }
-            var path = "/api/v1/system" + (query.isEmpty() ? "" : "?" + String.join("&", query));
-
-            var response = runtime.send(HttpRequest.get(path));
-            if (response.status() == 200) {
-                if (json) {
-                    out.println(response.bodyText());
-                    out.flush();
-                    return 0;
-                }
-                var snapshot = SystemSnapshot.fromJson(response.bodyText());
-                printSnapshot(out, snapshot);
-                out.flush();
-                return 0;
-            }
-            throw new OperatorRefusedException("system", response);
+            return printSystem(out);
         } catch (RuntimeUnavailableException _) {
             return printNotRunning(out);
         }
+    }
+
+    /**
+     * Refuses {@code --watch} beside {@code --json}: a watch is a stream of frames, never one
+     * document, so the two cannot both be asked for.
+     *
+     * @throws OperatorRefusedException when both are asked for
+     */
+    private void refuseWatchWithJson() throws OperatorRefusedException {
+        if (json && watch) {
+            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                "operator.json.watch_conflict", Map.of()));
+        }
+    }
+
+    /**
+     * Prints the view the run asked for: the runtime's snapshot document for {@code --json}, the
+     * rendered system view otherwise.
+     *
+     * @param out the verb's output
+     * @return the exit code
+     */
+    private int printSystem(PrintWriter out) throws IOException {
+        var response = context.runtime(false).send(HttpRequest.get(systemPath()));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("system", response);
+        }
+        if (json) {
+            out.println(response.bodyText());
+            out.flush();
+            return 0;
+        }
+        printSnapshot(out, SystemSnapshot.fromJson(response.bodyText()));
+        out.flush();
+        return 0;
+    }
+
+    /**
+     * @return the read's path, narrowed by the window and the project the run asked for
+     */
+    private String systemPath() {
+        var query = new ArrayList<String>();
+        if (window != null && !window.isBlank()) {
+            query.add("window=" + OperatorUrlUtil.encodePathSegment(window));
+        }
+        if (project != null && !project.isBlank() && !".".equals(project)) {
+            query.add("project=" + OperatorUrlUtil.encodePathSegment(project));
+        }
+        return "/api/v1/system" + (query.isEmpty() ? "" : "?" + String.join("&", query));
     }
 
     /**

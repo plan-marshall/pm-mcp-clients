@@ -103,7 +103,7 @@ class RefusalJsonDocumentTest {
 
     @Test
     @DisplayName("a fault and a refused operator act carry their own codes")
-    void clientRaisedCodes() throws Exception {
+    void clientRaisedCodes() {
         var fault = new StringWriter();
         var gate = new StringWriter();
 
