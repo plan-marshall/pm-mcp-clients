@@ -71,8 +71,9 @@
 
   /**
    * A switch is a new epic: nothing of the one before it survives — not the cut with its banner,
-   * not the error, not a read-back, and not the resolved project or an open dialog. The dialog is
-   * closed so an instruction can never post the old epic's project under the new epic's id.
+   * not the error, not a read-back, not a request's busy flag, and not the resolved project or an
+   * open dialog. The dialog is closed so an instruction can never post the old epic's project under
+   * the new epic's id.
    */
   function resetForSwitch(): void {
     cut = null;
@@ -80,6 +81,9 @@
     readBack = null;
     errorMessage = null;
     loadError = null;
+    // The previous epic's request keeps running, but its busy flag belongs to it: the new epic's
+    // Agree and Send are not held shut by work the person has already left.
+    busy = false;
     dialogError = '';
     instructOpen = false;
     instructPlanId = null;

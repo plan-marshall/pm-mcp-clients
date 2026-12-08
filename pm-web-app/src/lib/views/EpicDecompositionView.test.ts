@@ -560,15 +560,24 @@ describe('EpicDecompositionView', () => {
 
   it('shows neither the previous cut, its banner nor its error after a switch, and keeps the new epic’s acts usable', async () => {
     let releaseB: ((value: EpicResource) => void) | undefined;
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
     vi.spyOn(apiClient, 'getEpicResource').mockImplementation((id: string) =>
       id === 'relay-hardening'
         ? Promise.resolve(epicResource('pm-mcp-clients'))
         : new Promise<EpicResource>((resolve) => (releaseB = resolve)),
     );
     const passing = cut({ epic_id: 'platform-setup', status: 'review', findings: [] });
-    vi.spyOn(apiClient, 'getDecomposition').mockImplementation((_project: string, id: string) =>
-      Promise.resolve(id === 'relay-hardening' ? cut() : passing),
-    );
+    let aFails = false;
+    vi.spyOn(apiClient, 'getDecomposition').mockImplementation((_project: string, id: string) => {
+      if (id === 'relay-hardening') {
+        return aFails ? Promise.reject(new ClientError('timeout')) : Promise.resolve(cut());
+      }
+      return Promise.resolve(passing);
+    });
     // A's first edit answers a read-back, its second one another, and its third stays in flight: the
     // busy flag of that request must not follow the switch.
     let instructs = 0;
@@ -609,6 +618,11 @@ describe('EpicDecompositionView', () => {
     await fireEvent.keyDown(within(modal).getByRole('textbox'), { key: 'Enter' });
     await vi.waitFor(() => expect(apiClient.instructDecomposition).toHaveBeenCalledTimes(3));
 
+    // A's own refresh then fails: its load error stands beside the read-back and the waiting request.
+    aFails = true;
+    onEvent?.('epic.decomposition_updated');
+    await screen.findByTestId('decomposition-error');
+
     runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
     await vi.waitFor(() =>
       expect(apiClient.getEpicResource).toHaveBeenCalledWith('platform-setup'),
@@ -617,6 +631,7 @@ describe('EpicDecompositionView', () => {
     // While B's resource read runs, nothing of A stands: no banner, no error, no read-back.
     expect(screen.queryByTestId('conflict-banner')).toBeNull();
     expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
+    expect(screen.queryByTestId('decomposition-error')).toBeNull();
     expect(screen.queryByTestId('read-back')).toBeNull();
     expect(screen.queryByTestId('plan-relay-cursor-order')).toBeNull();
     expect(screen.queryByTestId('decomposition-title')).toBeNull();
