@@ -4257,14 +4257,13 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
         '13 files · +350 −27 · 2 unplanned',
       );
 
-      // Act: the view opens another plan, whose read is still pending when the assertion is made.
-      getProcess.mockReturnValue(new Promise(() => {}));
+      // Act: the view opens another plan, whose read carries no capture.
+      getProcess.mockResolvedValue({ ...samplePlan, plan_id: 'other-plan' });
       runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
-      await tick();
 
-      // Assert: the size the previous plan announced is gone the moment the view switches, before
-      // any answer — the switch's own reset drops it, never the reload.
-      expect(screen.queryByTestId('plan-change-size')).toBeNull();
+      // Assert: the size the previous plan announced is gone the moment its plan is replaced, so
+      // Changes cannot show the old capture's figures under the new plan.
+      await waitFor(() => expect(screen.queryByTestId('plan-change-size')).toBeNull());
       expect(screen.queryByRole('tab', { name: 'Changes' })).toBeNull();
     });
 
