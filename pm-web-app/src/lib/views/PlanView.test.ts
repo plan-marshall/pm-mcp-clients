@@ -607,6 +607,7 @@ describe('PlanView component', () => {
       vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(
         Object.assign(new Error('scope_not_found'), { status: 404 }),
       );
+      // L3-3: the stale selection is never the Up's project; the unscoped ended work is.
       runtimeStore.update((s) => ({ ...s, selectedProjectId: 'pm-mcp-clients' }));
 
       render(PlanView);
@@ -4107,8 +4108,27 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
     });
 
-    it('shows Up at wide width on the task level, pointing back to the plan', async () => {
+    it('carries one Up on the task level at wide width, in the work list column', async () => {
       mockViewportWidth(false);
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+      }));
+
+      render(PlanView);
+      await screen.findByTestId('task-column');
+
+      // The object column's head carries no second path (`navigation.adoc#up`): the one Up is the
+      // work list column's, and it leads from the plans list to the epic.
+      expect(screen.queryByTestId('plan-view-up')).toBeNull();
+      const upLink = screen.getByTestId('up-link');
+      expect(upLink).toHaveAttribute('href', '/epics/relay-hardening');
+    });
+
+    it('keeps the task level’s Up in its own column at narrow width, pointing back to the plan', async () => {
+      mockViewportWidth(true);
       window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
       runtimeStore.update((state) => ({
         ...state,

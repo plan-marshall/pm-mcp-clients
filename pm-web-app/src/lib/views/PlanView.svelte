@@ -1976,7 +1976,7 @@
   <!-- The task as the object column: its head and the activity of its worker
        (`plan-view.adoc#worker`). -->
   <div class="task-column" data-testid="task-column">
-    {#if upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !planProjectId) && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>

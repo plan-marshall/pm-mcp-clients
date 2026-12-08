@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/svelte';
+import { render, screen, fireEvent } from '@testing-library/svelte';
 import TopBar from './TopBar.svelte';
 import * as runtime from '../stores/runtime';
 import { runtimeStore } from '../stores/runtime';
@@ -209,49 +209,5 @@ describe('TopBar component (PLAN-144 D2)', () => {
     expect(screen.getByText('Machine')).toBeInTheDocument();
     expect(screen.getByText('System')).toBeInTheDocument();
     expect(screen.getByText('Cleanup')).toBeInTheDocument();
-  });
-
-  it('ignores mismatched currentProcessTree and project fallbacks in the breadcrumb', () => {
-    runtimeStore.update((s) => ({
-      ...s,
-      currentRoute: 'plan',
-      selectedPlanId: 'other-plan',
-      selectedProjectId: 'stale-selected-proj',
-      lensProject: 'stale-lens-proj',
-      currentProcessTree: mockPlan,
-    }));
-
-    render(TopBar);
-
-    expect(screen.getByText('other-plan')).toBeInTheDocument();
-    expect(screen.queryByText('Fix Relay Transport')).toBeNull();
-    expect(screen.queryByText('Relay Transport')).toBeNull();
-    expect(screen.queryByText('stale-selected-proj')).toBeNull();
-    expect(screen.queryByText('stale-lens-proj')).toBeNull();
-
-    cleanup();
-
-    const resource = {
-      epic_id: 'relay-hardening',
-      project_id: 'pm-mcp-clients',
-      display_name: 'pm-mcp-clients',
-    } as EpicResource;
-
-    runtimeStore.update((s) => ({
-      ...s,
-      currentRoute: 'epic',
-      selectedPlanId: null,
-      selectedEpicId: 'other-epic',
-      selectedProjectId: 'stale-selected-proj',
-      lensProject: 'stale-lens-proj',
-      currentEpicResource: resource,
-      currentEpicTitle: { epicId: 'relay-hardening', title: 'Relay Hardening' },
-    }));
-
-    render(TopBar);
-
-    expect(screen.queryByText('pm-mcp-clients')).toBeNull();
-    expect(screen.queryByText('stale-selected-proj')).toBeNull();
-    expect(screen.queryByText('stale-lens-proj')).toBeNull();
   });
 });
