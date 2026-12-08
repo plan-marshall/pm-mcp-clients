@@ -1927,6 +1927,32 @@ describe('DecisionView component', () => {
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
     });
 
+    it('posts no answered-elsewhere notice for the chat’s own answer', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+      const detail = screen.getByTestId('decision-detail');
+
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+      const sent = vi.mocked(apiClient.answerDecision).mock.calls[0][1] as {
+        request_id?: string;
+      };
+
+      // The runtime's event for the answer this client just sent, while its chat store is still held.
+      await emit('decision.answered', {
+        id: 'dec-101',
+        answer: 'rebase',
+        channel: 'web',
+        request_id: sent.request_id,
+      });
+
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+      // The chat ended with the answer given here; no line calls it answered elsewhere.
+      expect(document.querySelector('[data-notice-id="dec-101-chat"]')).toBeNull();
+      expect(screen.queryByTestId('decision-notices')).toBeNull();
+    });
+
     it('ends it with the notice when the decision was answered elsewhere', async () => {
       arrangeChat();
       const emit = await openTheChat();
