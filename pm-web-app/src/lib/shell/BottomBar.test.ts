@@ -150,4 +150,61 @@ describe('BottomBar component', () => {
     expect(labelRule).not.toMatch(/text-overflow:\s*ellipsis/);
     expect(labelRule).not.toMatch(/white-space:\s*nowrap/);
   });
+
+  it('renders bar and sheet destinations as links while keeping More as a button', async () => {
+    openRoute('decisions');
+    const { getByTestId } = renderBar();
+
+    expect(getByTestId('bottom-needs').tagName).toBe('A');
+    expect(getByTestId('bottom-needs')).toHaveAttribute('href', '/?lens=waits');
+    expect(getByTestId('bottom-running').tagName).toBe('A');
+    expect(getByTestId('bottom-running')).toHaveAttribute('href', '/overview');
+    expect(getByTestId('bottom-decisions').tagName).toBe('A');
+    expect(getByTestId('bottom-decisions')).toHaveAttribute('href', '/decisions');
+    expect(getByTestId('bottom-decisions')).toHaveAttribute('aria-current', 'page');
+
+    const more = getByTestId('bottom-more');
+    expect(more.tagName).toBe('BUTTON');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+
+    await fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(getByTestId('sheet-reports').tagName).toBe('A');
+    expect(getByTestId('sheet-reports')).toHaveAttribute('href', '/reports');
+    expect(getByTestId('sheet-decisions')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('prevents default only on unmodified clicks in bar and More sheet', async () => {
+    openRoute('overview');
+    const navSpy = vi.spyOn(runtime, 'navigateTo').mockImplementation(() => {});
+    const { getByTestId } = renderBar();
+
+    const barLink = getByTestId('bottom-decisions');
+    const modified = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    barLink.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    expect(navSpy).not.toHaveBeenCalled();
+
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    barLink.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(navSpy).toHaveBeenCalledWith('decisions');
+
+    navSpy.mockClear();
+    await fireEvent.click(getByTestId('bottom-more'));
+    const sheetLink = getByTestId('sheet-reports');
+    const sheetModified = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+    });
+    sheetLink.dispatchEvent(sheetModified);
+    expect(sheetModified.defaultPrevented).toBe(false);
+    expect(navSpy).not.toHaveBeenCalled();
+
+    const sheetPlain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    sheetLink.dispatchEvent(sheetPlain);
+    expect(sheetPlain.defaultPrevented).toBe(true);
+    expect(navSpy).toHaveBeenCalledWith('reports');
+  });
 });

@@ -91,7 +91,7 @@ describe('NavRail component', () => {
     expect(runningWorkSpy).toHaveBeenCalled();
   });
 
-  it('renders Settings in English and Einstellungen in German for the machine settings rail button', () => {
+  it('renders Settings in English and Einstellungen in German for the machine settings rail link', () => {
     useCatalogue('en');
     const { unmount } = render(NavRail, {
       props: {
@@ -102,7 +102,7 @@ describe('NavRail component', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
     unmount();
 
     useCatalogue('de');
@@ -115,7 +115,49 @@ describe('NavRail component', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Einstellungen' })).toBeInTheDocument();
+  });
+
+  it('renders every rail destination as a link with its href and current marker', () => {
+    useCatalogue('en');
+    renderRail(false);
+
+    const expectedHrefs: Record<string, string> = {
+      needs: '/?lens=waits',
+      running: '/overview',
+      projects: '/projects',
+      decisions: '/decisions',
+      reports: '/reports',
+      system: '/system',
+      designer: '/designer',
+      settings: '/settings',
+    };
+
+    for (const item of ALL_NAV_ITEMS) {
+      const entry = screen.getByTestId(item.testId);
+      expect(entry.tagName).toBe('A');
+      expect(entry).toHaveAttribute('href', expectedHrefs[item.id]);
+    }
+    expect(screen.getByTestId('nav-projects-btn')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('nav-decisions-btn')).not.toHaveAttribute('aria-current');
+  });
+
+  it('activates plain clicks with preventDefault while letting modified clicks follow href', () => {
+    useCatalogue('en');
+    const navSpy = vi.spyOn(runtime, 'navigateTo').mockImplementation(() => {});
+    renderRail(false);
+
+    const link = screen.getByTestId('nav-decisions-btn');
+
+    const modified = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    link.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    expect(navSpy).not.toHaveBeenCalled();
+
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(navSpy).toHaveBeenCalledWith('decisions');
   });
 
   it('keeps destination names first in the collapsed rail, with count words after the label', () => {
