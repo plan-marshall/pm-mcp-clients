@@ -82,6 +82,7 @@
     gap: var(--space-2);
     margin: 0;
     padding: var(--space-3);
+    /* stylelint-disable-next-line color-no-hex -- the QR card stays white in every theme (theme-readability.adoc#audit-allowlist) */
     background-color: #ffffff;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
@@ -96,6 +97,7 @@
 
   .qr__caption {
     font-size: var(--text-xs);
+    /* stylelint-disable-next-line color-no-hex -- the caption reads on the card's fixed white, in every theme (theme-readability.adoc#audit-allowlist) */
     color: #0f172a;
     text-align: center;
     overflow-wrap: anywhere;

@@ -15,8 +15,6 @@ import {
 } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
-import { contrastRatio } from '../../test/colourMetrics';
-import { parseThemes, tokenOf } from '../test/stylesheet';
 
 const mockEpic: EpicProcess = {
   epic_id: 'relay-hardening',
@@ -228,25 +226,6 @@ describe('Theme Component Readability Tests (Light & Dark)', () => {
         // The foreground is the design system's own token, read off the rendered act: a colour the
         // view had to declare itself would be a sign the act left the vocabulary.
         expect(style.color).toBe('var(--color-text-primary)');
-
-        // Contrast verification: read the real pair (--color-text-primary on --color-bg-surface)
-        // from tokens.css in the active theme palette (and system-dark for dark).
-        const tokensCss = fs.readFileSync(
-          path.resolve(__dirname, '../../styles/tokens.css'),
-          'utf8',
-        );
-        const themes = parseThemes(tokensCss);
-        expect(tokenOf(themes.root, '--color-text-primary')).not.toBe('');
-
-        const palettes =
-          theme === 'dark' ? [themes.dark, themes.mediaDark] : [themes.root, themes.light];
-        for (const palette of palettes) {
-          const contrast = contrastRatio(
-            tokenOf(palette, '--color-text-primary'),
-            tokenOf(palette, '--color-bg-surface'),
-          );
-          expect(contrast).toBeGreaterThanOrEqual(4.5);
-        }
 
         // Verify the watches review button as well
         const watchesBtn = screen.getByTestId('open-watches-review');
