@@ -1444,4 +1444,127 @@ describe('EpicView component', () => {
     await screen.findByTestId('side-column');
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
   });
+
+  describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
+    const originalMatchMedia = window.matchMedia;
+
+    function mockViewportWidth(narrow: boolean): void {
+      window.matchMedia = vi.fn().mockReturnValue({
+        matches: narrow,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as typeof window.matchMedia;
+    }
+
+    it('keeps Up visible at wide width when an unknown epic fails to load and no list column stands', async () => {
+      mockViewportWidth(false);
+      try {
+        vi.spyOn(apiClient, 'getEpicProcess').mockRejectedValue(
+          Object.assign(new Error('scope_not_found'), { status: 404 }),
+        );
+        vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(
+          Object.assign(new Error('scope_not_found'), { status: 404 }),
+        );
+        runtimeStore.update((state) => ({
+          ...state,
+          selectedEpicId: 'unknown-epic',
+          selectedProjectId: null,
+          currentEpicResource: null,
+        }));
+
+        render(EpicView);
+        await screen.findByTestId('epic-error');
+
+        expect(screen.queryByTestId('work-list-column')).toBeNull();
+        const upWrap = screen.getByTestId('epic-view-up');
+        expect(upWrap.querySelector('[data-testid="up-link"]')).toHaveAttribute(
+          'href',
+          '/overview',
+        );
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
+    it('shows Up immediately at narrow width while the first epic read is in flight', () => {
+      mockViewportWidth(true);
+      try {
+        vi.spyOn(apiClient, 'getEpicProcess').mockReturnValue(new Promise(() => {}));
+        vi.spyOn(apiClient, 'getEpicResource').mockReturnValue(new Promise(() => {}));
+        runtimeStore.update((state) => ({
+          ...state,
+          selectedEpicId: 'relay-hardening',
+          selectedProjectId: null,
+          currentEpicResource: null,
+        }));
+
+        render(EpicView);
+
+        expect(screen.getByTestId('epic-loading')).toBeInTheDocument();
+        const upWrap = screen.getByTestId('epic-view-up');
+        expect(upWrap.querySelector('[data-testid="up-link"]')).toHaveAttribute(
+          'href',
+          '/overview',
+        );
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
+    it('names the parent from a cached resource of the shown epic during the first read', () => {
+      mockViewportWidth(true);
+      try {
+        vi.spyOn(apiClient, 'getEpicProcess').mockReturnValue(new Promise(() => {}));
+        vi.spyOn(apiClient, 'getEpicResource').mockReturnValue(new Promise(() => {}));
+        runtimeStore.update((state) => ({
+          ...state,
+          selectedEpicId: 'relay-hardening',
+          selectedProjectId: null,
+          currentEpicResource: {
+            epic_id: 'relay-hardening',
+            project_id: 'pm-mcp-clients',
+            display_name: 'pm-mcp-clients',
+          } as unknown as EpicResource,
+        }));
+
+        render(EpicView);
+
+        // L3-2: a cached resource of the *same* epic is enough while the read is pending, so the
+        // Up names the project instead of the lens.
+        expect(screen.getByTestId('epic-loading')).toBeInTheDocument();
+        const upWrap = screen.getByTestId('epic-view-up');
+        expect(upWrap.querySelector('[data-testid="up-link"]')).toHaveAttribute(
+          'href',
+          '/overview?project=pm-mcp-clients',
+        );
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
+    it('ignores stale selectedProjectId and stale currentEpicResource from another epic while loading', () => {
+      mockViewportWidth(false);
+      try {
+        vi.spyOn(apiClient, 'getEpicProcess').mockReturnValue(new Promise(() => {}));
+        vi.spyOn(apiClient, 'getEpicResource').mockReturnValue(new Promise(() => {}));
+        runtimeStore.update((state) => ({
+          ...state,
+          selectedEpicId: 'other-epic',
+          selectedProjectId: 'stale-proj',
+          currentEpicResource: mockResource,
+        }));
+
+        render(EpicView);
+
+        expect(screen.queryByTestId('work-list-column')).toBeNull();
+        const upWrap = screen.getByTestId('epic-view-up');
+        expect(upWrap.querySelector('[data-testid="up-link"]')).toHaveAttribute(
+          'href',
+          '/overview',
+        );
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+  });
 });

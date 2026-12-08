@@ -16,7 +16,7 @@ test.describe('Process Designer Flow (UC-PLN-3)', () => {
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 
     // Open the designer from the settings
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByTestId('settings-view')).toBeVisible();
     await page.getByTestId('open-designer-btn').click();
     await expect(page.getByTestId('process-designer')).toBeVisible();
@@ -131,7 +131,7 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
     await page.evaluate(() => localStorage.clear());
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByTestId('settings-view')).toBeVisible();
     await page.getByTestId('open-designer-btn').click();
     await expect(page.getByTestId('process-designer')).toBeVisible();

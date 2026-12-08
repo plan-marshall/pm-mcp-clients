@@ -53,6 +53,7 @@
     setChatOpen,
   } from '../stores/runtime';
   import { refreshesPlanProcess } from '../stores/refreshEvents';
+  import { PLAN_EVENTS, isPlanDecisionEvent } from './planEvents';
   import { refreshesIntentView, changedRevision } from '../components/intentEvents';
   import {
     dateOnRead,
@@ -90,6 +91,12 @@
     const current = planId;
     if (current && lastLoadedPlanId !== null && current !== lastLoadedPlanId) {
       lastLoadedPlanId = current;
+      plan = null;
+      errorCode = null;
+      // The size the previous plan's capture announced belongs to that plan: clear it here, because
+      // `loadPlanProcess` reads `previousPlanId` from `plan`, which this branch has just emptied.
+      changeFromEvent = null;
+      runtimeStore.update((s) => ({ ...s, currentProcessTree: null }));
       reportPhaseBreakdown = null;
       reportRoleBreakdown = null;
       isLoadingBreakdown = false;
@@ -113,9 +120,13 @@
   });
 
   let plan = $state<ProcessTree | null>(null);
-  const planProjectId = $derived(
-    plan?.project?.project_id ?? $runtimeStore.selectedProjectId ?? '',
+  const shownPlan = $derived(plan?.plan_id === planId ? plan : null);
+  const storedPlan = $derived(
+    $runtimeStore.currentProcessTree?.plan_id === planId
+      ? $runtimeStore.currentProcessTree
+      : null,
   );
+  const planProjectId = $derived(shownPlan?.project?.project_id ?? '');
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
 
@@ -209,9 +220,9 @@
       buildChain(
         $runtimeStore.currentRoute,
         {
-          plan: plan ?? $runtimeStore.currentProcessTree,
+          plan: shownPlan ?? storedPlan,
           planId,
-          projectId: plan?.project?.project_id ?? $runtimeStore.selectedProjectId,
+          projectId: shownPlan?.project?.project_id ?? storedPlan?.project?.project_id ?? null,
         },
         $t,
       ),
@@ -908,12 +919,7 @@
       // A decision of this plan opening, changing or leaving re-reads the head's link. A decision
       // that opens for this plan is read even before the process reports the wait; one that leaves
       // matters while the plan waits or while its own decision stands beside it.
-      if (
-        event === 'decision.opened' ||
-        event === 'decision.changed' ||
-        event === 'decision.answered' ||
-        event === 'decision.closed'
-      ) {
+      if (isPlanDecisionEvent(event)) {
         const payload = data as { plan?: unknown } | null;
         const namesThisPlan = typeof payload?.plan === 'string' && payload.plan === planId;
         if (namesThisPlan || waiting || openDecision !== null) {
@@ -928,10 +934,10 @@
           void loadOpenDecision();
         }
       }
-      if (event === 'plan.revision_queued') {
+      if (event === PLAN_EVENTS.REVISION_QUEUED) {
         applyQueuedRevision(data);
       }
-      if (event === 'plan.change_captured') {
+      if (event === PLAN_EVENTS.CHANGE_CAPTURED) {
         applyCapturedChange(data);
       }
       if (refreshesIntentView(event, data, planId) && activeTab === 'intent') {
@@ -1973,7 +1979,7 @@
   <!-- The task as the object column: its head and the activity of its worker
        (`plan-view.adoc#worker`). -->
   <div class="task-column" data-testid="task-column">
-    {#if $narrowLayout && upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !planProjectId) && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
@@ -2144,7 +2150,7 @@
     />
   {/if}
   <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
-    {#if $narrowLayout && !isLoading && !taskLevelTaskId && upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !planProjectId) && (!taskLevelTaskId || isLoading) && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
@@ -2154,7 +2160,7 @@
         <Skeleton shape="card" rows={3} label={$t('plan.view.loading')} />
       </div>
     {:else if errorCode !== null && !plan}
-      {#if $narrowLayout && taskLevelTaskId && upParent?.kind && upParent.address}
+      {#if taskLevelTaskId && upParent?.kind && upParent.address}
         <!-- The task's column carries the Up; a failed first read shows no column, so the error
            keeps the way back to the plan. -->
         <div class="plan-view__up" data-testid="plan-view-up">

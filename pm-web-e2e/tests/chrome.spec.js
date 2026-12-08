@@ -232,8 +232,12 @@ test.describe('The app shell on fully-onboarded', () => {
 
     // The counts are the ones the header carried before the shell: 3 open decisions and 5 unread
     // reports in this scenario.
-    await expect(page.getByTestId('nav-decisions-btn-count')).toHaveText('3');
-    await expect(page.getByTestId('nav-reports-btn-count')).toHaveText('5');
+    await expect(
+      page.getByTestId('nav-decisions-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('3');
+    await expect(
+      page.getByTestId('nav-reports-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('5');
   });
 
   test('keeps the collapsed rail across a reload', async ({ page }) => {
@@ -294,17 +298,21 @@ test.describe('The app shell on fully-onboarded', () => {
 
     const bar = page.getByTestId('bottom-bar');
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole('button')).toHaveCount(4);
+    // The three destinations are links; More opens the sheet and stays the bar's only button.
+    await expect(bar.getByRole('link')).toHaveCount(3);
+    await expect(bar.getByRole('button')).toHaveCount(1);
     const labels = await bar
-      .getByRole('button')
-      .evaluateAll((buttons) => buttons.map((button) => (button.textContent ?? '').trim()));
+      .locator('.bottom-bar__item')
+      .evaluateAll((items) => items.map((item) => (item.textContent ?? '').trim()));
     expect(labels[0]).toContain('What waits');
     expect(labels[1]).toContain('Running work');
     expect(labels[2]).toContain('Decisions');
     expect(labels[3]).toContain('More');
 
     // The reports moved into the More sheet, so More carries their unread count.
-    await expect(page.getByTestId('bottom-more-count')).toHaveText('5');
+    await expect(
+      page.getByTestId('bottom-more-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('5');
 
     // Opening More shows the destinations the sheet carries, including Reports.
     await page.getByTestId('bottom-more').click();

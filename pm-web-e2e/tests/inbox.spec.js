@@ -127,7 +127,10 @@ test.describe('The start page: what waits', () => {
 
     const count = ((await page.getByTestId('inbox-count').textContent()) ?? '').replace(/\D/g, '');
     expect(count).not.toBe('');
-    await expect(page.getByTestId('nav-inbox-btn-count')).toHaveText(count);
+    // The rail's badge carries the attention form with the same figure ("! 18").
+    await expect(
+      page.getByTestId('nav-inbox-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText(new RegExp(`^!\\s*${count}$`));
     await expect(page).toHaveTitle(new RegExp(`${count} items? waits?`));
   });
 
