@@ -200,11 +200,18 @@
   const listColumn = $derived($runtimeStore.openObject?.kind === 'plan');
 
   /**
+   * Whether the epic has ended: its tabs stand, none of them opens an act, and its chat act opens
+   * the ended follow-up card instead of docking the live chat.
+   */
+  const ended = $derived((resource?.state ?? epic?.state ?? '') === 'ended');
+
+  /**
    * Whether the epic's live chat docks beside the page. The page owns the chat only where its side
-   * column is drawn: in a list column `ObjectPage` draws none, so no store connects there
+   * column is drawn: in a list column `ObjectPage` draws none, so no store connects there, and an
+   * ended epic docks no live chat either — the control panel draws its own ended card
    * (`chat.adoc#placement`).
    */
-  const chatShown = $derived(chatOpen && !listColumn);
+  const chatShown = $derived(chatOpen && !listColumn && !ended);
 
   /**
    * The tab the address names, or the default one the address omits.
@@ -241,9 +248,6 @@
 
   /** The number of findings that are new since the last review, or `0` where none is. */
   const newFindings = $derived(resource?.findings.new ?? 0);
-
-  /** Whether the epic has ended: its tabs stand, and none of them opens an act. */
-  const ended = $derived((resource?.state ?? epic?.state ?? '') === 'ended');
 
   // A review or its chat opened while the epic ran closes when the epic ends on an event (or a
   // read reports it): their acts belong to a running epic (`epic-view.adoc#tabs`).
@@ -921,7 +925,9 @@
           subjectId={epic.epic_id}
           subjectKind="epic"
           projectId={resource?.project_id ?? epic.project}
-          ended={resource?.state === 'ended'}
+          ended={ended}
+          endedChatOpen={chatOpen && ended}
+          onChatClosed={hideEpicChat}
           scope={resource?.scope ?? 0}
           scopeKnown={resource !== null && resourceErrorCode === null}
           resourceFailed={resourceErrorCode !== null}
@@ -930,7 +936,7 @@
           autoStart={resource?.auto_start ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}
-          onChat={listColumn ? null : openEpicChat}
+          onChat={ended || listColumn ? null : openEpicChat}
           chatCount={listColumn ? 0 : chatHiddenReplies}
           onChanged={() => void loadEpic(false)}
         />
