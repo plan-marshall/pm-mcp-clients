@@ -96,8 +96,12 @@ public record RecipeRef(
                 }
             }
         }
-        return new RecipeRef(key, name, JsonTree.string(map, FIELD_DESCRIPTION),
-                JsonTree.string(map, FIELD_ORIGIN),
+        var description = JsonTree.string(map, FIELD_DESCRIPTION);
+        var origin = JsonTree.string(map, FIELD_ORIGIN);
+        // absent members are normalised to the canonical constructor's defaults before construction
+        return new RecipeRef(key, name,
+                description != null ? description : "",
+                origin != null && !origin.isBlank() ? origin : "machine",
                 Boolean.TRUE.equals(JsonTree.bool(map, FIELD_TAKES_REQUEST)), parameters);
     }
 

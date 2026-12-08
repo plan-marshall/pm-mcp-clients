@@ -123,10 +123,7 @@ public record HarnessEnrolmentResource(
         requireClient(client);
         executablePath = requireAbsolutePath(executablePath);
         requireText(version, FIELD_VERSION, MAX_VERSION_LENGTH);
-        if (sha256Digest == null || !SHA256.matcher(sha256Digest).matches()) {
-            throw new IllegalArgumentException(
-                    "sha256Digest must be 64 lowercase hexadecimal characters");
-        }
+        requireDigest(sha256Digest);
         Objects.requireNonNull(status, FIELD_STATUS);
     }
 
@@ -183,6 +180,7 @@ public record HarnessEnrolmentResource(
             throw new JsonFormatException("Unknown harness enrolment status: " + wireStatus);
         }
         try {
+            // the constructor validates each member, so a malformed document is refused here
             return new HarnessEnrolmentResource(client, executablePath, version, digest, status);
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new JsonFormatException("Invalid HarnessEnrolmentResource: " + e.getMessage());
@@ -211,11 +209,19 @@ public record HarnessEnrolmentResource(
         return fromMap(ResourceJson.objectOf(parser, "HarnessEnrolmentResource"));
     }
 
-    private static void requireClient(String client) {
-        requireText(client, FIELD_CLIENT, 32);
-        if (!CLIENT_ID.matcher(client).matches()) {
+    private static void requireClient(@Nullable String client) {
+        var checked = requireText(client, FIELD_CLIENT, 32);
+        if (!CLIENT_ID.matcher(checked).matches()) {
             throw new IllegalArgumentException(
-                    "client must match " + CLIENT_ID.pattern() + ": " + client);
+                    "client must match " + CLIENT_ID.pattern() + ": " + checked);
+        }
+    }
+
+    private static void requireDigest(@Nullable String sha256Digest) {
+        var checked = Objects.requireNonNull(sha256Digest, "sha256Digest must not be null");
+        if (!SHA256.matcher(checked).matches()) {
+            throw new IllegalArgumentException(
+                    "sha256Digest must be 64 lowercase hexadecimal characters");
         }
     }
 
@@ -234,12 +240,14 @@ public record HarnessEnrolmentResource(
         }
     }
 
-    private static void requireText(@Nullable String value, String field, int maximumLength) {
-        if (value == null || value.isBlank()) {
+    private static String requireText(@Nullable String value, String field, int maximumLength) {
+        var checked = Objects.requireNonNull(value, field + " must not be null");
+        if (checked.isBlank()) {
             throw new IllegalArgumentException(field + " must not be blank");
         }
-        if (value.length() > maximumLength) {
+        if (checked.length() > maximumLength) {
             throw new IllegalArgumentException(field + " is longer than " + maximumLength + " characters");
         }
+        return checked;
     }
 }

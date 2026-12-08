@@ -84,7 +84,11 @@ public record CleanupKeptItem(
         var how = JsonTree.string(map, "how");
         var keptAt = JsonTree.string(map, "kept_at");
         var who = JsonTree.string(map, "who");
-        return new CleanupKeptItem(id, kind, title, how, keptAt, who);
+        // absent members are normalised to the canonical constructor's defaults before construction
+        return new CleanupKeptItem(id, kind, title,
+                how != null ? how : "ignore",
+                keptAt != null ? keptAt : "",
+                who != null ? who : "");
     }
 
     /**

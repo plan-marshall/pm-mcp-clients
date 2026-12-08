@@ -95,9 +95,12 @@ public record MachineCredentialStatus(
         if (key == null) {
             throw new JsonFormatException("Missing key in MachineCredentialStatus");
         }
+        var provider = JsonTree.string(map, "provider");
+        var kind = JsonTree.string(map, "kind");
+        // absent provider and kind fall back to the record's default before construction
         return new MachineCredentialStatus(key,
-                JsonTree.string(map, "provider"),
-                JsonTree.string(map, "kind"),
+                provider != null && !provider.isBlank() ? provider : key,
+                kind != null && !kind.isBlank() ? kind : "token",
                 JsonTree.integer(map, "expires_in_days"),
                 Boolean.TRUE.equals(JsonTree.bool(map, "expired")),
                 JsonTree.string(map, "held_plan"));

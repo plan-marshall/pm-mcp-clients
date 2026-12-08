@@ -119,12 +119,12 @@ public record EpicProcessPlan(
         int tasksTotal = totNum != null ? totNum.intValue() : 0;
         var running = Boolean.TRUE.equals(map.get(RUNNING_KEY));
 
-        // absent members stay null here: the canonical constructor supplies the defaults
+        // absent members are normalised to the canonical constructor's defaults before construction
         return new EpicProcessPlan(
                 planId,
-                title,
-                currentPhase,
-                phaseState,
+                title != null ? title : planId,
+                currentPhase != null ? currentPhase : "init",
+                canonicalPhaseState(phaseState, running),
                 tasksDone,
                 tasksTotal,
                 running

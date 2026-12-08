@@ -132,12 +132,12 @@ public record EpicProcess(
 
         var reviewReady = Boolean.TRUE.equals(map.get("review_ready"));
 
-        // absent members stay null here: the canonical constructor supplies the defaults
+        // absent members are normalised to the canonical constructor's defaults before construction
         return new EpicProcess(
                 epicId,
-                project,
-                title,
-                state,
+                project != null ? project : DEFAULT_PROJECT,
+                title != null ? title : epicId,
+                state != null ? state : "running",
                 runningPlans,
                 stagedPlans,
                 alongsideLandings,

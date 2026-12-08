@@ -52,10 +52,10 @@ public final class RecipePlanId {
     }
 
     /**
-     * @param planId a candidate plan id
+     * @param planId a candidate plan id, or {@code null}
      * @return {@code true} if the id is one this derivation produces
      */
-    public static boolean isRecipePlanId(String planId) {
+    public static boolean isRecipePlanId(@Nullable String planId) {
         if (planId == null || !planId.startsWith(PREFIX)) {
             return false;
         }
@@ -84,10 +84,10 @@ public final class RecipePlanId {
     }
 
     /**
-     * @param key a candidate recipe key
+     * @param key a candidate recipe key, or {@code null}
      * @return {@code true} if the key satisfies {@code [a-z][a-z0-9]*(-[a-z0-9]+)*}
      */
-    public static boolean matchesKey(String key) {
+    public static boolean matchesKey(@Nullable String key) {
         if (key == null || key.isEmpty() || key.length() > 37) {
             return false;
         }

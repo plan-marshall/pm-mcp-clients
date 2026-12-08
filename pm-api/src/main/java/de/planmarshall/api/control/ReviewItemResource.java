@@ -29,7 +29,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param register  {@code findings} or {@code watches}
  * @param statement what it says
  * @param rules     the rules a fix or a check must hold
- * @param origin    where it came from
+ * @param origin    where it came from, or {@code null}
  * @param trust     {@code trusted} or {@code untrusted}
  * @param state     the item's disposition
  * @param proposal  the planning role's proposal, or {@code null}
@@ -39,18 +39,21 @@ public record ReviewItemResource(
         String register,
         String statement,
         List<String> rules,
-        String origin,
+        @Nullable String origin,
         String trust,
         String state,
         @Nullable String proposal
 ) {
 
+    private static final String DEFAULT_REGISTER = "findings";
+    private static final String DEFAULT_TRUST = "trusted";
+
     public ReviewItemResource {
         Objects.requireNonNull(itemId, "itemId");
-        register = register != null && !register.isBlank() ? register : "findings";
+        register = register != null && !register.isBlank() ? register : DEFAULT_REGISTER;
         statement = statement != null ? statement : "";
         rules = rules != null ? List.copyOf(rules) : List.of();
-        trust = trust != null && !trust.isBlank() ? trust : "trusted";
+        trust = trust != null && !trust.isBlank() ? trust : DEFAULT_TRUST;
         state = state != null && !state.isBlank() ? state : ReviewDisposition.OPEN.value();
     }
 
@@ -108,10 +111,17 @@ public record ReviewItemResource(
         if (state != null && !state.isBlank() && ReviewDisposition.fromValue(state) == null) {
             throw new JsonFormatException("Unknown state in ReviewItemResource: " + state);
         }
-        return new ReviewItemResource(itemId, JsonTree.string(map, "register"),
-                JsonTree.string(map, "statement"), ControlJson.readStrings(map, "rules"),
-                JsonTree.string(map, "origin"), JsonTree.string(map, "trust"),
-                state, JsonTree.string(map, "proposal"));
+        var register = JsonTree.string(map, "register");
+        var statement = JsonTree.string(map, "statement");
+        var trust = JsonTree.string(map, "trust");
+        return new ReviewItemResource(itemId,
+                register != null && !register.isBlank() ? register : DEFAULT_REGISTER,
+                statement != null ? statement : "",
+                ControlJson.readStrings(map, "rules"),
+                JsonTree.string(map, "origin"),
+                trust != null && !trust.isBlank() ? trust : DEFAULT_TRUST,
+                state != null && !state.isBlank() ? state : ReviewDisposition.OPEN.value(),
+                JsonTree.string(map, "proposal"));
     }
 
     /**

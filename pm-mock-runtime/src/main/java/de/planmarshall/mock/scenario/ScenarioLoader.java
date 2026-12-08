@@ -256,7 +256,9 @@ public class ScenarioLoader {
 
         validatePlanChanges(routes, states, identifier);
 
-        return new Scenario(formatVersion, name, description, start, pairingCode, routes, states);
+        return new Scenario(formatVersion, name, description, start,
+                pairingCode != null && !pairingCode.isBlank() ? pairingCode : Scenario.DEFAULT_PAIRING_CODE,
+                routes, states);
     }
 
     /**
@@ -1016,7 +1018,7 @@ public class ScenarioLoader {
         }
     }
 
-    private static Map<String, RouteDefinition> parseRoutes(Object routesObj, String scenario) {
+    private static Map<String, RouteDefinition> parseRoutes(@Nullable Object routesObj, String scenario) {
         if (!(routesObj instanceof Map<?, ?> map)) {
             return Map.of();
         }
@@ -1347,31 +1349,38 @@ public class ScenarioLoader {
             }
             @SuppressWarnings("unchecked")
             var linkMap = (Map<String, Object>) linkMapRaw;
-            rejectUnknownFields(linkMap, LINK_FIELDS, scenario, stateId, "links." + linkName);
-
-            var next = JsonTree.string(linkMap, "next");
-            if (next == null || next.isBlank()) {
-                throw new ScenarioValidationException(scenario, stateId, "links." + linkName + ".next",
-                        "missing or blank next state");
-            }
-
-            var method = JsonTree.string(linkMap, "method");
-            var href = JsonTree.string(linkMap, "href");
-            var delayMs = asLong(linkMap.get("delay_ms"), 0);
-            if (delayMs < 0) {
-                throw new ScenarioValidationException(scenario, stateId, "links." + linkName + ".delay_ms",
-                        "delay_ms cannot be negative");
-            }
-            var status = asInt(linkMap.get(FIELD_STATUS), 200);
-            var error = JsonTree.string(linkMap, "error");
-            if (error != null && ApiErrorCode.fromWireOrNull(error) == null) {
-                throw new ScenarioValidationException(scenario, stateId, "links." + linkName + ".error",
-                        "unknown API error code: " + error);
-            }
-
-            links.put(linkName, new LinkDefinition(next, method, href, delayMs, status, error));
+            links.put(linkName, parseLink(linkMap, scenario, stateId, linkName));
         }
         return links;
+    }
+
+    /** Reads one link definition; the caller has established that the entry is an object. */
+    private static LinkDefinition parseLink(Map<String, Object> linkMap, String scenario, String stateId,
+            String linkName) {
+        rejectUnknownFields(linkMap, LINK_FIELDS, scenario, stateId, "links." + linkName);
+
+        var next = JsonTree.string(linkMap, "next");
+        if (next == null || next.isBlank()) {
+            throw new ScenarioValidationException(scenario, stateId, "links." + linkName + ".next",
+                    "missing or blank next state");
+        }
+
+        var declaredMethod = JsonTree.string(linkMap, "method");
+        var method = declaredMethod != null && !declaredMethod.isBlank()
+                ? declaredMethod : LinkDefinition.DEFAULT_METHOD;
+        var href = JsonTree.string(linkMap, "href");
+        var delayMs = asLong(linkMap.get("delay_ms"), 0);
+        if (delayMs < 0) {
+            throw new ScenarioValidationException(scenario, stateId, "links." + linkName + ".delay_ms",
+                    "delay_ms cannot be negative");
+        }
+        var status = asInt(linkMap.get(FIELD_STATUS), 200);
+        var error = JsonTree.string(linkMap, "error");
+        if (error != null && ApiErrorCode.fromWireOrNull(error) == null) {
+            throw new ScenarioValidationException(scenario, stateId, "links." + linkName + ".error",
+                    "unknown API error code: " + error);
+        }
+        return new LinkDefinition(next, method, href, delayMs, status, error);
     }
 
     private static List<EventDefinition> parseEvents(Object eventsObj, String scenario, String stateId) {
