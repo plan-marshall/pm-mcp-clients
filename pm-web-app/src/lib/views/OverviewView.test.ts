@@ -782,6 +782,62 @@ describe('OverviewView component', () => {
     answerDetail(mockDetailClients);
   });
 
+  it('keeps the rows it shows and says the read failed when a background detail read is refused', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    vi.spyOn(apiClient, 'getProjectDetail').mockRejectedValue(new ClientError('timeout'));
+    onEvent?.('project.changed');
+
+    const notice = await screen.findByTestId('overview-refresh-error');
+    expect(notice).toHaveTextContent('The rows could not be refreshed');
+    expect(screen.getAllByTestId('plan-card')).toHaveLength(3);
+    expect(screen.getByText('Console history of answers')).toBeInTheDocument();
+  });
+
+  it('keeps the rows it shows and says the read failed when the project list refresh is refused', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    vi.spyOn(apiClient, 'getProjects').mockRejectedValue(new ClientError('timeout'));
+    onEvent?.('project.changed');
+
+    const notice = await screen.findByTestId('overview-refresh-error');
+    expect(notice).toHaveTextContent('The rows could not be refreshed');
+    expect(screen.getAllByTestId('plan-card')).toHaveLength(3);
+  });
+
+  it('re-reads the pinned project’s detail when the project list refreshes', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    const detail = vi.spyOn(apiClient, 'getProjectDetail');
+    render(OverviewView);
+    await screen.findByText('Console history of answers');
+    detail.mockClear();
+
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({
+      ...mockProjects,
+      projects: mockProjects.projects.filter((p) => p.project_id !== 'pm-mcp-clients'),
+    });
+    onEvent?.('project.changed');
+
+    await screen.findByTestId('pinned-project');
+    await waitFor(() => expect(detail).toHaveBeenCalledWith('pm-mcp-clients'));
+  });
+
   it('opens ended work view with outcomes, reasons, and pagination controls', async () => {
     render(OverviewView);
 
