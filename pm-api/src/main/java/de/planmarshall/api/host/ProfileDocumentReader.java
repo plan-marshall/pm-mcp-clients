@@ -377,7 +377,13 @@ public class ProfileDocumentReader {
         return Optional.of(values);
     }
 
-    private static String readText(JsonParser parser, String field) throws IOException {
+    /**
+     * @param parser the parser, positioned at the value
+     * @param field  the field the text belongs to
+     * @return the text, or {@code null} for JSON null
+     * @throws IOException on a read failure
+     */
+    private static @Nullable String readText(JsonParser parser, String field) throws IOException {
         if (parser.currentToken() == JsonToken.VALUE_NULL) {
             return null;
         }

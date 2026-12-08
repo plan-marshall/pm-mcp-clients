@@ -10,6 +10,7 @@
 package de.planmarshall.api.decomposition;
 
 import java.util.Arrays;
+import org.jspecify.annotations.Nullable;
 
 /**
  * How severe a decomposition check finding is (UC-STA-6).
@@ -44,11 +45,11 @@ public enum CheckSeverity {
     /**
      * Resolves a severity from its wire value, ignoring case.
      *
-     * @param value the wire value
+     * @param value the wire value, or {@code null} when none is named
      * @return the matching severity
-     * @throws IllegalArgumentException if no severity carries that value
+     * @throws IllegalArgumentException if the value is {@code null} or no severity carries it
      */
-    public static CheckSeverity fromWire(String value) {
+    public static CheckSeverity fromWire(@Nullable String value) {
         if (value == null) {
             throw new IllegalArgumentException("Check severity must not be null");
         }

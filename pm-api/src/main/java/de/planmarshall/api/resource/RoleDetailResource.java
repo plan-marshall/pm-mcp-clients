@@ -298,7 +298,11 @@ public record RoleDetailResource(
         return Collections.unmodifiableMap(copy);
     }
 
-    private static Object normalize(@Nullable Object value) {
+    /**
+     * @param value the value, or {@code null} for JSON null
+     * @return the value in its JSON-tree form, or {@code null} for JSON null
+     */
+    private static @Nullable Object normalize(@Nullable Object value) {
         return switch (value) {
             case null -> null;
             case JsonNumber number -> number;

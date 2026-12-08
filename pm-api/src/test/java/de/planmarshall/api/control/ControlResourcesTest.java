@@ -340,6 +340,8 @@ class ControlResourcesTest {
         assertThrows(JsonFormatException.class, () -> ReviewResource.fromJson("[]"));
         assertThrows(JsonFormatException.class, () -> ArchiveCheck.fromJson("[]"));
         assertThrows(JsonFormatException.class, () -> TokenFigure.fromJson("[]"));
+        assertThrows(JsonFormatException.class, () -> TokenFigure.fromMap(null));
+        assertThrows(JsonFormatException.class, () -> RegisterSummary.fromMap(null));
         assertThrows(JsonFormatException.class, () -> WorkRow.fromJson("{}"));
 
         // a non-object nested element fails closed instead of being dropped
