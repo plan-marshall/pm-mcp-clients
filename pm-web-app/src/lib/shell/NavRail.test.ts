@@ -191,6 +191,15 @@ describe('NavRail component', () => {
     expect(rule).not.toMatch(/display:\s*none/);
   });
 
+  it('keeps the collapsed rail’s count badges inside the rail, so no horizontal scrollbar appears', () => {
+    const stylesheet = stylesheetOf(COMPONENT_PATH);
+
+    expect(ruleOf(stylesheet, '.nav-rail__groups')).toMatch(/overflow-x:\s*hidden/);
+    const collapsedCount = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__count');
+    expect(collapsedCount).toMatch(/inset-inline-end:\s*0/);
+    expect(collapsedCount).not.toMatch(/translate\(\s*14px/);
+  });
+
   it('renders CountBadge with attention tone for What waits and neutral for other counts', () => {
     useCatalogue('en');
     attentionStore.update((state) => ({ ...state, total: 18 }));
