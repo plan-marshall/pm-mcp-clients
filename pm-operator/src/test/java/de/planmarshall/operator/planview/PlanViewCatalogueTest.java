@@ -81,9 +81,9 @@ class PlanViewCatalogueTest {
         var de = MessageCatalogue.getMessages("de", "plan_view");
 
         assertEquals("{files, plural, one {# more file not shown} other {# more files not shown}}",
-                en.get("plan.changes.list_truncated"));
+                            en.get("plan.changes.list_truncated"));
         assertEquals("{files, plural, one {# weitere Datei nicht gezeigt} "
-                + "other {# weitere Dateien nicht gezeigt}}", de.get("plan.changes.list_truncated"));
+                            + "other {# weitere Dateien nicht gezeigt}}", de.get("plan.changes.list_truncated"));
     }
 
     @Test
