@@ -104,6 +104,9 @@ pm ›
  ↑↓ move   Enter open   a actions   ? help   q leave   w window   b by role   p per project
 ----
 
+* *The worker rows* take the shared grid's label column (the role), its sub-label column (the harness), then the model, the state and the plan (`planner  claude  opus-4.5  busy  fix-relay`); the figures' labels take the same label column, so a figure and its workers line up.
+* *The grid's cells* are those of xref:15-overview.adoc#full-screen-grid[The Overview, One Column Grid for Rows]: the label and sub-label columns here, a state cell, and the facts; a cell the system view does not carry stays blank rather than becoming a column.
+
 [cols="1,3",options="header"]
 |===
 |Key |Action
@@ -206,6 +209,7 @@ pm [1 question] ›
 
 * `--when-done` and `--now` answer the choice of when, so the verb asks nothing; without either it
   asks, `Enter` takes the drain, and `k` keeps the runtime running.
+
 * *Not back in time*: `The runtime did not come back. On the machine: pm-operator status.`, and the prompt shows `(reconnecting)` (xref:04-console.adoc#connection[The Console, Connection]).
 
 [#t-upgrade]

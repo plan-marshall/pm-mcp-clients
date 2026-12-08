@@ -158,7 +158,19 @@ class PlanViewLevelTest {
         var rows = view().rows("en");
 
         var doneTask = row(rows, "task:TASK-001");
-        assertEquals(1, occurrences(doneTask.line(), "done"), doneTask.line());
+        assertAll(
+                            () -> assertEquals(1, occurrences(doneTask.line(), "done"), doneTask.line()),
+                            () -> assertFalse(doneTask.line().contains("success"),
+                                                "an implied success is not said again: " + doneTask.line()));
+
+        var failed = new PlanViewLevel(ProcessTree.fromJson(TREE.replace(
+                            "\"status\": \"done\", \"outcome\": \"success\"",
+                            "\"status\": \"failed\", \"outcome\": \"failure\""))).rows("en");
+        var failedTask = row(failed, "task:TASK-001");
+        assertAll(
+                            () -> assertEquals(1, occurrences(failedTask.line(), "failed"), failedTask.line()),
+                            () -> assertFalse(failedTask.line().contains("failure"),
+                                                "an implied failure is not said again: " + failedTask.line()));
 
         var envelope = row(rows, "node:execute.envelope");
         assertFalse(envelope.line().contains("tasks done"), envelope.line());
@@ -399,17 +411,20 @@ class PlanViewLevelTest {
     }
 
     @Test
-    @DisplayName("a leaf job renders its kind, status, duration and outcome")
+    @DisplayName("a leaf job renders its kind, status, duration and an outcome its state does not imply")
     void leafJob() throws Exception {
         var tree = TREE.replace("\"node_id\": \"finalize\", \"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"planned\"",
                             "\"node_id\": \"finalize\", \"title\": \"phase finalize\", \"kind\": \"phase\", \"state\": \"running\","
-                                                + " \"leaf_job\": {\"kind\": \"compile\", \"status\": \"done\", \"outcome\": \"success\","
+                                                + " \"leaf_job\": {\"kind\": \"compile\", \"status\": \"done\", \"outcome\": \"failure\","
                                                 + " \"duration_seconds\": 45}");
         var view = new PlanViewLevel(ProcessTree.fromJson(tree));
         view.expandAll(null);
         var text = view.rows("en").stream().map(TuiRow::line).collect(Collectors.joining("\n"));
-        assertTrue(text.contains("compile"), text);
-        assertTrue(text.contains("success"), text);
+        assertAll(
+                            () -> assertTrue(text.contains("compile"), text),
+                            () -> assertTrue(text.contains("failure"),
+                                                "a failure beside done is not implied and keeps its word: " + text),
+                            () -> assertFalse(text.contains("success"), text));
     }
 
     @Test

@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,6 +39,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("PlanViewFullScreenTest (VirtualScreenTerminal)")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -278,10 +281,11 @@ class PlanViewFullScreenTest {
         }
     }
 
-    @Test
+    @ParameterizedTest(name = "at {0} columns")
+    @ValueSource(ints = {160, 120, 100, 80})
     @DisplayName("a phase's and a task's state start in the same column (D1)")
-    void statesStartInOneColumn() throws Exception {
-        try (var virtual = VirtualScreenTerminal.create(160, 40)) {
+    void statesStartInOneColumn(int columns) throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(columns, 40)) {
             var context = createContext(virtual);
             var thread = start(app(context, virtual, OverviewFullScreenApp.InitialSelection.plan("fix-relay")), new StringWriter());
 
@@ -313,8 +317,13 @@ class PlanViewFullScreenTest {
                                 "plan", "fix-relay", "--all");
             assertEquals(0, code);
             var printed = out.toString() + err + virtual.rawOutput();
-            assertTrue(printed.contains("\u001b[32m"), "the done state is green: " + printed);
-            assertTrue(printed.contains("\u001b[36m"), "the running state is cyan: " + printed);
+            var doneLine = printed.lines().filter(line -> line.contains("TASK-001")).findFirst().orElseThrow();
+            var runningLine = printed.lines().filter(line -> line.contains("TASK-003")).findFirst().orElseThrow();
+            assertAll(
+                                () -> assertTrue(doneLine.contains("\u001b[32mdone"),
+                                                    "the done state cell is green, exactly there: " + doneLine),
+                                () -> assertTrue(runningLine.contains("\u001b[36mrunning"),
+                                                    "the running state cell is cyan, exactly there: " + runningLine));
         }
     }
 

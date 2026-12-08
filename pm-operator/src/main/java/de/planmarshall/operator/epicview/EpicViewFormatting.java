@@ -107,6 +107,19 @@ public final class EpicViewFormatting {
     }
 
     /**
+     * @param locale the interface locale
+     * @param row    the row
+     * @return the row's status as the grid's twelve-cell state column draws it: the short word
+     *         where the catalogue carries one, else the status text unchanged
+     */
+    public static String statusShort(String locale, WorkRow row) {
+        var shortKey = "overview.epic.status.short." + statusKey(row.status());
+        return MessageCatalogue.hasKey(locale, shortKey)
+                            ? MessageCatalogue.format(locale, shortKey, Map.of())
+                            : statusText(locale, row);
+    }
+
+    /**
      * @param locale   the interface locale
      * @param row      the row
      * @param running  how many plans run, or {@code null} when the runtime does not say

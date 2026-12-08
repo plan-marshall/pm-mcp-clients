@@ -72,6 +72,9 @@ public final class PlanViewLevel {
     private static final String ARG_PHASE = "phase";
     private static final String STATUS_DONE = "done";
     private static final String STATUS_SUBMITTED = "submitted";
+    private static final String STATUS_FAILED = "failed";
+    private static final String OUTCOME_SUCCESS = "success";
+    private static final String OUTCOME_FAILURE = "failure";
     private static final String DETAIL_INDENT = "    ";
     private static final String CHILD_INDENT = "  ";
 
@@ -638,12 +641,32 @@ public final class PlanViewLevel {
             return null;
         }
         return switch (status.toLowerCase(Locale.ROOT)) {
-            case STATUS_DONE, STATUS_SUBMITTED, "success" -> Style.Role.DONE;
+            case STATUS_DONE, STATUS_SUBMITTED, OUTCOME_SUCCESS -> Style.Role.DONE;
             case "running", "executing" -> Style.Role.RUNNING;
             case "waiting", "waiting_for_you" -> Style.Role.ATTENTION;
-            case "failed", "failure" -> Style.Role.DANGER;
+            case STATUS_FAILED, OUTCOME_FAILURE -> Style.Role.DANGER;
             default -> null;
         };
+    }
+
+    /**
+     * Tells whether a task's or a job's outcome is already carried by its state, so a row that
+     * names both does not say the same fact twice. Only a {@code success} beside {@code done} or
+     * {@code submitted} and a {@code failure} beside {@code failed} are implied; every other pair
+     * (for example a {@code failure} beside {@code done}) keeps its own word.
+     *
+     * @param status  the task's or job's status as the runtime sent it, or {@code null}
+     * @param outcome the outcome as the runtime sent it, or {@code null}
+     * @return {@code true} when the state already says the outcome
+     */
+    public static boolean outcomeImpliedByState(@Nullable String status, @Nullable String outcome) {
+        if (status == null || outcome == null) {
+            return false;
+        }
+        var state = status.trim().toLowerCase(Locale.ROOT);
+        var word = outcome.trim().toLowerCase(Locale.ROOT);
+        return ((STATUS_DONE.equals(state) || STATUS_SUBMITTED.equals(state)) && OUTCOME_SUCCESS.equals(word))
+                            || (STATUS_FAILED.equals(state) && OUTCOME_FAILURE.equals(word));
     }
 
     private static String taskFacts(String locale, LeafTask task) {
@@ -651,7 +674,8 @@ public final class PlanViewLevel {
         if (task.durationSeconds() > 0) {
             parts.add(Display.duration(locale, task.durationSeconds()));
         }
-        if (task.outcome() != null && !task.outcome().isBlank()) {
+        if (task.outcome() != null && !task.outcome().isBlank()
+                            && !outcomeImpliedByState(task.status(), task.outcome())) {
             parts.add(PlanViewFormatting.taskOutcome(locale, task.outcome()));
         }
         if (task.offTrack() != null) {
@@ -669,7 +693,8 @@ public final class PlanViewLevel {
         if (job.waitsSlot()) {
             parts.add(MessageCatalogue.format(locale, "plan.leaf.job_waits_slot", Map.of()));
         }
-        if (job.outcome() != null && !job.outcome().isBlank()) {
+        if (job.outcome() != null && !job.outcome().isBlank()
+                            && !outcomeImpliedByState(job.status(), job.outcome())) {
             parts.add(PlanViewFormatting.jobOutcome(locale, job.outcome()));
         }
         return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);
@@ -772,7 +797,7 @@ public final class PlanViewLevel {
             // A task at work is `executing` in the design's leaf (16-plan-view.adoc#full-screen-leaf).
             case "running", "executing" -> Glyphs.stateGlyph(NodeState.RUNNING, ascii);
             case "waiting", "waiting_for_you" -> Glyphs.stateGlyph(NodeState.WAITING_FOR_OPERATOR, ascii);
-            case "failed" -> Glyphs.stateGlyph(NodeState.FAILED, ascii);
+            case STATUS_FAILED -> Glyphs.stateGlyph(NodeState.FAILED, ascii);
             default -> Glyphs.stateGlyph(NodeState.PLANNED, ascii);
         };
     }

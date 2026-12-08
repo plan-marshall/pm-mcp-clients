@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,6 +50,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("SystemFullScreenTest (VirtualScreenTerminal)")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -259,6 +261,15 @@ class SystemFullScreenTest {
         assertFalse(thread.isAlive(), "the driver did not leave the view");
     }
 
+    private static int indexOf(String[] tokens, String value) {
+        for (int index = 0; index < tokens.length; index++) {
+            if (tokens[index].equals(value)) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
     private static boolean shows(VirtualScreenTerminal virtual, String text) {
         return virtual.screen().lines().stream().anyMatch(line -> line.contains(text));
     }
@@ -303,6 +314,42 @@ class SystemFullScreenTest {
             assertTrue(shows(virtual, "memory 412 MB in use of 1 GB"), virtual.screen().lines().toString());
             assertTrue(systemTargets.stream().anyMatch(target -> target.contains("window=hour")),
                                 systemTargets.toString());
+
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    @ParameterizedTest(name = "worker row at {0} columns")
+    @ValueSource(ints = {160, 120, 100, 80})
+    @DisplayName("the worker row draws role, harness, model, state and plan in the design's order")
+    void workerRowUsesTheGridOrder(int columns) throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(columns, 30)) {
+            var context = createContext(virtual);
+            var thread = startAndOpenSystem(virtual, createApp(context, virtual));
+
+            await(() -> selectedRow(virtual).contains("Runtime"));
+            virtual.type("jj");
+            await(() -> selectedRow(virtual).contains("Workers"));
+            virtual.type("\r");
+            await(() -> virtual.screen().lines().stream()
+                                .anyMatch(candidate -> candidate.contains("planner")
+                                                    && candidate.contains("claude")
+                                                    && candidate.contains("busy")));
+
+            var line = virtual.screen().lines().stream()
+                                .filter(candidate -> candidate.contains("planner")
+                                                    && candidate.contains("claude")
+                                                    && candidate.contains("busy"))
+                                .findFirst().orElseThrow();
+            var tokens = line.trim().split("\\s+");
+            var start = indexOf(tokens, "planner");
+            assertAll(
+                                () -> assertTrue(start >= 0, line),
+                                () -> assertEquals("claude", tokens[start + 1], line),
+                                () -> assertEquals("opus-4.5", tokens[start + 2], line),
+                                () -> assertEquals("busy", tokens[start + 3], line),
+                                () -> assertEquals("fix-relay", tokens[start + 4], line));
 
             virtual.type("q");
             join(thread);

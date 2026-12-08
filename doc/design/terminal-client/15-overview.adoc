@@ -58,7 +58,7 @@ What the overview of running work shows and in which order is link:../shared/pla
 [#full-screen-grid]
 === One Column Grid for Rows
 
-Every row of the overview, the plan view, the reports, and the system view follows one shared column grid at 100 columns or more:
+Every row of the overview, the plan view, the reports, the system view, the epic view, and the projects explorer follows one shared column grid at 100 columns or more. Which cells a row carries is the view's: the overview and the plan view carry the need cell and the state cell; the system view carries the label cell, the sub-label cell, and the state cell; a report carries a role on its subject cell; the epic view carries its status in the state cell; the explorer carries the need marker and the facts. A cell a view does not have is blank, never a new column.
 
 [cols="1,1,4",options="header"]
 |===
@@ -87,13 +87,21 @@ Every row of the overview, the plan view, the reports, and the system view follo
 
 * *Task rows* use the same state column as phase rows, so a phase's and its task's state start in
   one column.
+
 * *Longer state wording* (`waiting for you`, `pausing after the task`, `run 3`) moves to the facts:
   the state column holds only the short closed word. German words are chosen to fit the column
   (for example `Fehler` in the state and `Landung` in the need).
+
 * *System view*: the system view gets a label column (10, including its separator) and a sub-label
   column (12).
+
+* *A cell a view does not have is blank*: a report carries no state cell of its own but a role on
+  its subject cell, the explorer carries the need marker and the facts, and no view invents a column
+  for a cell it lacks.
+
 * *Below 100 columns the shared grid is not applied*: the row stays one line, the cells are joined
   with one space each, and the facts give way first; 80 columns is defined as "no grid".
+
 * *Truncation*: truncation cuts the title last and the facts first; ids are never cut.
 * *Segments*: a row's first line is an ordered list of segments, each a visible text and an
   optional colour role, and the layout draws it — a row never carries an escape sequence. Width is
@@ -141,7 +149,7 @@ By epic:
 
 * Each row is the plan's or epic's first line (kind, title, phase and state) and below it its details (times, progress, the epic it belongs to). On a terminal narrower than 100 columns the details line is left out and `?` on the row shows it; below 60 columns the view does not open and `status` prints instead.
 * *The state* of a plan is one of a closed list, the texts `overview.state.*` of link:../shared/plan-overview.adoc#texts[Plan Overview, Texts]: `running`, `pausing` (with its point: `after the task`, `after the phase`), `paused`, `waiting for you`, `held`. A plan's own pull request, where it has one, is shown in its details by its number (`#214`), a terminal hyperlink (OSC 8) to the pull request where the terminal shows one; `?` on the row prints its URL.
-* *The marker* `!` names the kind of the first item that needs the operator, the texts `overview.needs.*`: `decision`, `waiver`, `waits for you` (an operator wait), the holds `stalled`, `overdue`, `needs a fix` (a condition), `integrity hold`, `held`, `landing failed`, and `new findings`, `setup`. A paused plan carries no marker for being paused: its state says it.
+* *The marker* `!` names the kind of the first item that needs the operator, the texts `overview.needs.*`: `decision`, `waiver`, `waiting` (an operator wait), the holds `stalled`, `overdue`, `fix needed` (a condition), `integrity`, `held`, `landing`, and `findings`, `setup`. Where the catalogue carries a short key (`overview.needs.short.*`), the need cell draws it, so the word fits the twelve-cell column; where no short word fits, the cut with `…` stands. A paused plan carries no marker for being paused: its state says it.
 * *Off track*: a plan one of whose workers the server judges off track shows `off track: <signal>` in its details (`overview.plan.off_track`); it is no marker of what needs the operator and is never counted in one; `Enter` on the row opens the plan view at that task's activity (xref:16-plan-view.adoc#activity[The Plan View, A Worker at Work]).
 * *Alongside* (`overview.group.alongside`): below the plans and epics of a project, its running and failed short landings, each with its state, a failed one with the marker `landing failed` and the acts of its hold (xref:19-actions.adoc#holds[What Holds a Plan]), and a running onboarding or setup run of the project, which `Enter` continues (xref:17-projects.adoc#onboarding[Onboarding a Project]); the tree of `status` prints the same group as words (link:../shared/plan-overview.adoc[Plan Overview]).
 * `e` on a plan moves to its epic in the view by epic; `Tab` switches between the two views and keeps the selection.
@@ -575,12 +583,12 @@ What ended work lists is link:../shared/plan-overview.adoc#ended[Plan Overview, 
 ----
  plan-marshall  Ended work · pm-mcp-clients                       ● connected
  ─────────────────────────────────────────────────────────────────────────────
-▶ ▸ plan  Relay drops events on reconnect   merged      #211 · Mon 18:40
-  ▸ plan  Fix the relay's event loss        cancelled   yesterday 18:40
-            the approach is replaced by plan relay-v2
-  ◇ epic  client bootstrap                  completed   12 Sep, 09:10
-  ▸ plan  Message catalogue v0              abandoned   5 Sep, 11:20
-            superseded by the shared texts
+▶ merged      ▸ plan  Relay drops events on reconnect   #211 · Mon 18:40
+  cancelled   ▸ plan  Fix the relay's event loss        yesterday 18:40
+              the approach is replaced by plan relay-v2
+  completed   ◇ epic  client bootstrap                  12 Sep, 09:10
+  abandoned   ▸ plan  Message catalogue v0              5 Sep, 11:20
+              superseded by the shared texts
  ─────────────────────────────────────────────────────────────────────────────
  ↑↓ move   Enter open   Esc back   a actions   ? help   q leave   / filter
 ----
