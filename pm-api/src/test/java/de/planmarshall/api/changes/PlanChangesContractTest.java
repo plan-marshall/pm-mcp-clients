@@ -133,8 +133,10 @@ class PlanChangesContractTest {
             var oneMoreLine = new PlanChangedFile("a/B.java", null, ChangedFileStatus.ADDED,
                     1, 0, false, false);
 
+            var files = List.of(almostAllLines, oneMoreLine);
+
             var thrown = assertThrows(IllegalArgumentException.class,
-                    () -> PlanChanges.totalsOf(List.of(almostAllLines, oneMoreLine)));
+                    () -> PlanChanges.totalsOf(files));
 
             assertEquals("A size of change overflows", thrown.getMessage());
         }
