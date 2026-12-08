@@ -53,6 +53,7 @@
     setChatOpen,
   } from '../stores/runtime';
   import { refreshesPlanProcess } from '../stores/refreshEvents';
+  import { PLAN_EVENTS, isPlanDecisionEvent } from './planEvents';
   import { refreshesIntentView, changedRevision } from '../components/intentEvents';
   import {
     dateOnRead,
@@ -915,12 +916,7 @@
       // A decision of this plan opening, changing or leaving re-reads the head's link. A decision
       // that opens for this plan is read even before the process reports the wait; one that leaves
       // matters while the plan waits or while its own decision stands beside it.
-      if (
-        event === 'decision.opened' ||
-        event === 'decision.changed' ||
-        event === 'decision.answered' ||
-        event === 'decision.closed'
-      ) {
+      if (isPlanDecisionEvent(event)) {
         const payload = data as { plan?: unknown } | null;
         const namesThisPlan = typeof payload?.plan === 'string' && payload.plan === planId;
         if (namesThisPlan || waiting || openDecision !== null) {
@@ -935,10 +931,10 @@
           void loadOpenDecision();
         }
       }
-      if (event === 'plan.revision_queued') {
+      if (event === PLAN_EVENTS.REVISION_QUEUED) {
         applyQueuedRevision(data);
       }
-      if (event === 'plan.change_captured') {
+      if (event === PLAN_EVENTS.CHANGE_CAPTURED) {
         applyCapturedChange(data);
       }
       if (refreshesIntentView(event, data, planId) && activeTab === 'intent') {

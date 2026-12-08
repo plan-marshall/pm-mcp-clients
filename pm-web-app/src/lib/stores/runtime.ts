@@ -317,7 +317,10 @@ let recoveryStops = 0;
  */
 function startRecovery(stopsAtStart: number): void {
   if (recovery !== null || stopsAtStart !== recoveryStops) return;
-  recovery = setInterval(() => void retryRuntime(), RECONNECT_INTERVAL_MS);
+  recovery = setInterval(
+    () => void retryRuntime(get(runtimeStore).streamState === 'connected'),
+    RECONNECT_INTERVAL_MS,
+  );
 }
 
 /** Stops retrying the initialization: one succeeded, or the app is torn down. */
