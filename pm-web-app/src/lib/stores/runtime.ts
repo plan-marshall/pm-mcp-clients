@@ -1547,9 +1547,9 @@ function shownObjectOf(state: RuntimeState, address: Address | null): ShownObjec
             kind: 'plan',
             id: address.planId,
             name:
-          state.currentProcessTree?.plan_id === address.planId
-            ? state.currentProcessTree.title || address.planId
-            : address.planId,
+              state.currentProcessTree?.plan_id === address.planId
+                ? state.currentProcessTree.title || address.planId
+                : address.planId,
           }
         : null;
     case 'epic': {
