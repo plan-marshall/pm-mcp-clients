@@ -249,10 +249,9 @@ public record RoleSummaryResource(
             var qualification = map.get("qualification");
             if (qualification instanceof String text) {
                 wire = text;
-            } else if (qualification instanceof Map<?, ?> nested) {
-                if (nested.get("state") instanceof String text) {
-                    wire = text;
-                }
+            } else if (qualification instanceof Map<?, ?> nested
+                    && nested.get("state") instanceof String text) {
+                wire = text;
             }
         }
         if (wire == null || wire.isBlank()) {
