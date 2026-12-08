@@ -75,12 +75,26 @@ public class AsciiOutput {
      * @param environment the process environment, whose locale decides
      * @param machineReadable whether the run prints a machine-readable document ({@code --json}),
      *                    which is never glyph-substituted: its escapes carry meaning
-     * @return the writer to print on
+     * @return the writer to print on, unwrapped when it already converts and the run is
+     *         machine-readable
      */
     public static PrintWriter of(PrintWriter out, Map<String, String> environment, boolean machineReadable) {
         Objects.requireNonNull(out, "out");
         Objects.requireNonNull(environment, ENVIRONMENT);
-        return machineReadable ? out : of(out, environment);
+        return machineReadable ? unwrap(out) : of(out, environment);
+    }
+
+    /**
+     * Removes one {@link AsciiOutput} layer, so a machine-readable run reaches the terminal's own
+     * writer even where a caller handed over an already-converting one (the console hands its
+     * writer to every verb it runs).
+     *
+     * @param out the writer, possibly one this class produced
+     * @return the writer beneath the conversion, or {@code out} itself
+     */
+    public static PrintWriter unwrap(PrintWriter out) {
+        Objects.requireNonNull(out, "out");
+        return out instanceof AsciiPrintWriter converting ? converting.delegate : out;
     }
 
     /** A writer that renders every text it writes through the ASCII table. */

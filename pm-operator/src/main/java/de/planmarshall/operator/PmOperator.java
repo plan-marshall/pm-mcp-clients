@@ -175,10 +175,11 @@ public final class PmOperator implements Callable<Integer> {
      */
     public static int execute(OperatorContext context, PrintWriter out, PrintWriter err, String... args) {
         var environment = context.clientEnvironment().buildEnvironment();
-        // A machine-readable document is never glyph-substituted: its escapes carry meaning.
+        // A machine-readable document is never glyph-substituted: its escapes carry meaning. Its
+        // error stream is exempt as well, because in the console both streams are one writer.
         var machineReadable = Arrays.asList(args).contains("--json");
         var stdout = AsciiOutput.of(out, environment, machineReadable);
-        var stderr = AsciiOutput.of(err, environment);
+        var stderr = AsciiOutput.of(err, environment, machineReadable);
         var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
         if (!selection.proceed()) {
             return selection.exitCode();
