@@ -91,13 +91,13 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 ## Claim Labels
 
 - OBSERVED: `ProjectOnboardingView` uses no page template and draws its own chat drawer (~`:937-1000`), sending through `applyStep('chat')` (`:578-586`) — read at `3dea04b2` (cleanup 2026-11-25)
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView.svelte:957 setup chat is a Dialog; :964-976 hand-drawn turns
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView.svelte:957 Dialog setup chat; hand-drawn chat-drawer__turns; applyStep('chat') :603; chatOffered :113
 - OBSERVED: `ChatRoutes.java:27-28` leaves the review and decomposition chats out "until the runtime specification names their addresses"; runtime-model `01-processes-and-transport.adoc:179,289-300` lists plan, epic, entry, decision and ended routes only — read at `3dea04b2` / documentation `origin/main`
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28 leaves the decomposition and review chats out; doc half not re-read at docs HEAD
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java class javadoc still leaves the decomposition draft and review chats out; the runtime-model doc half was not re-read
 - OBSERVED: `EpicView.svelte:655-658` reads the review chat through `getChat('epic:'+id)` without the item, and `:693-696` ends it locally only — read at `3dea04b2`
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte:784,796,811,819-822,1286 review chat without item; ChatPanel rendered
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte:791 getChat(epic:id) with no item; :800-803 chatWithSubject; :826 endReviewChat; ChatPanel rendered at :1293
 - Verify-first clause: before each deliverable, re-read its block; a deliverable whose block still stands is not started and is reported.
-  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -122,6 +122,16 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 - OBSERVED: `pm-web-e2e/tests/decisions.spec.js` — present at HEAD 3dea04b2
 - OBSERVED: `pm-web-e2e/tests/workspace.spec.js` — present at HEAD 3dea04b2
 - OBSERVED: `pm-web-e2e/tests/start.spec.js` — present at HEAD 3dea04b2
+- OBSERVED: `pm-web-app/src/lib/views/StartView.svelte` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.test.ts` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.test.ts` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/api/client.test.ts` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/chat/store.ts` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/chat/routes.ts` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/StartRegistry.java` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/ChatRegistry.java` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-e2e/tests/chat.spec.js` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
 
 ## Dependencies and Sequencing
 
