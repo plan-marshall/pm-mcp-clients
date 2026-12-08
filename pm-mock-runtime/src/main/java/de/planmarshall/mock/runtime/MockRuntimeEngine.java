@@ -13107,7 +13107,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             @Nullable String projectId) {
         var summary = new LinkedHashMap<String, Object>();
         summary.put("id", planId);
-        summary.put(KEY_TITLE, !row.title().isBlank() ? row.title() : planId);
+        summary.put(KEY_TITLE, row.title().isBlank() ? planId : row.title());
         if (projectId != null) {
             summary.put(KEY_PROJECT, projectId);
         }

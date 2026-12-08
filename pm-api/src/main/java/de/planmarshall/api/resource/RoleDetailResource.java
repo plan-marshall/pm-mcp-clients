@@ -131,7 +131,7 @@ public record RoleDetailResource(
     }
 
     public RoleDetailResource {
-        role = requireRole(role);
+        requireRole(role);
         displayName = displayName == null || displayName.isBlank() ? role : displayName;
         description = description == null ? "" : description;
         advisoryToolSet = advisoryToolSet == null ? List.of() : List.copyOf(advisoryToolSet);

@@ -149,15 +149,7 @@ public record HoldRecord(
             subjectId = holdId;
         }
 
-        var acts = new ArrayList<String>();
-        var list = JsonTree.asArray(map.get("acts"));
-        if (list != null) {
-            for (var element : list) {
-                if (element instanceof String text) {
-                    acts.add(text);
-                }
-            }
-        }
+        var acts = readActs(map);
 
         var lastTriedStr = JsonTree.string(map, "last_tried_at");
         var attempts = JsonTree.integer(map, "attempts");
@@ -180,6 +172,20 @@ public record HoldRecord(
                 acts,
                 JsonTree.string(map, "pull_request_url")
         );
+    }
+
+    /** The acts a document declares, in order; an entry that is not a string is skipped. */
+    private static List<String> readActs(Map<String, Object> map) {
+        var acts = new ArrayList<String>();
+        var list = JsonTree.asArray(map.get("acts"));
+        if (list != null) {
+            for (var element : list) {
+                if (element instanceof String text) {
+                    acts.add(text);
+                }
+            }
+        }
+        return acts;
     }
 
     /**

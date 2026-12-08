@@ -284,8 +284,11 @@ public record ProcessTree(
             return ProcessEpicRef.fromMap(epicObj);
         }
         var epicId = JsonTree.string(map, "epic_id");
+        if (epicId == null) {
+            return null;
+        }
         var epicTitle = JsonTree.string(map, "epic_title");
-        return epicId != null ? new ProcessEpicRef(epicId, epicTitle != null ? epicTitle : epicId, null) : null;
+        return new ProcessEpicRef(epicId, epicTitle != null ? epicTitle : epicId, null);
     }
 
     /** Reads the object entries of {@code nodes}; an entry that is not an object is skipped. */
