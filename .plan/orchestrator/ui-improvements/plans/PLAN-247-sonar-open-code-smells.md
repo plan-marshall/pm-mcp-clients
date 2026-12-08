@@ -53,8 +53,9 @@ The project `plan-marshall_pm-mcp-clients` on `main` reports 124 open issues, al
 - Build and test through Maven only (CLAUDE.md), no new dependency or plugin. Beside the lane's build gate, these module builds pass at the head: `./mvnw verify -pl pm-api -am`, `./mvnw verify -pl pm-mock-runtime -am`, `./mvnw verify -pl pm-operator -am`, and for `pm-web-app` its `npm run quality` and unit tests.
 - Web (deliverable 4): load `svelte-core-bestpractices` and `modern-web-guidance` for every `.svelte` or Svelte-module file the plan changes.
 - CUI standards (`CLAUDE.md`): a test that takes input data draws it from `Generators` with `@EnableGeneratorController` (the expected value stays literal); no Mockito; JUnit 5 only; no generic `Exception`/`RuntimeException` in production code.
-- Size: the work is estimated at about 70 to 110 files. The pull request stays under 100 files and 20k lines (above that CodeRabbit does not review). The lane works the modules in the order of the deliverables and, when the next module would pass 90 files, stops there, ships what it has and records the remainder as `## Left for a second plan` in the landing message with the open keys by module. Do not stage that second plan; report it.
-- Other plans run in these modules at the emit (see Dependencies and Sequencing): merge `main` before the push and keep both sides of a conflict. A rename or extraction that moves a flagged method out of a file another plan edits is reported, not forced.
+- No bot review (the operator, 2026-12-08: "use skip-bot-review as pr label"): the pull request carries the label `skip-bot-review`, set when it is created, so CodeRabbit and Sourcery do not review it. The merge rule "at least one CodeRabbit review of some head" is waived for this plan on that word; the gates that stay are the build, the Sonar read at the head (0 open new-code issues) and the lane's own self-review (`persona-code-reviewer`, handled before the merge). State in the landing message that the label was set and no bot reviewed.
+- Size: the work is estimated at about 70 to 110 files. Because no bot reviews it, the 100-file and 20k-line limit of the bot does not bind; keep it one pull request unless the lane judges one unreviewable, and then ship by module (deliverable order) and report the remainder as `## Left for a second plan` in the landing message with the open keys by module. Do not stage that second plan; report it.
+- Parallel run (the operator, 2026-12-08: "we run it in parallel to the other"): the plan starts beside the four plans already running, in the same modules. Merge `main` before the push and again before the merge, and keep both sides of a conflict. A rename or extraction that moves a flagged method out of a file another running plan edits is reported, not forced; prefer the smaller change in a file a running plan is known to edit (read the running plans' specs under `.plan/orchestrator/ui-improvements/plans/`: PLAN-209, 215, 246, 48).
 
 ## Claim Labels
 
@@ -73,7 +74,7 @@ The project `plan-marshall_pm-mcp-clients` on `main` reports 124 open issues, al
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Overlaps with: every running plan that edits the same modules at the emit (PLAN-209 and 215 in `pm-web-app`; PLAN-246 and PLAN-48 in `pm-operator`). The surface is unknown until the list is read, so the plan cannot be compared at staging and is sequenced behind the running plans of the modules it touches; the emit reads the lists of the plans then in flight.
+- Overlaps with: every running plan that edits the same modules (PLAN-209 and 215 in `pm-web-app`; PLAN-246 and PLAN-48 in `pm-operator`). The surface is unknown until the list is read, so the disjointness gate cannot decide; the operator ordered the parallel run on 2026-12-08, as a fifth plan beside the four running (above N=4), and the merge-conflict risk is the operator's accepted cost. The first plan to merge wins; this one merges `main` and keeps both sides.
 - Adjacent to: the Java plans that follow (PLAN-140 and others): a refactor of the same file before they start saves their merge conflicts.
 
 ## Hand-Off Command
