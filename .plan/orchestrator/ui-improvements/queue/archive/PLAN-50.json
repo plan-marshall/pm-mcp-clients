@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-50",
+  "slug": "cli-column-grid",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-50-cli-column-grid",
+  "pr": "763",
+  "landing": "landings/PLAN-50.md",
+  "seq": 50
+}

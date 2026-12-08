@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-244",
+  "slug": "cli-start-chat-dialogue",
+  "workstream": "WS-07",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-244-cli-start-chat-dialogue",
+  "pr": "762",
+  "landing": "landings/PLAN-244.md",
+  "seq": 244
+}
