@@ -172,16 +172,18 @@ final class StatusCommand implements Callable<Integer> {
      */
     private void printStatusJson(PrintWriter out, HttpResponse statusRead) throws IOException {
         if (project != null && !".".equals(project)) {
-            try {
-                var detailRes = context.runtime(false).send(HttpRequest.get(projectPath(project)));
-                if (detailRes.status() == 200) {
-                    out.println(detailRes.bodyText());
-                    out.flush();
-                    return;
-                }
-            } catch (IOException _) {
-                // Fall back to status json
+            var detailRes = context.runtime(false).send(HttpRequest.get(projectPath(project)));
+            if (detailRes.status() == 200) {
+                out.println(detailRes.bodyText());
+                out.flush();
+                return;
             }
+            if (detailRes.status() != 404) {
+                // A refused detail is the run's refusal, never a silent fall of the document back to
+                // the status body: a script asked for one project and would be handed another.
+                throw new OperatorRefusedException("status --project", detailRes);
+            }
+            // A 404 is a runtime without the detail route: the status body is the document then.
         }
         out.println(statusRead.bodyText());
         out.flush();

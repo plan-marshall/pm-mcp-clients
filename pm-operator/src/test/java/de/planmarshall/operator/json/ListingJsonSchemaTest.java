@@ -11,6 +11,7 @@ package de.planmarshall.operator.json;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
@@ -22,6 +23,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.function.Function;
 
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.PmOperator;
@@ -187,6 +189,58 @@ class ListingJsonSchemaTest {
                             () -> assertEquals(0, run.exitCode(), verb + " exits 0: " + run.err()),
                             () -> assertEquals(body + "\n", run.out(),
                                                 verb + " prints the runtime's document unchanged"));
+    }
+
+    @Test
+    @DisplayName("a refused project detail is the run's refusal, never a fallback to the status body")
+    void refusedProjectDetailIsTheRunsRefusal() throws Exception {
+        var projectId = Generators.letterStrings(4, 10).next();
+        serveRefusingDetail(projectId, 403);
+
+        var run = execute("status", "--json", "--project", projectId);
+
+        assertAll(
+                            () -> assertEquals(1, run.exitCode(), "a refused detail exits 1: " + run.out()),
+                            () -> assertEquals("", run.out(), "no other document reaches stdout: " + run.out()),
+                            () -> assertEquals("project_not_enrolled", code(run.err()),
+                                                "the refusal names the runtime's code: " + run.err()));
+    }
+
+    @Test
+    @DisplayName("a runtime without the detail route answers the status body")
+    void missingDetailRouteAnswersTheStatusBody() throws Exception {
+        var projectId = Generators.letterStrings(4, 10).next();
+        var status = "{\"status\":\"ready\"}";
+        serveRefusingDetail(projectId, 404);
+
+        var run = execute("status", "--json", "--project", projectId);
+
+        assertPassedThrough(run, status, "status --json on a runtime without the detail route");
+    }
+
+    /**
+     * Serves the status read and answers the project detail with one status and body.
+     *
+     * @param projectId the project whose detail is refused
+     * @param detailStatus the status the detail read answers
+     */
+    private void serveRefusingDetail(String projectId, int detailStatus) throws IOException {
+        writeLiveRecord();
+        fixture.start((request, response) -> {
+            if (("/api/v1/status?project=" + projectId).equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\"}");
+            } else if (("/api/v1/projects/" + projectId).equals(request.target())) {
+                response.send(detailStatus, null, "{\"error\":\"project_not_enrolled\",\"message\":\"no project\"}");
+            } else {
+                response.send(404, null, "{\"error\":\"not_found\"}");
+            }
+        });
+    }
+
+    private static String code(String err) throws IOException {
+        var document = JsonTree.asObject(JsonTree.parse(err.strip()));
+        assertNotNull(document, "the error is one document: " + err);
+        return JsonTree.string(document, "error");
     }
 
     private void serve(Function<String, String> bodyFor) throws IOException {
