@@ -327,7 +327,7 @@ class OperatorStateResourceTest {
 
     @Test
     @DisplayName("an absent items, links, texts or proposal member reads as an empty list")
-    void absentListsReadEmpty() throws IOException {
+    void absentListsReadEmpty() throws Exception {
         var json = """
                 {
                   "scope": {"kind": "plan", "id": "plan-2026-042"},

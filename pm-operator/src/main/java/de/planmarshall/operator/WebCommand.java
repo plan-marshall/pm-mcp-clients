@@ -698,7 +698,8 @@ public final class WebCommand implements Callable<Integer> {
                     if ("b".equalsIgnoreCase(trimmed) || "back".equalsIgnoreCase(trimmed)) {
                         return false;
                     }
-                    termOut.println(MessageCatalogue.format(locale, "operator.devices.revoke_help", Map.of()));
+                    termOut.println(AsciiOutput.text(context,
+                                        MessageCatalogue.format(locale, "operator.devices.revoke_help", Map.of())));
                     termOut.flush();
                 }
             }

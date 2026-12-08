@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -612,6 +613,149 @@ class AsciiOutputPromptsTest {
         assertAll(
                             () -> assertAllAscii(bytes, "CredentialsCommand"),
                             () -> assertTrue(text.contains("> "), text + " err=" + err));
+    }
+
+    @Test
+    @DisplayName("a --json verb typed in the console writes the one-shot bytes under LANG=C")
+    void consoleJsonVerbWritesTheOneShotBytesUnderLangC() throws Exception {
+        startMachineWithNonAsciiText();
+        var env = langCEnv();
+
+        var oneShotStatus = oneShot(env, "status", "--json");
+        var oneShotPlans = oneShot(env, "plans", "--json");
+        var oneShotNeeds = oneShot(env, "needs", "--json");
+        var oneShotSystem = oneShot(env, "system", "--json");
+        var console = consoleRun(env, "status --json", "plans --json", "needs --json", "system --json", "exit");
+
+        assertAll(
+                            () -> assertTrue(console.contains(oneShotStatus.strip()),
+                                                "status --json in the console is not the one-shot bytes: " + console),
+                            () -> assertTrue(console.contains(oneShotPlans.strip()),
+                                                "plans --json in the console is not the one-shot bytes: " + console),
+                            () -> assertTrue(console.contains(oneShotNeeds.strip()),
+                                                "needs --json in the console is not the one-shot bytes: " + console),
+                            () -> assertTrue(console.contains(oneShotSystem.strip()),
+                                                "system --json in the console is not the one-shot bytes: " + console),
+                            () -> assertTrue(console.contains(NON_ASCII_TEXT),
+                                                "the machine-readable document keeps its own characters: " + console));
+    }
+
+    @Test
+    @DisplayName("a refused --json request in the console keeps its error unconverted under LANG=C")
+    void consoleRefusedJsonKeepsTheErrorUnconvertedUnderLangC() throws Exception {
+        fixture.start((request, response) -> {
+            if ("/api/v1/status".equals(request.target())) {
+                response.json(200, READY_STATUS);
+            } else if ("/api/v1/web/devices".equals(request.target())) {
+                response.json(200, "[]");
+            } else {
+                response.send(404, null, "{\"error\":\"project_not_enrolled\",\"message\":\"no project\"}");
+            }
+        });
+        var env = langCEnv();
+
+        var console = consoleRun(env, "plans --json", "exit");
+
+        // The run's argv says machine-readable, so its error stream is the raw one: the renderer's
+        // cross reaches the terminal as the glyph, never as its ASCII fallback.
+        assertTrue(console.contains(Glyphs.CROSS + " "),
+                            "the refusal of a --json run is the renderer's, unconverted: " + console);
+    }
+
+    @Test
+    @DisplayName("WebCommand devices revoke help keeps every byte ASCII under LANG=C and the interface locale de")
+    void webDevicesRevokeHelpConvertsUnderLangCAndGerman() throws Exception {
+        var now = Instant.now().toString();
+        fixture.start((request, response) -> {
+            if ("/api/v1/web/devices".equals(request.target())) {
+                response.json(200, """
+                                    [{"device_id":"dev-1","label":"Firefox","paired_from":"loopback",
+                                      "created_at":"%s","last_used_at":"%s"}]
+                                    """.formatted(now, now));
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"web\":{\"enabled\":true,\"lan\":false,\"port\":7420}}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var termOut = new ByteArrayOutputStream();
+        var env = langCEnv();
+        var context = new OperatorContext(env, tempDir, true,
+                            new ClientEnvironment("de_DE.UTF-8", false, List.of(), env),
+                            () -> new DumbTerminal(
+                                                new ByteArrayInputStream("x\nb\n".getBytes(StandardCharsets.UTF_8)),
+                                                termOut),
+                            null);
+
+        PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                            "web", "devices", "revoke", "dev-1");
+
+        var bytes = termOut.toByteArray();
+        var text = new String(bytes, StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertAllAscii(bytes, "WebCommand revoke help"),
+                            () -> assertTrue(text.contains("best?tigt"),
+                                                "the German revoke help reached the terminal, converted: " + text));
+    }
+
+    /** The non-ASCII text the machine-readable documents carry. */
+    private static final String NON_ASCII_TEXT = "B\u00fcro";
+
+    /** The ready status the console's entry flow reads. */
+    private static final String READY_STATUS = "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                        + "\"web\":{\"enabled\":false,\"port\":7420}}";
+
+    private void startMachineWithNonAsciiText() throws IOException {
+        fixture.start((request, response) -> {
+            var target = request.target();
+            if ("/api/v1/status".equals(target)) {
+                response.json(200, "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
+                                    + "\"web\":{\"enabled\":false,\"port\":7420},"
+                                    + "\"machine\":\"" + NON_ASCII_TEXT + "\"}");
+            } else if ("/api/v1/web/devices".equals(target)) {
+                response.json(200, "[]");
+            } else if ("/api/v1/projects".equals(target)) {
+                response.json(200, "{\"projects\":[{\"project_id\":\"p-buro\",\"display_name\":\""
+                                    + NON_ASCII_TEXT + " AG\",\"active_plans_count\":1,"
+                                    + "\"active_epics_count\":0,\"needs_operator_count\":1,"
+                                    + "\"setup_needs_operator\":false}]}");
+            } else if ("/api/v1/projects/p-buro".equals(target)) {
+                response.json(200, "{\"project_id\":\"p-buro\",\"display_name\":\"" + NON_ASCII_TEXT
+                                    + " AG\",\"plans\":[{\"plan_id\":\"buro-plan\",\"title\":\"" + NON_ASCII_TEXT
+                                    + " bauen\",\"current_phase\":\"execute\",\"phase_state\":\"running\","
+                                    + "\"tasks_done\":1,\"tasks_total\":2}],\"epics\":[],"
+                                    + "\"alongside_landings\":[]}");
+            } else if (target.startsWith("/api/v1/machine/needs-operator")) {
+                response.json(200, "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,"
+                                    + "\"total\":1,\"items\":[{\"kind\":\"decision\",\"blocks\":\"plan\","
+                                    + "\"subject\":\"" + NON_ASCII_TEXT + " entscheiden\"}]}");
+            } else if ("/api/v1/system".equals(target)) {
+                response.json(200, "{\"status\":\"ready\",\"machine\":\"" + NON_ASCII_TEXT + "\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+    }
+
+    private String oneShot(Map<String, String> env, String... args) {
+        var standardOut = new StringWriter();
+        var standardErr = new StringWriter();
+        var context = new OperatorContext(env, tempDir, false, ClientEnvironment.capture(env), null, null);
+        var code = PmOperator.execute(context, new PrintWriter(standardOut, true),
+                            new PrintWriter(standardErr, true), args);
+        assertEquals(0, code, "one-shot " + String.join(" ", args) + " exited " + code + ": " + standardErr);
+        return standardOut.toString();
+    }
+
+    private String consoleRun(Map<String, String> env, String... commands) throws Exception {
+        var input = new ByteArrayInputStream((String.join("\n", commands) + "\n")
+                            .getBytes(StandardCharsets.UTF_8));
+        var rendered = new ByteArrayOutputStream();
+        var context = new OperatorContext(env, tempDir, true,
+                            new ClientEnvironment("en_US.UTF-8", false, List.of(), env),
+                            () -> new DumbTerminal(input, rendered), null);
+        assertEquals(0, new PmConsole(context).run());
+        return rendered.toString(StandardCharsets.UTF_8);
     }
 
     @Test
