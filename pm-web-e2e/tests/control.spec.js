@@ -398,7 +398,7 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
 
   test('opens a plan’s actions from its row in Running Work', async ({ page, request }) => {
     await pairBrowser(page, request);
-    await page.getByRole('button', { name: /Running work/i }).click();
+    await page.getByRole('link', { name: /Running work/i }).click();
 
     await page.getByTestId('overview-actions-fix-relay').click();
 
@@ -410,7 +410,7 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     request,
   }) => {
     await pairBrowser(page, request);
-    await page.getByRole('button', { name: /Running work/i }).click();
+    await page.getByRole('link', { name: /Running work/i }).click();
 
     const trigger = page.getByTestId('overview-actions-fix-relay');
 

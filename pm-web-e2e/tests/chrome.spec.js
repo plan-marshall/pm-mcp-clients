@@ -294,10 +294,12 @@ test.describe('The app shell on fully-onboarded', () => {
 
     const bar = page.getByTestId('bottom-bar');
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole('button')).toHaveCount(4);
+    // The three destinations are links; More opens the sheet and stays the bar's only button.
+    await expect(bar.getByRole('link')).toHaveCount(3);
+    await expect(bar.getByRole('button')).toHaveCount(1);
     const labels = await bar
-      .getByRole('button')
-      .evaluateAll((buttons) => buttons.map((button) => (button.textContent ?? '').trim()));
+      .locator('.bottom-bar__item')
+      .evaluateAll((items) => items.map((item) => (item.textContent ?? '').trim()));
     expect(labels[0]).toContain('What waits');
     expect(labels[1]).toContain('Running work');
     expect(labels[2]).toContain('Decisions');
