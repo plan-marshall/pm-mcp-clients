@@ -30,8 +30,12 @@ test.describe('Fully onboarded showroom', () => {
   });
 
   test('shows the populated rail badges and the running work overview', async ({ page }) => {
-    await expect(page.getByTestId('nav-decisions-btn-count')).toHaveText('3');
-    await expect(page.getByTestId('nav-reports-btn-count')).toHaveText('5');
+    await expect(
+      page.getByTestId('nav-decisions-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('3');
+    await expect(
+      page.getByTestId('nav-reports-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('5');
 
     // The app opens on what waits; the running work is one step away, from the rail.
     await page.getByTestId('nav-overview-btn').click();

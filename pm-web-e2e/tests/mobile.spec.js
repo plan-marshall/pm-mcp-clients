@@ -151,8 +151,12 @@ test.describe('Mobile viewports (WEB-1)', () => {
 
     // The rail is hidden on a phone, so the counts it carries must stand beside the labels here.
     // The reports moved into the More sheet, so More carries their unread count.
-    await expect(page.getByTestId('bottom-decisions-count')).toHaveText('3');
-    await expect(page.getByTestId('bottom-more-count')).toHaveText('5');
+    await expect(
+      page.getByTestId('bottom-decisions-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('3');
+    await expect(
+      page.getByTestId('bottom-more-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('5');
 
     await more.click();
     const sheet = page.getByTestId('dialog');
