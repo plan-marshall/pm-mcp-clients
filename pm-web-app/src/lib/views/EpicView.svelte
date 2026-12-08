@@ -89,9 +89,9 @@
   let chatConnected: ChatStore | null = null;
 
   $effect(() => {
-    // The page docks no chat before the first read settles: only then does it know whether the
-    // epic has ended, and an ended epic docks no live chat (`chat.adoc#placement`).
-    if (!chatShown || !firstLoadSettled) {
+    // The page docks no chat before its own epic read has answered: only then does it know whether
+    // the epic has ended, and an ended epic docks no live chat (`chat.adoc#placement`).
+    if (!chatShown || epic === null) {
       return;
     }
     const key = subjectKeyFor(chatTarget);
@@ -166,8 +166,6 @@
   );
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
-  /** Whether the first read of the epic has settled, so the page knows whether the epic has ended. */
-  let firstLoadSettled = $state(false);
   /** The code of a failed epic-resource read: the page keeps the epic's head and says so. */
   let resourceErrorCode = $state<string | null>(null);
   /** Whether a re-read of the epic's resource runs, so its retry can say so. */
@@ -467,7 +465,6 @@
       errorCode = errorCodeOf(process.status === 'rejected' ? process.reason : '');
     }
     if (gen === epicLoadGeneration) {
-      firstLoadSettled = true;
       isLoading = false;
     }
   }
