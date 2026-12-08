@@ -12,6 +12,7 @@ import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { reportBox } from '../test/resizeObserver';
+import { ALL_NAV_ITEMS } from './nav';
 
 const COMPONENT_PATH = path.resolve(__dirname, 'NavRail.svelte');
 
@@ -42,6 +43,8 @@ describe('NavRail component', () => {
       isOnboarded: true,
       isInitialized: true,
       currentRoute: 'projects',
+      openDecisionsCount: 0,
+      unreadReportsCount: 0,
     }));
     attentionStore.update((state) => ({ ...state, total: 0 }));
   });
@@ -55,8 +58,8 @@ describe('NavRail component', () => {
     const entries = Array.from(screen.getByTestId('nav-rail').querySelectorAll('.nav-rail__item'));
     expect(entries[0]).toHaveTextContent('What waits');
     const count = screen.getByTestId('nav-inbox-btn-count');
-    expect(count).toHaveTextContent('4');
-    expect(count).toHaveAttribute('aria-label', '! 4');
+    expect(count).toHaveTextContent('! 4');
+    expect(count.querySelector('[data-testid="count-badge"]')).toHaveClass('count-badge--attention');
   });
 
   it('keeps the entry visible without a count while nothing waits', () => {
@@ -113,6 +116,67 @@ describe('NavRail component', () => {
     });
 
     expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
+  });
+
+  it('keeps destination names first in the collapsed rail, with count words after the label', () => {
+    useCatalogue('en');
+    attentionStore.update((state) => ({ ...state, total: 18 }));
+    runtimeStore.update((state) => ({
+      ...state,
+      openDecisionsCount: 3,
+      unreadReportsCount: 5,
+    }));
+
+    renderRail(true);
+
+    const messages = loadMessages('en');
+    for (const item of ALL_NAV_ITEMS) {
+      const label = messages[item.labelKey];
+      const entry = screen.getByTestId(item.testId);
+      expect(entry).toHaveAccessibleName(new RegExp(`^${label}`));
+    }
+    expect(screen.getByTestId('nav-inbox-btn')).toHaveAccessibleName(/^What waits\s+!\s*18$/);
+    expect(screen.getByTestId('nav-decisions-btn')).toHaveAccessibleName(/^Decisions\s+3 open$/);
+    expect(screen.getByTestId('nav-reports-btn')).toHaveAccessibleName(
+      /^Reports\s+5 unread reports$/,
+    );
+  });
+
+  it('hides collapsed rail labels visually instead of display: none', () => {
+    const stylesheet = stylesheetOf(COMPONENT_PATH);
+    const rule = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__item-label');
+
+    expect(rule).not.toMatch(/display:\s*none/);
+  });
+
+  it('renders CountBadge with attention tone for What waits and neutral for other counts', () => {
+    useCatalogue('en');
+    attentionStore.update((state) => ({ ...state, total: 18 }));
+    runtimeStore.update((state) => ({
+      ...state,
+      openDecisionsCount: 3,
+      unreadReportsCount: 5,
+    }));
+
+    renderRail(false);
+
+    const needsBadge = screen
+      .getByTestId('nav-inbox-btn-count')
+      .querySelector('[data-testid="count-badge"]');
+    expect(needsBadge).toHaveClass('count-badge--attention');
+    expect(needsBadge).toHaveTextContent('! 18');
+
+    const decisionsBadge = screen
+      .getByTestId('nav-decisions-btn-count')
+      .querySelector('[data-testid="count-badge"]');
+    expect(decisionsBadge).toHaveClass('count-badge--neutral');
+    expect(decisionsBadge).toHaveTextContent('3');
+
+    const reportsBadge = screen
+      .getByTestId('nav-reports-btn-count')
+      .querySelector('[data-testid="count-badge"]');
+    expect(reportsBadge).toHaveClass('count-badge--neutral');
+    expect(reportsBadge).toHaveTextContent('5');
   });
 
   describe('the head', () => {

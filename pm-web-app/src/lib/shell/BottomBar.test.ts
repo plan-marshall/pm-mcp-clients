@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import path from 'node:path';
 import { render, fireEvent } from '@testing-library/svelte';
 import BottomBar from './BottomBar.svelte';
 import * as runtime from '../stores/runtime';
 import { runtimeStore } from '../stores/runtime';
+import { attentionStore } from '../stores/attention';
 import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import type { AppRoute } from '../routes';
 
 /**
@@ -35,7 +38,12 @@ function renderBar() {
 
 describe('BottomBar component', () => {
   beforeEach(() => {
-    runtimeStore.update((state) => ({ ...state, unreadReportsCount: 0 }));
+    runtimeStore.update((state) => ({
+      ...state,
+      openDecisionsCount: 0,
+      unreadReportsCount: 0,
+    }));
+    attentionStore.update((state) => ({ ...state, total: 0 }));
   });
 
   it('renders the bar items: What waits, Running work, Decisions, and More', () => {
@@ -107,5 +115,39 @@ describe('BottomBar component', () => {
     await fireEvent.click(getByTestId('bottom-running'));
 
     expect(runningWorkSpy).toHaveBeenCalled();
+  });
+
+  it('renders CountBadge with attention tone for What waits and neutral for Decisions and More', () => {
+    openRoute('overview');
+    attentionStore.update((state) => ({ ...state, total: 18 }));
+    runtimeStore.update((state) => ({
+      ...state,
+      openDecisionsCount: 3,
+      unreadReportsCount: 5,
+    }));
+
+    const { getByTestId } = renderBar();
+
+    const needsBadge = getByTestId('bottom-needs-count').querySelector('[data-testid="count-badge"]');
+    expect(needsBadge).toHaveClass('count-badge--attention');
+    expect(needsBadge).toHaveTextContent('! 18');
+
+    const decisionsBadge = getByTestId('bottom-decisions-count').querySelector(
+      '[data-testid="count-badge"]',
+    );
+    expect(decisionsBadge).toHaveClass('count-badge--neutral');
+    expect(decisionsBadge).toHaveTextContent('3');
+
+    const moreBadge = getByTestId('bottom-more-count').querySelector('[data-testid="count-badge"]');
+    expect(moreBadge).toHaveClass('count-badge--neutral');
+    expect(moreBadge).toHaveTextContent('5');
+  });
+
+  it('allows bottom bar labels to wrap without ellipsis or nowrap', () => {
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'BottomBar.svelte'));
+    const labelRule = ruleOf(stylesheet, '.bottom-bar__label');
+
+    expect(labelRule).not.toMatch(/text-overflow:\s*ellipsis/);
+    expect(labelRule).not.toMatch(/white-space:\s*nowrap/);
   });
 });
