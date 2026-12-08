@@ -322,6 +322,17 @@ class PlansJsonSchemaTest {
                                                 "the ended document does not depend on the project overview"));
     }
 
+    @Test
+    @DisplayName("plans --json=true is the machine-readable spelling picocli accepts")
+    void jsonTrueSpellingIsMachineReadable() throws Exception {
+        fixture = RuntimeFixture.create();
+
+        var run = execute(fixture.environment(), "plans", "--json=true");
+
+        assertEquals(0, run.exitCode(), "the spelling is accepted and the run prints a document: " + run.err());
+        assertEquals("{\"running\":false}\n", run.out(), "the document is the machine-readable one");
+    }
+
     private static String project(String projectId) {
         return "{\"project_id\":\"" + projectId + "\",\"display_name\":\"" + projectId + "\","
                             + "\"active_plans_count\":1,\"active_epics_count\":1,\"needs_operator_count\":0,"

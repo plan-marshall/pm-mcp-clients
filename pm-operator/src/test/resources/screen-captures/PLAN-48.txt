@@ -8,8 +8,9 @@
 #
 # The `*-usage-error-*` lines are USAGE errors (an unknown option, exit code 2), not refusals: the
 # process stops before it reads the runtime. A refused READ (exit 1, nothing on stdout, the refusal
-# on stderr) cannot be captured here, because a PTY merges stdout and stderr into one stream; it is
-# proved at the process level by `PmOperatorProcessIT.plansJsonRefusalSplitStreams` (PLAN-48 D5).
+# on stderr) is captured here only as the merged stream, because a PTY merges stdout and stderr; the
+# split is proved at the process level by `PmOperatorProcessIT.plansJsonRefusalSplitStreams`
+# (PLAN-48 D5).
 #
 # A non-zero-exit line carries the broadcast slot (`-`) and the expected exit code (`2`), so the set
 # waits for the process to leave and records what the usage error wrote instead of failing on the

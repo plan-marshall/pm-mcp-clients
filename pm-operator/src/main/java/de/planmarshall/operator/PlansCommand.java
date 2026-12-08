@@ -46,9 +46,8 @@ import picocli.CommandLine.Spec;
  * Where full-screen is not available, below minimum width, or non-interactive, falls back to
  * the {@link StatusCommand} tree output. With {@code --json} it prints the running work as one
  * machine-readable document instead: the projects, their plans and epics, and what needs the
- * operator, never the runtime's status. With {@code --ended} the run is the status command's
- * ended-work path, so {@code --json --ended} prints the ended work as one machine-readable
- * document.
+ * operator, never the runtime's status. With {@code --json --ended} it is the status command's
+ * ended-work path, so the ended work is one machine-readable document there too.
  */
 @Command(name = "plans", description = "Shows the overview of running work across projects.")
 @OperatorVerb
