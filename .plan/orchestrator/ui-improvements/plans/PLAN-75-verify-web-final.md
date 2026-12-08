@@ -66,11 +66,11 @@ Run the closing checks of the web review: the guard in failing mode, the visual 
 ## Claim Labels
 
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cross-cutting/verification.adoc`
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting CC-V-01; VD-V-06..10; UX-V-13
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: cross-cutting/verification.adoc:12 CC-V-01; visual-design/verification.adoc:41,47,53,58,63 VD-V-06..10; ux/verification.adoc:131 UX-V-13
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): mobile.spec.js changed (PLAN-90 green e2e baseline); verify-web-final.adoc and visual.spec.js still absent (created by this plan, correct). Dependencies PLAN-72/73/74 not landed.
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: verification-results holds three records; visual.spec.js absent; PLAN-72, 73, 74 not landed
+  - verdict: contradicted | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: yes | evidence: PLAN-72 #759, PLAN-73 #757 and PLAN-226 #764 have landed since 616e64c6; still true: visual.spec.js absent, verification-results holds 3 records, PLAN-74 not landed, mobile.spec.js has 320x568 and 375x667
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -85,7 +85,8 @@ Run the closing checks of the web review: the guard in failing mode, the visual 
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-73, PLAN-72, PLAN-74, PLAN-76
+- Depends on: PLAN-73, PLAN-72, PLAN-74, PLAN-76, PLAN-226
+- Dependency notes (cleanup 2026-12-08): PLAN-72 (#759), PLAN-73 (#757) and PLAN-226 (#764) have landed; PLAN-226 joins the declaration because VD-V-09 needs its stylelint gate; PLAN-74 is the one dependency still open (parked).
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-73` (`web-text-guard-failing`), `PLAN-72` (`web-token-cleanup-lint`), `PLAN-74` (`web-design-docs-closure`), `PLAN-76` (`shared-port-assignment`)
 - Overlaps with: other verification plans may update the same analysis matrix (one shared file)
 - Adjacent to: the plans verified; their code stays untouched
@@ -130,8 +131,3 @@ the sibling repository `plan-marshall-documentation`). It creates and edits NO f
 its outcome through its PR and its inbox message. The inbox exception's qualifiers and the
 sole sanctioned write mechanism are stated in
 `persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.
-
-- OBSERVED: `doc/claude_review/verification-results/verify-web-final.adoc` — absent at HEAD 1cc0e10e; created by this plan
-- OBSERVED: `doc/claude_review/README.adoc` — present at HEAD 1cc0e10e
-- OBSERVED: `pm-web-e2e/tests/visual.spec.js` — absent at HEAD 1cc0e10e; created by this plan if the outline keeps it
-- OBSERVED: `pm-web-e2e/tests/mobile.spec.js` — present at HEAD 1cc0e10e

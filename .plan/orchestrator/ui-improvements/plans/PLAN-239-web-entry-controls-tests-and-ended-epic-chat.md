@@ -50,25 +50,25 @@ PLAN-85 put the theme and language controls on all four entry pages, but only th
 ## Claim Labels
 
 - OBSERVED: `ListenerOffView.svelte` draws `<div class="entry-preferences" data-testid="listener-off-preferences">` with `ThemeChoice` and `LocaleSwitch` at `:41-47`, inside the `role="alert"` element opened at `:39`; `ListenerOffView.test.ts` has `describe` groups `the figure`, `the narrow page`, `the texts` and no case that names the preferences — read at `0a8609d4`.
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ListenerOffView.svelte:39,43-47 alert and preferences; ListenerOffView.test.ts has no preferences case
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ListenerOffView.svelte:39 role=alert outer row; :43-47 preferences group inside it; ListenerOffView.test.ts:109 asserts only the alert
 - OBSERVED: `OnboardingView.svelte` draws `onboarding-preferences` in two branches, the project-onboarding one (`:373`, `{#if isProjectOnboarding}`) and the machine one (`:393`); neither `OnboardingView.test.ts` nor `OnboardingView.scenarios.test.ts` names `preferences` — read at `0a8609d4` (`landings/PLAN-85.md` L2-1, re-read by the orchestrator at `27b85c2b`).
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: OnboardingView.svelte:373,393 onboarding-preferences; no preferences test in Onboarding tests
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: OnboardingView.svelte:373 and :393 onboarding-preferences; no preferences match in the OnboardingView tests
 - OBSERVED: `PairingView.test.ts:60-88` is the model: it sets `currentLocale`, `messagesStore` and `themeChoiceStore`, spies `apiClient.getMessages`, clicks the `Dark` radio, clicks the language toggle and restores the state in `finally`.
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PairingView.test.ts:60-88 preferences case; RevokedView.test.ts:70
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: PairingView.test.ts:71 and RevokedView.test.ts:70 assert the preferences group; imports themeChoiceStore
 - OBSERVED: `EpicView.svelte:195` is `const chatShown = $derived(chatOpen && !listColumn)`, `:905` passes `onChat={listColumn ? null : openEpicChat}`, `:234` derives `ended`, `:896` passes `ended={resource?.state === 'ended'}`; `WorkControlPanel.svelte` takes `endedChatOpen` and `onChatClosed` (`:68-70`, `:92-93`) and its `ended` act list is the one `chat` act with the advisory `control.plan.chat_ended.title` (`:163-170`) — read at `0a8609d4`.
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte chatShown :200, ended :239, ended prop :917, onChat :926 (moved +5/+21 by PLAN-204); WorkControlPanel.svelte:68-70,92-93,160-172
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte chatShown :207, ended :246, ended prop :924, onChat :933 (moved +7 since 616e64c6); WorkControlPanel.svelte:68-70,92-93,168 advisory chat_ended
 - OBSERVED: the plan page does it: `PlanView.svelte:320` `chatDocked = chatOpen && ended === null`, `:2230-2234` `ended`, `endedChatOpen={chatOpen && ended !== null}`, `onChatClosed={hidePlanChat}`, `onChat={ended ? null : openPlanChat}` — read at `0a8609d4`.
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanView.svelte:320,2195,2230-2234
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: PlanView.svelte:331 chatDocked=chatOpen&&ended===null; :2239 endedChatOpen; :2240 onChatClosed; :2242 onChat={ended?null:openPlanChat}
 - OBSERVED: `chat.adoc` says ended work (plan or epic) keeps a working composer and its one proposal is the follow-up plan (`doc/design/web-app/chat.adoc` acts-by-state row "ended work (read only)": "the ended plan or epic") — the requirement is read; the page's behaviour for an epic is the defect.
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/design/web-app/chat.adoc:30,34,148,183
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: doc/design/web-app/chat.adoc:30 ended-work row; :34 working composer; :148 follow-up takes Accept's place; :184 Ended work keeps the composer
 - OBSERVED: the ended card's texts are subject-neutral: `control.plan.chat_ended.title` = "Talk about how this work ended; the record stays read-only", `control.chat.follow_up.start` = "Start a plan with it", `control.plan.follow_up.title` = "Start a new plan from what this one ended with" — read at `pm-api/src/main/resources/messages/control.en.properties:15,25,260`; the panel's ended path is generic over `subjectKind` (`WorkControlPanel.svelte:810-850`). The German keys are not read here.
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: control.en.properties:15,25,260; WorkControlPanel.svelte:763,765,864
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: control.en.properties:15,25,260 hold; WorkControlPanel openChat ended path (~:758-770) is generic over subjectKind with epic role decompose
 - HYPOTHESIS: the epic's ended card can start the follow-up plan without an epic-specific route — confirm or refute at the card's follow-up act and `EpicView.svelte`'s decompose/start acts (verify-at-outline). If a route is missing, report it, never add it (`pm-api` stays untouched).
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: client.ts:3425,3435,3462-3470; ChatRegistry.java:2355,273,906; mock accept handler not read
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: client.ts:3425 endedChatPath, :3435 getEndedChat, :3462-3470 acceptFollowUp are generic over plan and epic; the mock accept handler was not read
 - HYPOTHESIS: moving the preferences out of the `role="alert"` keeps the page's layout, because `ListenerOffView`'s `.listener-off__card` is a flex or grid container whose first child the group is — confirm or refute at the view's `<style>` block and by the browser check (verify-at-outline).
-  - verdict: contradicted | checked_at: 616e64c6 | by: ui-improvements/handle-open | rescoped: yes | evidence: ListenerOffView.svelte:39-67 card is a plain block, alert is the outer row; placement decided: inner alert around title, reason and wait (handle-open 2026-12-07, confidence 74)
+  - verdict: contradicted | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: yes | evidence: ListenerOffView.svelte:39 alert is the outer row, .listener-off__card a plain block with the preferences first; placement decided by handle-open 2026-12-07 (inner alert); the file was touched only by PLAN-209 (6 lines)
 - Verify-first clause: re-read the line anchors above at outline; they move with HEAD (PLAN-204 and PLAN-209 both edit `EpicView.svelte`). A refuted claim loops back to re-scope the deliverable it feeds.
-  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause; PLAN-204 moved the EpicView anchors
+  - verdict: unverifiable | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause; the EpicView anchors moved again (+7) since 616e64c6
 
 ## Expected Surface
 
@@ -78,6 +78,11 @@ PLAN-85 put the theme and language controls on all four entry pages, but only th
 - OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/EpicView.test.ts`
 - HYPOTHESIS: `pm-web-app/src/lib/components/WorkControlPanel.svelte` — only if the ended card cannot serve an epic unchanged (verify-at-outline)
+- OBSERVED: `pm-web-app/src/lib/views/OnboardingView.svelte` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/views/PairingView.test.ts` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/views/RevokedView.test.ts` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-web-app/src/lib/views/OnboardingView.scenarios.test.ts` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
 
 ## Dependencies and Sequencing
 
