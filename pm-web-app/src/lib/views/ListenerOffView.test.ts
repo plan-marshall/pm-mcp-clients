@@ -10,6 +10,7 @@ import * as runtimeModule from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
 import { apiClient } from '../api/client';
 import { themeChoiceStore } from '../shell/preferences';
+import { applyTheme } from '../theme';
 import { makeRuntimeState } from '../test/runtimeState';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -79,6 +80,8 @@ describe('ListenerOffView', () => {
       currentLocale.set('en');
       messagesStore.set(loadMessages('en'));
       themeChoiceStore.set('system');
+      applyTheme('system');
+      expect(document.documentElement.dataset.theme).not.toBe('dark');
       vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
         loadMessages(locale as 'en' | 'de'),
       );
@@ -86,22 +89,25 @@ describe('ListenerOffView', () => {
       try {
         render(ListenerOffView);
 
-        expect(screen.getByTestId('listener-off-preferences')).toBeInTheDocument();
-        expect(screen.getByTestId('listener-off-theme-dark')).toBeInTheDocument();
-        expect(screen.getByTestId('listener-off-language-toggle')).toBeInTheDocument();
+        const preferences = screen.getByTestId('listener-off-preferences');
+        expect(within(preferences).getByTestId('listener-off-theme-dark')).toBeInTheDocument();
+        expect(within(preferences).getByTestId('listener-off-language-toggle')).toBeInTheDocument();
 
-        await fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+        await fireEvent.click(within(preferences).getByRole('radio', { name: 'Dark' }));
         expect(get(themeChoiceStore)).toBe('dark');
         expect(document.documentElement.dataset.theme).toBe('dark');
 
-        await fireEvent.click(screen.getByTestId('listener-off-language-toggle'));
+        await fireEvent.click(within(preferences).getByTestId('listener-off-language-toggle'));
         await waitFor(() => expect(get(currentLocale)).toBe('de'));
         // The texts are in the other language now: the theme option reads German.
-        expect(screen.getByTestId('listener-off-theme-dark')).toHaveTextContent('Dunkel');
+        expect(within(preferences).getByTestId('listener-off-theme-dark')).toHaveTextContent(
+          'Dunkel',
+        );
       } finally {
         currentLocale.set('en');
         messagesStore.set(loadMessages('en'));
         themeChoiceStore.set('system');
+        applyTheme('system');
       }
     });
   });
@@ -114,7 +120,8 @@ describe('ListenerOffView', () => {
       const view = screen.getByTestId('listener-off-view');
       const alert = within(view).getByRole('alert');
 
-      // The static message is what the alert announces: the title and the closed-at line.
+      // The row keeps the layout and loses the announcement; the inner message carries it.
+      expect(view).not.toHaveAttribute('role', 'alert');
       expect(within(alert).getByRole('heading', { level: 1 })).toHaveTextContent(
         'This machine is not reachable over the network now',
       );
@@ -124,9 +131,7 @@ describe('ListenerOffView', () => {
       expect(within(alert).queryByRole('radio')).toBeNull();
       expect(within(alert).queryByRole('button')).toBeNull();
       expect(within(alert).queryByTestId('listener-off-preferences')).toBeNull();
-      expect(
-        alert.contains(screen.getByTestId('listener-off-preferences')),
-      ).toBe(false);
+      expect(alert.contains(screen.getByTestId('listener-off-preferences'))).toBe(false);
       expect(
         alert.contains(
           screen.getByRole('button', { name: loadMessages('en')['web.offline.reconnecting'] }),
@@ -172,8 +177,7 @@ describe('ListenerOffView', () => {
       const view = screen.getByTestId('listener-off-view');
       const alert = within(view).getByRole('alert');
 
-      expect(alert).toHaveTextContent('This machine is not reachable over the network now');
-      expect(within(view).getByRole('heading', { level: 1 })).toHaveTextContent(
+      expect(within(alert).getByRole('heading', { level: 1 })).toHaveTextContent(
         'This machine is not reachable over the network now',
       );
       expect(view).toHaveTextContent('This machine is not reachable over the network.');

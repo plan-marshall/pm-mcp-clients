@@ -7,6 +7,7 @@ import { apiClient, type OnboardingState } from '../api/client';
 import { runtimeStore } from '../stores/runtime';
 import { currentLocale, messagesStore } from '../i18n';
 import { themeChoiceStore } from '../shell/preferences';
+import { applyTheme } from '../theme';
 import { makeRuntimeState } from '../test/runtimeState';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -361,16 +362,19 @@ describe('OnboardingView component', () => {
 
   describe('the choices', () => {
     /**
-     * Puts the language and theme back where the next case starts from, whatever the run did.
+     * Puts the language, the theme and the document back where the next case starts from, whatever
+     * the run did.
      */
     function restoreChoices(): void {
       currentLocale.set('en');
       messagesStore.set(loadMessages('en'));
       themeChoiceStore.set('system');
+      applyTheme('system');
     }
 
     it('offers the theme and language choices in the machine branch and applies them at once', async () => {
       restoreChoices();
+      expect(document.documentElement.dataset.theme).not.toBe('dark');
       vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
         loadMessages(locale as 'en' | 'de'),
       );
@@ -378,8 +382,9 @@ describe('OnboardingView component', () => {
       try {
         render(OnboardingView);
 
+        // The machine branch draws the step frame; the project branch draws its own view instead.
+        expect(screen.getByTestId('onboarding-view')).toBeInTheDocument();
         const preferences = screen.getByTestId('onboarding-preferences');
-        expect(preferences).toBeInTheDocument();
         expect(within(preferences).getByTestId('onboarding-theme-dark')).toBeInTheDocument();
         expect(within(preferences).getByTestId('onboarding-language-toggle')).toBeInTheDocument();
 
@@ -398,6 +403,7 @@ describe('OnboardingView component', () => {
 
     it('offers the same choices in the project-onboarding branch and applies them at once', async () => {
       restoreChoices();
+      expect(document.documentElement.dataset.theme).not.toBe('dark');
       runtimeStore.update((state) => ({
         ...state,
         currentRoute: 'project-onboarding',
@@ -413,8 +419,9 @@ describe('OnboardingView component', () => {
       try {
         render(OnboardingView);
 
+        // The project branch's own view answers the failed read: the machine frame never draws it.
+        expect(await screen.findByTestId('project-onboarding-error')).toBeInTheDocument();
         const preferences = screen.getByTestId('onboarding-preferences');
-        expect(preferences).toBeInTheDocument();
         expect(within(preferences).getByTestId('onboarding-theme-dark')).toBeInTheDocument();
         expect(within(preferences).getByTestId('onboarding-language-toggle')).toBeInTheDocument();
 
