@@ -1410,9 +1410,9 @@ describe('EpicView component', () => {
     runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
 
     render(EpicView);
-    await screen.findByTestId('side-column');
+    await screen.findByTestId('chat');
 
-    expect(screen.getByTestId('chat')).toBeInTheDocument();
+    expect(screen.getByTestId('side-column')).toBeInTheDocument();
 
     // A draft typed here stays with the chat across a hide.
     await fireEvent.input(screen.getByRole('textbox', { name: 'Your message' }), {
@@ -1504,9 +1504,70 @@ describe('EpicView component', () => {
 
     render(EpicView);
 
-    expect(await screen.findByTestId('side-column')).toBeInTheDocument();
-    expect(screen.getByTestId('chat')).toBeInTheDocument();
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    expect(screen.getByTestId('side-column')).toBeInTheDocument();
     expect(endedChat).not.toHaveBeenCalled();
+  });
+
+  it('connects no live chat stream when the open chat follows the view to an ended epic', async () => {
+    const endedEpic: EpicProcess = {
+      ...mockEpic,
+      epic_id: 'relay-v2',
+      title: 'relay-v2',
+      state: 'ended',
+    };
+    const endedResource: EpicResource = {
+      ...mockResource,
+      epic_id: 'relay-v2',
+      state: 'ended',
+      terminal_reason: 'completed',
+    };
+    vi.spyOn(apiClient, 'getEpicProcess').mockImplementation(async (id: string) =>
+      id === 'relay-v2' ? endedEpic : mockEpic,
+    );
+    vi.spyOn(apiClient, 'getEpicResource').mockImplementation(async (id: string) =>
+      id === 'relay-v2' ? endedResource : mockResource,
+    );
+    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue(null);
+    const released = vi.fn();
+    const pathEvents = vi
+      .spyOn(apiClient, 'subscribePathEvents')
+      .mockReturnValue(released);
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve({
+          id: 'C-0002',
+          subject: { kind: 'epic', id: 'relay-hardening' },
+          role: { name: 'decompose', model: 'sonnet' },
+          scope: 'epic',
+          state: 'chat.open',
+          context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+          proposal: null,
+          turns: [],
+          before: null,
+        }) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+    // A's live chat docks, and the page subscribes to A's stream.
+    await screen.findByTestId('chat');
+    expect(
+      pathEvents.mock.calls.some(([path]) =>
+        String(path).includes('/epics/relay-hardening/events'),
+      ),
+    ).toBe(true);
+
+    pathEvents.mockClear();
+    runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-v2' }));
+
+    // The open chat follows the view to B: B is ended, so the panel draws its ended card and no
+    // live chat store opens — the view never subscribes to B's stream.
+    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+    await waitFor(() => expect(pathEvents).not.toHaveBeenCalled());
   });
 
   describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
