@@ -190,8 +190,12 @@ class EndedWorkLevelTest {
         var rows = level.rows("de", clock, false);
 
         assertEquals(2, rows.size());
-        assertTrue(rows.get(0).line().contains("ohne Änderung"));
-        assertTrue(rows.get(1).line().contains("abgebrochen"));
+        assertTrue(rows.get(0).line().contains("gleich"));
+        assertTrue(rows.get(1).line().contains("storniert"));
+        for (var row : rows) {
+            var state = row.layout().compose(100, true).getFirst().text();
+            assertFalse(state.contains("\u2026"), "the German state word fits the column: " + state);
+        }
     }
 
     @Test

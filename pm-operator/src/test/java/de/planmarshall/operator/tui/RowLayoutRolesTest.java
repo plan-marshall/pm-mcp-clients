@@ -56,9 +56,14 @@ class RowLayoutRolesTest {
     private static final String PROJECT = "p" + word();
     private static final String TREE_PLAN = "tree" + word();
     private static final String TREE_TITLE = "P" + word();
+    private static final String TREE_NODE = "n" + word();
+    private static final String TASK_ROLE = "role" + word();
+    private static final String TASK_HARNESS = "harness" + word();
+    private static final String TASK_MODEL = "model" + word();
     private static final String TASK_DONE = "T" + word();
     private static final String TASK_FAILED = "T" + word();
     private static final String TASK_WAITING = "T" + word();
+    private static final String REPORT_ID = "rep" + word();
     private static final String PLAN_DONE = "done" + word();
     private static final String PLAN_FAILED = "failed" + word();
     private static final String PLAN_ATTENTION = "attention" + word();
@@ -73,28 +78,31 @@ class RowLayoutRolesTest {
                         {"plan_id":"%1$s","title":"%2$s","project":{"project_id":"%3$s","display_name":"%3$s"},
                           "current_phase":"execute","phase_state":"running",
                           "nodes":[
-                            {"node_id":"ex","title":"phase execute","kind":"phase","state":"running",
+                            {"node_id":"%7$s","title":"phase execute","kind":"phase","state":"running",
                              "leaf_tasks":[
-                               {"task_id":"%4$s","role":"implement","harness":"h","model":"m","attempt":1,
+                               {"task_id":"%4$s","role":"%8$s","harness":"%9$s","model":"%10$s","attempt":1,
                                 "status":"done","outcome":"success"},
-                               {"task_id":"%5$s","role":"implement","harness":"h","model":"m","attempt":1,
+                               {"task_id":"%5$s","role":"%8$s","harness":"%9$s","model":"%10$s","attempt":1,
                                 "status":"failed","outcome":"failure"},
-                               {"task_id":"%6$s","role":"implement","harness":"h","model":"m","attempt":1,
+                               {"task_id":"%6$s","role":"%8$s","harness":"%9$s","model":"%10$s","attempt":1,
                                 "status":"waiting"}]}],
-                          "current_position_path":["ex","%4$s"]}
-                        """.formatted(TREE_PLAN, TREE_TITLE, PROJECT, TASK_DONE, TASK_FAILED, TASK_WAITING);
+                          "current_position_path":["%7$s","%4$s"]}
+                        """.formatted(TREE_PLAN, TREE_TITLE, PROJECT, TASK_DONE, TASK_FAILED, TASK_WAITING,
+                                            TREE_NODE, TASK_ROLE, TASK_HARNESS, TASK_MODEL);
 
     private static final String DETAIL = """
                         {"project_id":"%1$s","display_name":"%1$s",
                           "plans":[
-                            {"plan_id":"%2$s","title":"Done work","current_phase":"execute","phase_state":"done"},
-                            {"plan_id":"%3$s","title":"Failed work","current_phase":"execute","phase_state":"failed"},
-                            {"plan_id":"%4$s","title":"Attention work","current_phase":"refine",
+                            {"plan_id":"%2$s","title":"%6$s","current_phase":"execute","phase_state":"done"},
+                            {"plan_id":"%3$s","title":"%7$s","current_phase":"execute","phase_state":"failed"},
+                            {"plan_id":"%4$s","title":"%8$s","current_phase":"refine",
                              "phase_state":"waiting","needs_operator_kind":"decision","needs_operator_count":1},
-                            {"plan_id":"%5$s","title":"Attention two","current_phase":"refine",
+                            {"plan_id":"%5$s","title":"%9$s","current_phase":"refine",
                              "phase_state":"waiting","needs_operator_kind":"decision","needs_operator_count":2}],
                           "epics":[],"alongside_landings":[]}
-                        """.formatted(PROJECT, PLAN_DONE, PLAN_FAILED, PLAN_ATTENTION, PLAN_ATTENTION_TWO);
+                        """.formatted(PROJECT, PLAN_DONE, PLAN_FAILED, PLAN_ATTENTION, PLAN_ATTENTION_TWO,
+                                            "Done " + word(), "Failed " + word(), "Attention " + word(),
+                                            "Second " + word());
 
     private static final String SYSTEM = """
                         {"runtime":{"version":"0.9.1","build":"b","started_at":"today 08:14","uptime_seconds":60,
@@ -153,19 +161,14 @@ class RowLayoutRolesTest {
      */
     private static void assertPlainCell(List<TuiSegment> segments, String cell) {
         var off = Style.forEnvironment(true, Map.of("NO_COLOR", "1"));
-        var painted = new StringBuilder();
-        for (var segment : segments) {
-            if (!segment.text().contains(cell)) {
-                continue;
-            }
-            var role = segment.role();
-            painted.append(role == null ? segment.text() : off.paint(role, segment.text()));
-        }
+        var named = segments.stream().filter(segment -> segment.text().contains(cell)).findFirst()
+                            .orElseThrow(() -> new AssertionError("no cell carries " + cell + ": " + segments));
+        var painted = named.role() == null ? named.text() : off.paint(named.role(), named.text());
         var sgr = "\u001b\\[[0-9;]*m";
         assertAll(
-                            () -> assertTrue(painted.length() > 0, "no cell carries " + cell + ": " + segments),
-                            () -> assertTrue(painted.toString().replaceAll(sgr, "").contains(cell),
-                                                painted.toString()));
+                            () -> assertTrue(named.text().contains(cell), named.text()),
+                            () -> assertEquals(named.text(), painted.replaceAll(sgr, ""),
+                                                "NO_COLOR keeps the named cell's text: " + painted));
     }
 
     @Nested
@@ -262,7 +265,7 @@ class RowLayoutRolesTest {
     class Reports {
 
         private TuiRow reportRow() {
-            var report = new ReportItem("rep-1", new ReportFrom("x", null, REPORT_PLAN),
+            var report = new ReportItem(REPORT_ID, new ReportFrom(PROJECT, null, REPORT_PLAN),
                                 ReportKind.PLAN_ENDED, REPORT_PLAN + " ended: merged", Map.of(), null,
                                 Instant.parse("2026-10-20T12:00:00Z"),
                                 Instant.parse("2026-10-20T12:00:00Z"), null, null, null, null);

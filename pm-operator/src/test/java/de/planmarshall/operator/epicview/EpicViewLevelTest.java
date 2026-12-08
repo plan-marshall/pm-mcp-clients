@@ -143,7 +143,7 @@ class EpicViewLevelTest {
         assertTrue(text.contains("relay-reconnect-backoff"), text);
         assertTrue(text.contains("shipped"), text);
         assertTrue(text.contains("#211"), text);
-        assertTrue(text.contains("paused by you"), text);
+        assertTrue(text.contains("paused"), text);
         assertTrue(text.contains("staged"), text);
         assertTrue(text.contains("can start"), text);
         assertTrue(text.contains("after relay-auth-v2"), text);
@@ -173,6 +173,28 @@ class EpicViewLevelTest {
                                                     drawn),
                                 () -> assertEquals(Style.Role.DONE,
                                                     roleOf(layout.compose(columns, true), "shipped")));
+        }
+        var at80 = text(layout.compose(80, false));
+        assertAll(
+                            () -> assertFalse(at80.contains("\n"), at80),
+                            () -> assertTrue(at80.startsWith("✓ shipped"), at80),
+                            () -> assertTrue(at80.contains("relay-reconnect-backoff"), at80));
+        var staged = view.rows("en").stream()
+                            .filter(candidate -> candidate.id().equals(
+                                                EpicViewLevel.PLAN_PREFIX + "relay-reconnect-metrics"))
+                            .findFirst().orElseThrow();
+        var stagedDrawn = text(staged.layout().compose(120, true));
+        assertAll(
+                            () -> assertTrue(stagedDrawn.indexOf("staged") < stagedDrawn.indexOf(
+                                                "relay-reconnect-metrics"), stagedDrawn),
+                            () -> assertTrue(stagedDrawn.indexOf("relay-reconnect-metrics") < stagedDrawn.indexOf(
+                                                "can start"), stagedDrawn));
+        for (var planId : List.of("relay-reconnect-docs", "relay-auth-v2")) {
+            var de = view.rows("de").stream()
+                                .filter(candidate -> candidate.id().equals(EpicViewLevel.PLAN_PREFIX + planId))
+                                .findFirst().orElseThrow();
+            var state = de.layout().compose(120, true).getFirst().text();
+            assertFalse(state.contains("\u2026"), "the German state word fits the column: " + state);
         }
     }
 
