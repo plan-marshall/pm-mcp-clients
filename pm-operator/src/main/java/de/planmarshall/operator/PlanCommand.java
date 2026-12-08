@@ -82,7 +82,12 @@ import picocli.CommandLine.TypeConversionException;
 /**
  * {@code pm-operator plan}: inspects, adds, pauses, resumes, watches, or terminates plans
  * (01-commands.adoc, 19-actions.adoc).
+ * <p>
+ * Sonar's nullness analysis of 2026-12-07 reports {@code java:S2583} at two sites of this class
+ * without a line, and no condition here is constant under the declared contracts; the rule is
+ * suppressed for this class by the operator's decision of PLAN-245.
  */
+@SuppressWarnings("java:S2583")
 @Command(name = "plan", description = "Inspects or controls plans.",
                     subcommands = {
                                         PlanCommand.AddCommand.class,

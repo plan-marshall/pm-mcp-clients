@@ -48,7 +48,12 @@ import picocli.CommandLine.Spec;
  * {@code pm-operator status}: prints the runtime status and overview tree of running projects,
  * plans, and epics from {@code GET /api/v1/status} and {@code GET /api/v1/projects}.
  * Never starts the runtime and writes nothing.
+ * <p>
+ * Sonar's nullness analysis of 2026-12-07 reports {@code java:S2583} at two sites of this class
+ * without a line, and no condition here is constant under the declared contracts; the rule is
+ * suppressed for this class by the operator's decision of PLAN-245.
  */
+@SuppressWarnings("java:S2583")
 @Command(name = "status", description = "Shows the runtime status; never starts the runtime.")
 final class StatusCommand implements Callable<Integer> {
 

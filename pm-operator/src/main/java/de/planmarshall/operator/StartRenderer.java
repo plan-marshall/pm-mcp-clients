@@ -43,7 +43,12 @@ import de.planmarshall.operator.tui.Style;
  * Renders the starting dialogue of the terminal client (design <em>Terminal Client: Starting
  * Work</em>). Every word comes from the message catalogue; every value that came from outside the
  * machine passes through {@link TerminalSanitizer} before it reaches the terminal.
+ * <p>
+ * Sonar's nullness analysis of 2026-12-07 reports {@code java:S2583} at one site of this class
+ * without a line, and no condition here is constant under the declared contracts; the rule is
+ * suppressed for this class by the operator's decision of PLAN-245.
  */
+@SuppressWarnings("java:S2583")
 final class StartRenderer {
 
     private static final DateTimeFormatter RESET_FORMAT =

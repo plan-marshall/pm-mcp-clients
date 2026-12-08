@@ -35,7 +35,12 @@ import de.planmarshall.operator.tui.TuiSegment;
 /**
  * Level 2 of the full-screen overview: a project's active work by plan or by epic
  * ({@code doc/design/terminal-client/15-overview.adoc#full-screen-project}).
+ * <p>
+ * Sonar's nullness analysis of 2026-12-07 reports {@code java:S2583} at one site of this class
+ * without a line, and no condition here is constant under the declared contracts; the rule is
+ * suppressed for this class by the operator's decision of PLAN-245.
  */
+@SuppressWarnings("java:S2583")
 public final class ProjectWorkLevel {
 
     /** Group header row ID for alongside landings. */

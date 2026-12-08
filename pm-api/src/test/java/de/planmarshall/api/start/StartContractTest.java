@@ -581,7 +581,7 @@ class StartContractTest {
             var operator = new OperatorStateResource(scope, StartState.SOURCES.wireValue(), null, null, null, null,
                     null, null, null, null, null, null, null);
 
-            var state = new StartStateResource(operator, null, null, null, null, null, List.of());
+            var state = new StartStateResource(operator, null, null, null, null, List.of());
 
             assertNull(state.entryId());
         }
