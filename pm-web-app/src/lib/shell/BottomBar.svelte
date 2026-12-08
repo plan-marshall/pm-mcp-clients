@@ -1,11 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-import { runtimeStore, navigateTo, openAttention, openRunningWork } from '../stores/runtime';
-import { attentionStore } from '../stores/attention';
-import { t } from '../i18n';
+  import { runtimeStore } from '../stores/runtime';
+  import { attentionStore } from '../stores/attention';
+  import { t } from '../i18n';
   import { RAIL_GROUPS, BOTTOM_ITEMS, activeNavRoute, type ShellNavItem } from './nav';
+  import { navItemHref, activateNavItem } from './navActions';
   import Dialog from '../components/Dialog.svelte';
+  import CountBadge from '../components/CountBadge.svelte';
   import Icon from '../components/Icon.svelte';
+  import NavLink from '../components/NavLink.svelte';
 
   /**
    * The phone's bottom bar (UX-P-02): What waits, Running work, Decisions and "More".
@@ -100,41 +103,34 @@ import { t } from '../i18n';
    */
   function open(item: ShellNavItem): void {
     sheetOpen = false;
-    if (item.id === 'needs') {
-      openAttention();
-      return;
-    }
-    if (item.id === 'running') {
-      void openRunningWork();
-      return;
-    }
-    navigateTo(item.route);
+    activateNavItem(item);
   }
 </script>
 
 {#if canNavigate}
   <nav class="bottom-bar" data-testid="bottom-bar" aria-label={$t('web.frame.bottom.label')}>
     {#each BOTTOM_ITEMS as item (item.id)}
-      <button
-        type="button"
-        class="bottom-bar__item"
-        class:bottom-bar__item--active={active === item.route}
-        data-testid={`bottom-${item.id}`}
-        aria-current={active === item.route ? 'page' : undefined}
-        onclick={() => open(item)}
+      <NavLink
+        href={navItemHref(item)}
+        class={active === item.route
+          ? 'bottom-bar__item bottom-bar__item--active'
+          : 'bottom-bar__item'}
+        testId={`bottom-${item.id}`}
+        current={active === item.route ? 'page' : undefined}
+        onActivate={() => open(item)}
       >
         <Icon name={item.icon} size={20} />
         <span class="bottom-bar__label">{$t(item.labelKey)}</span>
         {#if countOf(item) > 0}
-          <span
-            class="bottom-bar__count"
-            data-testid={`bottom-${item.id}-count`}
-            aria-label={countLabel(item, countOf(item))}
-          >
-            {countOf(item)}
+          <span class="bottom-bar__count" data-testid={`bottom-${item.id}-count`}>
+            <CountBadge
+              count={countOf(item)}
+              attention={item.count === 'attention'}
+              label={countLabel(item, countOf(item))}
+            />
           </span>
         {/if}
-      </button>
+      </NavLink>
     {/each}
 
     <button
@@ -150,12 +146,11 @@ import { t } from '../i18n';
       <Icon name="act.more" size={20} />
       <span class="bottom-bar__label">{$t('web.frame.bottom.more')}</span>
       {#if $runtimeStore.unreadReportsCount > 0}
-        <span
-          class="bottom-bar__count"
-          data-testid="bottom-more-count"
-          aria-label={$t('report.list.unread', { count: $runtimeStore.unreadReportsCount })}
-        >
-          {$runtimeStore.unreadReportsCount}
+        <span class="bottom-bar__count" data-testid="bottom-more-count">
+          <CountBadge
+            count={$runtimeStore.unreadReportsCount}
+            label={$t('report.list.unread', { count: $runtimeStore.unreadReportsCount })}
+          />
         </span>
       {/if}
     </button>
@@ -169,16 +164,16 @@ import { t } from '../i18n';
           <ul class="bottom-sheet__list">
             {#each group.items as item (item.id)}
               <li>
-                <button
-                  type="button"
+                <NavLink
+                  href={navItemHref(item)}
                   class="bottom-sheet__item"
-                  data-testid={`sheet-${item.id}`}
-                  aria-current={active === item.route ? 'page' : undefined}
-                  onclick={() => open(item)}
+                  testId={`sheet-${item.id}`}
+                  current={active === item.route ? 'page' : undefined}
+                  onActivate={() => open(item)}
                 >
                   <Icon name={item.icon} size={20} />
                   <span>{$t(item.labelKey)}</span>
-                </button>
+                </NavLink>
               </li>
             {/each}
           </ul>
@@ -220,7 +215,8 @@ import { t } from '../i18n';
     list-style: none;
   }
 
-  .bottom-sheet__item {
+  .bottom-sheet :global(.bottom-sheet__item) {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -231,12 +227,14 @@ import { t } from '../i18n';
     font-size: var(--text-base);
     color: var(--color-text-secondary);
     text-align: start;
+    text-decoration: none;
   }
 
-  .bottom-sheet__item:hover,
-  .bottom-sheet__item[aria-current='page'] {
+  .bottom-sheet :global(.bottom-sheet__item:hover),
+  .bottom-sheet :global(.bottom-sheet__item[aria-current='page']) {
     background-color: var(--color-bg-subtle);
     color: var(--color-text-primary);
+    text-decoration: none;
   }
 
   @media (max-width: 767px) {
@@ -254,7 +252,8 @@ import { t } from '../i18n';
       border-block-start: 1px solid var(--color-border);
     }
 
-    .bottom-bar__item {
+    .bottom-bar :global(.bottom-bar__item) {
+      box-sizing: border-box;
       display: inline-flex;
       flex-direction: column;
       align-items: center;
@@ -267,33 +266,29 @@ import { t } from '../i18n';
       border-radius: var(--radius-sm);
       font-size: var(--text-xs);
       color: var(--color-text-secondary);
+      text-decoration: none;
     }
 
-    .bottom-bar__item--active {
+    .bottom-bar :global(.bottom-bar__item:hover) {
+      text-decoration: none;
+    }
+
+    .bottom-bar :global(.bottom-bar__item--active) {
       color: var(--color-brand);
       font-weight: 600;
     }
 
     .bottom-bar__label {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       max-inline-size: 100%;
+      text-align: center;
+      line-height: 1.2;
+      hyphens: auto;
+      overflow-wrap: break-word;
     }
 
     /* The desktop rail is hidden, so the phone carries the same counts beside the labels. */
     .bottom-bar__count {
       display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-inline-size: 1rem;
-      block-size: 1rem;
-      padding-inline: 0.25rem;
-      border-radius: var(--radius-full);
-      background-color: var(--color-brand);
-      color: var(--color-on-brand);
-      font-size: var(--text-xs);
-      font-weight: 700;
     }
   }
 </style>

@@ -96,7 +96,9 @@ test.describe('The event stream resumes after a drop', () => {
     expect(decisions.ok()).toBeTruthy();
     const open = await decisions.json();
     expect(open.some((decision) => decision.id === 'Q-203')).toBe(true);
-    await expect(page.getByTestId('nav-decisions-btn-count')).toHaveText(String(open.length), {
+    await expect(
+      page.getByTestId('nav-decisions-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText(String(open.length), {
       timeout: 30000,
     });
   });

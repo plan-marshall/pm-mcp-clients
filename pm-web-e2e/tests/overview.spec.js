@@ -16,7 +16,7 @@ test.describe('Overview View (UC-PLN-4)', () => {
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 
     // Navigate to Running Work overview
-    const overviewNav = page.locator('.nav-rail').getByRole('button', { name: /Running work/i });
+    const overviewNav = page.locator('.nav-rail').getByRole('link', { name: /Running work/i });
     await expect(overviewNav).toBeVisible();
     await overviewNav.click();
 
@@ -302,7 +302,7 @@ test.describe('Overview View (UC-PLN-4)', () => {
     await expect(page.locator('.ended-view')).toBeVisible();
     await expect(page).toHaveURL(/mode=ended/);
 
-    await page.locator('.nav-rail').getByRole('button', { name: /Running work/i }).click();
+    await page.locator('.nav-rail').getByRole('link', { name: /Running work/i }).click();
     await expect(page.locator('.ended-view')).toHaveCount(0);
     await expect(page.locator('[data-testid="plan-card"]').first()).toBeVisible();
     await expect(page).not.toHaveURL(/mode=ended/);

@@ -87,17 +87,25 @@
     $runtimeStore.currentRoute === 'task' ? 'plan' : $runtimeStore.currentRoute,
   );
 
+  const activePlanId = $derived(currentPlanId || $runtimeStore.selectedPlanId);
+  const activeEpicId = $derived(currentEpicId || $runtimeStore.selectedEpicId);
   const upParent = $derived(
     upOf(
       buildChain(
         chainRoute,
         {
-          plan: $runtimeStore.currentProcessTree,
-          epic: $runtimeStore.currentEpicResource,
-          planId: currentPlanId || $runtimeStore.selectedPlanId,
-          epicId: currentEpicId || $runtimeStore.selectedEpicId,
+          plan:
+            $runtimeStore.currentProcessTree?.plan_id === activePlanId
+              ? $runtimeStore.currentProcessTree
+              : null,
+          epic:
+            $runtimeStore.currentEpicResource?.epic_id === activeEpicId
+              ? $runtimeStore.currentEpicResource
+              : null,
+          planId: activePlanId,
+          epicId: activeEpicId,
           taskId: $runtimeStore.selectedTaskId,
-          projectId: projectId || $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
+          projectId: projectId || null,
           titleState: $runtimeStore,
         },
         $t,

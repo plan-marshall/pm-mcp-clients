@@ -607,6 +607,7 @@ describe('PlanView component', () => {
       vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(
         Object.assign(new Error('scope_not_found'), { status: 404 }),
       );
+      // L3-3: the stale selection is never the Up's project; the unscoped ended work is.
       runtimeStore.update((s) => ({ ...s, selectedProjectId: 'pm-mcp-clients' }));
 
       render(PlanView);
@@ -615,7 +616,7 @@ describe('PlanView component', () => {
       const holder = screen.getByTestId('plan-view-up');
       expect(holder.querySelector('[data-testid="up-link"]')).toHaveAttribute(
         'href',
-        '/overview?project=pm-mcp-clients',
+        '/overview',
       );
     } finally {
       window.matchMedia = original;
@@ -3963,6 +3964,287 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
 
     it('clips no row content and no focus ring', () => {
       expect(ruleOf(stylesheet, '.node-item')).not.toMatch(/overflow:\s*hidden/);
+    });
+  });
+
+  describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
+    const originalMatchMedia = window.matchMedia;
+    const samplePlan: ProcessTree = {
+      plan_id: 'fix-relay',
+      title: 'fix-relay',
+      project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+      epic: { epic_id: 'relay-hardening', title: 'relay-hardening' },
+      current_phase: 'execute',
+      phase_state: 'running',
+      instance_version: 1,
+      needs_operator: false,
+      duration_seconds: 100,
+      tokens_so_far: {
+        total: 100,
+        input: 80,
+        output: 20,
+        floor: false,
+        tasks_total: 1,
+        tasks_measured: 1,
+        none_yet: false,
+        not_measured: false,
+      },
+      current_position_path: ['execute', 'TASK-003'],
+      nodes: [
+        {
+          node_id: 'execute',
+          title: 'execute',
+          kind: 'phase',
+          state: 'running',
+          run_count: 1,
+          current_run: 1,
+          duration_seconds: 100,
+          sub_nodes: [],
+          leaf_tasks: [
+            {
+              task_id: 'TASK-003',
+              role: 'implement',
+              harness: 'claude',
+              model: 'sonnet',
+              attempt: 1,
+              status: 'running',
+              duration_seconds: 50,
+              tokens_so_far: 50,
+            },
+          ],
+        },
+      ],
+    };
+
+    function mockViewportWidth(narrow: boolean): void {
+      window.matchMedia = vi.fn().mockReturnValue({
+        matches: narrow,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as typeof window.matchMedia;
+    }
+
+    beforeEach(() => {
+      vi.restoreAllMocks();
+      resetChatStores();
+      window.history.replaceState({}, '', '/plans/fix-relay');
+      runtimeStore.set(
+        makeRuntimeState({
+          isInitialized: true,
+          isPaired: true,
+          isOnboarded: true,
+          deviceLabel: 'test',
+          machineName: 'test-mac',
+          currentRoute: 'plan',
+          selectedPlanId: 'fix-relay',
+          selectedEpicId: 'relay-hardening',
+          selectedTaskId: null,
+        }),
+      );
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+      vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+        task_id: 'TASK-003',
+        role: 'implement',
+        harness: 'claude',
+        model: 'sonnet',
+        attempt: 1,
+        duration_seconds: 50,
+        tokens_so_far: 50,
+        entries: [],
+      });
+      vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+      vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(() => {});
+    });
+
+    afterEach(() => {
+      cleanup();
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it('keeps Up visible at wide width when the plan fails to load and no list column stands', async () => {
+      mockViewportWidth(false);
+      vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(
+        Object.assign(new Error('scope_not_found'), { status: 404 }),
+      );
+      window.history.replaceState({}, '', '/plans/unknown-plan');
+      runtimeStore.update((state) => ({
+        ...state,
+        selectedPlanId: 'unknown-plan',
+        selectedEpicId: null,
+        selectedProjectId: null,
+        currentProcessTree: null,
+      }));
+
+      render(PlanView);
+      await screen.findByTestId('plan-error');
+
+      expect(screen.queryByTestId('work-list-column')).toBeNull();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
+    });
+
+    it('shows Up immediately at narrow width while the first plan read is in flight', () => {
+      mockViewportWidth(true);
+      vi.spyOn(apiClient, 'getPlanProcess').mockReturnValue(new Promise(() => {}));
+      runtimeStore.update((state) => ({
+        ...state,
+        selectedPlanId: 'fix-relay',
+        selectedEpicId: null,
+        selectedProjectId: null,
+        currentProcessTree: null,
+      }));
+
+      render(PlanView);
+
+      expect(screen.getByTestId('plan-loading')).toBeInTheDocument();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
+    });
+
+    it('names the parent from a cached tree of the shown plan during the first read', () => {
+      mockViewportWidth(true);
+      vi.spyOn(apiClient, 'getPlanProcess').mockReturnValue(new Promise(() => {}));
+      runtimeStore.update((state) => ({
+        ...state,
+        selectedPlanId: 'fix-relay',
+        selectedEpicId: null,
+        selectedProjectId: null,
+        currentProcessTree: {
+          plan_id: 'fix-relay',
+          title: 'Fix Relay Transport',
+          project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients', link: '' },
+          epic: { epic_id: 'relay-hardening', title: 'Relay Hardening', link: '' },
+        } as unknown as ProcessTree,
+      }));
+
+      render(PlanView);
+
+      // L3-2: the cached tree of the *same object* is enough while the read is pending, so the Up
+      // names the project's epic instead of the lens.
+      expect(screen.getByTestId('plan-loading')).toBeInTheDocument();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute(
+        'href',
+        '/epics/relay-hardening',
+      );
+    });
+
+    it('carries one Up on the task level at wide width, in the work list column', async () => {
+      mockViewportWidth(false);
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+      }));
+
+      render(PlanView);
+      await screen.findByTestId('task-column');
+
+      // The object column's head carries no second path (`navigation.adoc#up`): the one Up is the
+      // work list column's, and it leads from the plans list to the epic.
+      expect(screen.queryByTestId('plan-view-up')).toBeNull();
+      const upLink = screen.getByTestId('up-link');
+      expect(upLink).toHaveAttribute('href', '/epics/relay-hardening');
+    });
+
+    it('keeps a task level’s Up during its pending first read', async () => {
+      mockViewportWidth(true);
+      vi.spyOn(apiClient, 'getPlanProcess').mockReturnValue(new Promise(() => {}));
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+        currentProcessTree: null,
+      }));
+
+      render(PlanView);
+
+      // L3-2 holds on the task level too: the chain already knows the plan, so the way back stands
+      // while the read is pending, and the task column's own Up takes over once it has loaded.
+      expect(screen.getByTestId('plan-loading')).toBeInTheDocument();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/plans/fix-relay');
+    });
+
+    it('drops the previous plan’s captured change when the plan switches', async () => {
+      mockViewportWidth(false);
+      let emit: ((event: string, data: unknown) => void) | null = null;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+        emit = handler;
+        return () => {};
+      });
+      const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      // The stream announces a capture of the plan on screen.
+      emit!('plan.change_captured', {
+        plan_id: 'fix-relay',
+        head: 'a1b2c3d4e5f6a',
+        files_total: 13,
+        insertions_total: 350,
+        deletions_total: 27,
+        unplanned_total: 2,
+      });
+      await tick();
+      expect(screen.getByTestId('plan-change-size')).toHaveTextContent(
+        '13 files · +350 −27 · 2 unplanned',
+      );
+
+      // Act: the view opens another plan, whose read carries no capture.
+      getProcess.mockResolvedValue({ ...samplePlan, plan_id: 'other-plan' });
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+
+      // Assert: the size the previous plan announced is gone, so Changes cannot show its figures.
+      await waitFor(() => expect(screen.queryByTestId('plan-change-size')).toBeNull());
+      expect(screen.queryByRole('tab', { name: 'Changes' })).toBeNull();
+    });
+
+    it('keeps the task level’s Up in its own column at narrow width, pointing back to the plan', async () => {
+      mockViewportWidth(true);
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+      }));
+
+      render(PlanView);
+      await screen.findByTestId('task-column');
+
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/plans/fix-relay');
+    });
+
+    it('ignores stale selectedProjectId and stale currentProcessTree while switching plans', async () => {
+      mockViewportWidth(false);
+      const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await screen.findByTestId('work-list-column');
+
+      getProcess.mockReturnValue(new Promise(() => {}));
+      runtimeStore.update((state) => ({
+        ...state,
+        selectedPlanId: 'other-plan',
+        selectedProjectId: 'stale-proj',
+      }));
+      await tick();
+
+      expect(screen.queryByTestId('work-list-column')).toBeNull();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
     });
   });
 });

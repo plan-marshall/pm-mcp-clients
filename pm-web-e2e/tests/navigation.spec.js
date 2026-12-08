@@ -103,7 +103,7 @@ test.describe('Addresses and the remembered place (D2)', () => {
     await page.goto('/plans/fix-relay?mode=ended');
     await expect(page.locator('[data-testid="plan-title"]')).toBeVisible();
 
-    const runningWork = page.locator('.nav-rail').getByRole('button', { name: /Running work/i });
+    const runningWork = page.locator('.nav-rail').getByRole('link', { name: /Running work/i });
     await runningWork.click();
 
     // The lens opens in running work, scoped to the remembered project, by a push.

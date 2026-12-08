@@ -38,7 +38,7 @@ async function pair(page, request, scenario) {
 async function openEpicFromOverview(page, title = 'Relay Hardening') {
   await page
     .locator('.nav-rail')
-    .getByRole('button', { name: /Running work/i })
+    .getByRole('link', { name: /Running work/i })
     .click();
   await expect(page.locator('.overview')).toBeVisible();
 

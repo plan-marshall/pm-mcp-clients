@@ -29,7 +29,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
   });
 
   test('opens the reports view from the header navigation', async ({ page }) => {
-    const reportsBtn = page.locator('.nav-rail').getByRole('button', { name: /Reports/i });
+    const reportsBtn = page.locator('.nav-rail').getByRole('link', { name: /Reports/i });
     await expect(reportsBtn).toBeVisible();
     await reportsBtn.click();
 
@@ -49,7 +49,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
     // Navigate to reports view
     await page
       .locator('.nav-rail')
-      .getByRole('button', { name: /Reports/i })
+      .getByRole('link', { name: /Reports/i })
       .click();
     await expect(page.locator('.reports-view')).toBeVisible();
 
@@ -77,7 +77,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
   }) => {
     await page
       .locator('.nav-rail')
-      .getByRole('button', { name: /Reports/i })
+      .getByRole('link', { name: /Reports/i })
       .click();
     await expect(page.locator('.reports-view')).toBeVisible();
 
@@ -112,7 +112,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
   }) => {
     await page
       .locator('.nav-rail')
-      .getByRole('button', { name: /Reports/i })
+      .getByRole('link', { name: /Reports/i })
       .click();
     await expect(page.locator('.reports-view')).toBeVisible();
 
@@ -171,7 +171,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
     await expect(active.getByTestId('report-read-state')).toContainText('read');
 
     // Back on the list the report the view read is gone from the unread reports.
-    await page.locator('.nav-rail').getByRole('button', { name: /Reports/i }).click();
+    await page.locator('.nav-rail').getByRole('link', { name: /Reports/i }).click();
     await expect(page.locator('.reports-view')).toBeVisible();
     await expect(row).toHaveCount(0);
   });
@@ -180,7 +180,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
     // Navigate to reports view
     await page
       .locator('.nav-rail')
-      .getByRole('button', { name: /Reports/i })
+      .getByRole('link', { name: /Reports/i })
       .click();
     await expect(page.locator('.reports-view')).toBeVisible();
 
@@ -202,7 +202,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
     await expect(page.getByText('refine')).toBeVisible();
 
     // Close completion report by returning to the Reports list
-    await page.locator('.nav-rail').getByRole('button', { name: /Reports/i }).click();
+    await page.locator('.nav-rail').getByRole('link', { name: /Reports/i }).click();
 
     await expect(page.locator('.reports-view')).toBeVisible();
   });
@@ -212,7 +212,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
   }) => {
     await page
       .locator('.nav-rail')
-      .getByRole('button', { name: /Reports/i })
+      .getByRole('link', { name: /Reports/i })
       .click();
     await expect(page.locator('.reports-view')).toBeVisible();
 
@@ -258,7 +258,7 @@ test.describe('Reports: paths, details, and the quiet notice (UC-PLN-6)', () => 
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
     await page
       .locator('.nav-rail')
-      .getByRole('button', { name: /Reports/i })
+      .getByRole('link', { name: /Reports/i })
       .click();
     await expect(page.locator('.reports-view')).toBeVisible();
   });
@@ -271,7 +271,7 @@ test.describe('Reports: paths, details, and the quiet notice (UC-PLN-6)', () => 
 
     await page
       .locator('.nav-rail')
-      .getByRole('button', { name: /Reports/i })
+      .getByRole('link', { name: /Reports/i })
       .click();
     await expect(page.getByText('Ended: merged (#214)')).toBeVisible();
   });

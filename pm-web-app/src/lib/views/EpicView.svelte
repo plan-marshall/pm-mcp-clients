@@ -73,8 +73,10 @@
 
   let epic = $state<EpicProcess | null>(null);
   let resource = $state<EpicResource | null>(null);
+  const shownResource = $derived(resource?.epic_id === epicId ? resource : null);
+  const shownEpicProcess = $derived(epic?.epic_id === epicId ? epic : null);
   const epicProjectId = $derived(
-    resource?.project_id ?? epic?.project ?? $runtimeStore.selectedProjectId ?? '',
+    shownResource?.project_id ?? shownEpicProcess?.project ?? '',
   );
 
   // The page owns its subject's chat side column, as the plan page does: hiding it keeps the store
@@ -141,14 +143,19 @@
   });
 
   /** The parent Up leads to, from what this view already holds: the epic's project. */
+  const storedEpicResource = $derived(
+    $runtimeStore.currentEpicResource?.epic_id === epicId
+      ? $runtimeStore.currentEpicResource
+      : null,
+  );
   const upParent = $derived(
     upOf(
       buildChain(
         $runtimeStore.currentRoute,
         {
-          epic: resource ?? $runtimeStore.currentEpicResource,
+          epic: shownResource ?? storedEpicResource,
           epicId,
-          projectId: epicProjectId,
+          projectId: epicProjectId || null,
         },
         $t,
       ),
@@ -840,7 +847,7 @@
     <WorkListColumn projectId={epicProjectId} currentEpicId={epicId} />
   {/if}
   <div class="epic-view" data-testid="epic-view">
-  {#if $narrowLayout && !isLoading && upParent?.kind && upParent.address}
+  {#if ($narrowLayout || !epicProjectId) && upParent?.kind && upParent.address}
     <div class="epic-view__up" data-testid="epic-view-up">
       <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
     </div>

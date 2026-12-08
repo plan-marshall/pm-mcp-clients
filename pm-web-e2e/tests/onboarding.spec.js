@@ -397,7 +397,7 @@ test.describe('The one settings view', () => {
     await page.goto('/projects');
     await expect(page.getByTestId('project-explorer-view')).toBeVisible();
 
-    await page.getByRole('button', { name: /Settings/i }).click();
+    await page.getByRole('link', { name: /Settings/i }).click();
     await expect(page.getByTestId('settings-view')).toBeVisible();
 
     await page.goBack();

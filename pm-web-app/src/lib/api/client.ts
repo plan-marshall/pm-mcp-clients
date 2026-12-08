@@ -5325,7 +5325,10 @@ function handleSseMessage(
     // One broken listener is no stream failure, and is never called again with the raw text.
   }
   if (parsedOk && eventType === 'stream.closed') {
-    const reason = (payload as { reason?: string }).reason;
+    const reason =
+      payload !== null && typeof payload === 'object'
+        ? (payload as { reason?: string }).reason
+        : undefined;
     if (reason === 'device_revoked' || reason === 'device_expired') {
       onRevoke(payload as RevokedEventData);
       return true;
