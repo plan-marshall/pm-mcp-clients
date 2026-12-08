@@ -53,7 +53,7 @@ class PlanViewCatalogueTest {
     }
 
     @Test
-    @DisplayName("the changes area carries its seven texts verbatim in English and German")
+    @DisplayName("the changes area carries its texts verbatim in English and German")
     void shouldCarryTheChangesTextsVerbatim() {
         var en = MessageCatalogue.getMessages("en", "plan_view");
         var de = MessageCatalogue.getMessages("de", "plan_view");
@@ -80,7 +80,11 @@ class PlanViewCatalogueTest {
                 () -> assertEquals("No such file in the plan's changes: {path}",
                         en.get("plan.changes.file_not_found")),
                 () -> assertEquals("Keine solche Datei in den \u00c4nderungen des Plans: {path}",
-                        de.get("plan.changes.file_not_found")));
+                        de.get("plan.changes.file_not_found")),
+                () -> assertEquals("{files, plural, one {# more file not shown} "
+                        + "other {# more files not shown}}", en.get("plan.changes.list_truncated")),
+                () -> assertEquals("{files, plural, one {# weitere Datei nicht gezeigt} "
+                        + "other {# weitere Dateien nicht gezeigt}}", de.get("plan.changes.list_truncated")));
     }
 
     @Test

@@ -125,6 +125,20 @@ class PlanChangesContractTest {
             assertEquals(new ChangeSize(3, 145, 8, 1), captured.totals());
         }
 
+        @Test
+        @DisplayName("refuses totals above the integer range, naming the overflow")
+        void refusesATotalAboveTheIntegerRange() {
+            var almostAllLines = new PlanChangedFile("a/A.java", null, ChangedFileStatus.ADDED,
+                    Integer.MAX_VALUE, 0, false, false);
+            var oneMoreLine = new PlanChangedFile("a/B.java", null, ChangedFileStatus.ADDED,
+                    1, 0, false, false);
+
+            var thrown = assertThrows(IllegalArgumentException.class,
+                    () -> PlanChanges.totalsOf(List.of(almostAllLines, oneMoreLine)));
+
+            assertEquals("A size of change overflows", thrown.getMessage());
+        }
+
         private static final String ONE_FILE = "[{\"path\":\"a/A.java\",\"status\":\"added\",\"added\":1,"
                 + "\"removed\":0,\"binary\":false,\"unplanned\":false}]";
 
