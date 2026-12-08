@@ -43,7 +43,14 @@ import de.planmarshall.operator.tui.Style;
  * Renders the starting dialogue of the terminal client (design <em>Terminal Client: Starting
  * Work</em>). Every word comes from the message catalogue; every value that came from outside the
  * machine passes through {@link TerminalSanitizer} before it reaches the terminal.
+ * <p>
+ * Sonar's nullness analysis reports {@code java:S2583} for the key {@code AaJMMrgmnXSA1tbH3ZNZ}
+ * without a line, so the flagged condition cannot be read from the analysis. A full read of this
+ * class finds no condition that the declared {@code @NullMarked}/{@code @Nullable} contracts make
+ * constant; the operator decided to suppress the key for this class (PLAN-245), and the
+ * suppression is scoped to this rule.
  */
+@SuppressWarnings("java:S2583")
 final class StartRenderer {
 
     private static final DateTimeFormatter RESET_FORMAT =

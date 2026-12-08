@@ -325,6 +325,25 @@ class OperatorStateResourceTest {
                 () -> assertFalse(defaulted.toMap().containsKey("facts")));
     }
 
+    @Test
+    @DisplayName("an absent items, links, texts or proposal member reads as an empty list")
+    void absentListsReadEmpty() throws Exception {
+        var json = """
+                {
+                  "scope": {"kind": "plan", "id": "plan-2026-042"},
+                  "state": {"state_id": "remediation.choose"}
+                }
+                """;
+
+        var state = OperatorStateResource.fromJson(json);
+
+        assertAll(
+                () -> assertTrue(state.items().isEmpty()),
+                () -> assertTrue(state.links().isEmpty()),
+                () -> assertTrue(state.texts().isEmpty()),
+                () -> assertTrue(state.proposal().isEmpty()));
+    }
+
     @ParameterizedTest(name = "\"{0}\" matches the state id grammar: {1}")
     @CsvSource({"onboarding, true", "remediation.choose, true", "Onboarding, false", "a..b, false"})
     @DisplayName("the state id grammar is offered to callers")
