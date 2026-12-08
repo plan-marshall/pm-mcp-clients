@@ -264,7 +264,8 @@ public final class InstallationLayout {
     }
 
     /**
-     * @param directory the directory to inspect, or {@code null} when it does not exist
+     * @param directory the directory to inspect, or {@code null} when the layout carries no
+     *                  installation root
      * @return whether group or others may write it; {@code false} for no directory
      */
     static boolean writableByOthers(@Nullable Path directory) {

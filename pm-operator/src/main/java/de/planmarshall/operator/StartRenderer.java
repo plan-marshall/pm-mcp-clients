@@ -44,9 +44,11 @@ import de.planmarshall.operator.tui.Style;
  * Work</em>). Every word comes from the message catalogue; every value that came from outside the
  * machine passes through {@link TerminalSanitizer} before it reaches the terminal.
  * <p>
- * Sonar's nullness analysis of 2026-12-07 reports {@code java:S2583} at one site of this class
- * without a line, and no condition here is constant under the declared contracts; the rule is
- * suppressed for this class by the operator's decision of PLAN-245.
+ * Sonar's nullness analysis reports {@code java:S2583} for the key {@code AaJMMrgmnXSA1tbH3ZNZ}
+ * without a line, so the flagged condition cannot be read from the analysis. A full read of this
+ * class finds no condition that the declared {@code @NullMarked}/{@code @Nullable} contracts make
+ * constant; the operator decided to suppress the key for this class (PLAN-245), and the
+ * suppression is scoped to this rule.
  */
 @SuppressWarnings("java:S2583")
 final class StartRenderer {

@@ -83,9 +83,11 @@ import picocli.CommandLine.TypeConversionException;
  * {@code pm-operator plan}: inspects, adds, pauses, resumes, watches, or terminates plans
  * (01-commands.adoc, 19-actions.adoc).
  * <p>
- * Sonar's nullness analysis of 2026-12-07 reports {@code java:S2583} at two sites of this class
- * without a line, and no condition here is constant under the declared contracts; the rule is
- * suppressed for this class by the operator's decision of PLAN-245.
+ * Sonar's nullness analysis reports {@code java:S2583} for the keys {@code AaJMMrgFnXSA1tbH3ZNS}
+ * and {@code AaJMMrgFnXSA1tbH3ZNT} without a line, so the flagged condition cannot be read from
+ * the analysis. A full read of this class finds no condition that the declared
+ * {@code @NullMarked}/{@code @Nullable} contracts make constant; the operator decided to suppress
+ * the two keys for this class (PLAN-245), and the suppression is scoped to this rule.
  */
 @SuppressWarnings("java:S2583")
 @Command(name = "plan", description = "Inspects or controls plans.",

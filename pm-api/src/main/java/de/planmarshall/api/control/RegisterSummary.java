@@ -46,9 +46,9 @@ public record RegisterSummary(int newCount, int open, int kept) {
     }
 
     /**
-     * @param map the input map, or {@code null} when the value is not an object
+     * @param map the input map, or {@code null} when the member is absent or is no object
      * @return the parsed summary
-     * @throws IOException if the value is not an object
+     * @throws IOException if the value is not an object, {@code null} included
      */
     public static RegisterSummary fromMap(@Nullable Map<String, Object> map) throws IOException {
         if (map == null) {

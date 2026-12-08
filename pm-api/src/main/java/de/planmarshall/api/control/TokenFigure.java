@@ -74,9 +74,9 @@ public record TokenFigure(
     }
 
     /**
-     * @param map the input map, or {@code null} when the value is not an object
+     * @param map the input map, or {@code null} when the member is absent or is no object
      * @return the parsed figure
-     * @throws IOException if the value is not an object
+     * @throws IOException if the value is not an object, {@code null} included
      */
     public static TokenFigure fromMap(@Nullable Map<String, Object> map) throws IOException {
         if (map == null) {
