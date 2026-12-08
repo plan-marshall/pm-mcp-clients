@@ -841,7 +841,7 @@
     gap: var(--space-3);
     padding: var(--space-2) var(--space-5);
     border-bottom: 1px solid var(--color-border);
-    transition: background-color 0.15s;
+    transition: background-color var(--duration-fast) var(--ease-standard);
   }
 
   .item-row:last-child {

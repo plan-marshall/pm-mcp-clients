@@ -350,7 +350,7 @@
     text-align: left;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color var(--duration-fast) var(--ease-standard);
   }
 
   .child-task:hover,

@@ -120,8 +120,8 @@
     cursor: pointer;
     white-space: nowrap;
     transition:
-      background-color 150ms ease,
-      color 150ms ease;
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
   }
 
   .segmented-control__option:hover:not([aria-checked='true']) {
