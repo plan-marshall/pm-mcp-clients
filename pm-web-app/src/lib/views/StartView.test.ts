@@ -791,6 +791,59 @@ describe('StartView', () => {
       expect(screen.queryByTestId('agree-commit')).toBeNull();
     });
 
+    it('instructs again without naming a plan the removal took out of the cut', async () => {
+      await adoptEpic();
+      const twoPlans: EpicDecomposition = {
+        ...CUT,
+        workstreams: [
+          {
+            ...CUT.workstreams[0]!,
+            staged_plans: [
+              ...CUT.workstreams[0]!.staged_plans,
+              {
+                plan_id: 'relay-auth-v2',
+                title: 'relay-auth-v2',
+                objective: 'a token exchange',
+                expected_surface: ['pm-api/src/cursor'],
+                dependencies: [],
+                status: 'staged',
+              },
+            ],
+          },
+        ],
+      };
+      const removed: EpicDecomposition = {
+        ...twoPlans,
+        workstreams: [
+          { ...CUT.workstreams[0]!, staged_plans: [...CUT.workstreams[0]!.staged_plans] },
+        ],
+      };
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(twoPlans);
+      const instruct = vi
+        .spyOn(apiClient, 'instructDecomposition')
+        .mockResolvedValueOnce(removed)
+        .mockResolvedValueOnce(twoPlans);
+
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await fireEvent.click(await screen.findByTestId('decomposition-draft-again'));
+
+      const panel = screen.getByTestId('draft-again-panel');
+      const textbox = within(panel).getByRole('textbox');
+      await fireEvent.input(textbox, { target: { value: 'drop the token work' } });
+      await fireEvent.keyDown(textbox, { key: 'Enter' });
+      await screen.findByTestId('decomposition-read-back');
+
+      await fireEvent.click(screen.getByTestId('read-back-instruct'));
+
+      // The removed plan is not in the cut any more: the words go back as a rewrite, never as an
+      // edit of a plan the decomposition no longer holds.
+      expect(instruct).toHaveBeenLastCalledWith(PROJECT, 'relay-hardening', {
+        plan_id: null,
+        instruction: 'a token exchange',
+        action: 'rewrite',
+      });
+    });
+
     it('edits a staged plan, reads the change back, offers no Drop act, and shows a wire-dropped plan as dropped', async () => {
       await adoptEpic();
       const cutWithDropped: EpicDecomposition = {

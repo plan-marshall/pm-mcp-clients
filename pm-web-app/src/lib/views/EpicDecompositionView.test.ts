@@ -373,6 +373,53 @@ describe('EpicDecompositionView', () => {
 
     const readBack = await screen.findByTestId('read-back');
     expect(within(readBack).queryAllByTestId('read-back-row')).toHaveLength(0);
+    // No plan is named either: the title asks about the cut, not about a plan that did not move.
+    expect(within(readBack).getByRole('heading')).toHaveTextContent('—: old against new');
+  });
+
+  it('drops an instruct answer that lands after the epic switched', async () => {
+    let releaseInstruct: ((value: EpicDecomposition) => void) | undefined;
+    let releaseB: ((value: EpicResource) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicResource').mockImplementation((id: string) =>
+      id === 'relay-hardening'
+        ? Promise.resolve(epicResource('pm-mcp-clients'))
+        : new Promise<EpicResource>((resolve) => (releaseB = resolve)),
+    );
+    const get = vi
+      .spyOn(apiClient, 'getDecomposition')
+      .mockImplementation((_projectId: string, targetId: string) =>
+        Promise.resolve(cut({ epic_id: targetId })),
+      );
+    vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+      () =>
+        new Promise<EpicDecomposition>((resolve) => {
+          releaseInstruct = resolve;
+        }),
+    );
+
+    render(EpicDecompositionView);
+    await screen.findByTestId('plan-edit-relay-auth-v2');
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+
+    const modal = screen.getByTestId('instruct-modal');
+    const input = within(modal).getByRole('textbox');
+    await fireEvent.input(input, { target: { value: 'change it' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await vi.waitFor(() => expect(apiClient.instructDecomposition).toHaveBeenCalled());
+
+    // The route switches while the old epic's instruction is in flight.
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
+    await vi.waitFor(() =>
+      expect(apiClient.getEpicResource).toHaveBeenCalledWith('platform-setup'),
+    );
+    releaseB?.(epicResource('plan-marshall'));
+    await vi.waitFor(() => expect(get).toHaveBeenCalledWith('plan-marshall', 'platform-setup'));
+
+    // The old epic's answer lands late: it must not become the new epic's read-back.
+    releaseInstruct?.(cut({ epic_id: 'relay-hardening', status: 'read_back', findings: [] }));
+    await tick();
+    await tick();
+    expect(screen.queryByTestId('read-back')).toBeNull();
   });
 
   it('clears the previous epic’s committed banner and dialog when the route switches before the new resource lands', async () => {
