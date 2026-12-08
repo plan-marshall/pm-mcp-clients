@@ -15,10 +15,9 @@
   export let readBack: {
     planId: string;
     before: StagedPlanRecord | null;
-    after: StagedPlanRecord;
+    after: StagedPlanRecord | null;
   } | null = null;
   export let busy = false;
-  export let onKeep: (planId: string) => void = () => {};
   export let onInstruct: (planId: string | null, instruction: string) => void = () => {};
   export let onAccept: () => void = () => {};
   export let onInstructAgain: () => void = () => {};
@@ -124,27 +123,31 @@
             {/if}
           </dd>
         {/if}
-        <dt>{$t('start.decomposition.keep')}</dt>
-        <dd class="decomposition-review__new" data-testid="read-back-after">
-          + {readBack.after.title}
-          {#if readBack.after.objective}
-            <span> · {readBack.after.objective}</span>
-          {/if}
-          <span> · {readBack.after.expected_surface.join(', ')}</span>
-        </dd>
+        {#if readBack.after}
+          <dt>{$t('start.decomposition.after')}</dt>
+          <dd class="decomposition-review__new" data-testid="read-back-after">
+            + {readBack.after.title}
+            {#if readBack.after.objective}
+              <span> · {readBack.after.objective}</span>
+            {/if}
+            <span> · {readBack.after.expected_surface.join(', ')}</span>
+          </dd>
+        {/if}
       </dl>
       <div class="decomposition-review__actions">
         <Button variant="primary" data-testid="read-back-accept" disabled={busy} onclick={onAccept}>
           {$t('start.decomposition.accept')}
         </Button>
-        <Button
-          variant="secondary"
-          data-testid="read-back-instruct"
-          disabled={busy}
-          onclick={onInstructAgain}
-        >
-          {$t('start.decomposition.instruct_again')}
-        </Button>
+        {#if readBack.after}
+          <Button
+            variant="secondary"
+            data-testid="read-back-instruct"
+            disabled={busy}
+            onclick={onInstructAgain}
+          >
+            {$t('start.decomposition.instruct_again')}
+          </Button>
+        {/if}
         <Button variant="ghost" data-testid="read-back-discard" disabled={busy} onclick={onDiscard}>
           {$t('start.decomposition.discard')}
         </Button>
@@ -194,21 +197,12 @@
                       class="decomposition-review__conflict"
                       data-testid={`plan-conflict-${plan.plan_id}`}
                     >
-                      {#each failures.filter((finding) => finding.affected_plans.includes(plan.plan_id)) as finding}
+                      {#each failures.filter( (finding) => finding.affected_plans.includes(plan.plan_id) ) as finding}
                         {findingText(finding, plan.plan_id, $t)}
                       {/each}
                     </span>
                   {/if}
                   <span class="decomposition-review__row-actions">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      data-testid={`plan-keep-${plan.plan_id}`}
-                      disabled={busy}
-                      onclick={() => onKeep(plan.plan_id)}
-                    >
-                      {$t('start.decomposition.keep')}
-                    </Button>
                     <Button
                       variant="secondary"
                       size="sm"
@@ -224,7 +218,10 @@
                     </Button>
                   </span>
                 </div>
-                <div class="decomposition-review__plan-details" data-testid={`plan-details-${plan.plan_id}`}>
+                <div
+                  class="decomposition-review__plan-details"
+                  data-testid={`plan-details-${plan.plan_id}`}
+                >
                   <KeyValueList items={planDetails(plan, $t)} />
                 </div>
               </li>

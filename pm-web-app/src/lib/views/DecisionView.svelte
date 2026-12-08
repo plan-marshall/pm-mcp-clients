@@ -20,6 +20,7 @@
   import Chat from '../components/Chat.svelte';
   import TriagePage, { type Level, type PinnedRow } from '../templates/TriagePage.svelte';
   import { actFailureText, errorCodeOf } from '../api/errors';
+  import { DECISION_EVENTS, handlesDecisionViewEvent } from './decisionEvents';
   import {
     apiClient,
     type DecisionEnvelope,
@@ -840,8 +841,8 @@
   }
 
   function handleEvent(event: string, data: unknown) {
-    if (!isMounted) return;
-    if (event === 'decision.opened') {
+    if (!isMounted || !handlesDecisionViewEvent(event)) return;
+    if (event === DECISION_EVENTS.OPENED) {
       sawDecisionEvent = true;
       const dec = decisionOf(data);
       if (dec) {
@@ -860,7 +861,7 @@
       } else {
         void loadDecisions();
       }
-    } else if (event === 'decision.changed') {
+    } else if (event === DECISION_EVENTS.CHANGED) {
       const revised = decisionOf(data);
       if (revised) {
         if (decisions.some((entry) => entry.id === revised.id)) {
@@ -873,7 +874,7 @@
       } else {
         void loadDecisions();
       }
-    } else if (event === 'decision.answered') {
+    } else if (event === DECISION_EVENTS.ANSWERED) {
       const answer = data as {
         id?: string;
         channel?: string;
@@ -929,7 +930,7 @@
         void loadDecisions();
       }
       void refreshDecisionsCount();
-    } else if (event === 'decision.closed') {
+    } else if (event === DECISION_EVENTS.CLOSED) {
       const closeData = data as { id?: string; outcome?: string; reason?: string };
       const id = closeData?.id;
       if (id) {

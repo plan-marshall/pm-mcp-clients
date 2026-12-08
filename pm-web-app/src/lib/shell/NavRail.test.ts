@@ -12,6 +12,7 @@ import { currentLocale, messagesStore } from '../i18n';
 import { loadMessages } from '../../test/catalogue-fixture';
 import { blockOf, ruleOf, stylesheetOf } from '../test/stylesheet';
 import { reportBox } from '../test/resizeObserver';
+import { ALL_NAV_ITEMS } from './nav';
 
 const COMPONENT_PATH = path.resolve(__dirname, 'NavRail.svelte');
 
@@ -42,6 +43,8 @@ describe('NavRail component', () => {
       isOnboarded: true,
       isInitialized: true,
       currentRoute: 'projects',
+      openDecisionsCount: 0,
+      unreadReportsCount: 0,
     }));
     attentionStore.update((state) => ({ ...state, total: 0 }));
   });
@@ -55,8 +58,8 @@ describe('NavRail component', () => {
     const entries = Array.from(screen.getByTestId('nav-rail').querySelectorAll('.nav-rail__item'));
     expect(entries[0]).toHaveTextContent('What waits');
     const count = screen.getByTestId('nav-inbox-btn-count');
-    expect(count).toHaveTextContent('4');
-    expect(count).toHaveAttribute('aria-label', '! 4');
+    expect(count).toHaveTextContent('! 4');
+    expect(count.querySelector('[data-testid="count-badge"]')).toHaveClass('count-badge--attention');
   });
 
   it('keeps the entry visible without a count while nothing waits', () => {
@@ -88,7 +91,7 @@ describe('NavRail component', () => {
     expect(runningWorkSpy).toHaveBeenCalled();
   });
 
-  it('renders Settings in English and Einstellungen in German for the machine settings rail button', () => {
+  it('renders Settings in English and Einstellungen in German for the machine settings rail link', () => {
     useCatalogue('en');
     const { unmount } = render(NavRail, {
       props: {
@@ -99,7 +102,7 @@ describe('NavRail component', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
     unmount();
 
     useCatalogue('de');
@@ -112,7 +115,119 @@ describe('NavRail component', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Einstellungen' })).toBeInTheDocument();
+  });
+
+  it('renders every rail destination as a link with its href and current marker', () => {
+    useCatalogue('en');
+    renderRail(false);
+
+    const expectedHrefs: Record<string, string> = {
+      needs: '/?lens=waits',
+      running: '/overview',
+      projects: '/projects',
+      decisions: '/decisions',
+      reports: '/reports',
+      system: '/system',
+      designer: '/designer',
+      settings: '/settings',
+    };
+
+    for (const item of ALL_NAV_ITEMS) {
+      const entry = screen.getByTestId(item.testId);
+      expect(entry.tagName).toBe('A');
+      expect(entry).toHaveAttribute('href', expectedHrefs[item.id]);
+    }
+    expect(screen.getByTestId('nav-projects-btn')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('nav-decisions-btn')).not.toHaveAttribute('aria-current');
+  });
+
+  it('activates plain clicks with preventDefault while letting modified clicks follow href', () => {
+    useCatalogue('en');
+    const navSpy = vi.spyOn(runtime, 'navigateTo').mockImplementation(() => {});
+    renderRail(false);
+
+    const link = screen.getByTestId('nav-decisions-btn');
+
+    const modified = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    link.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    expect(navSpy).not.toHaveBeenCalled();
+
+    const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(navSpy).toHaveBeenCalledWith('decisions');
+  });
+
+  it('keeps destination names first in the collapsed rail, with count words after the label', () => {
+    useCatalogue('en');
+    attentionStore.update((state) => ({ ...state, total: 18 }));
+    runtimeStore.update((state) => ({
+      ...state,
+      openDecisionsCount: 3,
+      unreadReportsCount: 5,
+    }));
+
+    renderRail(true);
+
+    const messages = loadMessages('en');
+    for (const item of ALL_NAV_ITEMS) {
+      const label = messages[item.labelKey];
+      const entry = screen.getByTestId(item.testId);
+      expect(entry).toHaveAccessibleName(new RegExp(`^${label}`));
+    }
+    expect(screen.getByTestId('nav-inbox-btn')).toHaveAccessibleName(/^What waits\s+!\s*18$/);
+    expect(screen.getByTestId('nav-decisions-btn')).toHaveAccessibleName(/^Decisions\s+3 open$/);
+    expect(screen.getByTestId('nav-reports-btn')).toHaveAccessibleName(
+      /^Reports\s+5 unread reports$/,
+    );
+  });
+
+  it('hides collapsed rail labels visually instead of display: none', () => {
+    const stylesheet = stylesheetOf(COMPONENT_PATH);
+    const rule = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__item-label');
+
+    expect(rule).not.toMatch(/display:\s*none/);
+  });
+
+  it('keeps the collapsed rail’s count badges inside the rail, so no horizontal scrollbar appears', () => {
+    const stylesheet = stylesheetOf(COMPONENT_PATH);
+
+    expect(ruleOf(stylesheet, '.nav-rail__groups')).toMatch(/overflow-x:\s*hidden/);
+    const collapsedCount = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__count');
+    expect(collapsedCount).toMatch(/inset-inline-end:\s*0/);
+    expect(collapsedCount).not.toMatch(/translate\(\s*14px/);
+  });
+
+  it('renders CountBadge with attention tone for What waits and neutral for other counts', () => {
+    useCatalogue('en');
+    attentionStore.update((state) => ({ ...state, total: 18 }));
+    runtimeStore.update((state) => ({
+      ...state,
+      openDecisionsCount: 3,
+      unreadReportsCount: 5,
+    }));
+
+    renderRail(false);
+
+    const needsBadge = screen
+      .getByTestId('nav-inbox-btn-count')
+      .querySelector('[data-testid="count-badge"]');
+    expect(needsBadge).toHaveClass('count-badge--attention');
+    expect(needsBadge).toHaveTextContent('! 18');
+
+    const decisionsBadge = screen
+      .getByTestId('nav-decisions-btn-count')
+      .querySelector('[data-testid="count-badge"]');
+    expect(decisionsBadge).toHaveClass('count-badge--neutral');
+    expect(decisionsBadge).toHaveTextContent('3');
+
+    const reportsBadge = screen
+      .getByTestId('nav-reports-btn-count')
+      .querySelector('[data-testid="count-badge"]');
+    expect(reportsBadge).toHaveClass('count-badge--neutral');
+    expect(reportsBadge).toHaveTextContent('5');
   });
 
   describe('the head', () => {

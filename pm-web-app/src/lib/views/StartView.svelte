@@ -33,6 +33,7 @@
   import RecipeReadyView from './RecipeReadyView.svelte';
   import EpicAdoptView from './EpicAdoptView.svelte';
   import DecompositionReviewView from './DecompositionReviewView.svelte';
+  import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
   import ErrorState from '../components/ErrorState.svelte';
   import Spinner from '../components/Spinner.svelte';
   import Button from '../components/Button.svelte';
@@ -168,7 +169,7 @@
   let decompositionReadBack: {
     planId: string;
     before: StagedPlanRecord | null;
-    after: StagedPlanRecord;
+    after: StagedPlanRecord | null;
   } | null = null;
   let decompositionCommitted = false;
   let decompositionError = '';
@@ -922,21 +923,27 @@
     busy = true;
     decompositionError = '';
     try {
-      const before =
-        decomposition?.workstreams
-          .flatMap((stream) => stream.staged_plans)
-          .find((plan) => plan.plan_id === planId) ?? null;
+      // The cut the instruction starts from: a removal or an addition is found by walking it and
+      // the answer, so a null-plan instruction reads its changed plan back too.
+      const beforeCut = decomposition;
       const result = await apiClient.instructDecomposition(currentProject, createdId, {
         plan_id: planId,
         instruction,
         action,
       });
       decomposition = result;
-      const after = result.workstreams
-        .flatMap((stream) => stream.staged_plans)
-        .find((plan) => plan.plan_id === planId);
-      if (after) {
-        decompositionReadBack = { planId: after.plan_id, before, after };
+      let changed: ChangedPlan | null = null;
+      if (planId) {
+        changed = {
+          planId,
+          before: beforeCut ? planOf(beforeCut, planId) : null,
+          after: planOf(result, planId),
+        };
+      } else if (beforeCut) {
+        changed = changedPlan(beforeCut, result);
+      }
+      if (changed) {
+        decompositionReadBack = changed;
       }
     } catch (e) {
       decompositionError = messageOf(e);
@@ -1250,16 +1257,13 @@
           {decomposition}
           readBack={decompositionReadBack}
           {busy}
-          onKeep={() => {}}
           onInstruct={instructDecomposition}
           onAccept={() => (decompositionReadBack = null)}
           onInstructAgain={() => {
-            if (decompositionReadBack) {
-              void instructDecomposition(
-                decompositionReadBack.planId,
-                decompositionReadBack.after.objective ?? decompositionReadBack.after.title,
-              );
-            }
+            const readBack = decompositionReadBack;
+            const plan = readBack?.after;
+            if (!readBack || !plan) return;
+            void instructDecomposition(readBack.planId, plan.objective ?? plan.title);
           }}
           onDiscard={discardReadBack}
           onDraftAgain={(instruction) => void instructDecomposition(null, instruction, 'rewrite')}

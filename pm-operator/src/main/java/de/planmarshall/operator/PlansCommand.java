@@ -14,6 +14,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import org.jline.terminal.Terminal;
@@ -22,8 +23,6 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.MachineApiPaths;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonTree;
-import de.planmarshall.api.overview.ActiveEpicSummary;
-import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.NeedsOperatorItem;
 import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.api.overview.ProjectDetailResponse;
@@ -47,7 +46,8 @@ import picocli.CommandLine.Spec;
  * Where full-screen is not available, below minimum width, or non-interactive, falls back to
  * the {@link StatusCommand} tree output. With {@code --json} it prints the running work as one
  * machine-readable document instead: the projects, their plans and epics, and what needs the
- * operator, never the runtime's status.
+ * operator, never the runtime's status. With {@code --json --ended} it is the status command's
+ * ended-work path, so the ended work is one machine-readable document there too.
  */
 @Command(name = "plans", description = "Shows the overview of running work across projects.")
 @OperatorVerb
@@ -58,6 +58,9 @@ public final class PlansCommand implements Callable<Integer> {
     private static final String PLANS = "plans";
     private static final String EPICS = "epics";
     private static final String NEEDS = "needs";
+
+    /** The field that names the project a plan or an epic was read from. */
+    private static final String PROJECT_ID = "project_id";
 
     /** The verb the refusals of this command name. */
     private static final String VERB = "plans";
@@ -70,7 +73,7 @@ public final class PlansCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Option(names = "--json", description = "Prints the overview as JSON.")
+    @Option(names = "--json", description = "Prints the overview as JSON; with --ended, the ended work as JSON.")
     boolean json;
 
     @Option(names = "--project", description = "Target project ID")
@@ -167,16 +170,19 @@ public final class PlansCommand implements Callable<Integer> {
         }
 
         List<ProjectSummary> projects;
-        List<ActivePlanSummary> plans = new ArrayList<>();
-        List<ActiveEpicSummary> epics = new ArrayList<>();
+        List<Map<String, Object>> plans = new ArrayList<>();
+        List<Map<String, Object>> epics = new ArrayList<>();
         List<NeedsOperatorItem> needs;
         try {
             var runtime = context.runtime(false);
             projects = fetchProjects(runtime);
             for (var selected : projects) {
                 var detail = fetchDetail(runtime, selected.projectId());
-                plans.addAll(detail.plans());
-                epics.addAll(detail.epics());
+                // The document concatenates every project's detail, and a plan_id may occur in two
+                // projects: each entry names the project it was read from, or a consumer cannot
+                // tell them apart.
+                detail.plans().forEach(plan -> plans.add(namesProject(plan.toMap(), selected.projectId())));
+                detail.epics().forEach(epic -> epics.add(namesEpic(epic.toMap(), selected.projectId())));
             }
             needs = fetchNeeds(runtime);
         } catch (RuntimeUnavailableException _) {
@@ -185,12 +191,48 @@ public final class PlansCommand implements Callable<Integer> {
 
         var document = new LinkedHashMap<String, Object>();
         document.put(PROJECTS, projects.stream().map(ProjectSummary::toMap).toList());
-        document.put(PLANS, plans.stream().map(ActivePlanSummary::toMap).toList());
-        document.put(EPICS, epics.stream().map(ActiveEpicSummary::toMap).toList());
+        document.put(PLANS, plans);
+        document.put(EPICS, epics);
         document.put(NEEDS, needs.stream().map(NeedsOperatorItem::toMap).toList());
         out.println(JsonTree.write(document));
         out.flush();
         return 0;
+    }
+
+    /**
+     * @param entry     one plan's or epic's map
+     * @param projectId the project the entry was read from
+     * @return the entry, naming the project it belongs to
+     */
+    private static Map<String, Object> namesProject(Map<String, Object> entry, String projectId) {
+        entry.put(PROJECT_ID, projectId);
+        return entry;
+    }
+
+    /**
+     * Names the project on an epic and on the plans it nests, so no {@code plans} entry in the
+     * document is without one.
+     *
+     * @param epic      the epic's map
+     * @param projectId the project the epic was read from
+     * @return the epic, naming the project on itself and on every nested plan
+     */
+    private static Map<String, Object> namesEpic(Map<String, Object> epic, String projectId) {
+        namesProject(epic, projectId);
+        if (epic.get(PLANS) instanceof List<?> nested) {
+            var named = new ArrayList<Object>();
+            for (var entry : nested) {
+                if (entry instanceof Map<?, ?> plan) {
+                    var copy = new LinkedHashMap<String, Object>();
+                    plan.forEach((key, value) -> copy.put(String.valueOf(key), value));
+                    named.add(namesProject(copy, projectId));
+                } else {
+                    named.add(entry);
+                }
+            }
+            epic.put(PLANS, named);
+        }
+        return epic;
     }
 
     /**
@@ -306,6 +348,11 @@ public final class PlansCommand implements Callable<Integer> {
     }
 
     private int delegateToStatus() throws IOException {
+        // A machine-readable run is never the plan view's human tree: the status command carries
+        // every --json path, the ended document included, and needs no project overview to print it.
+        if (json) {
+            return runStatus();
+        }
         boolean overviewAvailable;
         try {
             overviewAvailable = context.runtime(false).send(HttpRequest.get("/api/v1/projects")).status() == 200;
@@ -314,18 +361,26 @@ public final class PlansCommand implements Callable<Integer> {
         }
 
         if (overviewAvailable) {
-            var statusCmd = new StatusCommand(context);
-            statusCmd.spec = this.spec;
-            statusCmd.json = this.json;
-            statusCmd.project = this.project;
-            statusCmd.by = this.by;
-            statusCmd.byEpic = this.byEpic;
-            statusCmd.ended = this.ended;
-            return statusCmd.call();
+            return runStatus();
         }
 
         var planCmd = new PlanCommand(context);
         planCmd.spec = this.spec;
         return planCmd.call();
+    }
+
+    /**
+     * @return the exit code of the status command, carrying this command's own options
+     * @throws IOException if the status command cannot print
+     */
+    private int runStatus() throws IOException {
+        var statusCmd = new StatusCommand(context);
+        statusCmd.spec = this.spec;
+        statusCmd.json = this.json;
+        statusCmd.project = this.project;
+        statusCmd.by = this.by;
+        statusCmd.byEpic = this.byEpic;
+        statusCmd.ended = this.ended;
+        return statusCmd.call();
     }
 }
