@@ -333,8 +333,10 @@ public final class OverviewFormatting {
         if (marker.startsWith("!")) {
             return marker;
         }
-        if ("landing_failed".equals(kind)) {
-            return "! " + MessageCatalogue.format(locale, "overview.needs.short.landing_failed", Map.of());
+        var fullKey = needsKeyForKind(kind);
+        var shortKey = fullKey == null ? null : fullKey.replace("overview.needs.", "overview.needs.short.");
+        if (shortKey != null && MessageCatalogue.hasKey(locale, shortKey)) {
+            return "! " + MessageCatalogue.format(locale, shortKey, Map.of());
         }
         return "! " + marker;
     }

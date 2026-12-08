@@ -205,6 +205,8 @@ public final class SystemView {
                             .state(state, role)
                             .title(clean(worker.model()))
                             .facts(plan == null || plan.isBlank() ? "" : clean(plan))
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
                             .build();
     }
 

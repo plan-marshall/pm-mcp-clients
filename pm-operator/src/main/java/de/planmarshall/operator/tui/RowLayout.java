@@ -53,6 +53,14 @@ public final class RowLayout {
     /** The smallest width the kind-and-title cell keeps when the facts arrive beside it. */
     public static final int TITLE_MIN_COLUMNS = 40;
 
+    /**
+     * The order the shared grid draws the cells in when the row does not declare one: the need, the
+     * state, the label and sub-label of the system view, the id and the title, and the facts.
+     */
+    private static final List<Kind> DEFAULT_ORDER =
+                        List.of(Kind.NEED, Kind.STATE, Kind.LABEL, Kind.SUB_LABEL, Kind.ID, Kind.TITLE,
+                                            Kind.FACTS);
+
     private static final String ASCII_SUFFIX = "...";
     private static final String SEPARATOR = " ";
 
@@ -114,9 +122,11 @@ public final class RowLayout {
     }
 
     private final List<Cell> cells;
+    private final List<Kind> order;
 
-    private RowLayout(List<Cell> cells) {
+    private RowLayout(List<Cell> cells, List<Kind> order) {
         this.cells = List.copyOf(cells);
+        this.order = List.copyOf(order);
     }
 
     /**
@@ -134,18 +144,21 @@ public final class RowLayout {
     }
 
     /**
-     * @return the row's visible text with one space between the cells, never truncated
+     * @return the row's visible text with one space between the cells, in the row's declared cell
+     *         order and never truncated
      */
     public String line() {
         var text = new StringBuilder();
-        for (var cell : cells) {
-            if (cell.text().isEmpty()) {
-                continue;
+        for (var kind : order) {
+            for (var cell : cells) {
+                if (cell.kind() != kind || cell.text().isEmpty()) {
+                    continue;
+                }
+                if (!text.isEmpty()) {
+                    text.append(SEPARATOR);
+                }
+                text.append(cell.text());
             }
-            if (!text.isEmpty()) {
-                text.append(SEPARATOR);
-            }
-            text.append(cell.text());
         }
         return text.toString().stripTrailing();
     }
@@ -175,105 +188,190 @@ public final class RowLayout {
             return List.of();
         }
         var suffix = ascii ? ASCII_SUFFIX : Glyphs.ELLIPSIS;
-        var fixed = select(Kind.NEED, Kind.STATE, Kind.LABEL, Kind.SUB_LABEL);
         var id = group(select(Kind.ID), ascii);
         var title = group(select(Kind.TITLE), ascii);
+        var head = concat(id, title);
         var facts = group(select(Kind.FACTS), ascii);
         return grid
-                            ? gridLine(fixed, id, title, facts, columns, suffix, ascii)
-                            : plainLine(fixed, id, title, facts, columns, suffix, ascii);
+                            ? gridLine(id, title, head, facts, columns, suffix, ascii)
+                            : plainLine(id, title, head, facts, columns, suffix, ascii);
     }
 
-    private List<TuiSegment> gridLine(List<Cell> fixedCells, List<TuiSegment> id, List<TuiSegment> title,
+    private List<TuiSegment> gridLine(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> head,
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
-        var prefix = new ArrayList<TuiSegment>();
-        for (var cell : fixedCells) {
-            if (!prefix.isEmpty()) {
-                prefix.add(TuiSegment.plain(SEPARATOR));
-            }
-            int width = cell.declaredWidth();
-            var rendered = cellText(cell, ascii);
-            var fitted = truncateText(rendered, width, suffix);
-            prefix.add(segment(fitted, roleOf(cell)));
-            var written = TuiLayout.displayWidth(fitted);
-            if (written < width) {
-                prefix.add(TuiSegment.plain(SEPARATOR.repeat(width - written)));
-            }
+        var fixed = orderedFixedCells();
+        int fixedWidth = 0;
+        for (var cell : fixed) {
+            fixedWidth += cell.declaredWidth();
         }
-        if (!fixedCells.isEmpty()) {
-            prefix.add(TuiSegment.plain(SEPARATOR));
-        }
-        int room = Math.max(0, columns - width(prefix));
-        var head = concat(id, title);
-        int headWidth = width(head);
+        int chunks = fixed.size() + (head.isEmpty() ? 0 : 1) + (facts.isEmpty() ? 0 : 1);
+        int room = Math.max(0, columns - fixedWidth - Math.max(0, chunks - 1));
 
-        int titleWidth;
-        int factsWidth;
-        if (head.isEmpty()) {
-            titleWidth = 0;
-            factsWidth = Math.min(width(facts), room);
-        } else if (facts.isEmpty()) {
-            titleWidth = room;
-            factsWidth = 0;
-        } else {
-            titleWidth = Math.clamp(headWidth, Math.min(TITLE_MIN_COLUMNS, room), room);
-            var factLimit = Math.max(0, room - titleWidth - 1);
-            factsWidth = Math.clamp(width(facts), 0, factLimit);
+        int titleWidth = 0;
+        int factsWidth = 0;
+        if (!head.isEmpty() && !facts.isEmpty()) {
+            titleWidth = Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room);
+            factsWidth = Math.clamp(width(facts), 0, Math.max(0, room - titleWidth));
+        } else if (!head.isEmpty()) {
+            // A fixed cell after the head keeps its own column: the title does not grow into the
+            // room that column and the cells after it still start where they start on every row.
+            titleWidth = fixedAfterHead()
+                                ? Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room)
+                                : room;
+        } else if (!facts.isEmpty()) {
+            factsWidth = room;
         }
 
-        var line = new ArrayList<TuiSegment>(prefix.size() + titleWidth + factsWidth + 4);
-        line.addAll(prefix);
-        if (titleWidth > 0) {
-            var titleCells = headWithin(id, title, titleWidth, suffix);
-            line.addAll(titleCells);
-            var written = width(titleCells);
-            if (written < titleWidth) {
-                line.add(TuiSegment.plain(SEPARATOR.repeat(titleWidth - written)));
+        var line = new ArrayList<TuiSegment>();
+        boolean headEmitted = false;
+        for (var kind : order) {
+            List<TuiSegment> rendered;
+            switch (kind) {
+                case ID, TITLE -> {
+                    if (headEmitted) {
+                        continue;
+                    }
+                    headEmitted = true;
+                    rendered = headCells(id, title, titleWidth, suffix);
+                }
+                case FACTS -> rendered = factsWidth > 0 ? truncate(facts, factsWidth, suffix) : List.of();
+                default -> {
+                    var cell = cellOf(fixed, kind);
+                    rendered = cell == null ? List.of() : fixedSegments(cell, suffix, ascii);
+                }
             }
-        }
-        if (factsWidth > 0) {
-            line.add(TuiSegment.plain(SEPARATOR));
-            line.addAll(truncate(facts, factsWidth, suffix));
+            append(line, rendered);
         }
         return List.copyOf(line);
     }
 
-    private List<TuiSegment> plainLine(List<Cell> fixedCells, List<TuiSegment> id, List<TuiSegment> title,
+    private List<TuiSegment> plainLine(List<TuiSegment> id, List<TuiSegment> title, List<TuiSegment> head,
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
-        var head = new ArrayList<TuiSegment>();
-        for (var cell : fixedCells) {
-            if (cellText(cell, ascii).isEmpty()) {
+        var fixed = orderedFixedCells();
+        int fixedWidth = 0;
+        int presentFixed = 0;
+        for (var cell : fixed) {
+            var text = cellText(cell, ascii);
+            if (!text.isEmpty()) {
+                fixedWidth += TuiLayout.displayWidth(text);
+                presentFixed++;
+            }
+        }
+        int chunks = presentFixed + (head.isEmpty() ? 0 : 1) + (facts.isEmpty() ? 0 : 1);
+        int room = Math.max(0, columns - fixedWidth - Math.max(0, chunks - 1));
+
+        int titleWidth = 0;
+        int factsWidth = 0;
+        if (!head.isEmpty() && !facts.isEmpty()) {
+            titleWidth = Math.min(width(head), room);
+            factsWidth = Math.min(width(facts), Math.max(0, room - titleWidth));
+        } else if (!head.isEmpty()) {
+            titleWidth = Math.min(width(head), room);
+        } else if (!facts.isEmpty()) {
+            factsWidth = room;
+        }
+
+        var line = new ArrayList<TuiSegment>();
+        boolean headEmitted = false;
+        for (var kind : order) {
+            List<TuiSegment> rendered;
+            switch (kind) {
+                case ID, TITLE -> {
+                    if (headEmitted) {
+                        continue;
+                    }
+                    headEmitted = true;
+                    rendered = headCells(id, title, titleWidth, suffix);
+                }
+                case FACTS -> rendered = factsWidth > 0 ? truncate(facts, factsWidth, suffix) : List.of();
+                default -> {
+                    var cell = cellOf(fixed, kind);
+                    rendered = cell == null || cellText(cell, ascii).isEmpty()
+                                        ? List.of()
+                                        : List.of(segment(cellText(cell, ascii), roleOf(cell)));
+                }
+            }
+            append(line, rendered);
+        }
+        return List.copyOf(line);
+    }
+
+    private boolean fixedAfterHead() {
+        boolean headSeen = false;
+        for (var kind : order) {
+            if (kind == Kind.ID || kind == Kind.TITLE) {
+                headSeen = true;
+            } else if (headSeen && isFixedKind(kind)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private List<TuiSegment> headCells(List<TuiSegment> id, List<TuiSegment> title, int titleWidth,
+                        String suffix) {
+        if (titleWidth <= 0) {
+            return List.of();
+        }
+        var head = headWithin(id, title, titleWidth, suffix);
+        int written = width(head);
+        if (written >= titleWidth) {
+            return head;
+        }
+        var padded = new ArrayList<TuiSegment>(head.size() + 1);
+        padded.addAll(head);
+        padded.add(TuiSegment.plain(SEPARATOR.repeat(titleWidth - written)));
+        return List.copyOf(padded);
+    }
+
+    private static List<TuiSegment> fixedSegments(Cell cell, String suffix, boolean ascii) {
+        int width = cell.declaredWidth();
+        var fitted = truncateText(cellText(cell, ascii), width, suffix);
+        var segments = new ArrayList<TuiSegment>(2);
+        segments.add(segment(fitted, roleOf(cell)));
+        int written = TuiLayout.displayWidth(fitted);
+        if (written < width) {
+            segments.add(TuiSegment.plain(SEPARATOR.repeat(width - written)));
+        }
+        return segments;
+    }
+
+    private static void append(List<TuiSegment> line, List<TuiSegment> rendered) {
+        if (rendered.isEmpty()) {
+            return;
+        }
+        if (!line.isEmpty()) {
+            line.add(TuiSegment.plain(SEPARATOR));
+        }
+        line.addAll(rendered);
+    }
+
+    private static @Nullable Cell cellOf(List<Cell> fixed, Kind kind) {
+        for (var cell : fixed) {
+            if (cell.kind() == kind) {
+                return cell;
+            }
+        }
+        return null;
+    }
+
+    private List<Cell> orderedFixedCells() {
+        var fixed = new ArrayList<Cell>(4);
+        for (var kind : order) {
+            if (!isFixedKind(kind)) {
                 continue;
             }
-            if (!head.isEmpty()) {
-                head.add(TuiSegment.plain(SEPARATOR));
+            for (var cell : cells) {
+                if (cell.kind() == kind) {
+                    fixed.add(cell);
+                }
             }
-            var safe = cellText(cell, ascii);
-            head.add(segment(safe, roleOf(cell)));
         }
-        int room = Math.max(0, columns - width(head));
-        if (id.isEmpty() && title.isEmpty()) {
-            var result = new ArrayList<TuiSegment>(head);
-            if (!facts.isEmpty() && room > 0) {
-                result.addAll(truncate(facts, room, suffix));
-            }
-            return List.copyOf(result);
-        }
-        int headWidth = width(head);
-        int titleRoom = Math.max(0, room - (head.isEmpty() ? 0 : 1));
-        var fitted = headWithin(id, title, titleRoom, suffix);
-        var result = new ArrayList<TuiSegment>(head.size() + fitted.size() + 4);
-        result.addAll(head);
-        if (!head.isEmpty() && !fitted.isEmpty()) {
-            result.add(TuiSegment.plain(SEPARATOR));
-        }
-        result.addAll(fitted);
-        int factsRoom = Math.max(0, columns - headWidth - width(fitted) - 1);
-        if (!facts.isEmpty() && factsRoom > 0) {
-            result.add(TuiSegment.plain(SEPARATOR));
-            result.addAll(truncate(facts, factsRoom, suffix));
-        }
-        return List.copyOf(result);
+        return fixed;
+    }
+
+    private static boolean isFixedKind(Kind kind) {
+        return kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL || kind == Kind.SUB_LABEL;
     }
 
     private List<Cell> select(Kind... kinds) {
@@ -444,8 +542,21 @@ public final class RowLayout {
     public static final class Builder {
 
         private final List<Cell> cells = new ArrayList<>(5);
+        private @Nullable List<Kind> order;
 
         private Builder() {
+        }
+
+        /**
+         * Declares the order the row's cells are drawn in. A kind the order does not name is not
+         * drawn; the id and the title stay one head cell, wherever the order names either of them.
+         *
+         * @param kinds the cell kinds in the order the view draws them
+         * @return this builder
+         */
+        public Builder order(Kind... kinds) {
+            order = List.of(kinds);
+            return this;
         }
 
         /**
@@ -516,6 +627,15 @@ public final class RowLayout {
         }
 
         /**
+         * @param text the kind and title, or the subject of a report
+         * @param role the role it is drawn with, or {@code null}
+         * @return this builder
+         */
+        public Builder title(@Nullable String text, Style.@Nullable Role role) {
+            return cell(Kind.TITLE, text, role);
+        }
+
+        /**
          * @param text the facts
          * @return this builder
          */
@@ -555,7 +675,7 @@ public final class RowLayout {
          * @return the row
          */
         public RowLayout build() {
-            return new RowLayout(cells);
+            return new RowLayout(cells, order == null ? DEFAULT_ORDER : order);
         }
     }
 }
