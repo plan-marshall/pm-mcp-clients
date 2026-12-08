@@ -430,14 +430,6 @@
                   <Button
                     variant="secondary"
                     size="sm"
-                    data-testid="plan-keep-{plan.plan_id}"
-                    disabled={busy}
-                  >
-                    {$t('decomposition.keep')}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
                     data-testid="plan-edit-{plan.plan_id}"
                     disabled={busy}
                     onclick={() => openInstruct(plan.plan_id, 'edit')}
@@ -483,7 +475,11 @@
       <Button variant="secondary" data-testid="add-plan" onclick={() => openInstruct(null, 'add')}>
         {$t('decomposition.add')}
       </Button>
-      <Button variant="secondary" data-testid="draft-again" onclick={() => openInstruct(null, 'rewrite')}>
+      <Button
+        variant="secondary"
+        data-testid="draft-again"
+        onclick={() => openInstruct(null, 'rewrite')}
+      >
         {$t('decomposition.draft_again')}
       </Button>
       <span class="checks" data-testid="decomposition-checks">
@@ -508,7 +504,9 @@
 
 <Dialog
   open={instructOpen}
-  title={$t('decomposition.instruct.title', { plan: instructPlanId ?? $t('decomposition.new_plan') })}
+  title={$t('decomposition.instruct.title', {
+    plan: instructPlanId ?? $t('decomposition.new_plan'),
+  })}
   onClose={() => (instructOpen = false)}
   testid="instruct-modal"
 >

@@ -335,6 +335,7 @@ describe('the catalogue carries every text of the package', () => {
       'start.decomposition.drafting',
       'start.decomposition.plans',
       'start.decomposition.edit',
+      'start.decomposition.after',
       'start.decomposition.add',
       'start.decomposition.instruct.title',
       'start.decomposition.read_back.title',

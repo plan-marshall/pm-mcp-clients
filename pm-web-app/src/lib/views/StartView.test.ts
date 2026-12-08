@@ -129,7 +129,9 @@ describe('StartView', () => {
     const css = stylesheetOf(path.resolve(__dirname, './StartView.svelte'));
     const reduce = blockOf(css, '@media (prefers-reduced-motion: reduce)');
 
-    expect(ruleOf(reduce, '.start-view__gate-check .start-view__status')).toContain('display: none');
+    expect(ruleOf(reduce, '.start-view__gate-check .start-view__status')).toContain(
+      'display: none',
+    );
   });
 
   it('bounds the setup gate at 20 seconds', async () => {
@@ -1086,9 +1088,7 @@ describe('start-documents-by-others: the check and the mark', () => {
       project_id: PROJECT,
       root: 'checkout',
       path: '',
-      entries: [
-        { name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true },
-      ],
+      entries: [{ name: 'pom.xml', path: 'pom.xml', directory: false, size: 100, readable: true }],
       truncated: false,
     };
   }

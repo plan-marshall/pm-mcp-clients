@@ -1250,7 +1250,6 @@
           {decomposition}
           readBack={decompositionReadBack}
           {busy}
-          onKeep={() => {}}
           onInstruct={instructDecomposition}
           onAccept={() => (decompositionReadBack = null)}
           onInstructAgain={() => {

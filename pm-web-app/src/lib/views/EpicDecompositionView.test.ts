@@ -209,7 +209,9 @@ describe('EpicDecompositionView', () => {
     });
     let releaseFirst: ((value: EpicResource) => void) | undefined;
     vi.spyOn(apiClient, 'getEpicResource')
-      .mockImplementationOnce(() => new Promise<EpicResource>((resolve) => (releaseFirst = resolve)))
+      .mockImplementationOnce(
+        () => new Promise<EpicResource>((resolve) => (releaseFirst = resolve)),
+      )
       .mockResolvedValue(epicResource('pm-mcp-clients'));
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
 
@@ -453,7 +455,9 @@ describe('EpicDecompositionView', () => {
     // Check failed plan: danger tone, "check failed" word with reason, error icon
     const failedPlan = screen.getByTestId('plan-relay-auth-v2');
     expect(failedPlan.querySelector('.status-label--danger')).toBeInTheDocument();
-    expect(failedPlan).toHaveTextContent('check failed: surface overlaps relay-cursor-order (pm-api)');
+    expect(failedPlan).toHaveTextContent(
+      'check failed: surface overlaps relay-cursor-order (pm-api)',
+    );
     expect(failedPlan.querySelector('[data-icon="state.error"]')).toBeInTheDocument();
 
     // Edited plan: attention tone, "edited" word, edit icon
@@ -573,7 +577,9 @@ describe('EpicDecompositionView', () => {
     const agree = await screen.findByTestId('agree-commit');
     await fireEvent.click(agree);
 
-    await vi.waitFor(() => expect(commit).toHaveBeenCalledWith('pm-mcp-clients', 'relay-hardening'));
+    await vi.waitFor(() =>
+      expect(commit).toHaveBeenCalledWith('pm-mcp-clients', 'relay-hardening'),
+    );
     expect(check).toHaveBeenCalledWith('pm-mcp-clients', 'relay-hardening');
     expect(instruct).not.toHaveBeenCalled();
   });
