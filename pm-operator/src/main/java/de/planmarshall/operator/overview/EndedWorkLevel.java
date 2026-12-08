@@ -177,7 +177,12 @@ public final class EndedWorkLevel {
     }
 
     private static String formatOutcome(String locale, EndedWorkItem item, boolean isEpic) {
-        var key = OverviewFormatting.clean(outcomeKey(item, isEpic));
+        var raw = outcomeKey(item, isEpic);
+        var shortKey = "overview.ended.short." + raw;
+        if (MessageCatalogue.hasKey(locale, shortKey)) {
+            return MessageCatalogue.format(locale, shortKey, Map.of());
+        }
+        var key = OverviewFormatting.clean(raw);
         return isEpic
                             ? MessageCatalogue.format(locale, "overview.ended.epic_end", Map.of("end", key))
                             : MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", key));

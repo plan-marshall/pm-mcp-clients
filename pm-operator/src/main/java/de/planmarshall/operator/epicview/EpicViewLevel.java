@@ -468,7 +468,7 @@ public final class EpicViewLevel {
      *         facts
      */
     private RowLayout planRowLayout(WorkRow row, String locale) {
-        var status = EpicViewFormatting.statusText(locale, row);
+        var status = EpicViewFormatting.statusShort(locale, row);
         var glyph = EpicViewFormatting.statusGlyph(row);
         var role = roleOfStatus(EpicViewFormatting.statusKey(row.status()));
         var facts = new StringBuilder();

@@ -662,8 +662,8 @@ public final class PlanViewLevel {
         }
         var state = status.trim().toLowerCase(Locale.ROOT);
         var word = outcome.trim().toLowerCase(Locale.ROOT);
-        return ("done".equals(state) || "submitted".equals(state)) && "success".equals(word)
-                            || "failed".equals(state) && "failure".equals(word);
+        return (("done".equals(state) || "submitted".equals(state)) && "success".equals(word))
+                            || ("failed".equals(state) && "failure".equals(word));
     }
 
     private static String taskFacts(String locale, LeafTask task) {
