@@ -29,10 +29,10 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
  fix-relay · execute · running · 2 h 10 min · #214
  tokens so far   412 k (380 k in · 32 k out)
  ─────────────────────────────────────────────────────────────────────────────
-   ✓ done        phase init                        2 min
-   ✓ done        phase refine                      14 min
-   ✓ done        phase outline                     31 min
-   ✓ done        phase plan                        9 min
+  ✓ done        phase init                        2 min
+  ✓ done        phase refine                      14 min
+  ✓ done        phase outline                     31 min
+  ✓ done        phase plan                        9 min
   ▶ running   ▾ phase execute                     25 min
   ▶ running      ▾ envelope-ready                  6 min
      2 of 3 tasks done

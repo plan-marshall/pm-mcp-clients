@@ -78,7 +78,7 @@ class RowLayoutRolesTest {
                         {"plan_id":"%1$s","title":"%2$s","project":{"project_id":"%3$s","display_name":"%3$s"},
                           "current_phase":"execute","phase_state":"running",
                           "nodes":[
-                            {"node_id":"%7$s","title":"phase execute","kind":"phase","state":"running",
+                            {"node_id":"%7$s","title":"%11$s","kind":"phase","state":"running",
                              "leaf_tasks":[
                                {"task_id":"%4$s","role":"%8$s","harness":"%9$s","model":"%10$s","attempt":1,
                                 "status":"done","outcome":"success"},
@@ -88,7 +88,7 @@ class RowLayoutRolesTest {
                                 "status":"waiting"}]}],
                           "current_position_path":["%7$s","%4$s"]}
                         """.formatted(TREE_PLAN, TREE_TITLE, PROJECT, TASK_DONE, TASK_FAILED, TASK_WAITING,
-                        TREE_NODE, TASK_ROLE, TASK_HARNESS, TASK_MODEL);
+                        TREE_NODE, TASK_ROLE, TASK_HARNESS, TASK_MODEL, "phase " + word());
 
     private static final String DETAIL = """
                         {"project_id":"%1$s","display_name":"%1$s",
@@ -159,16 +159,14 @@ class RowLayoutRolesTest {
      * @param segments the composed cells
      * @param cell     the text of the cell the test names
      */
-    private static void assertPlainCell(List<TuiSegment> segments, String cell) {
+    private static void assertPlainCell(List<TuiSegment> segments, String expected) {
         var off = Style.forEnvironment(true, Map.of("NO_COLOR", "1"));
-        var named = segments.stream().filter(segment -> segment.text().contains(cell)).findFirst()
-                            .orElseThrow(() -> new AssertionError("no cell carries " + cell + ": " + segments));
+        var named = segments.stream().filter(segment -> segment.text().strip().equals(expected)).findFirst()
+                            .orElseThrow(() -> new AssertionError("no cell equals " + expected + ": " + segments));
         var painted = named.role() == null ? named.text() : off.paint(named.role(), named.text());
         var sgr = "\u001b\\[[0-9;]*m";
-        assertAll(
-                            () -> assertTrue(named.text().contains(cell), named.text()),
-                            () -> assertEquals(named.text(), painted.replaceAll(sgr, ""),
-                                                "NO_COLOR keeps the named cell's text: " + painted));
+        assertEquals(expected, painted.replaceAll(sgr, "").strip(),
+                            "NO_COLOR keeps the named cell's literal text: " + painted);
     }
 
     @Nested
@@ -197,7 +195,7 @@ class RowLayoutRolesTest {
         void plainTextUnchanged() throws Exception {
             for (var row : rows()) {
                 if (gridded(row) && row.id().endsWith(TASK_DONE)) {
-                    assertPlainCell(cells(row), "done");
+                    assertPlainCell(cells(row), "\u2713 done");
                 }
             }
         }
@@ -285,9 +283,9 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("the report's id cell keeps its text with the roles switched off")
+        @DisplayName("the report's subject cell keeps its literal text with the roles switched off")
         void plainTextUnchanged() {
-            assertPlainCell(cells(reportRow()), REPORT_PLAN);
+            assertPlainCell(cells(reportRow()), REPORT_PLAN + " ended: merged");
         }
     }
 
