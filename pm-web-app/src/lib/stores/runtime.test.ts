@@ -1828,6 +1828,74 @@ describe('the decision announcer', () => {
     );
   });
 
+  it('goes to the unscoped ended work when the deleted plan is not the cached one (D3, L3-3)', async () => {
+    // Arrange: plan A is deleted while the cache holds plan B, a project stays selected and the
+    // lens still names an earlier project
+    const absent = Object.assign(new Error('target_not_found'), { status: 404 });
+    handleRuntimeEvent('cleanup.decided', {
+      job_id: 'cln-0003',
+      decision: 'delete',
+      who: 'the console',
+      decided_at: '2026-10-14T14:12:00Z',
+    });
+    window.history.pushState(null, '', '/plans/pln-1');
+    adoptRouteFromLocation();
+    runtimeStore.update((s) => ({
+      ...s,
+      lensMode: null,
+      lensProject: 'stale-lens-project',
+      selectedProjectId: 'pm-mcp-clients',
+      currentProcessTree: {
+        plan_id: 'pln-2',
+        title: 'Another Plan',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+      } as unknown as ProcessTree,
+    }));
+    vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(absent);
+
+    // Act
+    handleRuntimeEvent('cleanup.done', { job_id: 'cln-0003', deleted: 1 });
+
+    // Assert: the ended work, never a project taken from the selection, the cached plan or the lens
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
+    expect(window.location.pathname).toBe('/overview');
+    expect(window.location.search).toBe('?mode=ended');
+    expect(get(runtimeStore).lensProject).toBeNull();
+  });
+
+  it('names the deleted plan by its id when the cache holds another plan (D3, L3-6)', async () => {
+    // Arrange: the notice for plan A, while the cache still holds plan B
+    const absent = Object.assign(new Error('target_not_found'), { status: 404 });
+    handleRuntimeEvent('cleanup.decided', {
+      job_id: 'cln-0004',
+      decision: 'delete',
+      who: 'the console',
+      decided_at: '2026-10-14T14:12:00Z',
+    });
+    window.history.pushState(null, '', '/plans/pln-1');
+    adoptRouteFromLocation();
+    runtimeStore.update((s) => ({
+      ...s,
+      lensMode: null,
+      lensProject: null,
+      currentProcessTree: {
+        plan_id: 'pln-2',
+        title: 'Another Plan',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+      } as unknown as ProcessTree,
+    }));
+    vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(absent);
+
+    // Act
+    handleRuntimeEvent('cleanup.done', { job_id: 'cln-0004', deleted: 1 });
+
+    // Assert: the deleted plan's own id, never the cached plan's title
+    await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
+    const notice = get(runtimeStore).quietNavigationNotice ?? '';
+    expect(notice).toContain('pln-1 was deleted by the cleanup');
+    expect(notice).not.toContain('Another Plan');
+  });
+
   it('names a deleted epic by its title, never by the resource’s display_name', async () => {
     // Arrange: a plan of another project is still cached when the epic is on screen
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
@@ -2596,6 +2664,30 @@ describe('the shared stream and the counts', () => {
     } finally {
       if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     }
+  });
+
+  it('keeps an open stream in place when the recovery timer succeeds', async () => {
+    vi.useFakeTimers();
+    serveRuntime();
+    const subscribe = vi.spyOn(apiClient, 'subscribeEvents');
+    await initRuntime();
+    onState?.('connected');
+    expect(subscribe).toHaveBeenCalledTimes(1);
+
+    vi.spyOn(apiClient, 'getStatus')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(PAIRED_STATUS);
+
+    await retryRuntime();
+    expect(isRuntimeRecovering()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(RECONNECT_INTERVAL_MS);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(runtimeStore).isOffline).toBe(false);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).not.toHaveBeenCalled();
   });
 });
 

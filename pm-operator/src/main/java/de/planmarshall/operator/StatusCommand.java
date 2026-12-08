@@ -50,13 +50,12 @@ import picocli.CommandLine.Spec;
  * plans, and epics from {@code GET /api/v1/status} and {@code GET /api/v1/projects}.
  * Never starts the runtime and writes nothing.
  * <p>
- * Sonar's nullness analysis reports {@code java:S2583} for the keys {@code AaJMMrflnXSA1tbH3ZNQ}
- * and {@code AaJMMrflnXSA1tbH3ZNR} without a line, so the flagged condition cannot be read from
- * the analysis. A full read of this class finds no condition that the declared
- * {@code @NullMarked}/{@code @Nullable} contracts make constant; the operator decided to suppress
- * the two keys for this class (PLAN-245), and the suppression is scoped to this rule.
+ * The class carried a class-wide {@code java:S2583} suppression for the keys
+ * {@code AaJMMrflnXSA1tbH3ZNQ} and {@code AaJMMrflnXSA1tbH3ZNR}, whose conditions Sonar reported
+ * without a line (PLAN-245). The null flow the declared types hid here is the project detail a node
+ * may not get: the local that holds it now declares that null, so the guard that reads it stays a
+ * guard, and the keys no longer rest on a class-wide suppression.
  */
-@SuppressWarnings("java:S2583")
 @Command(name = "status", description = "Shows the runtime status; never starts the runtime.")
 final class StatusCommand implements Callable<Integer> {
 
@@ -454,7 +453,7 @@ final class StatusCommand implements Callable<Integer> {
         var counts = countsPart(p, locale);
         out.printf("%s%s " + Glyphs.DOT + " %s%n", markerCol, pName, counts);
 
-        ProjectDetailResponse detail = null;
+        @Nullable ProjectDetailResponse detail = null;
         try {
             var res = context.runtime(false).send(HttpRequest.get(projectPath(p.projectId())));
             if (res.status() == 200) {

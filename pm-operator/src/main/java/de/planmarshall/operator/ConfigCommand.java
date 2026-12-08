@@ -351,9 +351,10 @@ public final class ConfigCommand implements Callable<Integer> {
         int number = 1;
         @Nullable String group = null;
         for (var item : items) {
-            if (item.group() != null && !item.group().equals(group)) {
-                group = item.group();
-                out.println(MessageCatalogue.format(locale, group, Map.of()));
+            var itemGroup = item.group();
+            if (itemGroup != null && !itemGroup.equals(group)) {
+                group = itemGroup;
+                out.println(MessageCatalogue.format(locale, itemGroup, Map.of()));
             }
             out.println(MessageCatalogue.format(locale, "operator.settings.row", Map.of(
                                 INDEX, rightAligned(String.valueOf(number++), indexWidth),

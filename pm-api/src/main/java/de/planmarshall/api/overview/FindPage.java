@@ -91,12 +91,13 @@ public record FindPage(
                 matches.add(FindMatch.fromMap(match));
             }
         }
+        var query = JsonTree.string(map, FIELD_QUERY);
         return new FindPage(
                 intOf(map, "page", 1),
                 intOf(map, "total_pages", 1),
                 Boolean.TRUE.equals(map.get("has_newer")),
                 Boolean.TRUE.equals(map.get("has_older")),
-                JsonTree.string(map, FIELD_QUERY) == null ? "" : JsonTree.string(map, FIELD_QUERY),
+                query != null ? query : "",
                 matches);
     }
 

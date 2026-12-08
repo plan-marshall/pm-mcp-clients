@@ -44,13 +44,12 @@ import de.planmarshall.operator.tui.Style;
  * Work</em>). Every word comes from the message catalogue; every value that came from outside the
  * machine passes through {@link TerminalSanitizer} before it reaches the terminal.
  * <p>
- * Sonar's nullness analysis reports {@code java:S2583} for the key {@code AaJMMrgmnXSA1tbH3ZNZ}
- * without a line, so the flagged condition cannot be read from the analysis. A full read of this
- * class finds no condition that the declared {@code @NullMarked}/{@code @Nullable} contracts make
- * constant; the operator decided to suppress the key for this class (PLAN-245), and the
- * suppression is scoped to this rule.
+ * The class carried a class-wide {@code java:S2583} suppression for the key
+ * {@code AaJMMrgmnXSA1tbH3ZNZ}, whose condition Sonar reported without a line (PLAN-245). The null
+ * flow the declared types hid here is a failed source's failure: the line reads it once into a
+ * local, so the branch that prints it no longer asserts non-null what it has just tested, and the
+ * key no longer rests on a class-wide suppression.
  */
-@SuppressWarnings("java:S2583")
 final class StartRenderer {
 
     private static final DateTimeFormatter RESET_FORMAT =
@@ -339,9 +338,10 @@ final class StartRenderer {
                                     KEY_REASON, sanitize(span.reason()))));
             }
         }
-        if (source.failure() != null) {
+        var failure = source.failure();
+        if (failure != null) {
             prompt.raw(Style.Role.DANGER, text("start.source.failure",
-                                Map.of(KEY_CAUSE, cause(Objects.requireNonNull(source.failure(), "failure")))));
+                                Map.of(KEY_CAUSE, cause(failure))));
         }
     }
 

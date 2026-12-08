@@ -113,14 +113,14 @@ public record LeafTask(
             offTrack = OffTrackInfo.fromMap(offTrackObj);
         }
 
-        // absent members stay null here: the canonical constructor supplies the defaults
+        // absent members are normalised to the canonical constructor's defaults before construction
         return new LeafTask(
                 taskId,
                 role,
-                harness,
-                model,
+                harness != null ? harness : "agent",
+                model != null ? model : "default",
                 attempt,
-                status,
+                status != null ? status : "planned",
                 outcome,
                 durationSeconds,
                 tokensSoFar,

@@ -123,7 +123,9 @@ public record ConfinedFileListResource(
                     + JsonTree.string(map, FIELD_ROOT));
         }
         var entries = StartJson.readEach(StartJson.readObjects(map, FIELD_ENTRIES), ConfinedFile::fromMap);
-        return new ConfinedFileListResource(projectId, root, JsonTree.string(map, FIELD_PATH),
+        var path = JsonTree.string(map, FIELD_PATH);
+        // an absent path falls back to the record's default before construction
+        return new ConfinedFileListResource(projectId, root, path != null ? path : "",
                 JsonTree.string(map, FIELD_PARENT), entries, StartJson.bool(map, FIELD_TRUNCATED));
     }
 

@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -18,10 +19,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -92,6 +96,66 @@ class EndedWorkLevelTest {
     }
 
     @Test
+    @DisplayName("ended rows draw the outcome in the state cell with its role, the kind and title, and the facts")
+    void endedRowsUseTheGrid() {
+        var planItem = new EndedWorkItem("pln-1", "plan", "Plan Completed", "merged", null,
+                            101, null, "Merged successfully", baseInstant.minusSeconds(3600));
+        var epicItem = new EndedWorkItem("epc-1", "epic", "Epic Done", null, "completed",
+                            null, null, null, baseInstant.minusSeconds(7200));
+        var level = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(planItem, epicItem), 1, 1,
+                            false, false));
+        var rows = level.rows("en", clock, false);
+
+        for (var columns : new int[]{100, 160}) {
+            var plan = rows.get(0).layout();
+            var epic = rows.get(1).layout();
+            assertNotNull(plan, "the ended plan row carries a layout");
+            assertNotNull(epic, "the ended epic row carries a layout");
+            var planDrawn = text(plan.compose(columns, true));
+            var epicDrawn = text(epic.compose(columns, true));
+            assertAll(
+                                () -> assertTrue(planDrawn.indexOf("merged") < planDrawn.indexOf("\u25b8 plan"),
+                                                    planDrawn),
+                                () -> assertTrue(planDrawn.indexOf("\u25b8 plan") < planDrawn.indexOf("#101"),
+                                                    planDrawn),
+                                () -> assertEquals(Style.Role.DONE, roleOf(plan.compose(columns, true), "merged")),
+                                () -> assertTrue(epicDrawn.indexOf("completed") < epicDrawn.indexOf("\u25c7 epic"),
+                                                    epicDrawn),
+                                () -> assertEquals(Style.Role.DONE,
+                                                    roleOf(epic.compose(columns, true), "completed")));
+        }
+
+        var longTitle = new EndedWorkItem("pln-long", "plan",
+                            "A title long enough to fill the whole eighty column line and then some more",
+                            "merged", null, 101, null, null, baseInstant.minusSeconds(3600));
+        var longRow = new EndedWorkLevel(new EndedWorkPage("proj-a", List.of(longTitle), 1, 1, false,
+                            false)).rows("en", clock, false).getFirst().layout();
+        assertNotNull(longRow);
+        var at80 = text(longRow.compose(80, false));
+        assertAll(
+                            () -> assertFalse(at80.contains("\n"), at80),
+                            () -> assertTrue(at80.contains("A title long enough"), at80),
+                            () -> assertFalse(at80.contains("#101"), "the facts give way before the title: " + at80));
+    }
+
+    private static String text(List<TuiSegment> segments) {
+        var text = new StringBuilder();
+        for (var segment : segments) {
+            text.append(segment.text());
+        }
+        return text.toString();
+    }
+
+    private static Style.@Nullable Role roleOf(List<TuiSegment> segments, String part) {
+        for (var segment : segments) {
+            if (segment.text().contains(part)) {
+                return segment.role();
+            }
+        }
+        return null;
+    }
+
+    @Test
     @DisplayName("appendOlderPage advances pagination state and appends deduplicated items")
     void appendOlderPage() {
         var item1 = new EndedWorkItem("pln-1", "plan", "Plan 1", "merged", null, null, null, null, baseInstant.minusSeconds(3600));
@@ -126,8 +190,12 @@ class EndedWorkLevelTest {
         var rows = level.rows("de", clock, false);
 
         assertEquals(2, rows.size());
-        assertTrue(rows.get(0).line().contains("ohne Änderung"));
-        assertTrue(rows.get(1).line().contains("abgebrochen"));
+        assertTrue(rows.get(0).line().contains("gleich"));
+        assertTrue(rows.get(1).line().contains("storniert"));
+        for (var row : rows) {
+            var state = row.layout().compose(100, true).getFirst().text();
+            assertFalse(state.contains("\u2026"), "the German state word fits the column: " + state);
+        }
     }
 
     @Test

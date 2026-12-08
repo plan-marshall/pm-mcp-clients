@@ -86,7 +86,8 @@ public record CleanupDecidedEvent(
         if (jobId == null || decision == null || who == null) {
             throw new JsonFormatException("Missing jobId, decision, or who in CleanupDecidedEvent");
         }
-        int deletedCount = Objects.requireNonNullElse(JsonTree.integer(map, DELETED_COUNT), 0);
+        var deletedNumber = JsonTree.integer(map, DELETED_COUNT);
+        int deletedCount = deletedNumber != null ? deletedNumber : 0;
         var freedNumber = JsonTree.number(map, FREED_BYTES);
         var freedBytes = freedNumber != null ? freedNumber.longValue() : 0L;
         var decidedAt = JsonTree.string(map, "decided_at");

@@ -4183,7 +4183,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var bodyDigest = JsonTree.string(body, FIELD_DIGEST);
         if (bodyDigest != null && existing != null && !existing.levels().isEmpty()) {
             var currentDigest = existing.levels().getFirst().digest();
-            if (currentDigest != null && !currentDigest.isBlank() && !currentDigest.equals(bodyDigest)) {
+            if (!currentDigest.isBlank() && !currentDigest.equals(bodyDigest)) {
                 response.json(409, Map.of(KEY_ERROR, ERR_CONFLICT, KEY_MESSAGE,
                         unit + " changed since the comparison", KEY_CURRENT, existing.toMap()));
                 return;
@@ -5757,15 +5757,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var landing = landingFor(projectId);
         var commits = CONST_LANDING_PR.equals(landing);
         if (capturedProjects.contains(projectId)) {
-            response.json(200, new LocalChangesPreview(null, null, "main", List.of(), landing, commits, false,
-                    ERR_NO_LOCAL_CHANGES).toMap());
+            response.json(200, new LocalChangesPreview(LocalChangesPreview.STATUS_PREVIEWED, null, "main",
+                    List.of(), landing, commits, false, ERR_NO_LOCAL_CHANGES).toMap());
             return;
         }
         var previewId = issuePreviewId(projectId);
         var preview = commits
-                ? new LocalChangesPreview(null, previewId, "main", localChangedFiles(), landing, true, true, null)
-                : new LocalChangesPreview(null, previewId, "main", localChangedFiles(), landing, false, false,
-                landing);
+                ? new LocalChangesPreview(LocalChangesPreview.STATUS_PREVIEWED, previewId, "main",
+                localChangedFiles(), landing, true, true, null)
+                : new LocalChangesPreview(LocalChangesPreview.STATUS_PREVIEWED, previewId, "main",
+                localChangedFiles(), landing, false, false, landing);
         response.json(200, preview.toMap());
     }
 
@@ -8272,7 +8273,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (id == null || !matchesText(text, id, title, JsonTree.integer(row, KEY_PULL_REQUEST))) {
             return;
         }
-        var kind = Objects.requireNonNullElse(FindKind.fromValue(JsonTree.string(row, KEY_KIND)), FindKind.PLAN);
+        var declaredKind = FindKind.fromValue(JsonTree.string(row, KEY_KIND));
+        var kind = declaredKind != null ? declaredKind : FindKind.PLAN;
         matches.add(new FindMatch(kind, id, requireText(title, id), project, null, null, true,
                 JsonTree.string(row, CONST_OUTCOME)));
     }
@@ -8929,8 +8931,14 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             try {
                 var parsed = JsonTree.asObject(JsonTree.parse(request.body()));
                 if (parsed != null) {
-                    event = Objects.requireNonNullElse(JsonTree.string(parsed, KEY_EVENT), KEY_MESSAGE);
-                    data = Objects.requireNonNullElse(parsed.get("data"), Map.of());
+                    var declaredEvent = JsonTree.string(parsed, KEY_EVENT);
+                    if (declaredEvent != null) {
+                        event = declaredEvent;
+                    }
+                    var declaredData = parsed.get("data");
+                    if (declaredData != null) {
+                        data = declaredData;
+                    }
                 }
             } catch (IOException _) {
                 // Ignore parse errors from broadcast body
@@ -9216,10 +9224,13 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /**
      * @param planId the plan's id
-     * @param map    one route representation
+     * @param map    one route representation, or {@code null}
      * @return the size the map, or a tree below it, declares for the plan, or {@code null}
      */
-    private static @Nullable ChangeSize sizeDeclaredInMap(String planId, Map<String, Object> map) {
+    private static @Nullable ChangeSize sizeDeclaredInMap(String planId, @Nullable Map<String, Object> map) {
+        if (map == null) {
+            return null;
+        }
         if (planId.equals(JsonTree.string(map, KEY_PLAN_ID))) {
             var own = sizeOfChangeMember(map);
             if (own != null) {
@@ -9643,8 +9654,9 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         var previousAspect = MachineOnboardingState.aspectOf(previousState);
         var newAspect = MachineOnboardingState.aspectOf(newState);
         if (previousAspect != null && newAspect != previousAspect) {
+            var eventState = newState != null && !newState.isBlank() ? newState : STATE_ONBOARD_COMPLETED;
             broadcastEvent(OnboardingStepCompletedEvent.EVENT_NAME, new OnboardingStepCompletedEvent(
-                    previousAspect, newState, completedStepsFor(newState)).toMap());
+                    previousAspect, eventState, completedStepsFor(newState)).toMap());
         }
         response.json(link.status(), mergeRepresentation(state, newState));
     }
@@ -10370,7 +10382,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         if (facts == null) {
             return;
         }
-        lifecycleState = RuntimeLifecycleState.fromValue(JsonTree.string(facts, KEY_LIFECYCLE_STATE));
+        var declaredLifecycle = JsonTree.string(facts, KEY_LIFECYCLE_STATE);
+        lifecycleState = declaredLifecycle != null
+                ? RuntimeLifecycleState.fromValue(declaredLifecycle)
+                : RuntimeLifecycleState.RUNNING;
         canWithdrawStop = Boolean.TRUE.equals(JsonTree.bool(facts, "can_withdraw_stop"));
         drainingBy = JsonTree.string(facts, KEY_DRAINING_BY);
         drainThen = THEN_RESTART.equalsIgnoreCase(JsonTree.string(facts, KEY_THEN)) ? THEN_RESTART : THEN_EXIT;
@@ -11668,7 +11683,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
                 "13:40",
                 true,
                 "127.0.0.1:" + effectiveWebPort(),
-                lanListenerOn ? "192.168.1.20:7421" : "off",
+                lanListenerOn ? CONST_LAN_HOST + ":" + lanListenerPort : "off",
                 2,
                 0,
                 null,
@@ -13092,7 +13107,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             @Nullable String projectId) {
         var summary = new LinkedHashMap<String, Object>();
         summary.put("id", planId);
-        summary.put(KEY_TITLE, row.title() != null && !row.title().isBlank() ? row.title() : planId);
+        summary.put(KEY_TITLE, row.title().isBlank() ? planId : row.title());
         if (projectId != null) {
             summary.put(KEY_PROJECT, projectId);
         }

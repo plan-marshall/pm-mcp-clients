@@ -62,10 +62,12 @@ public record WorkRow(
         List<String> dependencies
 ) {
 
+    private static final String STATUS_STAGED = "staged";
+
     public WorkRow {
         Objects.requireNonNull(planId, "planId");
         title = title != null ? title : planId;
-        status = status == null || status.isBlank() ? "staged" : status;
+        status = status == null || status.isBlank() ? STATUS_STAGED : status;
         overlapFiles = overlapFiles != null ? List.copyOf(overlapFiles) : List.of();
         deliverables = deliverables != null ? List.copyOf(deliverables) : List.of();
         surface = surface != null ? List.copyOf(surface) : List.of();
@@ -150,10 +152,12 @@ public record WorkRow(
         if (planId == null) {
             throw new JsonFormatException("Missing plan_id in WorkRow");
         }
+        var title = JsonTree.string(map, "title");
+        var status = JsonTree.string(map, "status");
         return new WorkRow(
                 planId,
-                JsonTree.string(map, "title"),
-                JsonTree.string(map, "status"),
+                title != null ? title : planId,
+                status != null && !status.isBlank() ? status : STATUS_STAGED,
                 JsonTree.string(map, "wait_reason"),
                 JsonTree.string(map, "wait_plan_id"),
                 JsonTree.string(map, "wait_since"),

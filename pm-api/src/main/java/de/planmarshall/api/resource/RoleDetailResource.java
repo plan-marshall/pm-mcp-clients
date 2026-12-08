@@ -194,7 +194,12 @@ public record RoleDetailResource(
             var narrowedEffort = narrowedEffort(map);
             var qualification = qualification(map);
             var parameters = parameters(map);
-            return new RoleDetailResource(role, displayName, description, tools, narrowedEffort,
+            // the checked role is non-null; absent name and description fall back to the record's defaults
+            var checkedRole = requireRole(role);
+            return new RoleDetailResource(checkedRole,
+                    displayName != null && !displayName.isBlank() ? displayName : checkedRole,
+                    description != null ? description : "",
+                    tools, narrowedEffort,
                     qualification, parameters);
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new JsonFormatException("Invalid RoleDetailResource: " + e.getMessage());
@@ -253,7 +258,7 @@ public record RoleDetailResource(
         if (value instanceof String text) {
             wire = text;
         } else if (value instanceof Map<?, ?> nested) {
-            var object = JsonTree.asObject(nested);
+            var object = Objects.requireNonNull(JsonTree.asObject(nested), "nested");
             wire = JsonTree.string(object, Qualification.FIELD_STATE);
             reason = JsonTree.string(object, Qualification.FIELD_REASON);
             criteria = ResourceJson.strings(object, Qualification.FIELD_CRITERIA, "topics");
@@ -336,9 +341,10 @@ public record RoleDetailResource(
         return copy;
     }
 
-    private static void requireRole(@Nullable String role) {
+    private static String requireRole(@Nullable String role) {
         if (role == null || !ROLE_NAME.matcher(role).matches()) {
             throw new IllegalArgumentException("role must match " + ROLE_NAME.pattern() + ": " + role);
         }
+        return role;
     }
 }

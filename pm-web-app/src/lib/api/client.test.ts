@@ -1692,6 +1692,23 @@ describe('ApiClient', () => {
       expect(client.isPaired()).toBe(false);
       off();
     });
+
+    it('handles stream.closed with null payload without throwing or breaking later events', async () => {
+      const listener = vi.fn();
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: sseBody(
+          'event: stream.closed\ndata: null\n\nevent: after.closed\ndata: {"ok":true}\n\n',
+        ),
+      }) as unknown as typeof fetch;
+
+      const off = client.subscribeEvents(listener);
+      await vi.waitFor(() => expect(listener).toHaveBeenCalledWith('after.closed', { ok: true }));
+
+      expect(listener).toHaveBeenCalledWith('stream.closed', null);
+      off();
+    });
   });
 
   it('reads the runtime figures of the system snapshot under their wire names', async () => {

@@ -361,7 +361,7 @@ public record OperatorStateResource(
         return List.copyOf(proposal);
     }
 
-    private static Map<String, Object> objectOf(Object parsed) throws IOException {
+    private static Map<String, Object> objectOf(@Nullable Object parsed) throws IOException {
         var map = JsonTree.asObject(parsed);
         if (map == null) {
             throw new JsonFormatException("Expected JSON object for OperatorStateResource");

@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,6 +41,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("OverviewFullScreenTest (VirtualScreenTerminal)")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -508,6 +511,56 @@ class OverviewFullScreenTest {
             virtual.type("q");
             join(thread);
         }
+    }
+
+    @ParameterizedTest(name = "ended work at {0} columns")
+    @ValueSource(ints = {160, 120, 100, 80})
+    @DisplayName("the ended row draws the outcome in the state cell, the kind and title, and the facts")
+    void endedWorkRowUsesTheGrid(int columns) throws Exception {
+        try (var virtual = VirtualScreenTerminal.create(columns, 30)) {
+            var context = createContext(virtual);
+            var app = new OverviewFullScreenApp(context, virtual.terminal(),
+                                OverviewFullScreenApp.InitialSelection.DEFAULT, clock,
+                                new OverviewStateStore(context.stateDirectory()), new ConsoleNoticeBuffer());
+            var thread = new Thread(() -> {
+                try {
+                    app.run(new PrintWriter(new StringWriter()));
+                } catch (IOException exception) {
+                    throw new RuntimeException(exception);
+                }
+            });
+            thread.start();
+            await(() -> virtual.alternateScreenActive()
+                                && virtual.screen().lines().stream().anyMatch(line -> line.contains("pm-mcp-clients")));
+
+            virtual.type("E");
+            await(() -> virtual.screen().lines().stream()
+                                .anyMatch(line -> line.contains("Relay drops events on reconnect")));
+
+            var line = virtual.screen().lines().stream()
+                                .filter(candidate -> candidate.contains("Relay drops events on reconnect"))
+                                .findFirst().orElseThrow();
+            assertTrue(line.contains("Relay drops events"), line);
+            if (columns >= 100) {
+                var tokens = line.trim().split("\\s+");
+                assertAll(
+                                    () -> assertTrue(indexOf(tokens, "merged") >= 0, line),
+                                    () -> assertTrue(indexOf(tokens, "merged") < indexOf(tokens, "plan"), line),
+                                    () -> assertTrue(indexOf(tokens, "plan") < indexOf(tokens, "#211"), line));
+            }
+
+            virtual.type("q");
+            join(thread);
+        }
+    }
+
+    private static int indexOf(String[] tokens, String value) {
+        for (int index = 0; index < tokens.length; index++) {
+            if (tokens[index].equals(value)) {
+                return index;
+            }
+        }
+        return -1;
     }
 
     @Test

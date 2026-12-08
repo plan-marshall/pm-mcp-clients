@@ -33,10 +33,10 @@ test.describe('Routing, History & Frame', () => {
 
   test('writes every view to the address bar and moves with browser history', async ({ page }) => {
     const header = page.locator('.nav-rail');
-    await header.getByRole('button', { name: 'Running work' }).click();
+    await header.getByRole('link', { name: 'Running work' }).click();
     await expect(page).toHaveURL(/\/overview$/);
 
-    await header.getByRole('button', { name: 'Reports' }).click();
+    await header.getByRole('link', { name: 'Reports' }).click();
     await expect(page).toHaveURL(/\/reports$/);
 
     // The browser's back returns to the view before, not to `/`
@@ -58,7 +58,7 @@ test.describe('Routing, History & Frame', () => {
   });
 
   test('navigates to the settings and their tabs by their own addresses', async ({ page }) => {
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/settings\?tab=setup$/);
     await expect(page.locator('.settings-view')).toBeVisible();
     await expect(page.getByTestId('settings-panel-setup')).toBeVisible();

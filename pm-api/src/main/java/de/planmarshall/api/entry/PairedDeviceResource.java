@@ -17,6 +17,7 @@ import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -60,8 +61,8 @@ public record PairedDeviceResource(
         Objects.requireNonNull(label, FIELD_LABEL);
         Objects.requireNonNull(createdAt, FIELD_CREATED_AT);
         Objects.requireNonNull(lastUsedAt, FIELD_LAST_USED_AT);
-        pairedBy = pairedBy == null || pairedBy.isBlank() ? DEFAULT_PAIRED_BY : pairedBy;
-        pairedFrom = pairedFrom == null || pairedFrom.isBlank() ? DEFAULT_PAIRED_FROM : pairedFrom;
+        pairedBy = normalizePairedBy(pairedBy);
+        pairedFrom = normalizePairedFrom(pairedFrom);
     }
 
     /**
@@ -116,8 +117,16 @@ public record PairedDeviceResource(
                 label,
                 instantOf(map, FIELD_CREATED_AT),
                 instantOf(map, FIELD_LAST_USED_AT),
-                JsonTree.string(map, FIELD_PAIRED_BY),
-                JsonTree.string(map, FIELD_PAIRED_FROM));
+                normalizePairedBy(JsonTree.string(map, FIELD_PAIRED_BY)),
+                normalizePairedFrom(JsonTree.string(map, FIELD_PAIRED_FROM)));
+    }
+
+    private static String normalizePairedBy(@Nullable String pairedBy) {
+        return pairedBy != null && !pairedBy.isBlank() ? pairedBy : DEFAULT_PAIRED_BY;
+    }
+
+    private static String normalizePairedFrom(@Nullable String pairedFrom) {
+        return pairedFrom != null && !pairedFrom.isBlank() ? pairedFrom : DEFAULT_PAIRED_FROM;
     }
 
     /**

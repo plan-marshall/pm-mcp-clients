@@ -42,6 +42,7 @@ import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.mock.MockRuntime;
 import de.planmarshall.mock.StandardScenarios;
+import de.planmarshall.operator.tui.Glyphs;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -198,6 +199,10 @@ class PlanCommandTest {
         return PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err), args);
     }
 
+    private static String plain(String line) {
+        return line.replaceAll("\u001b\\[[0-9;]*m", "");
+    }
+
     private void serve(String path, String body) throws IOException {
         fixture.start((request, response) -> {
             if (path.equals(request.target())) {
@@ -304,6 +309,37 @@ class PlanCommandTest {
                                 () -> assertTrue(err.toString().contains(failure), err.toString()),
                                 () -> assertFalse(accepted.contains(body), accepted)
             );
+        }
+
+        @Test
+        @DisplayName("a done and a failed task print the line the pre-PLAN-50 capture holds, with no implied outcome")
+        void printedTaskRowsDropTheImpliedOutcome() throws Exception {
+            var doneTask = "TASK-" + Generators.integers(1, 99).next();
+            var failedTask = "TASK-" + Generators.integers(100, 199).next();
+            var body = """
+                                {"plan_id":"%s","current_phase":"execute","phase_state":"running",
+                                 "nodes":[{"node_id":"n1","title":"phase execute","kind":"phase","state":"running",
+                                   "leaf_tasks":[
+                                     {"task_id":"%s","role":"implement","harness":"claude","model":"sonnet",
+                                      "attempt":1,"status":"done","outcome":"success"},
+                                     {"task_id":"%s","role":"module-tester","harness":"claude","model":"sonnet",
+                                      "attempt":1,"status":"failed","outcome":"failure"}]}]}
+                                """.formatted(planId, doneTask, failedTask);
+            serve(path, body);
+
+            int code = execute("plan", planId, "--print");
+            var lines = out.toString().lines().toList();
+            var doneLine = lines.stream().filter(line -> line.contains(doneTask)).findFirst().orElseThrow();
+            var failedLine = lines.stream().filter(line -> line.contains(failedTask)).findFirst().orElseThrow();
+
+            assertAll(
+                                () -> assertEquals(0, code, err.toString()),
+                                () -> assertEquals("    " + Glyphs.CHECK + " done      " + doneTask
+                                                    + " (implement)", plain(doneLine).stripTrailing()),
+                                () -> assertEquals("    " + Glyphs.CROSS + " failed    " + failedTask
+                                                    + " (module-tester)", plain(failedLine).stripTrailing()),
+                                () -> assertFalse(plain(doneLine).contains("success"), doneLine),
+                                () -> assertFalse(plain(failedLine).contains("failure"), failedLine));
         }
 
         @Test
@@ -424,6 +460,31 @@ class PlanCommandTest {
                                                                     .noneMatch(request -> ("/api/v1/plans/" + planId).equals(request.target())),
                                                 server.requests().toString())
         );
+    }
+
+    @Test
+    @DisplayName("plan <id> draws the flat project-and-plan line when the process names no epic")
+    void planWithoutEpicDrawsTheFlatLine() throws Exception {
+        var planId = Generators.letterStrings(6, 12).next();
+        var projectId = Generators.letterStrings(6, 12).next();
+        fixture.start((request, response) -> {
+            if (("/api/v1/plans/" + planId + "/process").equals(request.target())
+                                && "GET".equals(request.method())) {
+                response.json(200, """
+                                    {"plan_id":"%s","project_id":"%s","current_phase":"execute",
+                                     "phase_state":"running","nodes":[]}
+                                    """.formatted(planId, projectId));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("plan", planId, "--print");
+        var output = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(output.contains(projectId + " " + de.planmarshall.operator.tui.Glyphs.CHEVRON
+                                                                + " " + planId), output));
     }
 
     @Test

@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-246",
-  "slug": "cli-column-grid-repair",
+  "id": "PLAN-248",
+  "slug": "cli-grid-and-sonar-residue",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 246
+  "seq": 248
 }

@@ -134,23 +134,23 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 ## Claim Labels
 
 - OBSERVED: `AnswerCommand.java` offers no `h) chat` today (PLAN-124 removed the advertisement until the surface exists); `git grep -n chat -- AnswerCommand.java` finds one unrelated line — read at `pm-operator/src/main/java/de/planmarshall/operator/AnswerCommand.java`
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:183, StartDialogue.java:310-311 bind the chat key; AnswerCommand has none
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: AnswerCommand.java has no chat reference at bb87b4e0; ReviewDialogue.java:188 and StartDialogue.java:313 bind the key
 - OBSERVED: `ReviewDialogue` has a `CHAT` decision and the key `chat` at its prompt — read at `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java:106,120,175,201`
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:108,122,183
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:109 case CHAT, :123 enum Decision CHAT, :188 offer(key chat, Decision.CHAT)
 - OBSERVED: `StartDialogue` handles `h` with `openChat()` and runs `ChatDialogue` — read at `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java:247,672-682`
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartDialogue.java:310-311,886,898
+  - verdict: contradicted | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: no | evidence: PLAN-244 #762: StartDialogue.openChat :889 now calls WorkChatDialogue.run(KEY_ENTRY) at :902; ChatDialogue is gone, so the D3 premise left
 - OBSERVED: `ChatDialogue` ends the chat on an empty line — read at `pm-operator/src/main/java/de/planmarshall/operator/ChatDialogue.java:58-91`
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatDialogue.java:84-92 empty answer ends the chat
+  - verdict: contradicted | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: no | evidence: PLAN-244 #762: ChatDialogue.java no longer exists in pm-operator; the empty-line-ends-chat behaviour is replaced by the shared WorkChatDialogue (leave and keep)
 - OBSERVED: the design says the decision chat's key is `operator.actions.key.chat` (`h`, `t`) and that without the surface it is not advertised — read at `doc/design/terminal-client/14-transcripts-decisions.adoc:17,195,253`
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: 14-transcripts-decisions.adoc:17,195,253; operator.en.properties:529 key.chat=h
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: 14-transcripts-decisions.adoc:17,195,253 hold; operator.en.properties:529 key.chat=h, operator.de.properties:529 =t
 - HYPOTHESIS: the review chat's item scope is not sent by the current client (the web one is the same) — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java` § `case CHAT` (verify-at-outline)
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:109 WorkChatDialogue.run carries no item scope
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:110 WorkChatDialogue.run(context,out,epic,epicId,false) still carries no item scope
 - HYPOTHESIS: `ActionMenus` and `ActionsMenu` already list a chat entry that runs `WorkChatDialogue` for plans and epics only — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionMenus.java` (verify-at-outline)
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ActionMenus.java:133-138,256,276; ActionSupport.java:387; WorkActionDialogue.java:344; OperatorActions.java:98-102
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ActionMenus.java:137-138,256,276; ActionSupport.java:391; WorkActionDialogue.java:347; OperatorActions.java:102; ActionsMenu.java:39 ended-only chat
 - HYPOTHESIS: `StartApi` carries the entry's chat routes and needs the B1 route builders — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/StartApi.java` § chat (verify-at-outline)
-  - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartApi.java ChatRoutes.entry uses; ChatRoutes.java:94-130 only used by the mock and ChatRoutesTest
+  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartApi.java:133,149,177,201,215 still call ChatRoutes.entry; the ChatRoutes decision builders are used only by the mock and ChatRoutesTest; the StartApi chat surface is now dead (D6 deletes it)
 - Verify-first clause: PLAN-123 (running) and PLAN-124 (landed) edit `AnswerCommand`; re-read the decision prompt at the then-current HEAD before scoping deliverable 1; the operator's answer to O10 is read before scoping deliverable 2.
-  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause; ChatRoutes.java:27-28 still leaves draft and review chats out
+  - verdict: unverifiable | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause; ChatRoutes.java javadoc still leaves draft and review chats out
 
 ## Expected Surface
 
@@ -186,11 +186,15 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 - OBSERVED: `pm-api/src/main/resources/messages/operator.en.properties` — present at `c7616d31` (deliverable 6)
 - OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/StartContractTest.java` — present at `c7616d31` (deliverable 6: `:217,227`)
 - OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/StartScenarioTest.java` — present at `c7616d31` (deliverable 6: `:818,863,878`)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WorkChatDialogue.java` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-api/src/main/resources/messages/start.en.properties` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
+- OBSERVED: `pm-api/src/main/resources/messages/start.de.properties` — present at `bb87b4e0` (cleanup 2026-12-08, declared surface understated)
 
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-123, PLAN-138, PLAN-139, PLAN-225, PLAN-241, PLAN-244
 - Dependency notes (split 2026-12-07): PLAN-241 (running) and PLAN-244 (Part A, staged) come first, in that order (the operator, handle-open item 19); this plan edits `WorkActionsClient.java` and the packs after PLAN-244.
+- Dependency notes (cleanup 2026-12-08): PLAN-241 (#763) and PLAN-244 (#762) have landed, so the order above is met; the claims about `StartDialogue` running `ChatDialogue` are history (PLAN-244 deleted `ChatDialogue`, the start's chat runs `WorkChatDialogue`), and deliverable 3 already says MOVED. The surface gained `WorkChatDialogue.java` and `start.{en,de}.properties` for deliverable 6.
 - Dependency notes (cleanup 2026-12-07): PLAN-225 (landed, #677) joins the declaration: it builds the routing and the repaired dialogue this plan opens, and through it PLAN-220.
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-138`, `PLAN-139`; `PLAN-123` landing; the operator's answer to O10.
 - Overlaps with:

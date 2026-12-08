@@ -388,7 +388,8 @@ final class StartRegistry {
         var parameters = objects(map.get(KEY_PARAMETERS)).stream()
                 .filter(parameter -> JsonTree.string(parameter, KEY_NAME) != null)
                 .map(StartRegistry::parameterFrom).toList();
-        return new RecipeRef(JsonTree.string(map, KEY_KEY), JsonTree.string(map, KEY_NAME),
+        return new RecipeRef(Objects.requireNonNull(JsonTree.string(map, KEY_KEY), KEY_KEY),
+                Objects.requireNonNull(JsonTree.string(map, KEY_NAME), KEY_NAME),
                 JsonTree.string(map, KEY_DESCRIPTION), JsonTree.string(map, KEY_ORIGIN),
                 Boolean.TRUE.equals(JsonTree.bool(map, KEY_TAKES_REQUEST)), parameters);
     }
@@ -397,14 +398,16 @@ final class StartRegistry {
         var rawOptions = JsonTree.asArray(parameter.get(KEY_OPTIONS));
         var options = rawOptions == null ? List.<String>of()
                 : rawOptions.stream().filter(Objects::nonNull).map(String::valueOf).toList();
-        return new RecipeParameter(JsonTree.string(parameter, KEY_NAME), JsonTree.string(parameter, KEY_VALUE),
+        return new RecipeParameter(Objects.requireNonNull(JsonTree.string(parameter, KEY_NAME), KEY_NAME),
+                JsonTree.string(parameter, KEY_VALUE),
                 options, Boolean.TRUE.equals(JsonTree.bool(parameter, KEY_PROPOSED)),
                 !Boolean.FALSE.equals(JsonTree.bool(parameter, KEY_AVAILABLE)),
                 JsonTree.string(parameter, KEY_REASON));
     }
 
     private static AdoptableEpic adoptableFrom(Map<String, Object> map) {
-        return new AdoptableEpic(JsonTree.string(map, KEY_EPIC_ID), JsonTree.string(map, KEY_TITLE));
+        return new AdoptableEpic(Objects.requireNonNull(JsonTree.string(map, KEY_EPIC_ID), KEY_EPIC_ID),
+                Objects.requireNonNull(JsonTree.string(map, KEY_TITLE), KEY_TITLE));
     }
 
     /**
@@ -795,7 +798,8 @@ final class StartRegistry {
 
     private ConfinedFile confinedFileFrom(Map<String, Object> object) {
         var refusalMap = JsonTree.object(object, KEY_REFUSAL_FILE);
-        return new ConfinedFile(JsonTree.string(object, KEY_NAME), JsonTree.string(object, KEY_PATH),
+        return new ConfinedFile(Objects.requireNonNull(JsonTree.string(object, KEY_NAME), KEY_NAME),
+                Objects.requireNonNull(JsonTree.string(object, KEY_PATH), KEY_PATH),
                 Boolean.TRUE.equals(JsonTree.bool(object, KEY_DIRECTORY)),
                 longOrZero(JsonTree.number(object, KEY_SIZE)),
                 !Boolean.FALSE.equals(JsonTree.bool(object, KEY_READABLE)),

@@ -9,6 +9,8 @@
  */
 package de.planmarshall.api.system;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Closed enumeration of cleanup job lifecycle states.
  */
@@ -36,10 +38,10 @@ public enum CleanupJobState {
     /**
      * Resolves cleanup job state from string.
      *
-     * @param value wire representation
+     * @param value wire representation, or {@code null}
      * @return resolved state
      */
-    public static CleanupJobState fromValue(String value) {
+    public static CleanupJobState fromValue(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return OPEN;
         }

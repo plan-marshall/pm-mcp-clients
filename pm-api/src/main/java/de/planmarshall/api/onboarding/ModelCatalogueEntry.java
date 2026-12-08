@@ -77,7 +77,10 @@ public record ModelCatalogueEntry(
         if (harnessId == null || modelId == null) {
             throw new JsonFormatException("Missing harness_id or model_id in ModelCatalogueEntry");
         }
-        return new ModelCatalogueEntry(harnessId, modelId, JsonTree.string(map, "source"));
+        var source = JsonTree.string(map, "source");
+        // an absent source falls back to the record's default before construction
+        return new ModelCatalogueEntry(harnessId, modelId,
+                source != null && !source.isBlank() ? source : "probe");
     }
 
     /**

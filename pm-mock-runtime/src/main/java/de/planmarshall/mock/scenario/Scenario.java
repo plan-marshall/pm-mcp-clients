@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param formatVersion the format version (must be 1)
  * @param name          the scenario name
- * @param description   human-readable description
+ * @param description   human-readable description, or {@code null}
  * @param start         the starting state identifier
  * @param pairingCode   the accepted pairing code on the web listener (default MOCKMOCK)
  * @param routes        static routes mapped from {@code "METHOD /path"}
@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 public record Scenario(
 int formatVersion,
 String name,
-String description,
+@Nullable String description,
 String start,
 String pairingCode,
 Map<String, RouteDefinition> routes,

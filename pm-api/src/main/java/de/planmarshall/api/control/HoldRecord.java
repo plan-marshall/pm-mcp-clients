@@ -27,7 +27,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param holdId          the identifier of the hold
  * @param subjectId       the plan, epic, or landing that is held
  * @param subjectKind     {@code "plan"}, {@code "epic"}, or {@code "landing"}
- * @param kind            the hold's kind, one of {@link HoldKind}
+ * @param kind            the hold's kind, one of {@link HoldKind}, or {@code null}
  * @param cause           why it does not go on
  * @param attempts        how often it was tried
  * @param lastTriedAt     when it was last tried, or {@code null}
@@ -43,7 +43,7 @@ public record HoldRecord(
         String holdId,
         String subjectId,
         String subjectKind,
-        String kind,
+        @Nullable String kind,
         String cause,
         int attempts,
         @Nullable Instant lastTriedAt,
@@ -57,11 +57,12 @@ public record HoldRecord(
 ) {
     private static final String RECORDED_SIZE = "recorded_size";
     private static final String CURRENT_SIZE = "current_size";
+    private static final String DEFAULT_SUBJECT_KIND = "plan";
 
     public HoldRecord {
         Objects.requireNonNull(holdId, "holdId");
         Objects.requireNonNull(subjectId, "subjectId");
-        subjectKind = subjectKind == null || subjectKind.isBlank() ? "plan" : subjectKind;
+        subjectKind = subjectKind == null || subjectKind.isBlank() ? DEFAULT_SUBJECT_KIND : subjectKind;
         cause = cause != null ? cause : "";
         acts = acts != null ? List.copyOf(acts) : List.of();
     }
@@ -148,25 +149,19 @@ public record HoldRecord(
             subjectId = holdId;
         }
 
-        var acts = new ArrayList<String>();
-        var list = JsonTree.asArray(map.get("acts"));
-        if (list != null) {
-            for (var element : list) {
-                if (element instanceof String text) {
-                    acts.add(text);
-                }
-            }
-        }
+        var acts = readActs(map);
 
         var lastTriedStr = JsonTree.string(map, "last_tried_at");
         var attempts = JsonTree.integer(map, "attempts");
+        var subjectKind = JsonTree.string(map, "subject_kind");
+        var cause = JsonTree.string(map, "cause");
 
         return new HoldRecord(
                 holdId,
                 subjectId,
-                JsonTree.string(map, "subject_kind"),
+                subjectKind != null && !subjectKind.isBlank() ? subjectKind : DEFAULT_SUBJECT_KIND,
                 JsonTree.string(map, "kind"),
-                JsonTree.string(map, "cause"),
+                cause != null ? cause : "",
                 attempts != null ? attempts : 0,
                 lastTriedStr != null ? Instant.parse(lastTriedStr) : null,
                 JsonTree.string(map, "file_path"),
@@ -177,6 +172,20 @@ public record HoldRecord(
                 acts,
                 JsonTree.string(map, "pull_request_url")
         );
+    }
+
+    /** The acts a document declares, in order; an entry that is not a string is skipped. */
+    private static List<String> readActs(Map<String, Object> map) {
+        var acts = new ArrayList<String>();
+        var list = JsonTree.asArray(map.get("acts"));
+        if (list != null) {
+            for (var element : list) {
+                if (element instanceof String text) {
+                    acts.add(text);
+                }
+            }
+        }
+        return acts;
     }
 
     /**

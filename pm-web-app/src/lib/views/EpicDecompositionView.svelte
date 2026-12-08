@@ -17,6 +17,7 @@
     type StagedPlanRecord,
   } from '../api/client';
   import { runtimeStore, navigateTo } from '../stores/runtime';
+  import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
   /**
@@ -57,13 +58,36 @@
 
   $effect(() => {
     if (!epicId) {
+      loadedFor = '';
+      resetForSwitch();
       isLoading = false;
       return;
     }
     if (epicId === loadedFor) return;
     loadedFor = epicId;
+    resetForSwitch();
     void load(true);
   });
+
+  /**
+   * A switch is a new epic: nothing of the one before it survives — not the cut with its banner,
+   * not the error, not a read-back, and not the resolved project or an open dialog. The dialog is
+   * closed so an instruction can never post the old epic's project under the new epic's id.
+   */
+  function resetForSwitch(): void {
+    cut = null;
+    committed = null;
+    readBack = null;
+    errorMessage = null;
+    loadError = null;
+    dialogError = '';
+    instructOpen = false;
+    instructPlanId = null;
+    instructAction = 'edit';
+    instruction = '';
+    projectId = '';
+    projectResolvedFor = '';
+  }
 
   onDestroy(() => {
     if (unsubscribeEvents) {
@@ -200,6 +224,10 @@
 
   async function submitInstruct() {
     if (!cut || instruction.trim().length === 0) return;
+    // The cut and the epic the instruction belongs to, captured before any await: a later answer
+    // must never turn into the new epic's read-back, and the diff is the one the person asked for.
+    const before = cut;
+    const targetId = epicId;
     busy = true;
     errorMessage = null;
     dialogError = '';
@@ -209,12 +237,13 @@
         instruction: instruction.trim(),
         action: instructAction,
       };
-      const after = await apiClient.instructDecomposition(projectId, epicId, request);
-      readBack = { before: cut, after };
+      const after = await apiClient.instructDecomposition(projectId, targetId, request);
+      if (targetId !== epicId) return;
+      readBack = { before, after };
       instructOpen = false;
     } catch (err: unknown) {
       // The person is still in the dialog, so its failure is drawn there, not behind its backdrop.
-      dialogError = errorCodeOf(err);
+      if (targetId === epicId) dialogError = errorCodeOf(err);
     } finally {
       busy = false;
     }
@@ -225,13 +254,17 @@
     cut = readBack.after;
     readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
-    // changed plan instead of the findings of the cut before the edit.
+    // changed plan instead of the findings of the cut before the edit. The epic this check serves
+    // is captured first: a switch during the request must keep its answer out of the new view.
+    const targetId = epicId;
     busy = true;
     errorMessage = null;
     try {
-      cut = await apiClient.checkDecomposition(projectId, epicId);
+      const checked = await apiClient.checkDecomposition(projectId, targetId);
+      if (targetId !== epicId) return;
+      cut = checked;
     } catch (err: unknown) {
-      errorMessage = errorCodeOf(err);
+      if (targetId === epicId) errorMessage = errorCodeOf(err);
     } finally {
       busy = false;
     }
@@ -243,16 +276,22 @@
 
   async function agree() {
     if (!cut) return;
+    // The epic this act serves, captured before any await: a switch during the check or the commit
+    // must never install the old epic's cut, nor commit under the new epic's ids.
+    const targetId = epicId;
     busy = true;
     errorMessage = null;
     try {
-      const checked = await apiClient.checkDecomposition(projectId, epicId);
+      const checked = await apiClient.checkDecomposition(projectId, targetId);
+      if (targetId !== epicId) return;
       cut = checked;
       if (everyCheckPasses(checked)) {
-        committed = await apiClient.commitDecomposition(projectId, epicId);
+        const committedCut = await apiClient.commitDecomposition(projectId, targetId);
+        if (targetId !== epicId) return;
+        committed = committedCut;
       }
     } catch (err: unknown) {
-      errorMessage = errorCodeOf(err);
+      if (targetId === epicId) errorMessage = errorCodeOf(err);
     } finally {
       busy = false;
     }
@@ -264,12 +303,22 @@
     after: string;
   }
 
+  let readBackPlan = $derived.by<ChangedPlan | null>(() => {
+    if (!readBack) return null;
+    if (instructPlanId) {
+      return {
+        planId: instructPlanId,
+        before: planOf(readBack.before, instructPlanId),
+        after: planOf(readBack.after, instructPlanId),
+      };
+    }
+    return changedPlan(readBack.before, readBack.after);
+  });
+
   let readBackRows = $derived.by<DiffRow[]>(() => {
-    if (!readBack) return [];
-    const planId = instructPlanId ?? firstChangedPlan(readBack.before, readBack.after);
-    if (!planId) return [];
-    const before = planOf(readBack.before, planId);
-    const after = planOf(readBack.after, planId);
+    if (!readBackPlan) return [];
+    const before = readBackPlan.before;
+    const after = readBackPlan.after;
     const rows: DiffRow[] = [];
     const pairs: Array<[string, string, string]> = [
       [$t('decomposition.objective'), before?.objective ?? '', after?.objective ?? ''],
@@ -289,32 +338,6 @@
     }
     return rows;
   });
-
-  function planOf(value: EpicDecomposition, planId: string): StagedPlanRecord | null {
-    for (const workstream of value.workstreams) {
-      for (const plan of workstream.staged_plans) {
-        if (plan.plan_id === planId) return plan;
-      }
-    }
-    return null;
-  }
-
-  function firstChangedPlan(before: EpicDecomposition, after: EpicDecomposition): string | null {
-    for (const workstream of after.workstreams) {
-      for (const plan of workstream.staged_plans) {
-        const old = planOf(before, plan.plan_id);
-        if (
-          !old ||
-          old.objective !== plan.objective ||
-          old.expected_surface.join(',') !== plan.expected_surface.join(',') ||
-          old.dependencies.join(',') !== plan.dependencies.join(',')
-        ) {
-          return plan.plan_id;
-        }
-      }
-    }
-    return after.workstreams[0]?.staged_plans[0]?.plan_id ?? null;
-  }
 
   let erroredPlans = $derived(new Set(errorFindings.flatMap((finding) => finding.affected_plans)));
 
@@ -430,14 +453,6 @@
                   <Button
                     variant="secondary"
                     size="sm"
-                    data-testid="plan-keep-{plan.plan_id}"
-                    disabled={busy}
-                  >
-                    {$t('decomposition.keep')}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
                     data-testid="plan-edit-{plan.plan_id}"
                     disabled={busy}
                     onclick={() => openInstruct(plan.plan_id, 'edit')}
@@ -454,7 +469,7 @@
 
     {#if readBack}
       <div class="read-back" data-testid="read-back">
-        <h3>{$t('decomposition.read_back.title', { plan: instructPlanId ?? '—' })}</h3>
+        <h3>{$t('decomposition.read_back.title', { plan: readBackPlan?.planId ?? '—' })}</h3>
         {#if readBackRows.length === 0}
           <p class="text-muted">{$t('decomposition.none')}</p>
         {:else}
@@ -463,7 +478,9 @@
               <li class="read-back__row" data-testid="read-back-row">
                 <span class="read-back__label">{row.label}</span>
                 <span class="read-back__before">− {row.before || $t('decomposition.none')}</span>
-                <span class="read-back__after">+ {row.after || $t('decomposition.none')}</span>
+                {#if readBackPlan?.after}
+                  <span class="read-back__after">+ {row.after || $t('decomposition.none')}</span>
+                {/if}
               </li>
             {/each}
           </ul>
@@ -483,7 +500,11 @@
       <Button variant="secondary" data-testid="add-plan" onclick={() => openInstruct(null, 'add')}>
         {$t('decomposition.add')}
       </Button>
-      <Button variant="secondary" data-testid="draft-again" onclick={() => openInstruct(null, 'rewrite')}>
+      <Button
+        variant="secondary"
+        data-testid="draft-again"
+        onclick={() => openInstruct(null, 'rewrite')}
+      >
         {$t('decomposition.draft_again')}
       </Button>
       <span class="checks" data-testid="decomposition-checks">
@@ -508,7 +529,9 @@
 
 <Dialog
   open={instructOpen}
-  title={$t('decomposition.instruct.title', { plan: instructPlanId ?? $t('decomposition.new_plan') })}
+  title={$t('decomposition.instruct.title', {
+    plan: instructPlanId ?? $t('decomposition.new_plan'),
+  })}
   onClose={() => (instructOpen = false)}
   testid="instruct-modal"
 >

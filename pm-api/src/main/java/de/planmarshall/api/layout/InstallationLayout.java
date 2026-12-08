@@ -79,10 +79,11 @@ public final class InstallationLayout {
 
     private final Path home;
     private final @Nullable Path installRoot;
-    private final String version;
+    private final @Nullable String version;
     private final boolean resolvedFromBinary;
 
-    private InstallationLayout(Path home, @Nullable Path installRoot, String version, boolean resolvedFromBinary) {
+    private InstallationLayout(Path home, @Nullable Path installRoot, @Nullable String version,
+            boolean resolvedFromBinary) {
         this.home = home;
         this.installRoot = installRoot;
         this.version = version;

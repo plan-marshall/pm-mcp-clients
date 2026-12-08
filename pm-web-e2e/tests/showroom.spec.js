@@ -30,8 +30,12 @@ test.describe('Fully onboarded showroom', () => {
   });
 
   test('shows the populated rail badges and the running work overview', async ({ page }) => {
-    await expect(page.getByTestId('nav-decisions-btn-count')).toHaveText('3');
-    await expect(page.getByTestId('nav-reports-btn-count')).toHaveText('5');
+    await expect(
+      page.getByTestId('nav-decisions-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('3');
+    await expect(
+      page.getByTestId('nav-reports-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('5');
 
     // The app opens on what waits; the running work is one step away, from the rail.
     await page.getByTestId('nav-overview-btn').click();
@@ -177,7 +181,7 @@ test.describe('Fully onboarded showroom', () => {
   });
 
   test('verifies the system metrics, the upgrade, and the cleanup preview', async ({ page }) => {
-    await page.getByRole('button', { name: /System/i }).click();
+    await page.getByRole('link', { name: /System/i }).click();
     await expect(page.getByTestId('system-view')).toBeVisible();
     await expect(page.getByText(/pm-mcpd 0\.9\.1/i).first()).toBeVisible();
     await expect(page.getByText('Update', { exact: true })).toBeVisible();
@@ -189,7 +193,7 @@ test.describe('Fully onboarded showroom', () => {
   });
 
   test('verifies the machine settings and the paired devices', async ({ page }) => {
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByTestId('settings-view')).toBeVisible();
     await page.getByRole('tab', { name: 'Access' }).click();
     await expect(page.getByTestId('devices-table')).toBeVisible();

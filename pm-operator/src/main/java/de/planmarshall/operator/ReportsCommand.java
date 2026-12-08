@@ -14,7 +14,6 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
@@ -25,6 +24,7 @@ import de.planmarshall.api.report.ReadReportsRequest;
 import de.planmarshall.api.report.ReadReportsResponse;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.api.report.ReportsPage;
+import de.planmarshall.operator.reports.ReportRoles;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
@@ -187,7 +187,7 @@ public final class ReportsCommand implements Callable<Integer> {
                             Map.of("time", ConsoleNotice.stripControlSequences(item.sent())))
                             : created;
 
-        var subjectRole = subjectRole(item);
+        var subjectRole = ReportRoles.subjectRole(item);
         var subjectCol = String.format("%-37s", subject);
         var styledSubject = subjectRole == null
                             ? subjectCol
@@ -200,38 +200,6 @@ public final class ReportsCommand implements Callable<Integer> {
                             ? MessageCatalogue.format(locale, "operator.reports.open_hint", Map.of("id", id)) : "";
 
         printItemBodyAndDetail(out, indent, body, detailHint, style);
-    }
-
-    private static Style.@Nullable Role subjectRole(ReportItem item) {
-        return switch (item.kind()) {
-            case PROJECT_ONBOARDED, PROJECT_RELEASED, PLAN_HOLD_RELEASED, EPIC_THROUGH, EPIC_RECUT_APPLIED ->
-                Style.Role.DONE;
-            case TASK_OFF_TRACK, SOURCE_FLAGGED, EPIC_WAITS_OVERLAP, DECISION_CLOSED_ELSEWHERE,
-                SYSTEM_CLEANUP_DUE -> Style.Role.ATTENTION;
-            case PLAN_ENDED, EPIC_ENDED -> endedRole(item);
-            case PLAN_STARTED, PLAN_REVISED, EPIC_LAUNCHABLE -> null;
-        };
-    }
-
-    private static Style.@Nullable Role endedRole(ReportItem item) {
-        var outcome = item.subjectParams().get("outcome");
-        if (outcome != null) {
-            return OperatorStyle.stateRole(String.valueOf(outcome));
-        }
-        var lower = item.subject().toLowerCase(Locale.ROOT);
-        int marker = lower.indexOf("ended:");
-        if (marker < 0) {
-            marker = lower.indexOf("beendet:");
-        }
-        var tail = marker >= 0 ? lower.substring(marker) : "";
-        if (tail.contains("failed") || tail.contains("aborted") || tail.contains("cancelled")
-                            || tail.contains("abandoned")) {
-            return Style.Role.DANGER;
-        }
-        if (tail.contains("merged") || tail.contains("completed") || tail.contains("done")) {
-            return Style.Role.DONE;
-        }
-        return null;
     }
 
     private static void printItemBodyAndDetail(PrintWriter out, String indent, String body, String detailHint,

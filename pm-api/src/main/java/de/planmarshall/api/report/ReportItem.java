@@ -232,6 +232,9 @@ public record ReportItem(
         var sent = parseSentAt(map);
         var readAt = parseReadAt(map);
 
+        // the canonical constructor refuses a null creation time; the parser always yields one
+        var createdAt = Objects.requireNonNull(created.instant(), "createdAt");
+
         var readChannel = JsonTree.string(map, FIELD_READ_CHANNEL);
         var readDevice = JsonTree.string(map, FIELD_READ_DEVICE);
         var detailLink = JsonTree.string(map, FIELD_DETAIL_LINK);
@@ -239,7 +242,7 @@ public record ReportItem(
             detailLink = JsonTree.string(map, "detail");
         }
 
-        return new ReportItem(id, from, kind, subject, subjectParams, body, created.instant(), sent.instant(), readAt, readChannel, readDevice, detailLink, created.raw(), sent.raw());
+        return new ReportItem(id, from, kind, subject, subjectParams, body, createdAt, sent.instant(), readAt, readChannel, readDevice, detailLink, created.raw(), sent.raw());
     }
 
     /**

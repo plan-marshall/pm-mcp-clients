@@ -83,13 +83,13 @@ import picocli.CommandLine.TypeConversionException;
  * {@code pm-operator plan}: inspects, adds, pauses, resumes, watches, or terminates plans
  * (01-commands.adoc, 19-actions.adoc).
  * <p>
- * Sonar's nullness analysis reports {@code java:S2583} for the keys {@code AaJMMrgFnXSA1tbH3ZNS}
- * and {@code AaJMMrgFnXSA1tbH3ZNT} without a line, so the flagged condition cannot be read from
- * the analysis. A full read of this class finds no condition that the declared
- * {@code @NullMarked}/{@code @Nullable} contracts make constant; the operator decided to suppress
- * the two keys for this class (PLAN-245), and the suppression is scoped to this rule.
+ * The class carried a class-wide {@code java:S2583} suppression for the keys
+ * {@code AaJMMrgFnXSA1tbH3ZNS} and {@code AaJMMrgFnXSA1tbH3ZNT}, whose conditions Sonar reported
+ * without a line (PLAN-245). The null flow the declared types hid here is the epic of a process
+ * tree, which the tree's head carries only for a plan under an epic: the local that holds it now
+ * declares that null, so its guards stay guards, and the keys no longer rest on a class-wide
+ * suppression.
  */
-@SuppressWarnings("java:S2583")
 @Command(name = "plan", description = "Inspects or controls plans.",
                     subcommands = {
                                         PlanCommand.AddCommand.class,
@@ -670,7 +670,8 @@ public final class PlanCommand implements Callable<Integer> {
 
     private void printProcessTree(PrintWriter out, ProcessTree tree) {
         var projectStr = OutputSafety.stripControlSequences(tree.project().projectId());
-        var epicStr = tree.epic() != null ? OutputSafety.stripControlSequences(tree.epic().epicId()) : null;
+        @Nullable String epicStr = tree.epic() != null
+                            ? OutputSafety.stripControlSequences(tree.epic().epicId()) : null;
         var planStr = OutputSafety.stripControlSequences(tree.planId());
 
         if (!projectStr.isEmpty()) {
@@ -859,7 +860,8 @@ public final class PlanCommand implements Callable<Integer> {
             if (task.durationSeconds() > 0) {
                 taskInfoParts.add(Display.duration(locale, task.durationSeconds()));
             }
-            if (task.outcome() != null && !task.outcome().isBlank()) {
+            if (task.outcome() != null && !task.outcome().isBlank()
+                                && !PlanViewLevel.outcomeImpliedByState(task.status(), task.outcome())) {
                 taskInfoParts.add(OutputSafety.stripControlSequences(task.outcome()));
             }
             if (task.offTrack() != null) {
@@ -885,7 +887,8 @@ public final class PlanCommand implements Callable<Integer> {
         if (job.waitsSlot()) {
             jobInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits_slot", Map.of()));
         }
-        if (job.outcome() != null && !job.outcome().isBlank()) {
+        if (job.outcome() != null && !job.outcome().isBlank()
+                            && !PlanViewLevel.outcomeImpliedByState(job.status(), job.outcome())) {
             jobInfoParts.add(OutputSafety.stripControlSequences(job.outcome()));
         }
         printRow(out, jobIndent, jobGlyph,

@@ -96,8 +96,10 @@ public record CleanupItemEntry(
         var endedAt = JsonTree.string(map, "ended_at");
         var sizeNumber = JsonTree.number(map, SIZE_BYTES);
         var sizeBytes = sizeNumber != null ? sizeNumber.longValue() : 0L;
-        int logsCount = Objects.requireNonNullElse(JsonTree.integer(map, LOGS_COUNT), 0);
-        int readReportsCount = Objects.requireNonNullElse(JsonTree.integer(map, READ_REPORTS_COUNT), 0);
+        var logsNumber = JsonTree.integer(map, LOGS_COUNT);
+        int logsCount = logsNumber != null ? logsNumber : 0;
+        var readReportsNumber = JsonTree.integer(map, READ_REPORTS_COUNT);
+        int readReportsCount = readReportsNumber != null ? readReportsNumber : 0;
         var keptUntil = JsonTree.string(map, "kept_until");
 
         return new CleanupItemEntry(id, kind, title, outcome, endedAt, sizeBytes, logsCount, readReportsCount, keptUntil);

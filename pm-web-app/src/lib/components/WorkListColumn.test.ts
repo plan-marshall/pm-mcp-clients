@@ -347,4 +347,31 @@ describe('WorkListColumn component', () => {
     expect(upLink).toHaveTextContent('Relay Hardening');
     expect(upLink).toHaveAttribute('href', '/epics/relay-hardening');
   });
+
+  it('never names another plan’s epic in the switch from A to B (D3, L3-5)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    runtime.runtimeStore.update((s) => ({
+      ...s,
+      currentRoute: 'plan',
+      selectedPlanId: 'fix-relay',
+      currentProcessTree: {
+        plan_id: 'staged-plan',
+        title: 'Staged Plan',
+        project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients', link: '' },
+        epic: { epic_id: 'staged-epic', title: 'Staged Epic', link: '' },
+      } as unknown as ProcessTree,
+    }));
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('up-link')).toBeInTheDocument();
+    });
+
+    // The cached tree belongs to plan A while plan B is shown, so it contributes no epic: the
+    // column leads up to the project instead of naming A's parent (`navigation.adoc#up`).
+    const upLink = screen.getByTestId('up-link');
+    expect(upLink).not.toHaveTextContent('Staged Epic');
+    expect(upLink).toHaveAttribute('href', '/overview?project=pm-mcp-clients');
+  });
 });

@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-247",
+  "slug": "sonar-open-code-smells",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-247-sonar-open-code-smells",
+  "pr": "774",
+  "landing": "landings/PLAN-247.md",
+  "seq": 247
+}

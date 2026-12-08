@@ -138,9 +138,10 @@ public record StagedPlanRecord(
         }
         var originMap = JsonTree.optionalObject(map, FIELD_ORIGIN, "StagedPlanRecord");
         var origin = originMap.isPresent() ? ChatOrigin.fromMap(originMap.get()) : null;
+        var status = JsonTree.string(map, FIELD_STATUS);
         return new StagedPlanRecord(planId, title, JsonTree.string(map, FIELD_OBJECTIVE),
                 readStrings(map.get(FIELD_EXPECTED_SURFACE)), readStrings(map.get(FIELD_DEPENDENCIES)),
-                JsonTree.string(map, FIELD_STATUS), origin);
+                status != null && !status.isBlank() ? status : STATUS_STAGED, origin);
     }
 
     /**

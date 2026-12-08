@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -38,8 +39,7 @@ public record DeviceRenamedEvent(String deviceId, String label, String pairedFro
     public DeviceRenamedEvent {
         Objects.requireNonNull(deviceId, FIELD_DEVICE_ID);
         Objects.requireNonNull(label, FIELD_LABEL);
-        pairedFrom = pairedFrom == null || pairedFrom.isBlank()
-                ? PairedDeviceResource.DEFAULT_PAIRED_FROM : pairedFrom;
+        pairedFrom = normalizePairedFrom(pairedFrom);
     }
 
     /**
@@ -86,7 +86,11 @@ public record DeviceRenamedEvent(String deviceId, String label, String pairedFro
         if (deviceId == null || label == null) {
             throw new JsonFormatException("Missing device_id or label in DeviceRenamedEvent");
         }
-        return new DeviceRenamedEvent(deviceId, label, JsonTree.string(map, FIELD_PAIRED_FROM));
+        return new DeviceRenamedEvent(deviceId, label, normalizePairedFrom(JsonTree.string(map, FIELD_PAIRED_FROM)));
+    }
+
+    private static String normalizePairedFrom(@Nullable String pairedFrom) {
+        return pairedFrom != null && !pairedFrom.isBlank() ? pairedFrom : PairedDeviceResource.DEFAULT_PAIRED_FROM;
     }
 
     /**

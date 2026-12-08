@@ -223,7 +223,13 @@ final class NativeKernel implements Kernel {
         return handle;
     }
 
-    /** A downcall; {@link MethodHandle#invokeExact} declares {@link Throwable}. */
+    /**
+     * A downcall; {@link MethodHandle#invokeExact} declares {@link Throwable}, so this interface must
+     * declare it too: every body is one {@code invokeExact} call, and no narrower checked set compiles
+     * for it. The broad declaration is therefore the call's own contract, not a wide choice.
+     *
+     * @param <T> the call's return type
+     */
     @FunctionalInterface
     interface Downcall<T> {
         T call() throws Throwable;

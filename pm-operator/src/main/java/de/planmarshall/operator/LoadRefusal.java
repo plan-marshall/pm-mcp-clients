@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
+import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
 import de.planmarshall.operator.tui.TuiRow;
 
@@ -43,9 +44,9 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
     public static LoadRefusal of(String locale, HttpResponse response, String level) {
         var code = codeOf(response);
         return new LoadRefusal(
-                            clean(ErrorTexts.title(locale, code)),
-                            clean(ErrorTexts.cause(locale, code)),
-                            clean(ErrorTexts.fix(locale, code)),
+                            clean(titleOf(locale, code)),
+                            clean(causeOf(locale, code)),
+                            clean(fixOf(locale, code)),
                             level);
     }
 
@@ -59,10 +60,10 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
      */
     public static LoadRefusal of(String locale, @Nullable String reason, String level) {
         return new LoadRefusal(
-                            clean(ErrorTexts.title(locale, (String) null)),
+                            clean(titleOf(locale, null)),
                             clean(reason != null && !reason.isBlank() ? reason
-                                                : ErrorTexts.cause(locale, (String) null)),
-                            clean(ErrorTexts.fix(locale, (String) null)),
+                                                : causeOf(locale, null)),
+                            clean(fixOf(locale, null)),
                             level);
     }
 
@@ -95,6 +96,37 @@ public record LoadRefusal(String title, String cause, String fix, String level) 
                             TuiRow.leaf(id, "  " + title),
                             TuiRow.leaf(id + ".cause", "  " + cause),
                             TuiRow.leaf(id + ".fix", "  " + fix));
+    }
+
+    /**
+     * The title of a wire code, the unknown fallback for no code and for one the catalogue does not
+     * know. The wire value is resolved to its code here, so the catalogue reads it through the
+     * overload that declares the absent code.
+     *
+     * @param locale the interface locale
+     * @param code   the wire value of the refusal's code, or {@code null} for the unknown fallback
+     * @return the title, one line
+     */
+    private static String titleOf(String locale, @Nullable String code) {
+        return ErrorTexts.title(locale, ApiErrorCode.fromWireOrNull(code));
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param code   the wire value of the refusal's code, or {@code null} for the unknown fallback
+     * @return the cause, one line
+     */
+    private static String causeOf(String locale, @Nullable String code) {
+        return ErrorTexts.cause(locale, ApiErrorCode.fromWireOrNull(code));
+    }
+
+    /**
+     * @param locale the interface locale
+     * @param code   the wire value of the refusal's code, or {@code null} for the unknown fallback
+     * @return the fix, one line
+     */
+    private static String fixOf(String locale, @Nullable String code) {
+        return ErrorTexts.fix(locale, ApiErrorCode.fromWireOrNull(code));
     }
 
     /**

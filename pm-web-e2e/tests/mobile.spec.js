@@ -75,7 +75,7 @@ test.describe('Mobile viewports (WEB-1)', () => {
 
       const overviewNav = page
         .locator('.bottom-bar')
-        .getByRole('button', { name: /Running work/i });
+        .getByRole('link', { name: /Running work/i });
       await expectWithinViewport(page, overviewNav, phone.width);
       await overviewNav.click();
 
@@ -134,21 +134,31 @@ test.describe('Mobile viewports (WEB-1)', () => {
 
     const bar = page.getByTestId('bottom-bar');
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole('button')).toHaveCount(4);
-    for (const name of [/What waits/i, /Running work/i, /Decisions/i, /More/i]) {
-      const item = bar.getByRole('button', { name });
+    // The three destinations are links now (a middle click and a copied address work); More opens
+    // the sheet and stays the bar's only button.
+    await expect(bar.getByRole('link')).toHaveCount(3);
+    await expect(bar.getByRole('button')).toHaveCount(1);
+    for (const name of [/What waits/i, /Running work/i, /Decisions/i]) {
+      const item = bar.getByRole('link', { name });
       await expect(item).toBeVisible();
       await expect(item).toHaveText(/\S/);
     }
+    const more = bar.getByRole('button', { name: /More/i });
+    await expect(more).toBeVisible();
+    await expect(more).toHaveText(/\S/);
 
     await expect(page.getByTestId('nav-rail')).toBeHidden();
 
     // The rail is hidden on a phone, so the counts it carries must stand beside the labels here.
     // The reports moved into the More sheet, so More carries their unread count.
-    await expect(page.getByTestId('bottom-decisions-count')).toHaveText('3');
-    await expect(page.getByTestId('bottom-more-count')).toHaveText('5');
+    await expect(
+      page.getByTestId('bottom-decisions-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('3');
+    await expect(
+      page.getByTestId('bottom-more-count').locator('[aria-hidden="true"]'),
+    ).toHaveText('5');
 
-    await bar.getByRole('button', { name: /More/i }).click();
+    await more.click();
     const sheet = page.getByTestId('dialog');
     await expect(sheet).toBeVisible();
     await expect(page.getByTestId('sheet-group-work')).toBeVisible();

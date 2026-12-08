@@ -192,7 +192,7 @@ public final class SystemView {
      * @param locale the interface locale
      * @param worker the worker
      * @return the worker's row: its role in the label column, its harness in the sub-label column,
-     *         its state and model after them, and its plan as the facts
+     *         then its model, its state and its plan, the order the design shows
      */
     public static RowLayout workerLayout(String locale, WorkerMetric worker) {
         var state = MessageCatalogue.format(locale, "system.workers.state",
@@ -205,6 +205,8 @@ public final class SystemView {
                             .state(state, role)
                             .title(clean(worker.model()))
                             .facts(plan == null || plan.isBlank() ? "" : clean(plan))
+                            .order(RowLayout.Kind.LABEL, RowLayout.Kind.SUB_LABEL, RowLayout.Kind.TITLE,
+                                                RowLayout.Kind.STATE, RowLayout.Kind.FACTS)
                             .build();
     }
 

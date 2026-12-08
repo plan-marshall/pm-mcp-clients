@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-209",
+  "slug": "web-shell-rail-and-bar",
+  "workstream": "WS-02",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-209-web-shell-rail-and-bar",
+  "pr": "770",
+  "landing": "landings/PLAN-209.md",
+  "seq": 209
+}

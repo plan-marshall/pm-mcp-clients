@@ -97,7 +97,9 @@ public record ProjectWorkChangedEvent(
         var needsNum = JsonTree.number(map, "needs_operator_count");
         int needs = needsNum != null ? needsNum.intValue() : 0;
 
-        return new ProjectWorkChangedEvent(projectId, changeType, plans, epics, needs);
+        // an absent change type falls back to the record's default before construction
+        return new ProjectWorkChangedEvent(projectId,
+                changeType != null ? changeType : "changed", plans, epics, needs);
     }
 
     /**

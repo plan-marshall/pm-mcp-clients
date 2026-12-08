@@ -29,15 +29,15 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
  fix-relay · execute · running · 2 h 10 min · #214
  tokens so far   412 k (380 k in · 32 k out)
  ─────────────────────────────────────────────────────────────────────────────
-   ✓ done        phase init                        2 min
-   ✓ done        phase refine                      14 min
-   ✓ done        phase outline                     31 min
-   ✓ done        phase plan                        9 min
- ▶ running   ▾ phase execute                     25 min
-     ▶ running     ▾ envelope-ready                  6 min
-       2 of 3 tasks done
-         ○ planned       envelope-close
- ○ planned     phase finalize
+  ✓ done        phase init                        2 min
+  ✓ done        phase refine                      14 min
+  ✓ done        phase outline                     31 min
+  ✓ done        phase plan                        9 min
+  ▶ running   ▾ phase execute                     25 min
+  ▶ running      ▾ envelope-ready                  6 min
+     2 of 3 tasks done
+  ○ planned        envelope-close
+  ○ planned     phase finalize
  ─────────────────────────────────────────────────────────────────────────────
  ↑↓ move   Enter details   → open   Esc back   a actions   ? help   q leave   e epic   p project   ← close   . where it is
 ----
@@ -57,17 +57,17 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
 ----
  pm-mcp-clients › relay-hardening › fix-relay › finalize › remediation.ci-failure  ● connected
  ─────────────────────────────────────────────────────────────────────────────
- ▶ running   ▾ phase finalize                    40 min
-     ✓ done        create-pr
-     ✓ done        automatic-review
-   ▶ running   ▾ ↳ sub-workflow  remediation.ci-failure    run 2
-       ✓ done        analyze          ×2
-     ▶ running   ▾ ↳ sub-workflow  git.commit_and_push
-▶        ▶ running   push    0:12
-         ○ planned     verify-remote
-       ○ planned     await-ci
-     – not taken   await-waiver
-     ○ planned     merge
+  ▶ running   ▾ phase finalize                    40 min
+  ✓ done        create-pr
+  ✓ done        automatic-review
+  ▶ running    ▾ ↳ sub-workflow  remediation.ci-failure    run 2
+  ✓ done        analyze          ×2
+  ▶ running    ▾ ↳ sub-workflow  git.commit_and_push
+▶ ▶ running    push    0:12
+  ○ planned      verify-remote
+  ○ planned    await-ci
+  – not taken   await-waiver
+  ○ planned    merge
  ─────────────────────────────────────────────────────────────────────────────
 ----
 
@@ -78,11 +78,11 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
 === A Leaf
 
 ----
-     ▾ ▶ envelope-ready                               running · run 3
+  ▶ running    ▾ envelope-ready   run 3
          tasks: 4 of 7 done
-           ✓ implement   Claude Code sonnet-5.5   attempt 1   submitted   18 min
-           ✓ implement   Claude Code sonnet-5.5   attempt 1   submitted   11 min
-           ▶ implement   Claude Code sonnet-5.5   attempt 2   executing    4 min
+  ✓ done       TASK-001 · implement · claude sonnet-5.5 · attempt 1   18 min
+  ✓ done       TASK-002 · implement · claude sonnet-5.5 · attempt 1   11 min
+  ▶ running    TASK-003 · implement · claude sonnet-5.5 · attempt 2   4 min
            …
          entered 14:02 (run 3), 13:31 (run 2, left 13:58), 13:07 (run 1, left 13:29)
 ----

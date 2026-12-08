@@ -81,10 +81,14 @@ public record CleanupProjectItem(
         if (projectId == null) {
             throw new JsonFormatException("Missing project_id in CleanupProjectItem");
         }
-        int plansCount = Objects.requireNonNullElse(JsonTree.integer(map, PLANS_COUNT), 0);
-        int epicsCount = Objects.requireNonNullElse(JsonTree.integer(map, EPICS_COUNT), 0);
-        int logsCount = Objects.requireNonNullElse(JsonTree.integer(map, LOGS_COUNT), 0);
-        int readReportsCount = Objects.requireNonNullElse(JsonTree.integer(map, READ_REPORTS_COUNT), 0);
+        var plansNumber = JsonTree.integer(map, PLANS_COUNT);
+        int plansCount = plansNumber != null ? plansNumber : 0;
+        var epicsNumber = JsonTree.integer(map, EPICS_COUNT);
+        int epicsCount = epicsNumber != null ? epicsNumber : 0;
+        var logsNumber = JsonTree.integer(map, LOGS_COUNT);
+        int logsCount = logsNumber != null ? logsNumber : 0;
+        var readReportsNumber = JsonTree.integer(map, READ_REPORTS_COUNT);
+        int readReportsCount = readReportsNumber != null ? readReportsNumber : 0;
         var totalNumber = JsonTree.number(map, TOTAL_BYTES);
         var totalBytes = totalNumber != null ? totalNumber.longValue() : 0L;
         var items = new ArrayList<CleanupItemEntry>();

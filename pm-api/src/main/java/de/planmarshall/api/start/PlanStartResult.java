@@ -93,7 +93,10 @@ public record PlanStartResult(
         if (id == null || kind == null || title == null) {
             throw new JsonFormatException("Missing required fields for PlanStartResult: id, kind or title");
         }
-        return new PlanStartResult(id, kind, title, JsonTree.string(map, FIELD_STATE),
+        var state = JsonTree.string(map, FIELD_STATE);
+        // an absent state falls back to the record's default before construction
+        return new PlanStartResult(id, kind, title,
+                state != null && !state.isBlank() ? state : STATE_STARTED,
                 JsonTree.string(map, FIELD_FOLLOW_HREF));
     }
 

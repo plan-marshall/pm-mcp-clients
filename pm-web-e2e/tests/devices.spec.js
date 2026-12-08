@@ -17,7 +17,7 @@ test.describe('Paired Devices Flow (UC-ENT-2)', () => {
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 
     // Open Settings view on the tab that carries the paired devices.
-    const settingsBtn = page.getByRole('button', { name: /Settings/i });
+    const settingsBtn = page.getByRole('link', { name: /Settings/i });
     await expect(settingsBtn).toBeVisible();
     await settingsBtn.click();
     await expect(page.getByTestId('settings-view')).toBeVisible();

@@ -195,7 +195,7 @@ public record ReportsLevel(List<ReportItem> reports, int unreadCount) {
         return TuiRow.laidOut(REPORT_PREFIX + report.id(),
                             RowLayout.builder()
                                                 .id(indent + glyph + sanitize(name))
-                                                .title(sanitize(report.subject()))
+                                                .title(sanitize(report.subject()), ReportRoles.subjectRole(report))
                                                 .facts(time)
                                                 .build(),
                             details(report), false, true);
