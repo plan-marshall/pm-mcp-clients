@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-246",
+  "slug": "cli-column-grid-repair",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-246-cli-column-grid-repair",
+  "pr": "773",
+  "landing": "landings/PLAN-246.md",
+  "seq": 246
+}
