@@ -427,6 +427,31 @@ class PlanCommandTest {
     }
 
     @Test
+    @DisplayName("plan <id> draws the flat project-and-plan line when the process names no epic")
+    void planWithoutEpicDrawsTheFlatLine() throws Exception {
+        var planId = Generators.letterStrings(6, 12).next();
+        var projectId = Generators.letterStrings(6, 12).next();
+        fixture.start((request, response) -> {
+            if (("/api/v1/plans/" + planId + "/process").equals(request.target())
+                                && "GET".equals(request.method())) {
+                response.json(200, """
+                                    {"plan_id":"%s","project_id":"%s","current_phase":"execute",
+                                     "phase_state":"running","nodes":[]}
+                                    """.formatted(planId, projectId));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int code = execute("plan", planId, "--print");
+        var output = out.toString();
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(output.contains(projectId + " " + de.planmarshall.operator.tui.Glyphs.CHEVRON
+                                                                + " " + planId), output));
+    }
+
+    @Test
     @DisplayName("plan <id> reports not found on 404 and asks no other resource")
     void planDetailNotFound() throws Exception {
         var planId = Generators.letterStrings(6, 12).next();

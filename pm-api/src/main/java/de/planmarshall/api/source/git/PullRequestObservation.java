@@ -135,9 +135,15 @@ public record PullRequestObservation(
         var number = JsonTree.integer(map, FIELD_NUMBER);
         var screeningValue = JsonTree.string(map, FIELD_SCREENING);
         var rateLimitMap = JsonTree.object(map, FIELD_RATE_LIMIT);
+        var title = JsonTree.string(map, FIELD_TITLE);
+        var author = JsonTree.string(map, FIELD_AUTHOR);
+        var branch = JsonTree.string(map, FIELD_BRANCH);
+        var state = JsonTree.string(map, FIELD_STATE);
+        // absent members are normalised to the canonical constructor's defaults before construction
         return new PullRequestObservation(url, number != null ? number : 0,
-                JsonTree.string(map, FIELD_TITLE), JsonTree.string(map, FIELD_AUTHOR),
-                JsonTree.string(map, FIELD_BRANCH), JsonTree.string(map, FIELD_STATE),
+                title != null ? title : "", author != null ? author : "",
+                branch != null ? branch : "",
+                state != null && !state.isBlank() ? state : STATE_OPEN,
                 Boolean.TRUE.equals(JsonTree.bool(map, FIELD_WRITABLE)), changedFiles,
                 screeningValue != null ? ScreeningOutcome.fromWire(screeningValue) : ScreeningOutcome.CLEAN,
                 rateLimitMap != null ? RateLimitStatus.fromMap(rateLimitMap) : RateLimitStatus.unlimited());

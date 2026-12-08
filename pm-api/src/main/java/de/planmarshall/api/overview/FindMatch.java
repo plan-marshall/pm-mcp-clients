@@ -95,10 +95,12 @@ public record FindMatch(
         if (id == null) {
             throw new JsonFormatException("Missing id in FindMatch");
         }
+        var title = JsonTree.string(map, "title");
+        // an absent title falls back to the identifier before construction
         return new FindMatch(
                 kind,
                 id,
-                JsonTree.string(map, "title"),
+                title != null ? title : id,
                 WorkLocation.fromValue(map.get("project")),
                 WorkLocation.fromValue(map.get("epic")),
                 WorkLocation.fromValue(map.get("plan")),

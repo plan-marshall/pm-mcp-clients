@@ -1244,8 +1244,11 @@ final class ChatRegistry {
     private static NarrativeLine taskEndedLine(Map<String, Object> payload, String at) {
         var taskId = Objects.requireNonNullElse(JsonTree.string(payload, KEY_TASK_ID),
                 Objects.requireNonNullElse(JsonTree.string(payload, KEY_ID), ""));
-        var status = Objects.requireNonNullElse(JsonTree.string(payload, ARG_STATUS),
-                Objects.requireNonNullElse(JsonTree.string(payload, ARG_OUTCOME), OUTCOME_DONE));
+        var declaredStatus = JsonTree.string(payload, ARG_STATUS);
+        if (declaredStatus == null) {
+            declaredStatus = JsonTree.string(payload, ARG_OUTCOME);
+        }
+        var status = declaredStatus != null ? declaredStatus : OUTCOME_DONE;
         return new NarrativeLine(LINE_PREFIX + "task_ended",
                 args2(KEY_TASK_ID, taskId, ARG_OUTCOME, taskOutcome(status)), ref(RefKind.TASK, taskId), at);
     }

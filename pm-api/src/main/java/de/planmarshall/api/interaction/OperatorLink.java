@@ -102,10 +102,10 @@ public record OperatorLink(
     }
 
     /**
-     * @param value a candidate link id
-     * @return {@code true} if the value satisfies the link identifier grammar
+     * @param value a candidate link id, or {@code null}
+     * @return {@code true} if the value is non-null and satisfies the link identifier grammar
      */
-    public static boolean matchesIdGrammar(String value) {
+    public static boolean matchesIdGrammar(@Nullable String value) {
         return value != null && ID_GRAMMAR.matcher(value).matches();
     }
 
@@ -251,7 +251,7 @@ public record OperatorLink(
         return links.stream().map(OperatorLink::toMap).toList();
     }
 
-    private static Map<String, Object> objectOf(Object parsed) throws IOException {
+    private static Map<String, Object> objectOf(@Nullable Object parsed) throws IOException {
         var map = JsonTree.asObject(parsed);
         if (map == null) {
             throw new JsonFormatException("Expected JSON object for OperatorLink");

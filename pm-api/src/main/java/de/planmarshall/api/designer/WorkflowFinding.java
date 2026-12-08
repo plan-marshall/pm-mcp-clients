@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -41,7 +42,7 @@ public record WorkflowFinding(
         int column,
         String severity,
         String message,
-        String project
+        @Nullable String project
 ) {
     /** Stage: the text is parsed. */
     public static final String STAGE_PARSE = "parse";
@@ -114,12 +115,15 @@ public record WorkflowFinding(
         }
         var line = JsonTree.integer(map, FIELD_LINE);
         var column = JsonTree.integer(map, FIELD_COLUMN);
+        var stage = JsonTree.string(map, FIELD_STAGE);
+        var rule = JsonTree.string(map, FIELD_RULE);
+        var severity = JsonTree.string(map, FIELD_SEVERITY);
         return new WorkflowFinding(
-                JsonTree.string(map, FIELD_STAGE),
-                JsonTree.string(map, FIELD_RULE),
+                stage != null ? stage : STAGE_RULES,
+                rule != null ? rule : "",
                 line != null ? line : 0,
                 column != null ? column : 0,
-                JsonTree.string(map, FIELD_SEVERITY),
+                severity != null ? severity : SEVERITY_ERROR,
                 message,
                 JsonTree.string(map, FIELD_PROJECT)
         );

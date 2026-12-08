@@ -49,11 +49,13 @@ public record HoldChangedEvent(
     /** Event name when a hold clears. */
     public static final String EVENT_CLEARED = "hold.cleared";
 
+    private static final String DEFAULT_SUBJECT_KIND = "plan";
+
     public HoldChangedEvent {
         Objects.requireNonNull(event, "event");
         Objects.requireNonNull(holdId, "holdId");
         Objects.requireNonNull(subjectId, "subjectId");
-        subjectKind = subjectKind != null && !subjectKind.isBlank() ? subjectKind : "plan";
+        subjectKind = subjectKind != null && !subjectKind.isBlank() ? subjectKind : DEFAULT_SUBJECT_KIND;
     }
 
     /**
@@ -105,8 +107,9 @@ public record HoldChangedEvent(
         if (subjectId == null) {
             subjectId = holdId;
         }
+        var subjectKind = JsonTree.string(map, "subject_kind");
         return new HoldChangedEvent(event, holdId, subjectId,
-                JsonTree.string(map, "subject_kind"),
+                subjectKind != null && !subjectKind.isBlank() ? subjectKind : DEFAULT_SUBJECT_KIND,
                 JsonTree.string(map, "kind"),
                 JsonTree.string(map, "cause"));
     }

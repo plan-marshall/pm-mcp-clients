@@ -123,7 +123,7 @@ public record MachineOnboardingState(
         }
         var revision = JsonTree.integer(map, "revision");
         return new MachineOnboardingState(
-                state,
+                state != null && !state.isBlank() ? state : "onboard.mode",
                 OnboardingAspect.fromWire(JsonTree.string(map, "aspect")),
                 completed,
                 Boolean.TRUE.equals(JsonTree.bool(map, "auto")),

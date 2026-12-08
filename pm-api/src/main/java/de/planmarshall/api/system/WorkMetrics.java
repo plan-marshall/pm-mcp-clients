@@ -78,9 +78,12 @@ public record WorkMetrics(
         Objects.requireNonNull(map, "map");
         var plansByState = readCounts(map.get("plans_by_state"));
         var epicsByState = readCounts(map.get("epics_by_state"));
-        int tasksRunning = Objects.requireNonNullElse(JsonTree.integer(map, TASKS_RUNNING), 0);
-        int tasksQueued = Objects.requireNonNullElse(JsonTree.integer(map, TASKS_QUEUED), 0);
-        int activeProjectsCount = Objects.requireNonNullElse(JsonTree.integer(map, ACTIVE_PROJECTS_COUNT), 0);
+        var runningNumber = JsonTree.integer(map, TASKS_RUNNING);
+        int tasksRunning = runningNumber != null ? runningNumber : 0;
+        var queuedNumber = JsonTree.integer(map, TASKS_QUEUED);
+        int tasksQueued = queuedNumber != null ? queuedNumber : 0;
+        var activeProjectsNumber = JsonTree.integer(map, ACTIVE_PROJECTS_COUNT);
+        int activeProjectsCount = activeProjectsNumber != null ? activeProjectsNumber : 0;
         var recoveringProjects = new ArrayList<String>();
         if (map.get("recovering_projects") instanceof List<?> list) {
             for (var item : list) {

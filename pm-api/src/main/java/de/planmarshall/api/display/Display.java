@@ -72,13 +72,14 @@ public final class Display {
      * key.
      *
      * @param locale the interface locale
-     * @param kind   the kind of value ({@code plan}, {@code task}, {@code worker}, ...)
+     * @param kind   the kind of value ({@code plan}, {@code task}, {@code worker}, ...), or
+     *               {@code null}
      * @param value  the raw server value
      * @return the localized word
      * @throws IllegalArgumentException when the catalogue has no word for the value, so a raw state
      *                                  id can never reach the operator
      */
-    public static String word(String locale, String kind, @Nullable String value) {
+    public static String word(String locale, @Nullable String kind, @Nullable String value) {
         if (kind == null || kind.isBlank()) {
             throw new IllegalArgumentException("A display word needs a kind");
         }
@@ -351,6 +352,6 @@ public final class Display {
     }
 
     private static Locale javaLocale(String locale) {
-        return locale != null && locale.toLowerCase(Locale.ROOT).startsWith("de") ? Locale.GERMAN : Locale.ENGLISH;
+        return locale.toLowerCase(Locale.ROOT).startsWith("de") ? Locale.GERMAN : Locale.ENGLISH;
     }
 }

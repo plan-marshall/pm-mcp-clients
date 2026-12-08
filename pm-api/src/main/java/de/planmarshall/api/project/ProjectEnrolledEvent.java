@@ -98,7 +98,9 @@ public record ProjectEnrolledEvent(
             }
         }
 
-        return new ProjectEnrolledEvent(projectId, displayName, timestamp);
+        // an absent display name falls back to the record's default before construction
+        return new ProjectEnrolledEvent(projectId,
+                displayName != null && !displayName.isBlank() ? displayName : projectId, timestamp);
     }
 
     /**

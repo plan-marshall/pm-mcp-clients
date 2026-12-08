@@ -212,11 +212,11 @@ public record RoleSummaryResource(
      * Parses a list of roles from a parsed JSON tree, accepting either a bare array or an object
      * whose {@code roles} member holds the array.
      *
-     * @param tree the parsed JSON tree
+     * @param tree the parsed JSON tree, or {@code null}
      * @return parsed roles
      * @throws IOException on format failure
      */
-    public static List<RoleSummaryResource> listFromTree(Object tree) throws IOException {
+    public static List<RoleSummaryResource> listFromTree(@Nullable Object tree) throws IOException {
         var array = tree;
         if (tree instanceof Map<?, ?> map) {
             array = map.get("roles");

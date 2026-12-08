@@ -157,12 +157,14 @@ public record EpicResource(
         if (epicId == null || projectId == null) {
             throw new JsonFormatException("Missing required fields for EpicResource: epic_id, project_id");
         }
+        var displayName = JsonTree.string(map, "display_name");
+        var state = JsonTree.string(map, "state");
         return new EpicResource(
                 epicId,
                 projectId,
-                JsonTree.string(map, "display_name"),
+                displayName != null ? displayName : projectId,
                 JsonTree.string(map, "link"),
-                JsonTree.string(map, "state"),
+                state != null && !state.isBlank() ? state : STATE_RUNNING,
                 ControlJson.bool(map, "auto_start"),
                 integer(map, "overlap_max_files"),
                 integer(map, "scope"),

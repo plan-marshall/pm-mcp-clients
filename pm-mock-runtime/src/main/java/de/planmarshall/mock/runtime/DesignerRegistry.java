@@ -354,12 +354,12 @@ final class DesignerRegistry {
      * @param name    the unit's id
      * @param target  {@code machine} or the project's id
      * @param text    the unit's text
-     * @param author  the operator's name
-     * @param release the runtime's release
+     * @param author  the operator's name, or {@code null}
+     * @param release the runtime's release, or {@code null}
      * @return the placing result
      */
-    synchronized UnitPlacingResult place(String name, String target, String text, String author,
-            String release) {
+    synchronized UnitPlacingResult place(String name, String target, String text, @Nullable String author,
+            @Nullable String release) {
         var isMachine = MACHINE.equals(target);
         var existing = findUnit(target, name);
         var group = existing != null ? existing.group() : WorkflowUnit.GROUP_PROJECT_OWNED;
@@ -448,7 +448,7 @@ final class DesignerRegistry {
         return header.split("\\s+")[1];
     }
 
-    private static List<WorkflowFinding> staticRules(String text, String project) {
+    private static List<WorkflowFinding> staticRules(String text, @Nullable String project) {
         var lines = strippedLines(text);
         var findings = new ArrayList<WorkflowFinding>();
         if (lines.stream().noneMatch(FRONTMATTER_FENCE::equals)) {
@@ -459,14 +459,14 @@ final class DesignerRegistry {
         return findings;
     }
 
-    private static List<WorkflowFinding> ruleFindings(List<String> lines, String project) {
+    private static List<WorkflowFinding> ruleFindings(List<String> lines, @Nullable String project) {
         return IntStream.range(0, lines.size())
                 .mapToObj(index -> lineFindings(lines.get(index), index + 1, project))
                 .flatMap(List::stream)
                 .toList();
     }
 
-    private static List<WorkflowFinding> lineFindings(String stripped, int line, String project) {
+    private static List<WorkflowFinding> lineFindings(String stripped, int line, @Nullable String project) {
         var findings = new ArrayList<WorkflowFinding>();
         if (stripped.startsWith("author:") && stripped.toLowerCase().contains("plan-marshall")) {
             findings.add(new WorkflowFinding(WorkflowFinding.STAGE_RULES, "frontmatter.author", line, 1,
@@ -480,7 +480,7 @@ final class DesignerRegistry {
         return findings;
     }
 
-    private static List<WorkflowFinding> compiledInvariants(String name, String text, String project) {
+    private static List<WorkflowFinding> compiledInvariants(String name, String text, @Nullable String project) {
         if ("phase-6-finalize".equals(name) && !text.contains("finalize.archive-plan")) {
             return List.of(new WorkflowFinding(WorkflowFinding.STAGE_INVARIANTS, "INV-FIN-1",
                     lineOf(text, "state finalize.review"), 3, WorkflowFinding.SEVERITY_ERROR,
@@ -610,7 +610,7 @@ final class DesignerRegistry {
         return value != null ? value : fallback;
     }
 
-    private static List<Map<String, Object>> objectList(Object value) {
+    private static List<Map<String, Object>> objectList(@Nullable Object value) {
         if (!(value instanceof List<?> list)) {
             return List.of();
         }

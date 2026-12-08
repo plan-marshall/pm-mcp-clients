@@ -85,7 +85,7 @@ public record ProcessTree(
      * @param activity            active summary string, or {@code null}
      * @param needsOperator       whether operator attention is required
      * @param instanceVersion     workflow composition instance version
-     * @param tokensSoFar         tokens consumed so far
+     * @param tokensSoFar         tokens consumed so far, or {@code null} for none
      * @param nodes               top-level nodes
      * @param currentPositionPath path of node IDs from root to the active execution cursor
      * @param pullRequestNumber   associated pull request number, or {@code null}
@@ -104,7 +104,7 @@ public record ProcessTree(
             @Nullable String activity,
             boolean needsOperator,
             int instanceVersion,
-            ProcessTokens tokensSoFar,
+            @Nullable ProcessTokens tokensSoFar,
             List<ProcessNode> nodes,
             List<String> currentPositionPath,
             @Nullable Integer pullRequestNumber,
@@ -114,7 +114,7 @@ public record ProcessTree(
             @Nullable QueuedRevision queuedRevision
     ) {
         this(planId, title, project, epic, currentPhase, phaseState, activity, needsOperator,
-                instanceVersion, tokensSoFar, nodes, currentPositionPath, pullRequestNumber,
+                instanceVersion, tokensOrDefault(tokensSoFar), nodes, currentPositionPath, pullRequestNumber,
                 pullRequestUrl, durationSeconds, change, queuedRevision, null);
     }
 
@@ -124,9 +124,16 @@ public record ProcessTree(
         Objects.requireNonNull(project, PROJECT_KEY);
         currentPhase = currentPhase != null ? currentPhase : "execute";
         phaseState = phaseState != null ? phaseState : "running";
-        tokensSoFar = tokensSoFar != null ? tokensSoFar : new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false);
+        tokensSoFar = tokensOrDefault(tokensSoFar);
         nodes = nodes != null ? List.copyOf(nodes) : List.of();
         currentPositionPath = currentPositionPath != null ? List.copyOf(currentPositionPath) : List.of();
+    }
+
+    /** The token counters a document that carries none is read as. */
+    private static ProcessTokens tokensOrDefault(@Nullable ProcessTokens tokens) {
+        return tokens != null
+                ? tokens
+                : new ProcessTokens(0L, 0L, 0L, false, 0, 0, true, false);
     }
 
     public Map<String, Object> toMap() {
@@ -244,7 +251,7 @@ public record ProcessTree(
                 activity,
                 needsOperator,
                 instanceVersion,
-                tokensSoFar,
+                tokensOrDefault(tokensSoFar),
                 nodes,
                 currentPositionPath,
                 pullRequestNumber,
@@ -264,8 +271,10 @@ public record ProcessTree(
         }
         // the flat members follow the reference's own rule: an absent name is the project id
         var projId = JsonTree.string(map, "project_id");
-        return new ProcessProjectRef(projId != null ? projId : DEFAULT_PROJECT_ID,
-                JsonTree.string(map, "project_name"), null);
+        var effectiveId = projId != null ? projId : DEFAULT_PROJECT_ID;
+        var displayName = JsonTree.string(map, "project_name");
+        return new ProcessProjectRef(effectiveId,
+                displayName != null ? displayName : effectiveId, null);
     }
 
     /** The {@code epic} object, else the flat members, or {@code null} when the plan has no epic. */
@@ -275,7 +284,11 @@ public record ProcessTree(
             return ProcessEpicRef.fromMap(epicObj);
         }
         var epicId = JsonTree.string(map, "epic_id");
-        return epicId != null ? new ProcessEpicRef(epicId, JsonTree.string(map, "epic_title"), null) : null;
+        if (epicId == null) {
+            return null;
+        }
+        var epicTitle = JsonTree.string(map, "epic_title");
+        return new ProcessEpicRef(epicId, epicTitle != null ? epicTitle : epicId, null);
     }
 
     /** Reads the object entries of {@code nodes}; an entry that is not an object is skipped. */

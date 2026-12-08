@@ -96,7 +96,7 @@ final class ResourceJson {
         return value != null ? value : JsonTree.string(map, alias);
     }
 
-    private static Map<String, Object> objectOf(Object tree, String resource) throws JsonFormatException {
+    private static Map<String, Object> objectOf(@Nullable Object tree, String resource) throws JsonFormatException {
         if (tree instanceof Map<?, ?> map) {
             @SuppressWarnings("unchecked")
             var object = (Map<String, Object>) map;

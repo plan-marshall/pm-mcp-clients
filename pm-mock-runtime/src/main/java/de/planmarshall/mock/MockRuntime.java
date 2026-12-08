@@ -187,7 +187,8 @@ public final class MockRuntime implements AutoCloseable {
             cleanupDir = baseDir;
         }
 
-        var cleanup = Objects.requireNonNullElse(config.getCleanupBaseOnClose(), autoCreatedBase);
+        var declaredCleanup = config.getCleanupBaseOnClose();
+        var cleanup = declaredCleanup != null ? declaredCleanup : autoCreatedBase;
         var os = MachinePaths.Os.current();
         var paths = new MachinePaths(baseDir, os);
 

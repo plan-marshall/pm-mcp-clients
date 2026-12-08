@@ -33,6 +33,9 @@ public record ProjectOpenEntry(String entryId, String kind, int sourceCount) {
     private static final String FIELD_KIND = "kind";
     private static final String FIELD_SOURCE_COUNT = "source_count";
 
+    /** The kind an open entry carries when the runtime names none. */
+    private static final String DEFAULT_KIND = "plan";
+
     /**
      * @param entryId     the entry id
      * @param kind        the kind
@@ -40,7 +43,7 @@ public record ProjectOpenEntry(String entryId, String kind, int sourceCount) {
      */
     public ProjectOpenEntry {
         Objects.requireNonNull(entryId, "entryId");
-        kind = kind == null || kind.isBlank() ? "plan" : kind;
+        kind = kind == null || kind.isBlank() ? DEFAULT_KIND : kind;
         sourceCount = Math.max(0, sourceCount);
     }
 
@@ -60,7 +63,8 @@ public record ProjectOpenEntry(String entryId, String kind, int sourceCount) {
             if (map != null && entryId != null && !entryId.isBlank()) {
                 var kind = JsonTree.string(map, FIELD_KIND);
                 var count = JsonTree.integer(map, FIELD_SOURCE_COUNT);
-                entries.add(new ProjectOpenEntry(entryId, kind, count != null ? count : 0));
+                entries.add(new ProjectOpenEntry(entryId, kind != null ? kind : DEFAULT_KIND,
+                                    count != null ? count : 0));
             }
         }
         return List.copyOf(entries);

@@ -36,13 +36,12 @@ import de.planmarshall.operator.tui.TuiSegment;
  * Level 2 of the full-screen overview: a project's active work by plan or by epic
  * ({@code doc/design/terminal-client/15-overview.adoc#full-screen-project}).
  * <p>
- * Sonar's nullness analysis reports {@code java:S2583} for the key {@code AaJMMrfQnXSA1tbH3ZNO}
- * without a line, so the flagged condition cannot be read from the analysis. A full read of this
- * class finds no condition that the declared {@code @NullMarked}/{@code @Nullable} contracts make
- * constant; the operator decided to suppress the key for this class (PLAN-245), and the
- * suppression is scoped to this rule.
+ * The class carried a class-wide {@code java:S2583} suppression for the key
+ * {@code AaJMMrfQnXSA1tbH3ZNO}, whose condition Sonar reported without a line (PLAN-245). The null
+ * flow the declared types hid here is the optional detail line of an epic's or a plan's row: the
+ * local that holds it now declares that null, so the row still gets the absent detail, and the key
+ * no longer rests on a class-wide suppression.
  */
-@SuppressWarnings("java:S2583")
 public final class ProjectWorkLevel {
 
     /** Group header row ID for alongside landings. */
@@ -205,7 +204,7 @@ public final class ProjectWorkLevel {
             detailsParts.add(MessageCatalogue.format(locale, "overview.progress.plans",
                                 Map.of("done", epic.plansDone(), "total", epic.plansTotal())));
         }
-        var details = detailsParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailsParts);
+        @Nullable String details = detailsParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailsParts);
 
         return TuiRow.laidOut(epic.epicId(),
                             RowLayout.builder()
@@ -231,7 +230,7 @@ public final class ProjectWorkLevel {
         var stateRole = OverviewFormatting.stateRole(plan.phaseState());
 
         var detailParts = buildPlanDetailParts(plan, locale, clock, helpVisible, insideEpic);
-        var details = detailParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailParts);
+        @Nullable String details = detailParts.isEmpty() ? null : String.join(DOT_SEPARATOR, detailParts);
         var factsParts = new ArrayList<String>();
         factsParts.add(OverviewFormatting.clean(plan.currentPhase()));
         var longState = OverviewFormatting.formatPhaseState(locale, plan.phaseState(), plan.pausingPoint());

@@ -137,7 +137,9 @@ public record HarnessUsageReport(
             }
         }
         try {
-            return new HarnessUsageReport(coverage, figures);
+            // an absent coverage falls back to the record's default before construction
+            return new HarnessUsageReport(
+                    coverage != null ? coverage : TokenUsageCoverage.NOT_REPORTED, figures);
         } catch (IllegalArgumentException e) {
             throw new JsonFormatException("Invalid HarnessUsageReport: " + e.getMessage(), e);
         }

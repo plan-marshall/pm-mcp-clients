@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -41,11 +42,11 @@ public record UnitPlacingResult(
         String target,
         String status,
         List<String> steps,
-        String catalogueDigest,
-        String author,
-        String release,
-        String digest,
-        String reason
+        @Nullable String catalogueDigest,
+        @Nullable String author,
+        @Nullable String release,
+        @Nullable String digest,
+        @Nullable String reason
 ) {
     /** Status: written to the checkout (under {@code landing.files}) and not yet committed. */
     public static final String STATUS_WRITTEN = "written";
@@ -131,10 +132,11 @@ public record UnitPlacingResult(
         if (unit == null || target == null) {
             throw new JsonFormatException("UnitPlacingResult requires a unit and a target");
         }
+        var status = JsonTree.string(map, FIELD_STATUS);
         return new UnitPlacingResult(
                 unit,
                 target,
-                JsonTree.string(map, FIELD_STATUS),
+                status != null ? status : STATUS_WRITTEN,
                 DesignerJson.stringList(map, FIELD_STEPS),
                 JsonTree.string(map, FIELD_CATALOGUE_DIGEST),
                 JsonTree.string(map, FIELD_AUTHOR),

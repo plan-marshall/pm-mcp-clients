@@ -118,7 +118,10 @@ public record LocalChangesPreview(
      */
     public static LocalChangesPreview fromMap(Map<String, Object> map) throws IOException {
         Objects.requireNonNull(map, "map");
-        return new LocalChangesPreview(JsonTree.string(map, FIELD_STATUS),
+        var status = JsonTree.string(map, FIELD_STATUS);
+        // an absent status falls back to the record's default before construction
+        return new LocalChangesPreview(
+                status != null && !status.isBlank() ? status : STATUS_PREVIEWED,
                 JsonTree.string(map, FIELD_PREVIEW_ID), JsonTree.string(map, FIELD_BRANCH),
                 ChangedFile.listFrom(map, FIELD_CHANGED_FILES),
                 JsonTree.string(map, FIELD_LANDING),

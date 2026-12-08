@@ -94,9 +94,10 @@ public record DecompositionPlan(
             throw new JsonFormatException("Missing plan_id in DecompositionPlan");
         }
         var order = ControlJson.optInteger(map, "order");
+        var title = JsonTree.string(map, "title");
         return new DecompositionPlan(
                 planId,
-                JsonTree.string(map, "title"),
+                title != null ? title : planId,
                 JsonTree.string(map, "objective"),
                 ControlJson.readStrings(map, "deliverables"),
                 ControlJson.readStrings(map, "surface"),

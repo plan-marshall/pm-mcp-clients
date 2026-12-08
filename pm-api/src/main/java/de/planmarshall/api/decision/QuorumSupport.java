@@ -75,9 +75,9 @@ public record QuorumSupport(
      */
     public static QuorumSupport fromMap(Map<String, Object> map) {
         Objects.requireNonNull(map, "map");
-        int votesCount = Objects.requireNonNullElse(JsonTree.integer(map, VOTES_COUNT), 0);
-        int totalVotes = Objects.requireNonNullElse(JsonTree.integer(map, TOTAL_VOTES), 0);
-        int modelsCount = Objects.requireNonNullElse(JsonTree.integer(map, MODELS_COUNT), 0);
+        var votesCount = JsonTree.integer(map, VOTES_COUNT);
+        var totalVotes = JsonTree.integer(map, TOTAL_VOTES);
+        var modelsCount = JsonTree.integer(map, MODELS_COUNT);
         var bandStr = JsonTree.string(map, "band");
         var band = bandStr != null ? QuorumBand.fromValue(bandStr) : QuorumBand.SPLIT;
         var dissent = JsonTree.string(map, "dissent_summary");
@@ -92,6 +92,7 @@ public record QuorumSupport(
                 }
             }
         }
-        return new QuorumSupport(votesCount, totalVotes, modelsCount, band, dissent, votesList);
+        return new QuorumSupport(votesCount != null ? votesCount : 0, totalVotes != null ? totalVotes : 0,
+                modelsCount != null ? modelsCount : 0, band, dissent, votesList);
     }
 }
