@@ -88,7 +88,8 @@ public final class EpicCommand implements Callable<Integer> {
     @Option(names = "--tokens", description = "Show the epic's tokens per plan and its own tasks")
     boolean tokens;
 
-    @Option(names = "--json", description = "Prints the epic as JSON; never opens a view.")
+    @Option(names = "--json", descriptionKey = "operator.json.option.epic",
+                        description = "Prints the epic as JSON; never opens a view.")
     boolean json;
 
     EpicCommand(OperatorContext context) {
@@ -128,8 +129,12 @@ public final class EpicCommand implements Callable<Integer> {
             out.flush();
             return 0;
         }
-        // The handler renders a machine-readable run's refusal as the error document, the
-        // body-worded 404 included: nothing of it is human text on this stream.
+        // The body decides what a 404 is, exactly as the human path reads it: the resource is read
+        // again so a scope's own refusal is never reported as a missing route. The handler renders
+        // a machine-readable run's refusal as the error document, the body-worded 404 included.
+        if (response.status() == 404) {
+            response = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
+        }
         throw new OperatorRefusedException("epic " + epicId, response);
     }
 

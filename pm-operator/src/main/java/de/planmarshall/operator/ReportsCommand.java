@@ -63,7 +63,8 @@ public final class ReportsCommand implements Callable<Integer> {
     @Option(names = "--older", description = "Show older reports page")
     boolean older;
 
-    @Option(names = "--json", description = "Prints the unread reports as JSON.")
+    @Option(names = "--json", descriptionKey = "operator.json.option.reports",
+                        description = "Prints the unread reports as JSON.")
     boolean json;
 
     ReportsCommand(OperatorContext context) {

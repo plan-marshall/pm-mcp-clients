@@ -641,15 +641,17 @@ class AsciiOutputPromptsTest {
     }
 
     @Test
-    @DisplayName("a refused --json request in the console prints the JSON error body under LANG=C")
-    void consoleRefusedJsonKeepsTheErrorUnconvertedUnderLangC() throws Exception {
+    @DisplayName("a refused --json request in the console prints the JSON error body, unconverted, under LANG=C")
+    void consoleRefusedJsonPrintsTheErrorBodyUnconvertedUnderLangC() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/status".equals(request.target())) {
                 response.json(200, READY_STATUS);
             } else if ("/api/v1/web/devices".equals(request.target())) {
                 response.json(200, "[]");
             } else {
-                response.send(404, null, "{\"error\":\"project_not_enrolled\",\"message\":\"no project\"}");
+                // An unknown code keeps the body's own text, and the text is non-ASCII: a run that
+                // glyph-substitutes its error stream would turn the umlaut into the ASCII fallback.
+                response.send(404, null, "{\"error\":\"runtime_refused_this\",\"message\":\"B\u00fcro fehlt\"}");
             }
         });
         var env = langCEnv();
@@ -657,11 +659,13 @@ class AsciiOutputPromptsTest {
         var console = consoleRun(env, "plans --json", "exit");
 
         // In the console stdout and stderr are one stream, and a machine-readable run's error is the
-        // error document there too: no glyph of the human refusal renderer reaches the stream.
+        // error document there too: no glyph of the human refusal renderer reaches the stream, and
+        // the document keeps its own characters.
         assertAll(
                             () -> assertTrue(console.contains(
-                                                                    "{\"error\":\"project_not_enrolled\",\"message\":\"The project is not enrolled\"}"),
-                                                "the refusal of a --json run is the JSON error body: " + console),
+                                                                    "{\"error\":\"runtime_refused_this\",\"message\":"
+                                                                                        + "\"The runtime refused: B\u00fcro fehlt\"}"),
+                                                "the refusal of a --json run is the JSON error body, unconverted: " + console),
                             () -> assertFalse(console.contains(Glyphs.CROSS + " "),
                                                 "the human refusal renderer does not run beside it: " + console));
     }

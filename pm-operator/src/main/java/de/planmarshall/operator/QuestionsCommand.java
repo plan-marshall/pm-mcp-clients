@@ -51,7 +51,8 @@ public final class QuestionsCommand implements Callable<Integer> {
     @Nullable
     String plan;
 
-    @Option(names = "--json", description = "Prints the open decisions and questions as JSON.")
+    @Option(names = "--json", descriptionKey = "operator.json.option.questions",
+                        description = "Prints the open decisions and questions as JSON.")
     boolean json;
 
     QuestionsCommand(OperatorContext context) {

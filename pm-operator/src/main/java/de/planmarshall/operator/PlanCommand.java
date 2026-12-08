@@ -240,16 +240,37 @@ public final class PlanCommand implements Callable<Integer> {
         return PmOperator.EXIT_FAILURE;
     }
 
+    /**
+     * Refuses a local condition the way the run prints: the human line for a printed run, the error
+     * document for a machine-readable one, which carries no human sentence on its error stream.
+     *
+     * @param err  the verb's error output
+     * @param line the refusal's text in the operator's locale
+     * @return the exit code of a refusal
+     * @throws OperatorRefusedException when the run is machine-readable
+     */
+    private int refuseOrThrow(PrintWriter err, String line) throws OperatorRefusedException {
+        if (json) {
+            throw new OperatorRefusedException(line);
+        }
+        return refuse(err, line);
+    }
+
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
         var err = spec.commandLine().getErr();
         var locale = context.clientEnvironment().locale();
+        if (json && watch) {
+            // A watch is a stream of frames, never one document: the two cannot both be asked for.
+            throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                "operator.json.watch_conflict", Map.of()));
+        }
         if (conflictingChangesFlag() != null) {
-            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
+            return refuseOrThrow(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
         }
         if (changesFile != null && changesFile.isBlank()) {
-            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
+            return refuseOrThrow(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
         }
         if (json) {
             return printJson(out);

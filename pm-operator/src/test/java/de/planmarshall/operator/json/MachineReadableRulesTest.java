@@ -123,9 +123,19 @@ class MachineReadableRulesTest {
     }
 
     @Test
+    @DisplayName("plan --watch beside --json is refused with the error document")
+    void watchWithJsonIsRefusedForPlan() {
+        var planId = Generators.letterStrings(4, 10).next();
+        writeLiveRecord();
+
+        var run = execute("plan", planId, "--watch", "--json");
+
+        assertRefusedWithErrorDocument(run, "plan <id> --watch --json");
+    }
+
+    @Test
     @DisplayName("a refused --json read prints the error document on stderr and no document on stdout")
     void refusedReadPrintsTheErrorDocument() throws Exception {
-        var projectId = Generators.letterStrings(4, 10).next();
         writeLiveRecord();
         fixture.start((request, response) -> {
             if ("/api/v1/projects".equals(request.target())) {
@@ -144,15 +154,14 @@ class MachineReadableRulesTest {
                                                 "the error document names the runtime's code: " + run.err()),
                             () -> assertTrue(errorMessage(run.err()).contains("no project"),
                                                 "the error document carries the refusal's text: " + run.err()));
-        assertFalse(projectId.isBlank(), "the fixture id is drawn, never hand-written");
     }
 
     private static void assertRefusedWithErrorDocument(Run run, String verb) {
         assertAll(
                             () -> assertEquals(1, run.exitCode(), verb + " is refused with exit 1: " + run.out()),
                             () -> assertTrue(run.out().isEmpty(), verb + " prints no document: " + run.out()),
-                            () -> assertFalse(errorCode(run.err()).isBlank(),
-                                                verb + " prints the error document: " + run.err()),
+                            () -> assertEquals("refused", errorCode(run.err()),
+                                                verb + " names the local refusal: " + run.err()),
                             () -> assertFalse(errorMessage(run.err()).isBlank(),
                                                 verb + " names the refusal's text: " + run.err()));
     }

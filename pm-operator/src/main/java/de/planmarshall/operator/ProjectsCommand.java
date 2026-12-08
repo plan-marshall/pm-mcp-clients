@@ -63,7 +63,8 @@ public final class ProjectsCommand implements Callable<Integer> {
     @Nullable
     String filter;
 
-    @Option(names = "--json", description = "Prints the projects list as JSON; never opens the explorer.")
+    @Option(names = "--json", descriptionKey = "operator.json.option.projects",
+                        description = "Prints the projects list as JSON; never opens the explorer.")
     boolean json;
 
     ProjectsCommand(OperatorContext context) {

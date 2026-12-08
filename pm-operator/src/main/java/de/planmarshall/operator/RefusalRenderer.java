@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
@@ -24,7 +25,9 @@ import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.Style;
 
 /**
- * Renders refusals into the three-line pattern: title line with ✗, cause line, and fix line with →.
+ * Renders refusals: the three-line pattern for a printed run (title line with ✗, cause line, and fix
+ * line with →), and the machine-readable error document {@code {"error":"<code>","message":"…"}} for
+ * a run whose argv asks for JSON.
  * <p>
  * A refusal that carries a code prints the code's three texts. A refusal that carries no code says
  * what it is: a local condition prints its own text as the title, and both the cause and the fix are
@@ -39,6 +42,9 @@ public final class RefusalRenderer {
     private static final String PREFIX = OperatorRefusedException.PREFIX_KEY;
     private static final String KEY_ERROR = "error";
     private static final String KEY_MESSAGE = "message";
+
+    /** The shape of a wire code: a lowercase token, never a sentence a legacy body carries. */
+    private static final Pattern CODE_SHAPED = Pattern.compile("[a-z0-9][a-z0-9_.-]*");
 
     private RefusalRenderer() {
     }
@@ -243,15 +249,14 @@ public final class RefusalRenderer {
     /**
      * @param exception the refusal
      * @return the code the machine-readable error document names: the runtime's wire code when the
-     *         refusal carries one, otherwise the kind's own name ({@code route_missing},
-     *         {@code unreadable}, or {@code refused} for a local condition)
+     *         body carried a code-shaped token, otherwise the kind's own name ({@code route_missing},
+     *         {@code unreadable}, or {@code refused} for a local condition and for a legacy body that
+     *         put a sentence where a code belongs)
      */
     static String errorCode(OperatorRefusedException exception) {
-        if (exception.rawCode() != null) {
-            return exception.rawCode();
-        }
-        if (exception.code() != null) {
-            return exception.code().wire();
+        var rawCode = exception.rawCode();
+        if (rawCode != null && CODE_SHAPED.matcher(rawCode).matches()) {
+            return rawCode;
         }
         return switch (exception.kind()) {
             case ROUTE_MISSING -> "route_missing";
