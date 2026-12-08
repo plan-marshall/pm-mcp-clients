@@ -35,6 +35,7 @@ import org.jline.terminal.Terminal;
 
 import de.planmarshall.api.MachinePaths;
 import de.planmarshall.api.PmVersion;
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.system.CleanupSummary;
 import de.planmarshall.api.system.ModelMetric;
@@ -301,7 +302,7 @@ class PmOperatorProcessIT {
     }
 
     @Test
-    @DisplayName("a refused plans --json prints nothing on stdout and the refusal on stderr (PLAN-48 D1)")
+    @DisplayName("a refused plans --json prints nothing on stdout and the error document on stderr (PLAN-48 D1, D2)")
     void plansJsonRefusalSplitStreams() throws Exception {
         PmOperatorTest.writeLiveRecord(fixture);
         fixture.start((request, response) -> response.send(404, null,
@@ -310,8 +311,12 @@ class PmOperatorProcessIT {
         try (var process = operator(environment(), "plans", "--json")) {
             assertEquals(1, process.awaitExit(WAIT), process.stderr());
             assertEquals(0, process.stdout().length, "no partial document reaches stdout: " + process.stdout());
-            assertTrue(process.stderr().startsWith(Glyphs.CROSS),
-                                "the refusal is the renderer's, not the generic failure: " + process.stderr());
+            var error = JsonTree.asObject(JsonTree.parse(process.stderr().strip()));
+            assertNotNull(error, "the refusal is one document on stderr: " + process.stderr());
+            assertEquals("project_not_enrolled", JsonTree.string(error, "error"),
+                                "the error document names the runtime's code: " + process.stderr());
+            assertFalse(process.stderr().startsWith(Glyphs.CROSS),
+                                "no human refusal line shares the stream: " + process.stderr());
         }
     }
 
