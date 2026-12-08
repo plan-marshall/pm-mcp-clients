@@ -791,7 +791,7 @@ describe('StartView', () => {
       expect(screen.queryByTestId('agree-commit')).toBeNull();
     });
 
-    it('instructs again without naming a plan the removal took out of the cut', async () => {
+    it('offers no Instruct again on a removal, so the removal is never reversed', async () => {
       await adoptEpic();
       const twoPlans: EpicDecomposition = {
         ...CUT,
@@ -819,10 +819,7 @@ describe('StartView', () => {
         ],
       };
       vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(twoPlans);
-      const instruct = vi
-        .spyOn(apiClient, 'instructDecomposition')
-        .mockResolvedValueOnce(removed)
-        .mockResolvedValueOnce(twoPlans);
+      const instruct = vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(removed);
 
       await fireEvent.click(screen.getByTestId('started-decompose'));
       await fireEvent.click(await screen.findByTestId('decomposition-draft-again'));
@@ -833,15 +830,10 @@ describe('StartView', () => {
       await fireEvent.keyDown(textbox, { key: 'Enter' });
       await screen.findByTestId('decomposition-read-back');
 
-      await fireEvent.click(screen.getByTestId('read-back-instruct'));
-
-      // The removed plan is not in the cut any more: the words go back as a rewrite, never as an
-      // edit of a plan the decomposition no longer holds.
-      expect(instruct).toHaveBeenLastCalledWith(PROJECT, 'relay-hardening', {
-        plan_id: null,
-        instruction: 'a token exchange',
-        action: 'rewrite',
-      });
+      // The removed plan is not in the cut any more: an "instruct again" naming it would ask the
+      // decomposition to reverse the removal, so the read-back offers Accept and Discard only.
+      expect(screen.queryByTestId('read-back-instruct')).toBeNull();
+      expect(instruct).toHaveBeenCalledTimes(1);
     });
 
     it('edits a staged plan, reads the change back, offers no Drop act, and shows a wire-dropped plan as dropped', async () => {
