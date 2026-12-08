@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.EpicProcess;
@@ -88,6 +89,10 @@ public final class EpicCommand implements Callable<Integer> {
     @Option(names = "--tokens", description = "Show the epic's tokens per plan and its own tasks")
     boolean tokens;
 
+    @Option(names = "--json", descriptionKey = "operator.json.option.epic",
+                        description = "Prints the epic as JSON; never opens a view.")
+    boolean json;
+
     EpicCommand(OperatorContext context) {
         this.context = Objects.requireNonNull(context, "context");
     }
@@ -97,10 +102,77 @@ public final class EpicCommand implements Callable<Integer> {
         var out = spec.commandLine().getOut();
         var runtime = context.runtime(true);
 
+        if (json) {
+            return epicId != null && !epicId.isBlank() ? showEpicJson(out, runtime) : listJson(out, runtime);
+        }
         if (epicId != null && !epicId.isBlank()) {
             return showEpic(out, runtime);
         }
         return listRunning(out, runtime);
+    }
+
+    /**
+     * Prints the runtime's epic document, passed through (Q-26 of 2026-12-08): the epic resource
+     * when the runtime serves one, else its process.
+     *
+     * @param out     the command's output
+     * @param runtime the runtime client
+     * @return the exit code
+     */
+    private int showEpicJson(PrintWriter out, RuntimeClient runtime) throws IOException {
+        var response = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
+        if (response.status() == 404) {
+            response = runtime.send(HttpRequest.get(
+                                EPICS_API + OperatorUrlUtil.encodePathSegment(epicId) + "/process"));
+        }
+        if (response.status() == 200) {
+            return printEpicJson(out, response);
+        }
+        // The body decides what a 404 is, exactly as the human path reads it: the resource is read
+        // again so a scope's own refusal is never reported as a missing route. The handler renders
+        // a machine-readable run's refusal as the error document, the body-worded 404 included.
+        if (response.status() == 404) {
+            var resource = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
+            if (resource.status() == 200) {
+                // The epic appeared between the two reads: it is the document, not a refusal.
+                return printEpicJson(out, resource);
+            }
+            if (new OperatorRefusedException("epic " + epicId, resource).kind()
+                                != OperatorRefusedException.Kind.ROUTE_MISSING) {
+                // The resource names a refusal of its own; a re-read that is only a missing route
+                // keeps the process's coded refusal, which is the one that says what happened.
+                response = resource;
+            }
+        }
+        throw new OperatorRefusedException("epic " + epicId, response);
+    }
+
+    /**
+     * @param out      the command's output
+     * @param response the runtime's 200 answer
+     * @return the exit code of a document that was printed
+     */
+    private static int printEpicJson(PrintWriter out, HttpResponse response) {
+        out.println(response.bodyText());
+        out.flush();
+        return 0;
+    }
+
+    /**
+     * Prints the runtime's running epics document, passed through.
+     *
+     * @param out     the command's output
+     * @param runtime the runtime client
+     * @return the exit code
+     */
+    private static int listJson(PrintWriter out, RuntimeClient runtime) throws IOException {
+        var response = runtime.send(HttpRequest.get("/api/v1/epics"));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("epic list", response);
+        }
+        out.println(response.bodyText());
+        out.flush();
+        return 0;
     }
 
     private int showEpic(PrintWriter out, RuntimeClient runtime) throws IOException {

@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -112,7 +111,7 @@ class NullableContractTest {
 
         @Test
         @DisplayName("should keep a hold's absent kind null")
-        void shouldKeepAbsentHoldKindNull() throws IOException {
+        void shouldKeepAbsentHoldKindNull() throws Exception {
             var hold = HoldRecord.fromJson("{\"hold_id\":\"hold-1\"}");
             assertAll(
                     () -> assertNull(hold.kind(), "an absent kind stays absent"),
@@ -122,7 +121,7 @@ class NullableContractTest {
 
         @Test
         @DisplayName("should keep an absent review origin null")
-        void shouldKeepAbsentReviewOriginNull() throws IOException {
+        void shouldKeepAbsentReviewOriginNull() throws Exception {
             var item = ReviewItemResource.fromJson("{\"item_id\":\"item-1\"}");
             assertAll(
                     () -> assertNull(item.origin(), "an absent origin stays absent"),

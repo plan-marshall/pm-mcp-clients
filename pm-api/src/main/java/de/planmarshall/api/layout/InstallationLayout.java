@@ -83,7 +83,7 @@ public final class InstallationLayout {
     private final boolean resolvedFromBinary;
 
     private InstallationLayout(Path home, @Nullable Path installRoot, @Nullable String version,
-            boolean resolvedFromBinary) {
+                               boolean resolvedFromBinary) {
         this.home = home;
         this.installRoot = installRoot;
         this.version = version;

@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ActivePlanSummary;
@@ -111,6 +112,11 @@ final class StatusCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
+        if (json && watch) {
+            // A watch is a stream of frames, never one document: the two cannot both be asked for.
+            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                "operator.json.watch_conflict", Map.of()));
+        }
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
             return notRunning();
@@ -120,15 +126,19 @@ final class StatusCommand implements Callable<Integer> {
             return handleEnded(out);
         }
 
-        Map<String, Object> status;
+        HttpResponse statusRead;
         try {
-            status = fetchProjectStatus();
+            statusRead = readProjectStatus();
         } catch (RuntimeUnavailableException _) {
             return notRunning();
         }
+        var status = JsonTree.asObject(JsonTree.parse(statusRead.body()));
+        if (status == null) {
+            throw new OperatorRefusedException("status", statusRead);
+        }
 
         if (json) {
-            printStatusJson(out, status);
+            printStatusJson(out, statusRead);
             return 0;
         }
 
@@ -137,25 +147,47 @@ final class StatusCommand implements Callable<Integer> {
     }
 
     /**
-     * Prints the status as JSON, the project's own detail when one was asked for.
-     *
-     * @param out    the command's output
-     * @param status the status as read
+     * @return the status read, or the refusal the runtime answered
+     * @throws IOException when the runtime cannot be read
      */
-    private void printStatusJson(PrintWriter out, Map<String, Object> status) throws IOException {
+    private HttpResponse readProjectStatus() throws IOException {
+        var path = RuntimeClient.STATUS_PATH;
         if (project != null && !".".equals(project)) {
-            try {
-                var detailRes = context.runtime(false).send(HttpRequest.get(projectPath(project)));
-                if (detailRes.status() == 200) {
-                    out.println(detailRes.bodyText());
-                    out.flush();
-                    return;
-                }
-            } catch (IOException _) {
-                // Fall back to status json
-            }
+            path += "?project=" + OperatorUrlUtil.encodeQueryValue(project);
         }
-        out.println(JsonTree.write(status));
+        var response = context.runtime(false).send(HttpRequest.get(path));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("status", response);
+        }
+        return response;
+    }
+
+    /**
+     * Prints the status as JSON: the runtime's own body, unchanged, or the project's own detail when
+     * one was asked for. The document is the read's bytes, exactly as a pass-through prints them.
+     *
+     * @param out        the command's output
+     * @param statusRead the status the run read
+     */
+    private void printStatusJson(PrintWriter out, HttpResponse statusRead) throws IOException {
+        if (project != null && !".".equals(project)) {
+            var detailRes = context.runtime(false).send(HttpRequest.get(projectPath(project)));
+            if (detailRes.status() == 200) {
+                out.println(detailRes.bodyText());
+                out.flush();
+                return;
+            }
+            var refusal = new OperatorRefusedException("status --project", detailRes);
+            if (refusal.kind() != OperatorRefusedException.Kind.ROUTE_MISSING) {
+                // A refused detail is the run's refusal, never a silent fall of the document back to
+                // the status body: a script asked for one project and would be handed another. Only
+                // a 404 that names no refusal at all is a runtime without the detail route.
+                throw refusal;
+            }
+            // A 404 that names no code is a runtime without the detail route: the status body is the
+            // document then.
+        }
+        out.println(statusRead.bodyText());
         out.flush();
     }
 
@@ -689,22 +721,6 @@ final class StatusCommand implements Callable<Integer> {
         } catch (DateTimeParseException _) {
             return null;
         }
-    }
-
-    private Map<String, Object> fetchProjectStatus() throws IOException {
-        var path = RuntimeClient.STATUS_PATH;
-        if (project != null && !".".equals(project)) {
-            path += "?project=" + OperatorUrlUtil.encodeQueryValue(project);
-        }
-        var response = context.runtime(false).send(HttpRequest.get(path));
-        if (response.status() != 200) {
-            throw new OperatorRefusedException("status", response);
-        }
-        var status = JsonTree.asObject(JsonTree.parse(response.body()));
-        if (status == null) {
-            throw new OperatorRefusedException("status", response);
-        }
-        return status;
     }
 
     static Map<String, Object> fetch(RuntimeClient runtime) throws IOException {

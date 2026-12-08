@@ -63,12 +63,19 @@ public final class ProjectsCommand implements Callable<Integer> {
     @Nullable
     String filter;
 
+    @Option(names = "--json", descriptionKey = "operator.json.option.projects",
+                        description = "Prints the projects list as JSON; never opens the explorer.")
+    boolean json;
+
     ProjectsCommand(OperatorContext context) {
         this.context = Objects.requireNonNull(context, "context");
     }
 
     @Override
     public Integer call() throws IOException {
+        if (json) {
+            return printListJson();
+        }
         if (!list && (filter == null || filter.isBlank())) {
             var code = runInteractiveExplorer();
             if (code != null) {
@@ -76,6 +83,23 @@ public final class ProjectsCommand implements Callable<Integer> {
             }
         }
         return printList();
+    }
+
+    /**
+     * Prints the runtime's projects document, passed through (Q-26 of 2026-12-08).
+     *
+     * @return the exit code
+     * @throws IOException when the runtime cannot be read
+     */
+    private int printListJson() throws IOException {
+        var response = context.runtime(true).send(HttpRequest.get("/api/v1/projects"));
+        if (response.status() != 200) {
+            throw new OperatorRefusedException("projects", response);
+        }
+        var out = spec.commandLine().getOut();
+        out.println(response.bodyText());
+        out.flush();
+        return 0;
     }
 
     private @Nullable Integer runInteractiveExplorer() throws IOException {

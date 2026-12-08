@@ -106,6 +106,29 @@ class ProjectSelectorTest {
     }
 
     @Test
+    @DisplayName("a machine-readable run never opens the selector: it stops at the choice with exit 3")
+    void machineReadableRunStopsAtTheChoice() throws Exception {
+        try (var fixture = RuntimeFixture.create()) {
+            PmOperatorTest.writeLiveRecord(fixture);
+            var context = new OperatorContext(fixture.environment(), fixture.base().getParent(), true,
+                                ClientEnvironment.capture(fixture.environment()), () -> {
+                                    throw new IllegalStateException("a machine-readable run asks nothing");
+                                }, null);
+            var out = new StringWriter();
+            var err = new StringWriter();
+
+            var outcome = ProjectSelector.rewrite(context, new PrintWriter(out), new PrintWriter(err),
+                                new String[]{"reports", "--json", "--project", "?"});
+
+            assertAll(
+                                () -> assertFalse(outcome.proceed()),
+                                () -> assertEquals(3, outcome.exitCode()),
+                                () -> assertEquals("", out.toString(), "no document and no human list on stdout"),
+                                () -> assertTrue(err.toString().contains("interactive terminal"), err.toString()));
+        }
+    }
+
+    @Test
     @DisplayName("a refused projects read names its cause on stderr, never its status, and stops with exit 1")
     void refusedProjectsReadNamesItsCause() throws Exception {
         try (var fixture = RuntimeFixture.create()) {

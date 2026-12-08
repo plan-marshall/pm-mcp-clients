@@ -110,7 +110,10 @@ public final class ProjectSelector {
             return Outcome.proceeding(List.of(args));
         }
         var locale = context.clientEnvironment().locale();
-        if (!context.isInteractiveTerminal() || List.of(args).contains("--no-input")) {
+        var machineReadable = PmOperator.machineReadable(args);
+        if (machineReadable || !context.isInteractiveTerminal() || List.of(args).contains("--no-input")) {
+            // A machine-readable run never opens the selector: a choice would be human text beside
+            // (or instead of) the one document, so it stops here like a run given --no-input.
             err.println(MessageCatalogue.format(locale, "operator.projects.select.no_input", Map.of()));
             err.flush();
             return Outcome.stopping(NEEDS_INPUT_CODE);

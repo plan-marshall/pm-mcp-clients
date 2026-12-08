@@ -483,8 +483,8 @@ class PlanCommandTest {
         var output = out.toString();
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
-                            () -> assertTrue(output.contains(projectId + " " + de.planmarshall.operator.tui.Glyphs.CHEVRON
-                                                                + " " + planId), output));
+                            () -> assertTrue(output.contains(projectId + " " + Glyphs.CHEVRON
+                                                + " " + planId), output));
     }
 
     @Test
