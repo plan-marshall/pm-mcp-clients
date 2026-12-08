@@ -33,11 +33,11 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
    ✓ done        phase refine                      14 min
    ✓ done        phase outline                     31 min
    ✓ done        phase plan                        9 min
- ▶ running   ▾ phase execute                     25 min
+  ▶ running   ▾ phase execute                     25 min
   ▶ running      ▾ envelope-ready                  6 min
      2 of 3 tasks done
   ○ planned        envelope-close
- ○ planned     phase finalize
+  ○ planned     phase finalize
  ─────────────────────────────────────────────────────────────────────────────
  ↑↓ move   Enter details   → open   Esc back   a actions   ? help   q leave   e epic   p project   ← close   . where it is
 ----
@@ -57,7 +57,7 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
 ----
  pm-mcp-clients › relay-hardening › fix-relay › finalize › remediation.ci-failure  ● connected
  ─────────────────────────────────────────────────────────────────────────────
- ▶ running   ▾ phase finalize                    40 min
+  ▶ running   ▾ phase finalize                    40 min
   ✓ done        create-pr
   ✓ done        automatic-review
   ▶ running    ▾ ↳ sub-workflow  remediation.ci-failure    run 2
