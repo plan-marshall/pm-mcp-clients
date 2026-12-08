@@ -1829,7 +1829,8 @@ describe('the decision announcer', () => {
   });
 
   it('goes to the unscoped ended work when the deleted plan is not the cached one (D3, L3-3)', async () => {
-    // Arrange: plan A is deleted while the cache holds plan B and a project stays selected
+    // Arrange: plan A is deleted while the cache holds plan B, a project stays selected and the
+    // lens still names an earlier project
     const absent = Object.assign(new Error('target_not_found'), { status: 404 });
     handleRuntimeEvent('cleanup.decided', {
       job_id: 'cln-0003',
@@ -1842,7 +1843,7 @@ describe('the decision announcer', () => {
     runtimeStore.update((s) => ({
       ...s,
       lensMode: null,
-      lensProject: null,
+      lensProject: 'stale-lens-project',
       selectedProjectId: 'pm-mcp-clients',
       currentProcessTree: {
         plan_id: 'pln-2',
@@ -1855,7 +1856,7 @@ describe('the decision announcer', () => {
     // Act
     handleRuntimeEvent('cleanup.done', { job_id: 'cln-0003', deleted: 1 });
 
-    // Assert: the ended work, never a project taken from the selection or the cached plan
+    // Assert: the ended work, never a project taken from the selection, the cached plan or the lens
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('overview'));
     expect(window.location.pathname).toBe('/overview');
     expect(window.location.search).toBe('?mode=ended');

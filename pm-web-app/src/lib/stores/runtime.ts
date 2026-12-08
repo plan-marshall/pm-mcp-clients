@@ -1678,7 +1678,7 @@ async function fallBackFromCleanup(jobId: string | null): Promise<void> {
     applyRoute('overview', endedWork);
     runtimeStore.update((s) => ({
       ...s,
-      lensProject: target.project ?? s.lensProject ?? null,
+      lensProject: target.project,
       lensMode: 'ended',
     }));
   } else {

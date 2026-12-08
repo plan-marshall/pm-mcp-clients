@@ -4155,6 +4155,61 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       expect(upLink).toHaveAttribute('href', '/epics/relay-hardening');
     });
 
+    it('keeps a task level’s Up during its pending first read', async () => {
+      mockViewportWidth(true);
+      vi.spyOn(apiClient, 'getPlanProcess').mockReturnValue(new Promise(() => {}));
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+        currentProcessTree: null,
+      }));
+
+      render(PlanView);
+
+      // L3-2 holds on the task level too: the chain already knows the plan, so the way back stands
+      // while the read is pending, and the task column's own Up takes over once it has loaded.
+      expect(screen.getByTestId('plan-loading')).toBeInTheDocument();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/plans/fix-relay');
+    });
+
+    it('drops the previous plan’s captured change when the plan switches', async () => {
+      mockViewportWidth(false);
+      let emit: ((event: string, data: unknown) => void) | null = null;
+      vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((handler) => {
+        emit = handler;
+        return () => {};
+      });
+      const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+
+      // The stream announces a capture of the plan on screen.
+      emit!('plan.change_captured', {
+        plan_id: 'fix-relay',
+        head: 'a1b2c3d4e5f6a',
+        files_total: 13,
+        insertions_total: 350,
+        deletions_total: 27,
+        unplanned_total: 2,
+      });
+      await tick();
+      expect(screen.getByTestId('plan-change-size')).toHaveTextContent(
+        '13 files · +350 −27 · 2 unplanned',
+      );
+
+      // Act: the view opens another plan, whose read carries no capture.
+      getProcess.mockResolvedValue({ ...samplePlan, plan_id: 'other-plan' });
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+
+      // Assert: the size the previous plan announced is gone, so Changes cannot show its figures.
+      await waitFor(() => expect(screen.queryByTestId('plan-change-size')).toBeNull());
+      expect(screen.queryByRole('tab', { name: 'Changes' })).toBeNull();
+    });
+
     it('keeps the task level’s Up in its own column at narrow width, pointing back to the plan', async () => {
       mockViewportWidth(true);
       window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');

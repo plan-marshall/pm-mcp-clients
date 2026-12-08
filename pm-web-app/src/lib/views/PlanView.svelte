@@ -93,6 +93,9 @@
       lastLoadedPlanId = current;
       plan = null;
       errorCode = null;
+      // The size the previous plan's capture announced belongs to that plan: clear it here, because
+      // `loadPlanProcess` reads `previousPlanId` from `plan`, which this branch has just emptied.
+      changeFromEvent = null;
       runtimeStore.update((s) => ({ ...s, currentProcessTree: null }));
       reportPhaseBreakdown = null;
       reportRoleBreakdown = null;
@@ -2147,7 +2150,7 @@
     />
   {/if}
   <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
-    {#if ($narrowLayout || !planProjectId) && !taskLevelTaskId && upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !planProjectId) && (!taskLevelTaskId || isLoading) && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
