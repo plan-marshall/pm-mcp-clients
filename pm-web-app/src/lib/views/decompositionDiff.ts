@@ -33,9 +33,21 @@ export function planOf(cut: EpicDecomposition, planId: string): StagedPlanRecord
 function planMoved(old: StagedPlanRecord, next: StagedPlanRecord): boolean {
   return (
     old.objective !== next.objective ||
-    old.expected_surface.join(',') !== next.expected_surface.join(',') ||
-    old.dependencies.join(',') !== next.dependencies.join(',')
+    !elementsEqual(old.expected_surface, next.expected_surface) ||
+    !elementsEqual(old.dependencies, next.dependencies)
   );
+}
+
+/**
+ * A path element may itself carry the delimiter of a joined form (`src/a,b`), so the arrays compare
+ * element by element.
+ *
+ * @param left the first list
+ * @param right the second list
+ * @returns whether both lists hold the same elements in the same order
+ */
+function elementsEqual(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 /**

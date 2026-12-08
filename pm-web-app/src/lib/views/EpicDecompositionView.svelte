@@ -254,13 +254,17 @@
     cut = readBack.after;
     readBack = null;
     // An edit can resolve a check: re-run the server's checks so the commit gate follows the
-    // changed plan instead of the findings of the cut before the edit.
+    // changed plan instead of the findings of the cut before the edit. The epic this check serves
+    // is captured first: a switch during the request must keep its answer out of the new view.
+    const targetId = epicId;
     busy = true;
     errorMessage = null;
     try {
-      cut = await apiClient.checkDecomposition(projectId, epicId);
+      const checked = await apiClient.checkDecomposition(projectId, targetId);
+      if (targetId !== epicId) return;
+      cut = checked;
     } catch (err: unknown) {
-      errorMessage = errorCodeOf(err);
+      if (targetId === epicId) errorMessage = errorCodeOf(err);
     } finally {
       busy = false;
     }
@@ -272,16 +276,22 @@
 
   async function agree() {
     if (!cut) return;
+    // The epic this act serves, captured before any await: a switch during the check or the commit
+    // must never install the old epic's cut, nor commit under the new epic's ids.
+    const targetId = epicId;
     busy = true;
     errorMessage = null;
     try {
-      const checked = await apiClient.checkDecomposition(projectId, epicId);
+      const checked = await apiClient.checkDecomposition(projectId, targetId);
+      if (targetId !== epicId) return;
       cut = checked;
       if (everyCheckPasses(checked)) {
-        committed = await apiClient.commitDecomposition(projectId, epicId);
+        const committedCut = await apiClient.commitDecomposition(projectId, targetId);
+        if (targetId !== epicId) return;
+        committed = committedCut;
       }
     } catch (err: unknown) {
-      errorMessage = errorCodeOf(err);
+      if (targetId === epicId) errorMessage = errorCodeOf(err);
     } finally {
       busy = false;
     }
@@ -468,7 +478,9 @@
               <li class="read-back__row" data-testid="read-back-row">
                 <span class="read-back__label">{row.label}</span>
                 <span class="read-back__before">− {row.before || $t('decomposition.none')}</span>
-                <span class="read-back__after">+ {row.after || $t('decomposition.none')}</span>
+                {#if readBackPlan?.after}
+                  <span class="read-back__after">+ {row.after || $t('decomposition.none')}</span>
+                {/if}
               </li>
             {/each}
           </ul>
