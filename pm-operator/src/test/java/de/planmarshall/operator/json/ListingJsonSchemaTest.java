@@ -211,11 +211,26 @@ class ListingJsonSchemaTest {
     void missingDetailRouteAnswersTheStatusBody() throws Exception {
         var projectId = Generators.letterStrings(4, 10).next();
         var status = "{\"status\":\"ready\"}";
-        serveRefusingDetail(projectId, 404);
+        serveRefusingDetailWithoutCode(projectId);
 
         var run = execute("status", "--json", "--project", projectId);
 
         assertPassedThrough(run, status, "status --json on a runtime without the detail route");
+    }
+
+    @Test
+    @DisplayName("a 404 that names the project's refusal is that refusal, not the status body")
+    void namedDetailRefusalIsThatRefusal() throws Exception {
+        var projectId = Generators.letterStrings(4, 10).next();
+        serveRefusingDetail(projectId, 404);
+
+        var run = execute("status", "--json", "--project", projectId);
+
+        assertAll(
+                            () -> assertEquals(1, run.exitCode(), "a named refusal exits 1: " + run.out()),
+                            () -> assertEquals("", run.out(), "no other document reaches stdout: " + run.out()),
+                            () -> assertEquals("project_not_enrolled", code(run.err()),
+                                                "the refusal names the runtime's code: " + run.err()));
     }
 
     /**
@@ -233,6 +248,23 @@ class ListingJsonSchemaTest {
                 response.send(detailStatus, null, "{\"error\":\"project_not_enrolled\",\"message\":\"no project\"}");
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
+            }
+        });
+    }
+
+    /**
+     * Serves the status read and a detail route the runtime does not know: a 404 whose body names no
+     * code.
+     *
+     * @param projectId the project whose detail route is missing
+     */
+    private void serveRefusingDetailWithoutCode(String projectId) throws IOException {
+        writeLiveRecord();
+        fixture.start((request, response) -> {
+            if (("/api/v1/status?project=" + projectId).equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\"}");
+            } else {
+                response.send(404, null, "");
             }
         });
     }

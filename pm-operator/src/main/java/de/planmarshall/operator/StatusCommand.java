@@ -178,12 +178,15 @@ final class StatusCommand implements Callable<Integer> {
                 out.flush();
                 return;
             }
-            if (detailRes.status() != 404) {
+            var refusal = new OperatorRefusedException("status --project", detailRes);
+            if (detailRes.status() != 404 || refusal.rawCode() != null) {
                 // A refused detail is the run's refusal, never a silent fall of the document back to
-                // the status body: a script asked for one project and would be handed another.
-                throw new OperatorRefusedException("status --project", detailRes);
+                // the status body: a script asked for one project and would be handed another. The
+                // one 404 that is no refusal is the missing route, and such a body names no code.
+                throw refusal;
             }
-            // A 404 is a runtime without the detail route: the status body is the document then.
+            // A 404 that names no code is a runtime without the detail route: the status body is the
+            // document then.
         }
         out.println(statusRead.bodyText());
         out.flush();
