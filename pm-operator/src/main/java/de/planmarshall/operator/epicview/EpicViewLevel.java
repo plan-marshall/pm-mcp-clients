@@ -29,6 +29,7 @@ import de.planmarshall.api.control.WorkRow;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
@@ -452,7 +453,7 @@ public final class EpicViewLevel {
                                                                         ? row.waitPlanId() : ""),
                                                     "paths", String.join(", ", cleanAll(row.overlapFiles())))));
         }
-        rows.add(new TuiRow(PLAN_PREFIX + row.planId(), planRowSegments(row, locale), joinOrNull(details),
+        rows.add(TuiRow.laidOut(PLAN_PREFIX + row.planId(), planRowLayout(row, locale), joinOrNull(details),
                             false, true));
         if (expanded.contains(row.planId()) && STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
             appendPlanDetails(rows, row, locale);
@@ -462,30 +463,30 @@ public final class EpicViewLevel {
     /**
      * @param row    the plan's row
      * @param locale the interface locale
-     * @return the row's segments: the status glyph and the status text in the status's role, the
-     *         title, and the staged wait and the pull request after them
+     * @return the row on the shared grid: the status glyph and word in the state cell with the
+     *         status's role, the indented title, and the staged wait and the pull request as the
+     *         facts
      */
-    private List<TuiSegment> planRowSegments(WorkRow row, String locale) {
-        var status = EpicViewFormatting.statusText(locale, row);
+    private RowLayout planRowLayout(WorkRow row, String locale) {
+        var status = EpicViewFormatting.statusShort(locale, row);
         var glyph = EpicViewFormatting.statusGlyph(row);
         var role = roleOfStatus(EpicViewFormatting.statusKey(row.status()));
-        var segments = new ArrayList<TuiSegment>(6);
-        segments.add(TuiSegment.plain(CHILD_INDENT));
-        segments.add(role == null ? TuiSegment.plain(glyph) : TuiSegment.styled(glyph, role));
-        segments.add(TuiSegment.plain("  " + EpicViewFormatting.clean(row.title()) + "   "));
-        segments.add(role == null ? TuiSegment.plain(status) : TuiSegment.styled(status, role));
-        var tail = new StringBuilder();
+        var facts = new StringBuilder();
         if (STAGED.equals(EpicViewFormatting.statusKey(row.status()))) {
-            tail.append(DOT).append(EpicViewFormatting.waitText(locale, row, epic.running(), epic.scope()));
+            facts.append(EpicViewFormatting.waitText(locale, row, epic.running(), epic.scope()));
         }
         var pr = EpicViewFormatting.pullRequest(row);
         if (pr != null) {
-            tail.append(DOT).append(pr);
+            if (!facts.isEmpty()) {
+                facts.append(DOT);
+            }
+            facts.append(pr);
         }
-        if (!tail.isEmpty()) {
-            segments.add(TuiSegment.plain(tail.toString()));
-        }
-        return List.copyOf(segments);
+        return RowLayout.builder()
+                            .state(glyph + " " + status, role)
+                            .title(CHILD_INDENT + EpicViewFormatting.clean(row.title()))
+                            .facts(facts.toString())
+                            .build();
     }
 
     private void appendPlanDetails(List<TuiRow> rows, WorkRow row, String locale) {

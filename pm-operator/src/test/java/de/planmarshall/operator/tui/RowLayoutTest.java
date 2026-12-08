@@ -14,7 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.util.List;
+import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 import org.junit.jupiter.api.DisplayName;
@@ -22,9 +25,12 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The composition rules of {@link RowLayout}: the grid's columns, the facts giving way first, the
- * title keeping its text, the id never cut, and the roles each cell carries.
+ * title keeping its text, the id never cut, and the roles each cell carries. The row's content is
+ * input and comes from {@link Generators}; the expected wording and the widths are the contract
+ * and stay literal.
  */
 @DisplayName("RowLayout")
+@EnableGeneratorController
 class RowLayoutTest {
 
     private static String text(List<TuiSegment> segments) {
@@ -53,23 +59,30 @@ class RowLayoutTest {
                             .build();
     }
 
+    private static String word() {
+        return Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+    }
+
     @Test
     @DisplayName("the grid pads the fixed cells and keeps the title and the facts")
     void gridPadsTheCells() {
-        var drawn = text(row("! decision", "Fix Relay Transport", "2 of 3 tasks · 25 min").compose(120, true));
+        var need = "! " + word();
+        var title = word() + " " + word();
+        var facts = word() + " · " + Generators.integers(1, 9).next();
+        var drawn = text(row(need, title, facts).compose(120, true));
         assertAll(
-                            () -> assertTrue(drawn.startsWith("! decision"), drawn),
+                            () -> assertTrue(drawn.startsWith(need), drawn),
                             () -> assertTrue(drawn.contains("✓ done"), drawn),
-                            () -> assertTrue(drawn.contains("Fix Relay Transport"), drawn),
-                            () -> assertTrue(drawn.contains("2 of 3 tasks · 25 min"), drawn),
-                            () -> assertTrue(drawn.indexOf("Fix Relay Transport") >= 25, drawn));
+                            () -> assertTrue(drawn.contains(title), drawn),
+                            () -> assertTrue(drawn.contains(facts), drawn),
+                            () -> assertTrue(drawn.indexOf(title) >= 25, drawn));
     }
 
     @Test
     @DisplayName("the facts give way first, the title keeps its text")
     void factsGiveWayFirst() {
-        var title = "Fix Relay Transport";
-        var facts = "2 of 3 tasks · 25 min · a long fact that does not fit";
+        var title = word() + " " + word();
+        var facts = word() + " · " + word() + " · " + word() + " · " + word() + " · " + word();
         var drawn = text(RowLayout.builder().title(title).facts(facts).build().compose(60, true));
         assertAll(
                             () -> assertTrue(drawn.contains(title), drawn),
@@ -80,59 +93,71 @@ class RowLayoutTest {
     @Test
     @DisplayName("the title is cut only when nothing else gives way")
     void titleCutLast() {
-        var drawn = text(RowLayout.builder().title("Fix Relay Transport And A Long Tail").facts("facts")
-                            .build().compose(30, true));
+        var title = String.join(" ", word(), word(), word(), word(), word(), word(), word(), word(),
+                            word(), word());
+        var facts = "FACTS-" + word();
+        var drawn = text(RowLayout.builder().title(title).facts(facts).build().compose(30, true));
         assertAll(
-                            () -> assertTrue(drawn.startsWith("Fix Relay Transport"), drawn),
-                            () -> assertTrue(drawn.contains("\u2026"), drawn));
+                            () -> assertTrue(drawn.startsWith(title.substring(0, 5)), drawn),
+                            () -> assertTrue(drawn.contains("\u2026"), drawn),
+                            () -> assertFalse(drawn.contains(facts), "the facts give way: " + drawn));
     }
 
     @Test
     @DisplayName("an empty need cell keeps its column")
     void emptyNeedKeepsItsColumn() {
-        var withNeed = text(row("! decision", "Fix Relay Transport", "").compose(120, true));
-        var withoutNeed = text(row("", "Fix Relay Transport", "").compose(120, true));
-        assertEquals(withNeed.indexOf("Fix Relay Transport"), withoutNeed.indexOf("Fix Relay Transport"),
-                            withNeed + " / " + withoutNeed);
+        var title = word() + " " + word();
+        var withNeed = text(row("! " + word(), title, "").compose(120, true));
+        var withoutNeed = text(row("", title, "").compose(120, true));
+        assertEquals(withNeed.indexOf(title), withoutNeed.indexOf(title), withNeed + " / " + withoutNeed);
     }
 
     @Test
     @DisplayName("the id is never cut for the title's sake")
     void idIsNeverCut() {
+        var id = word();
+        var title = word() + " " + word() + " " + word() + " " + word() + " " + word();
         var layout = RowLayout.builder()
                             .need("")
                             .state("✓ done", Style.Role.DONE)
-                            .id("fix-relay")
-                            .title("A title long enough to be cut away by a narrow line")
-                            .facts("25 min")
+                            .id(id)
+                            .title(title)
+                            .facts(word())
                             .build();
         var drawn = text(layout.compose(50, true));
-        assertTrue(drawn.contains("fix-relay"), drawn);
+        assertTrue(drawn.contains(id), drawn);
     }
 
     @Test
     @DisplayName("below the grid the cells are joined, not padded")
     void belowTheGridNoPadding() {
-        var drawn = text(row("! decision", "Fix Relay Transport", "25 min").compose(120, false));
+        var need = "! " + word();
+        var title = word() + " " + word();
+        var facts = word();
+        var drawn = text(row(need, title, facts).compose(120, false));
         assertFalse(drawn.contains("  "), "no grid padding: " + drawn);
-        assertTrue(drawn.startsWith("! decision ✓ done Fix Relay Transport 25 min"), drawn);
+        assertTrue(drawn.startsWith(need + " ✓ done " + title + " " + facts), drawn);
     }
 
     @Test
     @DisplayName("every cell carries its role")
     void rolesPerCell() {
+        var need = "! " + word();
+        var id = word();
+        var title = word() + " " + word();
+        var facts = word();
         var layout = RowLayout.builder()
-                            .need("! decision")
+                            .need(need)
                             .state("✓ done", Style.Role.DONE)
-                            .id("fix-relay")
-                            .title("Fix Relay Transport")
-                            .facts("25 min")
+                            .id(id)
+                            .title(title)
+                            .facts(facts)
                             .build();
         var drawn = layout.compose(120, true);
         assertAll(
-                            () -> assertEquals(Style.Role.ATTENTION, roleOf(drawn, "! decision")),
+                            () -> assertEquals(Style.Role.ATTENTION, roleOf(drawn, need)),
                             () -> assertEquals(Style.Role.DONE, roleOf(drawn, "✓ done")),
-                            () -> assertEquals(Style.Role.PLACE, roleOf(drawn, "fix-relay")),
-                            () -> assertEquals(Style.Role.MUTED, roleOf(drawn, "25 min")));
+                            () -> assertEquals(Style.Role.PLACE, roleOf(drawn, id)),
+                            () -> assertEquals(Style.Role.MUTED, roleOf(drawn, facts)));
     }
 }

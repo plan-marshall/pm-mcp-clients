@@ -21,10 +21,11 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.EndedWorkItem;
 import de.planmarshall.api.overview.EndedWorkPage;
+import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.tui.Glyphs;
+import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
-import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * Ended work level of the full-screen overview ({@code doc/design/terminal-client/15-overview.adoc#ended-work}).
@@ -160,11 +161,13 @@ public final class EndedWorkLevel {
         var endedTime = OverviewFormatting.formatEndedTime(locale, item.endedAt(), clock);
         var prText = item.pullRequestNumber() != null ? "#" + item.pullRequestNumber() : null;
         var right = formatRight(endedTime, prText);
-
-        var line = String.format("%s  %-36s %-12s %s", kindText, title, outcomeText, right).stripTrailing();
         var details = formatDetails(item, helpVisible);
-
-        return new TuiRow(item.id(), List.of(TuiSegment.plain(line)), details, false, true);
+        var layout = RowLayout.builder()
+                            .state(outcomeText, OperatorStyle.stateRole(outcomeKey(item, isEpic)))
+                            .title(kindText + "  " + title)
+                            .facts(right)
+                            .build();
+        return TuiRow.laidOut(item.id(), layout, details, false, true);
     }
 
     private static String formatKind(String locale, boolean isEpic) {
@@ -174,18 +177,22 @@ public final class EndedWorkLevel {
     }
 
     private static String formatOutcome(String locale, EndedWorkItem item, boolean isEpic) {
-        if (isEpic) {
-            var rawReason = item.terminalReason() != null
-                                ? item.terminalReason().trim().toLowerCase(Locale.ROOT).replace('-', '_')
-                                : "completed";
-            var reason = OverviewFormatting.clean(rawReason);
-            return MessageCatalogue.format(locale, "overview.ended.epic_end", Map.of("end", reason));
+        var raw = outcomeKey(item, isEpic);
+        var shortKey = "overview.ended.short." + raw;
+        if (MessageCatalogue.hasKey(locale, shortKey)) {
+            return MessageCatalogue.format(locale, shortKey, Map.of());
         }
-        var rawOutcome = item.outcome() != null
-                            ? item.outcome().trim().toLowerCase(Locale.ROOT).replace('-', '_')
+        var key = OverviewFormatting.clean(raw);
+        return isEpic
+                            ? MessageCatalogue.format(locale, "overview.ended.epic_end", Map.of("end", key))
+                            : MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", key));
+    }
+
+    private static String outcomeKey(EndedWorkItem item, boolean isEpic) {
+        var raw = isEpic ? item.terminalReason() : item.outcome();
+        return raw != null
+                            ? raw.trim().toLowerCase(Locale.ROOT).replace('-', '_')
                             : "completed";
-        var outcome = OverviewFormatting.clean(rawOutcome);
-        return MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", outcome));
     }
 
     private static String formatRight(String endedTime, @Nullable String prText) {

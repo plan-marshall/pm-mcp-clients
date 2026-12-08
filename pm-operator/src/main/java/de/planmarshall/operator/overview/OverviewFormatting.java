@@ -73,6 +73,8 @@ public final class OverviewFormatting {
     /** The kind {@code setup} and the sub-verb that opens a project's setup. */
     private static final String KIND_SETUP = "setup";
     private static final String NEEDS_BADGE_KEY = "overview.needs.badge";
+    private static final String NEEDS_COUNT_KEY = "overview.needs.count";
+    private static final String KEY_COUNT = "count";
     private static final String STATE_UNKNOWN_KEY = "state.unknown";
 
     private OverviewFormatting() {
@@ -225,12 +227,12 @@ public final class OverviewFormatting {
         var labelKey = key != null ? key : STATE_UNKNOWN_KEY;
         var label = MessageCatalogue.format(locale, labelKey, Map.of());
         if (count > 1) {
-            var countPrefix = MessageCatalogue.format(locale, "overview.needs.count", Map.of("count", count));
+            var countPrefix = MessageCatalogue.format(locale, NEEDS_COUNT_KEY, Map.of(KEY_COUNT, count));
             return countPrefix + Glyphs.SEP + label;
         }
         return key != null
                             ? label
-                            : MessageCatalogue.format(locale, NEEDS_BADGE_KEY, Map.of("count", 1, "reason", label));
+                            : MessageCatalogue.format(locale, NEEDS_BADGE_KEY, Map.of(KEY_COUNT, 1, "reason", label));
     }
 
     /**
@@ -326,17 +328,23 @@ public final class OverviewFormatting {
      * @return the need cell's text, or empty when nothing waits
      */
     public static String needText(String locale, @Nullable String kind, @Nullable Integer count) {
+        var fullKey = needsKeyForKind(kind);
+        if (fullKey == null) {
+            // An unknown kind keeps the badge the marker already builds, count included.
+            return formatAttentionMarker(locale, kind, count);
+        }
         var marker = formatAttentionMarker(locale, kind, count);
         if (marker.isEmpty()) {
             return "";
         }
-        if (marker.startsWith("!")) {
-            return marker;
+        var shortKey = fullKey.replace("overview.needs.", "overview.needs.short.");
+        var label = MessageCatalogue.format(locale,
+                            MessageCatalogue.hasKey(locale, shortKey) ? shortKey : fullKey, Map.of());
+        if (count != null && count > 1) {
+            return MessageCatalogue.format(locale, NEEDS_COUNT_KEY, Map.of(KEY_COUNT, count))
+                                + Glyphs.SEP + label;
         }
-        if ("landing_failed".equals(kind)) {
-            return "! " + MessageCatalogue.format(locale, "overview.needs.short.landing_failed", Map.of());
-        }
-        return "! " + marker;
+        return "! " + label;
     }
 
     /**

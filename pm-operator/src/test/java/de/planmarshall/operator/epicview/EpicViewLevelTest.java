@@ -9,8 +9,10 @@
  */
 package de.planmarshall.operator.epicview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,10 +23,13 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.EpicResource;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -138,14 +143,76 @@ class EpicViewLevelTest {
         assertTrue(text.contains("relay-reconnect-backoff"), text);
         assertTrue(text.contains("shipped"), text);
         assertTrue(text.contains("#211"), text);
-        assertTrue(text.contains("paused by you"), text);
-        assertTrue(text.contains("staged \u00b7 can start"), text);
+        assertTrue(text.contains("paused"), text);
+        assertTrue(text.contains("staged"), text);
+        assertTrue(text.contains("can start"), text);
         assertTrue(text.contains("after relay-auth-v2"), text);
         assertTrue(text.contains("waits: overlap with relay-auth-v2"), text);
         var overlap = view.rows("en").stream().filter(row -> row.id().equals(
                             EpicViewLevel.PLAN_PREFIX + "relay-docs")).findFirst().orElseThrow();
         assertTrue(overlap.details() != null && overlap.details().contains("1 file in common with relay-auth-v2"),
                             String.valueOf(overlap.details()));
+    }
+
+    @Test
+    @DisplayName("a plan row draws its status in the state cell with its role, the title and the facts")
+    void planRowsUseTheGrid() throws Exception {
+        var view = new EpicViewLevel(CLOCK, epic());
+        var row = view.rows("en").stream()
+                            .filter(candidate -> candidate.id().equals(
+                                                EpicViewLevel.PLAN_PREFIX + "relay-reconnect-backoff"))
+                            .findFirst().orElseThrow();
+        var layout = row.layout();
+        assertNotNull(layout, "the plan row carries a layout");
+        for (var columns : new int[]{100, 160}) {
+            var drawn = text(layout.compose(columns, true));
+            assertAll(
+                                () -> assertTrue(drawn.indexOf("shipped") < drawn.indexOf("relay-reconnect-backoff"),
+                                                    drawn),
+                                () -> assertTrue(drawn.indexOf("relay-reconnect-backoff") < drawn.indexOf("#211"),
+                                                    drawn),
+                                () -> assertEquals(Style.Role.DONE,
+                                                    roleOf(layout.compose(columns, true), "shipped")));
+        }
+        var at80 = text(layout.compose(80, false));
+        assertAll(
+                            () -> assertFalse(at80.contains("\n"), at80),
+                            () -> assertTrue(at80.startsWith("✓ shipped"), at80),
+                            () -> assertTrue(at80.contains("relay-reconnect-backoff"), at80));
+        var staged = view.rows("en").stream()
+                            .filter(candidate -> candidate.id().equals(
+                                                EpicViewLevel.PLAN_PREFIX + "relay-reconnect-metrics"))
+                            .findFirst().orElseThrow();
+        var stagedDrawn = text(staged.layout().compose(120, true));
+        assertAll(
+                            () -> assertTrue(stagedDrawn.indexOf("staged") < stagedDrawn.indexOf(
+                                                "relay-reconnect-metrics"), stagedDrawn),
+                            () -> assertTrue(stagedDrawn.indexOf("relay-reconnect-metrics") < stagedDrawn.indexOf(
+                                                "can start"), stagedDrawn));
+        for (var planId : List.of("relay-reconnect-docs", "relay-auth-v2")) {
+            var de = view.rows("de").stream()
+                                .filter(candidate -> candidate.id().equals(EpicViewLevel.PLAN_PREFIX + planId))
+                                .findFirst().orElseThrow();
+            var state = de.layout().compose(120, true).getFirst().text();
+            assertFalse(state.contains("\u2026"), "the German state word fits the column: " + state);
+        }
+    }
+
+    private static String text(List<TuiSegment> segments) {
+        var text = new StringBuilder();
+        for (var segment : segments) {
+            text.append(segment.text());
+        }
+        return text.toString();
+    }
+
+    private static Style.@Nullable Role roleOf(List<TuiSegment> segments, String part) {
+        for (var segment : segments) {
+            if (segment.text().contains(part)) {
+                return segment.role();
+            }
+        }
+        return null;
     }
 
     @Test
