@@ -192,6 +192,20 @@ class ChatNarrativeCompletenessTest {
         }
 
         @Test
+        @DisplayName("an activity.changed that names no activity narrates no plan line")
+        void activityChangedWithoutActivity() throws Exception {
+            var routes = ChatRoutes.plan(PLAN);
+            try (var runtime = ordered(CHAT_STATE)) {
+                open(runtime, routes);
+
+                broadcast(runtime, "activity.changed", Map.of("plan_id", PLAN));
+
+                assertTrue(allNoticeLines(read(runtime, routes)).stream()
+                        .noneMatch(line -> line.key().startsWith("chat.line.plan_")));
+            }
+        }
+
+        @Test
         @DisplayName("later plan replies carry pause act ref and no hard-coded H-1 hold ref")
         void laterReplyDropsHardCodedH1() throws Exception {
             var routes = ChatRoutes.plan(PLAN);
