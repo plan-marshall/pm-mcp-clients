@@ -71,10 +71,13 @@ final class CleanupFixtures {
         if (id.isBlank() || kind.isBlank() || label.isBlank()) {
             return null;
         }
+        var how = JsonTree.string(entry, KEY_REASON);
+        var keptAt = JsonTree.string(entry, KEY_KEPT_AT);
+        var keptBy = JsonTree.string(entry, KEY_KEPT_BY);
         return new CleanupKeptItem(id, kind, label,
-                JsonTree.string(entry, KEY_REASON),
-                JsonTree.string(entry, KEY_KEPT_AT),
-                JsonTree.string(entry, KEY_KEPT_BY));
+                how != null ? how : "ignore",
+                keptAt != null ? keptAt : "",
+                keptBy != null ? keptBy : "");
     }
 
     private static @Nullable CleanupResidue residue(Map<String, Object> entry) {

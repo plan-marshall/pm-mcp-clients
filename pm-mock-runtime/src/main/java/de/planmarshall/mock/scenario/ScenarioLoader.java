@@ -256,7 +256,9 @@ public class ScenarioLoader {
 
         validatePlanChanges(routes, states, identifier);
 
-        return new Scenario(formatVersion, name, description, start, pairingCode, routes, states);
+        return new Scenario(formatVersion, name, description, start,
+                pairingCode != null && !pairingCode.isBlank() ? pairingCode : Scenario.DEFAULT_PAIRING_CODE,
+                routes, states);
     }
 
     /**
@@ -1016,7 +1018,7 @@ public class ScenarioLoader {
         }
     }
 
-    private static Map<String, RouteDefinition> parseRoutes(Object routesObj, String scenario) {
+    private static Map<String, RouteDefinition> parseRoutes(@Nullable Object routesObj, String scenario) {
         if (!(routesObj instanceof Map<?, ?> map)) {
             return Map.of();
         }
@@ -1355,7 +1357,9 @@ public class ScenarioLoader {
                         "missing or blank next state");
             }
 
-            var method = JsonTree.string(linkMap, "method");
+            var declaredMethod = JsonTree.string(linkMap, "method");
+            var method = declaredMethod != null && !declaredMethod.isBlank()
+                    ? declaredMethod : LinkDefinition.DEFAULT_METHOD;
             var href = JsonTree.string(linkMap, "href");
             var delayMs = asLong(linkMap.get("delay_ms"), 0);
             if (delayMs < 0) {
