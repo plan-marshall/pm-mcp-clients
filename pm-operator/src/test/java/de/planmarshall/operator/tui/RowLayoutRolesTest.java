@@ -88,7 +88,7 @@ class RowLayoutRolesTest {
                                 "status":"waiting"}]}],
                           "current_position_path":["%7$s","%4$s"]}
                         """.formatted(TREE_PLAN, TREE_TITLE, PROJECT, TASK_DONE, TASK_FAILED, TASK_WAITING,
-                                            TREE_NODE, TASK_ROLE, TASK_HARNESS, TASK_MODEL);
+                        TREE_NODE, TASK_ROLE, TASK_HARNESS, TASK_MODEL);
 
     private static final String DETAIL = """
                         {"project_id":"%1$s","display_name":"%1$s",
@@ -101,8 +101,8 @@ class RowLayoutRolesTest {
                              "phase_state":"waiting","needs_operator_kind":"decision","needs_operator_count":2}],
                           "epics":[],"alongside_landings":[]}
                         """.formatted(PROJECT, PLAN_DONE, PLAN_FAILED, PLAN_ATTENTION, PLAN_ATTENTION_TWO,
-                                            "Done " + word(), "Failed " + word(), "Attention " + word(),
-                                            "Second " + word());
+                        "Done " + word(), "Failed " + word(), "Attention " + word(),
+                        "Second " + word());
 
     private static final String SYSTEM = """
                         {"runtime":{"version":"0.9.1","build":"b","started_at":"today 08:14","uptime_seconds":60,
