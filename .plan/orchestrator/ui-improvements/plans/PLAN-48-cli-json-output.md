@@ -36,6 +36,8 @@ workstream: WS-05
 
 > **Landing note 2026-12-07 (PLAN-50 landed, #763 `2a139b34`; `landings/PLAN-50.md`):** `RowLayout` and the grid exist in `tui/`; `TuiRowText` is deleted; the printed process tree now appends the task outcome (`PlanCommand`, `· success` in `plan-view.transcript`). `PmConsole.java` and `AsciiOutput.java` were NOT touched by that PR, but `TuiLayout.java`, `TuiRow.java` and the overview and plan-view levels changed: re-read every D4 anchor at emit. The run carries **D4 and D5 only** (D2 and D3 wait for Q-26).
 
+> **Operator decision 2026-12-08 (Q-26, the operator: "as proposed"; binds over the body and every earlier note where they differ; it releases D2 and D3 of this spec, which no running lane carries).** (1) Pass-through for the verbs that already pass the runtime's document through (`status`, `needs`, the other listing verbs); the typed document stays only where D1 made it (`plans --json`). (2) `find` gets no `--json`, and `--watch` combined with `--json` is refused: both answer with the JSON error `{"error": "<code>", "message": …}` on stderr that D2 specifies, and a non-zero exit. (3) The stopped runtime prints the four empty collections with `"running": false` (`{"running":false,"projects":[],"plans":[],"epics":[],"needs":[]}`), so a script needs no special case; the schema test of `plans --json` and the document of D3 follow. D2 and D3 are not emitted: the running lane carries D4 and D5 only, so they wait for the operator's word to stage a lane (a new plan or a split is the operator's).
+
 ## Objective
 
 Fix `plans --json` and add `--json` with stable, documented, schema-tested fields to every listing verb; errors as JSON on stderr (CLI-UX-S-06; CLI-UX-P-07).
