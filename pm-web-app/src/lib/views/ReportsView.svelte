@@ -19,6 +19,7 @@
   import { writeAddress } from '../navigation/history';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import CompletionReportView from './CompletionReportView.svelte';
+  import { REPORTS_EVENTS, handlesReportsViewEvent } from './reportsEvents';
 
   /**
    * The group key of the reports the machine itself writes (`system.*`); it stands apart. The NUL
@@ -502,8 +503,8 @@
   });
 
   function handleEvent(event: string, data: unknown) {
-    if (!isMounted) return;
-    if (event === 'report.sent') {
+    if (!isMounted || !handlesReportsViewEvent(event)) return;
+    if (event === REPORTS_EVENTS.SENT) {
       // The runtime announces a report wrapped as `{ report: … }`; a fixture may send it bare.
       const payload = (data ?? {}) as { report?: ReportItem };
       const received = payload.report ?? (data as ReportItem);
@@ -518,7 +519,7 @@
       } else {
         void loadReports();
       }
-    } else if (event === 'report.read') {
+    } else if (event === REPORTS_EVENTS.READ) {
       const readData = data as { report_id?: string; report_ids?: string[] };
       const ids = readData?.report_ids || (readData?.report_id ? [readData.report_id] : []);
       if (ids.length > 0) {

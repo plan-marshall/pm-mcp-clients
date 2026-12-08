@@ -44,7 +44,6 @@ class DecompositionCatalogueTest {
                 "decomposition.drafting",
                 "decomposition.plans",
                 "decomposition.workstreams",
-                "decomposition.keep",
                 "decomposition.edit",
                 "decomposition.add",
                 "decomposition.open_plan",
