@@ -90,6 +90,9 @@
     const current = planId;
     if (current && lastLoadedPlanId !== null && current !== lastLoadedPlanId) {
       lastLoadedPlanId = current;
+      plan = null;
+      errorCode = null;
+      runtimeStore.update((s) => ({ ...s, currentProcessTree: null }));
       reportPhaseBreakdown = null;
       reportRoleBreakdown = null;
       isLoadingBreakdown = false;
@@ -113,9 +116,13 @@
   });
 
   let plan = $state<ProcessTree | null>(null);
-  const planProjectId = $derived(
-    plan?.project?.project_id ?? $runtimeStore.selectedProjectId ?? '',
+  const shownPlan = $derived(plan?.plan_id === planId ? plan : null);
+  const storedPlan = $derived(
+    $runtimeStore.currentProcessTree?.plan_id === planId
+      ? $runtimeStore.currentProcessTree
+      : null,
   );
+  const planProjectId = $derived(shownPlan?.project?.project_id ?? '');
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
 
@@ -209,9 +216,9 @@
       buildChain(
         $runtimeStore.currentRoute,
         {
-          plan: plan ?? $runtimeStore.currentProcessTree,
+          plan: shownPlan ?? storedPlan,
           planId,
-          projectId: plan?.project?.project_id ?? $runtimeStore.selectedProjectId,
+          projectId: shownPlan?.project?.project_id ?? storedPlan?.project?.project_id ?? null,
         },
         $t,
       ),
@@ -1973,7 +1980,7 @@
   <!-- The task as the object column: its head and the activity of its worker
        (`plan-view.adoc#worker`). -->
   <div class="task-column" data-testid="task-column">
-    {#if $narrowLayout && upParent?.kind && upParent.address}
+    {#if upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
@@ -2144,7 +2151,7 @@
     />
   {/if}
   <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
-    {#if $narrowLayout && !isLoading && !taskLevelTaskId && upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !planProjectId) && !taskLevelTaskId && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
@@ -2154,7 +2161,7 @@
         <Skeleton shape="card" rows={3} label={$t('plan.view.loading')} />
       </div>
     {:else if errorCode !== null && !plan}
-      {#if $narrowLayout && taskLevelTaskId && upParent?.kind && upParent.address}
+      {#if taskLevelTaskId && upParent?.kind && upParent.address}
         <!-- The task's column carries the Up; a failed first read shows no column, so the error
            keeps the way back to the plan. -->
         <div class="plan-view__up" data-testid="plan-view-up">

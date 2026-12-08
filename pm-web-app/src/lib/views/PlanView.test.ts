@@ -615,7 +615,7 @@ describe('PlanView component', () => {
       const holder = screen.getByTestId('plan-view-up');
       expect(holder.querySelector('[data-testid="up-link"]')).toHaveAttribute(
         'href',
-        '/overview?project=pm-mcp-clients',
+        '/overview',
       );
     } finally {
       window.matchMedia = original;
@@ -4069,7 +4069,9 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
 
     it('keeps Up visible at wide width when the plan fails to load and no list column stands', async () => {
       mockViewportWidth(false);
-      vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(new ClientError('scope_not_found'));
+      vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(
+        Object.assign(new Error('scope_not_found'), { status: 404 }),
+      );
       window.history.replaceState({}, '', '/plans/unknown-plan');
       runtimeStore.update((state) => ({
         ...state,

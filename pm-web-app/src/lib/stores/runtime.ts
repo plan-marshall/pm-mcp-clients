@@ -1543,7 +1543,10 @@ function shownObjectOf(state: RuntimeState, address: Address | null): ShownObjec
         ? {
             kind: 'plan',
             id: address.planId,
-            name: state.currentProcessTree?.title || address.planId,
+            name:
+          state.currentProcessTree?.plan_id === address.planId
+            ? state.currentProcessTree.title || address.planId
+            : address.planId,
           }
         : null;
     case 'epic': {
@@ -1590,13 +1593,11 @@ type DeletionTarget = { kind: 'ended-work'; project: string | null } | { kind: '
 function projectOfShownObject(state: RuntimeState, shown: ShownObject): string | null {
   if (shown.kind === 'epic') {
     const resource = state.currentEpicResource;
-    const fromEpic = resource?.epic_id === shown.id ? resource.project_id : null;
-    return fromEpic ?? state.selectedProjectId ?? state.lensProject ?? null;
+    return resource?.epic_id === shown.id ? resource.project_id : null;
   }
   const planId = shown.kind === 'task' ? shown.planId : shown.id;
   const tree = state.currentProcessTree;
-  const fromPlan = tree && tree.plan_id === planId ? tree.project.project_id : null;
-  return fromPlan ?? state.selectedProjectId ?? state.lensProject ?? null;
+  return tree && tree.plan_id === planId ? tree.project.project_id : null;
 }
 
 /**

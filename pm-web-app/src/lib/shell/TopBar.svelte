@@ -46,17 +46,33 @@
     return title && title.epicId === $runtimeStore.selectedEpicId ? title.title : undefined;
   });
 
+  const shownPlan = $derived(
+    $runtimeStore.currentProcessTree?.plan_id === $runtimeStore.selectedPlanId
+      ? $runtimeStore.currentProcessTree
+      : null,
+  );
+  const shownEpic = $derived(
+    $runtimeStore.currentEpicResource?.epic_id === $runtimeStore.selectedEpicId
+      ? $runtimeStore.currentEpicResource
+      : null,
+  );
+  const isObjectRoute = $derived(
+    $runtimeStore.currentRoute === 'plan' ||
+      $runtimeStore.currentRoute === 'epic' ||
+      $runtimeStore.currentRoute === 'task',
+  );
+
   const chain = $derived(
     buildChain(
       $runtimeStore.currentRoute,
       {
-        plan: $runtimeStore.currentProcessTree,
-        epic: $runtimeStore.currentEpicResource,
+        plan: shownPlan,
+        epic: shownEpic,
         epicTitle,
         planId: $runtimeStore.selectedPlanId,
         epicId: $runtimeStore.selectedEpicId,
         taskId: $runtimeStore.selectedTaskId,
-        projectId: $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
+        projectId: isObjectRoute ? null : $runtimeStore.selectedProjectId || $runtimeStore.lensProject,
         titleState: $runtimeStore,
       },
       $t,

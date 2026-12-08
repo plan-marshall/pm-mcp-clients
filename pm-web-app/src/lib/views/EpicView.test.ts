@@ -1459,9 +1459,11 @@ describe('EpicView component', () => {
     it('keeps Up visible at wide width when an unknown epic fails to load and no list column stands', async () => {
       mockViewportWidth(false);
       try {
-        vi.spyOn(apiClient, 'getEpicProcess').mockRejectedValue(new ClientError('scope_not_found'));
+        vi.spyOn(apiClient, 'getEpicProcess').mockRejectedValue(
+          Object.assign(new Error('scope_not_found'), { status: 404 }),
+        );
         vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(
-          new ClientError('scope_not_found'),
+          Object.assign(new Error('scope_not_found'), { status: 404 }),
         );
         runtimeStore.update((state) => ({
           ...state,
