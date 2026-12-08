@@ -4257,12 +4257,14 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
         '13 files · +350 −27 · 2 unplanned',
       );
 
-      // Act: the view opens another plan, whose read carries no capture.
-      getProcess.mockResolvedValue({ ...samplePlan, plan_id: 'other-plan' });
+      // Act: the view opens another plan, whose read is still pending when the assertion is made.
+      getProcess.mockReturnValue(new Promise(() => {}));
       runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+      await tick();
 
-      // Assert: the size the previous plan announced is gone, so Changes cannot show its figures.
-      await waitFor(() => expect(screen.queryByTestId('plan-change-size')).toBeNull());
+      // Assert: the size the previous plan announced is gone the moment the view switches, before
+      // any answer — the switch's own reset drops it, never the reload.
+      expect(screen.queryByTestId('plan-change-size')).toBeNull();
       expect(screen.queryByRole('tab', { name: 'Changes' })).toBeNull();
     });
 
@@ -4285,10 +4287,12 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     it('ignores stale selectedProjectId and stale currentProcessTree while switching plans', async () => {
       mockViewportWidth(false);
       const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      const getDetail = vi.spyOn(apiClient, 'getProjectDetail');
 
       render(PlanView);
       await screen.findByTestId('plan-title');
       await screen.findByTestId('work-list-column');
+      getDetail.mockClear();
 
       getProcess.mockReturnValue(new Promise(() => {}));
       runtimeStore.update((state) => ({
@@ -4298,9 +4302,75 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       }));
       await tick();
 
-      expect(screen.queryByTestId('work-list-column')).toBeNull();
-      const upWrap = screen.getByTestId('plan-view-up');
-      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
+      // The column keeps the project of the plan it showed, never the stale one, and the stale tree
+      // is no part of the loading view.
+      expect(screen.getByTestId('work-list-column')).toBeInTheDocument();
+      expect(getDetail).not.toHaveBeenCalledWith('stale-proj');
+      expect(screen.getByTestId('plan-loading')).toBeInTheDocument();
+    });
+
+    it('keeps the work list column mounted across an in-place switch', async () => {
+      mockViewportWidth(false);
+      let answer: ((value: ProcessTree) => void) | undefined;
+      const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      const getDetail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      const column = await screen.findByTestId('work-list-column');
+      column.scrollTop = 120;
+
+      getProcess.mockReturnValue(
+        new Promise<ProcessTree>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+      await tick();
+
+      // Pending: the column does not leave, it keeps the scroll, and it reads nothing again.
+      expect(screen.getByTestId('work-list-column')).toBe(column);
+      expect(column.isConnected).toBe(true);
+      expect(column.scrollTop).toBe(120);
+      expect(getDetail).toHaveBeenCalledTimes(1);
+
+      // The same project's plan answers: still the column the person scrolled.
+      answer?.({ ...samplePlan, plan_id: 'other-plan', title: 'other-plan' });
+      await waitFor(() => expect(screen.getByTestId('plan-title')).toHaveTextContent('other-plan'));
+      expect(screen.getByTestId('work-list-column')).toBe(column);
+      expect(getDetail).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the other project’s list after a switch to a plan of that project', async () => {
+      mockViewportWidth(false);
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      const getDetail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await screen.findByTestId('work-list-column');
+      getDetail.mockClear();
+
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...samplePlan,
+        plan_id: 'other-plan',
+        project: { project_id: 'pm-mcp-core', display_name: 'pm-mcp-core' },
+      });
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+
+      await waitFor(() => expect(getDetail).toHaveBeenCalledWith('pm-mcp-core'));
     });
   });
 });
