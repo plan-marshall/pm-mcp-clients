@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-247",
-  "slug": "sonar-open-code-smells",
+  "id": "PLAN-248",
+  "slug": "cli-grid-and-sonar-residue",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 247
+  "seq": 248
 }
