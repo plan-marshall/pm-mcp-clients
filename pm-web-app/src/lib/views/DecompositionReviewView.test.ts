@@ -92,7 +92,7 @@ describe('the decomposition review', () => {
             ...cut().workstreams[1]!.staged_plans,
             {
               plan_id: 'relay-dropped',
-              title: 'relay-dropped',
+              title: 'relay-archive',
               expected_surface: ['pm-api/src/dropped'],
               dependencies: [],
               status: 'dropped',
@@ -112,7 +112,7 @@ describe('the decomposition review', () => {
 
     expect(screen.queryByRole('button', { name: 'Drop' })).toBeNull();
     expect(screen.queryByTestId('plan-drop-relay-auth-v2')).toBeNull();
-    expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('dropped');
+    expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('dropped');
 
     expect(screen.getByTestId('plan-details-relay-auth-v2')).toHaveTextContent('Objective');
     expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toHaveTextContent(
@@ -121,7 +121,7 @@ describe('the decomposition review', () => {
 
     messagesStore.set(loadMessages('de'));
     await vi.waitFor(() => {
-      expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('entfernt');
+      expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('entfernt');
       expect(screen.getByTestId('plan-details-relay-auth-v2')).toHaveTextContent('Ziel');
       expect(screen.getByTestId('plan-conflict-relay-auth-v2')).toHaveTextContent(
         'Bereich überschneidet sich mit relay-cursor-order',

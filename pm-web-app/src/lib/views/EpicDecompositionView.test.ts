@@ -199,6 +199,8 @@ describe('EpicDecompositionView', () => {
     deliver?.('epic.decomposition_updated');
     await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     expect(get).toHaveBeenLastCalledWith('plan-marshall', 'relay-hardening');
+    // The epic's resource is read once per epic: the event-driven reload reuses its project.
+    expect(apiClient.getEpicResource).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the loading state when a reload overtakes the first read', async () => {
@@ -515,7 +517,7 @@ describe('EpicDecompositionView', () => {
             },
             {
               plan_id: 'relay-dropped',
-              title: 'relay-dropped',
+              title: 'relay-archive',
               expected_surface: ['pm-relay/src/dropped'],
               dependencies: [],
               status: 'dropped',
@@ -599,7 +601,7 @@ describe('EpicDecompositionView', () => {
     // A plan dropped on a later run says so instead of showing the success tone.
     const droppedPlan = screen.getByTestId('plan-relay-dropped');
     expect(droppedPlan.querySelector('.status-label--neutral')).toBeInTheDocument();
-    expect(droppedPlan).toHaveTextContent('dropped');
+    expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('dropped');
 
     // A committed plan names its own state.
     const committedPlan = screen.getByTestId('plan-relay-committed');
@@ -642,7 +644,7 @@ describe('EpicDecompositionView', () => {
             },
             {
               plan_id: 'relay-dropped',
-              title: 'relay-dropped',
+              title: 'relay-archive',
               expected_surface: ['pm-relay/src/dropped'],
               dependencies: [],
               status: 'dropped',
@@ -661,11 +663,11 @@ describe('EpicDecompositionView', () => {
     expect(screen.queryByTestId('plan-drop-relay-dropped')).toBeNull();
     const droppedCard = screen.getByTestId('plan-relay-dropped');
     expect(droppedCard.querySelector('.status-label--neutral')).toBeInTheDocument();
-    expect(droppedCard).toHaveTextContent('dropped');
+    expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('dropped');
 
     messagesStore.set(loadMessages('de'));
     await vi.waitFor(() =>
-      expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('verworfen'),
+      expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('verworfen'),
     );
     expect(screen.queryByRole('button', { name: 'Lass ihn fallen' })).toBeNull();
   });

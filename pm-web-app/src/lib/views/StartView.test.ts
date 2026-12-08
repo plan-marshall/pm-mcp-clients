@@ -802,7 +802,7 @@ describe('StartView', () => {
               ...CUT.workstreams[0]!.staged_plans,
               {
                 plan_id: 'relay-dropped',
-                title: 'relay-dropped',
+                title: 'relay-archive',
                 expected_surface: ['pm-relay/src/dropped'],
                 dependencies: [],
                 status: 'dropped',
@@ -821,11 +821,11 @@ describe('StartView', () => {
 
       expect(screen.queryByRole('button', { name: 'Drop' })).toBeNull();
       expect(screen.queryByTestId('plan-drop-relay-cursor-order')).toBeNull();
-      expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('dropped');
+      expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('dropped');
 
       messagesStore.set(loadMessages('de'));
       await vi.waitFor(() =>
-        expect(screen.getByTestId('plan-relay-dropped')).toHaveTextContent('entfernt'),
+        expect(screen.getByTestId('plan-status-relay-dropped')).toHaveTextContent('entfernt'),
       );
       expect(screen.queryByRole('button', { name: 'Lass ihn fallen' })).toBeNull();
       messagesStore.set(loadMessages('en'));
