@@ -58,7 +58,7 @@ What the overview of running work shows and in which order is link:../shared/pla
 [#full-screen-grid]
 === One Column Grid for Rows
 
-Every row of the overview, the plan view, the reports, and the system view follows one shared column grid at 100 columns or more:
+Every row of the overview, the plan view, the reports, the system view, the epic view, and the projects explorer follows one shared column grid at 100 columns or more. Which cells a row carries is the view's: the overview and the plan view carry the need cell and the state cell; the system view carries the label cell, the sub-label cell, and the state cell; a report carries a role on its subject cell; the epic view carries its status in the state cell; the explorer carries the need marker and the facts. A cell a view does not have is blank, never a new column.
 
 [cols="1,1,4",options="header"]
 |===
@@ -87,13 +87,21 @@ Every row of the overview, the plan view, the reports, and the system view follo
 
 * *Task rows* use the same state column as phase rows, so a phase's and its task's state start in
   one column.
+
 * *Longer state wording* (`waiting for you`, `pausing after the task`, `run 3`) moves to the facts:
   the state column holds only the short closed word. German words are chosen to fit the column
   (for example `Fehler` in the state and `Landung` in the need).
+
 * *System view*: the system view gets a label column (10, including its separator) and a sub-label
   column (12).
+
+* *A cell a view does not have is blank*: a report carries no state cell of its own but a role on
+  its subject cell, the explorer carries the need marker and the facts, and no view invents a column
+  for a cell it lacks.
+
 * *Below 100 columns the shared grid is not applied*: the row stays one line, the cells are joined
   with one space each, and the facts give way first; 80 columns is defined as "no grid".
+
 * *Truncation*: truncation cuts the title last and the facts first; ids are never cut.
 * *Segments*: a row's first line is an ordered list of segments, each a visible text and an
   optional colour role, and the layout draws it — a row never carries an escape sequence. Width is
