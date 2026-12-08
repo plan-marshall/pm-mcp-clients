@@ -127,6 +127,12 @@
       : null,
   );
   const planProjectId = $derived(shownPlan?.project?.project_id ?? '');
+  /**
+   * The project whose work list the column shows. It comes from the plan that loaded and is held
+   * across a switch, so a switch inside one project keeps the column — with its scroll and focus —
+   * while the next plan loads; a plan of another project replaces it and the column reads that one.
+   */
+  let listProjectId = $state('');
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
 
@@ -1050,6 +1056,11 @@
       initialReadPending = false;
       const previousPlanId = plan?.plan_id ?? null;
       plan = res;
+      // The work list column follows the project of the plan it loaded; holding it here is what keeps
+      // the column mounted while a switch inside the project loads.
+      if (res.project?.project_id) {
+        listProjectId = res.project.project_id;
+      }
       // The resource carries the queued revision too, so a reload while one waits shows its line.
       if (queuedRevisionEvent === queuedEventsAtStart) {
         queuedRevision = queuedRevisionOf(res.queued_revision);
@@ -1984,7 +1995,7 @@
   <!-- The task as the object column: its head and the activity of its worker
        (`plan-view.adoc#worker`). -->
   <div class="task-column" data-testid="task-column">
-    {#if ($narrowLayout || !planProjectId) && upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !listProjectId) && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
@@ -2147,15 +2158,15 @@
   class:plan-view-layout--with-object={inPlaceDecisionId !== null || inPlaceReportId !== null}
   data-testid="plan-view-layout"
 >
-  {#if planProjectId}
+  {#if listProjectId}
     <WorkListColumn
-      projectId={planProjectId}
+      projectId={listProjectId}
       currentPlanId={planId}
       parentEpicId={plan?.plan_id === planId ? (plan?.epic?.epic_id ?? null) : null}
     />
   {/if}
   <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
-    {#if ($narrowLayout || !planProjectId) && (!taskLevelTaskId || isLoading) && upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !listProjectId) && (!taskLevelTaskId || isLoading) && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
