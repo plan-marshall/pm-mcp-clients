@@ -29,6 +29,7 @@ import de.planmarshall.operator.OutputSafety;
 import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.Style;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 
@@ -344,10 +345,11 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
             facts.add(active);
         }
         var title = (project.isFavourite() ? STAR : "") + OutputSafety.stripControlSequences(project.projectId());
+        var factsRole = needs ? Style.Role.ATTENTION : Style.Role.MUTED;
         return TuiRow.laidOut(projectRowId(group, project.projectId()),
                             RowLayout.builder()
                                                 .title(title)
-                                                .facts(String.join(DOT_SEPARATOR, facts))
+                                                .facts(String.join(DOT_SEPARATOR, facts), factsRole)
                                                 .build(),
                             null, needs, true);
     }

@@ -287,16 +287,15 @@ class RowLayoutRolesTest {
         }
 
         private static TuiRow reportRow(String locale) {
-            return endedRow(locale, "merged");
+            return endedRow(locale, locale.equals("de") ? "zusammengeführt (#214)" : "merged (#214)");
         }
 
-        private static TuiRow endedRow(String locale, String outcomeKey) {
-            var outcome = MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", outcomeKey));
+        private static TuiRow endedRow(String locale, String wireOutcome) {
             var report = new ReportItem(REPORT_ID, new ReportFrom(PROJECT, null, REPORT_PLAN),
                                 ReportKind.PLAN_ENDED,
                                 MessageCatalogue.format(locale, "report.subject.plan_ended",
-                                                    Map.of("plan", REPORT_PLAN, "outcome", outcome)),
-                                Map.of("plan", REPORT_PLAN, "outcome", outcome), null,
+                                                    Map.of("plan", REPORT_PLAN, "outcome", wireOutcome)),
+                                Map.of("plan", REPORT_PLAN, "outcome", wireOutcome), null,
                                 Instant.parse("2026-10-20T12:00:00Z"),
                                 Instant.parse("2026-10-20T12:00:00Z"), null, null, null, null);
             return new ReportsLevel(List.of(report), 1).rows(locale).stream()
@@ -316,12 +315,12 @@ class RowLayoutRolesTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
-                        en | ended: merged
-                        de | ist beendet: zusammengeführt
+                        en | merged (#214)             | ended: merged (#214)
+                        de | zusammengeführt (#214)     | ist beendet: zusammengeführt (#214)
                         """)
         @DisplayName("an ended plan is named once, and its outcome follows the colon in its role")
-        void endedPlanNamedOnce(String locale, String expectedSubject) {
-            var row = reportRow(locale);
+        void endedPlanNamedOnce(String locale, String wireOutcome, String expectedSubject) {
+            var row = endedRow(locale, wireOutcome);
             var subject = row.layout().cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.TITLE)
                                 .map(RowLayout.Cell::text).findFirst().orElseThrow();
             var drawn = text(cells(row));
@@ -334,14 +333,14 @@ class RowLayoutRolesTest {
 
         @ParameterizedTest(name = "{0} {1}")
         @CsvSource(delimiter = '|', textBlock = """
-                        en | merged    | DONE
-                        en | aborted   | DANGER
-                        de | merged    | DONE
-                        de | cancelled | DANGER
+                        en | merged (#214)         | DONE
+                        en | aborted               | DANGER
+                        de | zusammengeführt (#214) | DONE
+                        de | storniert             | DANGER
                         """)
         @DisplayName("the ended outcome takes the role its words name, in either language")
-        void endedOutcomeRole(String locale, String outcomeKey, String expectedRole) {
-            var row = endedRow(locale, outcomeKey);
+        void endedOutcomeRole(String locale, String wireOutcome, String expectedRole) {
+            var row = endedRow(locale, wireOutcome);
             var subject = row.layout().cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.TITLE)
                                 .map(RowLayout.Cell::text).findFirst().orElseThrow();
 
@@ -370,7 +369,7 @@ class RowLayoutRolesTest {
         @Test
         @DisplayName("the report's subject cell keeps its whole literal text with the roles switched off")
         void plainTextUnchanged() {
-            assertPlainCell(reportRow(), RowLayout.Kind.TITLE, "ended: merged");
+            assertPlainCell(reportRow(), RowLayout.Kind.TITLE, "ended: merged (#214)");
         }
     }
 
@@ -414,12 +413,12 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("a project that needs the operator names the need first among its facts, which stay dim")
+        @DisplayName("a project that needs the operator names the need first among its facts, in the attention role")
         void needNamedInWords() {
             var facts = cells(projectRow()).getLast().text();
             assertAll(
                                 () -> assertTrue(facts.startsWith("needs you: 2 \u00b7 ready"), facts),
-                                () -> assertEquals(Style.Role.MUTED, roleOf(cells(projectRow()), facts)));
+                                () -> assertEquals(Style.Role.ATTENTION, roleOf(cells(projectRow()), facts)));
         }
 
         @Test

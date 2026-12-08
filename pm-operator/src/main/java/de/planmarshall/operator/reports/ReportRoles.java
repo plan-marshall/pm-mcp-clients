@@ -25,14 +25,13 @@ import de.planmarshall.operator.tui.Style;
  */
 public final class ReportRoles {
 
-    /** The words an ended outcome carries when it went wrong, in both languages. */
-    private static final List<String> DANGER_WORDS = List.of("failed", "aborted", "cancelled", "abandoned",
-                        "returned", "abgebrochen", "storniert", "aufgegeben", "zurückgegeben");
+    /** The words of the outcomes whose ended row takes the danger role, in both languages. */
+    private static final List<String> DANGER_WORDS = List.of("aborted", "cancelled", "abandoned", "returned",
+                        "abgebrochen", "storniert", "aufgegeben", "zurückgegeben");
 
-    /** The words an ended outcome carries when it went through, in both languages. */
-    private static final List<String> DONE_WORDS = List.of("merged", "completed", "done", "shipped", "released",
-                        "no change", "zusammengeführt", "abgeschlossen", "fertig", "abgegeben", "übergeben",
-                        "ohne änderung", "gleich");
+    /** The words of the outcomes whose ended row takes the done role, in both languages. */
+    private static final List<String> DONE_WORDS = List.of("merged", "completed", "zusammengeführt",
+                        "abgeschlossen");
 
     private ReportRoles() {
     }
