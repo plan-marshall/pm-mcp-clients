@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The installation layout seen from a client binary (PM-ARCH-1, PM-ARCH-7, PM-DIST-1): the
@@ -77,11 +78,11 @@ public final class InstallationLayout {
             PosixFilePermission.OTHERS_WRITE);
 
     private final Path home;
-    private final Path installRoot;
+    private final @Nullable Path installRoot;
     private final String version;
     private final boolean resolvedFromBinary;
 
-    private InstallationLayout(Path home, Path installRoot, String version, boolean resolvedFromBinary) {
+    private InstallationLayout(Path home, @Nullable Path installRoot, String version, boolean resolvedFromBinary) {
         this.home = home;
         this.installRoot = installRoot;
         this.version = version;
@@ -175,7 +176,7 @@ public final class InstallationLayout {
         return versionOf(bin.getParent());
     }
 
-    private static InstallationLayout layout(Path home, Path installRoot, boolean resolvedFromBinary)
+    private static InstallationLayout layout(Path home, @Nullable Path installRoot, boolean resolvedFromBinary)
             throws InstallationLayoutException {
         if (home.getFileName() == null) {
             throw new InstallationLayoutException(
@@ -262,7 +263,12 @@ public final class InstallationLayout {
         return true;
     }
 
-    private static boolean writableByOthers(Path directory) {
+    /**
+     * @param directory the directory to inspect, or {@code null} when the layout carries no
+     *                  installation root
+     * @return whether group or others may write it; {@code false} for no directory
+     */
+    static boolean writableByOthers(@Nullable Path directory) {
         if (directory == null) {
             return false;
         }
@@ -344,6 +350,9 @@ public final class InstallationLayout {
             return Optional.of("the installation directory " + home + " is not named by a version");
         }
         // resolved from the binary, the home is a named real path, so its parent, the root, exists
+        if (installRoot == null) {
+            return Optional.of(INSTALLATION_ROOT + "does not exist");
+        }
         if (Files.isSymbolicLink(installRoot)) {
             return Optional.of(INSTALLATION_ROOT + installRoot + " is a symbolic link");
         }

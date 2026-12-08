@@ -242,7 +242,14 @@ public record ReportItem(
         return new ReportItem(id, from, kind, subject, subjectParams, body, created.instant(), sent.instant(), readAt, readChannel, readDevice, detailLink, created.raw(), sent.raw());
     }
 
-    private static ReportFrom parseFrom(Object fromObj, String kindStr) throws IOException {
+    /**
+     * Reads the sender of a report item.
+     *
+     * @param fromObj the {@code from} member, or {@code null} when it is absent
+     * @param kindStr the kind of the item
+     * @return the parsed sender
+     */
+    private static ReportFrom parseFrom(@Nullable Object fromObj, String kindStr) throws IOException {
         if (fromObj == null) {
             return new ReportFrom("", null, null);
         }

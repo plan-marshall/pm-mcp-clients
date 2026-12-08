@@ -10,6 +10,7 @@
 package de.planmarshall.api.source.git;
 
 import java.util.Arrays;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The screening verdict of external text of a pull request (UC-STA-7).
@@ -51,11 +52,11 @@ public enum ScreeningOutcome {
     /**
      * Resolves an outcome from its wire value, ignoring case.
      *
-     * @param value the wire value
+     * @param value the wire value, or {@code null} when none is named
      * @return the matching outcome
-     * @throws IllegalArgumentException if no outcome carries that value
+     * @throws IllegalArgumentException if the value is {@code null} or no outcome carries it
      */
-    public static ScreeningOutcome fromWire(String value) {
+    public static ScreeningOutcome fromWire(@Nullable String value) {
         if (value == null) {
             throw new IllegalArgumentException("Screening outcome must not be null");
         }

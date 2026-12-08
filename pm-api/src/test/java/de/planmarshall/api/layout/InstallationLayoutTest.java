@@ -193,6 +193,17 @@ class InstallationLayoutTest {
     }
 
     @Nested
+    @DisplayName("Writability of an installation directory")
+    class Writability {
+
+        @Test
+        @DisplayName("treats an absent directory as not writable by others")
+        void absentDirectoryIsNotWritableByOthers() {
+            assertFalse(InstallationLayout.writableByOthers(null));
+        }
+    }
+
+    @Nested
     @DisplayName("Refusals of a layout that cannot be resolved")
     class Refusals {
 

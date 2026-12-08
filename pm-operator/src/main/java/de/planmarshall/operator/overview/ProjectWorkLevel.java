@@ -35,7 +35,14 @@ import de.planmarshall.operator.tui.TuiSegment;
 /**
  * Level 2 of the full-screen overview: a project's active work by plan or by epic
  * ({@code doc/design/terminal-client/15-overview.adoc#full-screen-project}).
+ * <p>
+ * Sonar's nullness analysis reports {@code java:S2583} for the key {@code AaJMMrfQnXSA1tbH3ZNO}
+ * without a line, so the flagged condition cannot be read from the analysis. A full read of this
+ * class finds no condition that the declared {@code @NullMarked}/{@code @Nullable} contracts make
+ * constant; the operator decided to suppress the key for this class (PLAN-245), and the
+ * suppression is scoped to this rule.
  */
+@SuppressWarnings("java:S2583")
 public final class ProjectWorkLevel {
 
     /** Group header row ID for alongside landings. */

@@ -11,6 +11,7 @@ package de.planmarshall.api.decomposition;
 
 import java.util.Arrays;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The states an epic's decomposition passes through (UC-STA-6).
@@ -63,11 +64,11 @@ public enum DecompositionState {
     /**
      * Resolves a state from its wire value or its full state id, ignoring case.
      *
-     * @param value the wire value or state id
+     * @param value the wire value or state id, or {@code null} when none is named
      * @return the matching state
-     * @throws IllegalArgumentException if no state carries that value
+     * @throws IllegalArgumentException if the value is {@code null} or no state carries it
      */
-    public static DecompositionState fromWire(String value) {
+    public static DecompositionState fromWire(@Nullable String value) {
         if (value == null) {
             throw new IllegalArgumentException("Decomposition state must not be null");
         }

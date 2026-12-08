@@ -12,6 +12,7 @@ package de.planmarshall.api.control;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonFormatException;
 import de.planmarshall.api.json.JsonTree;
@@ -45,11 +46,11 @@ public record RegisterSummary(int newCount, int open, int kept) {
     }
 
     /**
-     * @param map the input map
+     * @param map the input map, or {@code null} when the member is absent or is no object
      * @return the parsed summary
-     * @throws IOException if the value is not an object
+     * @throws IOException if the value is not an object, {@code null} included
      */
-    public static RegisterSummary fromMap(Map<String, Object> map) throws IOException {
+    public static RegisterSummary fromMap(@Nullable Map<String, Object> map) throws IOException {
         if (map == null) {
             throw new JsonFormatException("Expected object for RegisterSummary");
         }

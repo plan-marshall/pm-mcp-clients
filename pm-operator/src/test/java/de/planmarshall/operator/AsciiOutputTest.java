@@ -169,7 +169,7 @@ class AsciiOutputTest {
     }
 
     @Test
-    @DisplayName("a machine-readable run keeps its writer: a JSON document is never glyph-substituted")
+    @DisplayName("a machine-readable run bypasses the conversion: a JSON document is never glyph-substituted")
     void machineReadableKeepsTheWriter() {
         var buffer = new StringWriter();
         var writer = new PrintWriter(buffer, true);
@@ -177,6 +177,24 @@ class AsciiOutputTest {
         assertAll(
                             () -> assertSame(writer, AsciiOutput.of(writer, Map.of("LANG", "C"), true)),
                             () -> assertNotSame(writer, AsciiOutput.of(writer, Map.of("LANG", "C"), false))
+        );
+    }
+
+    @Test
+    @DisplayName("a machine-readable run unwraps an already-converting writer, as the console hands one over")
+    void machineReadableUnwrapsAConvertingWriter() {
+        var buffer = new StringWriter();
+        var writer = new PrintWriter(buffer, true);
+        var converting = AsciiOutput.of(writer, Map.of("LANG", "C"));
+
+        var machineReadable = AsciiOutput.of(converting, Map.of("LANG", "C"), true);
+        machineReadable.println(Glyphs.CROSS);
+        machineReadable.flush();
+
+        assertAll(
+                            () -> assertSame(writer, machineReadable),
+                            () -> assertEquals(Glyphs.CROSS + System.lineSeparator(), buffer.toString(),
+                                                "the document keeps its glyphs")
         );
     }
 
