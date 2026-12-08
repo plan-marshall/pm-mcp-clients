@@ -112,6 +112,11 @@ final class StatusCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
+        if (json && watch) {
+            // A watch is a stream of frames, never one document: the two cannot both be asked for.
+            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                "operator.json.watch_conflict", Map.of()));
+        }
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
             return notRunning();

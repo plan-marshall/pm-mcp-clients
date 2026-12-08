@@ -187,7 +187,7 @@ public final class PmOperator implements Callable<Integer> {
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, command, _) ->
-                            handleExecutionException(exception, command, context, stderr));
+                            handleExecutionException(exception, command, context, stderr, machineReadable));
         var code = commandLine.execute(selection.args().toArray(String[]::new));
         stdout.flush();
         stderr.flush();
@@ -249,7 +249,7 @@ public final class PmOperator implements Callable<Integer> {
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, executed, _) ->
-                            handleExecutionException(exception, executed, context, err));
+                            handleExecutionException(exception, executed, context, err, false));
         return commandLine;
     }
 
@@ -282,23 +282,39 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,
-                        OperatorContext context, PrintWriter err) {
+                        OperatorContext context, PrintWriter err, boolean machineReadable) {
         if (exception instanceof StartPrompt.InterruptException
                             || exception instanceof UserInterruptException) {
             return StartPrompt.EXIT_INTERRUPTED;
         }
         if (exception instanceof OperatorSecurityException ose) {
-            err.println(command.getCommandName() + ": " + TerminalSanitizer.sanitizeLine(ose.getMessage()));
-            err.flush();
+            var message = TerminalSanitizer.sanitizeLine(ose.getMessage());
+            if (machineReadable) {
+                RefusalRenderer.renderJsonOperatorChecks(err, message);
+            } else {
+                err.println(command.getCommandName() + ": " + message);
+                err.flush();
+            }
             return ose.exitCode();
         }
         if (exception instanceof OperatorRefusedException ore) {
-            RefusalRenderer.render(err, context.locale(), ore, OperatorStyle.of(context));
+            if (machineReadable) {
+                // A run whose argv asks for JSON answers every error as one document, so its error
+                // stream carries no human sentence the caller would have to parse away.
+                RefusalRenderer.renderJson(err, context.locale(), ore);
+            } else {
+                RefusalRenderer.render(err, context.locale(), ore, OperatorStyle.of(context));
+            }
             err.flush();
             return ore.exitCode();
         }
-        err.println(command.getCommandName() + ": " + TerminalSanitizer.sanitizeLine(exception.getMessage()));
-        err.flush();
+        var message = TerminalSanitizer.sanitizeLine(exception.getMessage());
+        if (machineReadable) {
+            RefusalRenderer.renderJsonFault(err, message);
+        } else {
+            err.println(command.getCommandName() + ": " + message);
+            err.flush();
+        }
         return EXIT_FAILURE;
     }
 

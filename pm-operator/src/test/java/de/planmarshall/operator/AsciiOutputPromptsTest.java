@@ -660,7 +660,7 @@ class AsciiOutputPromptsTest {
         // error document there too: no glyph of the human refusal renderer reaches the stream.
         assertAll(
                             () -> assertTrue(console.contains(
-                                                "{\"error\":\"project_not_enrolled\",\"message\":\"no project\"}"),
+                                                "{\"error\":\"project_not_enrolled\",\"message\":\"The project is not enrolled\"}"),
                                                 "the refusal of a --json run is the JSON error body: " + console),
                             () -> assertFalse(console.contains(Glyphs.CROSS + " "),
                                                 "the human refusal renderer does not run beside it: " + console));
@@ -681,7 +681,8 @@ class AsciiOutputPromptsTest {
         assertAll(
                             () -> assertEquals(2, code, "a usage error exits 2: " + standardErr),
                             () -> assertAllAscii(bytes, "PmOperator.handleParameterException"),
-                            () -> assertTrue(standardErr.toString().contains("?"),
+                            () -> assertTrue(standardErr.toString()
+                                                .contains("x --no-such-option is not an option. -> help lists them."),
                                                 "the cross and the arrow are converted: " + standardErr));
     }
 

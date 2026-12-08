@@ -89,12 +89,14 @@ public final class SystemCommand implements Callable<Integer> {
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
+        if (json && watch) {
+            // A watch is a stream of frames, never one document: the two cannot both be asked for.
+            throw new OperatorRefusedException(MessageCatalogue.format(context.clientEnvironment().locale(),
+                                "operator.json.watch_conflict", Map.of()));
+        }
         var runtimeRecord = RuntimeRecord.read(context.paths().runtimeRecord());
         if (runtimeRecord.isEmpty() || !runtimeRecord.get().processAlive()) {
-            out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "operator.system.not_running", Map.of()));
-            out.flush();
-            return 0;
+            return printNotRunning(out);
         }
 
         if (!json && context.isConsoleActive()) {
@@ -129,11 +131,22 @@ public final class SystemCommand implements Callable<Integer> {
             }
             throw new OperatorRefusedException("system", response);
         } catch (RuntimeUnavailableException _) {
-            out.println(MessageCatalogue.format(context.clientEnvironment().locale(),
-                                "operator.system.not_running", Map.of()));
-            out.flush();
-            return 0;
+            return printNotRunning(out);
         }
+    }
+
+    /**
+     * @param out the verb's output
+     * @return the exit code of a run that finds no runtime to read: the running flag for a
+     *         machine-readable run, the reason line otherwise
+     */
+    private int printNotRunning(PrintWriter out) {
+        out.println(json
+                            ? StatusCommand.NOT_RUNNING_JSON
+                            : MessageCatalogue.format(context.clientEnvironment().locale(),
+                            "operator.system.not_running", Map.of()));
+        out.flush();
+        return 0;
     }
 
     /**

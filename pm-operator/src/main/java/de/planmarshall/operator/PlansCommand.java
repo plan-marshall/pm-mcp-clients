@@ -68,6 +68,13 @@ public final class PlansCommand implements Callable<Integer> {
     /** The project id that names every project, as {@code status --project} reads it. */
     private static final String ALL_PROJECTS = ".";
 
+    /**
+     * The document a machine-readable run prints when no runtime answers: the four collections,
+     * empty, so a script needs no special case for a stopped runtime (Q-26 of 2026-12-08).
+     */
+    static final String NOT_RUNNING_JSON =
+                        "{\"running\":false,\"projects\":[],\"plans\":[],\"epics\":[],\"needs\":[]}";
+
     private final OperatorContext context;
 
     @Spec
@@ -240,7 +247,7 @@ public final class PlansCommand implements Callable<Integer> {
      * @return the exit code of a run that finds no runtime to read
      */
     private static int printNotRunning(PrintWriter out) {
-        out.println(StatusCommand.NOT_RUNNING_JSON);
+        out.println(NOT_RUNNING_JSON);
         out.flush();
         return 0;
     }

@@ -81,11 +81,11 @@ class MachineReadableRulesTest {
 
     @Test
     @DisplayName("system --json on a stopped runtime prints the running flag, never human text")
-    void systemJsonOnStoppedRuntimePrintsNoHumanText() {
+    void systemJsonOnStoppedRuntimePrintsNoHumanText() throws Exception {
         var run = execute("system", "--json");
 
         assertEquals(0, run.exitCode(), "a missing runtime is no failure: " + run.err());
-        var document = JsonTree.asObject(run.out());
+        var document = JsonTree.asObject(JsonTree.parse(run.out()));
         assertNotNull(document, "the document is JSON, never a reason line: " + run.out());
         assertEquals(Boolean.FALSE, document.get("running"), "the document names the absence: " + run.out());
     }
@@ -128,7 +128,7 @@ class MachineReadableRulesTest {
         writeLiveRecord();
         fixture.start((request, response) -> {
             if ("/api/v1/projects".equals(request.target())) {
-                response.send(404, null, "{\"error\":\"project_not_enrolled\",\"message\":\"no project\"}");
+                response.send(404, null, "{\"error\":\"runtime_refused_this\",\"message\":\"no project\"}");
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
             }
@@ -139,9 +139,9 @@ class MachineReadableRulesTest {
         assertAll(
                             () -> assertEquals(1, run.exitCode(), "a refused read exits 1: " + run.out()),
                             () -> assertTrue(run.out().isEmpty(), "no partial document reaches stdout: " + run.out()),
-                            () -> assertEquals("project_not_enrolled", errorCode(run.err()),
+                            () -> assertEquals("runtime_refused_this", errorCode(run.err()),
                                                 "the error document names the runtime's code: " + run.err()),
-                            () -> assertEquals("no project", errorMessage(run.err()),
+                            () -> assertTrue(errorMessage(run.err()).contains("no project"),
                                                 "the error document carries the refusal's text: " + run.err()));
         assertFalse(projectId.isBlank(), "the fixture id is drawn, never hand-written");
     }

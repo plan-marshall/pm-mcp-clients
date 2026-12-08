@@ -1,6 +1,7 @@
-# Screen captures for PLAN-48 deliverable 1: plans --json prints projects, plans, epics and needs,
-# not the status (15-overview.adoc:20). Also records the unchanged status --json and needs --json
-# stdout.
+# Screen captures for PLAN-48 deliverable 1 (plans --json prints projects, plans, epics and needs,
+# not the status; 15-overview.adoc:20) and deliverable 2 (every listing verb's --json; a machine-
+# readable run's error is the JSON error document). Also records the unchanged status --json and
+# needs --json stdout.
 #
 # One capture per line, pipe separated:
 #   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
@@ -8,12 +9,14 @@
 #
 # The `*-usage-error-*` lines are USAGE errors (an unknown option, exit code 2), not refusals: the
 # process stops before it reads the runtime. A refused READ (exit 1, nothing on stdout, the refusal
-# on stderr) is NOT captured here: a PTY merges stdout and stderr, so the split it is about cannot
-# be shown on a screen; it is proved at the process level by
-# `PmOperatorProcessIT.plansJsonRefusalSplitStreams` (PLAN-48 D5).
+# on stderr) is NOT captured here for its stream split: a PTY merges stdout and stderr, so the split
+# it is about cannot be shown on a screen; it is proved at the process level by
+# `PmOperatorProcessIT.plansJsonRefusalSplitStreams` (PLAN-48 D5). What the `*-refused-*` lines show
+# is the CONTENT of a machine-readable run's error (PLAN-48 D2): the status-only runtime serves no
+# projects, so the read is refused and the merged stream carries the JSON error document.
 #
-# A non-zero-exit line carries the broadcast slot (`-`) and the expected exit code (`2`), so the set
-# waits for the process to leave and records what the usage error wrote instead of failing on the
+# A non-zero-exit line carries the broadcast slot (`-`) and the expected exit code, so the set
+# waits for the process to leave and records what the error wrote instead of failing on the
 # non-zero exit.
 
 plans-json-120x30-en | running-work | - | plans --json | - | 120x30 | en_US.UTF-8 | - | -
@@ -35,3 +38,8 @@ usage-error-json-120x30-en | running-work | - | plans --json --no-such-option | 
 usage-error-json-120x30-de | running-work | - | plans --json --no-such-option | - | 120x30 | de_DE.UTF-8 | - | - | - | 2
 usage-error-json-80x24-en | running-work | - | plans --json --no-such-option | - | 80x24 | en_US.UTF-8 | - | - | - | 2
 usage-error-json-80x24-de | running-work | - | plans --json --no-such-option | - | 80x24 | de_DE.UTF-8 | - | - | - | 2
+
+refused-json-120x30-en | status-only | - | plans --json | - | 120x30 | en_US.UTF-8 | - | - | - | 1
+refused-json-120x30-de | status-only | - | plans --json | - | 120x30 | de_DE.UTF-8 | - | - | - | 1
+refused-json-80x24-en | status-only | - | plans --json | - | 80x24 | en_US.UTF-8 | - | - | - | 1
+refused-json-80x24-de | status-only | - | plans --json | - | 80x24 | de_DE.UTF-8 | - | - | - | 1

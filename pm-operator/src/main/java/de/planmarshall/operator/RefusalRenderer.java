@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.resource.ApiErrorCode;
 import de.planmarshall.api.resource.ErrorTexts;
@@ -36,6 +37,8 @@ public final class RefusalRenderer {
     private static final String GLYPH_REFUSED = Glyphs.CROSS + " ";
     private static final String GLYPH_FIX = Glyphs.ARROW_RIGHT + " ";
     private static final String PREFIX = OperatorRefusedException.PREFIX_KEY;
+    private static final String KEY_ERROR = "error";
+    private static final String KEY_MESSAGE = "message";
 
     private RefusalRenderer() {
     }
@@ -216,6 +219,74 @@ public final class RefusalRenderer {
         for (var line : linesOf(locale, exception)) {
             out.println(line.startsWith(GLYPH_REFUSED) ? style.paint(Style.Role.DANGER, line) : line);
         }
+        out.flush();
+    }
+
+    /**
+     * Renders a refusal as the machine-readable error document on the error stream,
+     * {@code {"error":"<code>","message":"<one line>"}}, for a run whose argv asks for JSON
+     * ({@code doc/design/terminal-client/01-commands.adoc}, machine-readable output). A refusal that
+     * carries a wire code names it; a local, route-missing or unreadable refusal names its kind.
+     *
+     * @param out       the error stream
+     * @param locale    the operator's locale
+     * @param exception the refusal
+     */
+    public static void renderJson(PrintWriter out, @Nullable String locale, OperatorRefusedException exception) {
+        var document = new LinkedHashMap<String, Object>();
+        document.put(KEY_ERROR, errorCode(exception));
+        document.put(KEY_MESSAGE, exception.message(locale));
+        out.println(JsonTree.write(document));
+        out.flush();
+    }
+
+    /**
+     * @param exception the refusal
+     * @return the code the machine-readable error document names: the runtime's wire code when the
+     *         refusal carries one, otherwise the kind's own name ({@code route_missing},
+     *         {@code unreadable}, or {@code refused} for a local condition)
+     */
+    static String errorCode(OperatorRefusedException exception) {
+        if (exception.rawCode() != null) {
+            return exception.rawCode();
+        }
+        if (exception.code() != null) {
+            return exception.code().wire();
+        }
+        return switch (exception.kind()) {
+            case ROUTE_MISSING -> "route_missing";
+            case UNREADABLE -> "unreadable";
+            default -> "refused";
+        };
+    }
+
+    /**
+     * Renders the error document of a failed request that is no refusal of this client: the code is
+     * {@code internal_fault}, the same wire word the API uses for a fault of the runtime.
+     *
+     * @param out     the error stream
+     * @param message the failure's text, one line
+     */
+    public static void renderJsonFault(PrintWriter out, String message) {
+        var document = new LinkedHashMap<String, Object>();
+        document.put(KEY_ERROR, "internal_fault");
+        document.put(KEY_MESSAGE, message);
+        out.println(JsonTree.write(document));
+        out.flush();
+    }
+
+    /**
+     * Renders the error document of a refused operator act: the code is {@code operator_checks},
+     * the gate that refused it.
+     *
+     * @param out     the error stream
+     * @param message the refusal's text, one line
+     */
+    public static void renderJsonOperatorChecks(PrintWriter out, String message) {
+        var document = new LinkedHashMap<String, Object>();
+        document.put(KEY_ERROR, "operator_checks");
+        document.put(KEY_MESSAGE, message);
+        out.println(JsonTree.write(document));
         out.flush();
     }
 
