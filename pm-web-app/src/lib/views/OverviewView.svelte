@@ -18,7 +18,7 @@
   import SegmentedControl from '../components/SegmentedControl.svelte';
   import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
-  import { displayState, displayUnit, hasUnitName } from '../display';
+  import { displayError, displayState, displayUnit, hasUnitName } from '../display';
   import { projectCountsText } from '../display/projectCounts';
   import { formatDuration, formatTime } from '../display/format';
   import {
@@ -75,6 +75,11 @@
   let hasShownProjects = false;
   /** The code of a failed detail read, which `ErrorState` resolves to its words. */
   let detailError: string | null = null;
+  /**
+   * The code of a read behind the rows that already show: the rows stay, and one notice beside them
+   * says the read failed, so a refused refresh never blanks what the person is looking at.
+   */
+  let refreshError: string | null = null;
   /** The code of a failed read of the ended-work page, or `null`. */
   let endedError: string | null = null;
   // The page that failed to load: Try again asks for it, not for the page that was open before.
@@ -435,17 +440,26 @@
    */
   async function loadProjectDetail(projectId: string, background = false) {
     const requestGeneration = ++detailRequestGeneration;
-    if (!background) isLoadingDetail = true;
-    detailError = null;
+    if (!background) {
+      isLoadingDetail = true;
+      detailError = null;
+    }
     try {
       const res = await apiClient.getProjectDetail(projectId);
       if (projectId === selectedProjectId && requestGeneration === detailRequestGeneration) {
         detail = res;
+        detailError = null;
+        refreshError = null;
       }
     } catch (err: unknown) {
       if (projectId === selectedProjectId && requestGeneration === detailRequestGeneration) {
-        detail = null;
-        detailError = errorCodeOf(err);
+        if (background) {
+          // The rows the view already shows stay: the notice beside them says the read failed.
+          refreshError = errorCodeOf(err);
+        } else {
+          detail = null;
+          detailError = errorCodeOf(err);
+        }
       }
     } finally {
       if (requestGeneration === detailRequestGeneration) {
@@ -461,6 +475,7 @@
       const res = await apiClient.getProjects();
       projects = res.projects || [];
       hasShownProjects = true;
+      refreshError = null;
       if (selectedProjectId) {
         if (projects.some((p) => p.project_id === selectedProjectId)) {
           pinnedProject = null;
@@ -470,16 +485,18 @@
           }
         } else {
           // The selection stays. Its row is pinned at the top of the list, labelled ended, and its
-          // detail stays readable; the view never jumps to the first project the list happens to hold.
+          // detail is re-read so a pinned project never goes stale behind a refreshed list.
           const stillKnown =
             previousSelected?.project_id === selectedProjectId
               ? previousSelected
               : previousProjects.find((p) => p.project_id === selectedProjectId);
           pinnedProject = stillKnown ?? pinnedProject;
+          await loadProjectDetail(selectedProjectId, true);
         }
       }
-    } catch {
-      // background refresh fail soft
+    } catch (err: unknown) {
+      // The rows the view already shows stay: the notice beside them says the read failed.
+      refreshError = errorCodeOf(err);
     }
   }
 
@@ -1365,6 +1382,25 @@
           />
         {/if}
 
+        {#if refreshError !== null}
+          <p class="detail-refresh-error" data-testid="overview-refresh-error" role="status">
+            <span>
+              {$t('overview.details.refresh_failed', {
+                reason: displayError(refreshError, $t).title,
+              })}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={isLoadingDetail}
+              data-testid="overview-refresh-retry"
+              onclick={() => void refreshAll()}
+            >
+              {$t('common.action.retry')}
+            </Button>
+          </p>
+        {/if}
+
         {#if isLoadingDetail}
           <div class="detail-loading">
             <Skeleton shape="card" rows={3} label={$t('overview.details.loading')} />
@@ -1626,6 +1662,16 @@
 </div>
 
 <style>
+  /* The notice a failed read behind the rows leaves: the rows stay, and this line says why. */
+  .detail-refresh-error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block: var(--space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
   .overview-container {
     display: flex;
     flex-direction: row;
