@@ -32,6 +32,10 @@ workstream: WS-05
 
 > **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). `NeedsCommand` exists with `--json` (claim 1, rescoped), `plans --json` still delegates to `StatusCommand` (`PlansCommand.java:144`); D2 and D3 still wait on the operator's Q-26 (wire pass-through or client envelope); D4 runs after the running PLAN-241, with which it shares `PmConsole`, `PmOperator` and `AsciiOutput` (declared). The 31 present paths exist; `pm-operator/src/test/java/de/planmarshall/operator/json/` is to be created.
 
+> **Landing note 2026-12-07 (D1 landed alone, #760 `6ae19160`; `landings/PLAN-48-D1.md`; binds over the body and the earlier notes where they differ).** The runbook lane shipped D1 as the operator's order says. `plans --json` now prints one document of exactly `projects`, `plans`, `epics`, `needs` (`PlansCommand.java:163-198`, `fetchNeeds` over every page, `--project` filtering), a missing runtime prints `{"running":false}` (the `status --json` precedent, a Q-26 sub-answer: whether the stopped case carries the four empty collections is the operator's), a refused read prints nothing on stdout and exits 1. `PlansJsonSchemaTest` (`pm-operator/src/test/java/de/planmarshall/operator/json/`) exists. The next run carries **D4 and D5 only**: D2 and D3 still wait for the operator's Q-26 (DS-6 unrecorded), and the lane does not start them. D4's ordering gate (PLAN-241) is met; re-read `PmConsole.java:160` and `AsciiOutput` at emit (PLAN-241 and PLAN-244 changed that area). `15-overview.adoc:20` is half-true until D2/D3 amend it (`status --json` keeps the status body).
+
+> **Landing note 2026-12-07 (PLAN-50 landed, #763 `2a139b34`; `landings/PLAN-50.md`):** `RowLayout` and the grid exist in `tui/`; `TuiRowText` is deleted; the printed process tree now appends the task outcome (`PlanCommand`, `· success` in `plan-view.transcript`). `PmConsole.java` and `AsciiOutput.java` were NOT touched by that PR, but `TuiLayout.java`, `TuiRow.java` and the overview and plan-view levels changed: re-read every D4 anchor at emit. The run carries **D4 and D5 only** (D2 and D3 wait for Q-26).
+
 ## Objective
 
 Fix `plans --json` and add `--json` with stable, documented, schema-tested fields to every listing verb; errors as JSON on stderr (CLI-UX-S-06; CLI-UX-P-07).
@@ -68,6 +72,20 @@ Source of this plan (read before scoping):
    - What: One writer rule for machine-readable runs, in the console as in the one-shot path.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:java-lombok, pm-dev-java:javadoc, pm-dev-java:java-null-safety, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+
+5. **`plans --json` repair after the first landing** (the two majors of `landings/PLAN-48-D1.md`; folded in by the orchestrator on 2026-12-07, handle-open rule, confidence 78)
+   - What: Four repairs to what #760 shipped, the top-level keys staying exactly `projects`, `plans`, `epics`, `needs`:
+     - Every entry of `plans` and of `epics` names its project (L2-1): the document concatenates every project's detail (`PlansCommand.java:175-179`) and `ActivePlanSummary` and `ActiveEpicSummary` carry no project id, so a consumer cannot tell the project of a plan, and one `plan_id` in two projects is ambiguous. A `project_id` field next to the existing keys is the minimal form; nesting per project would change the shape and is Q-26's, so it is not done here. Decide at outline whether the id is added to the two `pm-api` summary records or only in the client's map, and report the choice.
+     - `PlansJsonSchemaTest` carries `@EnableGeneratorController` and draws its input data (project ids, page counts, scenario names, `:163-179`) from `Generators`; the expected values of the contract stay literal (L2-2).
+     - A real refusal is proved in the captures (Done-when 2 of D1): the lines of `pm-operator/src/test/resources/screen-captures/PLAN-48.txt` that say "refused" run `plans --json --no-such-option`, a usage error (exit 2); the capture of a refused READ (exit 1, stdout empty, the refusal on stderr) is added, and the wording of the file is corrected.
+     - `plans --json --ended` (the ended-work document, `status --ended --json`) has a test that pins it, and the `--json` help text and the class Javadoc (`PlansCommand.java:45-52`) say so.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:java-lombok, pm-dev-java:javadoc, pm-dev-java:java-null-safety, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java-cui:cui-logging
+   - Done when:
+     - A schema test with two projects that share one `plan_id` fails at `6ae19160` (it cannot tell them apart there) and passes at the head: every entry of `plans` and `epics` names its project (evidence order: `test-first`)
+     - `PlansJsonSchemaTest` carries `@EnableGeneratorController` and no hand-written literal is input data (holds at the head; checked by reading)
+     - The refused-read case is shown by a capture or the process-level IT of `PmOperatorProcessIT.plansJsonRefusalSplitStreams` at the head, and `PLAN-48.txt` no longer calls a usage error a refusal (evidence order: `none`)
+     - A test of `plans --json --ended` holds at the head (evidence order: `none`)
 
 ## Standing Constraints
 
@@ -131,6 +149,10 @@ Source of this plan (read before scoping):
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AsciiOutputTest.java` — present at `89d3df45` (added by decision (g), 2026-12-06)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WebCommand.java` — present at `4ef04193` (added by the handle-open fold of 2026-12-07, PLAN-241 L3-1)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AsciiOutputPromptsTest.java` — present at `4ef04193` (added by the handle-open fold of 2026-12-07, PLAN-241 L3-1)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/json/PlansJsonSchemaTest.java` — present at `6ae19160` (added by D1, #760); D5 edits it
+- OBSERVED: `pm-operator/src/test/resources/screen-captures/PLAN-48.txt` — present at `6ae19160` (added by D1, #760); D5 corrects it
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/overview/ActivePlanSummary.java`, `pm-api/src/main/java/de/planmarshall/api/overview/ActiveEpicSummary.java` — present at `6ae19160`; D5 may add the project id here (decide at outline)
+
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-224, PLAN-241

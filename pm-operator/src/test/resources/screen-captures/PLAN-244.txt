@@ -1,0 +1,7 @@
+# Screen captures for PLAN-244: CLI start chat via shared WorkChatDialogue (en and de)
+# name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
+
+start-chat-120x30-en | projects-and-start | start.chat | plan add --project pm-mcp-clients --entry ent-3f9a2c41 | \n\nq\n | 120x30 | en_US.UTF-8 | - | h\n
+start-chat-120x30-de | projects-and-start | start.chat | plan add --project pm-mcp-clients --entry ent-3f9a2c41 | \n\nv\n | 120x30 | de_DE.UTF-8 | - | h\n
+start-chat-80x24-en | projects-and-start | start.chat | plan add --project pm-mcp-clients --entry ent-3f9a2c41 | \n\nq\n | 80x24 | en_US.UTF-8 | - | h\n
+start-chat-80x24-de | projects-and-start | start.chat | plan add --project pm-mcp-clients --entry ent-3f9a2c41 | \n\nv\n | 80x24 | de_DE.UTF-8 | - | h\n

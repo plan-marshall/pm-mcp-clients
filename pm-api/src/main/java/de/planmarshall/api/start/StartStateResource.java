@@ -64,7 +64,6 @@ import de.planmarshall.api.source.git.ChangedFile;
  * @param operator        the operator state (scope, state id, title, facts, items, links)
  * @param entry           the entry the state shows, or {@code null} outside the source states
  * @param ready           the ready step, or {@code null} outside {@code start.ready}
- * @param chat            the chat link of the entry, or {@code null} where no chat is offered
  * @param refusal         the refusal of the setup gate, or {@code null}
  * @param adoptionFailure why an adoption failed, or {@code null}
  * @param recipes         the recipes offered at {@code start.recipe} and {@code recipe.choose}
@@ -73,7 +72,6 @@ public record StartStateResource(
         OperatorStateResource operator,
         @Nullable EntryResource entry,
         @Nullable StartReadyResource ready,
-        @Nullable StartChatResource chat,
         @Nullable StartRefusal refusal,
         @Nullable AdoptionFailure adoptionFailure,
         List<RecipeRef> recipes
@@ -82,7 +80,6 @@ public record StartStateResource(
     public static final String FIELD_START = "start";
     public static final String FIELD_ENTRY = "entry";
     public static final String FIELD_READY = "ready";
-    public static final String FIELD_CHAT = "chat";
     public static final String FIELD_REFUSAL = "refusal";
     public static final String FIELD_ADOPTION_FAILURE = "adoption_failure";
     public static final String FIELD_RECIPES = "recipes";
@@ -114,9 +111,6 @@ public record StartStateResource(
     /** The link id that starts a new epic instead of adopting one. */
     public static final String LINK_NEW = "new";
 
-    /** The link id that opens the chat. */
-    public static final String LINK_CHAT = "chat";
-
     /**
      * The link id that picks documents; it carries their paths and the mark of documents written by
      * others (State Catalogue, Documents Written by Others).
@@ -144,7 +138,7 @@ public record StartStateResource(
             OperatorStateResource.FIELD_REVISION, OperatorStateResource.FIELD_LINKS, FIELD_START);
 
     private static final Set<String> KNOWN_START_FIELDS = Set.of(
-            FIELD_ENTRY, FIELD_READY, FIELD_CHAT, FIELD_REFUSAL, FIELD_ADOPTION_FAILURE, FIELD_RECIPES);
+            FIELD_ENTRY, FIELD_READY, FIELD_REFUSAL, FIELD_ADOPTION_FAILURE, FIELD_RECIPES);
 
     public StartStateResource {
         Objects.requireNonNull(operator, "operator");
@@ -165,23 +159,22 @@ public record StartStateResource(
      *
      * @param entry       the entry
      * @param ready       the ready step, required for {@code start.ready}
-     * @param chat        the chat link, required where a chat is offered
      * @param refusal     the refusal, required for {@code start.refused}
      * @param failure     the adoption failure, required for {@code start-epic.adopt-failed}
      * @param recipes     the recipes offered in the project
      * @return the state representation
      */
     public static StartStateResource of(EntryResource entry, @Nullable StartReadyResource ready,
-                                        @Nullable StartChatResource chat, @Nullable StartRefusal refusal, @Nullable AdoptionFailure failure,
+                                        @Nullable StartRefusal refusal, @Nullable AdoptionFailure failure,
                                         List<RecipeRef> recipes) {
         Objects.requireNonNull(entry, FIELD_ENTRY);
         var facts = factsOf(entry, ready, refusal, failure, recipes);
         var items = itemsOf(entry);
-        var links = linksOf(entry, chat, recipes);
+        var links = linksOf(entry, recipes);
         var scope = new OperatorScope(OperatorScopeKind.ENTRY, entry.entryId(), entry.projectId(), null);
         var operator = new OperatorStateResource(scope, entry.state().wireValue(), null, "operator_wait", null,
                 null, null, List.of(), facts, List.of(), items, null, links);
-        return new StartStateResource(operator, entry, ready, chat, refusal, failure, recipes);
+        return new StartStateResource(operator, entry, ready, refusal, failure, recipes);
     }
 
     /**
@@ -217,9 +210,6 @@ public record StartStateResource(
         }
         if (ready != null) {
             start.put(FIELD_READY, ready.toMap());
-        }
-        if (chat != null) {
-            start.put(FIELD_CHAT, chat.toMap());
         }
         if (refusal != null) {
             start.put(FIELD_REFUSAL, refusal.toMap());
@@ -264,7 +254,6 @@ public record StartStateResource(
         StartJson.requireOnlyKnown(startFields, KNOWN_START_FIELDS, TYPE + ".start");
         var entryMap = JsonTree.optionalObject(startFields, FIELD_ENTRY, TYPE);
         var readyMap = JsonTree.optionalObject(startFields, FIELD_READY, TYPE);
-        var chatMap = JsonTree.optionalObject(startFields, FIELD_CHAT, TYPE);
         var refusalMap = JsonTree.optionalObject(startFields, FIELD_REFUSAL, TYPE);
         var failureMap = JsonTree.optionalObject(startFields, FIELD_ADOPTION_FAILURE, TYPE);
         var recipes = StartJson.readEach(StartJson.readObjects(startFields, FIELD_RECIPES), RecipeRef::fromMap);
@@ -272,7 +261,6 @@ public record StartStateResource(
             return new StartStateResource(operator,
                     entryMap.isPresent() ? EntryResource.fromMap(entryMap.get()) : null,
                     readyMap.isPresent() ? StartReadyResource.fromMap(readyMap.get()) : null,
-                    chatMap.isPresent() ? StartChatResource.fromMap(chatMap.get()) : null,
                     refusalMap.isPresent() ? StartRefusal.fromMap(refusalMap.get()) : null,
                     failureMap.isPresent() ? AdoptionFailure.fromMap(failureMap.get()) : null, recipes);
         } catch (IllegalArgumentException e) {
@@ -391,11 +379,10 @@ public record StartStateResource(
         return new OperatorItem(source.sourceId(), facts, List.of());
     }
 
-    private static List<OperatorLink> linksOf(EntryResource entry, @Nullable StartChatResource chat,
-                                              List<RecipeRef> recipes) {
+    private static List<OperatorLink> linksOf(EntryResource entry, List<RecipeRef> recipes) {
         return switch (entry.state()) {
             case CHOOSE -> chooseLinks(entry);
-            case SOURCES -> sourcesLinks(entry, chat);
+            case SOURCES -> sourcesLinks(entry);
             case READY -> readyLinks(entry);
             case RECIPE -> recipeChooseLinks(entry, recipes);
             case RECIPE_CHOOSE -> recipeChooseLinks(entry, recipes);
@@ -414,7 +401,7 @@ public record StartStateResource(
                 abandonLink(entry));
     }
 
-    private static List<OperatorLink> sourcesLinks(EntryResource entry, @Nullable StartChatResource chat) {
+    private static List<OperatorLink> sourcesLinks(EntryResource entry) {
         var links = new ArrayList<OperatorLink>();
         entry.kindOffers().stream().filter(SourceKindOffer::available).forEach(offer -> {
             var id = sourceLinkId(offer.kind());
@@ -422,9 +409,6 @@ public record StartStateResource(
         });
         entry.sources().stream().map(source -> "remove:" + source.sourceId())
                 .forEach(id -> links.add(link(id, OperatorLinkRelation.ABORT, base(entry) + id, false)));
-        if (chat != null) {
-            links.add(link(LINK_CHAT, OperatorLinkRelation.CONSULT, base(entry) + LINK_CHAT, false));
-        }
         links.add(new OperatorLink(LINK_START, OperatorLinkRelation.NEXT, OperatorLink.METHOD_POST,
                 base(entry) + LINK_START, Map.of(), entry.canContinue(), null));
         links.add(abandonLink(entry));
