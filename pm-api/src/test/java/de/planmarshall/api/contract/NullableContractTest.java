@@ -44,10 +44,12 @@ import de.planmarshall.api.system.RuntimeLifecycleState;
 import de.planmarshall.api.system.StopAction;
 
 /**
- * The null contract of the members PLAN-247 re-typed: every parameter or component that now
- * declares {@code @Nullable} accepts an absent value and answers the documented result, and every
- * lookup that refuses absence keeps its exception type. A change that handles the null case the
- * other way (a defaulted component, a silent lookup) fails one of these assertions.
+ * The null contract of the members PLAN-247 re-typed: every parameter or component this class
+ * covers that now declares {@code @Nullable} accepts an absent value and answers the documented
+ * result, and every lookup that refuses absence keeps its exception type. A change that handles the
+ * null case the other way (a defaulted component, a silent lookup) fails one of these assertions.
+ * {@code Display.word} is covered by {@code DisplayTest}; {@code Scenario.description} by
+ * {@code ScenarioNullContractTest} in {@code pm-mock-runtime}.
  */
 @DisplayName("NullableContractTest")
 @EnableGeneratorController

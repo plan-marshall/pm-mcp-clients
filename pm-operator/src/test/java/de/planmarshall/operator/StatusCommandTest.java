@@ -94,6 +94,53 @@ class StatusCommandTest {
     }
 
     @Test
+    @DisplayName("a project whose detail read is refused is shown as the project row alone")
+    void projectWithoutDetailIsShownAsTheRowAlone() throws Exception {
+        var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now());
+        var overview = new ProjectOverviewResponse(List.of(project));
+        var plan = new ActivePlanSummary(
+                            "plan-1",
+                            "Plan One",
+                            "execute",
+                            "running",
+                            null,
+                            Instant.now(),
+                            Instant.now(),
+                            1,
+                            2,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            1,
+                            null,
+                            null
+        );
+        var detail = new ProjectDetailResponse("prj-1", "Project One", List.of(plan), List.of(), List.of());
+
+        fixture.start((request, response) -> {
+            if ("/api/v1/projects".equals(request.target())) {
+                response.json(200, overview.toJson());
+            } else if ("/api/v1/projects/prj-1".equals(request.target())) {
+                response.send(404, null, "");
+            } else if ("/api/v1/status".equals(request.target())) {
+                response.json(200, "{\"version\":\"0.1.0\",\"running_since\":\"2026-11-14T10:00:00Z\",\"workers_count\":1,\"build_slots_used\":0,\"build_slots_total\":4}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        int exitCode = execute("status");
+        var output = out.toString();
+        assertAll(
+                            () -> assertEquals(0, exitCode, err.toString()),
+                            () -> assertTrue(output.contains("Project One"), output),
+                            () -> assertFalse(output.contains(detail.plans().getFirst().title()), output));
+    }
+
+    @Test
     @DisplayName("in German, status output contains no English attention literal when needs kind is null")
     void noEnglishLiteralInGerman() throws Exception {
         var project = new ProjectSummary("prj-1", "Project One", 1, 0, 1, null, false, Instant.now());
