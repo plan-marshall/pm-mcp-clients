@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A pairing code with the grammar of the identifier registry
@@ -65,10 +66,10 @@ public record PairingCode(String value) {
     }
 
     /**
-     * @param raw the input, with or without the dash and in any case
+     * @param raw the input, with or without the dash and in any case, or {@code null}
      * @return {@code true} when the input is a pairing code
      */
-    public static boolean isValid(String raw) {
+    public static boolean isValid(@Nullable String raw) {
         if (raw == null) {
             return false;
         }
@@ -78,10 +79,10 @@ public record PairingCode(String value) {
     /**
      * Compares an operator's input with this code without regarding case, dashes, or spaces.
      *
-     * @param raw the input
+     * @param raw the input, or {@code null}
      * @return {@code true} when the input names this code
      */
-    public boolean matches(String raw) {
+    public boolean matches(@Nullable String raw) {
         if (raw == null) {
             return false;
         }

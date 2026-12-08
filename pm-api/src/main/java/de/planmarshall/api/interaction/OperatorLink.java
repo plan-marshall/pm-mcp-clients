@@ -224,7 +224,7 @@ public record OperatorLink(
      * @return the parsed links, empty if the member is absent
      * @throws IOException if the member is no array of link objects
      */
-    public static List<OperatorLink> fromArray(Object array) throws IOException {
+    public static List<OperatorLink> fromArray(@Nullable Object array) throws IOException {
         if (array == null) {
             return List.of();
         }

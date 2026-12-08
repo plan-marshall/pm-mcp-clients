@@ -954,6 +954,14 @@ class ReportRecordsTest {
         }
 
         @Test
+        @DisplayName("should read an absent from as an empty sender")
+        void shouldReadAnAbsentFrom() throws Exception {
+            var item = ReportItem.fromMap(Map.of("id", Generators.nonBlankStrings().next()));
+
+            assertEquals(new ReportFrom("", null, null), item.from());
+        }
+
+        @Test
         @DisplayName("should refuse a report or a list of reports in the wrong JSON shape and skip non-objects")
         void shouldRefuseWrongShapes() throws Exception {
             var id = Generators.nonBlankStrings().next();

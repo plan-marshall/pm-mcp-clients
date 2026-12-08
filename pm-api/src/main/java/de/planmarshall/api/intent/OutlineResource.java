@@ -77,7 +77,14 @@ public record OutlineResource(
         }
     }
 
-    private static List<DeliverableRecord> requireDeliverables(List<DeliverableRecord> value) {
+    /**
+     * Keeps the deliverables of a cut, refusing an empty set and a duplicate number.
+     *
+     * @param value the deliverables, or {@code null}, which is refused like an empty set
+     * @return the deliverables
+     * @throws IllegalArgumentException if no deliverable is given or a number repeats
+     */
+    private static List<DeliverableRecord> requireDeliverables(@Nullable List<DeliverableRecord> value) {
         var records = value == null ? List.<DeliverableRecord>of() : List.copyOf(value);
         if (records.isEmpty()) {
             throw new IllegalArgumentException("deliverables must not be empty");

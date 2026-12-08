@@ -11,6 +11,7 @@ package de.planmarshall.api.runtime;
 
 import java.io.IOException;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The credential a client presents on every request: the runtime token of a local client, or the
@@ -64,7 +65,7 @@ public interface Authenticator {
      */
     static Authenticator runtimeToken(RuntimeTokenFile file) {
         return new Authenticator() {
-            private volatile String token;
+            private volatile @Nullable String token;
 
             @Override
             public Credential credential() throws IOException {

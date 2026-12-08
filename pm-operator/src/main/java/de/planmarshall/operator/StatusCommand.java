@@ -48,7 +48,14 @@ import picocli.CommandLine.Spec;
  * {@code pm-operator status}: prints the runtime status and overview tree of running projects,
  * plans, and epics from {@code GET /api/v1/status} and {@code GET /api/v1/projects}.
  * Never starts the runtime and writes nothing.
+ * <p>
+ * Sonar's nullness analysis reports {@code java:S2583} for the keys {@code AaJMMrflnXSA1tbH3ZNQ}
+ * and {@code AaJMMrflnXSA1tbH3ZNR} without a line, so the flagged condition cannot be read from
+ * the analysis. A full read of this class finds no condition that the declared
+ * {@code @NullMarked}/{@code @Nullable} contracts make constant; the operator decided to suppress
+ * the two keys for this class (PLAN-245), and the suppression is scoped to this rule.
  */
+@SuppressWarnings("java:S2583")
 @Command(name = "status", description = "Shows the runtime status; never starts the runtime.")
 final class StatusCommand implements Callable<Integer> {
 

@@ -524,6 +524,20 @@ class OverviewRecordsTest {
     }
 
     @Test
+    @DisplayName("reads a project detail with no plans, epics or alongside landings as empty lists")
+    void projectDetailWithoutLists() throws Exception {
+        var projectId = Generators.nonBlankStrings().next();
+
+        var detail = ProjectDetailResponse.fromMap(Map.of("project_id", projectId));
+
+        assertAll("absent lists",
+                () -> assertEquals(projectId, detail.projectId()),
+                () -> assertTrue(detail.plans().isEmpty()),
+                () -> assertTrue(detail.epics().isEmpty()),
+                () -> assertTrue(detail.alongsideLandings().isEmpty()));
+    }
+
+    @Test
     @DisplayName("refuses SSE events that are no object or lack their required fields")
     void eventReadingErrors() {
         assertThrows(JsonFormatException.class, () -> ProjectWorkChangedEvent.fromJson("[]"));

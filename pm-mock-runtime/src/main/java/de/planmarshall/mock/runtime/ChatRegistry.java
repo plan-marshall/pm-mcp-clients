@@ -1349,7 +1349,8 @@ final class ChatRegistry {
         if (EVENT_PLAN_RESUMED.equals(event)) {
             return ACTIVITY_RUNNING;
         }
-        return Objects.requireNonNullElse(JsonTree.string(payload, KEY_ACTIVITY), "");
+        var activity = JsonTree.string(payload, KEY_ACTIVITY);
+        return activity != null ? activity : "";
     }
 
     private static @Nullable NarrativeLine versionLine(Map<String, Object> payload, String at) {
