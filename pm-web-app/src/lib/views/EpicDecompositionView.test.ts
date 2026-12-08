@@ -355,6 +355,8 @@ describe('EpicDecompositionView', () => {
     const rows = within(readBack).getAllByTestId('read-back-row');
     const objective = rows.find((row) => row.textContent?.includes('Objective'));
     expect(objective).toHaveTextContent('a token exchange');
+    // A removal has no new side: the row carries no "+" value, so no "None" is invented.
+    expect(objective?.querySelector('.read-back__after')).toBeNull();
   });
 
   it('shows no plan rows when the instruction’s answer equals the cut', async () => {
@@ -420,6 +422,95 @@ describe('EpicDecompositionView', () => {
     await tick();
     await tick();
     expect(screen.queryByTestId('read-back')).toBeNull();
+  });
+
+  it('drops an agree that lands after the epic switched', async () => {
+    let releaseCheck: ((value: EpicDecomposition) => void) | undefined;
+    let releaseB: ((value: EpicResource) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicResource').mockImplementation((id: string) =>
+      id === 'relay-hardening'
+        ? Promise.resolve(epicResource('pm-mcp-clients'))
+        : new Promise<EpicResource>((resolve) => (releaseB = resolve)),
+    );
+    const passing = cut({ status: 'review', findings: [] });
+    const get = vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(passing);
+    vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(
+      () =>
+        new Promise<EpicDecomposition>((resolve) => {
+          releaseCheck = resolve;
+        }),
+    );
+    const commit = vi.spyOn(apiClient, 'commitDecomposition').mockResolvedValue({
+      status: 'committed',
+      ledger_revision: 4,
+      launchable_plan_count: 2,
+    });
+
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('agree-commit'));
+    await vi.waitFor(() => expect(apiClient.checkDecomposition).toHaveBeenCalled());
+
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
+    await vi.waitFor(() =>
+      expect(apiClient.getEpicResource).toHaveBeenCalledWith('platform-setup'),
+    );
+    releaseB?.(epicResource('plan-marshall'));
+    await vi.waitFor(() => expect(get).toHaveBeenCalledWith('plan-marshall', 'platform-setup'));
+
+    // A's check lands late: it must neither install A's cut nor commit under B's ids.
+    releaseCheck?.(passing);
+    await tick();
+    await tick();
+    expect(commit).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('decomposition-committed')).toBeNull();
+  });
+
+  it('drops a read-back accept that lands after the epic switched', async () => {
+    let releaseCheck: ((value: EpicDecomposition) => void) | undefined;
+    let releaseB: ((value: EpicResource) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicResource').mockImplementation((id: string) =>
+      id === 'relay-hardening'
+        ? Promise.resolve(epicResource('pm-mcp-clients'))
+        : new Promise<EpicResource>((resolve) => (releaseB = resolve)),
+    );
+    const get = vi
+      .spyOn(apiClient, 'getDecomposition')
+      .mockImplementation((_projectId: string, targetId: string) =>
+        Promise.resolve(cut({ epic_id: targetId })),
+      );
+    vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(
+      cut({ epic_id: 'relay-hardening', status: 'read_back', findings: [] }),
+    );
+    vi.spyOn(apiClient, 'checkDecomposition').mockImplementation(
+      () =>
+        new Promise<EpicDecomposition>((resolve) => {
+          releaseCheck = resolve;
+        }),
+    );
+
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    const modal = screen.getByTestId('instruct-modal');
+    const input = within(modal).getByRole('textbox');
+    await fireEvent.input(input, { target: { value: 'change it' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await fireEvent.click(await screen.findByTestId('read-back-accept'));
+    await vi.waitFor(() => expect(apiClient.checkDecomposition).toHaveBeenCalled());
+
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
+    await vi.waitFor(() =>
+      expect(apiClient.getEpicResource).toHaveBeenCalledWith('platform-setup'),
+    );
+    releaseB?.(epicResource('plan-marshall'));
+    await vi.waitFor(() => expect(get).toHaveBeenCalledWith('plan-marshall', 'platform-setup'));
+
+    // A's check of the accepted read-back lands late: B's cut stays on screen.
+    releaseCheck?.(cut({ epic_id: 'relay-hardening', findings: [] }));
+    await tick();
+    await tick();
+    expect(screen.getByTestId('decomposition-title')).toHaveTextContent(
+      'platform-setup · decomposition',
+    );
   });
 
   it('clears the previous epic’s committed banner and dialog when the route switches before the new resource lands', async () => {

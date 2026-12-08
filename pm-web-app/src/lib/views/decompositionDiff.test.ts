@@ -75,6 +75,14 @@ describe('the plan an instruction changed', () => {
     expect(changedPlan(cut([first]), cut([newDependency]))?.planId).toBe('relay-cursor-order');
   });
 
+  it('compares surface elements one by one, never by a delimiter', () => {
+    // A path element may carry a comma; the joined form would hide the change.
+    const first = plan({ expected_surface: ['src/a,b', 'src/c'] });
+    const second = plan({ expected_surface: ['src/a', 'b,src/c'] });
+
+    expect(changedPlan(cut([first]), cut([second]))?.planId).toBe('relay-cursor-order');
+  });
+
   it('prefers a removal over a changed plan, whatever their order', () => {
     const kept = plan();
     const removed = plan({ plan_id: 'relay-auth-v2' });
