@@ -542,6 +542,22 @@ describe('EpicDecompositionView', () => {
     expect(screen.queryByRole('button', { name: 'Lass ihn fallen' })).toBeNull();
   });
 
+  it('offers no Keep act on a staged plan in English or German', async () => {
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+
+    render(EpicDecompositionView);
+    await screen.findByTestId('plan-relay-cursor-order');
+
+    expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+
+    messagesStore.set(loadMessages('de'));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Behalte ihn' })).toBeNull(),
+    );
+    expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
+  });
+
   it('agree checks and commits directly without sending an instruct drop rewrite', async () => {
     const passing = cut({ status: 'review', findings: [] });
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(passing);

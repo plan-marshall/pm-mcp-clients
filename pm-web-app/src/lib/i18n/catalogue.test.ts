@@ -39,6 +39,8 @@ const RETIRED_ACT_KEYS = [
   'decision.waiver.later',
   'decomposition.drop',
   'start.decomposition.drop',
+  'decomposition.keep',
+  'start.decomposition.keep',
 ];
 
 /**
@@ -332,7 +334,6 @@ describe('the catalogue carries every text of the package', () => {
       'start.decomposition.title',
       'start.decomposition.drafting',
       'start.decomposition.plans',
-      'start.decomposition.keep',
       'start.decomposition.edit',
       'start.decomposition.add',
       'start.decomposition.instruct.title',

@@ -82,8 +82,7 @@ describe('the decomposition review', () => {
     expect(kv).not.toHaveTextContent('Order');
   });
 
-  it('renders Keep and Edit as secondary buttons, offers no Drop act in English or German, and shows wire-dropped plans as dropped', async () => {
-    const onKeep = vi.fn();
+  it('renders Edit as a secondary button, offers no Keep or Drop act in English or German, and shows wire-dropped plans as dropped', async () => {
     const withDropped = cut({
       workstreams: [
         cut().workstreams[0]!,
@@ -102,13 +101,10 @@ describe('the decomposition review', () => {
         },
       ],
     });
-    render(DecompositionReviewView, { props: { decomposition: withDropped, onKeep } });
+    render(DecompositionReviewView, { props: { decomposition: withDropped } });
 
-    const keep = screen.getByTestId('plan-keep-relay-auth-v2');
-    expect(keep).toHaveClass('btn--secondary');
-    expect(keep).not.toHaveClass('btn--ghost');
-    await fireEvent.click(keep);
-    expect(onKeep).toHaveBeenCalledWith('relay-auth-v2');
+    expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
 
     const edit = screen.getByTestId('plan-edit-relay-auth-v2');
     expect(edit).toHaveClass('btn--secondary');
@@ -131,6 +127,8 @@ describe('the decomposition review', () => {
         'Bereich überschneidet sich mit relay-cursor-order',
       );
     });
+    expect(screen.queryByRole('button', { name: 'Behalte ihn' })).toBeNull();
+    expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Lass ihn fallen' })).toBeNull();
   });
 

@@ -717,6 +717,23 @@ describe('StartView', () => {
       expect(screen.queryByTestId('decomposition-committed')).toBeNull();
     });
 
+    it('offers no Keep act on a staged plan in English or German', async () => {
+      await adoptEpic();
+      vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(CUT);
+
+      await fireEvent.click(screen.getByTestId('started-decompose'));
+      await screen.findByTestId('plan-edit-relay-cursor-order');
+
+      expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Keep' })).toBeNull();
+
+      messagesStore.set(loadMessages('de'));
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Behalte ihn' })).toBeNull(),
+      );
+      expect(screen.queryByTestId(/^plan-keep-/)).toBeNull();
+    });
+
     it('edits a staged plan, reads the change back, offers no Drop act, and shows a wire-dropped plan as dropped', async () => {
       await adoptEpic();
       const cutWithDropped: EpicDecomposition = {
