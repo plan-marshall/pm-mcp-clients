@@ -2597,6 +2597,30 @@ describe('the shared stream and the counts', () => {
       if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     }
   });
+
+  it('keeps an open stream in place when the recovery timer succeeds', async () => {
+    vi.useFakeTimers();
+    serveRuntime();
+    const subscribe = vi.spyOn(apiClient, 'subscribeEvents');
+    await initRuntime();
+    onState?.('connected');
+    expect(subscribe).toHaveBeenCalledTimes(1);
+
+    vi.spyOn(apiClient, 'getStatus')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(PAIRED_STATUS);
+
+    await retryRuntime();
+    expect(isRuntimeRecovering()).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(RECONNECT_INTERVAL_MS);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(runtimeStore).isOffline).toBe(false);
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe).not.toHaveBeenCalled();
+  });
 });
 
 /**
