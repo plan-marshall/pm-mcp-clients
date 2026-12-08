@@ -14,9 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +27,7 @@ class HttpLinesTest {
 
     @Test
     @DisplayName("reads one line without its CRLF and answers null at the end of the stream")
-    void readsOneLine() throws IOException {
+    void readsOneLine() throws Exception {
         try (var in = new ByteArrayInputStream("hello\r\n".getBytes(StandardCharsets.UTF_8))) {
             assertEquals("hello", HttpLines.readLine(in));
             assertNull(HttpLines.readLine(in), "the end of the stream before any byte is no line");
@@ -38,7 +36,7 @@ class HttpLinesTest {
 
     @Test
     @DisplayName("refuses an end of stream inside a line and a required line at the end")
-    void refusesAnIncompleteLine() throws IOException {
+    void refusesAnIncompleteLine() throws Exception {
         try (var in = new ByteArrayInputStream("hel".getBytes(StandardCharsets.UTF_8))) {
             assertThrows(HttpProtocolException.class, () -> HttpLines.readLine(in));
         }
