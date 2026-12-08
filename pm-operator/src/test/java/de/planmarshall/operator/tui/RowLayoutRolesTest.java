@@ -18,11 +18,13 @@ import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.overview.ProjectDetailResponse;
 import de.planmarshall.api.process.ProcessTree;
 import de.planmarshall.api.project.EnrolledProject;
@@ -43,6 +45,8 @@ import de.planmarshall.operator.system.SystemLevel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The role of every cell the shared grid draws (D3): the state glyph by its state, the need, the id
@@ -147,6 +151,16 @@ class RowLayoutRolesTest {
             text.append(segment.text());
         }
         return text.toString();
+    }
+
+    private static int occurrences(String text, String part) {
+        int count = 0;
+        int index = text.indexOf(part);
+        while (index >= 0) {
+            count++;
+            index = text.indexOf(part, index + part.length());
+        }
+        return count;
     }
 
     /**
@@ -258,12 +272,20 @@ class RowLayoutRolesTest {
     @DisplayName("the reports draw their id bold, their subject by its kind and their facts dim")
     class Reports {
 
-        private TuiRow reportRow() {
+        private static TuiRow reportRow() {
+            return reportRow("en");
+        }
+
+        private static TuiRow reportRow(String locale) {
+            var outcome = MessageCatalogue.format(locale, "overview.ended.outcome", Map.of("outcome", "merged"));
             var report = new ReportItem(REPORT_ID, new ReportFrom(PROJECT, null, REPORT_PLAN),
-                                ReportKind.PLAN_ENDED, REPORT_PLAN + " ended: merged", Map.of(), null,
+                                ReportKind.PLAN_ENDED,
+                                MessageCatalogue.format(locale, "report.subject.plan_ended",
+                                                    Map.of("plan", REPORT_PLAN, "outcome", outcome)),
+                                Map.of("plan", REPORT_PLAN, "outcome", "merged"), null,
                                 Instant.parse("2026-10-20T12:00:00Z"),
                                 Instant.parse("2026-10-20T12:00:00Z"), null, null, null, null);
-            return new ReportsLevel(List.of(report), 1).rows("en").stream()
+            return new ReportsLevel(List.of(report), 1).rows(locale).stream()
                                 .filter(row -> row.id().startsWith(ReportsLevel.REPORT_PREFIX))
                                 .findFirst().orElseThrow();
         }
@@ -278,10 +300,28 @@ class RowLayoutRolesTest {
                                 () -> assertEquals(Style.Role.MUTED, row.getLast().role()));
         }
 
+        @ParameterizedTest(name = "{0}")
+        @CsvSource(delimiter = '|', textBlock = """
+                        en | ended: merged
+                        de | ist beendet: zusammengeführt
+                        """)
+        @DisplayName("an ended plan is named once, and its outcome follows the colon in its role")
+        void endedPlanNamedOnce(String locale, String expectedSubject) {
+            var row = reportRow(locale);
+            var subject = row.layout().cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.TITLE)
+                                .map(RowLayout.Cell::text).findFirst().orElseThrow();
+            var drawn = text(cells(row));
+
+            assertAll(
+                                () -> assertEquals(expectedSubject, subject),
+                                () -> assertEquals(Style.Role.DONE, roleOf(cells(row), expectedSubject)),
+                                () -> assertEquals(1, occurrences(drawn, REPORT_PLAN), drawn));
+        }
+
         @Test
         @DisplayName("the report's subject cell keeps its whole literal text with the roles switched off")
         void plainTextUnchanged() {
-            assertPlainCell(reportRow(), RowLayout.Kind.TITLE, REPORT_PLAN + " ended: merged");
+            assertPlainCell(reportRow(), RowLayout.Kind.TITLE, "ended: merged");
         }
     }
 
@@ -318,25 +358,25 @@ class RowLayoutRolesTest {
             var project = new EnrolledProject(PROJECT, PROJECT, null, ProjectReadiness.READY, null, 2, 0, 0,
                                 Instant.parse("2026-10-20T12:00:00Z"), true, false);
             var rows = new ProjectsExplorerLevel(new ProjectExplorer(List.of(project), List.of(), List.of(),
-                                List.of()), false).rows("en", Clock.systemUTC());
+                                List.of()), false).rows("en",
+                                Clock.fixed(Instant.parse("2026-10-20T12:02:00Z"), ZoneOffset.UTC));
             return rows.stream().filter(candidate -> candidate.id().contains(":fav:" + PROJECT)).findFirst()
                                 .orElseThrow();
         }
 
         @Test
-        @DisplayName("a project that needs the operator carries an attention need cell")
+        @DisplayName("a project that needs the operator names the need in words, in the attention role")
         void needRole() {
-            var need = cells(projectRow()).getFirst().text();
+            var facts = cells(projectRow()).getLast().text();
             assertAll(
-                                () -> assertEquals(Style.Role.ATTENTION, roleOf(cells(projectRow()), need)),
-                                () -> assertTrue(need.startsWith("! ") && !need.startsWith("! ! "), need),
-                                () -> assertTrue(need.contains("2"), need));
+                                () -> assertEquals(Style.Role.ATTENTION, roleOf(cells(projectRow()), facts)),
+                                () -> assertTrue(facts.startsWith("needs you: 2"), facts));
         }
 
         @Test
         @DisplayName("the need cell keeps its whole text with the roles switched off")
         void plainTextUnchanged() {
-            assertPlainCell(projectRow(), RowLayout.Kind.NEED, "! 2");
+            assertPlainCell(projectRow(), RowLayout.Kind.FACTS, "needs you: 2 \u00b7 ready \u00b7 2 min ago");
         }
     }
 

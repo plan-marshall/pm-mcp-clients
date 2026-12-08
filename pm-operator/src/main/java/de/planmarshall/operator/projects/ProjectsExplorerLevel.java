@@ -328,11 +328,13 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
 
     private TuiRow projectRow(String locale, EnrolledProject project, Clock clock, String group) {
         var needs = project.needsOperatorCount() > 0;
-        var needText = needs
-                            ? MessageCatalogue.format(locale, "overview.needs.count",
-                            Map.of("count", project.needsOperatorCount()))
-                            : "";
         var facts = new ArrayList<String>();
+        if (needs) {
+            // the need is named in words where the row has room for them: the twelve-cell need
+            // column cannot hold it in both languages, and the row names the need once
+            facts.add(MessageCatalogue.format(locale, "project.explorer.needs_you",
+                                Map.of("count", project.needsOperatorCount())));
+        }
         facts.add(readiness(locale, project));
         if (project.activePlansCount() > 0 || project.activeEpicsCount() > 0) {
             facts.add(MessageCatalogue.format(locale, "project.explorer.counts",
@@ -343,11 +345,11 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
             facts.add(active);
         }
         var title = (project.isFavourite() ? STAR : "") + OutputSafety.stripControlSequences(project.projectId());
+        var role = needs ? Style.Role.ATTENTION : Style.Role.MUTED;
         return TuiRow.laidOut(projectRowId(group, project.projectId()),
                             RowLayout.builder()
-                                                .need(needs ? needText : "", needs ? Style.Role.ATTENTION : null)
                                                 .title(title)
-                                                .facts(String.join(DOT_SEPARATOR, facts))
+                                                .facts(String.join(DOT_SEPARATOR, facts), role)
                                                 .build(),
                             null, needs, true);
     }

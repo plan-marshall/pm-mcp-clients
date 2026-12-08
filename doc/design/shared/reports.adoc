@@ -333,8 +333,8 @@ Keys of the area `report`, shared by both clients (link:texts-and-languages.adoc
 |{plan} wurde {by, select, operator {von dir} epic {von {epic} ({running} von {scope} gleichzeitig)} recipe {vom Rezept {recipe}} other {}} gestartet
 
 |`report.subject.plan_ended`
-|{plan} ended: {outcome}
-|{plan} ist beendet: {outcome}
+|ended: {outcome}
+|ist beendet: {outcome}
 
 |`report.subject.plan_revised`
 |{plan} was revised: {how, select, replan {re-planned after {trigger}} chat {in a chat} other {{how}}}
@@ -361,8 +361,8 @@ Keys of the area `report`, shared by both clients (link:texts-and-languages.adoc
 |{epic} ist durch: {review, select, ready {die Abschlussprüfung liegt vor} other {das Archivieren führt seine Abschlussprüfung aus}}
 
 |`report.subject.epic_ended`
-|{epic} ended: {end}
-|{epic} ist beendet: {end}
+|ended: {end}
+|ist beendet: {end}
 
 |`report.subject.project_onboarded`
 |{project} is onboarded
