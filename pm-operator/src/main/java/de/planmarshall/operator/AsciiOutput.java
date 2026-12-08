@@ -21,6 +21,11 @@ import de.planmarshall.operator.tui.Glyphs;
  * UTF-8: the writer renders every glyph through {@link Glyphs#ascii(String)}, so no byte above
  * {@code 0x7F} reaches the stream.
  *
+ * <p>A machine-readable run ({@code --json}) is the one exception: its document and its error
+ * stream are never converted, because their escapes carry meaning, and a caller that hands over an
+ * already-converting writer gets it unwrapped (see {@link #of(PrintWriter, Map, boolean)} and
+ * {@link #unwrap(PrintWriter)}).
+ *
  * <p>An escape sequence is never converted — the SGR codes of {@link de.planmarshall.operator.tui.Style}
  * are ASCII — so a coloured glyph keeps its role and a converted one stays inside it. The
  * full-screen path keeps its own conversion in {@code TuiLayout.text()}: this writer is the printed

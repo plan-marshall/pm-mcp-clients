@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
@@ -177,7 +176,7 @@ public final class PmOperator implements Callable<Integer> {
         var environment = context.clientEnvironment().buildEnvironment();
         // A machine-readable document is never glyph-substituted: its escapes carry meaning. Its
         // error stream is exempt as well, because in the console both streams are one writer.
-        var machineReadable = Arrays.asList(args).contains("--json");
+        var machineReadable = machineReadable(args);
         var stdout = AsciiOutput.of(out, environment, machineReadable);
         var stderr = AsciiOutput.of(err, environment, machineReadable);
         var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
@@ -193,6 +192,20 @@ public final class PmOperator implements Callable<Integer> {
         stdout.flush();
         stderr.flush();
         return code;
+    }
+
+    /**
+     * @param args the command line as typed
+     * @return whether the run prints a machine-readable document, in either spelling picocli
+     *         accepts for a boolean option ({@code --json} is the one the help names)
+     */
+    private static boolean machineReadable(String... args) {
+        for (var arg : args) {
+            if ("--json".equals(arg) || "--json=true".equals(arg)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
