@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.api.display.Display;
 import de.planmarshall.api.http.HttpRequest;
+import de.planmarshall.api.http.HttpResponse;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.process.EpicProcess;
@@ -125,9 +126,7 @@ public final class EpicCommand implements Callable<Integer> {
                                 EPICS_API + OperatorUrlUtil.encodePathSegment(epicId) + "/process"));
         }
         if (response.status() == 200) {
-            out.println(response.bodyText());
-            out.flush();
-            return 0;
+            return printEpicJson(out, response);
         }
         // The body decides what a 404 is, exactly as the human path reads it: the resource is read
         // again so a scope's own refusal is never reported as a missing route. The handler renders
@@ -136,12 +135,21 @@ public final class EpicCommand implements Callable<Integer> {
             response = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
             if (response.status() == 200) {
                 // The epic appeared between the two reads: it is the document, not a refusal.
-                out.println(response.bodyText());
-                out.flush();
-                return 0;
+                return printEpicJson(out, response);
             }
         }
         throw new OperatorRefusedException("epic " + epicId, response);
+    }
+
+    /**
+     * @param out      the command's output
+     * @param response the runtime's 200 answer
+     * @return the exit code of a document that was printed
+     */
+    private static int printEpicJson(PrintWriter out, HttpResponse response) {
+        out.println(response.bodyText());
+        out.flush();
+        return 0;
     }
 
     /**

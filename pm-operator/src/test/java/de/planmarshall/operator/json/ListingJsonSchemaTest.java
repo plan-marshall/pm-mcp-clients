@@ -69,7 +69,7 @@ class ListingJsonSchemaTest {
     @Test
     @DisplayName("status --json prints the runtime's status document unchanged")
     void statusDocument() throws Exception {
-        var body = "{\"status\":\"ready\",\"version\":\"0.9.0\",\"pid\":42}";
+        var body = "{ \"status\" : \"ready\", \"version\" : \"0.9.0\", \"pid\" : 42 }";
         serve(request -> "/api/v1/status".equals(request) ? body : null);
 
         var run = execute("status", "--json");
