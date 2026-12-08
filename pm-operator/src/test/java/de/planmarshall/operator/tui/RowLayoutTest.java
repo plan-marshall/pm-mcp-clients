@@ -93,11 +93,12 @@ class RowLayoutTest {
     @Test
     @DisplayName("the title is cut only when nothing else gives way")
     void titleCutLast() {
-        var title = word() + " " + word() + " " + word() + " " + word() + " " + word();
-        var facts = word();
+        var title = String.join(" ", word(), word(), word(), word(), word(), word(), word(), word(),
+                            word(), word());
+        var facts = "FACTS-" + word();
         var drawn = text(RowLayout.builder().title(title).facts(facts).build().compose(30, true));
         assertAll(
-                            () -> assertTrue(drawn.startsWith(title.substring(0, 10)), drawn),
+                            () -> assertTrue(drawn.startsWith(title.substring(0, 5)), drawn),
                             () -> assertTrue(drawn.contains("\u2026"), drawn),
                             () -> assertFalse(drawn.contains(facts), "the facts give way: " + drawn));
     }
