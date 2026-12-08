@@ -80,8 +80,10 @@ describe('ListenerOffView', () => {
       currentLocale.set('en');
       messagesStore.set(loadMessages('en'));
       themeChoiceStore.set('system');
-      applyTheme('system');
-      expect(document.documentElement.dataset.theme).not.toBe('dark');
+      // The light theme is what `system` resolves to here (no matchMedia); it makes the dark this
+      // case applies an observable change rather than the state the previous case left.
+      applyTheme('light');
+      expect(document.documentElement.dataset.theme).toBe('light');
       vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
         loadMessages(locale as 'en' | 'de'),
       );
@@ -107,7 +109,7 @@ describe('ListenerOffView', () => {
         currentLocale.set('en');
         messagesStore.set(loadMessages('en'));
         themeChoiceStore.set('system');
-        applyTheme('system');
+        applyTheme('light');
       }
     });
   });

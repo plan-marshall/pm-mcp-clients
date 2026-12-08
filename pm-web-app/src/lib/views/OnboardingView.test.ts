@@ -369,12 +369,14 @@ describe('OnboardingView component', () => {
       currentLocale.set('en');
       messagesStore.set(loadMessages('en'));
       themeChoiceStore.set('system');
-      applyTheme('system');
+      // The light theme is what `system` resolves to here (no matchMedia); it makes the dark this
+      // case applies an observable change rather than the state the previous case left.
+      applyTheme('light');
     }
 
     it('offers the theme and language choices in the machine branch and applies them at once', async () => {
       restoreChoices();
-      expect(document.documentElement.dataset.theme).not.toBe('dark');
+      expect(document.documentElement.dataset.theme).toBe('light');
       vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
         loadMessages(locale as 'en' | 'de'),
       );
@@ -383,7 +385,7 @@ describe('OnboardingView component', () => {
         render(OnboardingView);
 
         // The machine branch draws the step frame; the project branch draws its own view instead.
-        expect(screen.getByTestId('onboarding-view')).toBeInTheDocument();
+        screen.getByTestId('onboarding-view');
         const preferences = screen.getByTestId('onboarding-preferences');
         expect(within(preferences).getByTestId('onboarding-theme-dark')).toBeInTheDocument();
         expect(within(preferences).getByTestId('onboarding-language-toggle')).toBeInTheDocument();
@@ -403,7 +405,7 @@ describe('OnboardingView component', () => {
 
     it('offers the same choices in the project-onboarding branch and applies them at once', async () => {
       restoreChoices();
-      expect(document.documentElement.dataset.theme).not.toBe('dark');
+      expect(document.documentElement.dataset.theme).toBe('light');
       runtimeStore.update((state) => ({
         ...state,
         currentRoute: 'project-onboarding',
@@ -420,7 +422,7 @@ describe('OnboardingView component', () => {
         render(OnboardingView);
 
         // The project branch's own view answers the failed read: the machine frame never draws it.
-        expect(await screen.findByTestId('project-onboarding-error')).toBeInTheDocument();
+        await screen.findByTestId('project-onboarding-error');
         const preferences = screen.getByTestId('onboarding-preferences');
         expect(within(preferences).getByTestId('onboarding-theme-dark')).toBeInTheDocument();
         expect(within(preferences).getByTestId('onboarding-language-toggle')).toBeInTheDocument();
