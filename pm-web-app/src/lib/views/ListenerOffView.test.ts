@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
-import { render, screen, within, fireEvent } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import type { Writable } from 'svelte/store';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/svelte';
 import ListenerOffView from './ListenerOffView.svelte';
 import { heldFigure } from '../stores/heldFigure';
 import { runtimeStore } from '../stores/runtime';
 import * as runtimeModule from '../stores/runtime';
+import { currentLocale, messagesStore } from '../i18n';
+import { apiClient } from '../api/client';
+import { themeChoiceStore } from '../shell/preferences';
 import { makeRuntimeState } from '../test/runtimeState';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -67,6 +71,38 @@ describe('ListenerOffView', () => {
 
       expect(within(view).queryByTestId('mascot-figure')).toBeNull();
       expect(view.querySelector('img')).toBeNull();
+    });
+  });
+
+  describe('the choices', () => {
+    it('offers the theme and language choices and applies them at once', async () => {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+      themeChoiceStore.set('system');
+      vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
+        loadMessages(locale as 'en' | 'de'),
+      );
+
+      try {
+        render(ListenerOffView);
+
+        expect(screen.getByTestId('listener-off-preferences')).toBeInTheDocument();
+        expect(screen.getByTestId('listener-off-theme-dark')).toBeInTheDocument();
+        expect(screen.getByTestId('listener-off-language-toggle')).toBeInTheDocument();
+
+        await fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+        expect(get(themeChoiceStore)).toBe('dark');
+        expect(document.documentElement.dataset.theme).toBe('dark');
+
+        await fireEvent.click(screen.getByTestId('listener-off-language-toggle'));
+        await waitFor(() => expect(get(currentLocale)).toBe('de'));
+        // The texts are in the other language now: the theme option reads German.
+        expect(screen.getByTestId('listener-off-theme-dark')).toHaveTextContent('Dunkel');
+      } finally {
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
+        themeChoiceStore.set('system');
+      }
     });
   });
 
