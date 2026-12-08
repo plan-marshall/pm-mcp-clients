@@ -72,6 +72,9 @@ public final class PlanViewLevel {
     private static final String ARG_PHASE = "phase";
     private static final String STATUS_DONE = "done";
     private static final String STATUS_SUBMITTED = "submitted";
+    private static final String STATUS_FAILED = "failed";
+    private static final String OUTCOME_SUCCESS = "success";
+    private static final String OUTCOME_FAILURE = "failure";
     private static final String DETAIL_INDENT = "    ";
     private static final String CHILD_INDENT = "  ";
 
@@ -638,10 +641,10 @@ public final class PlanViewLevel {
             return null;
         }
         return switch (status.toLowerCase(Locale.ROOT)) {
-            case STATUS_DONE, STATUS_SUBMITTED, "success" -> Style.Role.DONE;
+            case STATUS_DONE, STATUS_SUBMITTED, OUTCOME_SUCCESS -> Style.Role.DONE;
             case "running", "executing" -> Style.Role.RUNNING;
             case "waiting", "waiting_for_you" -> Style.Role.ATTENTION;
-            case "failed", "failure" -> Style.Role.DANGER;
+            case STATUS_FAILED, OUTCOME_FAILURE -> Style.Role.DANGER;
             default -> null;
         };
     }
@@ -662,8 +665,8 @@ public final class PlanViewLevel {
         }
         var state = status.trim().toLowerCase(Locale.ROOT);
         var word = outcome.trim().toLowerCase(Locale.ROOT);
-        return (("done".equals(state) || "submitted".equals(state)) && "success".equals(word))
-                            || ("failed".equals(state) && "failure".equals(word));
+        return ((STATUS_DONE.equals(state) || STATUS_SUBMITTED.equals(state)) && OUTCOME_SUCCESS.equals(word))
+                            || (STATUS_FAILED.equals(state) && OUTCOME_FAILURE.equals(word));
     }
 
     private static String taskFacts(String locale, LeafTask task) {
