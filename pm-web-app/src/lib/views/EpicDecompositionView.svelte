@@ -17,6 +17,7 @@
     type StagedPlanRecord,
   } from '../api/client';
   import { runtimeStore, navigateTo } from '../stores/runtime';
+  import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
   /**
@@ -57,13 +58,33 @@
 
   $effect(() => {
     if (!epicId) {
+      loadedFor = '';
+      resetForSwitch();
       isLoading = false;
       return;
     }
     if (epicId === loadedFor) return;
     loadedFor = epicId;
+    resetForSwitch();
     void load(true);
   });
+
+  /**
+   * A switch is a new epic: nothing of the one before it survives — not the cut with its banner,
+   * not the error, not a read-back, and not the resolved project or an open dialog. The dialog is
+   * closed so an instruction can never post the old epic's project under the new epic's id.
+   */
+  function resetForSwitch(): void {
+    cut = null;
+    committed = null;
+    readBack = null;
+    errorMessage = null;
+    loadError = null;
+    dialogError = '';
+    instructOpen = false;
+    projectId = '';
+    projectResolvedFor = '';
+  }
 
   onDestroy(() => {
     if (unsubscribeEvents) {
@@ -264,12 +285,22 @@
     after: string;
   }
 
+  let readBackPlan = $derived.by<ChangedPlan | null>(() => {
+    if (!readBack) return null;
+    if (instructPlanId) {
+      return {
+        planId: instructPlanId,
+        before: planOf(readBack.before, instructPlanId),
+        after: planOf(readBack.after, instructPlanId),
+      };
+    }
+    return changedPlan(readBack.before, readBack.after);
+  });
+
   let readBackRows = $derived.by<DiffRow[]>(() => {
-    if (!readBack) return [];
-    const planId = instructPlanId ?? firstChangedPlan(readBack.before, readBack.after);
-    if (!planId) return [];
-    const before = planOf(readBack.before, planId);
-    const after = planOf(readBack.after, planId);
+    if (!readBackPlan) return [];
+    const before = readBackPlan.before;
+    const after = readBackPlan.after;
     const rows: DiffRow[] = [];
     const pairs: Array<[string, string, string]> = [
       [$t('decomposition.objective'), before?.objective ?? '', after?.objective ?? ''],
@@ -289,32 +320,6 @@
     }
     return rows;
   });
-
-  function planOf(value: EpicDecomposition, planId: string): StagedPlanRecord | null {
-    for (const workstream of value.workstreams) {
-      for (const plan of workstream.staged_plans) {
-        if (plan.plan_id === planId) return plan;
-      }
-    }
-    return null;
-  }
-
-  function firstChangedPlan(before: EpicDecomposition, after: EpicDecomposition): string | null {
-    for (const workstream of after.workstreams) {
-      for (const plan of workstream.staged_plans) {
-        const old = planOf(before, plan.plan_id);
-        if (
-          !old ||
-          old.objective !== plan.objective ||
-          old.expected_surface.join(',') !== plan.expected_surface.join(',') ||
-          old.dependencies.join(',') !== plan.dependencies.join(',')
-        ) {
-          return plan.plan_id;
-        }
-      }
-    }
-    return after.workstreams[0]?.staged_plans[0]?.plan_id ?? null;
-  }
 
   let erroredPlans = $derived(new Set(errorFindings.flatMap((finding) => finding.affected_plans)));
 
@@ -446,7 +451,7 @@
 
     {#if readBack}
       <div class="read-back" data-testid="read-back">
-        <h3>{$t('decomposition.read_back.title', { plan: instructPlanId ?? '—' })}</h3>
+        <h3>{$t('decomposition.read_back.title', { plan: readBackPlan?.planId ?? '—' })}</h3>
         {#if readBackRows.length === 0}
           <p class="text-muted">{$t('decomposition.none')}</p>
         {:else}

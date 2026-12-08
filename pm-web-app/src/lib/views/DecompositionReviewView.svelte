@@ -15,7 +15,7 @@
   export let readBack: {
     planId: string;
     before: StagedPlanRecord | null;
-    after: StagedPlanRecord;
+    after: StagedPlanRecord | null;
   } | null = null;
   export let busy = false;
   export let onInstruct: (planId: string | null, instruction: string) => void = () => {};
@@ -123,14 +123,16 @@
             {/if}
           </dd>
         {/if}
-        <dt>{$t('start.decomposition.after')}</dt>
-        <dd class="decomposition-review__new" data-testid="read-back-after">
-          + {readBack.after.title}
-          {#if readBack.after.objective}
-            <span> · {readBack.after.objective}</span>
-          {/if}
-          <span> · {readBack.after.expected_surface.join(', ')}</span>
-        </dd>
+        {#if readBack.after}
+          <dt>{$t('start.decomposition.after')}</dt>
+          <dd class="decomposition-review__new" data-testid="read-back-after">
+            + {readBack.after.title}
+            {#if readBack.after.objective}
+              <span> · {readBack.after.objective}</span>
+            {/if}
+            <span> · {readBack.after.expected_surface.join(', ')}</span>
+          </dd>
+        {/if}
       </dl>
       <div class="decomposition-review__actions">
         <Button variant="primary" data-testid="read-back-accept" disabled={busy} onclick={onAccept}>

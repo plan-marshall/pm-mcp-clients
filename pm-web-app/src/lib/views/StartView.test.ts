@@ -786,7 +786,9 @@ describe('StartView', () => {
         'a token exchange',
       );
       expect(within(readBack).queryByTestId('read-back-after')).toBeNull();
-      expect(screen.getByTestId('agree-commit')).toBeInTheDocument();
+      // The read-back stands in place of the review: Agree follows its Accept, never before it.
+      expect(screen.getByTestId('read-back-accept')).toBeInTheDocument();
+      expect(screen.queryByTestId('agree-commit')).toBeNull();
     });
 
     it('edits a staged plan, reads the change back, offers no Drop act, and shows a wire-dropped plan as dropped', async () => {
