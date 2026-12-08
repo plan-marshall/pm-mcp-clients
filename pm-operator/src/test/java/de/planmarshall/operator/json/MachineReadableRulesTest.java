@@ -134,6 +134,17 @@ class MachineReadableRulesTest {
     }
 
     @Test
+    @DisplayName("plan --changes beside --json is refused: it selects another read")
+    void changesWithJsonIsRefused() {
+        var planId = Generators.letterStrings(4, 10).next();
+        writeLiveRecord();
+
+        var run = execute("plan", planId, "--changes", "--json");
+
+        assertRefusedWithErrorDocument(run, "plan <id> --changes --json");
+    }
+
+    @Test
     @DisplayName("a refused --json read prints the error document on stderr and no document on stdout")
     void refusedReadPrintsTheErrorDocument() throws Exception {
         writeLiveRecord();

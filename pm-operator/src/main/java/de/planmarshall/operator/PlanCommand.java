@@ -266,6 +266,12 @@ public final class PlanCommand implements Callable<Integer> {
             throw new OperatorRefusedException(MessageCatalogue.format(locale,
                                 "operator.json.watch_conflict", Map.of()));
         }
+        if (json && (changes || changesFile != null || activity != null)) {
+            // These select another read than the process tree: printing the tree instead would
+            // answer a document the caller did not ask for.
+            throw new OperatorRefusedException(MessageCatalogue.format(locale,
+                                "operator.json.selector_conflict", Map.of()));
+        }
         if (conflictingChangesFlag() != null) {
             return refuseOrThrow(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
         }

@@ -62,6 +62,14 @@ class RefusalJsonDocumentTest {
     }
 
     @Test
+    @DisplayName("a known code in another spelling is still that code")
+    void knownCodeInAnotherSpellingKeepsItsWireWord() {
+        var exception = refusal(409, "{\"error\":\"PROJECT_NOT_ENROLLED\"}");
+
+        assertEquals("project_not_enrolled", RefusalRenderer.errorCode(exception));
+    }
+
+    @Test
     @DisplayName("a 404 that names no code is route_missing")
     void routeMissingNamesItsKind() {
         assertEquals("route_missing", RefusalRenderer.errorCode(refusal(404, "")));

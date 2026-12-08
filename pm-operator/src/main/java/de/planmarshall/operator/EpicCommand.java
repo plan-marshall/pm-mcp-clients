@@ -134,6 +134,12 @@ public final class EpicCommand implements Callable<Integer> {
         // a machine-readable run's refusal as the error document, the body-worded 404 included.
         if (response.status() == 404) {
             response = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
+            if (response.status() == 200) {
+                // The epic appeared between the two reads: it is the document, not a refusal.
+                out.println(response.bodyText());
+                out.flush();
+                return 0;
+            }
         }
         throw new OperatorRefusedException("epic " + epicId, response);
     }

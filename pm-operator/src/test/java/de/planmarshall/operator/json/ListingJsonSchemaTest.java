@@ -22,7 +22,6 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.function.Function;
 
-import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.OperatorContext;
 import de.planmarshall.operator.PmOperator;
@@ -42,9 +41,8 @@ import org.junit.jupiter.api.io.TempDir;
  * ({@code doc/design/terminal-client/01-commands.adoc}, Machine-Readable Output; Q-26 of 2026-12-08:
  * pass-through for every verb but {@code plans --json}).
  * <p>
- * The contract is the bytes: a pass-through verb prints the body the read served, unchanged, so a
- * document that rewrote or dropped a field would fail here. {@code status --json} re-serialises the
- * tree it read, so its own case asserts the same tree instead of the same bytes.
+ * The contract is the bytes: every verb prints the body the read served, unchanged, so a document
+ * that rewrote or dropped a field would fail here.
  */
 @DisplayName("ListingJsonSchemaTest (--json of the listing verbs)")
 @EnableGeneratorController
@@ -69,18 +67,14 @@ class ListingJsonSchemaTest {
     }
 
     @Test
-    @DisplayName("status --json prints the runtime's status tree")
+    @DisplayName("status --json prints the runtime's status document unchanged")
     void statusDocument() throws Exception {
         var body = "{\"status\":\"ready\",\"version\":\"0.9.0\",\"pid\":42}";
         serve(request -> "/api/v1/status".equals(request) ? body : null);
 
         var run = execute("status", "--json");
 
-        assertAll(
-                            () -> assertEquals(0, run.exitCode(), "status --json exits 0: " + run.err()),
-                            () -> assertEquals(JsonTree.asObject(JsonTree.parse(body)),
-                                                JsonTree.asObject(JsonTree.parse(run.out())),
-                                                "the status document is the runtime's tree: " + run.out()));
+        assertPassedThrough(run, body, "status --json");
     }
 
     @Test

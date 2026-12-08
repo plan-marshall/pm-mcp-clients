@@ -249,11 +249,15 @@ public final class RefusalRenderer {
     /**
      * @param exception the refusal
      * @return the code the machine-readable error document names: the runtime's wire code when the
-     *         body carried a code-shaped token, otherwise the kind's own name ({@code route_missing},
-     *         {@code unreadable}, or {@code refused} for a local condition and for a legacy body that
-     *         put a sentence where a code belongs)
+     *         refusal resolves one (a known code in any spelling), the body's own code-shaped token
+     *         for a code this client does not know, otherwise the kind's own name
+     *         ({@code route_missing}, {@code unreadable}, or {@code refused} for a local condition
+     *         and for a legacy body that put a sentence where a code belongs)
      */
     static String errorCode(OperatorRefusedException exception) {
+        if (exception.code() != null) {
+            return exception.code().wire();
+        }
         var rawCode = exception.rawCode();
         if (rawCode != null && CODE_SHAPED.matcher(rawCode).matches()) {
             return rawCode;
