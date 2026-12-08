@@ -191,11 +191,11 @@ A listing verb prints one JSON document on stdout when it is given `--json`, and
 |`GET /api/v1/decisions`, or `GET /api/v1/questions` on a `404`
 
 |`reports --json`
-|The unread reports page: `unread_count`, `items`, `has_older`, `older_count`.
+|The unread reports page: `unread_count`, `items`, `has_older`, `older_count`, and `oldest_unread_time` when the runtime serves one.
 |`GET /api/v1/reports`
 
 |`projects --list --json`
-|The projects document: `projects`, one entry per enrolled project.
+|The projects document the runtime serves at that route: the explorer's `favourites`, `recent`, `all_projects` and `being_added`, or the overview's `projects` on a runtime that answers that shape.
 |`GET /api/v1/projects`
 
 |`system --json`
@@ -213,9 +213,10 @@ A listing verb prints one JSON document on stdout when it is given `--json`, and
 
 * *`project_id` on every plan and every epic.* A `plans --json` document concatenates every project's detail, so one `plan_id` may occur in two projects. Every entry of `plans` and of `epics` therefore carries `project_id`, the project the entry was read from, and every plan nested in an epic's `plans` array carries it too. A consumer keys a plan by the pair `project_id` and `plan_id`.
 * *`needs` names its project differently.* A needs entry carries no `project_id`: its project is the nested object `project`, and the entry names the project as `project.id`. Each document's project attribution is read in its own shape, never in the other's.
-* *`plans --json --ended`* prints the ended-work document the runtime serves, the same document `status --ended --json` prints: without `--project`, `GET /api/v1/status?ended=true`; with one, `GET /api/v1/projects/<project_id>/ended`. The key set is the ended work's (`items`, `page`, `total_pages`, `has_newer`, `has_older`).
+* *`plans --json --ended`* prints the ended-work document the runtime serves, the same document `status --ended --json` prints: the ended work of every project, or of the one `--project <project_id>` names. The key set is the ended work's (`project_id`, `items`, `page`, `total_pages`, `has_newer`, `has_older`).
 * *A stopped runtime* answers `plans --json` with `{"running":false,"projects":[],"plans":[],"epics":[],"needs":[]}` — the four empty collections, so a script needs no special case — and `status --json` and `system --json` with `{"running":false}`. All three exit `0`.
-* *Errors.* A machine-readable run answers every error as one document on stderr, `{"error": "<code>", "message": "<one line>"}`, with a non-zero exit. `<code>` is the runtime's wire code where the refusal carries one (`project_not_enrolled`, ...); `route_missing` for a `404` the runtime does not know; `unreadable` for a body that is no refusal; `refused` for a condition the client finds itself; `operator_checks` for an operator act the gate refused; and `internal_fault` for any other failure. A usage error (an unknown verb, option or option value) is human text and exits `2`; it is no document, because none was produced.
+* *A view-only option does not change the document.* `--by`, `--by-epic`, `--filter`, `--depth`, `--tokens` and `--all` shape what a screen shows; a `--json` run prints the runtime's document whatever they say.
+* *Errors.* A machine-readable run answers a refused read, and any error the verb raises, as one document on stderr, `{"error": "<code>", "message": "<one line>"}`, with a non-zero exit. `<code>` is the runtime's wire code where the refusal carries one (`project_not_enrolled`, ...); `route_missing` for a `404` the runtime does not know; `unreadable` for a body that is no refusal; `refused` for a condition the client finds itself, and for a body that puts a sentence where a code belongs; `operator_checks` for an operator act the gate refused; and `internal_fault` for any other failure. A usage error (an unknown verb, option or option value) is human text and exits `2`; it is no document, because none was produced.
 * *What has no `--json`.* `find` has none — a search is a choice to open, so `find --json` is a usage error — and `--watch` combined with `--json` is refused with the `refused` error document and exit `1`, because a watch is a stream of frames, never one document.
 
 [#one-surface]
