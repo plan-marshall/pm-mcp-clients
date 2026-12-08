@@ -138,14 +138,16 @@
         <Button variant="primary" data-testid="read-back-accept" disabled={busy} onclick={onAccept}>
           {$t('start.decomposition.accept')}
         </Button>
-        <Button
-          variant="secondary"
-          data-testid="read-back-instruct"
-          disabled={busy}
-          onclick={onInstructAgain}
-        >
-          {$t('start.decomposition.instruct_again')}
-        </Button>
+        {#if readBack.after}
+          <Button
+            variant="secondary"
+            data-testid="read-back-instruct"
+            disabled={busy}
+            onclick={onInstructAgain}
+          >
+            {$t('start.decomposition.instruct_again')}
+          </Button>
+        {/if}
         <Button variant="ghost" data-testid="read-back-discard" disabled={busy} onclick={onDiscard}>
           {$t('start.decomposition.discard')}
         </Button>

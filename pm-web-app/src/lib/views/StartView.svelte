@@ -1261,16 +1261,9 @@
           onAccept={() => (decompositionReadBack = null)}
           onInstructAgain={() => {
             const readBack = decompositionReadBack;
-            if (!readBack) return;
-            const plan = readBack.after ?? readBack.before;
-            const words = plan?.objective ?? plan?.title ?? '';
-            if (!words) return;
-            if (readBack.after) {
-              void instructDecomposition(readBack.planId, words);
-            } else {
-              // A removal leaves no plan in the cut to edit: the words go back as a rewrite.
-              void instructDecomposition(null, words, 'rewrite');
-            }
+            const plan = readBack?.after;
+            if (!readBack || !plan) return;
+            void instructDecomposition(readBack.planId, plan.objective ?? plan.title);
           }}
           onDiscard={discardReadBack}
           onDraftAgain={(instruction) => void instructDecomposition(null, instruction, 'rewrite')}
