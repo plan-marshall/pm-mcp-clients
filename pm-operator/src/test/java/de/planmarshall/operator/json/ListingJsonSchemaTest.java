@@ -233,6 +233,31 @@ class ListingJsonSchemaTest {
                                                 "the refusal names the runtime's code: " + run.err()));
     }
 
+    @Test
+    @DisplayName("a 404 that names an unknown code beside a trace is still no missing route")
+    void unreadableDetailRefusalIsNoMissingRoute() throws Exception {
+        var projectId = Generators.letterStrings(4, 10).next();
+        writeLiveRecord();
+        var traced = "{\"error\":\"some_new_code\",\"message\":\"boom\\n\\tat X.y(Z.java:1)\"}";
+        fixture.start((request, response) -> {
+            if (("/api/v1/status?project=" + projectId).equals(request.target())) {
+                response.json(200, "{\"status\":\"ready\"}");
+            } else if (("/api/v1/projects/" + projectId).equals(request.target())) {
+                response.send(404, null, traced);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var run = execute("status", "--json", "--project", projectId);
+
+        assertAll(
+                            () -> assertEquals(1, run.exitCode(), "an unreadable refusal exits 1: " + run.out()),
+                            () -> assertEquals("", run.out(), "no other document reaches stdout: " + run.out()),
+                            () -> assertEquals("unreadable", code(run.err()),
+                                                "the body is no missing route: " + run.err()));
+    }
+
     /**
      * Serves the status read and answers the project detail with one status and body.
      *
