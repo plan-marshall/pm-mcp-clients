@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -21,9 +23,9 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.OperatorContext;
@@ -176,7 +178,7 @@ class ListingJsonSchemaTest {
                             "the plan document is the runtime's: " + run.out());
     }
 
-    private void serve(java.util.function.Function<String, String> bodyFor) throws IOException {
+    private void serve(Function<String, String> bodyFor) throws IOException {
         writeLiveRecord();
         fixture.start((request, response) -> {
             var body = bodyFor.apply(request.target());
@@ -212,7 +214,7 @@ class ListingJsonSchemaTest {
         return document;
     }
 
-    private static java.util.Set<String> keys(String text) throws IOException {
+    private static Set<String> keys(String text) throws IOException {
         return parse(text).keySet();
     }
 

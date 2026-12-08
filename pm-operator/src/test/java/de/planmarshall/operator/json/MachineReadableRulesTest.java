@@ -15,15 +15,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Map;
 
-import de.cuioss.test.generator.Generators;
-import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.OperatorContext;
@@ -164,7 +165,7 @@ class MachineReadableRulesTest {
         return err.isBlank() ? "" : JsonTree.string(objectOf(err), "message");
     }
 
-    private static java.util.Map<String, Object> objectOf(String err) {
+    private static Map<String, Object> objectOf(String err) {
         try {
             var document = JsonTree.asObject(JsonTree.parse(err.strip()));
             assertNotNull(document, "the refusal is the error document: " + err);
