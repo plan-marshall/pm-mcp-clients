@@ -20,7 +20,7 @@ workstream: WS-05
 
 > **Re-grounding 2026-12-07** (cleanup, read-only, at `main` `616e64c6`; NOT an emit; binds over the body and the earlier notes where they differ; the claim verdicts are stamped `by ui-improvements/cleanup`). NOT emit-ready: PLAN-48, PLAN-50 and PLAN-241 have not landed and PLAN-24 is parked, so most checks would read 'not verified' unless the operator allows a 'now' part. The hand-off still names the plan-marshall lane (runbook is the lane in use), and CLI-UX-V-05 asserts a full-screen epic the design denies.
 
-> **Landing note 2026-12-07 (PLAN-50 landed, #763 `2a139b34`; `landings/PLAN-50.md`):** the column grid shipped with six majors the verification must look at: the worker row of the system view draws state first (`RowLayout.java:177`), the need cell is 12 wide including `! ` and cuts German and two-word needs, the printed tree's plain text gained `· success`, the ended-work rows and `EpicViewLevel` are off the grid, `noRowRepeatsAFact` cannot fail on its first assertion, and the grid is off below 100 columns (80×24). A repair plan is the operator's word; if it is staged, this verification follows it. PLAN-48 (D1 landed alone, #760; D4 and D5 open) and PLAN-24 still gate this plan.
+> **Landing note 2026-12-07 (PLAN-50 landed, #763 `2a139b34`; `landings/PLAN-50.md`):** the column grid shipped with six majors the verification must look at: the worker row of the system view draws state first (`RowLayout.java:177`), the need cell is 12 wide including `! ` and cuts German and two-word needs, the printed tree's plain text gained `· success`, the ended-work rows and `EpicViewLevel` are off the grid, `noRowRepeatsAFact` cannot fail on its first assertion, and the need cell cuts long kind words (the 12-cell width and the no-grid-below-100 rule are the operator's decisions of 2026-12-03, not defects). **Correction and update 2026-12-08:** the repair plan is staged as PLAN-246 `cli-column-grid-repair` (five deliverables: the worker row order, the printed tree text, the private grids, the tests, the design text); this verification follows it and declares it. PLAN-48 (D1 landed alone, #760; D4 and D5 open) and PLAN-24 still gate this plan.
 
 ## Objective
 
@@ -90,7 +90,7 @@ Run the presentation checks and the key-task walk of the terminal client against
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-07, PLAN-44, PLAN-240, PLAN-50, PLAN-14, PLAN-30, PLAN-34, PLAN-05, PLAN-24, PLAN-15, PLAN-36, PLAN-48, PLAN-84, PLAN-86, PLAN-76
+- Depends on: PLAN-07, PLAN-44, PLAN-240, PLAN-50, PLAN-14, PLAN-30, PLAN-34, PLAN-05, PLAN-24, PLAN-15, PLAN-36, PLAN-48, PLAN-84, PLAN-86, PLAN-76, PLAN-246
 - Dependency notes (moved out of the declaration by the cleanup of 2026-12-05, which holds plan ids only so that `corpus dependencies` can read it; the text is unchanged): `PLAN-07` (`cli-terminal-design-docs`), `PLAN-44` (`cli-colour-roles-and-brand`, with the style and glyph classes of the former `PLAN-38`), `PLAN-50` (`cli-column-grid`), and, from the former `PLAN-40` and `PLAN-56` (superseded), `PLAN-14` (shipped), `PLAN-30`, `PLAN-34`, `PLAN-05` (shipped), `PLAN-24`, `PLAN-15` (shipped), `PLAN-36`, `PLAN-42`, `PLAN-48`, `PLAN-84`, `PLAN-86`, `PLAN-76` (`shared-port-assignment`)
 - Overlaps with: other verification plans may update the same analysis matrix (one shared file)
 - Adjacent to: the plans verified; their code stays untouched
