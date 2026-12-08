@@ -44,6 +44,8 @@ workstream: WS-07
 
 > **Split 2026-12-07 (the operator, handle-open item 19: "1"; binds over the body, the Re-Scoped section of 2026-11-30 and every earlier note where they differ). THIS plan is now PART B.** PART A, the start's chat, is staged as **PLAN-244** `cli-start-chat-dialogue` (`ChatDialogue` replaced by the shared dialogue, the terminal-only `start.chat.*` keys and the seven `pm-api` chat types deleted, the `StartApi` poll stops on an interrupt, the entry case of `WorkActionsClient.chatRoutes`, the start chat evidence): deliverable 3 below and every Expected Surface line that serves it LEFT this spec. What stays here: the routing of the DECISION subjects in `WorkActionsClient.chatRoutes` (plan-decision, epic-decision, entry-decision, workspace-decision; the entry chat case is PLAN-244's), D1 the decision's chat (with `decision.chat.answered` for the answered-elsewhere line, decision (f2)), D4 the menus (only the queued-revision, view and row cases), D5 the evidence (`DecisionChatIT`, `PLAN-140.txt`, `26-cleanup.adoc:50`, the "(iPad)" example of `14-transcripts-decisions.adoc:258`) and the folded PLAN-225 and PLAN-138 residue; D2 (the review and decomposition chats) stays blocked and out. With the residue this part passes the six-deliverable guard: its outline splits the residue off if the count says so, and says so. ORDER (the operator): PLAN-241 first, then PLAN-244, then this plan; this plan edits `WorkActionsClient.java` and the packs after PLAN-244 and rebases on it. Not emitted; the emit is the operator's word.
 
+> **Landing note 2026-12-08 (PLAN-244 landed, #762 `c7616d31`; `landings/PLAN-244.md`; binds over the body and every earlier note where they differ).** Part A is done: the start's chat runs in the shared dialogue (`StartDialogue.java:897-906`), `ChatDialogue` and the seven `pm-api` chat types are gone, and the entry case of `WorkActionsClient.chatRoutes` stands (`:639-645`, `prefix` `:785-791`). The dependency on it is met. `WorkChatDialogue` changed for it (`displaySubject` `:170,:215`, `ProposalKind.DESCRIPTION` `:1181,:1290`, the `"plan".equals(kind)` version guard `:1300`, `ChatScopeKind.ENTRY` `:1386-1390`, a `StartPrompt` overload `:279`): re-read every anchor of this spec that names those files. An empty first line now leaves the start chat and KEEPS it; Ctrl+C inside it returns to `start.sources` (`:314-317`), by the shared convention. Deliverable 5's "start chat case" is done by `ChatDialogueIT.startChatInEnglishAndGerman` and `PLAN-244.txt`: it needs no new case. **Deliverable 6 is folded in** (the orchestrator, confidence 74): a German regression, the dead `StartApi` chat surface, an orphan false text and vacuous assertions the PLAN-244 landing found, all on files this plan edits anyway (`WorkChatDialogue`, `WorkActionsClient`, the packs). Size: with deliverable 6 the plan carries five live deliverables (3 is a stub, 2 stays blocked on O10); the outline says whether the count calls for a split, and the residue of deliverable 6 is the part to split off first.
+
 ## Objective
 
 The dialogue of PLAN-138 and PLAN-139 holds for every place a chat opens; the terminal has the plan's, the epic's and ended work's. This plan adds
@@ -99,6 +101,18 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
  - Skills: pm-dev-java:junit-core, pm-dev-java:junit-integration, pm-dev-java-cui:cui-testing, pm-documents:ref-asciidoc
  - Done when:
    - The ITs pass with `-Pintegration-tests` and assert the screen (evidence order: `test-first`).
+6. **The start chat's residue (PLAN-244 landing, #762; `landings/PLAN-244.md`)**
+ - What:
+   - **The German dative.** `start.chat.subject` (`start.de.properties:43`) is the nominative "ein neuer Plan in {project}" and is passed as `{subject}` into prepositional German messages: `operator.actions.chat.left` (`operator.de.properties:377`, the leave line of every empty first line: "Chat verlassen; er bleibt bei ein neuer Plan in X."), `control.chat.ended` (`control.de.properties:257`), `control.chat.new_confirm.body` (`:306`), `control.chat.ended_elsewhere` (`:307`), `control.chat.carried` (`:309`) and the retention line at `operator.de.properties:541` (HYPOTHESIS, named by the analysis, not re-read). The deleted `start.chat.kept` read "bei einem neuen Plan"; this is a regression. Make each read right for a plan and an epic ("bei einem neuen Plan in X", "bei einem neuen Epic in X") by a dative select argument or a rewording of the carrier message, and move the expectation of `ChatDialogueIT` (`:271`, which pins "bei ein neuer Plan in pm-mcp-clients") with it. English stays.
+   - **The dead start-chat surface of `StartApi`.** `openEntryChat` (`:132`), `entryChatTurn` (`:148`), `entryChatPage` (`:176`), `isWriting` (`:185`), `answerEntryChatProposal` (`:200`), `endEntryChat` (`:214`), `REPLY_WAIT` (`:56`), the two-argument constructor (`:72`) and `ReplyWait` (`:336`) have no production caller since `ChatDialogue` left (`git grep` at `c7616d31` finds only `new StartApi(context)` at `StartDialogue.java:106` and `WorkActionDialogue.java:470`). Delete them with their `StartApiTest` cases (`:185-345`). The interrupt guarantee PLAN-244 asked for belongs to the poll the start chat now runs, `WorkActionsClient.awaitReply` (`:577-606`, already interrupt-aware): give it one test for the kind `entry`.
+   - **The orphan text.** `control.chat.wait_ended` (`control.{en,de}.properties:267`) has no user left and says "an empty line ends the chat and stops the reply", which is false now: delete it from both packs and from any catalogue test that lists it.
+   - **Tests that cannot fail.** `StartStateResource` can no longer carry a `chat` link, so `assertNull(state.link("chat"))` at `pm-mock-runtime/src/test/java/de/planmarshall/mock/StartContractTest.java:217,227` and `StartScenarioTest.java:818,863,878` are vacuous: remove them, or replace each with an assertion about what the state does carry.
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+ - Done when:
+   - A catalogue test with the German expectation as a literal asserts the six carrier messages for a plan and for an epic, and the IT expects the dative (evidence order: `test-first`).
+   - `git grep -nE "entryChatTurn|openEntryChat|endEntryChat|answerEntryChatProposal|entryChatPage" -- pm-operator/src/main` finds no line, and a test interrupts the thread that waits in `WorkActionsClient.awaitReply` for an entry chat and asserts the wait ends without the next read (evidence order: `test-first`).
+   - `git grep -n "chat.wait_ended" -- pm-api pm-operator pm-web-app/src` finds no line, and no `link("chat")` assertion on `StartStateResource` remains (evidence order: `none`).
 
 ## Standing Constraints
 
@@ -164,6 +178,14 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java` — present at HEAD 33aed802 (cleanup 2026-11-28, declared surface understated)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java` — present at HEAD 33aed802 (cleanup 2026-11-28, declared surface understated)
 - OBSERVED: `doc/design/terminal-client/26-cleanup.adoc` — present at HEAD 33aed802 (amendment 2026-11-28)
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StartApi.java` — present at `c7616d31` (deliverable 6: the dead chat surface leaves)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/StartApiTest.java` — present at `c7616d31` (deliverable 6)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/actions/WorkActionsClientTest.java` — present at `c7616d31` (deliverable 6: the interrupt test of `awaitReply`)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/ChatDialogueIT.java` — present at `c7616d31` (deliverable 6: the German expectation, `:271`)
+- OBSERVED: `pm-api/src/main/resources/messages/operator.de.properties` — present at `c7616d31` (deliverable 6: `:377`, `:541`)
+- OBSERVED: `pm-api/src/main/resources/messages/operator.en.properties` — present at `c7616d31` (deliverable 6)
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/StartContractTest.java` — present at `c7616d31` (deliverable 6: `:217,227`)
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/StartScenarioTest.java` — present at `c7616d31` (deliverable 6: `:818,863,878`)
 
 ## Dependencies and Sequencing
 
