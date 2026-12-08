@@ -145,6 +145,50 @@ class MachineReadableRulesTest {
     }
 
     @Test
+    @DisplayName("plan --json before a subcommand is refused: the subcommand prints its own output")
+    void jsonOnPlanSubcommandIsRefused() {
+        writeLiveRecord();
+
+        var run = execute("plan", "--json", "report", "some-plan");
+
+        assertRefusedWithErrorDocument(run, "plan --json report");
+    }
+
+    @Test
+    @DisplayName("reports --json before read is refused: read prints its own output")
+    void jsonOnReportsSubcommandIsRefused() {
+        writeLiveRecord();
+
+        var run = execute("reports", "--json", "read", "--all");
+
+        assertRefusedWithErrorDocument(run, "reports --json read");
+    }
+
+    @Test
+    @DisplayName("an epic's coded refusal survives a re-read that is only a missing route")
+    void epicKeepsTheCodedRefusal() throws Exception {
+        var epicId = Generators.letterStrings(4, 10).next();
+        writeLiveRecord();
+        fixture.start((request, response) -> {
+            if (("/api/v1/epics/" + epicId).equals(request.target())) {
+                response.send(404, null, "{\"error\":\"scope_not_found\"}");
+            } else if (("/api/v1/epics/" + epicId + "/process").equals(request.target())) {
+                response.send(404, null, "");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var run = execute("epic", epicId, "--json");
+
+        assertAll(
+                            () -> assertEquals(1, run.exitCode(), "a refused epic exits 1: " + run.out()),
+                            () -> assertEquals("", run.out(), "no document reaches stdout: " + run.out()),
+                            () -> assertEquals("scope_not_found", errorCode(run.err()),
+                                                "the coded refusal is the one reported: " + run.err()));
+    }
+
+    @Test
     @DisplayName("a refused --json read prints the error document on stderr and no document on stdout")
     void refusedReadPrintsTheErrorDocument() throws Exception {
         writeLiveRecord();

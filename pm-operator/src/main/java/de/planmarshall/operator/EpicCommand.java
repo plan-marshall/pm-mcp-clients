@@ -132,10 +132,16 @@ public final class EpicCommand implements Callable<Integer> {
         // again so a scope's own refusal is never reported as a missing route. The handler renders
         // a machine-readable run's refusal as the error document, the body-worded 404 included.
         if (response.status() == 404) {
-            response = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
-            if (response.status() == 200) {
+            var resource = runtime.send(HttpRequest.get(EPICS_API + OperatorUrlUtil.encodePathSegment(epicId)));
+            if (resource.status() == 200) {
                 // The epic appeared between the two reads: it is the document, not a refusal.
-                return printEpicJson(out, response);
+                return printEpicJson(out, resource);
+            }
+            if (new OperatorRefusedException("epic " + epicId, resource).kind()
+                                != OperatorRefusedException.Kind.ROUTE_MISSING) {
+                // The resource names a refusal of its own; a re-read that is only a missing route
+                // keeps the process's coded refusal, which is the one that says what happened.
+                response = resource;
             }
         }
         throw new OperatorRefusedException("epic " + epicId, response);

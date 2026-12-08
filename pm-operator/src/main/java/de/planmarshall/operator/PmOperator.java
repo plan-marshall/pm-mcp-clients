@@ -188,6 +188,8 @@ public final class PmOperator implements Callable<Integer> {
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, command, _) ->
                             handleExecutionException(exception, command, context, stderr, machineReadable));
+        commandLine.setExecutionStrategy(parseResult ->
+                            executeSelected(parseResult, context, stderr, machineReadable));
         var code = commandLine.execute(selection.args().toArray(String[]::new));
         stdout.flush();
         stderr.flush();
@@ -251,6 +253,43 @@ public final class PmOperator implements Callable<Integer> {
         commandLine.setExecutionExceptionHandler((exception, executed, _) ->
                             handleExecutionException(exception, executed, context, err, false));
         return commandLine;
+    }
+
+    /**
+     * Runs the command the arguments selected, refusing first a {@code --json} that was given to a
+     * verb which only hands it down to a subcommand: the subcommand's output is its own, and would be
+     * human text beside a machine-readable flag.
+     *
+     * @param parseResult the parsed command line
+     * @param context     the operator context
+     * @param err         standard error
+     * @param machineReadable whether the run prints a machine-readable document
+     * @return the exit code
+     */
+    private static int executeSelected(CommandLine.ParseResult parseResult, OperatorContext context,
+                        PrintWriter err, boolean machineReadable) {
+        var handingDown = machineReadable ? jsonHandedToSubcommand(parseResult) : null;
+        if (handingDown != null) {
+            RefusalRenderer.renderJson(err, context.locale(),
+                                new OperatorRefusedException(MessageCatalogue.format(context.locale(),
+                                                    "operator.json.subcommand_conflict",
+                                                    Map.of("verb", handingDown))));
+            return EXIT_FAILURE;
+        }
+        return new CommandLine.RunLast().execute(parseResult);
+    }
+
+    /**
+     * @param parseResult the parsed command line
+     * @return the verb whose {@code --json} a selected subcommand would ignore, or {@code null}
+     */
+    private static @Nullable String jsonHandedToSubcommand(CommandLine.ParseResult parseResult) {
+        for (var current = parseResult; current != null; current = current.subcommand()) {
+            if (current.hasMatchedOption("--json") && current.subcommand() != null) {
+                return current.commandSpec().name();
+            }
+        }
+        return null;
     }
 
     private static int handleParameterException(CommandLine.ParameterException ex, OperatorContext context) {
