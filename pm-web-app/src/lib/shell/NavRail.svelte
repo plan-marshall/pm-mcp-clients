@@ -1,17 +1,13 @@
 <script lang="ts">
-  import {
-    runtimeStore,
-    navigateTo,
-    openAttention,
-    openRunningWork,
-    openStartPage,
-  } from '../stores/runtime';
+  import { runtimeStore, openStartPage } from '../stores/runtime';
   import { attentionStore } from '../stores/attention';
   import { currentLocale, setLocale, t } from '../i18n';
   import { THEME_CHOICES, type ThemeChoice } from '../theme';
   import { RAIL_GROUPS, activeNavRoute, type ShellNavItem } from './nav';
   import BrandMark from '../components/BrandMark.svelte';
   import CountBadge from '../components/CountBadge.svelte';
+  import NavLink from '../components/NavLink.svelte';
+  import { navItemHref, activateNavItem } from './navActions';
   import Icon from '../components/Icon.svelte';
   import { mascotFiguresOnScreen } from '../components/MascotFigure.svelte';
 
@@ -142,19 +138,15 @@
             {#each group.items as item (item.id)}
               {@const count = countOf(item)}
               <li class="nav-rail__entry">
-                <button
-                  type="button"
-                  class="nav-rail__item"
-                  class:nav-rail__item--active={active === item.route}
-                  data-testid={item.testId}
-                  aria-current={active === item.route ? 'page' : undefined}
+                <NavLink
+                  href={navItemHref(item)}
+                  class={active === item.route
+                    ? 'nav-rail__item nav-rail__item--active'
+                    : 'nav-rail__item'}
+                  testId={item.testId}
+                  current={active === item.route ? 'page' : undefined}
                   title={collapsed ? $t(item.labelKey) : undefined}
-                  onclick={() =>
-                    item.id === 'needs'
-                      ? openAttention()
-                      : item.id === 'running'
-                        ? void openRunningWork()
-                        : navigateTo(item.route)}
+                  onActivate={() => activateNavItem(item)}
                 >
                   <Icon name={item.icon} size={20} />
                   <span class="nav-rail__item-label">{$t(item.labelKey)}</span>
@@ -167,7 +159,7 @@
                       />
                     </span>
                   {/if}
-                </button>
+                </NavLink>
               </li>
             {/each}
           </ul>
@@ -335,7 +327,8 @@
     min-inline-size: 0;
   }
 
-  .nav-rail__item {
+  .nav-rail__entry :global(.nav-rail__item) {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -346,14 +339,16 @@
     font-size: var(--text-base);
     color: var(--color-text-secondary);
     text-align: start;
+    text-decoration: none;
   }
 
-  .nav-rail__item:hover {
+  .nav-rail__entry :global(.nav-rail__item:hover) {
     background-color: var(--color-bg-subtle);
     color: var(--color-text-primary);
+    text-decoration: none;
   }
 
-  .nav-rail__item--active {
+  .nav-rail__entry :global(.nav-rail__item--active) {
     background-color: var(--color-brand-subtle);
     color: var(--color-brand);
     font-weight: 600;
@@ -367,7 +362,7 @@
     white-space: nowrap;
   }
 
-  .nav-rail--collapsed .nav-rail__item {
+  .nav-rail--collapsed .nav-rail__entry :global(.nav-rail__item) {
     justify-content: center;
   }
 

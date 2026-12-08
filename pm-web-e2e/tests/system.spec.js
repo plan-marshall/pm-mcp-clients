@@ -29,7 +29,7 @@ test.describe('System View, Runtime Lifecycle & Cleanup (UC-SYS-1..3)', () => {
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
 
     // Navigate to System view
-    const systemNavBtn = page.getByRole('button', { name: /System/i });
+    const systemNavBtn = page.getByRole('link', { name: /System/i });
     await expect(systemNavBtn).toBeVisible();
     await systemNavBtn.click();
     await expect(page.getByTestId('system-view')).toBeVisible();
@@ -157,7 +157,7 @@ test.describe('System: figures, filters, upgrade, and cleanup preview (UC-SYS-1.
     await page.evaluate(() => localStorage.clear());
     await page.goto('/#code=KXQB-MRTN');
     await expect(page.locator('.app-header__machine')).toContainText('Machine:');
-    await page.getByRole('button', { name: /System/i }).click();
+    await page.getByRole('link', { name: /System/i }).click();
     await expect(page.getByTestId('system-view')).toBeVisible();
   });
 
