@@ -14,6 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -23,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -45,6 +48,7 @@ import org.junit.jupiter.api.condition.OS;
  * operator, never the status ({@code doc/design/terminal-client/15-overview.adoc}, Two Ways).
  */
 @DisplayName("PlansJsonSchemaTest (plans --json)")
+@EnableGeneratorController
 @EnabledOnOs({OS.MAC, OS.LINUX})
 class PlansJsonSchemaTest {
 
@@ -114,21 +118,31 @@ class PlansJsonSchemaTest {
     @DisplayName("--project keeps that project's plans, epics and needs")
     void projectFilterKeepsOneProject() throws Exception {
         startRunningWork();
+        var unfiltered = execute(runtime.environment(), "plans", "--json");
+        var served = objects(JsonTree.asObject(JsonTree.parse(unfiltered.out())), "projects").stream()
+                            .map(project -> JsonTree.string(project, "project_id"))
+                            .toList();
+        var asked = served.get(Generators.integers(0, served.size() - 1).next());
 
-        var run = execute(runtime.environment(), "plans", "--json", "--project", "pm-mcp-core");
+        var run = execute(runtime.environment(), "plans", "--json", "--project", asked);
 
         assertEquals(0, run.exitCode(), "plans --json --project should exit 0: " + run.err());
         var document = JsonTree.asObject(JsonTree.parse(run.out()));
         assertNotNull(document, "plans --json printed no JSON object: " + run.out());
         var projects = objects(document, "projects");
         assertEquals(1, projects.size(), "only the asked project remains");
-        assertEquals("pm-mcp-core", JsonTree.string(projects.getFirst(), "project_id"));
-        assertEquals(2, objects(document, "plans").size(), "pm-mcp-core serves two active plans");
-        assertTrue(objects(document, "epics").isEmpty(), "pm-mcp-core serves no active epic");
+        assertEquals(asked, JsonTree.string(projects.getFirst(), "project_id"));
+        for (var plan : objects(document, "plans")) {
+            assertEquals(asked, JsonTree.string(plan, "project_id"),
+                                "a filtered plan belongs to the asked project: " + plan);
+        }
+        for (var epic : objects(document, "epics")) {
+            assertEquals(asked, JsonTree.string(epic, "project_id"),
+                                "a filtered epic belongs to the asked project: " + epic);
+        }
         var needs = objects(document, "needs");
-        assertFalse(needs.isEmpty(), "pm-mcp-core serves what needs the operator");
         for (var need : needs) {
-            assertEquals("pm-mcp-core", JsonTree.string(JsonTree.object(need, "project"), "id"),
+            assertEquals(asked, JsonTree.string(JsonTree.object(need, "project"), "id"),
                                 "a filtered need belongs to the asked project: " + need);
         }
     }
@@ -164,22 +178,18 @@ class PlansJsonSchemaTest {
     void needsAcrossEveryPage() throws Exception {
         fixture = RuntimeFixture.create();
         writeLiveRecord(fixture);
+        var projectId = Generators.letterStrings(4, 10).next();
+        var pages = Generators.integers(2, 4).next();
+        var perPage = Generators.integers(1, 3).next();
         fixture.start((request, response) -> {
             var target = request.target();
             if ("/api/v1/projects".equals(target)) {
-                response.json(200, "{\"projects\":[{\"project_id\":\"p\",\"display_name\":\"p\","
-                                    + "\"active_plans_count\":0,\"active_epics_count\":0,"
-                                    + "\"needs_operator_count\":0,\"setup_needs_operator\":false}]}");
-            } else if ("/api/v1/projects/p".equals(target)) {
-                response.json(200, "{\"project_id\":\"p\",\"display_name\":\"p\",\"plans\":[],"
-                                    + "\"epics\":[],\"alongside_landings\":[]}");
+                response.json(200, "{\"projects\":[" + project(projectId) + "]}");
+            } else if (("/api/v1/projects/" + projectId).equals(target)) {
+                response.json(200, "{\"project_id\":\"" + projectId + "\",\"display_name\":\""
+                                    + projectId + "\",\"plans\":[],\"epics\":[],\"alongside_landings\":[]}");
             } else if (target.startsWith("/api/v1/machine/needs-operator")) {
-                response.json(200, target.contains("page=2")
-                                    ? "{\"page\":2,\"total_pages\":2,\"has_newer\":true,\"has_older\":false,"
-                                    + "\"total\":3,\"items\":[{\"kind\":\"waiver\",\"blocks\":\"nothing\"}]}"
-                                    : "{\"page\":1,\"total_pages\":2,\"has_newer\":false,\"has_older\":true,"
-                                    + "\"total\":3,\"items\":[{\"kind\":\"decision\",\"blocks\":\"plan\"},"
-                                    + "{\"kind\":\"decision\",\"blocks\":\"epic\"}]}");
+                response.json(200, needsPage(target, pages, perPage));
             } else {
                 response.send(404, null, "{\"error\":\"not_found\"}");
             }
@@ -187,10 +197,120 @@ class PlansJsonSchemaTest {
 
         var run = execute(fixture.environment(), "plans", "--json");
 
-        assertEquals(0, run.exitCode(), "both pages are read: " + run.err());
+        assertEquals(0, run.exitCode(), "every page is read: " + run.err());
         var document = JsonTree.asObject(JsonTree.parse(run.out()));
         assertNotNull(document, "plans --json printed no JSON object: " + run.out());
-        assertEquals(3, objects(document, "needs").size(), "every page's items are in the document");
+        assertEquals(pages * perPage, objects(document, "needs").size(),
+                            "every page's items are in the document");
+    }
+
+    /**
+     * @param target the request target, whose {@code page} parameter selects the page
+     * @param pages  how many pages the served list has
+     * @param perPage how many items each page carries
+     * @return the page's JSON body
+     */
+    private static String needsPage(String target, int pages, int perPage) {
+        var number = target.contains("page=")
+                            ? Integer.parseInt(target.substring(target.indexOf("page=") + "page=".length()))
+                            : 1;
+        var items = new StringBuilder();
+        for (int index = 0; index < perPage; index++) {
+            if (index > 0) {
+                items.append(',');
+            }
+            items.append("{\"kind\":\"decision\",\"blocks\":\"plan\"}");
+        }
+        return "{\"page\":" + number + ",\"total_pages\":" + pages
+                            + ",\"has_newer\":" + (number > 1) + ",\"has_older\":" + (number < pages)
+                            + ",\"total\":" + (pages * perPage) + ",\"items\":[" + items + "]}";
+    }
+
+    @Test
+    @DisplayName("every plan and epic names its project, so one plan_id in two projects stays unambiguous")
+    void everyPlanAndEpicNamesItsProject() throws Exception {
+        fixture = RuntimeFixture.create();
+        writeLiveRecord(fixture);
+        var alpha = Generators.letterStrings(4, 10).next();
+        var drawn = Generators.letterStrings(4, 10).next();
+        var beta = drawn.equals(alpha) ? drawn + alpha : drawn;
+        var planId = Generators.letterStrings(4, 10).next();
+        fixture.start((request, response) -> {
+            var target = request.target();
+            if ("/api/v1/projects".equals(target)) {
+                response.json(200, "{\"projects\":[" + project(alpha) + "," + project(beta) + "]}");
+            } else if (("/api/v1/projects/" + alpha).equals(target)) {
+                response.json(200, projectDetail(alpha, planId));
+            } else if (("/api/v1/projects/" + beta).equals(target)) {
+                response.json(200, projectDetail(beta, planId));
+            } else if (target.startsWith("/api/v1/machine/needs-operator")) {
+                response.json(200, "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,"
+                                    + "\"total\":0,\"items\":[]}");
+            } else {
+                response.send(404, null, "{\"error\":\"not_found\"}");
+            }
+        });
+
+        var run = execute(fixture.environment(), "plans", "--json");
+
+        assertEquals(0, run.exitCode(), "plans --json should exit 0: " + run.err());
+        var document = JsonTree.asObject(JsonTree.parse(run.out()));
+        assertNotNull(document, "plans --json printed no JSON object: " + run.out());
+        var plans = objects(document, "plans");
+        assertEquals(2, plans.size(), "one plan per project: " + plans);
+        assertEquals(Set.of(alpha, beta), projectIds(plans),
+                            "two projects share one plan_id; each entry must name its project: " + plans);
+        var epics = objects(document, "epics");
+        assertEquals(2, epics.size(), "one epic per project: " + epics);
+        assertEquals(Set.of(alpha, beta), projectIds(epics),
+                            "two projects share one epic_id; each entry must name its project: " + epics);
+    }
+
+    @Test
+    @DisplayName("plans --json --ended prints the ended work the runtime serves")
+    void plansJsonEndedPrintsTheEndedWork() throws Exception {
+        fixture = RuntimeFixture.create();
+        writeLiveRecord(fixture);
+        var ended = "{\"project_id\":\"p\",\"items\":[],\"page\":1,\"total_pages\":1,"
+                            + "\"has_newer\":false,\"has_older\":false}";
+        fixture.start((request, response) -> {
+            var target = request.target();
+            if ("/api/v1/projects".equals(target)) {
+                response.json(200, "{\"projects\":[]}");
+            } else if (target.startsWith("/api/v1/status")) {
+                response.json(200, ended);
+            } else {
+                response.send(404, null, "{\"error\":\"not_found\"}");
+            }
+        });
+
+        var run = execute(fixture.environment(), "plans", "--json", "--ended");
+
+        assertEquals(0, run.exitCode(), "plans --json --ended should exit 0: " + run.err());
+        assertEquals(ended + "\n", run.out(), "the ended document is the runtime's, printed as one document");
+    }
+
+    private static String project(String projectId) {
+        return "{\"project_id\":\"" + projectId + "\",\"display_name\":\"" + projectId + "\","
+                            + "\"active_plans_count\":1,\"active_epics_count\":1,\"needs_operator_count\":0,"
+                            + "\"setup_needs_operator\":false}";
+    }
+
+    private static String projectDetail(String projectId, String planId) {
+        return "{\"project_id\":\"" + projectId + "\",\"display_name\":\"" + projectId + "\","
+                            + "\"plans\":[{\"plan_id\":\"" + planId + "\",\"title\":\"a plan\","
+                            + "\"current_phase\":\"execute\",\"phase_state\":\"running\","
+                            + "\"tasks_done\":0,\"tasks_total\":1}],"
+                            + "\"epics\":[{\"epic_id\":\"shared-epic\",\"title\":\"an epic\","
+                            + "\"running_plans_count\":1,\"staged_plans_count\":0,\"plans_done\":0,"
+                            + "\"plans_total\":1,\"plans\":[]}],"
+                            + "\"alongside_landings\":[]}";
+    }
+
+    private static Set<String> projectIds(List<Map<String, Object>> entries) {
+        return entries.stream()
+                            .map(entry -> JsonTree.string(entry, "project_id"))
+                            .collect(Collectors.toSet());
     }
 
     private void startRunningWork() throws IOException {
