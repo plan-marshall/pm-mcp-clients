@@ -246,6 +246,24 @@ describe('the decomposition review', () => {
     expect(send).not.toHaveAttribute('aria-disabled');
   });
 
+  it('shows only the removed plan’s old line when the read-back has no new side', () => {
+    render(DecompositionReviewView, {
+      props: {
+        decomposition: cut({ findings: [] }),
+        readBack: {
+          planId: 'relay-auth-v2',
+          before: cut().workstreams[1]!.staged_plans[0]!,
+          after: null,
+        },
+      },
+    });
+
+    const readBack = screen.getByTestId('decomposition-read-back');
+    expect(readBack).toHaveTextContent('relay-auth-v2: old against new');
+    expect(within(readBack).getByTestId('read-back-before')).toHaveTextContent('a token exchange');
+    expect(within(readBack).queryByTestId('read-back-after')).toBeNull();
+  });
+
   it('disables agree while checks fail with disabledReason and agrees once passing', async () => {
     const agree = vi.fn();
     const { rerender } = render(DecompositionReviewView, {
