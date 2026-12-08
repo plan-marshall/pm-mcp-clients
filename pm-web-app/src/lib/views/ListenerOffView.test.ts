@@ -106,6 +106,35 @@ describe('ListenerOffView', () => {
     });
   });
 
+  describe('the alert', () => {
+    it('announces the static message, never the choices or the reconnect act', () => {
+      runtimeStore.update((state) => ({ ...state, listenerClosedAt: new Date().toISOString() }));
+
+      render(ListenerOffView);
+      const view = screen.getByTestId('listener-off-view');
+      const alert = within(view).getByRole('alert');
+
+      // The static message is what the alert announces: the title and the closed-at line.
+      expect(within(alert).getByRole('heading', { level: 1 })).toHaveTextContent(
+        'This machine is not reachable over the network now',
+      );
+      expect(alert).toHaveTextContent('Its network access was turned off at');
+
+      // The controls are not part of the announcement: neither the choices nor the act.
+      expect(within(alert).queryByRole('radio')).toBeNull();
+      expect(within(alert).queryByRole('button')).toBeNull();
+      expect(within(alert).queryByTestId('listener-off-preferences')).toBeNull();
+      expect(
+        alert.contains(screen.getByTestId('listener-off-preferences')),
+      ).toBe(false);
+      expect(
+        alert.contains(
+          screen.getByRole('button', { name: loadMessages('en')['web.offline.reconnecting'] }),
+        ),
+      ).toBe(false);
+    });
+  });
+
   describe('the narrow page', () => {
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'ListenerOffView.svelte'));
 
@@ -141,8 +170,9 @@ describe('ListenerOffView', () => {
 
       render(ListenerOffView);
       const view = screen.getByTestId('listener-off-view');
+      const alert = within(view).getByRole('alert');
 
-      expect(view).toHaveAttribute('role', 'alert');
+      expect(alert).toHaveTextContent('This machine is not reachable over the network now');
       expect(within(view).getByRole('heading', { level: 1 })).toHaveTextContent(
         'This machine is not reachable over the network now',
       );
