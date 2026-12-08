@@ -5,9 +5,9 @@
 # One capture per line, pipe separated:
 #   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
 #
-# The project screen is the `.after` screen of Enter on the overview's first row; the system view's
-# workers are the `.after` screen of `system`, `j`, `j`, Enter. The reports are the `.after` screen
-# of R.
+# The project screen is the `.after` screen of `j` eighteen times (past the needs rows) and Enter on
+# the overview's first project; the system view's workers are the `.after` screen of `system`, `j`,
+# `j`, Enter. The reports are the `.after` screen of R.
 
 project-by-plan-120x30-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | jjjjjjjjjjjjjjjjjj\n
 

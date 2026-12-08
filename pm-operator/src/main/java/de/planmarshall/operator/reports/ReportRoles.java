@@ -11,8 +11,10 @@ package de.planmarshall.operator.reports;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.report.ReportItem;
 import de.planmarshall.operator.OperatorStyle;
 import de.planmarshall.operator.tui.Glyphs;
@@ -25,13 +27,12 @@ import de.planmarshall.operator.tui.Style;
  */
 public final class ReportRoles {
 
-    /** The words of the outcomes whose ended row takes the danger role, in both languages. */
-    private static final List<String> DANGER_WORDS = List.of("aborted", "cancelled", "abandoned", "returned",
-                        "abgebrochen", "storniert", "aufgegeben", "zurückgegeben");
+    /** The wire keys {@code overview.ended.outcome} renders, in the order the catalogue lists them. */
+    private static final List<String> OUTCOMES = List.of("completed", "merged", "no_change", "handed_back",
+                        "returned", "cancelled", "abandoned", "released", "aborted");
 
-    /** The words of the outcomes whose ended row takes the done role, in both languages. */
-    private static final List<String> DONE_WORDS = List.of("merged", "completed", "zusammengeführt",
-                        "abgeschlossen");
+    /** The languages the report's subject can be rendered in. */
+    private static final List<String> LANGUAGES = List.of("en", "de");
 
     private ReportRoles() {
     }
@@ -53,8 +54,9 @@ public final class ReportRoles {
 
     /**
      * The outcome arrives as the text the subject carries, not as the wire key the ended work's row
-     * gets: the server renders it, so it may read {@code merged (#214)}. The wire key is taken when
-     * the text is one, and the outcome's words otherwise, in either language.
+     * gets: the server renders it, so it may read {@code merged (#214)}. The supplied outcome alone
+     * decides when there is one, so a neutral outcome stays neutral; a report without one is decided
+     * from the word its subject carries after {@code ended:} or {@code beendet:}.
      *
      * @param item the ended report
      * @return the outcome's role, or {@code null} when its words name none
@@ -62,16 +64,27 @@ public final class ReportRoles {
     private static Style.@Nullable Role endedRole(ReportItem item) {
         var params = item.subjectParams();
         var spoken = spokenOutcome(params.get("outcome"), params.get("end"));
-        var direct = OperatorStyle.stateRole(token(spoken));
+        return outcomeRole(spoken.isEmpty() ? endedTail(item.subject()) : spoken);
+    }
+
+    /**
+     * @param text a rendered outcome, for example {@code merged (#214)} or {@code ohne Änderung}
+     * @return the role the ended work's row gives that outcome, or {@code null} when it names none
+     */
+    private static Style.@Nullable Role outcomeRole(String text) {
+        var token = token(text);
+        var direct = OperatorStyle.stateRole(token);
         if (direct != null) {
             return direct;
         }
-        var words = (spoken + " " + item.subject()).toLowerCase(Locale.ROOT);
-        if (DANGER_WORDS.stream().anyMatch(words::contains)) {
-            return Style.Role.DANGER;
-        }
-        if (DONE_WORDS.stream().anyMatch(words::contains)) {
-            return Style.Role.DONE;
+        for (var outcome : OUTCOMES) {
+            for (var language : LANGUAGES) {
+                var rendered = MessageCatalogue.format(language, "overview.ended.outcome", Map.of("outcome",
+                                    outcome));
+                if (rendered.strip().equalsIgnoreCase(token)) {
+                    return OperatorStyle.stateRole(outcome);
+                }
+            }
         }
         return null;
     }
@@ -82,8 +95,23 @@ public final class ReportRoles {
     }
 
     /**
+     * @param subject the report's subject
+     * @return the words after its {@code ended:} or {@code beendet:}, or the whole subject
+     */
+    private static String endedTail(String subject) {
+        var lower = subject.toLowerCase(Locale.ROOT);
+        for (var marker : List.of("ended:", "beendet:")) {
+            var index = lower.indexOf(marker);
+            if (index >= 0) {
+                return subject.substring(index + marker.length()).strip();
+            }
+        }
+        return subject.strip();
+    }
+
+    /**
      * @param text the rendered outcome, for example {@code merged (#214)}
-     * @return its leading word, {@code merged}
+     * @return its leading words up to the pull request number or the facts separator
      */
     private static String token(String text) {
         var trimmed = text.strip();

@@ -337,7 +337,7 @@ class RowLayoutRolesTest {
                         en | aborted               | DANGER
                         en | no change             | NONE
                         de | zusammengeführt (#214) | DONE
-                        de | storniert             | DANGER
+                        de | abgebrochen           | DANGER
                         """)
         @DisplayName("the ended outcome takes the role its words name, in either language, and none where the ended row has none")
         void endedOutcomeRole(String locale, String wireOutcome, String expectedRole) {
