@@ -210,6 +210,8 @@ describe('GitSourceIntakeModal component', () => {
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('git-source-modal')).toBeNull());
     finish?.(adoptResult);
+    await Promise.resolve();
+    await Promise.resolve();
 
     // The next open starts from the form again: no stale "adopted" panel for a dialog that closed.
     await fireEvent.click(opener);

@@ -37,9 +37,13 @@
     },
   ] satisfies TabItem[];
 
+  /** The open session: a close starts a new one, so an answer from the last one marks nothing. */
+  let session = 0;
+
   function reset(): void {
     tab = 'pr';
     done = null;
+    session += 1;
   }
 
   function close(): void {
@@ -47,14 +51,34 @@
     onClose();
   }
 
-  function adopted(result: PrAdoptResult): void {
-    done = { kind: 'pr', id: result.plan_id };
-    onCompleted(result.plan_id);
+  /**
+   * Binds a panel's completion to the session the panel was drawn in. An adopt or a capture that
+   * answers after the dialog was closed (Escape while it ran) belongs to the old session and marks
+   * nothing, so the next open never shows a stale panel.
+   *
+   * @param drawnIn the session the panel was drawn in
+   * @returns the panel's completion handler
+   */
+  function adoptedIn(drawnIn: number) {
+    return (result: PrAdoptResult): void => {
+      if (drawnIn === session) {
+        done = { kind: 'pr', id: result.plan_id };
+      }
+      onCompleted(result.plan_id);
+    };
   }
 
-  function captured(result: LocalChangesCaptureResult): void {
-    done = { kind: 'local', id: result.plan_id, snapshot: result.snapshot_commit };
-    onCompleted(result.plan_id);
+  /**
+   * @param drawnIn the session the panel was drawn in
+   * @returns the panel's completion handler
+   */
+  function capturedIn(drawnIn: number) {
+    return (result: LocalChangesCaptureResult): void => {
+      if (drawnIn === session) {
+        done = { kind: 'local', id: result.plan_id, snapshot: result.snapshot_commit };
+      }
+      onCompleted(result.plan_id);
+    };
   }
 </script>
 
@@ -89,9 +113,9 @@
       aria-labelledby="git-source-tab-{tab}"
     >
       {#if tab === 'pr'}
-        <PrAdoptPanel {projectId} onAdopted={adopted} />
+        <PrAdoptPanel {projectId} onAdopted={adoptedIn(session)} />
       {:else}
-        <LocalChangesDiffPreview {projectId} onCaptured={captured} />
+        <LocalChangesDiffPreview {projectId} onCaptured={capturedIn(session)} />
       {/if}
     </div>
   {/if}

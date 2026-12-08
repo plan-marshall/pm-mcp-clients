@@ -141,7 +141,7 @@
   </div>
 {:else if record === null && loading}
   <div class="epic-intent" data-testid="epic-intent-panel-waiting">
-    <Spinner label={$t('intent.tab.title')} />
+    <Spinner label={$t('intent.loading')} />
   </div>
 {:else if record === null}
   <div class="epic-intent" data-testid="epic-intent-panel">

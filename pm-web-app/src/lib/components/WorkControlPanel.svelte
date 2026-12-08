@@ -1151,6 +1151,19 @@
           })}
         </p>
       {/if}
+    {:else if archiveCheckFailed}
+      <p class="control-body__line" data-testid="archive-check-failed" role="status">
+        <span>{$t('control.archive.check_failed')}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="archive-check-retry"
+          disabled={busy}
+          on:click={() => void load()}
+        >
+          {$t('common.action.retry')}
+        </Button>
+      </p>
     {:else}
       <p class="control-body__line">…</p>
     {/if}
