@@ -326,19 +326,24 @@ public final class OverviewFormatting {
      * @return the need cell's text, or empty when nothing waits
      */
     public static String needText(String locale, @Nullable String kind, @Nullable Integer count) {
+        var fullKey = needsKeyForKind(kind);
+        if (fullKey == null) {
+            // An unknown kind keeps the badge the marker already builds, count included.
+            return formatAttentionMarker(locale, kind, count);
+        }
         var marker = formatAttentionMarker(locale, kind, count);
         if (marker.isEmpty()) {
             return "";
         }
-        if (marker.startsWith("!")) {
-            return marker;
+        var shortKey = fullKey.replace("overview.needs.", "overview.needs.short.");
+        var label = MessageCatalogue.hasKey(locale, shortKey)
+                            ? MessageCatalogue.format(locale, shortKey, Map.of())
+                            : MessageCatalogue.format(locale, fullKey, Map.of());
+        if (count != null && count > 1) {
+            return MessageCatalogue.format(locale, "overview.needs.count", Map.of("count", count))
+                                + Glyphs.SEP + label;
         }
-        var fullKey = needsKeyForKind(kind);
-        var shortKey = fullKey == null ? null : fullKey.replace("overview.needs.", "overview.needs.short.");
-        if (shortKey != null && MessageCatalogue.hasKey(locale, shortKey)) {
-            return "! " + MessageCatalogue.format(locale, shortKey, Map.of());
-        }
-        return "! " + marker;
+        return "! " + label;
     }
 
     /**

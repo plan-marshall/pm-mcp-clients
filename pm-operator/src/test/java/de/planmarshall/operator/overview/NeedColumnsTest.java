@@ -17,6 +17,7 @@ import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiLayout;
 
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -55,5 +56,15 @@ class NeedColumnsTest {
                                                 "en " + en + " is " + TuiLayout.displayWidth(en)),
                             () -> assertTrue(TuiLayout.displayWidth(de) <= RowLayout.NEED_COLUMNS,
                                                 "de " + de + " is " + TuiLayout.displayWidth(de)));
+    }
+
+    @Test
+    @DisplayName("a count-prefixed marker uses the short word too")
+    void countPrefixUsesTheShortWord() {
+        var german = OverviewFormatting.needText("de", "waits_for_you", 2);
+        assertAll(
+                            () -> assertEquals("! 2 \u00b7 wartet", german),
+                            () -> assertTrue(TuiLayout.displayWidth(german) <= RowLayout.NEED_COLUMNS,
+                                                "de " + german + " is " + TuiLayout.displayWidth(german)));
     }
 }

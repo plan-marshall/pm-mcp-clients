@@ -251,10 +251,13 @@ public final class RowLayout {
         if (head.isEmpty()) {
             return 0;
         }
-        boolean fixedAfter = !facts.isEmpty() || fixedAfterHead();
-        // A fixed cell after the head keeps its own column: the title does not grow into the room
-        // that column and the cells after it still start where they start on every row.
-        return fixedAfter ? Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room) : room;
+        // A fixed cell after the head keeps its own column: the title gets a content-independent
+        // width, so the cells after it start where they start on every row, and a longer title is
+        // cut inside that width.
+        if (fixedAfterHead()) {
+            return Math.min(TITLE_MIN_COLUMNS, room);
+        }
+        return facts.isEmpty() ? room : Math.clamp(width(head), Math.min(TITLE_MIN_COLUMNS, room), room);
     }
 
     private static int factsWidth(List<TuiSegment> head, List<TuiSegment> facts, int room, int titleWidth) {

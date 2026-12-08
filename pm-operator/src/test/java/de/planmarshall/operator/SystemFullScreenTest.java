@@ -332,7 +332,10 @@ class SystemFullScreenTest {
             virtual.type("jj");
             await(() -> selectedRow(virtual).contains("Workers"));
             virtual.type("\r");
-            await(() -> shows(virtual, "planner"));
+            await(() -> virtual.screen().lines().stream()
+                                .anyMatch(candidate -> candidate.contains("planner")
+                                                    && candidate.contains("claude")
+                                                    && candidate.contains("busy")));
 
             var line = virtual.screen().lines().stream()
                                 .filter(candidate -> candidate.contains("planner")
