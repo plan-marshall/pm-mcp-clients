@@ -572,6 +572,7 @@ describe('EpicDecompositionView', () => {
     );
     const passing = cut({ epic_id: 'platform-setup', status: 'review', findings: [] });
     let aFails = false;
+    let bCheckFails = false;
     vi.spyOn(apiClient, 'getDecomposition').mockImplementation((_project: string, id: string) => {
       if (id === 'relay-hardening') {
         return aFails ? Promise.reject(new ClientError('timeout')) : Promise.resolve(cut());
@@ -587,11 +588,10 @@ describe('EpicDecompositionView', () => {
       if (instructs === 2) return Promise.resolve(cut({ revision: 4 }));
       return new Promise<EpicDecomposition>(() => {});
     });
-    vi.spyOn(apiClient, 'checkDecomposition').mockImplementation((_project: string, id: string) =>
-      id === 'relay-hardening'
-        ? Promise.reject(new ClientError('timeout'))
-        : Promise.resolve(passing),
-    );
+    vi.spyOn(apiClient, 'checkDecomposition').mockImplementation((_project: string, id: string) => {
+      if (id === 'relay-hardening') return Promise.reject(new ClientError('timeout'));
+      return bCheckFails ? Promise.reject(new ClientError('timeout')) : Promise.resolve(passing);
+    });
 
     render(EpicDecompositionView);
     await screen.findByTestId('plan-edit-relay-auth-v2');
@@ -654,6 +654,19 @@ describe('EpicDecompositionView', () => {
     modal = screen.getByTestId('instruct-modal');
     await fireEvent.input(within(modal).getByRole('textbox'), { target: { value: 'B edit' } });
     expect(screen.getByTestId('instruct-submit')).not.toBeDisabled();
+    await fireEvent.click(screen.getByTestId('instruct-cancel'));
+
+    // B's own Agree then fails: its action error must not follow the route back to A.
+    bCheckFails = true;
+    aFails = false;
+    await fireEvent.click(screen.getByTestId('agree-commit'));
+    expect(await screen.findByTestId('decomposition-action-error')).toBeInTheDocument();
+
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'relay-hardening' }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('decomposition-title')).toHaveTextContent('relay-hardening'),
+    );
+    expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
   });
 
   it('agrees and commits a passing cut', async () => {
