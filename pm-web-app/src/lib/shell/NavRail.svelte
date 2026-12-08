@@ -11,6 +11,7 @@
   import { THEME_CHOICES, type ThemeChoice } from '../theme';
   import { RAIL_GROUPS, activeNavRoute, type ShellNavItem } from './nav';
   import BrandMark from '../components/BrandMark.svelte';
+  import CountBadge from '../components/CountBadge.svelte';
   import Icon from '../components/Icon.svelte';
   import { mascotFiguresOnScreen } from '../components/MascotFigure.svelte';
 
@@ -158,12 +159,12 @@
                   <Icon name={item.icon} size={20} />
                   <span class="nav-rail__item-label">{$t(item.labelKey)}</span>
                   {#if count > 0}
-                    <span
-                      class="nav-rail__count"
-                      data-testid={`${item.testId}-count`}
-                      aria-label={countLabel(item, count)}
-                    >
-                      {count}
+                    <span class="nav-rail__count" data-testid={`${item.testId}-count`}>
+                      <CountBadge
+                        {count}
+                        attention={item.count === 'attention'}
+                        label={countLabel(item, count)}
+                      />
                     </span>
                   {/if}
                 </button>
@@ -281,9 +282,21 @@
     white-space: nowrap;
   }
 
-  .nav-rail--collapsed .nav-rail__title,
-  .nav-rail--collapsed .nav-rail__item-label {
+  .nav-rail--collapsed .nav-rail__title {
     display: none;
+  }
+
+  /* Visually hidden, not display: none, so a collapsed entry keeps its destination name first. */
+  .nav-rail--collapsed .nav-rail__item-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   .nav-rail__groups {
@@ -360,25 +373,12 @@
 
   .nav-rail__count {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-inline-size: 1.25rem;
-    block-size: 1.25rem;
-    padding-inline: 0.35rem;
-    border-radius: var(--radius-full);
-    background-color: var(--color-brand);
-    color: var(--color-on-brand);
-    font-size: var(--text-xs);
-    font-weight: 700;
+    flex: 0 0 auto;
   }
 
   .nav-rail--collapsed .nav-rail__count {
     position: absolute;
     transform: translate(14px, -12px);
-    min-inline-size: 1rem;
-    block-size: 1rem;
-    padding-inline: 0.2rem;
-    font-size: var(--text-xs);
   }
 
   /*

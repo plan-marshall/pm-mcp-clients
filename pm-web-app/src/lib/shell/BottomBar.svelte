@@ -5,6 +5,7 @@ import { attentionStore } from '../stores/attention';
 import { t } from '../i18n';
   import { RAIL_GROUPS, BOTTOM_ITEMS, activeNavRoute, type ShellNavItem } from './nav';
   import Dialog from '../components/Dialog.svelte';
+  import CountBadge from '../components/CountBadge.svelte';
   import Icon from '../components/Icon.svelte';
 
   /**
@@ -126,12 +127,12 @@ import { t } from '../i18n';
         <Icon name={item.icon} size={20} />
         <span class="bottom-bar__label">{$t(item.labelKey)}</span>
         {#if countOf(item) > 0}
-          <span
-            class="bottom-bar__count"
-            data-testid={`bottom-${item.id}-count`}
-            aria-label={countLabel(item, countOf(item))}
-          >
-            {countOf(item)}
+          <span class="bottom-bar__count" data-testid={`bottom-${item.id}-count`}>
+            <CountBadge
+              count={countOf(item)}
+              attention={item.count === 'attention'}
+              label={countLabel(item, countOf(item))}
+            />
           </span>
         {/if}
       </button>
@@ -150,12 +151,11 @@ import { t } from '../i18n';
       <Icon name="act.more" size={20} />
       <span class="bottom-bar__label">{$t('web.frame.bottom.more')}</span>
       {#if $runtimeStore.unreadReportsCount > 0}
-        <span
-          class="bottom-bar__count"
-          data-testid="bottom-more-count"
-          aria-label={$t('report.list.unread', { count: $runtimeStore.unreadReportsCount })}
-        >
-          {$runtimeStore.unreadReportsCount}
+        <span class="bottom-bar__count" data-testid="bottom-more-count">
+          <CountBadge
+            count={$runtimeStore.unreadReportsCount}
+            label={$t('report.list.unread', { count: $runtimeStore.unreadReportsCount })}
+          />
         </span>
       {/if}
     </button>
@@ -275,25 +275,16 @@ import { t } from '../i18n';
     }
 
     .bottom-bar__label {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       max-inline-size: 100%;
+      text-align: center;
+      line-height: 1.2;
+      hyphens: auto;
+      overflow-wrap: break-word;
     }
 
     /* The desktop rail is hidden, so the phone carries the same counts beside the labels. */
     .bottom-bar__count {
       display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-inline-size: 1rem;
-      block-size: 1rem;
-      padding-inline: 0.25rem;
-      border-radius: var(--radius-full);
-      background-color: var(--color-brand);
-      color: var(--color-on-brand);
-      font-size: var(--text-xs);
-      font-weight: 700;
     }
   }
 </style>
