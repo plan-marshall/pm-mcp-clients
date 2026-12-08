@@ -196,16 +196,20 @@ public final class PmOperator implements Callable<Integer> {
 
     /**
      * @param args the command line as typed
-     * @return whether the run prints a machine-readable document, in either spelling picocli
-     *         accepts for a boolean option ({@code --json} is the one the help names)
+     * @return whether the run prints a machine-readable document, in every spelling picocli
+     *         accepts for a boolean option ({@code --json}, {@code --json=true},
+     *         {@code --json=FALSE}); the last spelling wins, as it does for picocli
      */
     static boolean machineReadable(String... args) {
+        var machineReadable = false;
         for (var arg : args) {
-            if ("--json".equals(arg) || "--json=true".equals(arg)) {
-                return true;
+            if ("--json".equals(arg)) {
+                machineReadable = true;
+            } else if (arg.startsWith("--json=")) {
+                machineReadable = Boolean.parseBoolean(arg.substring("--json=".length()));
             }
         }
-        return false;
+        return machineReadable;
     }
 
     /**
@@ -252,8 +256,9 @@ public final class PmOperator implements Callable<Integer> {
                             TerminalSanitizer.sanitizeLine(uae.getUnmatched().get(0)).strip(),
                             context.locale())
                             : TerminalSanitizer.sanitizeLine(ex.getMessage());
-        // A usage error is human text, never part of a machine-readable document: a run that only
-        // looked machine-readable by its argv gets the ASCII table like every other printed line.
+        // A usage error is human text, and a run that printed no document is not a machine-readable
+        // run: it gets the ASCII table even when its argv says --json. A refusal or a verb's own
+        // error stays on the machine-readable stream untouched.
         writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), text));
         writer.flush();
         return CommandLine.ExitCode.USAGE;
