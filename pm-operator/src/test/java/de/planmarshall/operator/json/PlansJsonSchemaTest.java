@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.json;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -25,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import de.planmarshall.api.json.JsonTree;
@@ -115,14 +117,16 @@ class PlansJsonSchemaTest {
     }
 
     @Test
-    @DisplayName("--project keeps that project's plans, epics and needs")
+    @DisplayName("--project keeps exactly that project's plans, epics and needs")
     void projectFilterKeepsOneProject() throws Exception {
         startRunningWork();
         var unfiltered = execute(runtime.environment(), "plans", "--json");
-        var served = objects(JsonTree.asObject(JsonTree.parse(unfiltered.out())), "projects").stream()
-                            .map(project -> JsonTree.string(project, "project_id"))
+        var complete = JsonTree.asObject(JsonTree.parse(unfiltered.out()));
+        var serving = objects(complete, "plans").stream()
+                            .map(plan -> JsonTree.string(plan, "project_id"))
+                            .distinct()
                             .toList();
-        var asked = served.get(Generators.integers(0, served.size() - 1).next());
+        var asked = serving.get(Generators.integers(0, serving.size() - 1).next());
 
         var run = execute(runtime.environment(), "plans", "--json", "--project", asked);
 
@@ -132,19 +136,16 @@ class PlansJsonSchemaTest {
         var projects = objects(document, "projects");
         assertEquals(1, projects.size(), "only the asked project remains");
         assertEquals(asked, JsonTree.string(projects.getFirst(), "project_id"));
-        for (var plan : objects(document, "plans")) {
-            assertEquals(asked, JsonTree.string(plan, "project_id"),
-                                "a filtered plan belongs to the asked project: " + plan);
-        }
-        for (var epic : objects(document, "epics")) {
-            assertEquals(asked, JsonTree.string(epic, "project_id"),
-                                "a filtered epic belongs to the asked project: " + epic);
-        }
-        var needs = objects(document, "needs");
-        for (var need : needs) {
-            assertEquals(asked, JsonTree.string(JsonTree.object(need, "project"), "id"),
-                                "a filtered need belongs to the asked project: " + need);
-        }
+        assertFalse(objects(document, "plans").isEmpty(), "the asked project serves a plan");
+        assertEquals(attributedTo(complete, "plans", asked), objects(document, "plans"),
+                            "the filtered plans are exactly the asked project's");
+        assertEquals(attributedTo(complete, "epics", asked), objects(document, "epics"),
+                            "the filtered epics are exactly the asked project's");
+        var needs = objects(complete, "needs").stream()
+                            .filter(need -> asked.equals(JsonTree.string(JsonTree.object(need, "project"), "id")))
+                            .toList();
+        assertEquals(needs, objects(document, "needs"),
+                            "the filtered needs are exactly the asked project's");
     }
 
     @Test
@@ -235,14 +236,15 @@ class PlansJsonSchemaTest {
         var drawn = Generators.letterStrings(4, 10).next();
         var beta = drawn.equals(alpha) ? drawn + alpha : drawn;
         var planId = Generators.letterStrings(4, 10).next();
+        var epicId = Generators.letterStrings(4, 10).next();
         fixture.start((request, response) -> {
             var target = request.target();
             if ("/api/v1/projects".equals(target)) {
                 response.json(200, "{\"projects\":[" + project(alpha) + "," + project(beta) + "]}");
             } else if (("/api/v1/projects/" + alpha).equals(target)) {
-                response.json(200, projectDetail(alpha, planId));
+                response.json(200, projectDetail(alpha, planId, epicId));
             } else if (("/api/v1/projects/" + beta).equals(target)) {
-                response.json(200, projectDetail(beta, planId));
+                response.json(200, projectDetail(beta, planId, epicId));
             } else if (target.startsWith("/api/v1/machine/needs-operator")) {
                 response.json(200, "{\"page\":1,\"total_pages\":1,\"has_newer\":false,\"has_older\":false,"
                                     + "\"total\":0,\"items\":[]}");
@@ -260,10 +262,24 @@ class PlansJsonSchemaTest {
         assertEquals(2, plans.size(), "one plan per project: " + plans);
         assertEquals(Set.of(alpha, beta), projectIds(plans),
                             "two projects share one plan_id; each entry must name its project: " + plans);
+        for (var plan : plans) {
+            var named = JsonTree.string(plan, "project_id");
+            assertEquals("plan of " + named, JsonTree.string(plan, "title"),
+                                "the plan names the project it was read from: " + plan);
+        }
         var epics = objects(document, "epics");
         assertEquals(2, epics.size(), "one epic per project: " + epics);
         assertEquals(Set.of(alpha, beta), projectIds(epics),
                             "two projects share one epic_id; each entry must name its project: " + epics);
+        for (var epic : epics) {
+            var named = JsonTree.string(epic, "project_id");
+            assertEquals("epic of " + named, JsonTree.string(epic, "title"),
+                                "the epic names the project it was read from: " + epic);
+            for (var nested : objects(epic, "plans")) {
+                assertEquals(named, JsonTree.string(nested, "project_id"),
+                                    "a plan nested in an epic names its project too: " + nested);
+            }
+        }
     }
 
     @Test
@@ -271,12 +287,18 @@ class PlansJsonSchemaTest {
     void plansJsonEndedPrintsTheEndedWork() throws Exception {
         fixture = RuntimeFixture.create();
         writeLiveRecord(fixture);
-        var ended = "{\"project_id\":\"p\",\"items\":[],\"page\":1,\"total_pages\":1,"
+        var projectId = Generators.letterStrings(4, 10).next();
+        var ended = "{\"project_id\":\"" + projectId + "\",\"items\":[],\"page\":1,\"total_pages\":1,"
                             + "\"has_newer\":false,\"has_older\":false}";
+        var overviewServed = new AtomicBoolean(true);
         fixture.start((request, response) -> {
             var target = request.target();
             if ("/api/v1/projects".equals(target)) {
-                response.json(200, "{\"projects\":[]}");
+                if (overviewServed.get()) {
+                    response.json(200, "{\"projects\":[]}");
+                } else {
+                    response.send(404, null, "{\"error\":\"not_found\"}");
+                }
             } else if (target.startsWith("/api/v1/status")) {
                 response.json(200, ended);
             } else {
@@ -284,10 +306,20 @@ class PlansJsonSchemaTest {
             }
         });
 
-        var run = execute(fixture.environment(), "plans", "--json", "--ended");
+        var withOverview = execute(fixture.environment(), "plans", "--json", "--ended");
+        overviewServed.set(false);
+        var withoutOverview = execute(fixture.environment(), "plans", "--json", "--ended");
 
-        assertEquals(0, run.exitCode(), "plans --json --ended should exit 0: " + run.err());
-        assertEquals(ended + "\n", run.out(), "the ended document is the runtime's, printed as one document");
+        assertAll(
+                            () -> assertEquals(0, withOverview.exitCode(),
+                                                "plans --json --ended should exit 0: " + withOverview.err()),
+                            () -> assertEquals(ended + "\n", withOverview.out(),
+                                                "the ended document is the runtime's, printed as one document"),
+                            () -> assertEquals(0, withoutOverview.exitCode(),
+                                                "a --json run never falls back to the plan view: "
+                                                                    + withoutOverview.err()),
+                            () -> assertEquals(ended + "\n", withoutOverview.out(),
+                                                "the ended document does not depend on the project overview"));
     }
 
     private static String project(String projectId) {
@@ -296,15 +328,24 @@ class PlansJsonSchemaTest {
                             + "\"setup_needs_operator\":false}";
     }
 
-    private static String projectDetail(String projectId, String planId) {
+    private static String projectDetail(String projectId, String planId, String epicId) {
         return "{\"project_id\":\"" + projectId + "\",\"display_name\":\"" + projectId + "\","
-                            + "\"plans\":[{\"plan_id\":\"" + planId + "\",\"title\":\"a plan\","
+                            + "\"plans\":[{\"plan_id\":\"" + planId + "\",\"title\":\"plan of " + projectId + "\","
                             + "\"current_phase\":\"execute\",\"phase_state\":\"running\","
                             + "\"tasks_done\":0,\"tasks_total\":1}],"
-                            + "\"epics\":[{\"epic_id\":\"shared-epic\",\"title\":\"an epic\","
+                            + "\"epics\":[{\"epic_id\":\"" + epicId + "\",\"title\":\"epic of " + projectId + "\","
                             + "\"running_plans_count\":1,\"staged_plans_count\":0,\"plans_done\":0,"
-                            + "\"plans_total\":1,\"plans\":[]}],"
+                            + "\"plans_total\":1,\"plans\":[{\"plan_id\":\"" + planId + "\","
+                            + "\"title\":\"plan of " + projectId + "\",\"current_phase\":\"execute\","
+                            + "\"phase_state\":\"running\",\"tasks_done\":0,\"tasks_total\":1}]}],"
                             + "\"alongside_landings\":[]}";
+    }
+
+    private static List<Map<String, Object>> attributedTo(Map<String, Object> document, String collection,
+                        String projectId) {
+        return objects(document, collection).stream()
+                            .filter(entry -> projectId.equals(JsonTree.string(entry, "project_id")))
+                            .toList();
     }
 
     private static Set<String> projectIds(List<Map<String, Object>> entries) {
