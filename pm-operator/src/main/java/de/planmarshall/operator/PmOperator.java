@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
@@ -175,10 +174,11 @@ public final class PmOperator implements Callable<Integer> {
      */
     public static int execute(OperatorContext context, PrintWriter out, PrintWriter err, String... args) {
         var environment = context.clientEnvironment().buildEnvironment();
-        // A machine-readable document is never glyph-substituted: its escapes carry meaning.
-        var machineReadable = Arrays.asList(args).contains("--json");
+        // A machine-readable document is never glyph-substituted: its escapes carry meaning. Its
+        // error stream is exempt as well, because in the console both streams are one writer.
+        var machineReadable = machineReadable(args);
         var stdout = AsciiOutput.of(out, environment, machineReadable);
-        var stderr = AsciiOutput.of(err, environment);
+        var stderr = AsciiOutput.of(err, environment, machineReadable);
         var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
         if (!selection.proceed()) {
             return selection.exitCode();
@@ -192,6 +192,28 @@ public final class PmOperator implements Callable<Integer> {
         stdout.flush();
         stderr.flush();
         return code;
+    }
+
+    /**
+     * @param args the command line as typed
+     * @return whether the run prints a machine-readable document, in every spelling picocli
+     *         accepts for a boolean option ({@code --json}, {@code --json=true},
+     *         {@code --json=FALSE}); the last spelling wins, as it does for picocli
+     */
+    static boolean machineReadable(String... args) {
+        var machineReadable = false;
+        for (var arg : args) {
+            if ("--".equals(arg)) {
+                // Everything after a lone -- is data, never an option.
+                break;
+            }
+            if ("--json".equals(arg)) {
+                machineReadable = true;
+            } else if (arg.startsWith("--json=")) {
+                machineReadable = Boolean.parseBoolean(arg.substring("--json=".length()));
+            }
+        }
+        return machineReadable;
     }
 
     /**
@@ -238,7 +260,10 @@ public final class PmOperator implements Callable<Integer> {
                             TerminalSanitizer.sanitizeLine(uae.getUnmatched().get(0)).strip(),
                             context.locale())
                             : TerminalSanitizer.sanitizeLine(ex.getMessage());
-        writer.println(text);
+        // A usage error is human text, and a run that printed no document is not a machine-readable
+        // run: it gets the ASCII table even when its argv says --json. A refusal or a verb's own
+        // error stays on the machine-readable stream untouched.
+        writer.println(AsciiOutput.text(context.clientEnvironment().buildEnvironment(), text));
         writer.flush();
         return CommandLine.ExitCode.USAGE;
     }

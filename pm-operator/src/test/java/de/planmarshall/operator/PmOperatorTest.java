@@ -87,6 +87,18 @@ class PmOperatorTest {
         simulateBrowserError = false;
     }
 
+    @Test
+    @DisplayName("the machine-readable spelling is read the way picocli reads a boolean option")
+    void machineReadableSpellings() {
+        assertAll(
+                            () -> assertFalse(PmOperator.machineReadable("plans")),
+                            () -> assertTrue(PmOperator.machineReadable("plans", "--json")),
+                            () -> assertTrue(PmOperator.machineReadable("plans", "--json=TRUE")),
+                            () -> assertFalse(PmOperator.machineReadable("plans", "--json=false")),
+                            () -> assertTrue(PmOperator.machineReadable("plans", "--json=false", "--json")),
+                            () -> assertFalse(PmOperator.machineReadable("find", "--", "--json")));
+    }
+
     @AfterEach
     void tearDown() throws IOException {
         System.clearProperty("pm.test.no.browser");
