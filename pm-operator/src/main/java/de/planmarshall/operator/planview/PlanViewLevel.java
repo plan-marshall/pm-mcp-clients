@@ -646,12 +646,33 @@ public final class PlanViewLevel {
         };
     }
 
+    /**
+     * Tells whether a task's or a job's outcome is already carried by its state, so a row that
+     * names both does not say the same fact twice. Only a {@code success} beside {@code done} or
+     * {@code submitted} and a {@code failure} beside {@code failed} are implied; every other pair
+     * (for example a {@code failure} beside {@code done}) keeps its own word.
+     *
+     * @param status  the task's or job's status as the runtime sent it, or {@code null}
+     * @param outcome the outcome as the runtime sent it, or {@code null}
+     * @return {@code true} when the state already says the outcome
+     */
+    public static boolean outcomeImpliedByState(@Nullable String status, @Nullable String outcome) {
+        if (status == null || outcome == null) {
+            return false;
+        }
+        var state = status.trim().toLowerCase(Locale.ROOT);
+        var word = outcome.trim().toLowerCase(Locale.ROOT);
+        return ("done".equals(state) || "submitted".equals(state)) && "success".equals(word)
+                            || "failed".equals(state) && "failure".equals(word);
+    }
+
     private static String taskFacts(String locale, LeafTask task) {
         var parts = new ArrayList<String>(3);
         if (task.durationSeconds() > 0) {
             parts.add(Display.duration(locale, task.durationSeconds()));
         }
-        if (task.outcome() != null && !task.outcome().isBlank()) {
+        if (task.outcome() != null && !task.outcome().isBlank()
+                            && !outcomeImpliedByState(task.status(), task.outcome())) {
             parts.add(PlanViewFormatting.taskOutcome(locale, task.outcome()));
         }
         if (task.offTrack() != null) {
@@ -669,7 +690,8 @@ public final class PlanViewLevel {
         if (job.waitsSlot()) {
             parts.add(MessageCatalogue.format(locale, "plan.leaf.job_waits_slot", Map.of()));
         }
-        if (job.outcome() != null && !job.outcome().isBlank()) {
+        if (job.outcome() != null && !job.outcome().isBlank()
+                            && !outcomeImpliedByState(job.status(), job.outcome())) {
             parts.add(PlanViewFormatting.jobOutcome(locale, job.outcome()));
         }
         return String.join(PlanViewFormatting.DOT_SEPARATOR, parts);

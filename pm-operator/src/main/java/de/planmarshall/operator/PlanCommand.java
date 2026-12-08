@@ -803,7 +803,8 @@ public final class PlanCommand implements Callable<Integer> {
             if (task.durationSeconds() > 0) {
                 taskInfoParts.add(Display.duration(locale, task.durationSeconds()));
             }
-            if (task.outcome() != null && !task.outcome().isBlank()) {
+            if (task.outcome() != null && !task.outcome().isBlank()
+                                && !PlanViewLevel.outcomeImpliedByState(task.status(), task.outcome())) {
                 taskInfoParts.add(OutputSafety.stripControlSequences(task.outcome()));
             }
             if (task.offTrack() != null) {
@@ -829,7 +830,8 @@ public final class PlanCommand implements Callable<Integer> {
         if (job.waitsSlot()) {
             jobInfoParts.add(MessageCatalogue.format(locale, "operator.plan.tree.waits_slot", Map.of()));
         }
-        if (job.outcome() != null && !job.outcome().isBlank()) {
+        if (job.outcome() != null && !job.outcome().isBlank()
+                            && !PlanViewLevel.outcomeImpliedByState(job.status(), job.outcome())) {
             jobInfoParts.add(OutputSafety.stripControlSequences(job.outcome()));
         }
         printRow(out, jobIndent, jobGlyph,
