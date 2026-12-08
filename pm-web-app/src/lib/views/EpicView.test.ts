@@ -1445,6 +1445,67 @@ describe('EpicView component', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
   });
 
+  it('opens the ended card, and docks no live chat, for an ended epic opened with chat=open', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      ...mockResource,
+      state: 'ended',
+      terminal_reason: 'completed',
+    });
+    const endedChat = vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      role: 'decompose',
+      scope: 'epic',
+      available: true,
+      proposal: {
+        turn_id: 'T-1',
+        summary: 'Start a follow-up plan',
+        after: 'a follow-up plan',
+      },
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+
+    // The address's chat opens the ended card the panel draws for an ended epic.
+    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+    expect(endedChat).toHaveBeenCalledWith('epic', 'relay-hardening');
+    expect(screen.getByTestId('chat-accept')).toHaveTextContent('Start a plan with it');
+    // No live chat is docked and no live chat store is connected behind the card.
+    expect(screen.queryByTestId('side-column')).toBeNull();
+    expect(screen.queryByTestId('chat')).toBeNull();
+  });
+
+  it('still docks the live chat for a not-ended epic opened with chat=open', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
+    const endedChat = vi.spyOn(apiClient, 'getEndedChat');
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve({
+          id: 'C-0002',
+          subject: { kind: 'epic', id: 'relay-hardening' },
+          role: { name: 'decompose', model: 'sonnet' },
+          scope: 'epic',
+          state: 'chat.open',
+          context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+          proposal: null,
+          turns: [],
+          before: null,
+        }) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+
+    expect(await screen.findByTestId('side-column')).toBeInTheDocument();
+    expect(screen.getByTestId('chat')).toBeInTheDocument();
+    expect(endedChat).not.toHaveBeenCalled();
+  });
+
   describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
     const originalMatchMedia = window.matchMedia;
 
