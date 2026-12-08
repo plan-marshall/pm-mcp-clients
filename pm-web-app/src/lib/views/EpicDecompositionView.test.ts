@@ -667,6 +667,15 @@ describe('EpicDecompositionView', () => {
       expect(screen.getByTestId('decomposition-title')).toHaveTextContent('relay-hardening'),
     );
     expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
+
+    // A's refresh then fails, and the route leaves the decomposition: no failed read of the epic
+    // stands as the empty view's error.
+    aFails = true;
+    onEvent?.('epic.decomposition_updated');
+    await screen.findByTestId('decomposition-error');
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: null }));
+    await vi.waitFor(() => expect(screen.queryByTestId('decomposition-error')).toBeNull());
+    expect(screen.queryByTestId('decomposition-title')).toBeNull();
   });
 
   it('agrees and commits a passing cut', async () => {
