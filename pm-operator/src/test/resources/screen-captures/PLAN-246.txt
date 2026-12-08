@@ -1,0 +1,36 @@
+# PLAN-246's terminal check: the system view's worker row in the design's order, the printed tree
+# without the implied outcome, and the ended-work, epic and system rows on the shared column grid,
+# at the documented sizes and in both languages.
+#
+# One capture per line, pipe separated:
+#   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
+#
+# The rows a capture reaches by a key are its `.after` screen: E for ended work, e for the epic of
+# the open plan, and the Workers section for the system view.
+
+overview-ended-120x30-en | running-work | - | plans --ended --project pm-mcp-clients | q | 120x30 | en_US.UTF-8 | - | -
+overview-ended-100x30-en | running-work | - | plans --ended --project pm-mcp-clients | q | 100x30 | en_US.UTF-8 | - | -
+overview-ended-80x24-en | running-work | - | plans --ended --project pm-mcp-clients | q | 80x24 | en_US.UTF-8 | - | -
+overview-ended-120x30-de | running-work | - | plans --ended --project pm-mcp-clients | q | 120x30 | de_DE.UTF-8 | - | -
+overview-ended-80x24-de | running-work | - | plans --ended --project pm-mcp-clients | q | 80x24 | de_DE.UTF-8 | - | -
+
+plan-view-120x30-en | running-work | - | plan fix-relay | q | 120x30 | en_US.UTF-8 | - | -
+plan-view-100x30-en | running-work | - | plan fix-relay | q | 100x30 | en_US.UTF-8 | - | -
+plan-view-80x24-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | - | -
+plan-view-120x30-de | running-work | - | plan fix-relay | q | 120x30 | de_DE.UTF-8 | - | -
+plan-view-80x24-de | running-work | - | plan fix-relay | q | 80x24 | de_DE.UTF-8 | - | -
+
+system-workers-120x30-en | reports-and-system | - |  | - | 120x30 | en_US.UTF-8 | - | system\njj\n
+system-workers-100x30-en | reports-and-system | - |  | - | 100x30 | en_US.UTF-8 | - | system\njj\n
+system-workers-80x24-en | reports-and-system | - |  | - | 80x24 | en_US.UTF-8 | - | system\njj\n
+system-workers-120x30-de | reports-and-system | - |  | - | 120x30 | de_DE.UTF-8 | - | system\njj\n
+system-workers-80x24-de | reports-and-system | - |  | - | 80x24 | de_DE.UTF-8 | - | system\njj\n
+
+epic-view-120x30-en | running-work | - | plan fix-relay | q | 120x30 | en_US.UTF-8 | - | e
+epic-view-100x30-en | running-work | - | plan fix-relay | q | 100x30 | en_US.UTF-8 | - | e
+epic-view-80x24-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | - | e
+epic-view-120x30-de | running-work | - | plan fix-relay | q | 120x30 | de_DE.UTF-8 | - | e
+epic-view-80x24-de | running-work | - | plan fix-relay | q | 80x24 | de_DE.UTF-8 | - | e
+
+printed-tree-120x30-en | running-work | - | plan fix-relay --all | - | 120x30 | en_US.UTF-8 | - | -
+printed-tree-120x30-de | running-work | - | plan fix-relay --all | - | 120x30 | de_DE.UTF-8 | - | -
