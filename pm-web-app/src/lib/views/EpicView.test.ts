@@ -1463,6 +1463,7 @@ describe('EpicView component', () => {
         after: 'a follow-up plan',
       },
     });
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents');
     runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
 
     render(EpicView);
@@ -1471,9 +1472,11 @@ describe('EpicView component', () => {
     expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
     expect(endedChat).toHaveBeenCalledWith('epic', 'relay-hardening');
     expect(screen.getByTestId('chat-accept')).toHaveTextContent('Start a plan with it');
-    // No live chat is docked and no live chat store is connected behind the card.
+    // No live chat is docked and no live chat store is connected behind the card: the card's end
+    // chat is read, and no stream of a live chat is subscribed.
     expect(screen.queryByTestId('side-column')).toBeNull();
     expect(screen.queryByTestId('chat')).toBeNull();
+    expect(pathEvents.mock.calls.filter(([path]) => String(path).includes('/chat'))).toHaveLength(0);
   });
 
   it('still docks the live chat for a not-ended epic opened with chat=open', async () => {
