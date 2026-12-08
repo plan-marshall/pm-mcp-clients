@@ -3965,6 +3965,183 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       expect(ruleOf(stylesheet, '.node-item')).not.toMatch(/overflow:\s*hidden/);
     });
   });
+
+  describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
+    const originalMatchMedia = window.matchMedia;
+    const samplePlan: ProcessTree = {
+      plan_id: 'fix-relay',
+      title: 'fix-relay',
+      project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+      epic: { epic_id: 'relay-hardening', title: 'relay-hardening' },
+      current_phase: 'execute',
+      phase_state: 'running',
+      instance_version: 1,
+      needs_operator: false,
+      duration_seconds: 100,
+      tokens_so_far: {
+        total: 100,
+        input: 80,
+        output: 20,
+        floor: false,
+        tasks_total: 1,
+        tasks_measured: 1,
+        none_yet: false,
+        not_measured: false,
+      },
+      current_position_path: ['execute', 'TASK-003'],
+      nodes: [
+        {
+          node_id: 'execute',
+          title: 'execute',
+          kind: 'phase',
+          state: 'running',
+          run_count: 1,
+          current_run: 1,
+          duration_seconds: 100,
+          sub_nodes: [],
+          leaf_tasks: [
+            {
+              task_id: 'TASK-003',
+              role: 'implement',
+              harness: 'claude',
+              model: 'sonnet',
+              attempt: 1,
+              status: 'running',
+              duration_seconds: 50,
+              tokens_so_far: 50,
+            },
+          ],
+        },
+      ],
+    };
+
+    function mockViewportWidth(narrow: boolean): void {
+      window.matchMedia = vi.fn().mockReturnValue({
+        matches: narrow,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as typeof window.matchMedia;
+    }
+
+    beforeEach(() => {
+      vi.restoreAllMocks();
+      resetChatStores();
+      window.history.replaceState({}, '', '/plans/fix-relay');
+      runtimeStore.set(
+        makeRuntimeState({
+          isInitialized: true,
+          isPaired: true,
+          isOnboarded: true,
+          deviceLabel: 'test',
+          machineName: 'test-mac',
+          currentRoute: 'plan',
+          selectedPlanId: 'fix-relay',
+          selectedEpicId: 'relay-hardening',
+          selectedTaskId: null,
+        }),
+      );
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+      vi.spyOn(apiClient, 'getTaskActivity').mockResolvedValue({
+        task_id: 'TASK-003',
+        role: 'implement',
+        harness: 'claude',
+        model: 'sonnet',
+        attempt: 1,
+        duration_seconds: 50,
+        tokens_so_far: 50,
+        entries: [],
+      });
+      vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+      vi.spyOn(apiClient, 'subscribeTaskActivity').mockReturnValue(() => {});
+    });
+
+    afterEach(() => {
+      cleanup();
+      window.matchMedia = originalMatchMedia;
+    });
+
+    it('keeps Up visible at wide width when the plan fails to load and no list column stands', async () => {
+      mockViewportWidth(false);
+      vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(new ClientError('scope_not_found'));
+      window.history.replaceState({}, '', '/plans/unknown-plan');
+      runtimeStore.update((state) => ({
+        ...state,
+        selectedPlanId: 'unknown-plan',
+        selectedEpicId: null,
+        selectedProjectId: null,
+        currentProcessTree: null,
+      }));
+
+      render(PlanView);
+      await screen.findByTestId('plan-error');
+
+      expect(screen.queryByTestId('work-list-column')).toBeNull();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
+    });
+
+    it('shows Up immediately at narrow width while the first plan read is in flight', () => {
+      mockViewportWidth(true);
+      vi.spyOn(apiClient, 'getPlanProcess').mockReturnValue(new Promise(() => {}));
+      runtimeStore.update((state) => ({
+        ...state,
+        selectedPlanId: 'fix-relay',
+        selectedEpicId: null,
+        selectedProjectId: null,
+        currentProcessTree: null,
+      }));
+
+      render(PlanView);
+
+      expect(screen.getByTestId('plan-loading')).toBeInTheDocument();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
+    });
+
+    it('shows Up at wide width on the task level, pointing back to the plan', async () => {
+      mockViewportWidth(false);
+      window.history.replaceState({}, '', '/plans/fix-relay/tasks/TASK-003');
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'task',
+        selectedTaskId: 'TASK-003',
+      }));
+
+      render(PlanView);
+      await screen.findByTestId('task-column');
+
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/plans/fix-relay');
+    });
+
+    it('ignores stale selectedProjectId and stale currentProcessTree while switching plans', async () => {
+      mockViewportWidth(false);
+      const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await screen.findByTestId('work-list-column');
+
+      getProcess.mockReturnValue(new Promise(() => {}));
+      runtimeStore.update((state) => ({
+        ...state,
+        selectedPlanId: 'other-plan',
+        selectedProjectId: 'stale-proj',
+      }));
+      await tick();
+
+      expect(screen.queryByTestId('work-list-column')).toBeNull();
+      const upWrap = screen.getByTestId('plan-view-up');
+      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
+    });
+  });
 });
 
 /**
