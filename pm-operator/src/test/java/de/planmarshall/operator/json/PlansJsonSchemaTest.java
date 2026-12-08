@@ -149,14 +149,15 @@ class PlansJsonSchemaTest {
     }
 
     @Test
-    @DisplayName("a runtime that is not running reports its absence")
+    @DisplayName("a runtime that is not running reports its absence as the four empty collections")
     void notRunningReportsItsAbsence() throws Exception {
         fixture = RuntimeFixture.create();
 
         var run = execute(fixture.environment(), "plans", "--json");
 
         assertEquals(0, run.exitCode(), "a missing runtime is no failure: " + run.err());
-        assertEquals("{\"running\":false}\n", run.out(), "the absence is the whole stdout");
+        assertEquals("{\"running\":false,\"projects\":[],\"plans\":[],\"epics\":[],\"needs\":[]}\n", run.out(),
+                            "the absence is the whole stdout, and needs no special case");
     }
 
     @Test
@@ -330,7 +331,8 @@ class PlansJsonSchemaTest {
         var run = execute(fixture.environment(), "plans", "--json=true");
 
         assertEquals(0, run.exitCode(), "the spelling is accepted and the run prints a document: " + run.err());
-        assertEquals("{\"running\":false}\n", run.out(), "the document is the machine-readable one");
+        assertEquals("{\"running\":false,\"projects\":[],\"plans\":[],\"epics\":[],\"needs\":[]}\n", run.out(),
+                            "the document is the machine-readable one");
     }
 
     private static String project(String projectId) {
