@@ -105,14 +105,14 @@ terminal's. The row stays open because the web app shows no listener screen.
 |link:{uc}/03-plans.adoc#UC-PLN-1[UC-PLN-1]
 |Follow a Plan Down to Its Parts
 |`partial`
-|Tree, leaf, activity, loop count present; no phase workflow, no intent, tokens per phase not reported (UC-F-15 to
-UC-F-18).
+|Tree, leaf, activity, loop count, the phase workflow with taken and not-taken steps, and the Intent tab are present;
+the tree draws six phases where the design names seven (UC-V-06).
 
 |link:{uc}/03-plans.adoc#UC-PLN-2[UC-PLN-2]
 |Decide What a Plan Asks
-|`partial`
-|Options, votes, dissent, parts present; recommendation as index, evidence as JSON, wrong channel after answer
-(UC-F-19 to UC-F-21).
+|`conforms`
+|The recommendation names the option, the evidence shows fields, and the notice names the answer — the web app's own
+"Decided: …" or the console's "answered in the console, …" (UC-V-07).
 
 |link:{uc}/03-plans.adoc#UC-PLN-3[UC-PLN-3]
 |Design a Plan's Process
@@ -122,12 +122,14 @@ UC-F-18).
 |link:{uc}/03-plans.adoc#UC-PLN-4[UC-PLN-4]
 |See What Runs, Across Projects
 |`partial`
-|Projects, by plan, by epic, ended work present; grouping contradicts itself; no read-only chat (UC-F-23, UC-F-24).
+|Projects, by plan, by epic and ended work are present, and both groupings hold the same plans; the overview's epic
+counts disagree with its rows, and the ended work's read-only chat is not visible in the mock (UC-V-08).
 
 |link:{uc}/03-plans.adoc#UC-PLN-5[UC-PLN-5]
 |Follow an Epic
-|`partial`
-|Head, workstreams, sources, landings, findings, events present; no intent, no "since when" (UC-F-25, UC-F-26).
+|`conforms`
+|Head, workstreams, sources, landings, findings, events, the Intent tab and the `<time>` since of every wait are
+present (UC-V-08).
 
 |link:{uc}/03-plans.adoc#UC-PLN-6[UC-PLN-6]
 |Catch Up on What Happened
@@ -136,8 +138,9 @@ UC-F-18).
 
 |link:{uc}/04-projects.adoc#UC-PRJ-1[UC-PRJ-1]
 |Onboard a Project
-|`deviates`
-|The identity step has no fields and sends the operator to the terminal (UC-F-31).
+|`conforms`
+|The identity step carries the id, the name and the pilot; the build environment's terminal contact is the step's own,
+not the identity's (UC-V-10).
 
 |link:{uc}/04-projects.adoc#UC-PRJ-2[UC-PRJ-2]
 |Explore Projects
@@ -167,8 +170,9 @@ UC-F-18).
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-1[UC-CTL-1]
 |Control a Plan
-|`partial`
-|Pause with "where it holds" conforms; confirm buttons unstyled; completion report offered while running (UC-F-27).
+|`conforms`
+|A running plan offers no completion report; a waiting plan's attention strip and "Open the decision" open its
+decision; pause with "where it holds" (UC-V-04).
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-2[UC-CTL-2]
 |Control an Epic
@@ -177,8 +181,8 @@ UC-F-18).
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-3[UC-CTL-3]
 |Review an Epic's Findings or Watches
-|`partial`
-|Review dialog present; counts contradict the epic card; no item preselected (UC-F-29).
+|`conforms`
+|The review opens on the first open item, and its counts agree with the epic's card (UC-V-08).
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-4[UC-CTL-4]
 |Resolve What Holds a Plan
@@ -192,8 +196,9 @@ UC-F-18).
 
 |link:{uc}/07-system.adoc#UC-SYS-1[UC-SYS-1]
 |Manage the Runtime
-|`deviates`
-|While draining, the view still offers stop, restart, and upgrade (UC-F-39).
+|`conforms`
+|While draining the view offers "Withdraw the stop" and "Stop now" only, lists what still runs, and counts it down
+(UC-V-04).
 
 |link:{uc}/07-system.adoc#UC-SYS-2[UC-SYS-2]
 |See What the Runtime Is Doing
@@ -206,7 +211,12 @@ UC-F-18).
 |Summary, details, selection, three answers present; raw kinds and duplicated words (UC-F-41).
 |===
 
-Totals: 14 `conforms`, 12 `partial`, 2 `deviates`, 1 `missing`, 10 `not verified`.
+Totals: 20 `conforms`, 8 `partial`, 1 `missing`, 10 `not verified`.
+
+Six rows moved with link:../verification-results/verify-web-work-views.adoc[Verification Results, The Web Work Views]
+(`UC-V-04`, `UC-V-07`, `UC-V-08`, `UC-V-10`): UC-PLN-2, UC-PLN-5, UC-CTL-1, UC-CTL-3 and UC-SYS-1 from `partial` or
+`deviates`, and UC-PRJ-1 from `deviates`. UC-PLN-1 stays `partial` on the six-phases-against-seven defect (`UC-V-06`),
+and UC-PLN-4 stays `partial` on the overview's epic counts and the read-only chat the mock cannot show (`UC-V-08`).
 
 Nine rows moved with link:../verification-results/verify-web-onboarding.adoc[Verification Results, The Web
 Onboarding] (`UC-V-05`): the eight `partial` rows of UC-ONB-1, UC-ONB-2, UC-ONB-3, UC-ONB-5, UC-ONB-6, UC-ONB-7,
