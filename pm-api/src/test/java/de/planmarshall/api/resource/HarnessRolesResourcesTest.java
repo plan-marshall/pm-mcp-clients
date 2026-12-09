@@ -48,6 +48,8 @@ class HarnessRolesResourcesTest {
     private static final JsonFactory FACTORY = new JsonFactory();
     private static final String SHA =
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    private static final List<String> REQUIRED_MEMBERS =
+            List.of("client", "executable_path", "version", "sha256_digest");
 
     @Test
     @DisplayName("HarnessEnrolmentResource round-trips through JSON and the streaming codec")
@@ -118,17 +120,27 @@ class HarnessRolesResourcesTest {
                                 "status", "enrolled"))));
     }
 
-    @Test
-    @DisplayName("a harness enrolment refuses a missing required member before it constructs one")
-    void harnessEnrolmentRefusesAMissingMember() {
-        var exception = assertThrows(JsonFormatException.class,
-                () -> HarnessEnrolmentResource.fromMap(Map.of(
-                        "client", "claude",
-                        "version", "2.4.1",
-                        "sha256_digest", SHA,
-                        "status", "enrolled")));
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"client", "executable_path", "version", "sha256_digest"})
+    @DisplayName("a harness enrolment refuses a missing required member by naming that member alone")
+    void harnessEnrolmentRefusesAMissingMember(String missing) {
+        var members = new LinkedHashMap<String, Object>();
+        members.put("client", "claude");
+        members.put("executable_path", "/bin/claude");
+        members.put("version", "2.4.1");
+        members.put("sha256_digest", SHA);
+        members.put("status", "enrolled");
+        members.remove(missing);
 
-        assertTrue(exception.getMessage().contains("Missing required fields"), exception.getMessage());
+        var exception = assertThrows(JsonFormatException.class,
+                () -> HarnessEnrolmentResource.fromMap(members));
+        var message = exception.getMessage();
+
+        assertAll(
+                () -> assertTrue(message.contains(missing), message),
+                () -> REQUIRED_MEMBERS.stream().filter(member -> !member.equals(missing))
+                        .forEach(member -> assertFalse(message.contains(member),
+                                "the message names " + member + " too: " + message)));
     }
 
     @Test

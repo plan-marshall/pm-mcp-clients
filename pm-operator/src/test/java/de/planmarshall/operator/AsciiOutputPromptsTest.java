@@ -691,6 +691,39 @@ class AsciiOutputPromptsTest {
     }
 
     @Test
+    @DisplayName("a --json run that asks for help writes no non-ASCII byte under LANG=C")
+    void jsonHelpIsAsciiUnderLangC() {
+        var env = langCEnv();
+        var context = new OperatorContext(env, tempDir, false, ClientEnvironment.capture(env), null, null);
+
+        var verbOut = new StringWriter();
+        var verbErr = new StringWriter();
+        var verbCode = PmOperator.execute(context, new PrintWriter(verbOut, true),
+                            new PrintWriter(verbErr, true), "status", "--json", "--help");
+
+        var rootOut = new StringWriter();
+        var rootErr = new StringWriter();
+        var rootCode = PmOperator.execute(context, new PrintWriter(rootOut, true),
+                            new PrintWriter(rootErr, true), "--json", "--help");
+
+        assertAll(
+                            () -> assertEquals(2, verbCode, "status declares no --help: a usage error: " + verbErr),
+                            () -> assertTrue(verbOut.toString().isEmpty(),
+                                                "no usage text reaches stdout on the verb: " + verbOut),
+                            () -> assertAllAscii(verbOut.toString().getBytes(StandardCharsets.UTF_8),
+                                                "status --json --help stdout"),
+                            () -> assertAllAscii(verbErr.toString().getBytes(StandardCharsets.UTF_8),
+                                                "status --json --help stderr"),
+                            () -> assertEquals(0, rootCode, "the root's help exits 0: " + rootErr),
+                            () -> assertTrue(rootOut.toString().contains("--tui"),
+                                                "the root's usage text reached stdout: " + rootOut),
+                            () -> assertAllAscii(rootOut.toString().getBytes(StandardCharsets.UTF_8),
+                                                "pm-operator --json --help stdout"),
+                            () -> assertAllAscii(rootErr.toString().getBytes(StandardCharsets.UTF_8),
+                                                "pm-operator --json --help stderr"));
+    }
+
+    @Test
     @DisplayName("WebCommand devices revoke help keeps every byte ASCII under LANG=C and the interface locale de")
     void webDevicesRevokeHelpConvertsUnderLangCAndGerman() throws Exception {
         var now = Instant.now().toString();
