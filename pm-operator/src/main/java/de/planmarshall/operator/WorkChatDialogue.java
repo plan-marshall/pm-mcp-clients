@@ -172,6 +172,7 @@ final class WorkChatDialogue {
     private final boolean ended;
     private final Clock clock;
     private @Nullable OpenTarget openRequest;
+    private @Nullable String proposedAnswer;
     private @Nullable String subjectRole;
     private @Nullable String lastKnowsItems;
     private @Nullable ChatLoopState activeLoop;
@@ -235,12 +236,14 @@ final class WorkChatDialogue {
     }
 
     /**
-     * The outcome of one chat: its exit code and the target an {@code o} asked to open, if any.
+     * The outcome of one chat: its exit code, the target an {@code o} asked to open, and the answer
+     * the operator accepted from a decision chat's proposal.
      *
-     * @param exitCode   the dialogue's exit code
-     * @param openTarget the target {@code o} opens, or {@code null}
+     * @param exitCode      the dialogue's exit code
+     * @param openTarget    the target {@code o} opens, or {@code null}
+     * @param proposedAnswer the answer the operator accepted in the chat, or {@code null}
      */
-    record Outcome(int exitCode, @Nullable OpenTarget openTarget) {
+    record Outcome(int exitCode, @Nullable OpenTarget openTarget, @Nullable String proposedAnswer) {
     }
 
     /**
@@ -285,6 +288,23 @@ final class WorkChatDialogue {
     }
 
     /**
+     * Runs one chat and reports its outcome, including the answer a decision's chat proposed and the
+     * operator accepted as own words.
+     *
+     * @param context        the operator context
+     * @param prompt         the caller's prompt
+     * @param kind           the subject kind
+     * @param subjectId      the subject id
+     * @param displaySubject the human label shown for the subject, or {@code null}
+     * @return the outcome
+     * @throws IOException on transport failure
+     */
+    static Outcome runOutcome(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
+                        @Nullable String displaySubject) throws IOException {
+        return runDetailed(context, prompt, kind, subjectId, displaySubject, false);
+    }
+
+    /**
      * Runs one chat and reports the target an {@code o} asked to open, so the caller can open it.
      *
      * @param context   the operator context
@@ -306,21 +326,21 @@ final class WorkChatDialogue {
                         @Nullable String displaySubject, boolean ended) throws IOException {
         var dialogue = new WorkChatDialogue(context, prompt, kind, subjectId, displaySubject, ended);
         try {
-            return new Outcome(dialogue.execute(), dialogue.openRequest);
+            return new Outcome(dialogue.execute(), dialogue.openRequest, dialogue.proposedAnswer);
         } catch (StartPrompt.MissingInputException _) {
             prompt.out().println(MessageCatalogue.format(prompt.locale(), "operator.actions.chat.no_input",
                                 Map.of()));
             prompt.out().flush();
-            return new Outcome(StartDialogue.EXIT_MISSING_INPUT, null);
+            return new Outcome(StartDialogue.EXIT_MISSING_INPUT, null, null);
         } catch (StartPrompt.InterruptException _) {
             // The chat is one of the view's other dialogues (04-console.adoc#console-dialogue-handoff):
             // q and Ctrl+C both leave it back to the view, and nothing is sent.
-            return new Outcome(0, dialogue.openRequest);
+            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer);
         } catch (StartPrompt.StartLeftException _) {
             prompt.out().println(MessageCatalogue.format(prompt.locale(), KEY_CHAT_LEFT,
                                 Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(dialogue.displaySubject))));
             prompt.out().flush();
-            return new Outcome(0, dialogue.openRequest);
+            return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer);
         }
     }
 
@@ -1080,6 +1100,9 @@ final class WorkChatDialogue {
     private @Nullable ChatResource handleProposal(ChatResource chat, ChatProposal proposal,
                         ChatLoopState loop) throws IOException {
         printProposalReadBack(proposal, loop.endedChat, loop.readBackTurnIds);
+        if (proposal.state() == ProposalState.OPEN && proposal.kind() == ProposalKind.ANSWER) {
+            return handleAnswerProposal(chat, proposal, loop);
+        }
         if (proposal.state() == ProposalState.REFUSED || loop.overtakenTurnIds.contains(proposal.turnId())) {
             if (proposal.state() == ProposalState.REFUSED) {
                 printFinding(chat, proposal.finding());
@@ -1101,6 +1124,38 @@ final class WorkChatDialogue {
         var rejectedChat = client.chatProposal(kind, subjectId, proposal.turnId(), false);
         showUnprintedTurns(rejectedChat, loop);
         return rejectedChat;
+    }
+
+    /**
+     * A decision chat's proposed answer: <em>Enter</em> accepts it and the chat ends with it, so the
+     * caller sends the words to {@code interpret}; {@code r) reject} drops it and the chat goes on.
+     *
+     * @param chat     the chat
+     * @param proposal the open answer proposal
+     * @param loop     the active chat loop state
+     * @return the chat as the runtime left it, or {@code null} to leave when the answer was accepted
+     * @throws IOException on transport failure
+     */
+    private @Nullable ChatResource handleAnswerProposal(ChatResource chat, ChatProposal proposal,
+                        ChatLoopState loop) throws IOException {
+        var decision = askProposal(loop.endedChat, true);
+        if (endedWhileIdle) {
+            return null;
+        }
+        if (decision == ProposalDecision.ACCEPT) {
+            client.chatProposal(kind, subjectId, proposal.turnId(), true);
+            proposedAnswer = proposal.after();
+            prompt.line("control.chat.carried",
+                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)));
+            return null;
+        }
+        if (decision == ProposalDecision.REJECT) {
+            var rejectedChat = client.chatProposal(kind, subjectId, proposal.turnId(), false);
+            showUnprintedTurns(rejectedChat, loop);
+            return rejectedChat;
+        }
+        var reset = confirmAndStartNew(proposal, loop);
+        return reset != null ? reset : chat;
     }
 
     private @Nullable ChatResource acceptProposal(ChatResource chat, ChatProposal proposal,
@@ -1291,6 +1346,10 @@ final class WorkChatDialogue {
             return MessageCatalogue.format(prompt.locale(), "start.chat.proposed",
                                 Map.of("change", proposal.before() != null ? "rewrite" : "addition"));
         }
+        if (proposal.kind() == ProposalKind.ANSWER) {
+            return MessageCatalogue.format(prompt.locale(), "control.chat.proposal.kind",
+                                Map.of("kind", ProposalKind.ANSWER.wireValue()));
+        }
         return MessageCatalogue.format(prompt.locale(), endedChat
                             ? "operator.actions.chat.proposed_follow_up"
                             : "operator.actions.chat.proposed", Map.of());
@@ -1318,9 +1377,15 @@ final class WorkChatDialogue {
      * @return the operator's choice at the open proposal
      */
     private ProposalDecision askProposal(boolean endedChat) {
-        var question = MessageCatalogue.format(prompt.locale(), endedChat
-                            ? "operator.actions.chat.follow_up"
-                            : "operator.actions.chat.accept", Map.of());
+        return askProposal(endedChat, false);
+    }
+
+    private ProposalDecision askProposal(boolean endedChat, boolean answerProposal) {
+        var question = MessageCatalogue.format(prompt.locale(),
+                            answerProposal ? "operator.decision.chat_use_words"
+                                            : endedChat ? "operator.actions.chat.follow_up"
+                                                                : "operator.actions.chat.accept",
+                            Map.of());
         var rejectKey = MessageCatalogue.format(prompt.locale(), "operator.actions.key.reject", Map.of());
         while (true) {
             var answer = prompt.askRaw(question + "   " + MessageCatalogue.format(prompt.locale(),
@@ -1378,6 +1443,23 @@ final class WorkChatDialogue {
         return prompt.locale().toLowerCase(Locale.ROOT).startsWith("de") ? "v" : "q";
     }
 
+    /**
+     * @return the scope's id of a decision chat's subject {@code <scope id>/<question id>}, or the
+     *         whole subject id when it names none
+     */
+    private String scopeIdPart() {
+        var slash = subjectId.lastIndexOf('/');
+        return slash > 0 ? subjectId.substring(0, slash) : subjectId;
+    }
+
+    /**
+     * @return the question's id of a decision chat's subject {@code <scope id>/<question id>}
+     */
+    private String questionIdPart() {
+        var slash = subjectId.lastIndexOf('/');
+        return slash >= 0 ? subjectId.substring(slash + 1) : subjectId;
+    }
+
     private void showHead(ChatResource chat, boolean endedChat) {
         subjectRole = chat.role().name();
         var scope = switch (chat.scope()) {
@@ -1385,9 +1467,15 @@ final class WorkChatDialogue {
             case ARCHIVE -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.archive", Map.of());
             case ENTRY -> MessageCatalogue.format(prompt.locale(), "control.chat.scope",
                                 Map.of(KEY_SCOPE, ChatScopeKind.ENTRY.wireValue()));
+            case DECISION -> MessageCatalogue.format(prompt.locale(), "control.chat.scope",
+                                Map.of(KEY_SCOPE, ChatScopeKind.DECISION.wireValue(), "item", questionIdPart()));
             default -> MessageCatalogue.format(prompt.locale(), "operator.actions.chat.scope.plan", Map.of());
         };
-        var headSubject = "entry".equals(kind) ? displaySubject : chat.subject().id();
+        var headSubject = switch (kind) {
+            case "entry" -> displaySubject;
+            case "plan-decision", "epic-decision", "entry-decision", "workspace-decision" -> scopeIdPart();
+            default -> chat.subject().id();
+        };
         prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.chat.head",
                             Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(headSubject),
                                                 "role", OutputSafety.stripControlSequences(chat.role().name()),

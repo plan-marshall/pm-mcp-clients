@@ -345,7 +345,9 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * Opens the subject's SSE event stream ({@code /api/v1/{plans|epics|entries}/{id}/events}).
+     * Opens the subject's SSE event stream: {@code /api/v1/{plans|epics|entries}/{id}/events} for a
+     * plan, an epic or an entry, and the scope's own stream for a decision (its chat is about the
+     * scope's work, {@code 01-processes-and-transport.adoc#chat-routes}).
      *
      * @param kind the subject kind
      * @param id   the subject id
@@ -353,7 +355,17 @@ public record WorkActionsClient(OperatorContext context) {
      * @throws IOException on connection failure
      */
     public HttpExchange openEvents(String kind, String id) throws IOException {
-        return context.runtime(false).open(HttpRequest.get(prefix(kind) + path(id) + "/events"));
+        return context.runtime(false).open(HttpRequest.get(eventSubjectPath(kind, id)));
+    }
+
+    private static String eventSubjectPath(String kind, String id) {
+        return switch (kind) {
+            case "plan-decision" -> PLANS + path(scopeOf(id)) + "/events";
+            case "epic-decision" -> EPICS + path(scopeOf(id)) + "/events";
+            case "entry-decision" -> ENTRIES + path(scopeOf(id)) + "/events";
+            case "workspace-decision" -> "/api/v1/projects/" + path(scopeOf(id)) + "/workspace/events";
+            default -> prefix(kind) + path(id) + "/events";
+        };
     }
 
     /**
@@ -632,16 +644,46 @@ public record WorkActionsClient(OperatorContext context) {
     }
 
     /**
-     * @param kind the subject kind: {@code plan}, {@code epic}, or {@code entry}
-     * @param id   the subject id
+     * @param kind the subject kind: {@code plan}, {@code epic}, {@code entry}, or a decision below its
+     *             scope ({@code plan-decision}, {@code epic-decision}, {@code entry-decision},
+     *             {@code workspace-decision})
+     * @param id   the subject id; a decision's is {@code <scope id>/<question id>}
      * @return the chat's routes
      */
     private static ChatRoutes chatRoutes(String kind, String id) {
         return switch (kind) {
             case "epic" -> ChatRoutes.epic(id);
             case "entry" -> ChatRoutes.entry(id);
+            case "plan-decision" -> ChatRoutes.planDecision(scopeOf(id), questionOf(id));
+            case "epic-decision" -> ChatRoutes.epicDecision(scopeOf(id), questionOf(id));
+            case "entry-decision" -> ChatRoutes.entryDecision(scopeOf(id), questionOf(id));
+            case "workspace-decision" -> ChatRoutes.workspaceDecision(scopeOf(id), questionOf(id));
             default -> ChatRoutes.plan(id);
         };
+    }
+
+    /**
+     * @param subjectId a decision's subject id, {@code <scope id>/<question id>}
+     * @return the scope's id
+     */
+    private static String scopeOf(String subjectId) {
+        var slash = subjectId.lastIndexOf('/');
+        if (slash <= 0) {
+            throw new IllegalArgumentException("a decision's subject id names its scope and question: " + subjectId);
+        }
+        return subjectId.substring(0, slash);
+    }
+
+    /**
+     * @param subjectId a decision's subject id, {@code <scope id>/<question id>}
+     * @return the question's id
+     */
+    private static String questionOf(String subjectId) {
+        var slash = subjectId.lastIndexOf('/');
+        if (slash <= 0 || slash == subjectId.length() - 1) {
+            throw new IllegalArgumentException("a decision's subject id names its scope and question: " + subjectId);
+        }
+        return subjectId.substring(slash + 1);
     }
 
     /**
