@@ -71,13 +71,13 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/ux/plan.adoc (UX-S-13)`, `doc/claude_review/visual-design/plan.adoc#VD-S-09` — read at `doc/claude_review/ux/plan.adoc`
-  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:86,100; visual-design/plan.adoc:69,79; visual-design/proposals.adoc:217 (VD-P-09)
+  - verdict: corroborated | checked_at: 9299b03e2ddcb7514e04bdb784264991ee8f0f70 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:86,100 UX-S-13; visual-design/plan.adoc:69,79 VD-S-09; visual-design/proposals.adoc:217 VD-P-09; re-read at 9299b03e (#784/#786 touched only claude_review analysis and result files)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): doc/design/web-app/components.adoc now exists (added by PLAN-35, 5650c41e), so the 'add components.adoc' part of the deliverables is already partly done and must be reworked as 'update'; README.adoc, brand-mark.adoc and theme-readability.adoc exist and changed since the anchor.
-  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: web-app/components.adoc:15 and web-app/README.adoc:12, Status AGREED
+  - verdict: corroborated | checked_at: 9299b03e2ddcb7514e04bdb784264991ee8f0f70 | by: ui-improvements/cleanup | rescoped: n/a | evidence: web-app/components.adoc:15 and web-app/README.adoc:12 Status AGREED at 9299b03e; git diff db8b2383..HEAD -- doc/design is empty
 - RESCOPE at outline (design audit 2026-11-02): no done/dropped list with PLAN ids in web-app/README (Z2); the web-app design status FINAL becomes AGREED (R7-3/R7-4), and the same rule covers the new web-app/components.adoc:15 FINAL.
-  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: README.adoc:12 and components.adoc:15 read AGREED; 59 design files carry AGREED, none FINAL; no PLAN-100 left in doc/design; tension: the 2026-12-03..07 notes say D2 sets FINAL
+  - verdict: corroborated | checked_at: 9299b03e2ddcb7514e04bdb784264991ee8f0f70 | by: ui-improvements/cleanup | rescoped: n/a | evidence: 59->60 design files carry AGREED, none FINAL, no PLAN-100 in doc/design at 9299b03e; the tension with the 2026-12-03..07 notes (D2 sets FINAL) stands
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: 9299b03e2ddcb7514e04bdb784264991ee8f0f70 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -152,6 +152,20 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
 ## Cleanup Re-Grounding 2026-12-09 (`ui-improvements/cleanup` at `db8b2383`; NOT an emit)
 
 Claims 0 to 2 corroborated again, claim 3 procedural. Two things the emit must settle, neither a code contradiction: (1) claim 2 says FINAL becomes AGREED (59 design files already carry AGREED, none FINAL; `README.adoc:12` and `components.adoc:15` read AGREED), while the 2026-12-03 to 12-07 notes say D2 sets FINAL; the outline must pick one wording. (2) Two "Texts to add" tables are still open, `shared/plan-overview.adoc:183` and `web-app/chat.adoc:325`: `overview.needs.integrity_hold` and `web.voice.browser_choice` are in no pack, so no document can be FINAL until they are added or dropped. Of the four `proposals.adoc` files only the use-cases one carries a `Status::` field (DRAFT, :189, :221); no proposal is marked done or dropped.
+
+## Re-Grounding 2026-12-09 (after PLAN-41 #784, PLAN-65 #786 and the ledger land #789; read-only, at `main` `9299b03e`; NOT an emit; binds over the body and the earlier notes where they differ)
+
+The claim verdicts are re-stamped `corroborated` at `9299b03e`: `doc/design/` is unchanged since `db8b2383` (`git diff db8b2383..HEAD -- doc/design` is empty), `components.adoc:15` and `README.adoc:12` read AGREED, 60 design files carry AGREED and none FINAL. The four stale marks came only from the declared surface: #784 added `verification-results/verify-web-design-system.adoc` and `verify-web-texts.adoc`, #786 added `verify-web-work-views.adoc` and rewrote passages of `use-cases/analysis.adoc`.
+
+What the two verification landings change for this plan (`landings/PLAN-41.md`, `landings/PLAN-65.md`; Open Defects 19 and 20):
+
+- `doc/claude_review/use-cases/analysis.adoc` matrix rows moved by PLAN-65 (`UC-SYS-1`, `UC-CTL-1`, `UC-CTL-3`, `UC-PLN-4`, `UC-PLN-5`, totals 39) rest partly on evidence the PLAN-65 record contradicts (PLAN-65 landing L3-3, L3-2): read the landing before this plan touches those rows, and do not copy a `conforms` into the design text.
+- The seven-phase gap (`PhaseLabel.svelte:7-14` six keys against `doc/design/shared/plan-view.adoc:45` seven) is filed three times (PLAN-41 `CC-V-02`, PLAN-65 `UC-V-06`); this plan owns no code, so deliverable 1 and 2 may only name it, never mark a proposal done on it.
+- Four web checks fail with no owner (`VD-V-05b`, `CC-V-04`, `UX-V-04`, `UX-V-06`, `UX-V-08`): a proposal whose check fails is not "done" in the proposal-status list of deliverable 2.
+- The two result documents carry known defects (PLAN-41 `VD-V-04` cites a skipped mascot spec as green; PLAN-65's `UC-V-08` finding was never filed): this plan does not repair them; they are a follow-up candidate the operator words.
+- PLAN-65's 11 `pass` rows do not close any design proposal by themselves.
+
+The running-plan overlap that held this plan behind PLAN-65 is gone: PLAN-65 shipped; no plan is running.
 
 ## Hand-Off Command
 

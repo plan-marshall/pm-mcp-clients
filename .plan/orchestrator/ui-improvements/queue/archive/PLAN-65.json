@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-65",
+  "slug": "verify-web-work-views",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-65-verify-web-work-views",
+  "pr": "#786",
+  "landing": "landings/PLAN-65.md",
+  "seq": 65
+}
