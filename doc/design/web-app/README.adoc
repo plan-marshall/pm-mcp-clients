@@ -9,7 +9,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
-Status: `AGREED`. The design of the web app shows what the specification requires of it and links it, rather than restating it (link:../../adr/001-specifications-of-the-clients.adoc[ADR 001]); the implementation follows both (work packages `web-app-foundation` and `web-onboarding`); the work package `web-design` works it out. Its parts:
+Status: `FINAL`. The design of the web app shows what the specification requires of it and links it, rather than restating it (link:../../adr/001-specifications-of-the-clients.adoc[ADR 001]); the implementation follows both (work packages `web-app-foundation` and `web-onboarding`); the work package `web-design` works it out. Its parts:
 
 * link:entry.adoc[Entry]: the pairing page, the page a revoked device lands on, the page of a device whose network listener was turned off, and where the app opens after pairing.
 * link:onboarding.adoc[Onboarding]: one screen per choice state of the onboarding, the consent screen (the pattern shared with the terminal is link:../shared/consents.adoc[Consents]), the automatic run, and the keys of the web app; in four parts with link:onboarding-step-1.adoc[Step ①], link:onboarding-steps-4-7.adoc[Steps ④ to ⑦] and link:onboarding-texts.adoc[Texts].
@@ -490,7 +490,7 @@ Every view and every object has one canonical address, in one scheme: path segme
 
 |`/settings`
 |Settings
-|One view with a tab per part (`PLAN-60`): `?tab=setup`, `access`, `credentials`, `consents`, `retention`, and `browser` for _This browser_ (theme and language, kept in this browser; `PLAN-85`); without a tab it opens the first. `/settings/machine` becomes `?tab=setup`, `/settings/browser` `?tab=browser`.
+|One view with a tab per part: `?tab=setup`, `access`, `credentials`, `consents`, `retention`, and `browser` for _This browser_ (theme and language, kept in this browser); without a tab it opens the first. `/settings/machine` becomes `?tab=setup`, `/settings/browser` `?tab=browser`.
 
 |`/designer`
 |Process designer
@@ -498,3 +498,8 @@ Every view and every object has one canonical address, in one scheme: path segme
 |===
 
 On any address of a lens, `open={kind}:{id}` opens an object in place and `chat=open` the chat beside its object. An old address of a moved view — `/decisions?decision={id}`, `/reports?plan={id}`, `/projects?project={id}`, `/settings/machine`, `/settings/browser`, `/epics/decompose` — is replaced by its address in this scheme when it is opened; `/projects/onboard` is the page of a project whose id is `onboard`, and the onboarding runs live at `/projects/onboarding` and `/projects/onboarding/{id}`. A route that is not one of these opens the overview for a paired, onboarded browser and the pairing page otherwise; it never opens a blank page. The address bar is written as link:navigation.adoc#url[Navigation, Addresses and History] says — a push for a change of depth or of lens, a replace for a sibling, a mode, a tab and every selection the app makes on its own — and read on `popstate`, so Back and Forward move between views without a reload. A pairing code in the fragment is redeemed before the first write and never rewritten into the history (link:entry.adoc#after-pairing[Entry, Where the App Opens]).
+
+[#review-status]
+== Status of the Review's Proposals
+
+The 43 proposals of the web review carry their own status in the four proposal documents: `ux/proposals.adoc`, `visual-design/proposals.adoc`, `cross-cutting/proposals.adoc` and `use-cases/proposals.adoc`. Each is `done` with the plan that implemented it, or `open` with the verification check that still fails; no proposal is unaccounted for. This document and the shared designs it uses carry `Status: FINAL` where the work package of the part is done and the document has no "Texts to add" row. Four kinds of document keep `AGREED`: `shared/plan-overview.adoc` and `chat.adoc` for their open "Texts to add" rows (`overview.needs.integrity_hold`, `web.voice.browser_choice`); `shared/needs-and-find.adoc` and `needs-and-find.adoc` while the work package `needs-and-find` is open; and `components-chat.adoc` while `VoiceInput` is unbuilt.
