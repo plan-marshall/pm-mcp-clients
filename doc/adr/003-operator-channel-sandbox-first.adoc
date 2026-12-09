@@ -61,7 +61,7 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
 * *Codex*: the repository's `docs/sandbox.md` sends the reader to
   link:https://developers.openai.com/codex/security[developers.openai.com/codex/security], which this run did not open.
   The 2026-12-09 research records Seatbelt, `bwrap` and `seccomp`, with `.git`, `.codex`, `.agents` and `.aws` read-only
-  in the `workspace-write` mode.
+  in the `workspace-write` mode; that is the research's finding, not a page this ADR read.
 * *Cursor and Antigravity*: primary pages not read.
 
 None of the harnesses studied asks its user for a passphrase or a presence proof. They confine the model instead.
@@ -90,7 +90,7 @@ Sandbox first:
 * The product changes no harness setting outside the existing operator-gated install flow, and this decision implements
   no setting.
 * Device roles and step-up for the web adapter stay deferred and undecided. They answer a different threat — a lost or
-  shared paired browser — so `L-1` shrinks to that one item.
+  shared paired browser — so this decision reduces `L-1` to that one item.
 
 The CLI checks of `pm-operator` stand as the guard against accidental and naive invocation, which is what they were
 written for.
