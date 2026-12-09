@@ -4,6 +4,7 @@ import { createRawSnippet, tick } from 'svelte';
 import { get, type Writable } from 'svelte/store';
 import { messagesStore } from '../lib/i18n';
 import Layout from './+layout.svelte';
+import AppRouter from '../lib/views/AppRouter.svelte';
 import { apiClient, type ProcessTree, type ReportsPage, type StatusResponse, type EpicDecomposition, type EpicProcess, type EpicResource } from '../lib/api/client';
 import { ClientError } from '../lib/api/errors';
 import {
@@ -1371,7 +1372,10 @@ describe('the tab title', () => {
         findings: [],
       } as EpicDecomposition);
 
+      window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
       render(Layout);
+      render(AppRouter);
+      await screen.findByTestId('header-machine');
       runtimeStore.update((state) => ({
         ...state,
         currentRoute: 'decomposition',
@@ -1410,7 +1414,10 @@ describe('the tab title', () => {
       findings: [],
     } as EpicDecomposition);
 
+    window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
     render(Layout);
+    render(AppRouter);
+    await screen.findByTestId('header-machine');
     runtimeStore.update((state) => ({
       ...state,
       currentRoute: 'decomposition',
