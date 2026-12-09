@@ -71,13 +71,13 @@ Source of this plan (read before scoping):
 ## Claim Labels
 
 - OBSERVED: the review of 2026-10-25 states this work in `doc/claude_review/ux/plan.adoc (UX-S-13)`, `doc/claude_review/visual-design/plan.adoc#VD-S-09` — read at `doc/claude_review/ux/plan.adoc`
-  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:86 UX-S-13; visual-design/plan.adoc:69 VD-S-09; visual-design/proposals.adoc:217 VD-P-09; the four proposals and analysis files exist
+  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ux/plan.adoc:86,100; visual-design/plan.adoc:69,79; visual-design/proposals.adoc:217 (VD-P-09)
 - Re-grounded note at HEAD 94bbefe1 (cleanup 2026-11-02): doc/design/web-app/components.adoc now exists (added by PLAN-35, 5650c41e), so the 'add components.adoc' part of the deliverables is already partly done and must be reworked as 'update'; README.adoc, brand-mark.adoc and theme-readability.adoc exist and changed since the anchor.
-  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: web-app/components.adoc:15 Status AGREED; README.adoc:12 Status AGREED and the README links the parts
+  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: web-app/components.adoc:15 and web-app/README.adoc:12, Status AGREED
 - RESCOPE at outline (design audit 2026-11-02): no done/dropped list with PLAN ids in web-app/README (Z2); the web-app design status FINAL becomes AGREED (R7-3/R7-4), and the same rule covers the new web-app/components.adoc:15 FINAL.
-  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: README.adoc:12 and components.adoc:15 AGREED; 60 design files carry AGREED (59 before); no file reads FINAL
+  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: README.adoc:12 and components.adoc:15 read AGREED; 59 design files carry AGREED, none FINAL; no PLAN-100 left in doc/design; tension: the 2026-12-03..07 notes say D2 sets FINAL
 - Verify-first clause: the review was written against HEAD `c4dc9bb4` and read code only to confirm causes. Before each deliverable, re-read the named files at the current HEAD and confirm or refute every HYPOTHESIS above; a refuted cause re-scopes the deliverable and is reported, never silently worked around.
-  - verdict: unverifiable | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -148,6 +148,10 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
   - ADR 002 limited its conversion to 10 documents, so converting these is not this plan's work.
   - Name them as residue in the closure record.
 - Still open: `analysis.adoc` UC-ONB-4 is unmoved after #606. The move needs a `UC-V-05` re-run, which no plan owns.
+
+## Cleanup Re-Grounding 2026-12-09 (`ui-improvements/cleanup` at `db8b2383`; NOT an emit)
+
+Claims 0 to 2 corroborated again, claim 3 procedural. Two things the emit must settle, neither a code contradiction: (1) claim 2 says FINAL becomes AGREED (59 design files already carry AGREED, none FINAL; `README.adoc:12` and `components.adoc:15` read AGREED), while the 2026-12-03 to 12-07 notes say D2 sets FINAL; the outline must pick one wording. (2) Two "Texts to add" tables are still open, `shared/plan-overview.adoc:183` and `web-app/chat.adoc:325`: `overview.needs.integrity_hold` and `web.voice.browser_choice` are in no pack, so no document can be FINAL until they are added or dropped. Of the four `proposals.adoc` files only the use-cases one carries a `Status::` field (DRAFT, :189, :221); no proposal is marked done or dropped.
 
 ## Hand-Off Command
 

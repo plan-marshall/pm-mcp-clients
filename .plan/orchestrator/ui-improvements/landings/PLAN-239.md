@@ -23,8 +23,7 @@ Landing facts: `pr=#782`, `merge_state=merged`, `deliverables_done=3` of 3, `sel
 `unknown`, unobserved by the lane).
 
 Re-read of the review numbers (2026-12-09, `review-gate --pr-number 782 --required-reviewer coderabbit`):
-`unresolved_review_threads=0`, `review_body_findings_total=0`, `merge_allowed: true`, `all_handled`; Sonar
-read of PR 782 for the project: no issue (`sonar_open_new_issues=0`). All equal the landing's numbers. The
+`unresolved_review_threads=0`, `review_body_findings_total=0`, `merge_allowed: true`, `all_handled`; Sonar was NOT independently re-read: the Sonar MCP does not carry the project (a bogus project key returns the same "No issues were found", corrected 2026-12-09), and the repository provider answers `undecidable` for a merged PR whose head branch is gone (`head_revision_unavailable`). The only witnesses are the lane's own `sonar_open_new_issues=0` and a green `SonarCloud Code Analysis` check on the PR; the other review numbers equal the landing's. The
 merge commit is on `origin/main` (`8be9927f`, 11 paths).
 
 ## Three-Layer Analysis

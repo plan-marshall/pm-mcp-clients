@@ -6002,3 +6002,26 @@ plan spec names the plan, proposal and finding documents it comes from.
 
 <!-- condensed: history.md -->
 <!-- end-condense-generation: 3 -->
+
+## Open Defect (2026-12-08): the Sonar closure of PLAN-247 was short by two keys
+
+- **The Sonar closure of PLAN-247 is short by two keys** (2026-12-08, `landings/PLAN-247.md` L1-1; `main` reads `violations` 3): `java:S4449` at `pm-mock-runtime/.../StartRegistry.java:391` (`new RecipeRef(…)` receives a nullable description and origin) and `pm-api/.../HarnessEnrolmentResource.java:184` (the constructor call receives nullable arguments), both in files the plan changed; the third open key is the deliberate `pm-exec` `NativeKernel.java:235` `java:S112` (the plan recorded why). Owner: PLAN-248 deliverable 1 (staged 2026-12-08).
+  [keep: open_item — owned by PLAN-248 deliverable 1, staged and not yet landed]
+
+## Open Defect (2026-12-08): the CLI column-grid repair left a test that cannot fail and stale wireframes
+
+- **The CLI column-grid repair left a test that cannot fail and stale wireframes** (2026-12-08, `landings/PLAN-246.md` L2-1, L2-3 to L2-5): `RowLayoutRolesTest.Explorer.plainTextUnchanged` is a tautology and four sibling tests check only `NO_COLOR` on `Style` (major, R22); the "one line at 80" assertions cannot fail; `EndedWorkLevelTest` takes hand-written input; `15-overview.adoc:111-133` and `25-system.adoc:87-105` hold stale wireframes. Belongs with PLAN-50 L3-2 (the explorer noun, decided 2026-12-08, owner none): one CLI residue set, owner: PLAN-248 deliverables 2 to 4 (staged 2026-12-08).
+  [keep: open_item — owned by PLAN-248 deliverables 2 to 4, staged and not yet landed]
+
+## Open Defects by owner, item 6: PLAN-243 web-landing-residue (staged form)
+
+6. PLAN-243 `web-landing-residue` (staged, 6 of 6 deliverables): PLAN-216, partly closed by PLAN-236 D3 (history.md:5636-5638); PLAN-207 (history.md:5642-5643); PLAN-211 (history.md:5645-5646); PLAN-218 (history.md:5647-5648); PLAN-214 (history.md:5654-5655); PLAN-221 (history.md:5657-5658); PLAN-204 L3-1/L2-2, folded into PLAN-215 D2 (shipped) and PLAN-243 (history.md:5707-5711); PLAN-137 L3-1 to PLAN-243 D4 (history.md:5717-5721); Discard of a read-back does not reverse the server-held instruction, PLAN-243 D5 for the false sentence `starting-work.adoc:206`, the rollback itself is a product question for the operator (history.md:5750-5750).
+
+## Open Defects by owner, item 7: PLAN-239 (staged form)
+
+7. PLAN-239 (staged, waits for the gate): PLAN-85 L2-1 and the alert minor to D1/D2 (history.md:5664-5668); PLAN-236 L3-1 to D3 (history.md:5671-5676).
+
+## Open Defects by owner, item 8: PLAN-50 column grid and its explorer noun
+
+8. PLAN-50 column grid: five majors, repair PLAN-246 (running); L3-2 DECIDED 2026-12-08 (restore the noun in the explorer line `needs you: N`, a report row stops naming the plan twice), owner PLAN-248 deliverable 4 (staged 2026-12-08) (history.md:5743-5745).
+   [keep: open_item — L3-2 is decided 2026-12-08 and owned by PLAN-248 deliverable 4, staged and not yet landed]
