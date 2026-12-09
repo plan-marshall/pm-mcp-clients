@@ -6,7 +6,7 @@
 #   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys | broadcast | expected exit
 #
 # The explorer enters the scenario's `explorer.long-id` state; its project
-# `plan-marshall-observability-and-operator-channel-residue-service` is 66 characters long, so at 60
+# `plan-marshall-observability-and-operator-channel-residue-service` is 64 characters long, so at 60
 # and 80 columns the facts have no room unless the need words' width is reserved.
 
 explorer-120x30-en | running-work | - | projects | q | 120x30 | en_US.UTF-8 | - | -

@@ -257,14 +257,7 @@ public final class PlanCommand implements Callable<Integer> {
                                 "operator.json.selector_conflict", Map.of()));
         }
         if (conflictingChangesFlag() != null) {
-            var conflict = MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of());
-            if (json) {
-                // --tokens and --components reach this conflict with --json (the flags above cover
-                // only --watch, --changes, --file and --activity): a machine-readable run still
-                // answers every error as the error document, never as a human line on stderr.
-                throw new OperatorRefusedException(conflict);
-            }
-            return refuse(err, conflict);
+            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
         }
         if (changesFile != null && changesFile.isBlank()) {
             return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));

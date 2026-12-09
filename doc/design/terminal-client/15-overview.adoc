@@ -146,7 +146,7 @@ plan-marshall  Running work · pm-mcp-clients · by epic                        
     54 d 1 h · 53 d 23 h in this phase · 2 of 3 tasks · off track: repeating · #214
   without epic
   ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
-    54 d 2 h · 53 d 23 h in this phase · 4 of 4 tasks
+    54 d 2 h · 54 d in this phase · 4 of 4 tasks
   alongside
   ! landing    landing CI failure · failed
                removing 2 moved documents from git · running
