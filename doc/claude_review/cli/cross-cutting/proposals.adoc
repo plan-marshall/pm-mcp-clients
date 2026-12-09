@@ -95,7 +95,7 @@ Resolves:: CLI-CC-F-05
 runtime" — never the body.
 
 [#CLI-CC-P-05]
-== CLI-CC-P-05: The Operator Gate: Narrow It Now, Replace It Later
+== CLI-CC-P-05: The Operator Gate: Narrow It Now, No Replacement
 
 Resolves:: CLI-CC-F-07, CLI-CC-F-08
 
@@ -119,14 +119,16 @@ Resolves:: CLI-CC-F-07, CLI-CC-F-08
   `start.sh` sets it on request; the native binary ignores it. The switch must not exist in a release build, and the
   host rule stays. *Decision of the operator* (security).
 
-*Later* (`L-1`, requirement change in `plan-marshall-documentation`):
+*Decided against* (the operator, 2026-12-09; link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]):
 
-* Replace the guard with a proof of presence that a model cannot produce. Options, cheapest first:
-** a confirmation on a paired device (the web app on the phone shows "Approve: pause fix-relay");
-** an OS user-presence check (macOS LocalAuthentication / Touch ID; polkit on Linux);
-** a second, operator-only token in the OS keychain, released only with user presence.
-* Let the runtime verify the proof per act, so the operator endpoints of the API need it too, and the token alone is
-  no longer enough.
+* No local proof of presence: no operator passphrase with a session, no OS user-presence check (macOS
+  LocalAuthentication / Touch ID; polkit on Linux), and no second, operator-only token in the OS keychain released only
+  with user presence. A verifier file and a session token are writable or readable by the same OS user the model runs
+  as, and a presence proof would show that a human acted, not that the human intended this one act.
+* The boundary is the harness's OS-level sandbox where it is on and configured; the rule of this proposal stays defence
+  in depth.
+* Device roles with step-up stay deferred in `L-1`, which this decision reduces to that one item: it answers a lost or
+  shared paired browser, not a model shell.
 
 [#CLI-CC-P-06]
 == CLI-CC-P-06: Accessibility Fixes

@@ -57,6 +57,6 @@ work at the same time.
 
 |CLI-CC-V-08
 |CLI-CC-S-06
-|The decision record exists, the operator has decided, and `PM-SEC-3` and `L-1` state the new proof.
-|`plan-marshall-documentation`
+|ADR 003 exists, records the operator's decision, and `PM-SEC-3` and `L-1` state it.
+|`doc/adr/003-*`; `plan-marshall-documentation`
 |===

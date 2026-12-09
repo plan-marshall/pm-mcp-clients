@@ -56,10 +56,14 @@ Proposals:: link:proposals.adoc#CLI-CC-P-06[CLI-CC-P-06], link:proposals.adoc#CL
 . Write the PID file of `start.sh` for `-d` only.
 
 [#CLI-CC-S-06]
-== CLI-CC-S-06: The Proof of Presence (`L-1`)
+== CLI-CC-S-06: The Operator Boundary: Sandbox First, No Local Proof of Presence (`L-1`)
 
-Proposals:: link:proposals.adoc#CLI-CC-P-05[CLI-CC-P-05] (later)
+Proposals:: link:proposals.adoc#CLI-CC-P-05[CLI-CC-P-05] (the later part decided against)
 
-. Write the decision record for the proof of presence with the three options; let the operator decide.
-. Change `PM-SEC-3` and `L-1` in `plan-marshall-documentation`.
-. Plan the runtime and client work as a work package in `doc/plans/`.
+Decided by the operator on 2026-12-09, recorded in
+link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]: the boundary between a model's shell and the
+operator endpoints is the harness's OS-level sandbox where it is on and configured; the product adds no passphrase, no
+operator session and no OS user-presence prompt, and device roles with step-up stay deferred.
+
+. Change `PM-SEC-3` and `L-1` in `plan-marshall-documentation` to state the decision.
+. State in the specifications what each harness sandbox covers and what it does not.

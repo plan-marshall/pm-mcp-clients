@@ -40,8 +40,9 @@ directly, and the web app reads the same keys.
 
 The gate refuses the client when a coding-agent marker is in the environment or no terminal is attached. The
 requirement calls this a guard against accidental and naive invocation, and accepts that a deliberate shell defeats it
-(`PM-SEC-3`, residual risk; proof deferred to `L-1`). This review defeated it in one line, the same way the project's
-own PTY tests do. The real boundaries are elsewhere: the host rule that denies `pm-operator` to the model, and the
-runtime token, which any process of the same user can read. Meanwhile the gate blocks the developer's own agent from
-running the client it builds, and it gates read-only verbs. The proposals keep the guard, narrow it to acts, make its
-limit visible, and point to the real control (link:proposals.adoc#CLI-CC-P-05[CLI-CC-P-05]).
+(`PM-SEC-3`, residual risk). This review defeated it in one line, the same way the project's own PTY tests do. Neither
+the host rule that denies `pm-operator` to the model nor the runtime token that any process of the same user can read
+is a boundary; the operator decided on 2026-12-09 that the harness's OS-level sandbox is, where it is on and configured
+(link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]). Meanwhile the gate blocks the developer's own agent
+from running the client it builds, and it gates read-only verbs. The proposals keep the guard, narrow it to acts, make
+its limit visible, and point to the real control (link:proposals.adoc#CLI-CC-P-05[CLI-CC-P-05]).
