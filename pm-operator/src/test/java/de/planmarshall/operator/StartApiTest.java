@@ -19,19 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-import org.awaitility.Awaitility;
 
-import de.planmarshall.api.chat.ChatResource;
-import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.decomposition.DecompositionInstructRequest;
 import de.planmarshall.api.decomposition.InstructAction;
 import de.planmarshall.api.json.JsonFormatException;
@@ -63,7 +53,6 @@ class StartApiTest {
     private static final String PROJECT = "/api/v1/projects/pm-mcp-clients";
     private static final String DECOMPOSITION = PROJECT + "/epics/relay-hardening/decomposition";
     private static final String ENTRY = "ent-1";
-    private static final String CHAT_TURN = "chat.turn";
 
     private RuntimeFixture fixture;
     private OperatorContext context;
@@ -151,22 +140,6 @@ class StartApiTest {
     }
 
     @Test
-    @DisplayName("a chat refusal whose body message is a stack trace beside a known code shows the code's title")
-    void chatRefusedTraceBesideACodeShowsTheTitle() throws Exception {
-        var trace = "java.lang.IllegalStateException: " + Generators.letterStrings(4, 12).next()
-                            + "\\n\\tat de.planmarshall.engine.Chat.end(Chat.java:7)";
-        serve(failure(409, "{\"error\":\"act_not_available\",\"message\":\"" + trace + "\"}"));
-
-        var refused = assertThrows(StartApi.StartActException.class, () -> api.endEntryChat(ENTRY));
-
-        var text = refused.message("en");
-        assertAll(
-                            () -> assertEquals("chat: " + ErrorTexts.title("en", ApiErrorCode.ACT_NOT_AVAILABLE), text),
-                            () -> assertFalse(text.contains("at de."), text),
-                            () -> assertFalse(text.contains("Exception"), text));
-    }
-
-    @Test
     @DisplayName("a refused act whose body message is over-long is capped as every refusal caps it")
     void actRefusedCapsAnOverLongMessage() throws Exception {
         var message = Generators.letterStrings(OperatorRefusedException.MAX_MESSAGE_LENGTH + 50,
@@ -178,47 +151,6 @@ class StartApiTest {
 
         assertEquals("add_issue: " + message.substring(0, OperatorRefusedException.MAX_MESSAGE_LENGTH) + "…",
                             refused.message("en"));
-    }
-
-    @Test
-    @DisplayName("the entry chat's open, turn, proposal answer, and end report a refusal")
-    void chatRefused() throws Exception {
-        serve(failure(409, "{\"message\":\"no chat\"}"));
-        assertAll(
-                            () -> assertThrows(StartApi.StartActException.class,
-                                                () -> api.openEntryChat("ent-1")),
-                            () -> assertThrows(StartApi.StartActException.class,
-                                                () -> api.entryChatTurn("ent-1", "hello")),
-                            () -> assertThrows(StartApi.StartActException.class,
-                                                () -> api.answerEntryChatProposal("ent-1", "T-1", true)),
-                            () -> assertThrows(StartApi.StartActException.class,
-                                                () -> api.answerEntryChatProposal("ent-1", "T-1", false)),
-                            () -> assertThrows(StartApi.StartActException.class,
-                                                () -> api.endEntryChat("ent-1")));
-    }
-
-    @Test
-    @DisplayName("a chat refusal carries the error code of its body")
-    void chatRefusalCarriesCode() throws Exception {
-        var message = Generators.letterStrings(4, 24).next();
-        serve(failure(409, "{\"error\":\"act_not_available\",\"message\":\"" + message + "\"}"));
-
-        var refused = assertThrows(StartApi.StartActException.class, () -> api.endEntryChat(ENTRY));
-
-        assertEquals(ApiErrorCode.ACT_NOT_AVAILABLE, refused.code());
-        assertTrue(refused.getMessage().contains(ErrorTexts.title("en", ApiErrorCode.ACT_NOT_AVAILABLE)),
-                            refused.getMessage());
-        assertFalse(refused.getMessage().contains(message), refused.getMessage());
-    }
-
-    @Test
-    @DisplayName("a chat refusal whose body names no known code carries none")
-    void chatRefusalWithoutCode() throws Exception {
-        serve(failure(503, "{\"message\":\"" + Generators.letterStrings(4, 24).next() + "\"}"));
-
-        var refused = assertThrows(StartApi.StartActException.class, () -> api.endEntryChat(ENTRY));
-
-        assertNull(refused.code());
     }
 
     @ParameterizedTest(name = "in {0}: shows catalogue title for act_not_available instead of server message")
@@ -253,139 +185,6 @@ class StartApiTest {
                             () -> assertEquals("add_issue: " + ErrorTexts.title(locale, ApiErrorCode.SCOPE_NOT_FOUND),
                                                 text),
                             () -> assertFalse(text.contains(serverMessage), text));
-    }
-
-    @Test
-    @DisplayName("a reply still written is read again until it is written")
-    void entryChatTurnWaitsForTheReply() throws Exception {
-        var text = Generators.letterStrings(8, 24).next();
-        var reads = new AtomicInteger();
-        serve((request, response) -> {
-            if ("POST".equals(request.method())) {
-                response.json(202, "{\"turn_id\":\"T-1\"}");
-            } else if (reads.incrementAndGet() < 3) {
-                response.json(200, chatJson("chat.reply", "streaming", ""));
-            } else {
-                response.json(200, chatJson(CHAT_TURN, "complete", text));
-            }
-        });
-        var waiting = new StartApi(context, new StartApi.ReplyWait(5, Duration.ZERO));
-        var chat = waiting.entryChatTurn(ENTRY, Generators.letterStrings(4, 12).next());
-        assertAll(
-                            () -> assertEquals(3, reads.get()),
-                            () -> assertFalse(StartApi.isWriting(chat)),
-                            () -> assertEquals(text, chat.turns().getLast().text()));
-    }
-
-    @Test
-    @DisplayName("the wait for a reply ends after its reads, with the reply still written")
-    void entryChatTurnWaitIsBounded() throws Exception {
-        var reads = new AtomicInteger();
-        serve((request, response) -> {
-            if ("POST".equals(request.method())) {
-                response.json(202, "{\"turn_id\":\"T-1\"}");
-            } else {
-                reads.incrementAndGet();
-                response.json(200, chatJson(CHAT_TURN, "streaming", ""));
-            }
-        });
-        var waiting = new StartApi(context, new StartApi.ReplyWait(3, Duration.ZERO));
-        var chat = waiting.entryChatTurn(ENTRY, Generators.letterStrings(4, 12).next());
-        assertAll(
-                            () -> assertEquals(3, reads.get()),
-                            () -> assertTrue(StartApi.isWriting(chat)));
-    }
-
-    @Test
-    @DisplayName("interrupting the thread waiting for a start-chat reply ends the wait without the next read")
-    void entryChatTurnStopsOnInterruptWithoutNextRead() throws Exception {
-        var reads = new AtomicInteger();
-        var firstReadDone = new CountDownLatch(1);
-        serve((request, response) -> {
-            if ("POST".equals(request.method())) {
-                response.json(202, "{\"turn_id\":\"T-1\"}");
-            } else {
-                reads.incrementAndGet();
-                response.json(200, chatJson("chat.reply", "streaming", ""));
-                firstReadDone.countDown();
-            }
-        });
-        var waiting = new StartApi(context, new StartApi.ReplyWait(5, Duration.ofSeconds(10)));
-        var chatRef = new AtomicReference<ChatResource>();
-        var failureRef = new AtomicReference<Throwable>();
-        var interruptedFlag = new AtomicBoolean();
-        var message = Generators.letterStrings(6, 12).next();
-        var caller = Thread.ofPlatform().unstarted(() -> {
-            try {
-                chatRef.set(waiting.entryChatTurn(ENTRY, message));
-                interruptedFlag.set(Thread.currentThread().isInterrupted());
-            } catch (IOException | RuntimeException e) {
-                failureRef.set(e);
-            }
-        });
-        caller.start();
-        assertTrue(firstReadDone.await(5, TimeUnit.SECONDS), "first chat read must complete");
-        Awaitility.await().atMost(Duration.ofSeconds(5))
-                            .until(() -> caller.getState() == Thread.State.TIMED_WAITING);
-        caller.interrupt();
-        caller.join(5_000);
-
-        assertAll(
-                            () -> assertFalse(caller.isAlive(), "waiting thread must exit after interrupt"),
-                            () -> assertNull(failureRef.get(), "interrupt must not fail entryChatTurn: " + failureRef.get()),
-                            () -> assertEquals(1, reads.get(), "must stop without performing the next read"),
-                            () -> assertTrue(interruptedFlag.get(), "interrupt status must be preserved"),
-                            () -> assertTrue(StartApi.isWriting(chatRef.get()),
-                                                "chat stays in writing state as last read"));
-    }
-
-    @Test
-    @DisplayName("accept and reject post the proposal's turn to the entry chat's proposal routes")
-    void proposalAnswerCarriesTheTurn() throws Exception {
-        var turnId = "T-" + Generators.integers(1, 9999).next();
-        var posted = new CopyOnWriteArrayList<String>();
-        serve((request, response) -> {
-            posted.add(request.target() + " " + request.bodyText());
-            response.json(200, chatJson(CHAT_TURN, "complete", "done"));
-        });
-        api.answerEntryChatProposal(ENTRY, turnId, true);
-        api.answerEntryChatProposal(ENTRY, turnId, false);
-        var body = "{\"turn_id\":\"" + turnId + "\"}";
-        assertEquals(List.of(ChatRoutes.entry(ENTRY).accept() + " " + body,
-                            ChatRoutes.entry(ENTRY).reject() + " " + body), posted);
-    }
-
-    @Test
-    @DisplayName("the page before a turn is read on the entry chat's page route, and a refusal is reported")
-    void entryChatPageReadsBeforeTheTurn() throws Exception {
-        var turnId = "T-" + Generators.integers(1, 9999).next();
-        var text = Generators.letterStrings(8, 24).next();
-        var read = new CopyOnWriteArrayList<String>();
-        serve((request, response) -> {
-            read.add(request.method() + " " + request.target());
-            if (read.size() == 1) {
-                response.json(200, chatJson(CHAT_TURN, "complete", text));
-            } else {
-                response.json(409, "{\"message\":\"no chat\"}");
-            }
-        });
-        var page = api.entryChatPage(ENTRY, turnId);
-        var refused = assertThrows(StartApi.StartActException.class, () -> api.entryChatPage(ENTRY, turnId));
-        assertAll(
-                            () -> assertEquals("GET " + ChatRoutes.entry(ENTRY).page(turnId), read.getFirst()),
-                            () -> assertEquals(text, page.turns().getLast().text()),
-                            () -> assertTrue(refused.getMessage().contains("no chat"), refused.getMessage()));
-    }
-
-    @Test
-    @DisplayName("a reply wait reads at least once and pauses no negative time")
-    void replyWaitBounds() {
-        var negative = Duration.ofMillis(-1);
-        assertAll(
-                            () -> assertThrows(IllegalArgumentException.class,
-                                                () -> new StartApi.ReplyWait(0, Duration.ZERO)),
-                            () -> assertThrows(IllegalArgumentException.class,
-                                                () -> new StartApi.ReplyWait(1, negative)));
     }
 
     /** A chat of the entry with one reply of the role in the given state and status. */

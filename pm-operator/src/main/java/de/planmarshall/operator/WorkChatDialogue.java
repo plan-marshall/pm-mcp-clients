@@ -169,6 +169,8 @@ final class WorkChatDialogue {
     private final String kind;
     private final String subjectId;
     private final String displaySubject;
+    /** The subject in the case the carrier messages need (German dative), or the display subject. */
+    private final String carrierSubject;
     private final boolean ended;
     private final Clock clock;
     private @Nullable OpenTarget openRequest;
@@ -214,11 +216,13 @@ final class WorkChatDialogue {
     };
 
     private WorkChatDialogue(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
-                        @Nullable String displaySubject, boolean ended) {
+                        @Nullable String displaySubject, @Nullable String carrierSubject, boolean ended) {
         this.context = context;
         this.kind = kind;
         this.subjectId = subjectId;
         this.displaySubject = displaySubject != null && !displaySubject.isBlank() ? displaySubject : subjectId;
+        this.carrierSubject = carrierSubject != null && !carrierSubject.isBlank()
+                            ? carrierSubject : this.displaySubject;
         this.ended = ended;
         this.clock = context.clock();
         this.prompt = prompt;
@@ -261,7 +265,7 @@ final class WorkChatDialogue {
     static int run(OperatorContext context, PrintWriter out, String kind, String subjectId,
                         boolean ended, boolean noInput) throws IOException {
         return run(context, new StartPrompt(context, out, context.clientEnvironment().locale(), noInput), kind,
-                            subjectId, null, ended);
+                            subjectId, null, null, ended);
     }
 
     /**
@@ -279,7 +283,27 @@ final class WorkChatDialogue {
      */
     static int run(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
                         @Nullable String displaySubject, boolean ended) throws IOException {
-        var outcome = runDetailed(context, prompt, kind, subjectId, displaySubject, ended);
+        return run(context, prompt, kind, subjectId, displaySubject, null, ended);
+    }
+
+    /**
+     * Runs one chat sharing an existing dialogue prompt, with the subject's carrier case.
+     *
+     * @param context        the operator context
+     * @param prompt         the caller's prompt
+     * @param kind           the subject kind
+     * @param subjectId      the subject id
+     * @param displaySubject the human label shown for the subject, or {@code null}
+     * @param carrierSubject the label in the case the carrier messages need (German dative), or
+     *                       {@code null} for {@code displaySubject}
+     * @param ended          {@code true} for the read-only chat about ended work
+     * @return the dialogue's exit code
+     * @throws IOException on transport failure
+     */
+    static int run(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
+                        @Nullable String displaySubject, @Nullable String carrierSubject, boolean ended)
+                        throws IOException {
+        var outcome = runDetailed(context, prompt, kind, subjectId, displaySubject, carrierSubject, ended);
         var target = outcome.openTarget();
         if (target != null) {
             ActionSupport.open(context, prompt.out(), target);
@@ -301,7 +325,7 @@ final class WorkChatDialogue {
      */
     static Outcome runOutcome(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
                         @Nullable String displaySubject) throws IOException {
-        return runDetailed(context, prompt, kind, subjectId, displaySubject, false);
+        return runDetailed(context, prompt, kind, subjectId, displaySubject, null, false);
     }
 
     /**
@@ -319,12 +343,13 @@ final class WorkChatDialogue {
     static Outcome runDetailed(OperatorContext context, PrintWriter out, String kind, String subjectId,
                         boolean ended, boolean noInput) throws IOException {
         return runDetailed(context, new StartPrompt(context, out, context.clientEnvironment().locale(), noInput),
-                            kind, subjectId, null, ended);
+                            kind, subjectId, null, null, ended);
     }
 
     private static Outcome runDetailed(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
-                        @Nullable String displaySubject, boolean ended) throws IOException {
-        var dialogue = new WorkChatDialogue(context, prompt, kind, subjectId, displaySubject, ended);
+                        @Nullable String displaySubject, @Nullable String carrierSubject, boolean ended)
+                        throws IOException {
+        var dialogue = new WorkChatDialogue(context, prompt, kind, subjectId, displaySubject, carrierSubject, ended);
         try {
             return new Outcome(dialogue.execute(), dialogue.openRequest, dialogue.proposedAnswer);
         } catch (StartPrompt.MissingInputException _) {
@@ -338,7 +363,7 @@ final class WorkChatDialogue {
             return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer);
         } catch (StartPrompt.StartLeftException _) {
             prompt.out().println(MessageCatalogue.format(prompt.locale(), KEY_CHAT_LEFT,
-                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(dialogue.displaySubject))));
+                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(dialogue.carrierSubject))));
             prompt.out().flush();
             return new Outcome(0, dialogue.openRequest, dialogue.proposedAnswer);
         }
@@ -355,7 +380,7 @@ final class WorkChatDialogue {
     static void render(OperatorContext context, PrintWriter out, ChatResource chat) {
         var dialogue = new WorkChatDialogue(context,
                             new StartPrompt(context, out, context.clientEnvironment().locale(), true),
-                            chat.subject().kind().wireValue(), chat.subject().id(), null, false);
+                            chat.subject().kind().wireValue(), chat.subject().id(), null, null, false);
         boolean endedChat = chat.scope() == ChatScopeKind.ARCHIVE;
         dialogue.showTranscript(chat, new ChatLoopState(endedChat));
         var proposal = chat.proposal();
@@ -918,7 +943,7 @@ final class WorkChatDialogue {
     private String foldedNotice(int count) {
         return MessageCatalogue.format(prompt.locale(), "operator.actions.chat.lines_folded",
                             Map.of("count", count, KEY_SUBJECT,
-                                                OutputSafety.stripControlSequences(displaySubject)));
+                                                OutputSafety.stripControlSequences(carrierSubject)));
     }
 
     /**
@@ -926,7 +951,7 @@ final class WorkChatDialogue {
      * prompt. A chat that ends while the operator sits at an idle prompt says it above that prompt.
      */
     private void showEndedCause(ChatEndedEvent ended, boolean above) {
-        var cleanSubject = OutputSafety.stripControlSequences(displaySubject);
+        var cleanSubject = OutputSafety.stripControlSequences(carrierSubject);
         switch (ended.endedBy()) {
             case OPERATOR -> printEnded(ended.device() != null || ended.channel() != null
                                                     ? "control.chat.ended_elsewhere" : "control.chat.ended",
@@ -939,7 +964,8 @@ final class WorkChatDialogue {
             case PROPOSAL_CARRIED -> printEnded("control.chat.carried", Map.of(KEY_SUBJECT, cleanSubject), above);
             case ANSWERED_ELSEWHERE -> printEnded("decision.chat.answered", Map.of(
                                 "id", OutputSafety.stripControlSequences(subjectId)), above);
-            case SUBJECT_ENDED -> printEnded("control.chat.subject_ended", Map.of(KEY_SUBJECT, cleanSubject), above);
+            case SUBJECT_ENDED -> printEnded("control.chat.subject_ended",
+                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)), above);
             case ENTRY_CLOSED -> printEnded("control.chat.entry_closed", Map.of("outcome", "other"), above);
         }
     }
@@ -994,7 +1020,7 @@ final class WorkChatDialogue {
                                 Map.of("kind", openProposal.kind().wireValue()));
             prompt.line("control.chat.new_confirm.body", Map.of(
                                 "kind", kindText,
-                                KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)));
+                                KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
         }
         var title = MessageCatalogue.format(prompt.locale(), "control.chat.new_confirm.title", Map.of());
         var question = newConfirmPrompt(title);
@@ -1013,7 +1039,7 @@ final class WorkChatDialogue {
                     openChatId = reopened.id();
                 }
                 prompt.line("control.chat.ended",
-                                    Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(displaySubject)));
+                                    Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
                 showStarters(reopened, loop);
                 return reopened;
             }
@@ -1170,7 +1196,8 @@ final class WorkChatDialogue {
             } else {
                 prompt.line("operator.actions.chat.follow_up_opened_no_project", Map.of());
             }
-            prompt.line(KEY_CHAT_LEFT, Map.of(KEY_SUBJECT, cleanSubject));
+            prompt.line(KEY_CHAT_LEFT,
+                                Map.of(KEY_SUBJECT, OutputSafety.stripControlSequences(carrierSubject)));
             return null;
         }
         ChatResource answered;

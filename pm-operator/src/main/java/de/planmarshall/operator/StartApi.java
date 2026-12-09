@@ -10,22 +10,12 @@
 package de.planmarshall.operator;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
-import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
-import de.planmarshall.api.chat.ChatResource;
-import de.planmarshall.api.chat.ChatRoutes;
-import de.planmarshall.api.chat.ChatStatus;
-import de.planmarshall.api.chat.ChatTurnAccepted;
-import de.planmarshall.api.chat.ChatTurnRequest;
-import de.planmarshall.api.chat.ProposalAnswerRequest;
-import de.planmarshall.api.chat.TurnStatus;
 import de.planmarshall.api.decomposition.DecompositionCommitResult;
 import de.planmarshall.api.decomposition.DecompositionInstructRequest;
 import de.planmarshall.api.decomposition.EpicDecomposition;
@@ -48,30 +38,16 @@ final class StartApi {
     private static final String PROJECTS = "/api/v1/projects/";
     private static final String ENTRIES = "/api/v1/entries/";
     private static final String LINKS = "/links/";
-    private static final String CHAT = "chat";
     private static final String DECOMPOSITION = "/decomposition";
     private static final Pattern LINK_ID = Pattern.compile("[A-Za-z0-9:_-]+");
 
-    /** How long the terminal waits for the role's reply: a minute, read ten times a second. */
-    private static final ReplyWait REPLY_WAIT = new ReplyWait(600, Duration.ofMillis(100));
-
     private final OperatorContext context;
-    private final ReplyWait replyWait;
 
     /**
      * @param context the operator context
      */
     StartApi(OperatorContext context) {
-        this(context, REPLY_WAIT);
-    }
-
-    /**
-     * @param context   the operator context
-     * @param replyWait how often the chat is read while the role's reply is written
-     */
-    StartApi(OperatorContext context, ReplyWait replyWait) {
         this.context = Objects.requireNonNull(context, "context");
-        this.replyWait = Objects.requireNonNull(replyWait, "replyWait");
     }
 
     /**
@@ -119,107 +95,6 @@ final class StartApi {
             return StartStateResource.fromJson(response.bodyText());
         }
         throw new StartActException(linkId, response);
-    }
-
-    /**
-     * Opens the entry's chat through the entry's chat route; a chat already open is answered as it is.
-     *
-     * @param entryId the entry
-     * @return the entry's chat
-     * @throws IOException       on transport failure
-     * @throws StartActException if the runtime refuses the chat
-     */
-    ChatResource openEntryChat(String entryId) throws IOException {
-        return chat(send(HttpRequest.json("POST", ChatRoutes.entry(entryId).chat(), "")));
-    }
-
-    /**
-     * Sends one message of the operator; the runtime takes it at once and the role answers after it,
-     * so the chat is read again once the message is taken, and again while the role's reply is still
-     * written, at most as often as the reply wait allows.
-     *
-     * @param entryId the entry
-     * @param text    the operator's message
-     * @return the entry's chat after the message: the reply written, or still written when the wait ran
-     *         out ({@link #isWriting(ChatResource)})
-     * @throws IOException       on transport failure
-     * @throws StartActException if the runtime refuses the message
-     */
-    ChatResource entryChatTurn(String entryId, String text) throws IOException {
-        var routes = ChatRoutes.entry(entryId);
-        var request = new ChatTurnRequest(text, UUID.randomUUID().toString());
-        var response = send(HttpRequest.json("POST", routes.turns(), request.toJson()));
-        if (response.status() != ChatTurnAccepted.HTTP_STATUS) {
-            throw new StartActException(CHAT, response);
-        }
-        var chat = chat(send(HttpRequest.get(routes.chat())));
-        for (int read = 1; read < replyWait.reads() && isWriting(chat) && !Thread.currentThread().isInterrupted();
-             read++) {
-            LockSupport.parkNanos(replyWait.pause().toNanos());
-            if (Thread.currentThread().isInterrupted()) {
-                return chat;
-            }
-            chat = chat(send(HttpRequest.get(routes.chat())));
-        }
-        return chat;
-    }
-
-    /**
-     * Reads the page of the entry's chat before a turn ({@code GET …/chat?before=<turn_id>}).
-     *
-     * @param entryId      the entry
-     * @param beforeTurnId the turn the page ends before, as the newer page's {@code before} names it
-     * @return the chat with that page of turns
-     * @throws IOException       on transport failure
-     * @throws StartActException if the runtime refuses the read
-     */
-    ChatResource entryChatPage(String entryId, String beforeTurnId) throws IOException {
-        return chat(send(HttpRequest.get(ChatRoutes.entry(entryId).page(beforeTurnId))));
-    }
-
-    /**
-     * @param chat the chat as last read
-     * @return {@code true} while the role's reply is written: the chat is in {@code chat.reply} or a
-     *         turn is still streaming
-     */
-    static boolean isWriting(ChatResource chat) {
-        return chat.state() == ChatStatus.REPLY
-                            || chat.turns().stream().anyMatch(turn -> turn.status() == TurnStatus.STREAMING);
-    }
-
-    /**
-     * Accepts or rejects the chat's open proposal.
-     *
-     * @param entryId the entry
-     * @param turnId  the proposal's turn
-     * @param accept  whether the proposal is accepted
-     * @return the entry's chat after the answer
-     * @throws IOException       on transport failure
-     * @throws StartActException if the runtime refuses the answer
-     */
-    ChatResource answerEntryChatProposal(String entryId, String turnId, boolean accept) throws IOException {
-        var routes = ChatRoutes.entry(entryId);
-        return chat(send(HttpRequest.json("POST", accept ? routes.accept() : routes.reject(),
-                            new ProposalAnswerRequest(turnId).toJson())));
-    }
-
-    /**
-     * Ends the chat, keeping its transcript with the entry.
-     *
-     * @param entryId the entry
-     * @return the ended chat
-     * @throws IOException       on transport failure
-     * @throws StartActException if the chat has ended already
-     */
-    ChatResource endEntryChat(String entryId) throws IOException {
-        return chat(send(HttpRequest.json("POST", ChatRoutes.entry(entryId).end(), "")));
-    }
-
-    private static ChatResource chat(HttpResponse response) throws IOException {
-        if (response.status() == 200 || response.status() == 201) {
-            return ChatResource.fromJson(response.bodyText());
-        }
-        throw new StartActException(CHAT, response);
     }
 
     /**
@@ -324,27 +199,6 @@ final class StartApi {
             return StartStateResource.fromJson(response.bodyText());
         }
         throw new OperatorRefusedException(verb, response);
-    }
-
-    /**
-     * The bound of the wait for the role's reply: the chat is read at most {@code reads} times, with
-     * {@code pause} between two reads.
-     *
-     * @param reads how often the chat is read at most, at least once
-     * @param pause the pause between two reads, not negative
-     */
-    record ReplyWait(int reads, Duration pause) {
-
-        /**
-         * @param reads the reads, at least one
-         * @param pause the pause, not negative
-         */
-        ReplyWait {
-            Objects.requireNonNull(pause, "pause");
-            if (reads < 1 || pause.isNegative()) {
-                throw new IllegalArgumentException("a reply wait reads at least once and pauses no negative time");
-            }
-        }
     }
 
     /**
