@@ -15,7 +15,7 @@ image::vd-design-system.svg[Design system v2: palette in dark and light, type sc
 [#VD-P-01]
 == VD-P-01: Direction "Calm Control Room"
 
-Status:: `done` — carried by the tokens (`PLAN-12`) and the components (`PLAN-25`, `PLAN-31`, `PLAN-35`). No check names the direction alone; the no-raw-control clause it shares with `VD-P-05` is measured by `VD-V-05b`, which fails and keeps `VD-P-05` open.
+Status:: `done` — carried by the tokens (`PLAN-12`) and the components (`PLAN-25`, `PLAN-31`, `PLAN-35`). No check names the direction alone; `VD-V-06` to `VD-V-08` carry no recorded verdict, and the no-raw-control rule of `VD-P-05` (also `VD-V-06`'s) is measured by `VD-V-05b`, which fails and keeps `VD-P-05` open.
 
 Resolves: VD-F-01, VD-F-03, VD-F-07.
 
