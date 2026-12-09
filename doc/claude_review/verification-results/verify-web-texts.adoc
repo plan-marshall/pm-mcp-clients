@@ -133,7 +133,9 @@ over the six scenario files at this head, not over the enum alone: `running-work
 values in `current_phase` (`init` at `:1155`, `:5199`, `:5297`; `refine` at `:5420`; `outline` at `:5543`; `plan` at
 `:5666`; `execute` in many records; `finalize` at `:4481` and elsewhere); `fully-onboarded.json` carries `init`
 (`:826`), `execute` and `finalize`; `designer.json`, `projects-and-start.json` and `reports-and-system.json` carry no
-plan phase value (the designer's `phase-6-finalize` is a subworkflow name, not an enum value); `onboarding.json` carries
+plan `phase`/`current_phase` field (the designer's `phase-6-finalize` is a subworkflow name, and
+`reports-and-system.json` carries four of the six words only as `by_phase[].label` — `refine`, `outline`, `execute` and
+`finalize` — which the same `phase.name.*` keys cover); `onboarding.json` carries
 the role-side words `planning`, `execution` and `review` on its role rows, not the plan phase enum. Every phase value the
 scenarios carry has a `phase.name.*` key in `de` and `en`; the design's seventh phase, `sanity-check`, appears in no
 scenario and has no key, which is the fail.
@@ -212,17 +214,13 @@ the subtrees it deliberately skips.
 == The Review of This File
 
 The plan's 2026-12-03 note replaces "passes `doc-review`" by `docs review` plus the two AsciiDoc validators (PLAN-71,
-the operator's word of 2026-11-26). The two AsciiDoc validators ran over this file alone, and `docs review` ran over
-this file and its sibling:
-`pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**
-(`.plan/temp/rb-41-verify-web-design-system/validate-texts.txt`); `verify-links` reports **9 links, 0 broken, 0 format
-violations** (`.plan/temp/rb-41-verify-web-design-system/links-texts.md`); and
-`pm-documents:ref-documentation:docs review` reports **0 issues** over this file and its sibling (no tone, correctness
-or completeness issue;
-`.plan/temp/rb-41-verify-web-design-system/docs-review-texts.txt`). The link check's `unchecked_link_classes` and
-`unexamined_files` are both empty, so nothing was skipped. The landing-era files under `.plan/temp/rb-41-…` are not kept;
-this correction's own runs are in
-`.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/validate-summary.md`.
+the operator's word of 2026-11-26). This correction ran all three over this file: `asciidoc validate` reports **1 file,
+0 errors, 0 warnings**; `verify-links` reports **9 links, 0 broken, 0 format violations**; and `docs review` reports
+**0 issues** (1 file, 0 tone and 0 completeness issues). The link check's `unchecked_link_classes` and
+`unexamined_files` are both empty, so nothing was skipped. The runs' outputs are in
+`.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/`; the landing's runs under
+`.plan/temp/rb-41-verify-web-design-system/` are still on this machine but are the landing's, and nothing under
+`.plan/temp/` is committed.
 
 [#matrices]
 == The Analysis Matrices
@@ -230,8 +228,8 @@ this correction's own runs are in
 Deliverable 2 also asks to move the verdicts of the analysis matrices named in the plan's Expected Surface where the
 checks prove a change. `cross-cutting/analysis.adoc`, the one this document's checks belong to, carries no verdict
 matrix: it states causes, limits and direction, and its aspect verdict lives in the review README's
-link:../README.adoc#verdict[Verdict] table, which this plan does not rewrite. There was therefore no row to move, and
-the file did not change.
+link:../README.adoc#verdict[Verdict] table. This correction updates that table's use-case figures and theme sentence
+where the corrected matrix changes them; there was no matrix row to move, and the analysis file itself did not change.
 
 [#findings]
 == What the Checks Found

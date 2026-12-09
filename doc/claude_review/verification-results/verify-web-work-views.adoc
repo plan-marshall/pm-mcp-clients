@@ -367,7 +367,8 @@ assertion exists; `not verified`, and none was written.
 
 Four rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] move to `conforms` on this record's evidence:
 `UC-PLN-2`, `UC-PLN-5`, `UC-PRJ-1`, and `UC-PLN-4` on the corrected `UC-V-08`. Three rows an earlier draft of this
-record moved to `conforms` on `UC-V-08` move back to `partial`, because each lacks evidence for `conforms`:
+record moved to `conforms` (UC-CTL-1 and UC-SYS-1 on `UC-V-04`, UC-CTL-3 on `UC-V-08`) move back to `partial`, because
+each lacks evidence for `conforms`:
 
 |===
 |Use case |Before |After |Why
@@ -460,15 +461,15 @@ the repository; what follows is the record of each, with the command or the stat
 [#doc-review]
 == The Review of This File
 
-This file was checked with the AsciiDoc validators of `pm-documents:ref-asciidoc`: `asciidoc validate --path
-…/verification-results/verify-web-work-views.adoc` reports 0 errors and 0 warnings, and `asciidoc verify-links` 29
-links, 0 broken. Over the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], `verify-links` reports 39
-links, 0 broken and 0 format violations; its `validate` reports 0 errors and 0 warnings after this correction brought
-the document's header and list wrapping to the validator's standard (it carried 4 missing attributes and 7
-list-formatting warnings before). The runs and their verbatim results are recorded in
-`.plan/temp/rb-65-verify-web-work-views/doc-review-run.txt`; that landing-era file is not kept, and this correction's
-own runs are in `.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/validate-summary.md`. The
+This file was checked with the AsciiDoc validators of `pm-documents:ref-asciidoc` and the content review: `asciidoc
+validate` reports 0 errors and 0 warnings, `asciidoc verify-links` 29 links, 0 broken, and `docs review` 0 issues (1
+file). Over the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], `verify-links` reports 39 links, 0 broken
+and 0 format violations; its `validate` reports 0 errors and 0 warnings after this correction brought the document's
+header and list wrapping to the validator's standard (it carried 4 missing attributes and 7 list-formatting warnings
+before). The runs' outputs are in `.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/`; the
+landing's file `.plan/temp/rb-65-verify-web-work-views/doc-review-run.txt` (28 links, the analysis file's 4 errors and 7
+warnings) is still on this machine but is the landing's, and nothing under `.plan/temp/` is committed. The
 `doc-review` skill's own phases review the concept corpus of
 `plan-marshall-documentation`; they do not apply to a verification result file. What `doc-review` checks for a new
-document — format, links, anchors and agreement with the artefacts it cites — ran as the two validators, as it did for
-`verify-web-onboarding.adoc`.
+document — format, links, anchors and agreement with the artefacts it cites — ran as the two validators and `docs
+review`, as it did for `verify-web-onboarding.adoc`.

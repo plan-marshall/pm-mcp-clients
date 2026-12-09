@@ -23,8 +23,9 @@ counting rule, one verdict per row and applied to every row: a check is `pass` o
 verified; a check with any clause `not verified` is `not verified`, with its verified clauses named beside it; a
 contradicted clause makes the check `fail`. The other three checks of the sibling
 link:verify-web-texts.adoc[The Web Texts] — `CC-V-01` (the guard covers CC-F-01 to CC-F-04, not CC-F-05), `CC-V-02` (the
-phase enumeration carries six values where the design has seven) and `CC-V-04` (the tab titles carry the plan's and the
-epic's ids, not their titles) — are its table's, not this one's, and fail there. Nothing that was found was fixed.
+phase enumeration carries six values where the design has seven) and `CC-V-04` (the tab titles carried the plan's and
+the epic's ids at the verified commit) — are its table's, not this one's, and fail there. Nothing that was found was
+fixed here; PLAN-249 (#794) fixed the tab-title defect after the verified commit.
 
 The emit refresh of 2026-12-08 binds over the body of the plan where they differ. It says the theme-readability workflow
 is green on `main` and that the facts of the 2026-12-06 note must be read live; the facts were read live (each check
@@ -268,7 +269,7 @@ the repository; what follows is the record of each, with the command that produc
 * *The module-tests build* (`package -pl pm-web-app -am`, canonical `module-tests`): `BUILD SUCCESS`, **206 test files and 4232 tests passed**; the build tool's `test_run_executed_nothing` is vitest's missing Surefire report, not a skipped run.
 * *The vocabulary lint* (`npm run lint:vocabulary`): **31 findings in 11 files** — 15 `button`, 3 `a`, 10 `input`, 1 `textarea`, 2 `select`, 0 `outline: none`.
 * *The dev-components dump* (`/dev/components`, both themes): two blocks of 12564 and 12565 characters with the same 40 group headings.
-* *The brand screenshot run of this plan* (`PM_E2E_BRAND_SHOTS=1 ./mvnw verify -Pe2e -pl pm-web-e2e -am`, ports 22510/22511, at this run's head): **374 passed, 17 failed, 0 skipped**; 16 of the failures are `brand-s12-screenshots.spec.js` (`rail head and tab icon on fully-onboarded` ×8, `revoked device` ×4, `rail-foot bear` ×4), the 17th `showroom.spec.js:92`.
+* *The brand screenshot run of this correction* (`PM_E2E_BRAND_SHOTS=1 ./mvnw verify -Pe2e -pl pm-web-e2e -am`, ports 22510/22511, at this run's head): **374 passed, 17 failed, 0 skipped**; 16 of the failures are `brand-s12-screenshots.spec.js` (`rail head and tab icon on fully-onboarded` ×8, `revoked device` ×4, `rail-foot bear` ×4), the 17th `showroom.spec.js:92`.
 * *The manual walk*: the page texts, screenshots and browser-settings captures named in the rows above; the walk ran at a 1185 px viewport, and the `-1440` in some artifact names is a label, not the capture width.
 
 The raw logs, screenshots and dumps are not committed: `.plan/temp/` and `.plan/local/` are gitignored, so a later reader
@@ -278,19 +279,14 @@ of `main` has these counts and key lines, not the files.
 == The Review of This File
 
 The plan's 2026-12-03 note replaces "passes `doc-review`" by `docs review` plus the two AsciiDoc validators (PLAN-71,
-the operator's word of 2026-11-26). The two AsciiDoc validators ran over this file alone, and `docs review` ran over
-this file and its sibling:
-`pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**
-(`.plan/temp/rb-41-verify-web-design-system/validate-design-system.txt`); `verify-links` reports **19 links, 0 broken,
-0 format violations** (`.plan/temp/rb-41-verify-web-design-system/links-design-system.md`); and
-`pm-documents:ref-documentation:docs review` reports **0 issues** over this file and its sibling (no tone, correctness
-or completeness issue;
-`.plan/temp/rb-41-verify-web-design-system/docs-review-design-system.txt`). The link check counts the classes it
-verified — cross-references, file links, anchors and relative images; its `unchecked_link_classes` and
-`unexamined_files` are both empty, so nothing was skipped. The landing-era files under `.plan/temp/rb-41-…` are not kept;
-this correction's own runs are recorded in
-`.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/validate-summary.md` and its five link
-reports beside it.
+the operator's word of 2026-11-26). This correction ran all three over this file: `asciidoc validate` reports **1 file,
+0 errors, 0 warnings**; `verify-links` reports **18 links, 0 broken, 0 format violations**; and `docs review` reports
+**0 issues** (1 file, 0 tone and 0 completeness issues). The link check counts the classes it verified —
+cross-references, file links, anchors and relative images; its `unchecked_link_classes` and `unexamined_files` are both
+empty, so nothing was skipped. The runs' outputs are in
+`.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/` (`validate-summary.md` with the link and
+docs-review reports beside it); the landing's own 2026-12-09 runs under `.plan/temp/rb-41-verify-web-design-system/` are
+still on this machine but are the landing's, and nothing under `.plan/temp/` is committed.
 
 [#matrices]
 == The Analysis Matrices
@@ -308,7 +304,7 @@ contradicts it (see that row). The verdicts of the checks are in <<checks>>.
 == What the Checks Found
 
 This file's one fail is `VD-V-05b`, filed as one `finding` message to the epic inbox of `ui-improvements`; the three
-failing checks of the sibling (<<checks>> names them) are filed there under their own messages:
+failing checks of the sibling (named in the lead above) are filed there under their own messages:
 
 . *`VD-V-05b`* — the vocabulary lint reports 31 findings in 11 files (15 raw `button`, 3 `a`, 10 `input`, 1 `textarea`, 2
 `select`). Plans concerned: the lint side is PLAN-151 and its follow-ups PLAN-170 (`vocabulary-lint-hardening`) and
