@@ -116,12 +116,11 @@ describe('the navigation chain (PLAN-144 D2)', () => {
       address: { route: 'epic', epicId: 'relay-hardening' },
     });
 
-    // Segment 3: Plan
+    // Segment 3: Plan — a loaded title is copy, so the segment is not shortened as an identifier.
     expect(chain[3]).toEqual({
       kind: 'plan',
       title: 'Fix Relay Transport',
       address: { route: 'plan', planId: 'fix-relay' },
-      id: true,
     });
 
     // Segment 4: Task (current)
@@ -137,7 +136,6 @@ describe('the navigation chain (PLAN-144 D2)', () => {
       kind: 'plan',
       title: 'Fix Relay Transport',
       address: { route: 'plan', planId: 'fix-relay' },
-      id: true,
     });
   });
 

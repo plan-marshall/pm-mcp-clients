@@ -4,7 +4,7 @@ import { createRawSnippet, tick } from 'svelte';
 import { get, type Writable } from 'svelte/store';
 import { messagesStore } from '../lib/i18n';
 import Layout from './+layout.svelte';
-import { apiClient, type ReportsPage, type StatusResponse } from '../lib/api/client';
+import { apiClient, type ProcessTree, type ReportsPage, type StatusResponse } from '../lib/api/client';
 import { ClientError } from '../lib/api/errors';
 import {
   runtimeStore,
@@ -14,8 +14,36 @@ import {
   stopRuntimeRecovery,
 } from '../lib/stores/runtime';
 import { heldFigure, holdFigure } from '../lib/stores/heldFigure';
+import { attentionStore, resetAttention } from '../lib/stores/attention';
 import { makeRuntimeState } from '../lib/test/runtimeState';
 import { loadMessages } from '../test/catalogue-fixture';
+
+/** A plan whose read has landed: the tab reads its title (`CC-V-04`). */
+function planTree(planId: string, title: string): ProcessTree {
+  return {
+    plan_id: planId,
+    title,
+    project: { project_id: 'pm-mcp-clients' },
+    epic: null,
+    current_phase: 'execute',
+    phase_state: 'running',
+    needs_operator: false,
+    instance_version: 1,
+    tokens_so_far: {
+      total: 0,
+      input: 0,
+      output: 0,
+      floor: false,
+      tasks_total: 0,
+      tasks_measured: 0,
+      none_yet: true,
+      not_measured: true,
+    },
+    nodes: [],
+    current_position_path: [],
+    duration_seconds: 0,
+  };
+}
 
 // The held figure is a session store fetched once; the shell only starts the fetch and the pages
 // only read it, so the test sets the held URL itself.
@@ -1245,5 +1273,71 @@ describe('the recovery of a failed start', () => {
 
     await waitFor(() => expect(get(runtimeStore).isOffline).toBe(true));
     expect(isRuntimeRecovering()).toBe(false);
+  });
+});
+
+/**
+ * The browser tab names the object on screen (`CC-V-04`): a plan and an epic read their own title
+ * once it has loaded, in every language, and the open-decision count keeps its prefix.
+ */
+describe('the tab title', () => {
+  beforeEach(() => {
+    localStorage.setItem('pm_device_secret', 'pmw_valid');
+    document.title = '';
+    resetAttention();
+    vi.spyOn(apiClient, 'getProjects').mockResolvedValue({ projects: [] });
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue(REPORTS);
+    vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'getStatus').mockResolvedValue(STATUS);
+    vi.spyOn(apiClient, 'getConnectionStatus').mockResolvedValue({
+      loopback_url: 'http://127.0.0.1:7420',
+      loopback_open: true,
+      lan_enabled: false,
+      paired_devices_count: 1,
+      onboarded: true,
+    });
+  });
+
+  it.each(['en', 'de'] as const)('names a plan and an epic by their titles in %s', async (locale) => {
+    const catalogue = loadMessages(locale);
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(catalogue);
+    messagesStore.set(catalogue);
+
+    render(Layout);
+
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'plan',
+      selectedPlanId: 'drop-legacy-api',
+      currentProcessTree: planTree('drop-legacy-api', 'Drop the legacy API'),
+    }));
+    await waitFor(() => expect(document.title).toBe('Drop the legacy API'));
+
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'epic',
+      selectedEpicId: 'relay-hardening',
+      currentEpicTitle: { epicId: 'relay-hardening', title: 'Relay hardening' },
+    }));
+    await waitFor(() => expect(document.title).toBe('Relay hardening'));
+  });
+
+  it('keeps the open-decision count before the plan title', async () => {
+    const catalogue = loadMessages('en');
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(catalogue);
+    messagesStore.set(catalogue);
+
+    render(Layout);
+
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'plan',
+      selectedPlanId: 'drop-legacy-api',
+      currentProcessTree: planTree('drop-legacy-api', 'Drop the legacy API'),
+    }));
+    attentionStore.update((state) => ({ ...state, total: 3 }));
+
+    await waitFor(() => expect(document.title).toBe('(3) Drop the legacy API'));
   });
 });

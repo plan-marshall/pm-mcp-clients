@@ -344,6 +344,8 @@ describe('the catalogue carries every text of the package', () => {
       'start.decomposition.accept',
       'start.decomposition.instruct_again',
       'start.decomposition.discard',
+      'start.decomposition.read_back.close',
+      'start.decomposition.read_back.hint',
       'start.decomposition.draft_again',
       'start.decomposition.agree',
       'start.decomposition.checks_fail',

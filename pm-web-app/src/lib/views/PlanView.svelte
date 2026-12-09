@@ -126,7 +126,6 @@
       ? $runtimeStore.currentProcessTree
       : null,
   );
-  const planProjectId = $derived(shownPlan?.project?.project_id ?? '');
   /**
    * The project whose work list the column shows. It comes from the plan that loaded and is held
    * across a switch, so a switch inside one project keeps the column — with its scroll and focus —
@@ -135,6 +134,8 @@
   let listProjectId = $state('');
   /** The epic of the plan the column's project came from, held across a switch inside it. */
   let listEpicId = $state<string | null>(null);
+  /** The plan the retained project belongs to, so another plan's failed read never keeps it. */
+  let listProjectFor = $state('');
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
 
@@ -143,7 +144,9 @@
   // (`chat.adoc#placement`, `navigation.adoc#side-columns`).
   const chatTarget = $derived({ kind: 'plan' as const, id: planId });
   const chatOpen = $derived($runtimeStore.chatOpen ?? false);
-  let chatStore = $state<ChatStore | null>(null);
+  // `$state.raw`: the store is assigned, never mutated through the proxy, and the registry's
+  // release compares it by identity — a proxied copy would never match the store it holds.
+  let chatStore = $state.raw<ChatStore | null>(null);
   let chatStoreKey = $state('');
   let chatHiddenReplies = $state(0);
   let chatConnected: ChatStore | null = null;
@@ -200,6 +203,15 @@
 
   $effect(() => {
     chatStore?.setVisible(chatDocked);
+    // A plan that ends releases the live chat the page held: the ended follow-up card replaces the
+    // live panel, and the stream serves no visible purpose any more. A running plan keeps its store
+    // while its chat is hidden.
+    if (!chatDocked && ended !== null && chatStore !== null) {
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+    }
   });
 
   onDestroy(() => {
@@ -321,11 +333,12 @@
     return formatChangeSize(size, $t);
   }
   /**
-   * How the plan ended: the process resource's own record, or what Ended Work handed the view.
+   * How the plan on screen ended: the process resource's own record, or what Ended Work handed the
+   * view. It reads the shown plan, so the plan the view left behind never says how this one ended.
    */
   let ended: ProcessEndedInfo | null = $derived(
-    plan?.ended ??
-      ($runtimeStore.selectedPlanEnded?.plan_id === plan?.plan_id
+    shownPlan?.ended ??
+      ($runtimeStore.selectedPlanEnded?.plan_id === shownPlan?.plan_id
         ? $runtimeStore.selectedPlanEnded
         : null) ??
       null,
@@ -334,9 +347,9 @@
   /**
    * Whether the live chat docks beside the page. An ended plan never docks it: its chat act opens
    * the ended follow-up card instead, which the plan page's own control panel draws
-   * (`chat.adoc#placement`).
+   * (`chat.adoc#placement`). Before the shown plan's own read answers, nothing docks either.
    */
-  const chatDocked = $derived(chatOpen && ended === null);
+  const chatDocked = $derived(chatOpen && shownPlan !== null && ended === null);
 
   /** The plan waits for the operator: the strip and the decision head link belong to that state. */
   const waiting = $derived(
@@ -602,6 +615,8 @@
   /** The revision each record announced on a runtime event, so `the record changed` is said once. */
   let intentAnnounced = $state<number | null>(null);
   let outlineAnnounced = $state<number | null>(null);
+  /** Whether a superseded read asked for a change to be announced, so the newest read says it. */
+  let announceCarried = false;
   /** The intent read that owns the tab; a superseded answer never writes a record. */
   let intentRequest = 0;
 
@@ -643,6 +658,12 @@
     if (!planId) {
       return;
     }
+    // A runtime event asked for the change to be said. A newer read may supersede this call before
+    // it answers; the announcement then travels with the newest read, so a change under the
+    // person's eyes is never dropped because a tab read overtook it.
+    if (announceChanges) {
+      announceCarried = true;
+    }
     const request = ++intentRequest;
     const currentId = planId;
     intentLoading = true;
@@ -654,7 +675,8 @@
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
-      intentAnnounced = announceChanges ? changedRevision(intentRecord, record, first) : null;
+      intentAnnounced =
+        announceChanges || announceCarried ? changedRevision(intentRecord, record, first) : null;
       intentRecord = record;
       intentError = null;
     } catch (err: unknown) {
@@ -676,7 +698,8 @@
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
-      outlineAnnounced = announceChanges ? changedRevision(outlineRecord, outline, first) : null;
+      outlineAnnounced =
+        announceChanges || announceCarried ? changedRevision(outlineRecord, outline, first) : null;
       outlineRecord = outline;
       outlineError = null;
     } catch (err: unknown) {
@@ -689,6 +712,8 @@
     if (request === intentRequest && currentId === planId) {
       intentLoading = false;
       intentSettled = true;
+      // The newest read has answered: the carried announcement has been said.
+      announceCarried = false;
     }
   }
 
@@ -1063,6 +1088,13 @@
       if (res.project?.project_id) {
         listProjectId = res.project.project_id;
         listEpicId = res.epic?.epic_id ?? null;
+        listProjectFor = res.plan_id;
+      } else if (listProjectFor !== res.plan_id) {
+        // The read established no project for this plan: the retained column belongs to the plan left
+        // behind, so it goes rather than showing that project's rows under this one.
+        listProjectId = '';
+        listEpicId = null;
+        listProjectFor = '';
       }
       // The resource carries the queued revision too, so a reload while one waits shows its line.
       if (queuedRevisionEvent === queuedEventsAtStart) {
@@ -1121,6 +1153,13 @@
     } catch (err: unknown) {
       if (gen !== processLoadGeneration) return;
       errorCode = errorCodeOf(err);
+      // A failed read leaves no project of its own: the column of the plan left behind must not
+      // stand under this one, whose project nobody established.
+      if (listProjectFor !== currentId) {
+        listProjectId = '';
+        listEpicId = null;
+        listProjectFor = '';
+      }
     } finally {
       if (gen === processLoadGeneration) {
         isLoading = false;

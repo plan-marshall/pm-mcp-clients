@@ -238,11 +238,14 @@ function pageRootTag(markup: string, selector: string): string {
 
 /**
  * @param componentPath the component's file
- * @returns the component's markup, without its `<style>` block and without its HTML comments
+ * @returns the component's markup, without its script and `<style>` block and without its HTML comments
  */
 function markupOf(componentPath: string): string {
   return fs
     .readFileSync(componentPath, 'utf-8')
+    // The script is not markup: a comparison such as `from < 0` would open a "tag" the scan then
+    // swallows, hiding every element below it from the page-root check.
+    .replace(/<script\b[\s\S]*?<\/script>/g, '')
     .replace(/<style>[\s\S]*?<\/style>/g, '')
     .replace(HTML_COMMENT, '');
 }
