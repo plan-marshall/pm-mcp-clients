@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/svelte';
 import StartView from './StartView.svelte';
-import { apiClient, type ConfinedFileList } from '../api/client';
+import { apiClient, type ConfinedFileList, type ProjectExplorer } from '../api/client';
 import { resetChatStores } from '../chat/registry';
 import { runtimeStore } from '../stores/runtime';
 import { makeRuntimeState } from '../test/runtimeState';
@@ -564,6 +564,78 @@ describe('start-pull-request: the changed files stay untrusted', () => {
     });
     expect(await screen.findByTestId('pr-files-src-pr-1')).toHaveTextContent(
       '2 changed files · untrusted',
+    );
+  });
+
+  it('sends one request for a double submit of the pull request', async () => {
+    arrangeOpen(sources());
+    let finish: ((value: ReturnType<typeof sources>) => void) | undefined;
+    const add = vi.spyOn(apiClient, 'actEntry').mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await pickSource('pull_request');
+    await fireEvent.input(screen.getByTestId('pr-input'), {
+      target: { value: 'https://github.com/plan-marshall/pm-mcp-clients/pull/214' },
+    });
+
+    // Two submits of the one form, before the first answer can disable anything: one request.
+    const form = screen.getByTestId('pr-panel');
+    void fireEvent.submit(form);
+    void fireEvent.submit(form);
+
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    finish?.(sources());
+  });
+
+  it('waits for the project remote read before it resolves a bare pull-request number', async () => {
+    arrangeOpen(sources());
+    let answerExplorer: ((value: ProjectExplorer) => void) | undefined;
+    vi.spyOn(apiClient, 'getProjectExplorer').mockReturnValue(
+      new Promise<ProjectExplorer>((resolve) => {
+        answerExplorer = resolve;
+      }),
+    );
+    const add = vi.spyOn(apiClient, 'actEntry').mockResolvedValue(sources());
+
+    render(StartView, { props: { projectId: PROJECT, kind: 'plan' } });
+    await screen.findByTestId('source-list');
+    await pickSource('pull_request');
+    await fireEvent.input(screen.getByTestId('pr-input'), { target: { value: '#12' } });
+    await fireEvent.click(screen.getByTestId('pr-submit'));
+    await Promise.resolve();
+
+    // Nothing is sent while the project's own repository is unknown, and nothing is refused either.
+    expect(add).not.toHaveBeenCalled();
+    expect(screen.queryByText('not a forge this machine knows')).toBeNull();
+
+    answerExplorer?.({
+      favourites: [],
+      recent: [],
+      all_projects: [
+        {
+          project_id: PROJECT,
+          display_name: PROJECT,
+          remote_url: 'https://github.com/plan-marshall/pm-mcp-clients.git',
+          readiness: 'ready',
+          needs_operator_count: 0,
+          active_plans_count: 0,
+          active_epics_count: 0,
+          is_favourite: false,
+          is_released: false,
+        },
+      ],
+      being_added: [],
+    });
+
+    await waitFor(() =>
+      expect(add).toHaveBeenCalledWith('ent-3f9a2c41', 'add_pull_request', {
+        reference: 'https://github.com/plan-marshall/pm-mcp-clients/issues/12',
+      }),
     );
   });
 });

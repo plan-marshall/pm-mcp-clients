@@ -1927,6 +1927,56 @@ describe('DecisionView component', () => {
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
     });
 
+    it('closes the own chat before the decision’s successor is selected', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+      const detail = screen.getByTestId('decision-detail');
+      // The answer's request is still in flight when its event arrives.
+      let finish: ((value: unknown) => void) | undefined;
+      vi.mocked(apiClient.answerDecision).mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }) as never,
+      );
+
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+
+      await emit('decision.answered', { id: 'dec-101', answer: 'rebase' });
+
+      // The chat of the answered decision is gone before the next decision is shown.
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(screen.queryByTestId('decision-notices')).toBeNull();
+      finish?.({});
+    });
+
+    it('posts no answered-elsewhere notice for the chat’s own answer', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+      const detail = screen.getByTestId('decision-detail');
+
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+      const sent = vi.mocked(apiClient.answerDecision).mock.calls[0][1] as {
+        request_id?: string;
+      };
+
+      // The runtime's event for the answer this client just sent, while its chat store is still held.
+      await emit('decision.answered', {
+        id: 'dec-101',
+        answer: 'rebase',
+        channel: 'web',
+        request_id: sent.request_id,
+      });
+
+      await waitFor(() => expect(rowOf('dec-101')).toBeNull());
+      // The chat ended with the answer given here; no line calls it answered elsewhere.
+      expect(document.querySelector('[data-notice-id="dec-101-chat"]')).toBeNull();
+      expect(screen.queryByTestId('decision-notices')).toBeNull();
+    });
+
     it('ends it with the notice when the decision was answered elsewhere', async () => {
       arrangeChat();
       const emit = await openTheChat();

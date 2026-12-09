@@ -182,6 +182,17 @@ describe('NavRail component', () => {
     expect(screen.getByTestId('nav-reports-btn')).toHaveAccessibleName(
       /^Reports\s+5 unread reports$/,
     );
+
+    // jsdom applies no component CSS, so the names above hold on any code: the rule that keeps the
+    // name first is what the test asserts — the label is visually hidden, never display: none, and
+    // the count is out of the flow beside it, so the name stands first wherever it is drawn.
+    const stylesheet = stylesheetOf(COMPONENT_PATH);
+    const labelRule = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__item-label');
+    expect(labelRule).not.toMatch(/display:\s*none/);
+    expect(labelRule).toMatch(/clip-path:\s*inset\(50%\)/);
+    const countRule = ruleOf(stylesheet, '.nav-rail--collapsed .nav-rail__count');
+    expect(countRule).toMatch(/position:\s*absolute/);
+    expect(countRule).not.toMatch(/(^|[^-])order:/);
   });
 
   it('hides collapsed rail labels visually instead of display: none', () => {
