@@ -1622,7 +1622,7 @@ describe('EpicView component', () => {
 
     // The runtime says the epic ended while its resource refresh fails: the fresh process state
     // decides, not the running resource the failed read left on screen.
-    deliver?.('scope.ended');
+    deliver!('scope.ended');
 
     expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
