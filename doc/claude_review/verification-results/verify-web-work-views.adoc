@@ -231,8 +231,8 @@ and the emit refresh forbids writing one.
 
 |link:../ux/verification.adoc[UX-V-06]
 |`fail`
-|Stopping the mock under a loading view shows the error pattern in about 2 s — "plan-marshall is not reachable on this
-machine", "Start it in a terminal: pm-operator. This page reconnects on its own.", "Try again"
+|Stopping the mock and loading a view then shows the error pattern within about 2 s — "plan-marshall is not reachable
+on this machine", "Start it in a terminal: pm-operator. This page reconnects on its own.", "Try again"
 (`ux-v-06-mock-down-error-en-light-1440.png`). `plan_not_found` shows the title, the cause, the act and the code only
 under "Details" — "This entry does not exist", "No plan, epic, decision, report or entry carries this id.",
 `scope_not_found` (`ux-v-06-plan-not-found-details-en-light-1440.png`). *Fails as written* on `project_not_found`:
