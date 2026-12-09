@@ -20,6 +20,7 @@ describe('the shell navigation model', () => {
   const state: TitleState = {
     selectedPlanId: 'fix-relay',
     selectedEpicId: 'relay-hardening',
+    currentProcessTree: { plan_id: 'fix-relay', title: 'Fix relay' },
   };
 
   it('draws three groups, each destination once', () => {
@@ -104,7 +105,12 @@ describe('the shell navigation model', () => {
 
     expect(pathOf('plan', state)).toEqual([
       { key: 'web.frame.rail.groups.work' },
-      { key: 'plan.view.title', args: { plan: 'fix-relay' }, id: true },
+      { key: 'plan.view.title', args: { plan: 'Fix relay' }, id: true },
+    ]);
+    // Until the plan's own read lands the trail names the page, never the id it was opened by.
+    expect(pathOf('plan', { selectedPlanId: 'fix-relay' })).toEqual([
+      { key: 'web.frame.rail.groups.work' },
+      { key: 'plan.view.title.loading', id: true },
     ]);
 
     expect(pathOf('cleanup', state)).toEqual([
