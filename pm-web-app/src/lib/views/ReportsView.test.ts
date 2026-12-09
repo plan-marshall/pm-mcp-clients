@@ -541,7 +541,7 @@ describe('ReportsView component', () => {
       id: 'rep-0200',
       from: { project: 'pm-mcp-clients', plan: 'relay-docs' },
       kind: 'plan.ended',
-      subject: 'relay-docs ended: merged',
+      subject: 'ended: merged',
       created_at: '2026-10-16T11:20:00Z',
       created: 'today 11:20',
       detail_link: '/api/v1/plans/relay-docs/completion',
@@ -664,7 +664,7 @@ describe('ReportsView component', () => {
           id: 'rep-0300',
           from: { project: 'pm-mcp-clients', plan: 'fix-relay' },
           kind: 'plan.ended',
-          subject: 'fix-relay ended: merged',
+          subject: 'ended: merged',
           status: 'superseded',
           created_at: '2026-10-16T11:20:00Z',
           created: 'today 11:20',
@@ -677,7 +677,7 @@ describe('ReportsView component', () => {
 
     render(ReportsView);
     await typeFilter('superseded');
-    expect(screen.getByText('fix-relay ended: merged')).toBeInTheDocument();
+    expect(screen.getByText('ended: merged')).toBeInTheDocument();
   });
 
   it('matches a multi-token query across the origin and the body', async () => {
@@ -936,7 +936,7 @@ describe('ReportsView component', () => {
 
     const card = screen.getByText('Ended: merged (#214)').closest('.report-card') as HTMLElement;
     const trigger = within(card).getByRole('button', {
-      name: 'Report actions: Ended: merged (#214)',
+      name: 'Report actions: fix-relay: Ended: merged (#214)',
     });
     await fireEvent.click(trigger);
 
@@ -1614,16 +1614,56 @@ describe('ReportsView component', () => {
     await screen.findByText('Ended: merged (#214)');
 
     const menuBtn = screen.getByRole('button', {
-      name: /Report actions: Ended: merged \(#214\)/i,
+      name: /Report actions: fix-relay: Ended: merged \(#214\)/i,
     });
     expect(menuBtn).toBeInTheDocument();
 
     const toggleBtn = screen.getByRole('button', {
-      name: /Show the text: Ended: merged \(#214\)/i,
+      name: /Show the text: fix-relay: Ended: merged \(#214\)/i,
     });
     expect(toggleBtn).toBeInTheDocument();
 
     expect(menuBtn.getAttribute('aria-label')).not.toBe(toggleBtn.getAttribute('aria-label'));
+  });
+
+  it('names two reports of the same outcome by their origin in the row menu and the text toggle (D5)', async () => {
+    const endedReport = (id: string, plan: string): ReportItem => ({
+      id,
+      from: { project: 'pm-mcp-clients', plan },
+      kind: 'plan.ended',
+      subject: 'ended: merged',
+      body: '3 of 3 deliverables · 2 h 40 min',
+      created_at: '2026-10-16T11:20:00Z',
+      created: 'today 11:20',
+    });
+    vi.spyOn(apiClient, 'getReports').mockResolvedValue({
+      items: [endedReport('rep-0401', 'fix-relay'), endedReport('rep-0402', 'relay-docs')],
+      unread_count: 2,
+      has_older: false,
+      older_count: 0,
+    });
+
+    render(ReportsView);
+
+    const cards = (await screen.findAllByText('ended: merged')).map(
+      (subject) => subject.closest('.report-card') as HTMLElement,
+    );
+    expect(cards).toHaveLength(2);
+    const menuNames = cards.map(
+      (card) =>
+        within(card).getByRole('button', { name: /Report actions/i }).getAttribute('aria-label') ?? '',
+    );
+    const toggleNames = cards.map(
+      (card) =>
+        within(card).getByRole('button', { name: /Show the text/i }).getAttribute('aria-label') ?? '',
+    );
+
+    expect(menuNames.filter((name) => name.includes('fix-relay'))).toHaveLength(1);
+    expect(menuNames.filter((name) => name.includes('relay-docs'))).toHaveLength(1);
+    expect(toggleNames.filter((name) => name.includes('fix-relay'))).toHaveLength(1);
+    expect(toggleNames.filter((name) => name.includes('relay-docs'))).toHaveLength(1);
+    expect(new Set(menuNames).size).toBe(2);
+    expect(new Set(toggleNames).size).toBe(2);
   });
 
   it('moves focus to the next report when one is marked read (D2b)', async () => {
@@ -2499,7 +2539,7 @@ describe('ReportsView component', () => {
       const statusLabel = header.querySelector('.status-label') as HTMLElement;
       const time = header.querySelector('.item-time') as HTMLElement;
       const menuTrigger = within(header).getByRole('button', {
-        name: 'Report actions: Ended: merged (#214)',
+        name: 'Report actions: fix-relay: Ended: merged (#214)',
       });
 
       expect(kindMark).not.toBeNull();
