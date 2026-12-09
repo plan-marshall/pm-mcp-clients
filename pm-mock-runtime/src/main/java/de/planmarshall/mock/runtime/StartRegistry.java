@@ -388,9 +388,13 @@ final class StartRegistry {
         var parameters = objects(map.get(KEY_PARAMETERS)).stream()
                 .filter(parameter -> JsonTree.string(parameter, KEY_NAME) != null)
                 .map(StartRegistry::parameterFrom).toList();
+        var description = JsonTree.string(map, KEY_DESCRIPTION);
+        var origin = JsonTree.string(map, KEY_ORIGIN);
+        // the recipe's own documented defaults are applied here, before the non-null components
         return new RecipeRef(Objects.requireNonNull(JsonTree.string(map, KEY_KEY), KEY_KEY),
                 Objects.requireNonNull(JsonTree.string(map, KEY_NAME), KEY_NAME),
-                JsonTree.string(map, KEY_DESCRIPTION), JsonTree.string(map, KEY_ORIGIN),
+                description != null ? description : "",
+                origin != null && !origin.isBlank() ? origin : "machine",
                 Boolean.TRUE.equals(JsonTree.bool(map, KEY_TAKES_REQUEST)), parameters);
     }
 

@@ -170,7 +170,7 @@ test.describe('Fully onboarded showroom', () => {
     await expect(page.locator('.reports-view')).toBeVisible();
     await expect(page.locator('.report-card')).toHaveCount(5);
 
-    const ended = page.locator('.report-card', { hasText: 'fix-relay ended: merged (#214)' });
+    const ended = page.locator('.report-card', { hasText: 'ended: merged (#214)' });
     await expect(ended).toBeVisible();
     await ended.getByRole('button', { name: /Show the details/i }).click();
 

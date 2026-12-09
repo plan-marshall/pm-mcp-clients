@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.control.EpicResource;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
@@ -174,13 +175,35 @@ class EpicViewLevelTest {
                                 () -> assertEquals(Style.Role.DONE,
                                                     roleOf(layout.compose(columns, true), "shipped")));
         }
-        var at80 = text(layout.compose(80, false));
+        var at80 = layout.compose(80, false);
         assertAll(
-                            () -> assertFalse(at80.contains("\n"), at80),
-                            () -> assertTrue(at80.startsWith("✓ shipped"), at80),
-                            () -> assertTrue(at80.contains("relay-reconnect-backoff"), at80));
-        var staged = view.rows("en").stream()
+                            () -> assertTrue(displayWidth(at80) <= 80,
+                                                "the row's cells add up to at most eighty columns: " + text(at80)),
+                            () -> assertTrue(text(at80).startsWith("\u2713 shipped"), text(at80)),
+                            () -> assertTrue(text(at80).contains("relay-reconnect-backoff"), text(at80)));
+        var longTitle = Generators.letterStrings(70, 90).next();
+        var wide = new EpicViewLevel(CLOCK, EpicResource.fromJson(EPIC.replace(
+                            "\"overlap_files\":[\"pm-api/src/store/Docs.java\"]}",
+                            "\"overlap_files\":[\"pm-api/src/store/Docs.java\"]},\n"
+                                                + "{\"plan_id\":\"relay-long-title\",\"title\":\"" + longTitle
+                                                + "\",\"status\":\"paused\"}")));
+        var wideLayout = wide.rows("en").stream()
                             .filter(candidate -> candidate.id().equals(
+                                                EpicViewLevel.PLAN_PREFIX + "relay-long-title"))
+                            .findFirst().orElseThrow().layout();
+        assertNotNull(wideLayout, "the long plan row carries a layout");
+        var wideAt80 = wideLayout.compose(80, false);
+        var wideDrawn = text(wideAt80);
+        assertAll(
+                            () -> assertTrue(displayWidth(wideAt80) <= 80,
+                                                "the row's cells add up to at most eighty columns: " + wideDrawn),
+                            () -> assertTrue(wideDrawn.startsWith("\u23f8 paused"),
+                                                "no cell before the title is cut: " + wideDrawn),
+                            () -> assertTrue(wideDrawn.contains(longTitle.substring(0, 20)),
+                                                "the title is drawn, cut at its end: " + wideDrawn),
+                            () -> assertTrue(wideDrawn.endsWith("\u2026"),
+                                                "the title is the cell that carries the ellipsis: " + wideDrawn));
+        var staged = view.rows("en").stream()                            .filter(candidate -> candidate.id().equals(
                                                 EpicViewLevel.PLAN_PREFIX + "relay-reconnect-metrics"))
                             .findFirst().orElseThrow();
         var stagedDrawn = text(staged.layout().compose(120, true));
@@ -204,6 +227,14 @@ class EpicViewLevelTest {
             text.append(segment.text());
         }
         return text.toString();
+    }
+
+    private static int displayWidth(List<TuiSegment> segments) {
+        int width = 0;
+        for (var segment : segments) {
+            width += TuiLayout.displayWidth(segment.text());
+        }
+        return width;
     }
 
     private static Style.@Nullable Role roleOf(List<TuiSegment> segments, String part) {

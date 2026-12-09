@@ -32,7 +32,9 @@ import org.jspecify.annotations.Nullable;
  * its role when it is cut.
  *
  * <p>Every cell carries a colour role, never an escape sequence: the state glyph takes its state's
- * role, the need the attention role, the id the place weight, and the facts the muted weight.
+ * role, the need the attention role, the id the place weight, and the facts the muted weight unless
+ * a view gives them the role its subject takes (the explorer gives a project that needs the operator
+ * the attention role on the facts that name the need).
  * {@link TuiLayout} maps the roles to the terminal's attributes, so a screen under {@code NO_COLOR}
  * keeps the same visible text.
  */

@@ -136,7 +136,7 @@ class ReportsFullScreenTest {
                               "id": "rep-0142",
                               "from": {"project_id": "pm-mcp-clients", "epic_id": "relay-hardening", "plan_id": "fix-relay"},
                               "kind": "plan.ended",
-                              "subject": "fix-relay ended: merged (#214)",
+                              "subject": "ended: merged (#214)",
                               "body": "the pull request #214 was merged into main",
                               "created_at": "2026-10-16T11:20:00Z",
                               "sent_at": "2026-10-16T11:20:00Z"
@@ -153,7 +153,7 @@ class ReportsFullScreenTest {
                               "id": "rep-0139",
                               "from": {"project_id": "pm-mcp-clients", "plan_id": "docs-typo"},
                               "kind": "plan.ended",
-                              "subject": "docs-typo ended: no change",
+                              "subject": "ended: no change",
                               "body": "the plan produced no change",
                               "created_at": "2026-10-16T09:02:00Z",
                               "sent_at": "2026-10-16T09:40:00Z"
@@ -180,7 +180,7 @@ class ReportsFullScreenTest {
                               "id": "rep-0150",
                               "from": {"project_id": "pm-mcp-clients", "epic_id": "relay-hardening", "plan_id": "relay-cursor"},
                               "kind": "plan.ended",
-                              "subject": "relay-cursor ended: merged (#220)",
+                              "subject": "ended: merged (#220)",
                               "created_at": "2026-10-16T12:00:00Z",
                               "sent_at": "2026-10-16T12:00:00Z"
                             },
@@ -188,7 +188,7 @@ class ReportsFullScreenTest {
                               "id": "rep-0142",
                               "from": {"project_id": "pm-mcp-clients", "epic_id": "relay-hardening", "plan_id": "fix-relay"},
                               "kind": "plan.ended",
-                              "subject": "fix-relay ended: merged (#214)",
+                              "subject": "ended: merged (#214)",
                               "created_at": "2026-10-16T11:20:00Z",
                               "sent_at": "2026-10-16T11:20:00Z"
                             },

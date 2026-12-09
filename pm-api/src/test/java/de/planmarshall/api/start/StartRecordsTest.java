@@ -9,6 +9,7 @@
  */
 package de.planmarshall.api.start;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -149,6 +150,16 @@ class StartRecordsTest {
 
         assertEquals(recipe, roundTrip);
         assertTrue(roundTrip.takesRequest());
+    }
+
+    @Test
+    @DisplayName("RecipeRef takes its documented defaults for an absent description and origin")
+    void recipeRefDefaultsAbsentMembers() {
+        var recipe = new RecipeRef("audit", "audit", null, null, false, List.of());
+
+        assertAll(
+                () -> assertEquals("", recipe.description()),
+                () -> assertEquals("machine", recipe.origin()));
     }
 
     @Test

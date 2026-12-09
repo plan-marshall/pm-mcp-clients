@@ -20,8 +20,8 @@ header    Reports · 5 unread reports                          [Mark all shown r
 ──────────────────────────────────────────────────────────────────────────
 body      pm-mcp-clients
             ◇ relay-hardening
-              • fix-relay   fix-relay ended: merged (#214)  17 d ago  [Show the details] [⋯ Report actions]
-              • docs-typo   docs-typo ended: no change      17 d ago  [Show the details] [⋯ Report actions]
+              • fix-relay   ended: merged (#214)    17 d ago  [Show the details] [⋯ Report actions]
+              • docs-typo   ended: no change        17 d ago  [Show the details] [⋯ Report actions]
           This machine
             • machine       Cleanup is due: 12 candidates from 3 projects
 ──────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,28 @@
+# PLAN-248's terminal check: the project screen "by plan" and the system view's worker rows the
+# two corrected wireframes describe, and the explorer and report rows of the explorer noun and the
+# report subject, at the documented sizes and in both languages.
+#
+# One capture per line, pipe separated:
+#   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
+#
+# The project screen is the `.after` screen of `j` eighteen times (past the needs rows) and Enter on
+# the overview's first project; the system view's workers are the `.after` screen of `system`, `j`,
+# `j`, Enter. The reports are the `.after` screen of R.
+
+project-by-plan-120x30-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | jjjjjjjjjjjjjjjjjj\n
+
+system-workers-120x30-en | reports-and-system | - |  | - | 120x30 | en_US.UTF-8 | - | system\njj\n
+
+explorer-120x30-en | running-work | - | projects | q | 120x30 | en_US.UTF-8 | - | -
+explorer-100x30-en | running-work | - | projects | q | 100x30 | en_US.UTF-8 | - | -
+explorer-80x24-en | running-work | - | projects | q | 80x24 | en_US.UTF-8 | - | -
+explorer-120x30-de | running-work | - | projects | q | 120x30 | de_DE.UTF-8 | - | -
+explorer-100x30-de | running-work | - | projects | q | 100x30 | de_DE.UTF-8 | - | -
+explorer-80x24-de | running-work | - | projects | q | 80x24 | de_DE.UTF-8 | - | -
+
+report-row-120x30-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | R
+report-row-100x30-en | running-work | - | plans | q | 100x30 | en_US.UTF-8 | - | R
+report-row-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | R
+report-row-120x30-de | running-work | - | plans | q | 120x30 | de_DE.UTF-8 | - | R
+report-row-100x30-de | running-work | - | plans | q | 100x30 | de_DE.UTF-8 | - | R
+report-row-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | R

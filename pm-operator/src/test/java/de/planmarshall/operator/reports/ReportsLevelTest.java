@@ -46,11 +46,11 @@ class ReportsLevelTest {
 
     private static List<ReportItem> sample() {
         return List.of(report("rep-0142", "pm-mcp-clients", "relay-hardening", "fix-relay", ReportKind.PLAN_ENDED,
-                            "fix-relay ended: merged (#214)", NOON),
+                            "ended: merged (#214)", NOON),
                             report("rep-0143", "pm-mcp-clients", "relay-hardening", "relay-token-store",
                                                 ReportKind.PLAN_STARTED, "relay-token-store started", NOON.minusSeconds(60)),
                             report("rep-0139", "pm-mcp-clients", null, "docs-typo", ReportKind.PLAN_ENDED,
-                                                "docs-typo ended: no change", NOON.minusSeconds(7200),
+                                                "ended: no change", NOON.minusSeconds(7200),
                                                 NOON.minusSeconds(3600), "the plan produced no change"),
                             report("rep-0131", "pm-mcp-core", null, null, ReportKind.PROJECT_ONBOARDED,
                                                 "pm-mcp-core is onboarded", NOON.minusSeconds(86_400)));

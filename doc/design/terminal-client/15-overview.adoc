@@ -58,7 +58,7 @@ What the overview of running work shows and in which order is link:../shared/pla
 [#full-screen-grid]
 === One Column Grid for Rows
 
-Every row of the overview, the plan view, the reports, the system view, the epic view, and the projects explorer follows one shared column grid at 100 columns or more. Which cells a row carries is the view's: the overview and the plan view carry the need cell and the state cell; the system view carries the label cell, the sub-label cell, and the state cell; a report carries a role on its subject cell; the epic view carries its status in the state cell; the explorer carries the need marker and the facts. A cell a view does not have is blank, never a new column.
+Every row of the overview, the plan view, the reports, the system view, the epic view, and the projects explorer follows one shared column grid at 100 columns or more. Which cells a row carries is the view's: the overview and the plan view carry the need cell and the state cell; the system view carries the label cell, the sub-label cell, and the state cell; a report carries a role on its subject cell; the epic view carries its status in the state cell; the explorer names its need in words, first among its facts. A cell a view does not have is blank, never a new column.
 
 [cols="1,1,4",options="header"]
 |===
@@ -96,7 +96,7 @@ Every row of the overview, the plan view, the reports, the system view, the epic
   column (12).
 
 * *A cell a view does not have is blank*: a report carries no state cell of its own but a role on
-  its subject cell, the explorer carries the need marker and the facts, and no view invents a column
+  its subject cell, the explorer names its need in words among its facts, and no view invents a column
   for a cell it lacks.
 
 * *Below 100 columns the shared grid is not applied*: the row stays one line, the cells are joined
@@ -115,21 +115,19 @@ Every row of the overview, the plan view, the reports, the system view, the epic
 By plan:
 
 ----
- plan-marshall  Running work · pm-mcp-clients · by plan           ● connected
- ─────────────────────────────────────────────────────────────────────────────
- ! decision  ▸ plan  Console history of answers       refine · waiting for you
-                     running 40 min · in refine 12 min · 0 of 0 tasks
-▶            ▸ plan  Overview resource of the runtime execute · running
-                     running 2 h 10 min · in execute 25 min · 7 of 12 tasks
-                     in ◇ client work
-             ▸ plan  Message catalogue                outline · pausing after the task
-                     running 1 h 5 min · in outline 30 min · 0 of 0 tasks
-                     in ◇ client work · off track: repeating
-   alongside
- ! landing failed    landing remediation.ci-failure   failed
-                     removing 2 moved documents from git   running
- ─────────────────────────────────────────────────────────────────────────────
- ↑↓ move   Enter open   Esc back   a actions   ? help   q leave   e epic   ! what waits   Tab by epic   E ended work
+plan-marshall  Running work · pm-mcp-clients · by plan                                                      ● connected
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+▶ ! decision   ! waiting    ▸ plan  Drop the legacy endpoints        finalize · waiting for you
+    53 d 8 h · 53 d 5 h in this phase · 4 of 4 tasks
+               ▶ running    ▸ plan  Fix Relay Transport              execute
+    53 d 7 h · 53 d 5 h in this phase · 2 of 3 tasks · in ◇ Relay Hardening · off track: repeating · #214
+               ⏸ paused     ▸ plan  Relay metrics                    execute
+    53 d 11 h · 53 d 6 h in this phase · 8 of 8 tasks · in ◇ Relay Hardening
+  alongside
+  ! landing    landing CI failure · failed
+               removing 2 moved documents from git · running
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+↑↓ move   Enter open   Esc back   a actions   ? help   q leave   e epic   ! what waits   Tab by epic   E ended work
 ----
 
 By epic:

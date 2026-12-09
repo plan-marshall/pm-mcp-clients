@@ -15,21 +15,29 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 
 import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.project.ProjectReadiness;
+import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayName("ProjectsExplorerLevel")
+@EnableGeneratorController
 class ProjectsExplorerLevelTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-20T12:00:00Z"), ZoneOffset.UTC);
@@ -58,7 +66,7 @@ class ProjectsExplorerLevelTest {
         assertTrue(text.contains("Identity (2 of 10)"), text);
         assertTrue(text.contains("Favourites"), text);
         assertTrue(text.contains("pm-mcp-clients"), text);
-        assertTrue(text.contains("! 2"), text);
+        assertTrue(text.contains("needs you: 2"), text);
         assertTrue(text.contains("3 plans \u00b7 1 epic"), text);
         assertTrue(text.contains("2 min ago"), text);
         assertTrue(text.contains("Recent"), text);
@@ -116,6 +124,43 @@ class ProjectsExplorerLevelTest {
         assertFalse(ProjectsExplorerLevel.isHeader(allRowId));
         assertTrue(ProjectsExplorerLevel.isSelectable(allRowId));
         assertNotNull(ProjectsExplorerLevel.firstSelectableId(level.rows("en", CLOCK)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                    en | needs you: 2 · ready · 3 plans · 1 epic · 2 min ago
+                    de | braucht dich: 2 · bereit · 3 Pläne · 1 Epic · vor 2 min
+                    """)
+    @DisplayName("a project that needs the operator names the need in words, at 120 and 100 columns and below")
+    void needInWords(String locale, String expectedFacts) {
+        var projectId = "p" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
+        var explorer = new ProjectExplorer(
+                            List.of(project(projectId, true, ProjectReadiness.READY, 2, 3, 1,
+                                                "2026-10-20T11:58:00Z")),
+                            List.of(), List.of(), List.of());
+        var row = new ProjectsExplorerLevel(explorer, false).rows(locale, CLOCK).stream()
+                            .filter(candidate -> candidate.id().endsWith(projectId))
+                            .findFirst().orElseThrow();
+        var layout = row.layout();
+        assertNotNull(layout, "the explorer row carries the grid");
+        var facts = layout.cells().stream().filter(cell -> cell.kind() == RowLayout.Kind.FACTS)
+                            .map(RowLayout.Cell::text).findFirst().orElseThrow();
+
+        assertEquals(expectedFacts, facts, "the need is named in words, once");
+        for (var columns : new int[]{120, 100}) {
+            var drawn = text(layout.compose(columns, true));
+            assertTrue(drawn.contains(expectedFacts), "at " + columns + " columns: " + drawn);
+        }
+        assertEquals("\u2605 " + projectId + " " + expectedFacts, text(layout.compose(80, false)),
+                            "below 100 columns the row is the plain one, with no grid applied");
+    }
+
+    private static String text(List<TuiSegment> segments) {
+        var text = new StringBuilder();
+        for (var segment : segments) {
+            text.append(segment.text());
+        }
+        return text.toString();
     }
 
     private static int indexOf(List<TuiRow> rows, String projectId) {
