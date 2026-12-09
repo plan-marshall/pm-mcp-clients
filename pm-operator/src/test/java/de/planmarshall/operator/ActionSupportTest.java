@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -322,6 +323,45 @@ class ActionSupportTest {
         var code = ActionSupport.chat(shellContext, spec, "epic", "e-1", false);
         assertEquals(0, code);
         assertTrue(out.toString().contains("hello from the epic"), out.toString());
+    }
+
+    @Test
+    @DisplayName("the row's chat opens the chat of the row's own subject")
+    void chatOpensTheRowsSubject() throws Exception {
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var requests = new CopyOnWriteArrayList<String>();
+        runtime((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if (("/api/v1/plans/" + planId + "/chat").equals(request.target())
+                                && "POST".equals(request.method())) {
+                response.json(200, """
+                                    {"id":"C-1","subject":{"kind":"plan","id":"%s"},
+                                     "role":{"name":"implement","model":"sonnet"},"scope":"plan",
+                                     "state":"chat.turn","context":{"knows":[],"as_of":"2026-10-16T10:00:00Z"},
+                                     "turns":[
+                                       {"turn_id":"T-2","kind":"message","author":"implement","status":"complete",
+                                        "format":"markdown","untrusted":false,"model":"sonnet",
+                                        "text":"the plan's own chat","steps":[],"refs":[],
+                                        "at":"2026-10-16T10:00:01Z"}]}
+                                    """.formatted(planId));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var virtual = VirtualScreenTerminal.create(80, 24);
+        var env = new HashMap<>(fixture.environment());
+        env.put("LANG", "en_US.UTF-8");
+        var shellContext = new OperatorContext(env, fixture.base().getParent(), true,
+                            ClientEnvironment.capture(env), virtual::terminal, null);
+        virtual.type("\n");
+
+        var code = ActionSupport.chat(shellContext, spec, "plan", planId, false);
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(requests.contains("POST /api/v1/plans/" + planId + "/chat"),
+                                                requests.toString()),
+                            () -> assertTrue(out.toString().contains("the plan's own chat"), out.toString()));
     }
 
     @Test

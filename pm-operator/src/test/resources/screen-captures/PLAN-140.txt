@@ -1,0 +1,13 @@
+# Screen captures for PLAN-140: the decision's chat and the held decision (D5)
+# name | scenario | states | command | keys | columns x rows | locale | environment | before-keys
+#
+# The mock's decision Q-007 carries a chat with a proposed change (fix-relay/Q-007, C-0005).
+# `decision-chat` captures the chat the decision opens (`.after.txt`), `decision-held` captures the
+# decision after leaving that chat with its proposal still open, under operator.decision.chat_wait.
+# The start chat's capture is PLAN-244's; a review scope choice is not part of this run.
+
+decision-chat-120x30-en | fully-onboarded | - | answer Q-007 | q\nl\n | 120x30 | en_US.UTF-8 | - | h\n
+decision-chat-120x30-de | fully-onboarded | - | answer Q-007 | v\ns\n | 120x30 | de_DE.UTF-8 | - | t\n
+
+decision-held-120x30-en | fully-onboarded | - | answer Q-007 | l\n | 120x30 | en_US.UTF-8 | - | h\nq\n
+decision-held-120x30-de | fully-onboarded | - | answer Q-007 | s\n | 120x30 | de_DE.UTF-8 | - | t\nv\n

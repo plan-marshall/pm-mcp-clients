@@ -898,8 +898,10 @@ final class StartDialogue {
         // opened on the entry's chat route, and a refusal is said and leaves the sources as they are.
         var entryId = entry.entryId();
         var displaySubject = text("start.chat.subject", Map.of(KEY_KIND, kind.wireValue(), KEY_PROJECT, project));
+        var carrierSubject = text("start.chat.subject.dative",
+                            Map.of(KEY_KIND, kind.wireValue(), KEY_PROJECT, project));
         try {
-            WorkChatDialogue.run(context, prompt, KEY_ENTRY, entryId, displaySubject, false);
+            WorkChatDialogue.run(context, prompt, KEY_ENTRY, entryId, displaySubject, carrierSubject, false);
         } catch (OperatorRefusedException refused) {
             prompt.raw(OutputSafety.stripControlSequences(refused.message(prompt.locale())));
         }

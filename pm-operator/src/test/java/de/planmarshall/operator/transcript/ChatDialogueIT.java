@@ -268,7 +268,7 @@ class ChatDialogueIT {
                             "Chat \u00b7 ein neuer Plan in pm-mcp-clients \u00b7 mit refine \u00b7 die Anfrage",
                             "Vorgeschlagene Erg\u00e4nzung der Beschreibung", "Annehmen?",
                             "Beschreibung gespeichert", "du  \u203a",
-                            "Chat verlassen; er bleibt bei ein neuer Plan in pm-mcp-clients.", "v");
+                            "Chat verlassen; er bleibt bei einem neuen Plan in pm-mcp-clients.", "v");
     }
 
     private static void assertStartChat(String lang, String entry, String sourcesMarker, String expectedHead,

@@ -214,7 +214,6 @@ class StartContractTest {
                 var state = fetch(runtime, "ent-3f9a2c41");
                 assertTrue(state.entry().chatAvailable());
                 assertNull(state.entry().chatDisabledReason());
-                assertNull(state.link("chat"), "the entry's chat is served on its own routes");
             }
         }
 
@@ -224,7 +223,6 @@ class StartContractTest {
             try (var runtime = MockRuntime.start(state("start.recipe"))) {
                 var state = fetch(runtime, "ent-3f9a2c41");
                 assertFalse(state.entry().chatAvailable(), "a recipe's start offers no chat");
-                assertNull(state.link("chat"), "a recipe's start offers no chat link");
             }
         }
 

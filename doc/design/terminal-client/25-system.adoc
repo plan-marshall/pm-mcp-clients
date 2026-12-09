@@ -66,7 +66,7 @@ Models    Last hour · per model · 172 calls · tokens ≥ 5.63 M (≥ 5.10 M i
           claude:opus-4.5        42 calls   tokens 2.02 M (1.90 M in · 120 k out)   1 retry
           claude:sonnet-4.5      118 calls   tokens 3.61 M (3.20 M in · 410 k out)
           codex:gpt-5            12 calls   tokens not measured: not reported by codex   1 error
-Cleanup   due: 12 plans · 2 epics · 40 logs · frees 1.8 GB
+Cleanup   due: 12 plans · 2 epics · 40 logs · frees 1.9 GB
           4 kept for good · last sweep today 03:00
 plans · cleanup · system --window today · system --by role
 pm ›

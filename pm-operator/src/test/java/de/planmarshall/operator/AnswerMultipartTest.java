@@ -190,7 +190,7 @@ class AnswerMultipartTest {
     }
 
     @Test
-    @DisplayName("the chat key is not advertised while the terminal has no decision chat")
+    @DisplayName("the chat key is not advertised where the contract gives the decision no chat address")
     void chatKeyNotAdvertised() throws Exception {
         serve("Q-001", plainEnvelope(true, true), false);
 

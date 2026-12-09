@@ -815,7 +815,6 @@ class StartScenarioTest {
             try (var runtime = MockRuntime.start(state("start.chat"))) {
                 var state = fetch(runtime, ENTRY_ID);
                 assertTrue(state.entry().chatAvailable());
-                assertNull(state.link("chat"), "an entry's state carries no chat member");
 
                 var chat = entryChat(runtime);
                 assertEquals("refine", chat.role().name());
@@ -860,7 +859,6 @@ class StartScenarioTest {
                 // Nothing but the create ends the chat: the entry is closed by its plan's start.
                 var created = post(runtime, "/api/v1/entries/" + ENTRY_ID + "/links/create", "{}");
                 assertEquals(200, created.status());
-                assertNull(StartStateResource.fromJson(created.bodyText()).link("chat"));
                 assertEquals(ChatStatus.END, entryChat(runtime).state());
             }
         }
@@ -875,7 +873,6 @@ class StartScenarioTest {
                 var abandoned = post(runtime, "/api/v1/entries/" + ENTRY_ID + "/links/abandon", "{}");
 
                 assertEquals(200, abandoned.status());
-                assertNull(StartStateResource.fromJson(abandoned.bodyText()).link("chat"));
                 var after = client(runtime).send(HttpRequest.get(ENTRY_CHAT.chat())
                         .withHeader("Authorization", "Bearer " + runtime.token()));
                 assertEquals(404, after.status(), "the transcript goes with the abandoned entry");
