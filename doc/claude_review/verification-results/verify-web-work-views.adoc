@@ -17,10 +17,10 @@ runtime in the Playwright browser that stands in for Chrome, paired per session.
 
 The table carries eighteen checks: **twelve `pass`**, **one `not verified`** (`UX-V-05`) and **five `fail`** (`UX-V-04`,
 `UX-V-06`, `UX-V-08`, `UC-V-06`, `CC-V-08`). The counting rule, one verdict per row: a check is `pass` when the clauses
-its row names hold, with any clause a run could not read named beside it; it is `not verified` when a clause that
-carries the check cannot be read as written; a contradicted clause makes it `fail`. This record re-decided `UC-V-08`:
-its "counts disagree" verdict was a mock-fixture oddity, not an app defect (see its row), and its screenshot-only
-clauses are named `not verified` beside the pass. Nothing that was found was fixed.
+its row names hold, with any clause a run could not read named `not verified` beside it; it is `not verified` when the
+check's whole verdict rests on a clause no run could read; a contradicted clause makes it `fail`. This record re-decided
+`UC-V-08`: its "counts disagree" verdict was a mock-fixture oddity, not an app defect, so the check passes with its
+unfeedable chat clause and its screenshot-only clauses named `not verified` beside it. Nothing that was found was fixed.
 
 The re-grounding of 2026-12-07 and the emit refresh of 2026-12-09 bind over the body of the plan where they differ.
 They name the check texts that had to be reworded before running, and this document says where each rewording was
@@ -207,11 +207,14 @@ bridging 12 to 3 (`cc-v-08-cleanup-en-light-1440.png`). The overview's epic coun
 disagreement (see `UC-V-08`). The roles agree ("31 roles assigned" against the settings' "31 roles"), and the epic's
 Landings tab agrees with itself ("1 landing" over its one row) (`cc-v-08-onboarding-completed-en-light-1440.png`,
 `ux-v-12-settings-machine-en-light-1440.png`, `cc-v-08-epic-landings-en-light-1440.png`).
-|The draining banner keeps its fail: it says "1 left: execute task of fix-relay" and lists that one item while the
-state declares two blockers (`fix-relay` task and `build-42`, `reports-and-system.json:2751-2765`); the app draws only
-the plan blocker, and nothing on screen says "showing 1 of 2". The findings counts agree (3 items, 1 open, 2 decided).
-"3 new · 4 open · 2 kept" no longer exists as a pair. The selection-vs-total pair is no longer a fail: the two figures
-measure different things, and only the labels' silence about it is the remaining clause (`not verified`).
+|The cleanup's counts keep the fail; the draining banner does not, on re-reading the scenario. The banner renders the
+latest `runtime.draining` event: the fixture sends two remaining items at 800 ms and one at 1800 ms
+(`reports-and-system.json:2780-2813`), and `runtime.ts:1417-1437` replaces the banner's `drainInfo` from that event's
+`remaining_items`, so "1 left: execute task of fix-relay" matches the state at the capture time. The `facts.blockers`
+list of two (`:2751-2765`) is the earlier state, before the build finished, and the banner does not render it. There is
+therefore no undercount, and the `UC-SYS-1` row stays `conforms`. The findings counts agree (3 items, 1 open, 2
+decided). "3 new · 4 open · 2 kept" no longer exists as a pair. The selection-vs-total pair is not a fail either: the
+two figures measure different things, and only the labels' silence about it is the remaining clause (`not verified`).
 
 |link:../ux/verification.adoc[UX-V-01]
 |`pass`
@@ -366,9 +369,10 @@ assertion exists; `not verified`, and none was written.
 == The Verdict Matrices
 
 Four rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] move to `conforms` on this record's evidence:
-`UC-PLN-2`, `UC-PLN-5`, `UC-PRJ-1`, and `UC-PLN-4` on the corrected `UC-V-08`. Three rows an earlier draft of this
-record moved to `conforms` (UC-CTL-1 and UC-SYS-1 on `UC-V-04`, UC-CTL-3 on `UC-V-08`) move back to `partial`, because
-each lacks evidence for `conforms`:
+`UC-PLN-2`, `UC-PLN-5`, `UC-PRJ-1`, and `UC-PLN-4` on the corrected `UC-V-08`. Two rows an earlier draft of this record
+moved to `conforms` (UC-CTL-1 on `UC-V-04`, UC-CTL-3 on `UC-V-08`) move back to `partial`, because each lacks evidence for
+`conforms`. `UC-SYS-1` stays `conforms`: the later `runtime.draining` event it renders carries one remaining item, so the
+earlier "one of two" reading was wrong.
 
 |===
 |Use case |Before |After |Why
@@ -398,19 +402,15 @@ confirm buttons' styling the old reason named, so the row moves back to `partial
 |UC-CTL-3 (Review an Epic's Findings or Watches)
 |`conforms` |`partial` |`UC-V-08`: the review opens on the first open item (F-0004), but "its counts agree with the
 epic's card" is not evidenced by this walk; the row moves back to `partial`
-
-|UC-SYS-1 (Manage the Runtime)
-|`conforms` |`partial` |`UC-V-04`: the two acts and the countdown are drawn, but the banner lists one blocker of the two
-the state declares and says nothing about "showing 1 of 2"; the row moves back to `partial`
 |===
 
-Four rows stay open: **UC-PLN-1** (`partial`, because the phase workflow and the Intent tab are drawn (`UC-V-06`) but
-the plan tree draws six phases where the design names seven) and the three rows that move back above. The rule the walk
+Three rows stay open: **UC-PLN-1** (`partial`, because the phase workflow and the Intent tab are drawn (`UC-V-06`) but
+the plan tree draws six phases where the design names seven) and the two rows that move back above. The rule the walk
 applied: a clause the mock cannot feed is `not verified` and does not hold a row open; a clause the walk did not measure
 keeps the row at its old verdict; a clause the record contradicts keeps it open.
 
-The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the two disagreeing pairs it keeps (the
-cleanup counts and the draining banner) are in the finding below.
+The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the one disagreeing pair it keeps (the
+cleanup counts) is in the finding below.
 
 [#results]
 == What the Checks Found
@@ -426,7 +426,7 @@ Five checks fail and are routed to the epic inbox of `ui-improvements`: four as 
 
 . *`UC-V-06`* — the plan tree draws six phases (`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where the design names seven, including `sanity-check`. Plans concerned: `PLAN-55-web-plan-page` (the phase tree) and the owed seven-phases staging (doc-review of 2026-11-24, § 2).
 
-. *`CC-V-08`* — the cleanup's summary names 12 plans while its own detail list holds 3, with no "showing n of m", and the draining banner counts one blocker while the state declares two. Plans concerned: `PLAN-54-web-reports-and-designer` (the cleanup) and `PLAN-47-web-actions-by-state` (the draining banner). The freed-size pair is no longer part of the finding (see its row).
+. *`CC-V-08`* — the cleanup's summary names 12 plans while its own detail list holds 3, with no "showing n of m". Plan concerned: `PLAN-54-web-reports-and-designer` (the cleanup). The freed-size pair and the draining banner are no longer part of the finding (see its row).
 
 The filing has one fact worth recording, because an earlier draft read it wrong: the inbox messages `-004` and `-005`
 both file `UC-V-06` (the same six-phase defect), and no message files `UC-V-08` because it is not a defect. The six

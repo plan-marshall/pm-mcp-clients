@@ -71,11 +71,16 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
   from the command text is best effort.
 * *Codex*: the config reference documents beta permission profiles,
   `permissions.<name>.filesystem.<path-or-glob>` with `"read"`, `"write"` or `"deny"`, where `deny` denies both reads and
-  writes, a more specific entry overrides a broader one and `deny` wins over `read` and `write`
+  writes; a more specific entry overrides a broader one, and `deny` wins over `read` and `write` only where the entries
+  are equally specific — a narrower `read` or `write` entry reopens a subtree inside a broader `deny`
   (link:https://learn.chatgpt.com/docs/config-file/config-reference[Codex, Configuration Reference] and
   link:https://learn.chatgpt.com/docs/permissions[Codex, Permissions]). A Codex setting that denies reads of
-  `<PM_MCP_BASE>` therefore exists: a `deny` filesystem entry for that path, exact or by glob. The permissions page also
-  states the enforcement per platform — Seatbelt on macOS, `bubblewrap` with `seccomp` on Linux and WSL, MXC on
+  `<PM_MCP_BASE>` therefore exists: a `deny` filesystem entry for that path that is the broadest rule for the tree and
+  has no narrower entry inside it. An exact path is stronger than a glob there: on Linux, WSL and native Windows a
+  deny-read glob is enumerated when each sandboxed process starts, so a matching path created after that point is not
+  denied to that process. The profile also applies only while no loaded configuration sets the older `sandbox_mode`; a
+  config that still sets it makes Codex use the legacy sandbox instead of `default_permissions`. The permissions page
+  also states the enforcement per platform — Seatbelt on macOS, `bubblewrap` with `seccomp` on Linux and WSL, MXC on
   Windows — and that a profile extending `:workspace` keeps `.git`, `.agents`, `.codex` and `.aws` read-only inside a
   workspace root. What the pages do not say: the older `sandbox_mode = "workspace-write"` path list this ADR earlier
   attributed to them is not on either page, so that wording is dropped rather than carried. The pointer the

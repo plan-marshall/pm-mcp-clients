@@ -21,11 +21,11 @@ The table carries eight checks: **four `pass`** (`VD-V-01`, `VD-V-03`, `CC-V-06`
 `fail`** (`VD-V-05b`, the vocabulary lint reports 31 findings, routed as `rb-41-verify-web-design-system-001`). The
 counting rule, one verdict per row and applied to every row: a check is `pass` only when every clause it carries is
 verified; a check with any clause `not verified` is `not verified`, with its verified clauses named beside it; a
-contradicted clause makes the check `fail`. The other three checks of the sibling
-link:verify-web-texts.adoc[The Web Texts] — `CC-V-01` (the guard covers CC-F-01 to CC-F-04, not CC-F-05), `CC-V-02` (the
-phase enumeration carries six values where the design has seven) and `CC-V-04` (the tab titles carried the plan's and
-the epic's ids at the verified commit) — are its table's, not this one's, and fail there. Nothing that was found was
-fixed here; PLAN-249 (#794) fixed the tab-title defect after the verified commit.
+contradicted clause makes the check `fail`. Two checks of the sibling link:verify-web-texts.adoc[The Web Texts] fail
+there — `CC-V-01` (the guard covers CC-F-01 to CC-F-04, not CC-F-05) and `CC-V-04` (the tab titles carried the plan's
+and the epic's ids at the verified commit). `CC-V-02` passes there on the check's own scope: every phase value the six
+scenarios carry has a key, and the design's seventh phase, `sanity-check`, is the separate `UC-V-06` defect. Nothing
+that was found was fixed here; PLAN-249 (#794) fixed the tab-title defect after the verified commit.
 
 The emit refresh of 2026-12-08 binds over the body of the plan where they differ. It says the theme-readability workflow
 is green on `main` and that the facts of the 2026-12-06 note must be read live; the facts were read live (each check
@@ -160,9 +160,12 @@ for every one of the **24** declared views in `de` and in `en` (`theme-run.log`,
 `harness.choose` shows a monogram for every harness without an icon: `CC` (Claude Code), `C` (Codex), `O` (OpenCode),
 `A` (Antigravity) — `.plan/temp/verify-41/harness-choose-en.png`, `harness-choose-en.txt`. The mascot clause rests on
 `NavRail.test.ts:320-327` ("drops the bear class while a mascot figure is on screen", green in the 206-file run) and on a
-reading: the `WaitingMark` appears only inside `ChatTurn` (`ChatTurn.svelte:197`), and no view draws a figure beside it.
-The brand screenshot spec was run once at this run's head with `PM_E2E_BRAND_SHOTS=1` through
-`./mvnw verify -Pe2e -pl pm-web-e2e -am` on ports 22510/22511: the suite gave **374 passed, 17 failed, 0 skipped**, and
+reading: in the production views the `WaitingMark` appears only inside `ChatTurn` (`ChatTurn.svelte:197`), and no
+production view draws a figure beside it; the `/dev/components` catalogue renders it beside the mascot figures as a
+catalogue exhibit (`src/routes/dev/components/+page.svelte:601`), which is not a production surface.
+The brand screenshot spec was run once at this run's head as
+`PM_E2E_BRAND_SHOTS=1 PM_MOCK_WEB_PORT=22510 PM_WEB_PORT=22511 ./mvnw verify -Pe2e -pl pm-web-e2e -am`: the suite gave
+**374 passed, 17 failed, 0 skipped**, and
 16 of the failures are `brand-s12-screenshots.spec.js` itself (`rail head and tab icon on fully-onboarded`,
 `revoked device` and `rail-foot bear` in the six locale/theme/width arms; the 17th is the known
 `showroom.spec.js:92` defect of `main`). The failures are assertion mismatches and a timeout, not screenshot flakes:
@@ -269,7 +272,7 @@ the repository; what follows is the record of each, with the command that produc
 * *The module-tests build* (`package -pl pm-web-app -am`, canonical `module-tests`): `BUILD SUCCESS`, **206 test files and 4232 tests passed**; the build tool's `test_run_executed_nothing` is vitest's missing Surefire report, not a skipped run.
 * *The vocabulary lint* (`npm run lint:vocabulary`): **31 findings in 11 files** — 15 `button`, 3 `a`, 10 `input`, 1 `textarea`, 2 `select`, 0 `outline: none`.
 * *The dev-components dump* (`/dev/components`, both themes): two blocks of 12564 and 12565 characters with the same 40 group headings.
-* *The brand screenshot run of this correction* (`PM_E2E_BRAND_SHOTS=1 ./mvnw verify -Pe2e -pl pm-web-e2e -am`, ports 22510/22511, at this run's head): **374 passed, 17 failed, 0 skipped**; 16 of the failures are `brand-s12-screenshots.spec.js` (`rail head and tab icon on fully-onboarded` ×8, `revoked device` ×4, `rail-foot bear` ×4), the 17th `showroom.spec.js:92`.
+* *The brand screenshot run of this correction* (`PM_E2E_BRAND_SHOTS=1 PM_MOCK_WEB_PORT=22510 PM_WEB_PORT=22511 ./mvnw verify -Pe2e -pl pm-web-e2e -am`, at this run's head): **374 passed, 17 failed, 0 skipped**; 16 of the failures are `brand-s12-screenshots.spec.js` (`rail head and tab icon on fully-onboarded` ×8, `revoked device` ×4, `rail-foot bear` ×4), the 17th `showroom.spec.js:92`.
 * *The manual walk*: the page texts, screenshots and browser-settings captures named in the rows above; the walk ran at a 1185 px viewport, and the `-1440` in some artifact names is a label, not the capture width.
 
 The raw logs, screenshots and dumps are not committed: `.plan/temp/` and `.plan/local/` are gitignored, so a later reader
@@ -303,7 +306,7 @@ contradicts it (see that row). The verdicts of the checks are in <<checks>>.
 [#findings]
 == What the Checks Found
 
-This file's one fail is `VD-V-05b`, filed as one `finding` message to the epic inbox of `ui-improvements`; the three
+This file's one fail is `VD-V-05b`, filed as one `finding` message to the epic inbox of `ui-improvements`; the two
 failing checks of the sibling (named in the lead above) are filed there under their own messages:
 
 . *`VD-V-05b`* — the vocabulary lint reports 31 findings in 11 files (15 raw `button`, 3 `a`, 10 `input`, 1 `textarea`, 2
@@ -312,5 +315,6 @@ PLAN-227 (`web-vocabulary-lint-gaps`); the findings themselves belong to the vie
 `ProcessDesigner`, `PlanView`, `NavRail`, `ProjectExplorerView`, `GapStrip`, `EpicView`, `SettingsView`, `BottomBar`,
 `CommandPalette`, `DecisionView`, `ProjectOnboardingView` — whose packages the epic names.
 
-Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` (`VD-V-05b`), and the sibling's `-002`
-(`CC-V-02`), `-003` (`CC-V-04`) and `-004` (`CC-V-01`).
+Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` (`VD-V-05b`), and the sibling's `-003`
+(`CC-V-04`) and `-004` (`CC-V-01`); the landing's `-002` is `CC-V-02`, which this correction re-decides to `pass` on the
+check's own scope and records the seventh design phase under `UC-V-06`.

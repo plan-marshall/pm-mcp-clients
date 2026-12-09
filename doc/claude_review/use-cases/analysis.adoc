@@ -206,9 +206,9 @@ epic's card is not evidenced by this walk, so the row stays `partial`.
 
 |link:{uc}/07-system.adoc#UC-SYS-1[UC-SYS-1]
 |Manage the Runtime
-|`partial`
-|While draining the view offers "Withdraw the stop" and "Stop now" only and counts down, but it lists one blocker of
-the two the state declares and says nothing about "showing 1 of 2" (UC-V-04).
+|`conforms`
+|While draining the view offers "Withdraw the stop" and "Stop now" only and counts down; the banner renders the latest
+runtime event's remaining items, so "1 left" matches the state at capture (UC-V-04).
 
 |link:{uc}/07-system.adoc#UC-SYS-2[UC-SYS-2]
 |See What the Runtime Is Doing
@@ -221,13 +221,14 @@ the two the state declares and says nothing about "showing 1 of 2" (UC-V-04).
 |Summary, details, selection, three answers present; raw kinds and duplicated words (UC-F-41).
 |===
 
-Totals: 18 `conforms`, 10 `partial`, 1 `missing`, 10 `not verified` (39 use cases in 32 rows).
+Totals: 19 `conforms`, 9 `partial`, 1 `missing`, 10 `not verified` (39 use cases in 32 rows).
 
 Four rows moved with link:../verification-results/verify-web-work-views.adoc[Verification Results, The Web Work Views]
 (`UC-V-04`, `UC-V-07`, `UC-V-08`, `UC-V-10`): UC-PLN-2, UC-PLN-5 and UC-PRJ-1, and UC-PLN-4 on the corrected `UC-V-08`.
-UC-PLN-1 stays `partial` on the six-phases-against-seven defect (`UC-V-06`). UC-CTL-1, UC-CTL-3 and UC-SYS-1 move
-back to `partial`: this walk did not measure the pause confirm buttons' styling, did not evidence that the findings
-counts agree with the epic's card, and found the draining banner listing one blocker of two.
+UC-PLN-1 stays `partial` on the six-phases-against-seven defect (`UC-V-06`). UC-CTL-1 and UC-CTL-3 move back to
+`partial`: this walk did not measure the pause confirm buttons' styling, and did not evidence that the findings counts
+agree with the epic's card. UC-SYS-1 stays `conforms`: the draining banner renders the latest runtime event, whose one
+remaining item matches the countdown.
 
 Nine rows moved with link:../verification-results/verify-web-onboarding.adoc[Verification Results, The Web
 Onboarding] (`UC-V-05`): the eight `partial` rows of UC-ONB-1, UC-ONB-2, UC-ONB-3, UC-ONB-5, UC-ONB-6, UC-ONB-7,

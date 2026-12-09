@@ -34,7 +34,8 @@ this analysis (it is now: a full load re-applies the stored choice, `VD-V-03`).
   arguments, so `{plan}` remains.
 . *A cache per locale that is not refreshed.* `lib/i18n/index.ts` caches catalogues in `localStorage`
   (`pm_i18n_messages_<locale>`); some summaries come from a stale cache or from server text in the other language.
-. *Theme state in memory only.* `toggleTheme()` sets the attribute and nothing else.
+. *Theme state in memory only.* At review time, `toggleTheme()` set the attribute and nothing else; the stored choice
+  is re-applied on a full load now (`VD-V-03`).
 . *No test that looks at the rendered text.* The e2e guard `theme-readability.spec.js` checks contrast, not words.
 
 [#direction]
