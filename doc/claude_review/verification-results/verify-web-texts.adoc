@@ -1,0 +1,240 @@
+= Verification Results: The Web Texts
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Review] » Verification Results » The Web Texts
+
+This document records the cross-cutting checks of the web texts against the merged code. The checks come from
+link:../cross-cutting/verification.adoc[Cross-Cutting, Verification]: `CC-V-01` to `CC-V-05`. The manual walk ran
+against the mock runtime in Chrome, at the browser's desktop viewport, in `de` and `en`, plus the e2e and unit runs the
+check names; the light/dark matrix and the phone width are the Playwright runs'. The sibling document
+link:verify-web-design-system.adoc[The Web Design System v2] records `VD-V-01` to `VD-V-05b`, `CC-V-06` and `CC-V-07`;
+`CC-V-04`'s reload clause and `VD-V-03` are one check, and the reload runs in the design-system document, cited here.
+
+Two checks pass — one of them with notes — and three fail as written and are routed to the epic inbox
+(`rb-41-verify-web-design-system-002`, `-003` and `-004`): `CC-V-01` (the guard covers CC-F-01 to CC-F-04 and not
+CC-F-05), `CC-V-02` (the phase enumeration carries six values where the design has seven) and `CC-V-04` (the tab titles
+carry the plan's and the epic's ids, not their titles). Nothing that was found was fixed.
+
+The plan absorbs the archived `PLAN-29` (`verify-web-texts`); its checks are these five, and they are recorded once, in
+this file. The emit refresh of 2026-12-08 binds over the body of the plan where they differ: the theme-readability
+workflow is green on `main`, and the facts of the 2026-12-06 note were read live.
+
+[#subject]
+== What Was Verified
+
+[cols="1,3",options="header"]
+|===
+|Item |Value
+
+|Commit
+|`b818009e0beb`, `origin/main` of `pm-mcp-clients` when the run started
+
+|Date
+|2026-12-09
+
+|Machine
+|macOS `27.2.1`, `aarch64`, Node `26.14.0`
+
+|Mock
+|`pm-mock-runtime/start.sh --scenario <name> --web-port 20410`, scenarios `fully-onboarded`, `projects-and-start` and
+`onboarding`, their states reached with `POST /mock/scenario` and `POST /mock/goto/<state>`
+
+|App
+|`PM_MOCK_WEB_PORT=20410 ./pm-web-app/start.sh -p 20411`, Vite dev server on `http://localhost:20411`. Ports `20410`
+and `20411` are this plan's block (`AGENTS.md` § Ports)
+
+|Browser
+|The Playwright MCP browser (`opencode.json`, `--isolated`), paired per session with a single-use code. The walk was at
+the browser's default desktop viewport (the full-page shots are 1185 px wide), in `de` and `en`; the phone width and the
+light/dark matrix of the views are the Playwright runs'. Artifacts: `.plan/temp/verify-41/`; the `-1440` in some artifact
+names is a label, not the capture width.
+
+|Runs
+|`npm run test:theme` at `b818009e0beb`: **197 passed** (`.plan/temp/rb-41-verify-web-design-system/theme-run.log`).
+`npm test` (every other spec) at the same commit: **314 passed, 1 failed, 75 skipped**; the failure is a pre-existing
+`showroom.spec.js:92` defect of `main`, not of this plan
+(`.plan/temp/rb-41-verify-web-design-system/e2e-chromium.log`, `e2e-showroom-retry.log`). `package -pl pm-web-app -am`
+at the same commit: **206 test files, 4232 tests passed**, `BUILD SUCCESS`
+(`.plan/local/plans/NO_PLAN/build-results/pm-web-app/maven-2026-12-09-071911.log`).
+|===
+
+[#dependencies]
+== Verify-First: The Dependency Plans
+
+|===
+|Plan |Landing
+
+|PLAN-01 (`web-text-guard-report`)
+|merged; its landing is analysed in the epic ledger's `settled.md`
+
+|PLAN-04 (`web-theme-and-titles`)
+|merged (`landings/PLAN-04.md`)
+
+|PLAN-09 (`web-display-layer`)
+|merged (`settled.md`, § Landings and running records of PLAN-09 to PLAN-86)
+
+|PLAN-16 (`web-time-format-and-locale`)
+|merged (`settled.md`)
+
+|PLAN-76 (`shared-port-assignment`)
+|shipped (#243)
+
+|PLAN-85 (`web-theme-in-browser-settings`)
+|shipped (#729, `27b85c2b`)
+|===
+
+Verdict: `pass`. Every dependency has a landing on `main` before `b818009e0beb`, so the "This browser" clause of
+`CC-V-04` is verified live rather than left `not verified`.
+
+[#checks]
+== The Checks
+
+[cols="1,1,4,2",options="header"]
+|===
+|Check |Verdict |Evidence |Note
+
+|link:../cross-cutting/verification.adoc#CC-V-01[CC-V-01]
+|`fail`
+|The text guard runs in report mode over each of the **24** declared views in `de` and `en` — one
+`[text-guard] <View> (<locale>): <n> - <list>` line per view, 48 in all, every one reading `0 - none`
+(`.plan/temp/rb-41-verify-web-design-system/theme-run.log`). The six rules are proven on synthetic pages by
+`text-guard.spec.js` (one violation per rule, the skips, the control placeholder and displayed value, the structural
+exclusions, the inline-run joining), green in the `chromium` run. Failing mode is the same assertion: the suite fails on
+any violation and passes with none. But the report-mode clause asks that the guard list at least the findings
+CC-F-01 to CC-F-05, and it cannot see CC-F-05: the rules are `raw-enum`, `state-id` (CC-F-02), `placeholder` (CC-F-03),
+`iso-time` (CC-F-04), `foreign-word` (CC-F-01) and `emoji` (which belongs to `VD-V-04`) — `tests/helpers/textGuard.js:36-43,192-198`
+has no rule for broken or repeated strings.
+|Two of the three clauses hold: the guard runs for every declared view in `de` and `en`, and the failing mode is green
+with an empty baseline. The report-mode clause fails as written: CC-F-05 ("Broken and repeated strings") is read live
+under `CC-V-03`, not by the guard. The check's `How` also still says `-Pintegration-tests`, which does not start
+Playwright; the run is `npm run test:theme` plus the `chromium` project, and the `How` is stale.
+
+|link:../cross-cutting/verification.adoc[CC-V-02]
+|`fail`
+|The plain German words hold live. The system view in `de` reads "1 wartet auf dich", "läuft 1", "aufgehalten 2",
+"3 beschäftigt · 2 frei", "4 laufen · 6 in der Warteschlange" and "3 Projekte mit laufender Arbeit"
+(`.plan/temp/verify-41/system-de.txt`, `system-de-1440.png`). The cleanup shows plain kind names — Plan, Epic,
+Protokolle, Gelesene Berichte, Ausgetragenes Projekt (`system-cleanup-de.txt`, `system-cleanup-de-1440.png`). The plan
+defaults read "Pull Request · Test first · key points" (`settings-de.txt`, `settings-de-1440.png`). The enumeration
+clause fails: `PhaseLabel.svelte:7-14` carries six phase keys (`init`, `refine`, `outline`, `plan`, `execute`,
+`finalize`) and `common.{de,en}.properties:427-432` six words, while the design names seven phases, `init`, `refine`,
+`outline`, `plan`, `execute`, `sanity-check`, `finalize` (`doc/design/shared/plan-view.adoc:45`). No
+`phase.name.sanity-check` key exists in `de` or `en`, so an enum value of the closed phase list has no key.
+|The check's own sample figures ("3 laufen") do not appear in `fully-onboarded`: the live counts are one running plan
+and four running tasks. The words are what the clause is about and they are plain; the figures are fixture data. The
+failing part is the seventh phase, exactly as the 2026-12-06 and 2026-12-08 notes expect.
+
+|link:../cross-cutting/verification.adoc[CC-V-03]
+|`pass`
+|Every row of the CC-F-05 table was read live. Start, source row: the control reads "Entferne sie"; the terminal's
+`(r)` key hint is gone (`start-source-row-de.txt`, `start-source-row-de.png`). Start, started: "„Add a Codeberg provider
+for issues“ ist gestartet." — the title quoted, one sentence end (`start-started-de.txt`, `start-started-de.png`).
+Machine settings, durations: "Beendete Arbeit" with `30` and "Erinnerung nach" with `3` in the fields, the sentence
+"Beendete Arbeit 30 Tage aufbewahren · Erinnerung nach 3 Tagen" (`settings-retention-de.txt`,
+`settings-retention-de-1440.png`, and the `#cleanup-days`/`#cleanup-remind-days` values). Cleanup rows: "beendet 12 Sep
+· merged (#214)" — one `beendet`, no repeat (`system-cleanup-de.txt`). Onboarding completed: the English body reads
+"Machine setup is complete.", not the title again; the German arm carries the mock's English summary
+(`onboard-completed-en.txt`, `onboard-completed-de.txt`). Onboarding mode: "Du kannst jederzeit aufhören; …" once
+(`onboard-mode-de.txt`, `onboard-mode-de.png`). Decision, multi-part: each part asks its own question ("Where does the
+data live?", "How is it migrated?", "Which format?"), the title is not repeated (`decision-answered-de.txt`). Provider
+failure: the row label is "Provider" (`providers-failed-en.txt`, `providers-failed-en.png`). Project onboarding,
+identity: the heading is "Wie soll das Projekt heißen?" and the step name "Identität" — no translated duplicate
+(`project-identity-de.txt`, `project-identity-de.png`). System: "Aufgaben 4 laufen · 6 in der Warteschlange",
+"Build-Slots 1 von 2 Slots · 1 wartend", "Listener Socket · Loopback 127.0.0.1:20410 …" — no label repeated beside its
+value (`system-de.txt`). Decision answered: "Entschieden: Merge main into the branch" (`decision-answered-de.txt`,
+`decision-answered-de.png`).
+|The app's own strings read as the table expects. Two notes. The source-row control is "Entferne sie", not the table's
+word "Entfernen": the defect the row names — the terminal's `(r)` hint reaching the web — is fixed, but the wording
+differs. And several rows carry the runtime's English summary in the German arm ("This machine is ready", "31 roles",
+"fällig seit today 03:00"): that is the CC-F-10 class, a server-provided phrase that does not follow the locale, and it
+is the mock's text, not the app's.
+
+|link:../cross-cutting/verification.adoc[CC-V-04]
+|`fail`
+|The start page's tab title reads "Einen Plan in pm-mcp-clients starten" (`.plan/temp/verify-41/start-page-de.txt`,
+`start-page-de.png`). The theme survives a reload and *System* follows the OS; the no-flash mechanism is the inline
+script of `src/app.html:17-38` held by `theme.test.ts`; *This browser* exists with its theme and language groups
+(`browser-settings-de.txt`, `browser-settings-de.png`). The reload is the same check as `VD-V-03` and is recorded there.
+The titles fail: `/plans/fix-relay` sets `document.title` to "fix-relay" and `/epics/relay-hardening` to
+"relay-hardening" while the views show "Fix Relay Transport" and "Relay Hardening" respectively — read as text in
+`.plan/temp/verify-41/tab-title-plan.json` (`documentTitle` beside `viewTitle`) and `tab-title-epic.json`, with the
+views in `plan-de-1440.png` and `epic-de-1440.png`. `ROUTE_TITLES` carries `selectedPlanId` and `selectedEpicId`
+(`pm-web-app/src/lib/routes.ts:280-288`) and the catalogue `plan.view.title={plan}`, `epic.view.title={epic}`
+(`pm-api/src/main/resources/messages/plan_view.en.properties:1`, `epic_view.en.properties:1`) render the id.
+|The check expects the tab titles to read the plan's and the epic's titles. They read their ids. The third title, the
+start page's, reads as expected.
+
+|link:../cross-cutting/verification.adoc[CC-V-05]
+|`pass`
+|No ISO timestamp appears in the text the guard scans: its `iso-time` rule reports nothing on any declared view in `de`
+and `en` (theme run). The guard skips model-written subtrees (`[data-model-text]`), unrendered nodes and the whole
+`[data-code-editor]` subtree, including the editor's displayed value (`tests/helpers/textGuard.js:89,233-239,342-357`),
+so a timestamp inside those would go unseen; the mock renders no such content on these views. It does scan code elements
+for `iso-time` and `emoji` (only `raw-enum` and `state-id` are skipped there, `:192-198,272`), and a control's
+placeholder and `aria-label`/`title` are scanned too. The reports show relative figures with the full date on hover —
+every row's `.item-time` reads "letzten Monat" with `title="16. Okt., 13:25"` (`reports-de.json`, `reports-de.png`). Both
+directions of the live switch leave no foreign word: `en` → `de` turned the whole page German, the only English left
+being the German catalogue's own words ("Live" is `web.frame.live.connected=Live` in `common.de.properties:296`, and
+"Maschine: mock-machine" is the frame's German text); `de` → `en` turned it English again on the system view, with no
+German word left — the one hit, "Design", is the same word in both languages
+(`.plan/temp/verify-41/lang-switch-de-to-en.json`). The recorded language after onboarding is asserted by
+`onboarding.spec.js:168` ("a fresh browser opens in German after onboarding recorded Deutsch for both") and by
+`chrome.spec.js:113-138` (light and German through a reload), both green in the `chromium` run.
+|The check's example "vor 9 Tagen" is the relative form of a nine-day-old item; the mock's reports are a month old, so
+the live text is "letzten Monat" with the same shape. The `iso-time` clause holds for the text the guard reads, not for
+the subtrees it deliberately skips.
+|===
+
+[#residue]
+== Residue
+
+* *The guard covers the fixed vocabulary of foreign words, not every English word.* `FOREIGN_INTERFACE_WORDS` (`tests/helpers/textGuard.js:51-62`) lists the state labels and relative time words the review saw, so "today" in "fällig seit today 03:00" and "31 roles" pass the guard because they are the runtime's summary text (CC-F-10), not because the guard read them as German.
+* *A first-paint `[i18n] Missing translation` warning in the dev log.* The keys the layout resolves before the catalogue arrives are the drain-dialog ones (`system.stopping.stop_now`, `system.stopping.confirm_now_left`, `system.confirm.keep`, `system.confirm.now_explain`), the initializing label (`web.frame.initializing`), the git-sources modal's (`git_sources.title`, `git_sources.tab.pr`, `git_sources.tab.local`) and `onboard.step.defaults`; after the catalogue lands they all resolve from the German pack (for example `system.stopping.stop_now` at `system.de.properties:93`) and no such text reaches the screen, so the warning is a development-mode artifact, not a missing key.
+* *`CC-V-01`'s `How` is stale.* It names `-Pintegration-tests`, which does not start Playwright; the recorded run is `npm run test:theme` plus the `chromium` project, as the 2026-11-25 re-grounding says.
+
+[#doc-review]
+== The Review of This File
+
+The plan's 2026-12-03 note replaces "passes `doc-review`" by `docs review` plus the two AsciiDoc validators (PLAN-71,
+the operator's word of 2026-11-26). All three ran over this file and its sibling:
+`pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**
+(`.plan/temp/rb-41-verify-web-design-system/validate-texts.txt`); `… verify-links` reports **9 links, 0 broken, 0 format
+violations** (`.plan/temp/rb-41-verify-web-design-system/links-texts.md`); and
+`pm-documents:ref-documentation:docs review` reports **0 issues** (no tone, correctness or completeness issue;
+`.plan/temp/rb-41-verify-web-design-system/docs-review-texts.txt`). The link check's `unchecked_link_classes` and
+`unexamined_files` are both empty, so nothing was skipped.
+
+[#matrices]
+== The Analysis Matrices
+
+Deliverable 2 also asks to move the verdicts of the analysis matrices named in the plan's Expected Surface where the
+checks prove a change. `cross-cutting/analysis.adoc`, the one this document's checks belong to, carries no verdict
+matrix: it states causes, limits and direction, and its aspect verdict lives in the review README's
+link:../README.adoc#verdict[Verdict] table, which this plan does not rewrite. There was therefore no row to move, and
+the file did not change.
+
+[#findings]
+== What the Checks Found
+
+Three checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
+
+. *`CC-V-01`* — the text guard's six rules cover CC-F-01 to CC-F-04 (and emoji for `VD-V-04`), not CC-F-05 ("Broken and
+repeated strings"), so the report-mode clause asks for a class the guard cannot list. Plans concerned: the text-guard
+package (`pm-web-e2e/tests/helpers/textGuard.js`), whose rule set would gain a CC-F-05 rule, or the check's row, which
+would drop CC-F-05 from its list.
+
+. *`CC-V-02`* — the phase enumeration carries six values where the design has seven; no `phase.name.sanity-check` key
+exists in `de` or `en`. The seven-phase package waits for the design session
+(`doc/design/shared/plan-view.adoc:45`).
+
+. *`CC-V-04`* — the tab titles of the plan view and the epic view carry the ids "fix-relay" and "relay-hardening" where
+the check expects "Fix Relay Transport" and "Relay Hardening". `ROUTE_TITLES` carries `selectedPlanId`/`selectedEpicId`
+(`pm-web-app/src/lib/routes.ts:280-288`) and the catalogue renders `{plan}`/`{epic}` from it.
+
+Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` (`VD-V-05b`), `-002` (`CC-V-02`), `-003`
+(`CC-V-04`) and `-004` (`CC-V-01`).
