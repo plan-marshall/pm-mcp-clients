@@ -215,7 +215,7 @@ public final class RowLayout {
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = gridRoom(columns, content, head);
-        int titleWidth = (int) Math.clamp(room - factsReserve, 0, gridTitleWidth(head, facts, room));
+        int titleWidth = Math.min(gridTitleWidth(head, facts, room), titleRoom(room));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, true);
     }
@@ -224,7 +224,7 @@ public final class RowLayout {
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = plainRoom(columns, content, head, ascii);
-        int titleWidth = head.isEmpty() ? 0 : (int) Math.clamp(width(head), 0, Math.max(0, room - factsReserve));
+        int titleWidth = head.isEmpty() ? 0 : Math.clamp(width(head), 0, titleRoom(room));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, false);
     }
@@ -254,6 +254,15 @@ public final class RowLayout {
 
     private static int presence(List<TuiSegment> segments) {
         return segments.isEmpty() ? 0 : 1;
+    }
+
+    /**
+     * @param room the columns the head and the facts share
+     * @return the room the head keeps after the reserved facts, never negative
+     */
+    private int titleRoom(int room) {
+        long available = (long) room - factsReserve;
+        return available > 0 ? (int) available : 0;
     }
 
     private int gridTitleWidth(List<TuiSegment> head, List<TuiSegment> facts, int room) {
