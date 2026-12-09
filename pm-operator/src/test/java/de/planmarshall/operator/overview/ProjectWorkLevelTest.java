@@ -85,7 +85,7 @@ class ProjectWorkLevelTest {
                             new MessageText("chat.applies.on_start", Map.of())));
         assertAll(
                             () -> assertTrue(details.contains(
-                                                "Revision from the chat queued \u00b7 applies when pln-1 starts again"),
+                                                                    "Revision from the chat queued \u00b7 applies when pln-1 starts again"),
                                                 details),
                             () -> assertTrue(details.contains("h) chat"), details));
     }

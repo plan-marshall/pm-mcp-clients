@@ -25,6 +25,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jline.terminal.impl.DumbTerminal;
@@ -114,7 +115,7 @@ class AnswerChatTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains(
-                                                "This question comes from the setup itself: no planning role can chat about it."),
+                                                                    "This question comes from the setup itself: no planning role can chat about it."),
                                                 out.toString()));
     }
 
@@ -199,7 +200,7 @@ class AnswerChatTest {
     }
 
     private int run(String language, String input, String... args) {
-        var environment = new java.util.HashMap<>(fixture.environment());
+        var environment = new HashMap<>(fixture.environment());
         environment.put("LANG", "de".equals(language) ? "de_DE.UTF-8" : "en_US.UTF-8");
         var terminalBytes = new ByteArrayOutputStream();
         InputStream inStream = new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8));

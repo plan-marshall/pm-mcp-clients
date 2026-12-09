@@ -163,7 +163,7 @@ class PlanViewLevelTest {
                              "applies": {"key": "chat.applies.on_start", "args": {}}}""");
         assertAll(
                             () -> assertTrue(line.contains(
-                                                "Revision from the chat queued \u00b7 applies when fix-relay starts again"),
+                                                                    "Revision from the chat queued \u00b7 applies when fix-relay starts again"),
                                                 line),
                             () -> assertTrue(line.contains("h) chat"), line));
     }

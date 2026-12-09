@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -328,7 +329,7 @@ class ActionSupportTest {
     @DisplayName("the row's chat opens the chat of the row's own subject")
     void chatOpensTheRowsSubject() throws Exception {
         var planId = "fix-relay";
-        var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var requests = new CopyOnWriteArrayList<String>();
         runtime((request, response) -> {
             requests.add(request.method() + " " + request.target());
             if (("/api/v1/plans/" + planId + "/chat").equals(request.target())

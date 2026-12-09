@@ -11,15 +11,21 @@ package de.planmarshall.operator.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
+import de.planmarshall.api.chat.ChatResource;
 import de.planmarshall.api.chat.ChatRoutes;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.OperatorContext;
@@ -62,7 +68,7 @@ class WorkActionsClientTest {
     void awaitReplyStopsOnInterrupt() throws Exception {
         var entryId = "ent-" + Generators.letterStrings(4, 10).next();
         var operatorTurn = "T-1";
-        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        var reads = new AtomicInteger();
         var chatJson = """
                             {"id":"C-1","subject":{"kind":"entry","id":"%s"},\
                             "role":{"name":"refine","model":"sonnet"},"scope":"entry","state":"chat.reply",\
@@ -83,8 +89,8 @@ class WorkActionsClientTest {
             }
         });
 
-        var finished = new java.util.concurrent.atomic.AtomicReference<de.planmarshall.api.chat.ChatResource>();
-        var aborted = new java.util.concurrent.atomic.AtomicBoolean();
+        var finished = new AtomicReference<ChatResource>();
+        var aborted = new AtomicBoolean();
         var thread = Thread.ofPlatform().start(() -> {
             try {
                 finished.set(client.awaitReply("entry", entryId, operatorTurn, null));
@@ -92,18 +98,18 @@ class WorkActionsClientTest {
                 aborted.set(true);
             }
         });
-        var deadline = System.nanoTime() + java.time.Duration.ofSeconds(5).toNanos();
+        var deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
         while (reads.get() == 0 && System.nanoTime() < deadline) {
             Thread.onSpinWait();
         }
         thread.interrupt();
-        thread.join(java.time.Duration.ofSeconds(10));
+        thread.join(Duration.ofSeconds(10));
 
         assertAll(
                             () -> assertTrue(reads.get() >= 1, "the wait read the chat at least once"),
                             () -> assertTrue(reads.get() <= 2,
                                                 "the interrupt ends the wait instead of reading on: " + reads.get()),
-                            () -> assertTrue(!thread.isAlive(), "the waiting thread ends at the interrupt"),
+                            () -> assertFalse(thread.isAlive(), "the waiting thread ends at the interrupt"),
                             () -> assertTrue(finished.get() != null || aborted.get(),
                                                 "the wait returns its last read or ends at the aborted read"));
     }

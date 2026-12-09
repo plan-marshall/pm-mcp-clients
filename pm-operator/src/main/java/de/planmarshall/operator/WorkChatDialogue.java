@@ -1427,8 +1427,8 @@ final class WorkChatDialogue {
     private ProposalDecision askProposal(boolean endedChat, boolean answerProposal) {
         var question = MessageCatalogue.format(prompt.locale(),
                             answerProposal ? "operator.decision.chat_use_words"
-                                            : endedChat ? "operator.actions.chat.follow_up"
-                                                                : "operator.actions.chat.accept",
+                                                : endedChat ? "operator.actions.chat.follow_up"
+                                                : "operator.actions.chat.accept",
                             Map.of());
         var rejectKey = MessageCatalogue.format(prompt.locale(), "operator.actions.key.reject", Map.of());
         while (true) {

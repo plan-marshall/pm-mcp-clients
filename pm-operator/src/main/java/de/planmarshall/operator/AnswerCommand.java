@@ -1127,7 +1127,7 @@ public final class AnswerCommand implements Callable<Integer> {
             // offered and refused with its reason (shared/decisions.adoc#chat).
             return notBlank(envelope.askingRole())
                                 ? new DecisionChatTarget("workspace-decision",
-                                                    envelope.project() + "/" + envelope.id(), envelope.project())
+                                envelope.project() + "/" + envelope.id(), envelope.project())
                                 : null;
         }
         return null;
