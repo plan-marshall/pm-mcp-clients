@@ -64,7 +64,9 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
 * *Codex*: the repository's `docs/sandbox.md` sends the reader to
   link:https://developers.openai.com/codex/security[developers.openai.com/codex/security], which this run did not open.
   The 2026-12-09 research records Seatbelt, `bwrap` and `seccomp`, with `.git`, `.codex`, `.agents` and `.aws` read-only
-  in the `workspace-write` mode; that is the research's finding, not a page this ADR read.
+  in the `workspace-write` mode; that is the research's finding, not a page this ADR read. Read-only there means writes
+  are denied: the mode restricts writes and permits reads, so it does not by itself deny reads of `<PM_MCP_BASE>`, and no
+  Codex setting that does is recorded here.
 * *Cursor and Antigravity*: primary pages not read.
 
 None of the harnesses studied asks its user for a passphrase or a presence proof. They confine the model instead.
@@ -179,8 +181,11 @@ This ADR records the decision. The operator has staged none of the following, an
   this ADR names is in place for a given harness. A check that reads the harness's resolved settings and reports the gaps
   the recommendation lists is unbuilt.
 * *The open questions.* This plan records them and answers none of them by assumption:
-** Does `pm-mcp serve --job`, which stays allowed for the model, need the runtime socket? If it does, a sandbox that
-   denies `run/runtime.sock` breaks the job relay, and the socket has to be excluded for that one command.
+** The job relay's socket. The relay `pm-mcp serve --job`, which stays allowed for the model, connects to the socket
+   path the runtime writes into the worker's MCP configuration and reads no file of `<PM_MCP_BASE>`
+   (link:../specification/runtime-model/03-relay.adoc[Runtime & Interaction Model Specification, Relay]). In Claude Code
+   it runs as an MCP server, outside the sandbox, so a socket denial that binds shell commands does not cut it; whether a
+   harness confines MCP servers inside the same boundary, and what the denial then does to the relay, is not decided.
 ** Is a Unix socket reachable from a sandboxed command by default on macOS? The Claude Code sandbox page states the
    `network.allowUnixSockets` settings and the optional seccomp filter on Linux, and does not say what macOS does by
    default.
