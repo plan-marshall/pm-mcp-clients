@@ -50,8 +50,9 @@ and `20651` are this plan's block (`AGENTS.md` § Ports, PLAN-76); no process of
 
 |Browser
 |The Playwright MCP browser (`opencode.json`, `--isolated`), paired per session with the single-use code the mock
-prints. The main walk ran in `en`, light, at 1440 × 900; the layout checks (`UX-V-01`, `UX-V-09`, `UX-V-11`) also ran
-in `de`, dark, at 1440 × 900 and at 390 × 844; `UX-V-02` and `UX-V-01` also ran their inbox in `de`, dark.
+prints. The main walk ran in `en`, light, at 1440 × 900. The extra arms are: `de`, dark, 1440 × 900 for the inbox
+(`UX-V-01`, `UX-V-02`); `de`, dark, 390 × 844 for the bottom bar and the horizontal-scroll sweep (`UX-V-01`). Every
+other check is read in the one `en`-light-1440 arm its row names, and the row says so where that matters.
 Screenshots: `.plan/temp/screens/<check>-<state>-<locale>-<theme>-<width>.png`.
 
 |Builds
@@ -63,14 +64,15 @@ Screenshots: `.plan/temp/screens/<check>-<state>-<locale>-<theme>-<width>.png`.
 
 The unit tests the checks name — `pageWidth.test.ts` (`UX-V-04`), `byState.test.ts` (`UX-V-05`, `UC-V-04`) and
 `FixtureConsistencyTest` (`CC-V-08`) — ran in one `package` of the whole tree through the build seam. The run is the
-record for those three checks; the walk is the record for the other fifteen.
+record for those four checks; the walk is the record for the other fourteen.
 
-`package` (canonical `module-tests`): `status: success`, `exit_code: 0`, `6096` tests executed, routed to the build
-daemon (`mechanism=daemon_longpoll`, 145 s), log
-`.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-09-081952.log`. The log names the three: `pageWidth.test.ts
-(14 tests)`, `byState.test.ts (20 tests)`, and `FixtureConsistencyTest` with its nested classes — "The cleanup summary
-and its details" (6), "The epic's counts" (3) and "The overview groupings" (1) among them. vitest reports 206 files
-passed. The run is green; a green test is not a verdict by itself, which is why each check carries its own row above.
+`package` (canonical `module-tests`): `status: success`, `exit_code: 0`, routed to the build daemon
+(`mechanism=daemon_longpoll`, 145 s), log `.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-09-081952.log`.
+The seam reports 6096 tests executed over the reactor; the log itself reports `Tests 4232 passed` and `Test Files 206
+passed (206)` (vitest). The log names the tests the checks cite: `pageWidth.test.ts (14 tests)`, `byState.test.ts
+(20 tests)`, and `FixtureConsistencyTest` with its nested classes — "The cleanup summary and its details" (6),
+"The epic's counts" (3) and "The overview groupings" (1) among them, closing with `BUILD SUCCESS`. The run is green; a
+green test is not a verdict by itself, which is why each check carries its own row above.
 
 [#dependencies]
 == Verify-First: The Dependency Plans
@@ -99,7 +101,7 @@ left the list." (`ux-v-02-inbox-resolved-notice-en-light-1440.png`).
 |The five kinds the check names are among the 18: decisions, the failed landing, the setup question, the expiring
 token, the due cleanup. The check's `Where` column names `fully-onboarded`, whose scenario declares no
 `machine/needs-operator` route at all, so its inbox is empty ("Nothing waits for you.") — the list lives in
-`running-work`. The "five items" is stale wording; the list has grown to 18 items of 15 kinds.
+`running-work`. The "five items" is stale wording; the list has grown to 18 items of 12 kinds.
 
 |link:../ux/verification.adoc[UX-V-09]
 |`pass`
@@ -109,7 +111,8 @@ of its own). Ended work is a table with aligned columns — Kind, Title, Outcome
 and 5 matches (`ux-v-09-ended-en-light-1440.png`). The rail's Running work item returns to `/overview` from
 `/overview?mode=ended`.
 |Reworded: PLAN-216 dropped the plan-row column alignment, so "columns align at 1440 px" is recorded as what is there —
-a flex row per plan whose fields flow, and a real table for the ended work.
+a flex row per plan whose fields flow, and a real table for the ended work. The table's widest column (Actions) sits
+past the viewport at 1440 and is reached by the table's own horizontal scroll; the columns are aligned within it.
 
 |link:../ux/verification.adoc[UX-V-10]
 |`pass`
@@ -176,31 +179,36 @@ mock; the refused gate is the closest state and is shown above.
 
 |link:../cross-cutting/verification.adoc[CC-V-08]
 |`fail`
-|Two pairs disagree. The cleanup page's summary says "12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled
+|Three pairs disagree. The cleanup page's summary says "12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled
 project" and "frees 1.3 GB", while the system banner says the same plan counts and "frees 1.9 GB"
-(`cc-v-08-cleanup-en-light-1440.png`); the cleanup's detail list holds 3 plans and 1 epic, and no "showing n of m"
-bridges 12 to 3. The overview's epic counts and rows disagree with each other (see `UC-V-08`). The onboarding's
-completed screen and the settings agree on the roles — "31 roles assigned" against "31 roles"
-(`cc-v-08-onboarding-completed-en-light-1440.png`).
-|The other pairs: the draining banner says "1 left: execute task of fix-relay" and lists that one item while the state
-declares two blockers (`fix-relay` task and `build-42`); the app draws only the plan blocker, and nothing on screen
-says "showing 1 of 2". The findings counts agree today (3 items, 1 open, 2 decided). "3 new · 4 open · 2 kept" no
-longer exists as a pair.
+(`cc-v-08-cleanup-en-light-1440.png`, `uc-v-04-system-draining-en-light-1440.png`); the cleanup's detail list holds 3
+plans and 1 epic, and no "showing n of m" bridges 12 to 3. The overview's epic counts and rows disagree with each
+other (see `UC-V-08`). The onboarding's completed screen and the settings agree on the roles — "31 roles assigned"
+against the settings' "31 roles" (`cc-v-08-onboarding-completed-en-light-1440.png`,
+`ux-v-12-settings-machine-en-light-1440.png`), and the epic's Landings tab agrees with itself: "1 landing" over the one
+row (`cc-v-08-epic-landings-en-light-1440.png`).
+|The remaining pair is the draining banner: it says "1 left: execute task of fix-relay" and lists that one item while
+the state declares two blockers (`fix-relay` task and `build-42`); the app draws only the plan blocker, and nothing on
+screen says "showing 1 of 2". The findings counts agree today (3 items, 1 open, 2 decided). "3 new · 4 open · 2 kept"
+no longer exists as a pair. The historical 1.8 GB of the review's finding is 1.9 GB at `b818009e`.
 
 |link:../ux/verification.adoc[UX-V-01]
 |`pass`
-|The rail shows three groups — Work, Records, Machine — and its counts match the page headers: "Decisions 3 open" over
-`/decisions`' own "3 open", "Reports 5 unread reports" over `/reports`' "5 unread reports"
-(`ux-v-01-inbox-en-light-1440.png`, `ux-v-01-inbox-de-dark-1440.png`). At 390 px the bottom bar shows four items with
-labels — "Was wartet | Laufende Arbeit | Entscheidungen 3 | Mehr 5" (`ux-v-01-bottom-de-dark-390.png`). No route
-scrolls sideways at 390: `scrollWidth` equals `clientWidth` on `/`, `/overview`, `/projects`, `/decisions`, `/reports`,
-`/system`, `/system/cleanup`, `/designer`, `/settings`, `/plans/fix-relay`, `/epics/relay-hardening`. The live
+|The rail shows three groups — Work, Records, Machine — and its counts are the figures the pages themselves carry: in
+`running-work` the rail's "Decisions 8 open" meets `/decisions`' own header "8 open", and "Reports 7 unread reports"
+meets `/reports`' "7 unread reports" (`ux-v-01-inbox-en-light-1440.png`,
+`ux-v-01-decisions-header-en-light-1440.png`, `ux-v-01-reports-header-en-light-1440.png`); the `fully-onboarded` inbox
+carries the same reading at 3 open and 5 unread (`ux-v-01-inbox-de-dark-1440.png`). At 390 px the bottom bar shows four items with labels — "Was wartet",
+"Laufende Arbeit", "Entscheidungen 3", "Mehr 5" (`ux-v-01-bottom-de-dark-390.png`). The eleven routes walked at 390 px
+do not scroll sideways: `scrollWidth` equals `clientWidth` on `/`, `/overview`, `/projects`, `/decisions`, `/reports`,
+`/system`, `/system/cleanup`, `/designer`, `/settings`, `/plans/fix-relay` and `/epics/relay-hardening`. The live
 indicator is green (`rgb(30, 122, 78)`, "Live"); with the mock stopped under an open page it turns amber
 (`rgb(184, 110, 0)`, "Reconnecting…"); it is green again when the mock returns
 (`ux-v-01-live-green-en-light-1440.png`, `ux-v-01-live-amber-mock-down-en-light-1440.png`,
 `ux-v-01-live-green-again-en-light-1440.png`).
-|A page loaded while the mock was down shows the unreachable view instead of the bar ("plan-marshall is not reachable
-on this machine … Try again"), which is the `UX-V-06` error pattern. The indicator clause is proved on an open page.
+|The counts clause is read at 1440 in `en`; the bottom bar and the horizontal-scroll sweep at 390 in `de`, dark. A page
+loaded while the mock is down shows the unreachable view instead of the bar ("plan-marshall is not reachable on this
+machine … Try again"), which is the `UX-V-06` error pattern; the indicator clause is proved on an open page.
 
 |link:../ux/verification.adoc[UX-V-03]
 |`pass`
@@ -244,10 +252,11 @@ with no title, no cause, no act and no Details (`ux-v-06-project-not-found-en-li
 |`pass`
 |A running plan offers no completion report: `/plans/fix-relay` draws Pause, Chat and the design link only
 (`ux-v-07-plan-en-light-1440.png`). A waiting plan draws the attention strip "Waits for your decision" and the link
-"Open the decision" pointing at `?open=decision:Q-009`
-(`ux-v-07-plan-waiting-running-work-en-light-1440.png`). `system.draining` offers exactly two acts — "Withdraw the
-stop" and "Stop now" — and lists what still runs, counted down: "Stopping when what runs is done · 1 left: execute task
-of fix-relay" (`uc-v-04-system-draining-en-light-1440.png`). `byState.test.ts` is green.
+"Open the decision"; the link opens Q-009 in place — `/plans/drop-legacy-api?open=decision:Q-009`, the decision
+panel with its options (`ux-v-07-plan-waiting-running-work-en-light-1440.png`,
+`uc-v-04-open-decision-en-light-1440.png`). `system.draining` offers exactly two acts — "Withdraw the stop" and "Stop
+now" — and lists what still runs, counted down: "Stopping when what runs is done · 1 left: execute task of fix-relay"
+(`uc-v-04-system-draining-en-light-1440.png`). `byState.test.ts` is green.
 |The check's "primary act" is drawn as the head's "Open the decision" link beside the strip, not as a primary button;
 the act opens the decision in place (`PlanView.svelte:2283-2299`).
 
@@ -277,7 +286,8 @@ integration tests not taken" (`uc-v-06-phase-execute-en-light-1440.png`); a node
 evidence, and the non-goals (`uc-v-06-intent-en-light-1440.png`). *Fails as written* on the phases: six are drawn
 (`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where `doc/design/shared/plan-view.adoc:44` names seven.
 |`process.pruned-lane` is `not verified`: the state declares only a summary and its process is the scenario's default
-(`uc-v-06-pruned-lane-en-light-1440.png`); the catalogue key `plan.node.state.not_in_plan` exists.
+(`uc-v-06-pruned-lane-en-light-1440.png`); the catalogue key `plan.node.state.not_in_plan` exists. The tokens per phase
+(UC-F-15 to UC-F-18) were not checked: the plan page offers "By phase and role", and it was not opened.
 
 |link:../use-cases/verification.adoc[UC-V-07]
 |`pass`
@@ -301,7 +311,7 @@ text and what was recorded instead.
 |Check |Rewording
 
 |`UX-V-02`
-|"in `fully-onboarded`" → the list lives in `running-work`; "the five items" → 18 items of 15 kinds, the five kinds
+|"in `fully-onboarded`" → the list lives in `running-work`; "the five items" → 18 items of 12 kinds, the five kinds
 among them.
 
 |`UX-V-07`
@@ -401,13 +411,14 @@ this walk met.
 * *The onboarding run does not reach the terminal step.* Neither being-added run stands at step 3 without a captured build environment, so "the command and Check again" is `not verified` although the component exists.
 * *No state carries a gate that does not answer.* The 20 s clause of `UC-V-10` is `not verified`; the refused gate is shown instead.
 * *The plan resource of a plan the scenario does not declare answers 401.* In `fully-onboarded`, `/api/v1/plans/drop-legacy-api` answers 401, so the waiting plan drew no attention strip there; in `running-work`, where the plan resource is served, the strip and "Open the decision" are drawn.
-* *The walk's arms.* The main walk is `en`-light-1440. The `de`-dark-1440 and the 390 px arms were walked for `UX-V-01`, `UX-V-02`, `UX-V-09` and `UX-V-11`; the other checks are read in one arm, and the document says which.
+* *The walk's arms.* The main walk is `en`-light-1440. The `de`-dark arms were walked for the inbox (`UX-V-01`, `UX-V-02`) and 390 px for the bottom bar and the scroll sweep (`UX-V-01`); every other check is read in the one arm its row names.
+* *No theme clause rests on an audit.* `UX-V-05`'s danger-background clause has no guard in `theme-readability.spec.js`, and the plan forbids writing one; no other check carries a theme clause, so `npm run test:theme` was not run for this plan.
 
 [#doc-review]
 == The Review of This File
 
 This file was checked with the AsciiDoc validators of `pm-documents:ref-asciidoc`: `asciidoc validate --path
-…/verification-results/verify-web-work-views.adoc` reports 0 errors and 0 warnings, and `asciidoc verify-links` 27
+…/verification-results/verify-web-work-views.adoc` reports 0 errors and 0 warnings, and `asciidoc verify-links` 28
 links, 0 broken. Over the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], `verify-links` reports 39
 links, 0 broken and 0 format violations; its `validate` reports the 4 missing attributes and 7 list-formatting warnings
 the file carried before this plan, unchanged. The `doc-review` skill's own phases review the concept corpus of
