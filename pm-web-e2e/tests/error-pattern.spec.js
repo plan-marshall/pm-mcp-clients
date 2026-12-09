@@ -45,6 +45,30 @@ test.describe('The one error and loading pattern (UX-S-06)', () => {
     await expect(error).not.toContainText('plan_not_found');
   });
 
+  test('shows the pattern for an unknown project instead of a bare paragraph', async ({
+    page,
+    request,
+  }) => {
+    await switchScenario(request, 'plan-view');
+    await pair(page, request);
+
+    await page.goto('/projects/does-not-exist');
+
+    const notFound = page.getByTestId('project-page-not-found');
+    await expect(notFound).toBeVisible({ timeout: 15000 });
+    const error = notFound.getByTestId('error-state');
+    await expect(error).toBeVisible();
+    await expect(error.getByRole('heading')).toHaveText('There is no such project');
+    await expect(error).toContainText('Open the project list and choose a project.');
+    await expect(error.getByRole('button', { name: 'Open the project list' })).toBeVisible();
+
+    const details = error.locator('details');
+    await expect(details.locator('summary')).toHaveText('Details');
+    await details.locator('summary').click();
+    await expect(details).toContainText('The address names a project this machine does not list.');
+    await expect(details.locator('code')).toHaveText('project_not_found');
+  });
+
   test('shows the pattern within 15 s when a view read never answers', async ({
     page,
     request,

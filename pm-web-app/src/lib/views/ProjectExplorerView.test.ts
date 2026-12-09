@@ -620,6 +620,26 @@ describe('the one project page', () => {
     vi.restoreAllMocks();
   });
 
+  it('shows the error pattern for an unknown project instead of a bare paragraph', async () => {
+    runtimeStore.update((state) => ({ ...state, selectedProjectId: 'does-not-exist' }));
+
+    render(ProjectExplorerView);
+
+    // The state keeps its own hook on the wrapper, so the view's other checks still find it.
+    const page = await screen.findByTestId('project-page-not-found');
+    const error = within(page).getByTestId('error-state');
+    expect(within(error).getByRole('heading')).toHaveTextContent('There is no such project');
+    expect(error).toHaveTextContent('Open the project list and choose a project.');
+    expect(
+      within(error).getByRole('button', { name: 'Open the project list' }),
+    ).toBeInTheDocument();
+    // The code is the technical detail, folded under Details, never a line of the state's own.
+    const details = error.querySelector('details');
+    expect(details).not.toBeNull();
+    expect(details).toHaveTextContent('project_not_found');
+    expect(within(error).getByRole('heading')).not.toHaveTextContent('project_not_found');
+  });
+
   it('shows the head, the acts and the running work of the project', async () => {
     render(ProjectExplorerView);
 
