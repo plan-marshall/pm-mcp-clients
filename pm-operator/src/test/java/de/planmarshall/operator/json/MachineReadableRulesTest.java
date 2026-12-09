@@ -23,6 +23,7 @@ import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import de.planmarshall.api.json.JsonTree;
@@ -186,6 +187,28 @@ class MachineReadableRulesTest {
                             () -> assertEquals("", run.out(), "no document reaches stdout: " + run.out()),
                             () -> assertEquals("scope_not_found", errorCode(run.err()),
                                                 "the coded refusal is the one reported: " + run.err()));
+    }
+
+    @Test
+    @DisplayName("a runtime that drops between the status read and the project detail answers {\"running\":false}, not an internal fault")
+    void runtimeDroppingBetweenTheTwoReadsIsNotAnInternalFault() throws Exception {
+        var projectId = Generators.letterStrings(4, 10).next().toLowerCase(Locale.ROOT);
+        writeLiveRecord();
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/status")) {
+                response.json(200, "{\"running\":true}");
+                // the runtime goes away before the detail read: the second connect finds no socket
+                fixture.stop();
+            }
+        });
+
+        var run = execute("status", "--json", "--project", projectId);
+
+        assertAll(
+                            () -> assertEquals(0, run.exitCode(), "the absence is no failure: " + run.err()),
+                            () -> assertEquals("{\"running\":false}\n", run.out(),
+                                                "the run answers the stopped runtime, never a fault: " + run.out()),
+                            () -> assertTrue(run.err().isEmpty(), "no fault document reaches stderr: " + run.err()));
     }
 
     @Test
