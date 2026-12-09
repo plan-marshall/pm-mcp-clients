@@ -27,8 +27,7 @@ Landing facts: `pr=#780`, `merge_state=merged`, `deliverables_done=5` of 6, `cle
 Re-read of the review numbers (2026-12-09, `review-gate --pr-number 780`): `unresolved_review_threads=0`
 (equal), `review_body_findings_total=1` (equal); `review_body_findings_handled` 1 in the landing against 0
 undisposed on the provider (`body_findings_undisposed`): not re-verified, the disposition lives in the
-progress file and the lane states it answered `additional-1` with a reason. Sonar read of PR 780: no open
-issue (`sonar_open_new_issues=0`, equal).
+progress file and the lane states it answered `additional-1` with a reason. Sonar was NOT independently re-read: the Sonar MCP does not carry the project (a bogus project key returns the same "No issues were found", corrected 2026-12-09), and the repository provider answers `undecidable` for a merged PR whose head branch is gone (`head_revision_unavailable`). The only witnesses are the lane's own `sonar_open_new_issues=0` and a green `SonarCloud Code Analysis` check on the PR; the other review numbers equal the landing's.
 
 ## Three-Layer Analysis
 

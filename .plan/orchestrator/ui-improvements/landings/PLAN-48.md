@@ -24,8 +24,7 @@ The completeness check read `complete: false` (`total_tokens` and `plugin_versio
 runbook lane measured neither; recorded as unobserved, not as a lost fact.
 
 Re-read of the review numbers (2026-12-08, `review-gate --pr-number 775`): `unresolved_review_threads=0`,
-`review_body_findings_total=0`, `merge_allowed: true`, `all_handled`; Sonar read of PR 775: no open issue
-(`sonar_open_new_issues=0`). All three equal the landing's numbers. `review_body_findings_handled` is not
+`review_body_findings_total=0`, `merge_allowed: true`, `all_handled`; Sonar was NOT independently re-read: the Sonar MCP does not carry the project (a bogus project key returns the same "No issues were found", corrected 2026-12-09), and the repository provider answers `undecidable` for a merged PR whose head branch is gone (`head_revision_unavailable`). The only witnesses are the lane's own `sonar_open_new_issues=0` and a green `SonarCloud Code Analysis` check on the PR; the other review numbers equal the landing's. `review_body_findings_handled` is not
 re-verified (the progress file is the only record).
 
 ## Three-Layer Analysis
