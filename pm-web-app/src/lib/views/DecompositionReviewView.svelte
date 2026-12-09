@@ -10,6 +10,7 @@
     StagedPlanRecord,
     WorkstreamRecord,
   } from '../api/client';
+  import { uniqueId } from '../utils/uniqueId';
 
   export let decomposition: EpicDecomposition | null = null;
   export let readBack: {
@@ -30,6 +31,8 @@
   let adding = false;
   let instruction = '';
   let drafting = false;
+  /** The id of the hint that says the change stays, which the closing act is described by. */
+  const closeHintId = uniqueId('read-back-hint');
 
   $: failures = (decomposition?.findings ?? []).filter(
     (finding: DecompositionCheckFinding) => finding.severity === 'error',
@@ -148,10 +151,20 @@
             {$t('start.decomposition.instruct_again')}
           </Button>
         {/if}
-        <Button variant="ghost" data-testid="read-back-discard" disabled={busy} onclick={onDiscard}>
-          {$t('start.decomposition.discard')}
+        <Button
+          variant="ghost"
+          data-testid="read-back-discard"
+          disabled={busy}
+          onclick={onDiscard}
+          aria-describedby={closeHintId}
+        >
+          {$t('start.decomposition.read_back.close')}
         </Button>
       </div>
+      <!-- Beside the act that closes the read-back: the change is already on the server. -->
+      <p class="decomposition-review__hint" id={closeHintId}>
+        {$t('start.decomposition.read_back.hint')}
+      </p>
     </section>
   {:else}
     <div class="decomposition-review__workstreams">
@@ -428,6 +441,13 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  /* The hint stands under the acts, at the reading size: the act's own words, never a tooltip. */
+  .decomposition-review__hint {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   .decomposition-review__old,

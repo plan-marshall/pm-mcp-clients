@@ -18,6 +18,7 @@
   } from '../api/client';
   import { runtimeStore, navigateTo } from '../stores/runtime';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
+  import { uniqueId } from '../utils/uniqueId';
 
   let epicId = $derived($runtimeStore.selectedEpicId || '');
   /**
@@ -49,6 +50,8 @@
   /** The code of a failed instruct submit, drawn inside the dialog the person is still in. */
   let dialogError = $state('');
   let readBack = $state<{ before: EpicDecomposition; after: EpicDecomposition } | null>(null);
+  /** The id of the hint that says the change stays, which the closing act is described by. */
+  const closeHintId = uniqueId('read-back-hint');
 
   let unsubscribeEvents: (() => void) | null = null;
   let loadedFor = '';
@@ -249,12 +252,12 @@
         action: instructAction,
       };
       const after = await apiClient.instructDecomposition(projectId, targetId, request);
-      if (targetId !== epicId) return;
+      if (generation !== actionGeneration) return;
       readBack = { before, after };
       instructOpen = false;
     } catch (err: unknown) {
       // The person is still in the dialog, so its failure is drawn there, not behind its backdrop.
-      if (targetId === epicId) dialogError = errorCodeOf(err);
+      if (generation === actionGeneration) dialogError = errorCodeOf(err);
     } finally {
       // Only the generation that started this act clears the flag: an answer of the epic left behind
       // never opens the new epic's acts while its own request still waits.
@@ -275,10 +278,10 @@
     errorMessage = null;
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
-      if (targetId !== epicId) return;
+      if (generation !== actionGeneration) return;
       cut = checked;
     } catch (err: unknown) {
-      if (targetId === epicId) errorMessage = errorCodeOf(err);
+      if (generation === actionGeneration) errorMessage = errorCodeOf(err);
     } finally {
       if (generation === actionGeneration) busy = false;
     }
@@ -298,15 +301,15 @@
     errorMessage = null;
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
-      if (targetId !== epicId) return;
+      if (generation !== actionGeneration) return;
       cut = checked;
       if (everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
-        if (targetId !== epicId) return;
+        if (generation !== actionGeneration) return;
         committed = committedCut;
       }
     } catch (err: unknown) {
-      if (targetId === epicId) errorMessage = errorCodeOf(err);
+      if (generation === actionGeneration) errorMessage = errorCodeOf(err);
     } finally {
       if (generation === actionGeneration) busy = false;
     }
@@ -504,10 +507,17 @@
           <Button variant="secondary" onclick={acceptReadBack} data-testid="read-back-accept"
             >{$t('decomposition.accept')}</Button
           >
-          <Button variant="ghost" data-testid="read-back-discard" onclick={discardReadBack}>
-            {$t('decomposition.discard')}
+          <Button
+            variant="ghost"
+            data-testid="read-back-discard"
+            onclick={discardReadBack}
+            aria-describedby={closeHintId}
+          >
+            {$t('decomposition.read_back.close')}
           </Button>
         </div>
+        <!-- Beside the act that closes the read-back: the change is already on the server. -->
+        <p class="read-back__hint" id={closeHintId}>{$t('decomposition.read_back.hint')}</p>
       </div>
     {/if}
 
@@ -752,6 +762,13 @@
     display: flex;
     gap: var(--space-2);
     margin-top: var(--space-2);
+  }
+
+  /* The hint stands under the acts, at the reading size: the act's own words, never a tooltip. */
+  .read-back__hint {
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   .decomposition__footer {

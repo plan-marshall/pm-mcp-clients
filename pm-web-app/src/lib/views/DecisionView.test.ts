@@ -2167,6 +2167,42 @@ describe('DecisionView component', () => {
       expect(get(runtimeStore).chatOpen).toBe(true);
       expect(window.location.search).toContain('chat=open');
     });
+
+    it('keeps the caller’s chat open when the decision shown in place is answered here', async () => {
+      const emit = captureEvents();
+      runtimeStore.update((state) => ({
+        ...state,
+        chatOpen: true,
+        chatTurn: null,
+        currentRoute: 'plan',
+        selectedPlanId: 'fix-relay',
+      }));
+      window.history.replaceState(null, '', '/plans/fix-relay?chat=open');
+      let sentRequestId = '';
+      vi.spyOn(apiClient, 'answerDecision').mockImplementation(async (_id, body) => {
+        sentRequestId = String((body as { request_id?: string }).request_id ?? '');
+        return { status: 'answered' };
+      });
+
+      render(DecisionView, {
+        props: { inPlace: { id: 'dec-101', planId: 'fix-relay', onClose: () => {} } },
+      });
+      const detail = await screen.findByTestId('decision-detail');
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(sentRequestId).not.toBe(''));
+
+      await emit('decision.answered', {
+        id: 'dec-101',
+        answer: 'rebase',
+        request_id: sentRequestId,
+        channel: 'web',
+      });
+
+      // The plan hosts the chat, and the decision shown in place owns none of it: this client's own
+      // answer closes nothing beside its caller.
+      expect(get(runtimeStore).chatOpen).toBe(true);
+      expect(window.location.search).toContain('chat=open');
+    });
   });
 
   describe('the live events of the decision catalogue', () => {

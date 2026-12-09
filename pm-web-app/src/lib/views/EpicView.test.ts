@@ -1509,6 +1509,56 @@ describe('EpicView component', () => {
     expect(endedChat).not.toHaveBeenCalled();
   });
 
+  it('opens the running B’s chat only after B’s own read, releasing A’s stream once', async () => {
+    let releaseB: ((value: EpicProcess) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicProcess').mockImplementation((id: string) =>
+      id === 'relay-v2'
+        ? new Promise<EpicProcess>((resolve) => {
+            releaseB = resolve;
+          })
+        : Promise.resolve(mockEpic),
+    );
+    vi.spyOn(apiClient, 'getEpicResource').mockImplementation(async (id: string) =>
+      id === 'relay-v2' ? { ...mockResource, epic_id: 'relay-v2' } : mockResource,
+    );
+    const released = vi.fn();
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(released);
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve({
+          id: 'C-0002',
+          subject: { kind: 'epic', id: 'relay-v2' },
+          role: { name: 'decompose', model: 'sonnet' },
+          scope: 'epic',
+          state: 'chat.open',
+          context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+          proposal: null,
+          turns: [],
+          before: null,
+        }) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    expect(pathEvents).toHaveBeenCalledTimes(1);
+
+    runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-v2' }));
+    await tick();
+    await tick();
+
+    // B's read has not answered: A's stream is released, and no chat of B opens on a guess.
+    await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
+    expect(pathEvents).toHaveBeenCalledTimes(1);
+
+    releaseB?.({ ...mockEpic, epic_id: 'relay-v2', title: 'relay-v2' });
+    await waitFor(() => expect(pathEvents).toHaveBeenCalledTimes(2));
+    expect(String(pathEvents.mock.calls[1]?.[0])).toContain('/epics/relay-v2/events');
+  });
+
   it('connects no live chat stream when the open chat follows the view to an ended epic', async () => {
     const endedEpic: EpicProcess = {
       ...mockEpic,
@@ -1564,10 +1614,14 @@ describe('EpicView component', () => {
     pathEvents.mockClear();
     runtimeStore.update((state) => ({ ...state, selectedEpicId: 'relay-v2' }));
 
-    // The open chat follows the view to B: B is ended, so the panel draws its ended card and no
-    // live chat store opens — the view never subscribes to B's stream.
+    // B's own read has answered before anything is claimed about it.
+    await waitFor(() => expect(get(runtimeStore).currentEpicResource?.epic_id).toBe('relay-v2'));
     expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
-    await waitFor(() => expect(pathEvents).not.toHaveBeenCalled());
+
+    // A's stream is released once, and the open chat follows the view to B without a live stream:
+    // B is ended, so the view never subscribes to B's events.
+    await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
+    expect(pathEvents).not.toHaveBeenCalled();
   });
 
   it('opens no live chat stream for an epic whose first read fails', async () => {
@@ -1670,10 +1724,10 @@ describe('EpicView component', () => {
     deliver!('scope.ended');
 
     // The ended card replaces the live panel, and the page releases its store: the stream the
-    // running epic opened no longer serves a visible purpose.
+    // running epic opened no longer serves a visible purpose, and it is closed once.
     expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
-    await waitFor(() => expect(released).toHaveBeenCalled());
+    await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
   });
 
   describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {

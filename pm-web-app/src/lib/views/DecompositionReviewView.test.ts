@@ -185,7 +185,7 @@ describe('the decomposition review', () => {
     expect(after.textContent?.trim()).toMatch(/^\+/);
     expect(after).toHaveTextContent('pm-relay/src/relay-auth-v2');
 
-    // Three acts of read-back: Accept primary, Instruct again secondary, Discard ghost
+    // Three acts of read-back: Accept primary, Instruct again secondary, Close ghost
     const acceptBtn = screen.getByTestId('read-back-accept');
     expect(acceptBtn).toHaveClass('btn--primary');
     await fireEvent.click(acceptBtn);
@@ -198,8 +198,43 @@ describe('the decomposition review', () => {
 
     const discardBtn = screen.getByTestId('read-back-discard');
     expect(discardBtn).toHaveClass('btn--ghost');
+    // The act closes the read-back; it never undoes the instruction the daemon already holds.
+    expect(discardBtn).toHaveTextContent('Close');
     await fireEvent.click(discardBtn);
     expect(onDiscard).toHaveBeenCalled();
+  });
+
+  it('describes the closing act with the hint that the change stays, in both languages', async () => {
+    render(DecompositionReviewView, {
+      props: {
+        decomposition: cut(),
+        readBack: {
+          planId: 'relay-auth-v2',
+          before: cut().workstreams[1].staged_plans[0],
+          after: {
+            ...cut().workstreams[1].staged_plans[0],
+            objective: 'the exchange belongs into pm-relay',
+          },
+        },
+        onDiscard: () => {},
+      },
+    });
+
+    const closing = screen.getByTestId('read-back-discard');
+    expect(closing).toHaveTextContent('Close');
+    const describedBy = closing.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy ?? '')).toHaveTextContent(
+      'The change stays on the server; closing only hides this read-back.',
+    );
+
+    messagesStore.set(loadMessages('de'));
+    await vi.waitFor(() => {
+      expect(screen.getByTestId('read-back-discard')).toHaveTextContent('Schließen');
+      expect(document.getElementById(describedBy ?? '')).toHaveTextContent(
+        'Die Änderung bleibt auf dem Server; Schließen blendet nur diese Rückmeldung aus.',
+      );
+    });
   });
 
   it('sends the instruction alone, never the plan objective', async () => {

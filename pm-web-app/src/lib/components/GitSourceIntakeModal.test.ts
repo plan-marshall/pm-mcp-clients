@@ -220,6 +220,54 @@ describe('GitSourceIntakeModal component', () => {
     expect(screen.getByTestId('pr-reference-input')).toBeInTheDocument();
   });
 
+  it('keeps the second session’s adoption when the first one answers late', async () => {
+    let finishFirst: ((value: PrAdoptResult) => void) | undefined;
+    const adopt = vi
+      .spyOn(apiClient, 'adoptPullRequest')
+      .mockReturnValueOnce(
+        new Promise<PrAdoptResult>((resolve) => {
+          finishFirst = resolve;
+        }),
+      )
+      .mockResolvedValue({ ...adoptResult, plan_id: 'adopt-pr-4711-again' });
+    render(GitSourceIntakeFixture, {
+      props: { projectId: 'pm-mcp-clients', openLabel: 'Adopt a PR' },
+    });
+    const opener = screen.getByRole('button', { name: 'Adopt a PR' });
+    await fireEvent.click(opener);
+    await screen.findByRole('dialog', { name: 'Git sources in pm-mcp-clients' });
+
+    // First session: the adopt stays in flight when Escape closes the dialog.
+    await fireEvent.input(screen.getByTestId('pr-reference-input'), { target: { value: '4711' } });
+    await fireEvent.click(screen.getByTestId('pr-observe'));
+    await waitFor(() => expect(screen.getByTestId('pr-observation')).toBeInTheDocument());
+    await fireEvent.click(screen.getByTestId('pr-adopt-submit'));
+    await waitFor(() => expect(adopt).toHaveBeenCalledTimes(1));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('git-source-modal')).toBeNull());
+
+    // Second open: its own adopt answers at once and the panel names its plan.
+    await fireEvent.click(opener);
+    await screen.findByTestId('git-source-modal');
+    await fireEvent.input(screen.getByTestId('pr-reference-input'), { target: { value: '4711' } });
+    await fireEvent.click(screen.getByTestId('pr-observe'));
+    await waitFor(() => expect(screen.getByTestId('pr-observation')).toBeInTheDocument());
+    await fireEvent.click(screen.getByTestId('pr-adopt-submit'));
+    await waitFor(() =>
+      expect(screen.getByTestId('git-source-done')).toHaveTextContent(
+        'adopt-pr-4711-again adopted the pull request',
+      ),
+    );
+
+    // The first session's answer lands last and marks nothing: the panel keeps the second's plan.
+    finishFirst?.(adoptResult);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(screen.getByTestId('git-source-done')).toHaveTextContent(
+      'adopt-pr-4711-again adopted the pull request',
+    );
+  });
+
   it('requires an explicit acceptance before a flagged pull request can be adopted', async () => {
     vi.spyOn(apiClient, 'observePullRequest').mockResolvedValue({
       ...observation,

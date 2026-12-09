@@ -330,6 +330,61 @@ describe('EpicDecompositionView', () => {
     expect(await screen.findByTestId('agree-commit')).not.toBeDisabled();
   });
 
+  it('closes the read-back as Close, while the instruct dialog keeps its Discard', async () => {
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    const rewritten = cut({
+      status: 'read_back',
+      findings: [],
+      workstreams: [
+        {
+          id: 'WS-1',
+          name: 'Reconnect',
+          order: 1,
+          staged_plans: [
+            {
+              plan_id: 'relay-auth-v2',
+              title: 'relay-auth-v2',
+              objective: 'the exchange belongs into pm-relay',
+              expected_surface: ['pm-relay/src/relay-auth-v2'],
+              dependencies: [],
+              status: 'changed',
+            },
+          ],
+        },
+      ],
+    });
+    vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(rewritten);
+
+    render(EpicDecompositionView);
+    await screen.findByTestId('plan-edit-relay-auth-v2');
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+
+    // The dialog's own Cancel keeps its meaning: it discards the instruction, not the read-back.
+    const modal = screen.getByTestId('instruct-modal');
+    expect(within(modal).getByTestId('instruct-cancel')).toHaveTextContent('Discard');
+
+    const input = within(modal).getByRole('textbox');
+    await fireEvent.input(input, { target: { value: 'the exchange belongs into pm-relay' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(await screen.findByTestId('read-back')).toBeInTheDocument();
+    const closing = screen.getByTestId('read-back-discard');
+    expect(closing).toHaveTextContent('Close');
+    const describedBy = closing.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    expect(document.getElementById(describedBy ?? '')).toHaveTextContent(
+      'The change stays on the server; closing only hides this read-back.',
+    );
+
+    messagesStore.set(loadMessages('de'));
+    await vi.waitFor(() => {
+      expect(screen.getByTestId('read-back-discard')).toHaveTextContent('Schließen');
+      expect(document.getElementById(describedBy ?? '')).toHaveTextContent(
+        'Die Änderung bleibt auf dem Server; Schließen blendet nur diese Rückmeldung aus.',
+      );
+    });
+  });
+
   it('reads a removal back from the old cut, never from the first plan', async () => {
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
     const removed = cut({
@@ -418,6 +473,43 @@ describe('EpicDecompositionView', () => {
     await vi.waitFor(() => expect(get).toHaveBeenCalledWith('plan-marshall', 'platform-setup'));
 
     // The old epic's answer lands late: it must not become the new epic's read-back.
+    releaseInstruct?.(cut({ epic_id: 'relay-hardening', status: 'read_back', findings: [] }));
+    await tick();
+    await tick();
+    expect(screen.queryByTestId('read-back')).toBeNull();
+  });
+
+  it('drops the first visit’s instruct answer when the view returns to the same epic', async () => {
+    let releaseInstruct: ((value: EpicDecomposition) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(epicResource('pm-mcp-clients'));
+    const get = vi
+      .spyOn(apiClient, 'getDecomposition')
+      .mockImplementation((_projectId: string, targetId: string) =>
+        Promise.resolve(cut({ epic_id: targetId })),
+      );
+    vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+      () =>
+        new Promise<EpicDecomposition>((resolve) => {
+          releaseInstruct = resolve;
+        }),
+    );
+
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    const modal = screen.getByTestId('instruct-modal');
+    const input = within(modal).getByRole('textbox');
+    await fireEvent.input(input, { target: { value: 'change it' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await vi.waitFor(() => expect(apiClient.instructDecomposition).toHaveBeenCalled());
+
+    // A → B → A: the return to A is a new visit, which resets the cut and the acts.
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
+    await vi.waitFor(() => expect(get).toHaveBeenCalledWith(expect.anything(), 'platform-setup'));
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'relay-hardening' }));
+    await vi.waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.anything(), 'relay-hardening'));
+
+    // The first visit's answer lands late: the same epic id names another visit, so it installs no
+    // read-back into the second one.
     releaseInstruct?.(cut({ epic_id: 'relay-hardening', status: 'read_back', findings: [] }));
     await tick();
     await tick();

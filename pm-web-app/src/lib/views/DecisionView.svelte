@@ -114,7 +114,9 @@
    * docks `Chat`, and hiding it keeps the store — its stream, its draft and the turns that arrive
    * meanwhile (`chat.adoc#placement`, `navigation.adoc#side-columns`).
    */
-  let chatStore = $state<ChatStore | null>(null);
+  // `$state.raw`: the store is assigned, never mutated through the proxy, and the registry's
+  // release compares it by identity — a proxied copy would never match the store it holds.
+  let chatStore = $state.raw<ChatStore | null>(null);
   let chatStoreKey = $state('');
   let chatConnected: ChatStore | null = null;
   /** Why the answers are held back: a reply being written, or a proposal waiting for an answer. */
@@ -929,8 +931,11 @@
         }
         if (own && chatTarget?.id === id) {
           // The answer ends the chat the person is in: closed here, before the successor is
-          // selected, so it never stands open over the next decision.
-          hideDecisionChat();
+          // selected, so it never stands open over the next decision. An in-place decision owns
+          // none of the caller's chat, so its answer never closes the chat beside its caller.
+          if (ownsChatOf(id)) {
+            hideDecisionChat();
+          }
         }
         removeDecision(id);
       } else {

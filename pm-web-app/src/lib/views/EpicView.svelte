@@ -91,15 +91,19 @@
   // running, and the chat act counts the replies that arrived meanwhile.
   const chatTarget = $derived({ kind: 'epic' as const, id: epicId });
   const chatOpen = $derived($runtimeStore.chatOpen ?? false);
-  let chatStore = $state<ChatStore | null>(null);
+  // `$state.raw`: the store is assigned, never mutated through the proxy, and the registry's
+  // release compares it by identity — a proxied copy would never match the store it holds.
+  let chatStore = $state.raw<ChatStore | null>(null);
   let chatStoreKey = $state('');
   let chatHiddenReplies = $state(0);
   let chatConnected: ChatStore | null = null;
 
   $effect(() => {
     // The page docks no chat before its own epic read has answered: only then does it know whether
-    // the epic has ended, and an ended epic docks no live chat (`chat.adoc#placement`).
-    if (!chatShown || epic === null) {
+    // the epic has ended, and an ended epic docks no live chat (`chat.adoc#placement`). The gate is
+    // the shown epic, not the declaration order of the switch effect above: a late answer of the
+    // epic left behind never docks its chat under this one.
+    if (!chatShown || shownEpicProcess === null) {
       return;
     }
     const key = subjectKeyFor(chatTarget);
@@ -154,9 +158,8 @@
     // panel, and the stream the running epic opened no longer serves a visible purpose
     // (`chat.adoc#placement`). A running epic keeps its store while its chat is hidden.
     if (!chatShown && ended && chatStore !== null) {
-      // Close the stream first, then forget the store; the registry's identity guard makes the
-      // second call a no-op when the store is already gone.
-      chatStore.disconnect();
+      // The registry's release disconnects the store itself, so a second disconnect here would
+      // close the same stream twice.
       releaseChatStoreByKey(chatStoreKey, chatStore);
       chatStore = null;
       chatStoreKey = '';

@@ -522,9 +522,12 @@
   });
 
   let loadGeneration = 0;
+  /** Whether a read of the panel's state is running, so a retry cannot start a second one. */
+  let loadPending = $state(false);
 
   async function load(): Promise<void> {
     failure = '';
+    loadPending = true;
     const generation = ++loadGeneration;
     /** Whether this read is still the latest started for the panel. */
     const current = (): boolean => generation === loadGeneration;
@@ -566,6 +569,12 @@
         archiveCheck = null;
       }
       failure = $t('control.action.failed', { reason: reasonOf(err) });
+    } finally {
+      // The newest read owns the flag: an earlier answer that lands late must not claim the panel
+      // is idle while the read it started with is still running.
+      if (current()) {
+        loadPending = false;
+      }
     }
   }
 
@@ -1163,7 +1172,7 @@
           variant="ghost"
           size="sm"
           data-testid="archive-check-retry"
-          disabled={busy}
+          disabled={busy || loadPending}
           on:click={() => void load()}
         >
           {$t('common.action.retry')}

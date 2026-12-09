@@ -362,6 +362,14 @@ Keys of the area `start`, shared by both clients (link:texts-and-languages.adoc#
 |Discard
 |Verwirf die Änderung
 
+|`start.decomposition.read_back.close`
+|Close
+|Schließen
+
+|`start.decomposition.read_back.hint`
+|The change stays on the server; closing only hides this read-back.
+|Die Änderung bleibt auf dem Server; Schließen blendet nur diese Rückmeldung aus.
+
 |`start.decomposition.draft_again`
 |Draft again
 |Entwirf neu

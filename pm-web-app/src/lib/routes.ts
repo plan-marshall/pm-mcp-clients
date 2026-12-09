@@ -187,6 +187,13 @@ export interface TitleState {
   selectedOnboardingId?: string | null;
   /** The number of items waiting for the operator: the inbox's title count. */
   attentionTotal?: number | null;
+  /**
+   * The plan on screen once its read has landed: the tab names it by its title, never by its id
+   * (`texts-and-languages.adoc`, Titles and Ids).
+   */
+  currentProcessTree?: { plan_id: string; title?: string | null } | null;
+  /** The epic on screen once its read has landed, keyed by the epic's id. */
+  currentEpicTitle?: { epicId: string; title?: string | null } | null;
 }
 
 /** The catalogue key of a route's tab title, and the names its text carries. */
@@ -239,6 +246,36 @@ function startTitle(state: TitleState): RouteTitle {
 }
 
 /**
+ * The tab title of the plan routes, which name the plan on screen.
+ *
+ * A title that still belongs to the plan the view left never names the plan now on screen: until
+ * the selected plan's own read lands, the route keeps its loading text — never the id.
+ *
+ * @param state the store's names
+ * @returns the key and its arguments
+ */
+function planTitle(state: TitleState): RouteTitle {
+  const tree = state.currentProcessTree;
+  const title = tree && tree.plan_id === state.selectedPlanId ? tree.title : null;
+  return namedTitle('plan.view.title', 'plan.view.title.loading', 'plan', title);
+}
+
+/**
+ * The tab title of the epic and decomposition routes, which name the epic on screen.
+ *
+ * The title is keyed by its epic, so a title of the epic the view left is dropped and the route
+ * keeps its loading text.
+ *
+ * @param state the store's names
+ * @returns the key and its arguments
+ */
+function epicTitle(state: TitleState): RouteTitle {
+  const held = state.currentEpicTitle;
+  const title = held && held.epicId === state.selectedEpicId ? held.title : null;
+  return namedTitle('epic.view.title', 'epic.view.title.loading', 'epic', title);
+}
+
+/**
  * The tab title of the attention inbox.
  *
  * It carries the total while there is one (`4 items wait`), as the reports' and the system's
@@ -277,15 +314,13 @@ export const ROUTE_TITLES: Record<AppRoute, (state: TitleState) => RouteTitle> =
   project: () => plainTitle('project.explorer.title'),
   overview: () => plainTitle('overview.running.title'),
   inbox: inboxTitle,
-  plan: (state) =>
-    namedTitle('plan.view.title', 'plan.view.title.loading', 'plan', state.selectedPlanId),
+  // A plan, a task, an epic and its decomposition name the object on screen by its title; the id
+  // names it only in the address (`texts-and-languages.adoc`, Titles and Ids).
+  plan: planTitle,
   // A task is a level of its plan, so its tab names the plan it belongs to.
-  task: (state) =>
-    namedTitle('plan.view.title', 'plan.view.title.loading', 'plan', state.selectedPlanId),
-  epic: (state) =>
-    namedTitle('epic.view.title', 'epic.view.title.loading', 'epic', state.selectedEpicId),
-  decomposition: (state) =>
-    namedTitle('epic.view.title', 'epic.view.title.loading', 'epic', state.selectedEpicId),
+  task: planTitle,
+  epic: epicTitle,
+  decomposition: epicTitle,
   decisions: () => plainTitle('decisions.list.title'),
   decision: () => plainTitle('decisions.list.title'),
   reports: () => plainTitle('report.list.title'),
