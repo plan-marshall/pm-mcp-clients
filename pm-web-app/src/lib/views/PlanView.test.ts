@@ -3705,6 +3705,51 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(screen.getAllByText('the record changed')).toHaveLength(1);
   });
 
+  it('says the record changed although a tab read overtook the event’s read', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    let releaseEventRead: ((value: PlanIntentRecord | null) => void) | undefined;
+    vi.spyOn(apiClient, 'getPlanIntent')
+      .mockResolvedValueOnce(intentRecord)
+      // The event's own read waits …
+      .mockReturnValueOnce(
+        new Promise<PlanIntentRecord | null>((resolve) => {
+          releaseEventRead = resolve;
+        }),
+      )
+      // … while the tab read that overtakes it answers the newer revision.
+      .mockResolvedValue({ ...intentRecord, revision: 4 });
+    vi.spyOn(apiClient, 'getPlanOutline')
+      .mockResolvedValueOnce(outlineRecord)
+      .mockResolvedValue({ ...outlineRecord, revision: 3 });
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    await tick();
+
+    // Leave the tab and come back: a newer read overtakes the event's own.
+    await fireEvent.click(screen.getByRole('tab', { name: 'Process' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Intent' }));
+
+    // The newest read answers the newer revision and says the change, although only the overtaken
+    // read was the runtime's event.
+    expect(await screen.findByTestId('plan-intent-changed')).toHaveTextContent('the record changed');
+
+    // The overtaken answer lands last and changes nothing.
+    releaseEventRead?.(intentRecord);
+    await tick();
+    expect(screen.getByTestId('plan-intent-changed')).toHaveTextContent('the record changed');
+  });
+
   it('keeps the newer records when the older read answers after a newer one', async () => {
     const listeners: Array<(event: string, data?: unknown) => void> = [];
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
@@ -4346,10 +4391,10 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       expect(getDetail).toHaveBeenCalledTimes(1);
     });
 
-    it('reads the other project’s list after a switch to a plan of that project', async () => {
+    it('shows no work list of the plan left behind when the new plan’s read is rejected', async () => {
       mockViewportWidth(false);
       vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
-      const getDetail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
         project_id: 'pm-mcp-clients',
         display_name: 'pm-mcp-clients',
         plans: [],
@@ -4358,18 +4403,14 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       });
 
       render(PlanView);
-      await screen.findByTestId('plan-title');
       await screen.findByTestId('work-list-column');
-      getDetail.mockClear();
 
-      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
-        ...samplePlan,
-        plan_id: 'other-plan',
-        project: { project_id: 'pm-mcp-core', display_name: 'pm-mcp-core' },
-      });
+      // The switch's read is refused: nobody established the new plan's project, so the column of
+      // the plan left behind must not stand under it.
+      vi.spyOn(apiClient, 'getPlanProcess').mockRejectedValue(new ClientError('network_offline'));
       runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
 
-      await waitFor(() => expect(getDetail).toHaveBeenCalledWith('pm-mcp-core'));
+      await waitFor(() => expect(screen.queryByTestId('work-list-column')).toBeNull());
     });
   });
 });
@@ -4900,6 +4941,48 @@ describe('PlanView chat side column', () => {
     await fireEvent.click(screen.getByTestId('chat-end'));
     await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
     expect(get(runtimeStore).chatOpen).toBe(false);
+  });
+
+  it('opens no path stream for an ended plan the address opens with its chat', async () => {
+    const pathEvents = vi
+      .spyOn(apiClient, 'subscribePathEvents')
+      .mockReturnValue(() => {})
+      .mockClear();
+    vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+      plan_id: 'fix-relay',
+      title: 'Fix Relay Transport',
+      project: { project_id: 'pm-mcp-clients', display_name: 'pm-mcp-clients' },
+      epic: { epic_id: 'relay-hardening', title: 'relay-hardening' },
+      current_phase: 'finalize',
+      phase_state: 'ended',
+      instance_version: 1,
+      needs_operator: false,
+      tokens_so_far: {
+        total: 100,
+        input: 80,
+        output: 20,
+        floor: false,
+        tasks_total: 1,
+        tasks_measured: 1,
+        none_yet: false,
+        not_measured: false,
+      },
+      current_position_path: [],
+      nodes: [],
+      duration_seconds: 100,
+      ended: { outcome: 'merged', reason: null, ended_at: '2026-10-16T11:20:00Z' },
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+    await tick();
+    await tick();
+
+    // The plan ended before the page read it: no live chat ever docks, so no stream opens — not
+    // even for the moment between the address and the read.
+    expect(screen.queryByTestId('side-column')).toBeNull();
+    expect(pathEvents).not.toHaveBeenCalled();
   });
 
   it('shows the side chat alone, with no chat panel beside it on the plan page', async () => {

@@ -479,6 +479,43 @@ describe('EpicDecompositionView', () => {
     expect(screen.queryByTestId('read-back')).toBeNull();
   });
 
+  it('drops the first visit’s instruct answer when the view returns to the same epic', async () => {
+    let releaseInstruct: ((value: EpicDecomposition) => void) | undefined;
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(epicResource('pm-mcp-clients'));
+    const get = vi
+      .spyOn(apiClient, 'getDecomposition')
+      .mockImplementation((_projectId: string, targetId: string) =>
+        Promise.resolve(cut({ epic_id: targetId })),
+      );
+    vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(
+      () =>
+        new Promise<EpicDecomposition>((resolve) => {
+          releaseInstruct = resolve;
+        }),
+    );
+
+    render(EpicDecompositionView);
+    await fireEvent.click(await screen.findByTestId('plan-edit-relay-auth-v2'));
+    const modal = screen.getByTestId('instruct-modal');
+    const input = within(modal).getByRole('textbox');
+    await fireEvent.input(input, { target: { value: 'change it' } });
+    await fireEvent.keyDown(input, { key: 'Enter' });
+    await vi.waitFor(() => expect(apiClient.instructDecomposition).toHaveBeenCalled());
+
+    // A → B → A: the return to A is a new visit, which resets the cut and the acts.
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
+    await vi.waitFor(() => expect(get).toHaveBeenCalledWith(expect.anything(), 'platform-setup'));
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'relay-hardening' }));
+    await vi.waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.anything(), 'relay-hardening'));
+
+    // The first visit's answer lands late: the same epic id names another visit, so it installs no
+    // read-back into the second one.
+    releaseInstruct?.(cut({ epic_id: 'relay-hardening', status: 'read_back', findings: [] }));
+    await tick();
+    await tick();
+    expect(screen.queryByTestId('read-back')).toBeNull();
+  });
+
   it('drops an agree that lands after the epic switched', async () => {
     let releaseCheck: ((value: EpicDecomposition) => void) | undefined;
     let releaseB: ((value: EpicResource) => void) | undefined;
