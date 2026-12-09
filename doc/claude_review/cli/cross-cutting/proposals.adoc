@@ -95,7 +95,7 @@ Resolves:: CLI-CC-F-05
 runtime" — never the body.
 
 [#CLI-CC-P-05]
-== CLI-CC-P-05: The Operator Gate: Narrow It Now, Replace It Later
+== CLI-CC-P-05: The Operator Gate: Narrow It Now, No Replacement
 
 Resolves:: CLI-CC-F-07, CLI-CC-F-08
 
@@ -127,8 +127,8 @@ Resolves:: CLI-CC-F-07, CLI-CC-F-08
   as, and a presence proof would show that a human acted, not that the human intended this one act.
 * The boundary is the harness's OS-level sandbox where it is on and configured; the rule of this proposal stays defence
   in depth.
-* Device roles with step-up stay deferred in `L-1`, which now holds that one item: it answers a lost or shared paired
-  browser, not a model shell.
+* Device roles with step-up stay deferred in `L-1`, which this decision reduces to that one item: it answers a lost or
+  shared paired browser, not a model shell.
 
 [#CLI-CC-P-06]
 == CLI-CC-P-06: Accessibility Fixes

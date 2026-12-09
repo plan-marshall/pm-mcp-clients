@@ -126,7 +126,7 @@ It exits with code `4`.
 accepted residual risk: "a model-driven shell that deliberately defeats them (a pseudo-terminal, a cleared
 environment, indirect invocation) can run operator verbs". The operator decided on 2026-12-09 that no local proof of
 presence is added, that the boundary is the harness's OS-level sandbox where it is on and configured, and that `L-1`
-keeps device roles with step-up alone (link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]). The
+is reduced to device roles with step-up alone (link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]). The
 implementation matches the requirement.
 
 *Is it a good control?* No. It is weak where it should be strong, and strong where it should be absent:
