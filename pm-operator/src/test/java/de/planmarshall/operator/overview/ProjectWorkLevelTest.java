@@ -67,6 +67,49 @@ class ProjectWorkLevelTest {
     }
 
     @Test
+    @DisplayName("the row names where a queued revision came from once its chat has ended")
+    void queuedRevisionOrigin() {
+        var details = details(new QueuedRevision("chat-1", "turn-3",
+                            new ChatSubject(ChatSubjectKind.DECISION, "fix-relay/Q-016"), false,
+                            new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4"))));
+        assertAll(
+                            () -> assertTrue(details.contains("from the chat of Q-016"), details),
+                            () -> assertFalse(details.contains("h) chat"), details));
+    }
+
+    @Test
+    @DisplayName("a queued revision of a plan that starts again says when it applies")
+    void queuedRevisionWhenThePlanStartsAgain() {
+        var details = details(new QueuedRevision("chat-1", "turn-3",
+                            new ChatSubject(ChatSubjectKind.PLAN, "pln-1"), true,
+                            new MessageText("chat.applies.on_start", Map.of())));
+        assertAll(
+                            () -> assertTrue(details.contains(
+                                                "Revision from the chat queued \u00b7 applies when pln-1 starts again"),
+                                                details),
+                            () -> assertTrue(details.contains("h) chat"), details));
+    }
+
+    @Test
+    @DisplayName("a queued revision with no task bound is called just queued, never after null")
+    void queuedRevisionUnscheduled() {
+        var details = details(new QueuedRevision("chat-1", "turn-3",
+                            new ChatSubject(ChatSubjectKind.PLAN, "pln-1"), true,
+                            new MessageText("chat.applies.after_task", Map.of())));
+        assertAll(
+                            () -> assertTrue(details.contains("Revision from the chat queued"), details),
+                            () -> assertFalse(details.contains("null"), details));
+    }
+
+    private String details(QueuedRevision revision) {
+        var summary = new ActivePlanSummary("pln-1", "Plan One", "execute", "running",
+                            null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
+                            2, 5, null, null, null, null, null, null, null, null, revision);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
+        return new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
+    }
+
+    @Test
     @DisplayName("empty project work returns non-selectable empty row")
     void emptyWork() {
         var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(), List.of(), List.of());
