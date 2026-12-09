@@ -1037,8 +1037,12 @@ public final class AnswerCommand implements Callable<Integer> {
                             context.index(), context.currentNote(), session.locale(), chatOption);
         var choice = readLineSafe(session.reader(), session.environment(), prompt).trim();
         if (chatOption != null && isChatChoice(choice, session.locale())) {
-            var proposed = runDecisionChat(session, envelope, target);
-            return proposed == null ? null : new PartOutcome(PartSignal.ANSWER, proposed, context.currentNote(), 0);
+            var chat = runDecisionChat(session, envelope, target);
+            if (chat.decisionClosed()) {
+                return done(context.currentNote());
+            }
+            return chat.answer() == null
+                                ? null : new PartOutcome(PartSignal.ANSWER, chat.answer(), context.currentNote(), 0);
         }
         if (handleInfo(session, envelope, context, choice)) {
             return null;
@@ -1062,8 +1066,12 @@ public final class AnswerCommand implements Callable<Integer> {
                             + getMessage(locale, "operator.decision.prompt.help") + "   " + Glyphs.CHEVRON + " ";
         var choice = readLineSafe(session.reader(), session.environment(), prompt).trim();
         if (isChatChoice(choice, locale)) {
-            var proposed = runDecisionChat(session, envelope, target);
-            return proposed == null ? null : new PartOutcome(PartSignal.ANSWER, proposed, context.currentNote(), 0);
+            var chat = runDecisionChat(session, envelope, target);
+            if (chat.decisionClosed()) {
+                return done(context.currentNote());
+            }
+            return chat.answer() == null
+                                ? null : new PartOutcome(PartSignal.ANSWER, chat.answer(), context.currentNote(), 0);
         }
         if (isLaterChoice(choice, locale)) {
             printLaterDone(session.out(), envelope, locale);
@@ -1076,33 +1084,52 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     /**
-     * Opens the decision's chat and returns the answer the operator accepted from it, if any.
+     * Opens the decision's chat and reports what it left for the answer dialogue: the answer the
+     * operator accepted, or that the decision was answered elsewhere and the dialogue is over.
      *
-     * @return the answer to send to {@code interpret}, or {@code null} when the chat proposed none
+     * @return the chat's outcome
      */
-    private @Nullable PartAnswer runDecisionChat(DialogueSession session, DecisionEnvelope envelope,
+    private DecisionChatOutcome runDecisionChat(DialogueSession session, DecisionEnvelope envelope,
                         @Nullable DecisionChatTarget target) throws IOException {
         var locale = session.locale();
         if (target == null) {
             session.out().println(getMessage(locale, "decision.chat.no_role"));
             session.out().flush();
-            return null;
+            return DecisionChatOutcome.NONE;
         }
         var prompt = StartPrompt.sharing(context, session.out(), session.reader(), locale);
         try {
             var outcome = WorkChatDialogue.runOutcome(context, prompt, target.kind(), target.subjectId(),
                                 target.scopeId(), envelope.id());
-            chatAnswersHeld = heldChatReason(target) != null;
-            if (outcome.proposedAnswer() == null) {
-                return null;
+            if (outcome.openTarget() != null) {
+                ActionSupport.open(context, session.out(), outcome.openTarget());
             }
+            chatAnswersHeld = heldChatReason(target) != null;
             answeredAfterChat = true;
-            return readOwnWords(session, envelope, locale, outcome.proposedAnswer());
+            if (outcome.answeredElsewhere()) {
+                return new DecisionChatOutcome(null, true);
+            }
+            return outcome.proposedAnswer() == null
+                                ? DecisionChatOutcome.NONE
+                                : new DecisionChatOutcome(
+                                                    readOwnWords(session, envelope, locale, outcome.proposedAnswer()),
+                                                    false);
         } catch (OperatorRefusedException refused) {
             session.out().println(OutputSafety.stripControlSequences(refused.message(locale)));
             session.out().flush();
-            return null;
+            return DecisionChatOutcome.NONE;
         }
+    }
+
+    /**
+     * What the decision's chat left for the answer dialogue.
+     *
+     * @param answer        the answer to send to {@code interpret}, or {@code null}
+     * @param decisionClosed whether the decision was answered elsewhere and the chat ended with it
+     */
+    private record DecisionChatOutcome(@Nullable PartAnswer answer, boolean decisionClosed) {
+
+        private static final DecisionChatOutcome NONE = new DecisionChatOutcome(null, false);
     }
 
     /**
@@ -1971,12 +1998,18 @@ public final class AnswerCommand implements Callable<Integer> {
                                 SCOPE_KEY, scopeSelector(envelope),
                                 PROJECT_KEY, projectNoun(envelope, locale)
             ));
-            out.println(MessageCatalogue.format(locale, "operator.decision.answered_goes_on", Map.of(
-                                ID_KEY, envelope.id(),
-                                LABEL_KEY, label,
-                                "note", noteSuffix,
-                                "goes_on", goesOn
-            )));
+            if (answeredAfterChat) {
+                out.println(MessageCatalogue.format(locale, "operator.decision.answered_after_chat", Map.of(
+                                    ID_KEY, envelope.id(),
+                                    ANSWER_PARAM, TerminalSanitizer.sanitizeLine(label))));
+            } else {
+                out.println(MessageCatalogue.format(locale, "operator.decision.answered_goes_on", Map.of(
+                                    ID_KEY, envelope.id(),
+                                    LABEL_KEY, label,
+                                    "note", noteSuffix,
+                                    "goes_on", goesOn
+                )));
+            }
             out.flush();
             endChatIfPresent(envelope);
             return 0;

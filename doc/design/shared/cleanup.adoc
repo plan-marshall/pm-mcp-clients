@@ -103,7 +103,7 @@ The job is the state `cleanup.job`: a summary, the details, and three commands.
   Cleanup cln-0007 · due since today 03:00                              ● connected
   ─────────────────────────────────────────────────────────────────────────────
   Summary   12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project
-            frees 1.8 GB
+            frees 1.9 GB
   ─────────────────────────────────────────────────────────────────────────────
   Details                                                       [Check all] [None]
   pm-mcp-clients

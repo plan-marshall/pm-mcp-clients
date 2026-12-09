@@ -21,6 +21,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import de.planmarshall.api.chat.ChatSubject;
 import de.planmarshall.api.chat.ChatSubjectKind;
 import de.planmarshall.api.chat.MessageText;
@@ -34,6 +36,7 @@ import de.planmarshall.operator.tui.TuiLevel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+@EnableGeneratorController
 @DisplayName("ProjectWorkLevel")
 class ProjectWorkLevelTest {
 
@@ -69,40 +72,44 @@ class ProjectWorkLevelTest {
     @Test
     @DisplayName("the row names where a queued revision came from once its chat has ended")
     void queuedRevisionOrigin() {
-        var details = details(new QueuedRevision("chat-1", "turn-3",
-                            new ChatSubject(ChatSubjectKind.DECISION, "fix-relay/Q-016"), false,
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var questionId = "Q-" + Generators.integers(100, 999).next();
+        var details = details(planId, new QueuedRevision("chat-1", "turn-3",
+                            new ChatSubject(ChatSubjectKind.DECISION, planId + "/" + questionId), false,
                             new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4"))));
         assertAll(
-                            () -> assertTrue(details.contains("from the chat of Q-016"), details),
+                            () -> assertTrue(details.contains("from the chat of " + questionId), details),
                             () -> assertFalse(details.contains("h) chat"), details));
     }
 
     @Test
     @DisplayName("a queued revision of a plan that starts again says when it applies")
     void queuedRevisionWhenThePlanStartsAgain() {
-        var details = details(new QueuedRevision("chat-1", "turn-3",
-                            new ChatSubject(ChatSubjectKind.PLAN, "pln-1"), true,
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var details = details(planId, new QueuedRevision("chat-1", "turn-3",
+                            new ChatSubject(ChatSubjectKind.PLAN, planId), true,
                             new MessageText("chat.applies.on_start", Map.of())));
         assertAll(
                             () -> assertTrue(details.contains(
-                                                                    "Revision from the chat queued \u00b7 applies when pln-1 starts again"),
-                                                details),
+                                                "Revision from the chat queued \u00b7 applies when " + planId
+                                                                    + " starts again"), details),
                             () -> assertTrue(details.contains("h) chat"), details));
     }
 
     @Test
     @DisplayName("a queued revision with no task bound is called just queued, never after null")
     void queuedRevisionUnscheduled() {
-        var details = details(new QueuedRevision("chat-1", "turn-3",
-                            new ChatSubject(ChatSubjectKind.PLAN, "pln-1"), true,
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var details = details(planId, new QueuedRevision("chat-1", "turn-3",
+                            new ChatSubject(ChatSubjectKind.PLAN, planId), true,
                             new MessageText("chat.applies.after_task", Map.of())));
         assertAll(
                             () -> assertTrue(details.contains("Revision from the chat queued"), details),
                             () -> assertFalse(details.contains("null"), details));
     }
 
-    private String details(QueuedRevision revision) {
-        var summary = new ActivePlanSummary("pln-1", "Plan One", "execute", "running",
+    private String details(String planId, QueuedRevision revision) {
+        var summary = new ActivePlanSummary(planId, "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
                             2, 5, null, null, null, null, null, null, null, null, revision);
         var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());

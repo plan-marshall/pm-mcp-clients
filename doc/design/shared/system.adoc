@@ -45,7 +45,7 @@ Every figure comes from the runtime's metrics: named counters, gauges, and timer
             claude:sonnet-4.5   118 calls   3.61 M (3.20 M in · 0.41 M out)
             codex:gpt-5          12 calls   tokens not measured   1 error
   ─────────────────────────────────────────────────────────────────────────────
-  Cleanup   due: 12 plans · 2 epics · 40 logs · frees 1.8 GB          [Review…]
+  Cleanup   due: 12 plans · 2 epics · 40 logs · frees 1.9 GB          [Review…]
             4 kept for good · last sweep today 03:00
   ─────────────────────────────────────────────────────────────────────────────
                                             [Upgrade…]  [Restart…]  [Stop…]

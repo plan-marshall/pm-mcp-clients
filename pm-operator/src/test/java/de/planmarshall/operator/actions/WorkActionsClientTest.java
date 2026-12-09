@@ -103,15 +103,66 @@ class WorkActionsClientTest {
             Thread.onSpinWait();
         }
         thread.interrupt();
+        var readsAtInterrupt = reads.get();
         thread.join(Duration.ofSeconds(10));
 
         assertAll(
-                            () -> assertTrue(reads.get() >= 1, "the wait read the chat at least once"),
-                            () -> assertTrue(reads.get() <= 2,
-                                                "the interrupt ends the wait instead of reading on: " + reads.get()),
+                            () -> assertTrue(readsAtInterrupt >= 1, "the wait read the chat at least once"),
+                            () -> assertTrue(reads.get() <= readsAtInterrupt + 1,
+                                                "the interrupt stops the wait: " + reads.get() + " reads after "
+                                                                    + readsAtInterrupt + " at the interrupt"),
                             () -> assertFalse(thread.isAlive(), "the waiting thread ends at the interrupt"),
                             () -> assertTrue(finished.get() != null || aborted.get(),
                                                 "the wait returns its last read or ends at the aborted read"));
+    }
+
+    @Test
+    @DisplayName("decision chats route below their scope and stream their scope's events")
+    void reachesDecisionChatRoutes() throws Exception {
+        var scope = "sc-" + Generators.letterStrings(4, 10).next();
+        var question = "Q-" + Generators.integers(100, 999).next();
+        var subject = scope + "/" + question;
+        var requests = new CopyOnWriteArrayList<String>();
+        var chatJson = """
+                            {"id":"C-1","subject":{"kind":"decision","id":"%s"},\
+                            "role":{"name":"replan","model":"sonnet"},"scope":"decision","state":"chat.turn",\
+                            "context":{"knows":[],"as_of":"2026-10-19T10:00:05Z"},"turns":[]}"""
+                            .formatted(subject);
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if (request.target().endsWith("/events")) {
+                response.send(200, "text/event-stream", "");
+            } else {
+                response.json(200, chatJson);
+            }
+        });
+
+        client.openChat("plan-decision", subject);
+        client.openChat("epic-decision", subject);
+        client.openChat("entry-decision", subject);
+        client.openChat("workspace-decision", subject);
+        try (var planEvents = client.openEvents("plan-decision", subject);
+                        var epicEvents = client.openEvents("epic-decision", subject);
+                        var entryEvents = client.openEvents("entry-decision", subject);
+                        var workspaceEvents = client.openEvents("workspace-decision", subject)) {
+            assertEquals(200, planEvents.status());
+            assertEquals(200, epicEvents.status());
+            assertEquals(200, entryEvents.status());
+            assertEquals(200, workspaceEvents.status());
+        }
+
+        assertAll(
+                            () -> assertEquals(List.of(
+                                                "POST /api/v1/plans/" + scope + "/decisions/" + question + "/chat",
+                                                "POST /api/v1/epics/" + scope + "/decisions/" + question + "/chat",
+                                                "POST /api/v1/entries/" + scope + "/decisions/" + question + "/chat",
+                                                "POST /api/v1/projects/" + scope + "/workspace/decisions/" + question
+                                                                    + "/chat",
+                                                "GET /api/v1/plans/" + scope + "/events",
+                                                "GET /api/v1/epics/" + scope + "/events",
+                                                "GET /api/v1/entries/" + scope + "/events",
+                                                "GET /api/v1/projects/" + scope + "/workspace/events"),
+                                                requests));
     }
 
     @Test

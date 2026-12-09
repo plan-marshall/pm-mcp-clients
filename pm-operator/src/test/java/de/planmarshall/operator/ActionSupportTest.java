@@ -328,7 +328,7 @@ class ActionSupportTest {
     @Test
     @DisplayName("the row's chat opens the chat of the row's own subject")
     void chatOpensTheRowsSubject() throws Exception {
-        var planId = "fix-relay";
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
         var requests = new CopyOnWriteArrayList<String>();
         runtime((request, response) -> {
             requests.add(request.method() + " " + request.target());

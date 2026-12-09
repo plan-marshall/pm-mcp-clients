@@ -49,11 +49,13 @@ import org.junit.jupiter.api.io.TempDir;
 @EnableGeneratorController
 class AnswerChatTest {
 
-    private static final String DECISION = "/api/v1/decisions/Q-007";
-    private static final String CHAT = "/api/v1/plans/fix-relay/decisions/Q-007/chat";
+    private static final String QUESTION = "Q-007";
 
     @TempDir
     Path tempDir;
+
+    private final String planId = "pln-" + Generators.letterStrings(4, 8).next();
+    private final String projectId = "prj-" + Generators.letterStrings(4, 8).next();
 
     private RuntimeFixture fixture;
     private StringWriter out;
@@ -128,11 +130,11 @@ class AnswerChatTest {
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertEquals(List.of(after), interpreted, interpreted.toString()),
-                            () -> assertTrue(requests.contains("POST " + CHAT + "/proposal/accept"),
+                            () -> assertTrue(requests.contains("POST " + chatPath() + "/proposal/accept"),
                                                 requests.toString()),
-                            () -> assertTrue(requests.contains("POST " + DECISION + "/answer"),
+                            () -> assertTrue(requests.contains("POST " + decisionPath() + "/answer"),
                                                 requests.toString()),
-                            () -> assertTrue(requests.contains("POST " + CHAT + "/end"), requests.toString()));
+                            () -> assertTrue(requests.contains("POST " + chatPath() + "/end"), requests.toString()));
     }
 
     @Test
@@ -159,6 +161,77 @@ class AnswerChatTest {
                                                 "Answer once the proposal is accepted or rejected."), out.toString()));
     }
 
+    @Test
+    @DisplayName("a chat the runtime refuses is printed and the decision stays answerable")
+    void chatRefusedKeepsTheDecision() throws Exception {
+        fixture.start((request, response) -> {
+            if ("GET".equals(request.method()) && request.target().startsWith("/api/v1/decisions/")) {
+                response.json(200, planEnvelope());
+            } else if (request.target().endsWith("/chat")) {
+                response.json(409, "{\"message\":\"no configuration of implement qualifies yet\"}");
+            } else if (request.target().endsWith("/answer")) {
+                postedBodies.add(request.bodyText());
+                response.json(200, "{\"ok\":true}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run("en", "h\n1\n", "answer", "Q-007", "-i");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(out.toString().contains("no configuration of implement qualifies yet"),
+                                                out.toString()),
+                            () -> assertEquals(1, postedBodies.size(), postedBodies.toString()));
+    }
+
+    @Test
+    @DisplayName("a setup question that names its asking role opens its workspace chat")
+    void setupQuestionWithRoleOpensItsWorkspaceChat() throws Exception {
+        var question = "Q-" + Generators.integers(100, 999).next();
+        var workspaceChat = "/api/v1/projects/" + projectId + "/workspace/decisions/" + question + "/chat";
+        var requests = new CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            requests.add(request.method() + " " + request.target());
+            if ("GET".equals(request.method()) && request.target().endsWith("/" + question)) {
+                response.json(200, setupEnvelopeWithRole(question));
+            } else if (workspaceChat.equals(request.target())) {
+                response.json(200, """
+                                    {"id":"C-1","subject":{"kind":"decision","id":"%s/%s"},
+                                     "role":{"name":"enrich","model":"sonnet"},"scope":"decision",
+                                     "state":"chat.turn","context":{"knows":[],"as_of":"2026-10-19T10:00:05Z"},
+                                     "turns":[]}
+                                    """.formatted(projectId, question));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run("en", "h\nq\nl\n", "answer", question, "-i");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(requests.contains("POST " + workspaceChat), requests.toString()),
+                            () -> assertTrue(out.toString().contains("with enrich"), out.toString()));
+    }
+
+    private String setupEnvelopeWithRole(String question) {
+        return """
+                            {
+                              "id": "%1$s", "revision": 1, "title": "Describe the generated sources",
+                              "subject": "setup of %2$s", "scope": "project_setup",
+                              "asking_phase": "descriptions", "asking_role": "enrich", "blocks": "setup",
+                              "reversibility": "reversible", "project": "%2$s", "is_waiver": false,
+                              "parts": [{
+                                "part_id": "1", "question": "Describe them?",
+                                "allow_own_words": true,
+                                "options": [{"key": "1", "label": "yes"}, {"key": "2", "label": "no"}]
+                              }]
+                            }
+                            """.formatted(question, projectId);
+    }
+
     private List<String> requests = new CopyOnWriteArrayList<>();
 
     private void reset() {
@@ -177,12 +250,12 @@ class AnswerChatTest {
             requests.add(method + " " + target);
             if ("GET".equals(method) && target.startsWith("/api/v1/decisions/")) {
                 response.json(200, envelope);
-            } else if ("/api/v1/decisions/Q-007/interpret".equals(target)) {
+            } else if ((decisionPath() + "/interpret").equals(target)) {
                 var words = String.valueOf(JsonTree.asObject(JsonTree.parse(request.bodyText())).get("words"));
                 interpreted.add(words);
                 response.json(200, "{\"interpretation_type\":\"own_option\",\"read_back_text\":\""
                                     + words.replace("\"", "") + "\"}");
-            } else if ("/api/v1/decisions/Q-007/answer".equals(target)
+            } else if ((decisionPath() + "/answer").equals(target)
                                 || "/api/v1/decisions/Q-031/answer".equals(target)) {
                 postedBodies.add(request.bodyText());
                 response.json(200, "{\"ok\":true}");
@@ -212,13 +285,21 @@ class AnswerChatTest {
         return code;
     }
 
-    private static String planEnvelope() {
+    private String decisionPath() {
+        return "/api/v1/decisions/" + QUESTION;
+    }
+
+    private String chatPath() {
+        return "/api/v1/plans/" + planId + "/decisions/" + QUESTION + "/chat";
+    }
+
+    private String planEnvelope() {
         return """
                             {
-                              "id": "Q-007", "revision": 1, "title": "Resolve rebase conflict",
-                              "subject": "plan fix-relay", "scope": "plan", "asking_phase": "execute",
+                              "id": "%1$s", "revision": 1, "title": "Resolve rebase conflict",
+                              "subject": "plan %2$s", "scope": "plan", "asking_phase": "execute",
                               "asking_role": "implement", "blocks": "plan", "reversibility": "reversible",
-                              "plan": "fix-relay", "project": "pm-mcp-clients", "is_waiver": false,
+                              "plan": "%2$s", "project": "%3$s", "is_waiver": false,
                               "parts": [{
                                 "part_id": "1", "question": "How should the conflict be resolved?",
                                 "recommendation": "2", "recommending_role": "implement",
@@ -228,55 +309,55 @@ class AnswerChatTest {
                                             {"key": "2", "label": "Rebase onto main"}]
                               }]
                             }
-                            """;
+                            """.formatted(QUESTION, planId, projectId);
     }
 
-    private static String waiverEnvelope() {
+    private String waiverEnvelope() {
         return """
                             {
                               "id": "WR-2", "revision": 1, "title": "Waive the integration tests",
-                              "subject": "plan fix-relay", "scope": "plan", "blocks": "plan",
+                              "subject": "plan %1$s", "scope": "plan", "blocks": "plan",
                               "reversibility": "reversible", "is_waiver": true, "waiver_gate": "ci_check:integration-tests",
                               "waiver_reason": "The test needs a second machine the CI does not have.",
-                              "plan": "fix-relay", "project": "pm-mcp-clients", "parts": []
+                              "plan": "%1$s", "project": "%2$s", "parts": []
                             }
-                            """;
+                            """.formatted(planId, projectId);
     }
 
-    private static String setupEnvelope() {
+    private String setupEnvelope() {
         return """
                             {
                               "id": "Q-031", "revision": 1, "title": "Describe the generated sources",
-                              "subject": "setup of pm-mcp-clients", "scope": "project_setup",
+                              "subject": "setup of %1$s", "scope": "project_setup",
                               "asking_phase": "descriptions", "blocks": "setup", "reversibility": "reversible",
-                              "project": "pm-mcp-clients", "is_waiver": false,
+                              "project": "%1$s", "is_waiver": false,
                               "parts": [{
                                 "part_id": "1", "question": "Should the generated sources be described as a module of their own?",
                                 "allow_own_words": true,
                                 "options": [{"key": "1", "label": "yes"}, {"key": "2", "label": "no, with pm-api"}]
                               }]
                             }
-                            """;
+                            """.formatted(projectId);
     }
 
-    private static String openChat() {
+    private String openChat() {
         return chat(null);
     }
 
-    private static String answerProposal(String after) {
+    private String answerProposal(String after) {
         return chat("""
                             "proposal": {"turn_id": "T-9", "reply_turn_id": "T-8", "kind": "answer",
                               "summary": "an answer in your words", "after": "%s", "state": "open"},"""
                             .formatted(after));
     }
 
-    private static String openProposalChat() {
+    private String openProposalChat() {
         return answerProposal("merge main into the branch");
     }
 
-    private static String writingChat() {
+    private String writingChat() {
         return """
-                            {"id": "C-1", "subject": {"kind": "decision", "id": "fix-relay/Q-007"},
+                            {"id": "C-1", "subject": {"kind": "decision", "id": "%1$s/%2$s"},
                              "role": {"name": "implement", "model": "sonnet"}, "scope": "decision",
                              "state": "chat.reply",
                              "context": {"knows": [], "as_of": "2026-10-19T10:00:05Z"},
@@ -288,17 +369,17 @@ class AnswerChatTest {
                                 "format": "plain", "untrusted": false, "model": "sonnet", "text": "",
                                 "steps": [], "refs": [], "at": "2026-10-19T10:00:05Z"}
                              ]}
-                            """;
+                            """.formatted(planId, QUESTION);
     }
 
-    private static String chat(String proposal) {
+    private String chat(String proposal) {
         return """
-                            {"id": "C-1", "subject": {"kind": "decision", "id": "fix-relay/Q-007"},
+                            {"id": "C-1", "subject": {"kind": "decision", "id": "%1$s/%2$s"},
                              "role": {"name": "implement", "model": "sonnet"}, "scope": "decision",
                              "state": "chat.turn",
                              "context": {"knows": [], "as_of": "2026-10-19T10:00:05Z"},
-                             %s
+                             %3$s
                              "turns": []}
-                            """.formatted(proposal == null ? "" : proposal);
+                            """.formatted(planId, QUESTION, proposal == null ? "" : proposal);
     }
 }
