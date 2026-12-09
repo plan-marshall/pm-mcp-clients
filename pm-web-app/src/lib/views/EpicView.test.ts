@@ -1628,6 +1628,54 @@ describe('EpicView component', () => {
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
   });
 
+  it('releases the live chat store when a running epic ends while its chat is open', async () => {
+    vi.spyOn(apiClient, 'getEpicProcess')
+      .mockResolvedValueOnce(mockEpic)
+      .mockResolvedValue({ ...mockEpic, state: 'ended' });
+    vi.spyOn(apiClient, 'getEpicResource')
+      .mockResolvedValueOnce(mockResource)
+      .mockResolvedValue({ ...mockResource, state: 'ended', terminal_reason: 'completed' });
+    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue(null);
+    const released = vi.fn();
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(released);
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve({
+          id: 'C-0002',
+          subject: { kind: 'epic', id: 'relay-hardening' },
+          role: { name: 'decompose', model: 'sonnet' },
+          scope: 'epic',
+          state: 'chat.open',
+          context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+          proposal: null,
+          turns: [],
+          before: null,
+        }) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+    let deliver: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+      deliver = onEvent as (event: string) => void;
+      return () => {};
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    expect(pathEvents).toHaveBeenCalledTimes(1);
+    expect(pathEvents.mock.results[0]?.value).toBe(released);
+
+    deliver!('scope.ended');
+
+    // The ended card replaces the live panel, and the page releases its store: the stream the
+    // running epic opened no longer serves a visible purpose.
+    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+    await waitFor(() => expect(released).toHaveBeenCalled());
+  });
+
   describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
     const originalMatchMedia = window.matchMedia;
 
