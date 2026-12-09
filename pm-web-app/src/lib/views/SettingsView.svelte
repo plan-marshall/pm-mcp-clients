@@ -1769,6 +1769,11 @@
     margin-top: var(--space-6);
   }
 
+  /* The browser tab's content keeps the reading measure every settings section takes. */
+  #settings-panel-browser {
+    max-width: 480px;
+  }
+
   .settings-panel:focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
@@ -2072,10 +2077,6 @@
   }
 
   @media (max-width: 767px) {
-    .settings-view {
-      padding: var(--space-4) var(--space-3);
-    }
-
     .aspect-row__name {
       min-width: 0;
     }
