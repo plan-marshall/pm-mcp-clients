@@ -638,6 +638,16 @@ describe('the one project page', () => {
     expect(within(error).getByRole('heading')).not.toHaveTextContent('project_not_found');
   });
 
+  it('announces the unknown-project state to assistive technology like the other full-page errors', async () => {
+    runtimeStore.update((state) => ({ ...state, selectedProjectId: 'does-not-exist' }));
+
+    render(ProjectExplorerView);
+
+    const page = await screen.findByTestId('project-page-not-found');
+    const error = within(page).getByTestId('error-state');
+    expect(error).toHaveAttribute('role', 'alert');
+  });
+
   it('shows the head, the acts and the running work of the project', async () => {
     render(ProjectExplorerView);
 

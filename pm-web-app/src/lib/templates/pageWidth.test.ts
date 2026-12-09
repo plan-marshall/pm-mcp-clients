@@ -185,12 +185,16 @@ describe('the settings reading measure stays off the table', () => {
   }
 
   it('sets no max-width on a .settings-section root and none on a rule that holds a table', () => {
-    const css = settingsCss();
+    const css = settingsCss().replace(/\/\*[\s\S]*?\*\//g, '');
     const sectionRule = /\.settings-section\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(sectionRule).not.toMatch(/max-width\s*:/);
     // A rule that selects a table is no reading column: the paired-devices table keeps the width.
-    const tableRuleWithCap = /[^{}]*\btable\b[^{}]*\{[^}]*max-width[^}]*\}/.exec(css);
-    expect(tableRuleWithCap).toBeNull();
+    const rules = [...css.matchAll(/(?:^|\})\s*([^{}]+)\{([^{}]*)\}/g)];
+    const tableRulesWithCap = rules
+      .filter((match) => /\btable\b/.test(match[1]))
+      .filter((match) => /max-width\s*:/.test(match[2]))
+      .map((match) => match[1].trim());
+    expect(tableRulesWithCap).toEqual([]);
   });
 
   it('keeps the reading measure on the form fields', () => {
