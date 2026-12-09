@@ -28,3 +28,8 @@ the specification instead of restating it.
 module of this repository and never a file below `doc/`; the design text sections link the catalogue files instead of
 restating the keys they carry, and an unbuilt key lives in a "Texts to add" table until the plan that implements it
 lands.
+** link:003-operator-channel-sandbox-first.adoc[003 The Operator Channel Is Confined by the Harness Sandbox, Not by a
+Local Proof of Presence]: the boundary between a model's shell and the operator endpoints is the harness's OS-level
+sandbox where it is on and configured; the bundles' permission rules stay as defence in depth and the CLI checks guard
+against accidental invocation; the product adds no passphrase, operator session or OS presence prompt, and device roles
+with step-up stay deferred.
