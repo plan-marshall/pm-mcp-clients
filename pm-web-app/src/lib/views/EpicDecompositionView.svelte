@@ -103,6 +103,9 @@
   }
 
   onDestroy(() => {
+    // The tab named this epic while it stood: leaving the page drops that name, as the epic's own
+    // page does, so the next route keeps its own loading text rather than a stale title.
+    runtimeStore.update((s) => ({ ...s, currentEpicTitle: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
       unsubscribeEvents = null;
@@ -126,6 +129,18 @@
         if (generation !== loadGeneration) return;
         projectId = resource.project_id;
         projectResolvedFor = targetId;
+        // The tab names the epic as the epic's own page does: read its title once per epic. A title
+        // that cannot be read leaves the tab's loading text; the cut below still loads.
+        try {
+          const process = await apiClient.getEpicProcess(targetId);
+          if (generation !== loadGeneration) return;
+          runtimeStore.update((s) => ({
+            ...s,
+            currentEpicTitle: process.title ? { epicId: targetId, title: process.title } : null,
+          }));
+        } catch {
+          // The cut is the page's subject; a failed title read must not blank it.
+        }
       }
       const nextCut = await apiClient.getDecomposition(projectId, targetId);
       if (generation !== loadGeneration) return;

@@ -1264,7 +1264,6 @@
               actionLabel={$t('project.page.back')}
               onAct={() => navigateTo('projects')}
               titleLevel={2}
-              announce={false}
             />
           </div>
         {/if}

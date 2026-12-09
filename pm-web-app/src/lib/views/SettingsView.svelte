@@ -1781,11 +1781,17 @@
 
   .settings-section {
     margin-bottom: var(--space-8);
-    /*
-     * The dashboard page is 1440 px wide; a settings form keeps the measure the design names for a
-     * reading column, the reading view's own bound of 480 px (`README.adoc`, the content bound),
-     * instead of stretching a label and its control across the page.
-     */
+  }
+
+  /*
+   * The dashboard page is 1440 px wide; the reading measure the design names for a reading column
+   * (`README.adoc`, the content bound, 480 px) belongs to the form content, never to the section:
+   * the paired-devices table keeps the dashboard's width instead of sitting in a 480 px scroller.
+   */
+  .settings-section :global(.field),
+  .settings-section :global(.radio-group),
+  .settings-section .field-row,
+  .settings-section .form-footer {
     max-width: 480px;
   }
 
