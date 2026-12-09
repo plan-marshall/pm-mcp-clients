@@ -43,7 +43,8 @@ public final class NeedsCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Option(names = "--json", description = "Prints the needs list as JSON.")
+    @Option(names = "--json", descriptionKey = "operator.json.option.needs",
+                        description = "Prints the needs list as JSON.")
     boolean json;
 
     @Option(names = "--page", description = "The page of the list to print, 1-based.")

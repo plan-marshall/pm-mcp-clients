@@ -85,7 +85,8 @@ final class StatusCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Option(names = "--json", description = "Prints the status as JSON.")
+    @Option(names = "--json", descriptionKey = "operator.json.option.status",
+                        description = "Prints the status as JSON.")
     boolean json;
 
     @Option(names = "--project", description = "Target project ID")
@@ -138,7 +139,13 @@ final class StatusCommand implements Callable<Integer> {
         }
 
         if (json) {
-            printStatusJson(out, statusRead);
+            try {
+                printStatusJson(out, statusRead);
+            } catch (RuntimeUnavailableException _) {
+                // The runtime dropped between the status read and the project's detail read: the run
+                // answers the stopped runtime, exactly as the first read does.
+                return notRunning();
+            }
             return 0;
         }
 

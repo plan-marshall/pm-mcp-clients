@@ -67,7 +67,7 @@ A project's onboarding that has not reached its enrolment has no project id yet 
 |its state: `ready`, `setup open`, or `released`, the words `state.project.*` (in the web app a `StatusLabel`)
 
 |Needs the operator
-|the marker with its count and its first reason, as in Running Work (link:plan-overview.adoc#project-row[A Project]); what the setup needs is the reason `setup`, never a technical key: a credential the onboarding still owes and a provider check only the setup can fix are `setup` (link:needs-and-find.adoc#reasons[What Waits]), and the provider is named where its act opens (in the web app a `ReasonBadge`)
+|the marker with its count and its first reason, as in Running Work (link:plan-overview.adoc#project-row[A Project]); the terminal draws it in words instead, `needs you: N` (`braucht dich: N`), first among the row's facts (link:../terminal-client/17-projects.adoc#explorer[Terminal Client, The Explorer]); what the setup needs is the reason `setup`, never a technical key: a credential the onboarding still owes and a provider check only the setup can fix are `setup` (link:needs-and-find.adoc#reasons[What Waits]), and the provider is named where its act opens (in the web app a `ReasonBadge`)
 
 |Work
 |its active plans and epics, counted apart; nothing when none runs

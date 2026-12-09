@@ -1,0 +1,31 @@
+# PLAN-250's terminal check: the explorer row of the reserved need words and the per-fact roles at
+# 80 and 60 columns with a project id long enough to crowd them, the printed reports and the printed
+# cleanup job, and the console's own `reports` listing, of the subject text that no longer repeats
+# the plan's name, in both languages.
+#
+# One capture per line, pipe separated:
+#   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys | broadcast | expected exit
+#
+# The explorer enters the scenario's `explorer.long-id` state; its project
+# `plan-marshall-observability-and-operator-channel-residue-service` is 64 characters long, so at 60
+# and 80 columns the facts have no room unless the need words' width is reserved.
+
+explorer-120x30-en | running-work | - | projects | q | 120x30 | en_US.UTF-8 | - | -
+explorer-120x30-long-id-en | running-work | explorer.long-id | projects | q | 120x30 | en_US.UTF-8 | - | -
+explorer-80x24-en | running-work | explorer.long-id | projects | q | 80x24 | en_US.UTF-8 | - | -
+explorer-60x24-en | running-work | explorer.long-id | projects | q | 60x24 | en_US.UTF-8 | - | -
+explorer-80x24-de | running-work | explorer.long-id | projects | q | 80x24 | de_DE.UTF-8 | - | -
+explorer-60x24-de | running-work | explorer.long-id | projects | q | 60x24 | de_DE.UTF-8 | - | -
+
+reports-printed-en | running-work | - | reports | - | 120x30 | en_US.UTF-8 | - | - | - | 0
+reports-printed-de | running-work | - | reports | - | 120x30 | de_DE.UTF-8 | - | - | - | 0
+
+cleanup-job-en | reports-and-system | - | cleanup | - | 120x30 | en_US.UTF-8 | - | - | - | 0
+cleanup-job-de | reports-and-system | - | cleanup | - | 120x30 | de_DE.UTF-8 | - | - | - | 0
+
+# The console's own `reports` listing: the base capture is the prompt, the `.after` screen is the
+# console after `reports` printed the list, and `exit` leaves it.
+console-reports-en | reports-and-system | - |  | exit\n | 120x30 | en_US.UTF-8 | - | reports\n
+console-reports-de | reports-and-system | - |  | exit\n | 120x30 | de_DE.UTF-8 | - | reports\n
+
+overview-by-epic-en | running-work | - | plans --project pm-mcp-clients --by epic | q | 120x30 | en_US.UTF-8 | - | -

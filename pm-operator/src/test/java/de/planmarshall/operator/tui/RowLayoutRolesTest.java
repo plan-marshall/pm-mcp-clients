@@ -405,7 +405,7 @@ class RowLayoutRolesTest {
     class Explorer {
 
         private TuiRow projectRow() {
-            var project = new EnrolledProject(PROJECT, PROJECT, null, ProjectReadiness.READY, null, 2, 0, 0,
+            var project = new EnrolledProject(PROJECT, PROJECT, null, ProjectReadiness.READY, null, 2, 3, 1,
                                 Instant.parse("2026-10-20T12:00:00Z"), true, false);
             var rows = new ProjectsExplorerLevel(new ProjectExplorer(List.of(project), List.of(), List.of(),
                                 List.of()), false).rows("en",
@@ -415,18 +415,21 @@ class RowLayoutRolesTest {
         }
 
         @Test
-        @DisplayName("a project that needs the operator names the need first among its facts, in the attention role")
+        @DisplayName("a project that needs the operator names the need first among its facts, and only the need words take the attention role")
         void needNamedInWords() {
-            var facts = cells(projectRow()).getLast().text();
+            var segments = cells(projectRow());
             assertAll(
-                                () -> assertTrue(facts.startsWith("needs you: 2 \u00b7 ready"), facts),
-                                () -> assertEquals(Style.Role.ATTENTION, roleOf(cells(projectRow()), facts)));
+                                () -> assertEquals(Style.Role.ATTENTION, roleOf(segments, "needs you: 2")),
+                                () -> assertEquals(Style.Role.DONE, roleOf(segments, "ready")),
+                                () -> assertEquals(Style.Role.MUTED, roleOf(segments, "3 plans")),
+                                () -> assertEquals(Style.Role.MUTED, roleOf(segments, "2 min ago")));
         }
 
         @Test
         @DisplayName("the facts cell keeps its whole text with the roles switched off")
         void plainTextUnchanged() {
-            assertPlainCell(projectRow(), RowLayout.Kind.FACTS, "needs you: 2 \u00b7 ready \u00b7 2 min ago");
+            assertPlainCell(projectRow(), RowLayout.Kind.FACTS,
+                                "needs you: 2 \u00b7 ready \u00b7 3 plans \u00b7 1 epic \u00b7 2 min ago");
         }
     }
 

@@ -14,6 +14,7 @@ import com.fasterxml.jackson.core.JsonParser;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -176,8 +177,7 @@ public record HarnessEnrolmentResource(
         var digest = JsonTree.string(map, FIELD_SHA256_DIGEST);
         if (client == null || executablePath == null || version == null || digest == null) {
             throw new JsonFormatException("Missing required fields for HarnessEnrolmentResource: "
-                    + FIELD_CLIENT + ", " + FIELD_EXECUTABLE_PATH + ", " + FIELD_VERSION + " or "
-                    + FIELD_SHA256_DIGEST);
+                    + String.join(", ", missingMembers(client, executablePath, version, digest)));
         }
         var wireStatus = JsonTree.string(map, FIELD_STATUS);
         var status = Status.fromWire(wireStatus);
@@ -190,6 +190,31 @@ public record HarnessEnrolmentResource(
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new JsonFormatException("Invalid HarnessEnrolmentResource: " + e.getMessage());
         }
+    }
+
+    /**
+     * @param client         the enrolment's client, or {@code null}
+     * @param executablePath the enrolment's executable path, or {@code null}
+     * @param version        the enrolment's version, or {@code null}
+     * @param digest         the enrolment's digest, or {@code null}
+     * @return the names of the members that are absent, in declaration order
+     */
+    private static List<String> missingMembers(@Nullable String client, @Nullable String executablePath,
+                                               @Nullable String version, @Nullable String digest) {
+        var missing = new ArrayList<String>(4);
+        if (client == null) {
+            missing.add(FIELD_CLIENT);
+        }
+        if (executablePath == null) {
+            missing.add(FIELD_EXECUTABLE_PATH);
+        }
+        if (version == null) {
+            missing.add(FIELD_VERSION);
+        }
+        if (digest == null) {
+            missing.add(FIELD_SHA256_DIGEST);
+        }
+        return missing;
     }
 
     /**

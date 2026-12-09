@@ -28,6 +28,7 @@ import de.planmarshall.api.project.EnrolledProject;
 import de.planmarshall.api.project.ProjectExplorer;
 import de.planmarshall.api.project.ProjectReadiness;
 import de.planmarshall.operator.tui.RowLayout;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiRow;
 import de.planmarshall.operator.tui.TuiSegment;
 
@@ -153,6 +154,62 @@ class ProjectsExplorerLevelTest {
         }
         assertEquals("\u2605 " + projectId + " " + expectedFacts, text(layout.compose(80, false)),
                             "below 100 columns the row is the plain one, with no grid applied");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        en | needs you: 2
+                        de | braucht dich: 2
+                        """)
+    @DisplayName("a long project id leaves the need words whole at 80 and at 60 columns")
+    void longIdKeepsTheNeedWords(String locale, String expectedNeed) {
+        var projectId = "p" + Generators.letterStrings(70, 90).next().toLowerCase(Locale.ROOT);
+        assertTrue(projectId.length() >= 70, projectId);
+        var explorer = new ProjectExplorer(
+                            List.of(project(projectId, false, ProjectReadiness.READY, 2, 0, 0,
+                                                "2026-10-20T11:58:00Z")),
+                            List.of(), List.of(), List.of());
+        var row = new ProjectsExplorerLevel(explorer, false).rows(locale, CLOCK).stream()
+                            .filter(candidate -> candidate.id().endsWith(projectId))
+                            .findFirst().orElseThrow();
+        var layout = row.layout();
+        assertNotNull(layout, "the explorer row carries the grid");
+
+        for (var columns : new int[]{80, 60}) {
+            var drawn = text(layout.compose(columns, false));
+            assertTrue(drawn.contains(expectedNeed), "at " + columns + " columns: " + drawn);
+        }
+    }
+
+    @Test
+    @DisplayName("the row stays within its columns whatever the cut suffix needs, and the need words keep their count")
+    void theReservedFactsKeepTheRowWithinItsColumns() {
+        var locale = "en";
+        var expectedNeed = "needs you: 2";
+        for (var length : new int[]{62, 63, 64, 65, 66}) {
+            var projectId = "p" + Generators.letterStrings(length - 1, length - 1).next()
+                                .toLowerCase(Locale.ROOT);
+            var explorer = new ProjectExplorer(
+                                List.of(project(projectId, true, ProjectReadiness.READY, 2, 3, 1,
+                                                    "2026-10-20T11:58:00Z")),
+                                List.of(), List.of(), List.of());
+            var layout = new ProjectsExplorerLevel(explorer, false).rows(locale, CLOCK).stream()
+                                .filter(candidate -> candidate.id().endsWith(projectId))
+                                .findFirst().orElseThrow().layout();
+            assertNotNull(layout, "the explorer row carries the grid");
+
+            for (var columns : new int[]{80, 60}) {
+                for (var ascii : new boolean[]{false, true}) {
+                    var drawn = text(layout.compose(columns, false, ascii));
+                    assertTrue(TuiLayout.displayWidth(drawn) <= columns,
+                                        "an id of " + length + " at " + columns + " columns, ascii=" + ascii
+                                                            + ": " + drawn);
+                    assertTrue(drawn.contains(expectedNeed),
+                                        "an id of " + length + " at " + columns + " columns, ascii=" + ascii
+                                                            + " lost the need words: " + drawn);
+                }
+            }
+        }
     }
 
     private static String text(List<TuiSegment> segments) {

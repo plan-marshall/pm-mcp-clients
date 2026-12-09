@@ -79,7 +79,8 @@ public final class SystemCommand implements Callable<Integer> {
     @Option(names = "--watch", description = "Watch updates")
     boolean watch;
 
-    @Option(names = "--json", description = "Output raw JSON")
+    @Option(names = "--json", descriptionKey = "operator.json.option.system",
+                        description = "Output raw JSON")
     boolean json;
 
     SystemCommand(OperatorContext context) {

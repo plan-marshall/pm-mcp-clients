@@ -47,9 +47,15 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
 ----
 plan-marshall  Projects                                                                                     ● connected
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Being added
+▶ ~/git/cui-parent   identity (2 of 10)
+  Favourites
+  ★ pm-mcp-clients                         needs you: 2 · ready · 3 plans · 1 epic
+  Recent
+  pm-mcp-core                              ready · 2 plans · 0 epics
   All projects · by name
-▶ plan-marshall                            needs you: 1 · ready · 0 plans · 1 epic
-  pm-mcp-clients                           needs you: 2 · ready · 3 plans · 1 epic
+  plan-marshall-observability-and-operator-channel-residue-service needs you: 2 · ready · 3 plans · 1 epic
+  ★ pm-mcp-clients                         needs you: 2 · ready · 3 plans · 1 epic
   pm-mcp-core                              ready · 2 plans · 0 epics
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ↑↓ move   Enter actions   ? help   q leave   * favourite   s sort   / filter   + add
@@ -57,6 +63,7 @@ plan-marshall  Projects                                                         
 
 * *Being added*: a project's onboarding that has not reached its enrolment yet, by the path of its checkout and the step it waits at; it has no id yet. Once enrolled, the project is listed by its id like every other, with `setup open` until it is ready, and it names what waits in words, `needs you: N` (`braucht dich: N`), only while something waits for the operator — its setup included, never while the setup runs by itself; what the setup needs is read where its act opens, never as a technical key on the row (link:../shared/project-explorer.adoc#project-row[Project Explorer, A Project]).
 * A released project is listed with `released`; an unenrolled one is not listed.
+* *The row's roles*: `needs you: N` (`braucht dich: N`) is never cut — the row reserves its width before the title takes any, so a long project id is shortened instead — and it alone takes the attention colour; `ready` is done, `released` muted and `setup needs` attention, as in the printed list, and the counts and the age stay muted.
 
 `Enter` on a project opens its actions in place:
 
@@ -354,15 +361,15 @@ pm ›
 ----
 pm › projects --list
 Being added
-    /home/oliver/git/cui-parent   Identity (2 of 10)
+    /home/oliver/git/cui-parent   identity (2 of 10)
 Favourites
-  ★ pm-mcp-clients    ready   needs you: 2 · decision   3 plans · 1 epic   2 min ago
-  ★ pm-mcp-core       ready   2 plans   9 min ago
+  ★ pm-mcp-clients   ready   needs you: 2   3 plans · 1 epic   2 min ago
+  ★ pm-mcp-core      ready   2 plans   9 min ago
 Recent
-    plan-marshall     setup open   needs you: setup   1 d ago
+    plan-marshall    setup needs: credential sonar   needs you: 1   1 d ago
 All projects (by name)
-    API-Sheriff       ready   last month
-    legacy-portal     released   2 months ago
+    API-Sheriff      ready   last month
+    legacy-portal    released   2 months ago
     …
 pm ›
 ----
