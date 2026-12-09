@@ -215,7 +215,7 @@ public final class RowLayout {
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = gridRoom(columns, content, head);
-        int titleWidth = Math.min(gridTitleWidth(head, facts, room), Math.max(0, room - factsReserve));
+        int titleWidth = Math.clamp(room - factsReserve, 0, gridTitleWidth(head, facts, room));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, true);
     }
@@ -756,9 +756,12 @@ public final class RowLayout {
         public Builder cell(Kind kind, List<TuiSegment> segments) {
             var safe = new ArrayList<TuiSegment>(segments.size());
             for (var segment : segments) {
-                if (!segment.text().isEmpty()) {
-                    safe.add(new TuiSegment(TuiLayout.sanitizeCell(segment.text()), segment.role()));
+                if (segment.text().isEmpty()) {
+                    continue;
                 }
+                var text = TuiLayout.sanitizeCell(segment.text());
+                var role = segment.role();
+                safe.add(role == null ? TuiSegment.plain(text) : TuiSegment.styled(text, role));
             }
             if (!safe.isEmpty() || isFixed(kind)) {
                 cells.add(new Cell(kind, safe));

@@ -175,6 +175,32 @@ public record HarnessEnrolmentResource(
         var executablePath = JsonTree.string(map, FIELD_EXECUTABLE_PATH);
         var version = JsonTree.string(map, FIELD_VERSION);
         var digest = JsonTree.string(map, FIELD_SHA256_DIGEST);
+        if (client == null || executablePath == null || version == null || digest == null) {
+            throw new JsonFormatException("Missing required fields for HarnessEnrolmentResource: "
+                    + String.join(", ", missingMembers(client, executablePath, version, digest)));
+        }
+        var wireStatus = JsonTree.string(map, FIELD_STATUS);
+        var status = Status.fromWire(wireStatus);
+        if (status == null) {
+            throw new JsonFormatException("Unknown harness enrolment status: " + wireStatus);
+        }
+        try {
+            // the constructor validates each member, so a malformed document is refused here
+            return new HarnessEnrolmentResource(client, executablePath, version, digest, status);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new JsonFormatException("Invalid HarnessEnrolmentResource: " + e.getMessage());
+        }
+    }
+
+    /**
+     * @param client         the enrolment's client, or {@code null}
+     * @param executablePath the enrolment's executable path, or {@code null}
+     * @param version        the enrolment's version, or {@code null}
+     * @param digest         the enrolment's digest, or {@code null}
+     * @return the names of the members that are absent, in declaration order
+     */
+    private static List<String> missingMembers(@Nullable String client, @Nullable String executablePath,
+                        @Nullable String version, @Nullable String digest) {
         var missing = new ArrayList<String>(4);
         if (client == null) {
             missing.add(FIELD_CLIENT);
@@ -188,21 +214,7 @@ public record HarnessEnrolmentResource(
         if (digest == null) {
             missing.add(FIELD_SHA256_DIGEST);
         }
-        if (!missing.isEmpty()) {
-            throw new JsonFormatException("Missing required fields for HarnessEnrolmentResource: "
-                    + String.join(", ", missing));
-        }
-        var wireStatus = JsonTree.string(map, FIELD_STATUS);
-        var status = Status.fromWire(wireStatus);
-        if (status == null) {
-            throw new JsonFormatException("Unknown harness enrolment status: " + wireStatus);
-        }
-        try {
-            // the constructor validates each member, so a malformed document is refused here
-            return new HarnessEnrolmentResource(client, executablePath, version, digest, status);
-        } catch (IllegalArgumentException | NullPointerException e) {
-            throw new JsonFormatException("Invalid HarnessEnrolmentResource: " + e.getMessage());
-        }
+        return missing;
     }
 
     /**
