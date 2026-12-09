@@ -839,6 +839,89 @@ describe('OverviewView component', () => {
     expect(screen.getByTestId('overview-refresh-error')).toBeInTheDocument();
   });
 
+  it('drops the previous project’s detail-refresh notice when another project’s read is pending', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    // A background read of the shown project is refused: its notice says so.
+    const detail = vi
+      .spyOn(apiClient, 'getProjectDetail')
+      .mockRejectedValue(new ClientError('timeout'));
+    onEvent?.('project.changed');
+    expect(await screen.findByTestId('overview-refresh-error')).toBeInTheDocument();
+
+    // The next project’s first read stays pending: the old project’s notice must be gone.
+    detail.mockReturnValue(new Promise<ProjectDetailResponse>(() => {}));
+    await fireEvent.click(screen.getByRole('link', { name: /pm-mcp-core/ }));
+
+    await waitFor(() => expect(screen.queryByTestId('overview-refresh-error')).toBeNull());
+  });
+
+  it('shows only the newly chosen project’s error when its first read is refused', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    const detail = vi.spyOn(apiClient, 'getProjectDetail');
+    detail.mockRejectedValueOnce(new ClientError('timeout'));
+    onEvent?.('project.changed');
+    expect(await screen.findByTestId('overview-refresh-error')).toBeInTheDocument();
+
+    detail.mockImplementation(async (id: string) => {
+      if (id === 'pm-mcp-core') throw new ClientError('timeout');
+      return mockDetailClients;
+    });
+    await fireEvent.click(screen.getByRole('link', { name: /pm-mcp-core/ }));
+
+    expect(await screen.findByTestId('overview-detail-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('overview-refresh-error')).toBeNull();
+  });
+
+  it('keeps the refresh running until the last of two overlapping refreshes ends', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    const projects = vi.spyOn(apiClient, 'getProjects');
+    projects.mockClear();
+    let rejectSecond: () => void = () => {};
+    let call = 0;
+    projects.mockImplementation(() => {
+      call += 1;
+      if (call === 1) {
+        return Promise.reject(new ClientError('timeout'));
+      }
+      return new Promise<ProjectOverviewResponse>((_resolve, reject) => {
+        rejectSecond = () => reject(new ClientError('timeout'));
+      });
+    });
+
+    // Two events in one tick start two refreshes that overlap.
+    onEvent?.('project.changed');
+    onEvent?.('project.changed');
+
+    await waitFor(() => expect(projects).toHaveBeenCalledTimes(2));
+    const retry = await screen.findByTestId('overview-refresh-retry');
+    // The first, refused read has answered; the second still runs, so the retry stays busy.
+    await waitFor(() => expect(retry).toHaveAttribute('aria-busy', 'true'));
+
+    rejectSecond();
+    await waitFor(() => expect(retry).not.toHaveAttribute('aria-busy'));
+  });
+
   it('re-reads the pinned project’s detail when the project list refreshes', async () => {
     let onEvent: ((event: string) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
