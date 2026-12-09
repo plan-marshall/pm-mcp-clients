@@ -144,8 +144,7 @@ from the ended-work resource on demand.
 [#UX-P-03]
 == UX-P-03: Four Page Templates
 
-Status:: `open` — `UX-V-04` `fail`: three views set their own page width outside the templates,
-`SettingsView.svelte:1739`, `CleanupView.svelte:704` and `ProjectExplorerView.svelte:1698` (`../verification-results/verify-web-work-views.adoc`). The four templates of `PLAN-43` are in `pm-web-app/src/lib/templates/`.
+Status:: `done` — the four templates are `PLAN-43`'s (`pm-web-app/src/lib/templates/`) and `PLAN-249` moved the last three views onto them; the page-width guard covers every view that sits on a template and is green.
 
 Resolves: UX-F-10, UX-F-11, UX-F-12 (part).
 
