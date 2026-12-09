@@ -142,9 +142,9 @@ class WorkActionsClientTest {
         client.openChat("entry-decision", subject);
         client.openChat("workspace-decision", subject);
         try (var planEvents = client.openEvents("plan-decision", subject);
-                        var epicEvents = client.openEvents("epic-decision", subject);
-                        var entryEvents = client.openEvents("entry-decision", subject);
-                        var workspaceEvents = client.openEvents("workspace-decision", subject)) {
+             var epicEvents = client.openEvents("epic-decision", subject);
+             var entryEvents = client.openEvents("entry-decision", subject);
+             var workspaceEvents = client.openEvents("workspace-decision", subject)) {
             assertEquals(200, planEvents.status());
             assertEquals(200, epicEvents.status());
             assertEquals(200, entryEvents.status());
@@ -153,15 +153,15 @@ class WorkActionsClientTest {
 
         assertAll(
                             () -> assertEquals(List.of(
-                                                "POST /api/v1/plans/" + scope + "/decisions/" + question + "/chat",
-                                                "POST /api/v1/epics/" + scope + "/decisions/" + question + "/chat",
-                                                "POST /api/v1/entries/" + scope + "/decisions/" + question + "/chat",
-                                                "POST /api/v1/projects/" + scope + "/workspace/decisions/" + question
-                                                                    + "/chat",
-                                                "GET /api/v1/plans/" + scope + "/events",
-                                                "GET /api/v1/epics/" + scope + "/events",
-                                                "GET /api/v1/entries/" + scope + "/events",
-                                                "GET /api/v1/projects/" + scope + "/workspace/events"),
+                                                                    "POST /api/v1/plans/" + scope + "/decisions/" + question + "/chat",
+                                                                    "POST /api/v1/epics/" + scope + "/decisions/" + question + "/chat",
+                                                                    "POST /api/v1/entries/" + scope + "/decisions/" + question + "/chat",
+                                                                    "POST /api/v1/projects/" + scope + "/workspace/decisions/" + question
+                                                                                        + "/chat",
+                                                                    "GET /api/v1/plans/" + scope + "/events",
+                                                                    "GET /api/v1/epics/" + scope + "/events",
+                                                                    "GET /api/v1/entries/" + scope + "/events",
+                                                                    "GET /api/v1/projects/" + scope + "/workspace/events"),
                                                 requests));
     }
 

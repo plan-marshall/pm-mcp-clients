@@ -1113,8 +1113,8 @@ public final class AnswerCommand implements Callable<Integer> {
             return outcome.proposedAnswer() == null
                                 ? DecisionChatOutcome.NONE
                                 : new DecisionChatOutcome(
-                                                    readOwnWords(session, envelope, locale, outcome.proposedAnswer()),
-                                                    false);
+                                readOwnWords(session, envelope, locale, outcome.proposedAnswer()),
+                                false);
         } catch (OperatorRefusedException refused) {
             session.out().println(OutputSafety.stripControlSequences(refused.message(locale)));
             session.out().flush();
@@ -1159,7 +1159,7 @@ public final class AnswerCommand implements Callable<Integer> {
             var projectId = Objects.requireNonNull(envelope.project(), PROJECT_KEY);
             return notBlank(envelope.askingRole())
                                 ? new DecisionChatTarget("workspace-decision",
-                                                    projectId + "/" + envelope.id(), projectId)
+                                projectId + "/" + envelope.id(), projectId)
                                 : null;
         }
         return null;
