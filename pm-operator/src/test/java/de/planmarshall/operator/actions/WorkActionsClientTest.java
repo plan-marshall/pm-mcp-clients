@@ -58,6 +58,57 @@ class WorkActionsClientTest {
     }
 
     @Test
+    @DisplayName("awaitReply on an entry chat ends at the interrupt instead of reading on")
+    void awaitReplyStopsOnInterrupt() throws Exception {
+        var entryId = "ent-" + Generators.letterStrings(4, 10).next();
+        var operatorTurn = "T-1";
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        var chatJson = """
+                            {"id":"C-1","subject":{"kind":"entry","id":"%s"},\
+                            "role":{"name":"refine","model":"sonnet"},"scope":"entry","state":"chat.reply",\
+                            "context":{"knows":[],"as_of":"2026-10-19T10:00:05Z"},"turns":[\
+                            {"turn_id":"T-1","kind":"message","author":"operator","status":"complete",\
+                             "format":"plain","untrusted":false,"text":"hi","steps":[],"refs":[],\
+                             "at":"2026-10-19T10:00:00Z"},\
+                            {"turn_id":"T-2","kind":"message","author":"refine","status":"streaming",\
+                             "format":"plain","untrusted":false,"model":"sonnet","text":"","steps":[],"refs":[],\
+                             "at":"2026-10-19T10:00:05Z"}]}"""
+                            .formatted(entryId);
+        fixture.start((request, response) -> {
+            if (ChatRoutes.entry(entryId).chat().equals(request.target())) {
+                reads.incrementAndGet();
+                response.json(200, chatJson);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var finished = new java.util.concurrent.atomic.AtomicReference<de.planmarshall.api.chat.ChatResource>();
+        var aborted = new java.util.concurrent.atomic.AtomicBoolean();
+        var thread = Thread.ofPlatform().start(() -> {
+            try {
+                finished.set(client.awaitReply("entry", entryId, operatorTurn, null));
+            } catch (IOException _) {
+                aborted.set(true);
+            }
+        });
+        var deadline = System.nanoTime() + java.time.Duration.ofSeconds(5).toNanos();
+        while (reads.get() == 0 && System.nanoTime() < deadline) {
+            Thread.onSpinWait();
+        }
+        thread.interrupt();
+        thread.join(java.time.Duration.ofSeconds(10));
+
+        assertAll(
+                            () -> assertTrue(reads.get() >= 1, "the wait read the chat at least once"),
+                            () -> assertTrue(reads.get() <= 2,
+                                                "the interrupt ends the wait instead of reading on: " + reads.get()),
+                            () -> assertTrue(!thread.isAlive(), "the waiting thread ends at the interrupt"),
+                            () -> assertTrue(finished.get() != null || aborted.get(),
+                                                "the wait returns its last read or ends at the aborted read"));
+    }
+
+    @Test
     @DisplayName("entry chat operations and event stream reach the entry's routes")
     void reachesEntryChatRoutes() throws Exception {
         var entryId = "ent-" + Generators.letterStrings(4, 10).next();
