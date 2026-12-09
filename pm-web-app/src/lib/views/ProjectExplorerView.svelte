@@ -23,6 +23,7 @@
   import StatusLabel from '../components/StatusLabel.svelte';
   import ReasonBadge from '../components/ReasonBadge.svelte';
   import FilterInput from '../components/FilterInput.svelte';
+  import SelectField from '../components/SelectField.svelte';
   import Toggle from '../components/Toggle.svelte';
   import Tabs from '../components/Tabs.svelte';
   import ErrorState from '../components/ErrorState.svelte';
@@ -1045,19 +1046,17 @@
 
           <div class="explorer-sort">
             <label for="sort-select" class="sort-label">{$t('project.explorer.sort_label')}</label>
-            <select
+            <SelectField
               id="sort-select"
-              class="sort-select"
+              ariaLabel={$t('project.explorer.sort_label')}
+              options={[
+                { value: 'name', label: $t('project.explorer.by_name') },
+                { value: 'most_used', label: $t('project.explorer.most_used') },
+              ]}
               value={sortBy}
-              onchange={(event) =>
-                (sortBy = (event.currentTarget as HTMLSelectElement).value as
-                  | 'name'
-                  | 'most_used')}
-              data-testid="project-sort-select"
-            >
-              <option value="name">{$t('project.explorer.by_name')}</option>
-              <option value="most_used">{$t('project.explorer.most_used')}</option>
-            </select>
+              onchange={(value) => (sortBy = value as 'name' | 'most_used')}
+              testid="project-sort-select"
+            />
           </div>
         </div>
       </header>
@@ -1782,15 +1781,6 @@
   .sort-label {
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
-  }
-
-  .sort-select {
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-surface);
-    color: var(--color-text-primary);
-    font-size: var(--text-sm);
   }
 
   .explorer-loading {

@@ -2412,8 +2412,9 @@
                 >{formatTokensLine(plan.tokens_so_far, $currentLocale)}</span
               >
               {#if !plan.tokens_so_far.none_yet}
-                <button
-                  class="tokens-toggle"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   aria-expanded={showTokenBreakdown}
                   aria-controls="plan-token-breakdown"
                   onclick={toggleTokenBreakdown}
@@ -2422,7 +2423,7 @@
                   {showTokenBreakdown
                     ? $t('plan.view.tokens_detail_hide')
                     : $t('plan.view.tokens_detail')}
-                </button>
+                </Button>
               {/if}
             </div>
 
@@ -2499,9 +2500,9 @@
             {#if changeSize}
               <div class="plan-change-size" data-testid="plan-change-size-row">
                 <span class="tokens-label">{$t('plan.change.so_far')}</span>
-                <button
-                  type="button"
-                  class="change-size-link mono"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   data-testid="plan-change-size"
                   onclick={() => {
                     if (activeTab !== 'changes') {
@@ -2510,7 +2511,7 @@
                   }}
                 >
                   {changeText(changeSize)}
-                </button>
+                </Button>
               </div>
             {/if}
 
@@ -2757,24 +2758,6 @@
     color: var(--color-text-secondary);
   }
 
-  .change-size-link {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--color-brand);
-    cursor: pointer;
-    font-size: var(--text-xs);
-  }
-
-  .change-size-link:hover {
-    text-decoration: underline;
-  }
-
-  .change-size-link:focus-visible {
-    outline: 2px solid transparent;
-    box-shadow: var(--focus-ring);
-  }
-
   .plan-changes-panel {
     flex: 1 1 auto;
     min-block-size: 0;
@@ -2792,21 +2775,6 @@
 
   .tokens-value {
     font-weight: 500;
-  }
-
-  .tokens-toggle {
-    background: none;
-    border: none;
-    padding: 0;
-    color: var(--color-brand);
-    cursor: pointer;
-    font-size: var(--text-xs);
-    font-family: inherit;
-    text-decoration: underline;
-  }
-
-  .tokens-toggle:hover {
-    color: var(--color-brand-hover);
   }
 
   .ended-banner {
