@@ -10,6 +10,8 @@ Paths are relative to `pm-web-app/src/` unless stated.
 [#CC-P-01]
 == CC-P-01: A Display Layer for Server Values
 
+Status:: `open` — `CC-V-02` `fail`: the phase enumeration carries six values where the design names seven, and no `phase.name.sanity-check` key exists (`verification-results/verify-web-texts.adoc`). The display layer itself is in `pm-web-app/src/lib/display/` (`PLAN-06`, `PLAN-09`).
+
 Resolves: CC-F-01, CC-F-02.
 
 * New module `lib/display/index.ts`:
@@ -26,6 +28,8 @@ Resolves: CC-F-01, CC-F-02.
 [#CC-P-02]
 == CC-P-02: Catalogue Fixes
 
+Status:: `done` — `PLAN-09` (`web-display-layer`); `CC-V-03` `pass` (one wording differs: the source-row control reads "Entferne sie").
+
 Resolves: CC-F-05, CC-F-12.
 
 Fix every string in the table of link:findings.adoc#CC-F-05[CC-F-05] in the runtime's message catalogue (`de` and `en`),
@@ -36,6 +40,8 @@ and remove terminal key hints from texts the web uses. Loading texts get keys pe
 [#CC-P-03]
 == CC-P-03: Titles with Their Arguments
 
+Status:: `open` — `CC-V-04` `fail`: the plan and epic tab titles carry the ids `fix-relay` and `relay-hardening` where the check expects their titles (`verification-results/verify-web-texts.adoc`).
+
 Resolves: CC-F-03.
 
 * `ROUTE_TITLE_KEYS` becomes `ROUTE_TITLES: Record<AppRoute, (state) => { key, args }>`; plan, epic, start, and project
@@ -45,6 +51,8 @@ Resolves: CC-F-03.
 
 [#CC-P-04]
 == CC-P-04: One Format for Time, Duration, Numbers
+
+Status:: `done` — `PLAN-06` (the shared rule) and `PLAN-16` (`web-time-format-and-locale`); `CC-V-05` `pass`.
 
 Resolves: CC-F-04.
 
@@ -57,6 +65,8 @@ Resolves: CC-F-04.
 
 [#CC-P-05]
 == CC-P-05: Locale Switch Refreshes Everything
+
+Status:: `done` — `PLAN-16` (`web-time-format-and-locale`); `CC-V-05` `pass` (both switch directions leave no foreign word).
 
 Resolves: CC-F-10, CC-F-11.
 
@@ -71,6 +81,8 @@ Resolves: CC-F-10, CC-F-11.
 [#CC-P-06]
 == CC-P-06: Theme Remembered
 
+Status:: `done` — `PLAN-04` (`web-theme-and-titles`), with the in-browser choice from `PLAN-85`; `VD-V-03` `pass`, and the theme clause of `CC-V-04` passes.
+
 Resolves: CC-F-06.
 
 * `localStorage` key `pm_theme` with `light`, `dark`, or `system`; read and write inside `try`/`catch`; missing or
@@ -80,6 +92,8 @@ Resolves: CC-F-06.
 
 [#CC-P-07]
 == CC-P-07: Accessibility Baseline
+
+Status:: `done` — `PLAN-37` (`web-accessibility-baseline`); `CC-V-06` and `CC-V-07` `pass`.
 
 Resolves: CC-F-07.
 
@@ -93,6 +107,8 @@ Resolves: CC-F-07.
 [#CC-P-08]
 == CC-P-08: One Source per Number
 
+Status:: `open` — `CC-V-08` `fail`: four number pairs disagree, among them the cleanup summary against the system banner and the overview's epic counts against its rows (`verification-results/verify-web-work-views.adoc`).
+
 Resolves: CC-F-09.
 
 * A count shown in a head is computed from the same list the view renders (`$derived` from the list, never a second
@@ -101,6 +117,8 @@ Resolves: CC-F-09.
 
 [#CC-P-09]
 == CC-P-09: The Text Guard
+
+Status:: `open` — `CC-V-01` `fail`: the guard has no rule for CC-F-05 ("Broken and repeated strings"); its six rules cover CC-F-01 to CC-F-04 and emoji (`verification-results/verify-web-texts.adoc`).
 
 Resolves: all findings of this folder as a regression guard.
 

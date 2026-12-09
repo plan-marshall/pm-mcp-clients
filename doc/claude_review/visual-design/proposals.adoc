@@ -15,6 +15,8 @@ image::vd-design-system.svg[Design system v2: palette in dark and light, type sc
 [#VD-P-01]
 == VD-P-01: Direction "Calm Control Room"
 
+Status:: `done` — carried by the tokens (`PLAN-12`) and the components (`PLAN-25`, `PLAN-31`, `PLAN-35`); no check names the direction alone, and `VD-V-06` to `VD-V-08` carry no recorded verdict in `verification-results/verify-web-design-system.adoc`.
+
 Resolves: VD-F-01, VD-F-03, VD-F-07.
 
 * Quiet by default, loud only where the operator must act.
@@ -27,6 +29,8 @@ Resolves: VD-F-01, VD-F-03, VD-F-07.
 
 [#VD-P-02]
 == VD-P-02: Colour Tokens
+
+Status:: `done` — `PLAN-12` (`web-design-tokens-v2`); `VD-V-02` `pass` (the focus-ring contrast clause is `not verified`) and `VD-V-03` `pass`.
 
 Resolves: VD-F-03, VD-F-06, VD-F-10.
 
@@ -69,6 +73,8 @@ Rules:
 [#VD-P-03]
 == VD-P-03: Typography
 
+Status:: `done` — `PLAN-12` (`web-design-tokens-v2`); Inter was agreed on 2026-10-25 (`doc/design/web-app/README.adoc:49`), and `VD-V-02`/`VD-V-03` `pass`.
+
 Resolves: VD-F-01, VD-F-04.
 
 [cols="1,1,1,1,3",options="header"]
@@ -96,6 +102,8 @@ Resolves: VD-F-01, VD-F-04.
 [#VD-P-04]
 == VD-P-04: Layout, Spacing, Radius, Elevation, Motion
 
+Status:: `done` — `PLAN-12` (the tokens) and `PLAN-43` (the four page templates in `pm-web-app/src/lib/templates/`).
+
 Resolves: VD-F-05, VD-F-09, VD-F-12.
 
 * Grid: the shell of link:../ux/proposals.adoc#UX-P-02[UX-P-02]; content in a 12-column grid with 24 px gutters; page
@@ -112,6 +120,8 @@ Resolves: VD-F-05, VD-F-09, VD-F-12.
 
 [#VD-P-05]
 == VD-P-05: Components
+
+Status:: `open` — `VD-V-05b` `fail`: the vocabulary lint reports 31 findings in 11 files, and `VD-V-05` is `not verified` for `VoiceInput`, which is on `PENDING_LIST` and has no owner (`verification-results/verify-web-design-system.adoc`).
 
 Resolves: VD-F-02, VD-F-03, VD-F-09, VD-F-11.
 
@@ -178,6 +188,8 @@ Every component lives in `pm-web-app/src/lib/components/` with a test and a stor
 [#VD-P-06]
 == VD-P-06: Iconography
 
+Status:: `done` — `PLAN-19` (`web-ui-icon-set`); the operator chose the project's own set (`doc/design/web-app/README.adoc:50`) and `VD-V-04` `pass`.
+
 Resolves: VD-F-08.
 
 * One UI icon set as SVG on the contract of link:../../design/web-app/workflow-visual-language.adoc[Workflow Visual
@@ -194,6 +206,8 @@ Resolves: VD-F-08.
 [#VD-P-07]
 == VD-P-07: Data Display
 
+Status:: `done` — `PLAN-16` (`web-time-format-and-locale`); `CC-V-05` `pass` (`verification-results/verify-web-texts.adoc`).
+
 Resolves: VD-F-04; carries link:../cross-cutting/proposals.adoc#CC-P-04[CC-P-04].
 
 * Time: relative in lists ("2 h ago", "vor 2 Std."), absolute on hover and in details ("16 Oct, 11:25"), always local
@@ -204,6 +218,8 @@ Resolves: VD-F-04; carries link:../cross-cutting/proposals.adoc#CC-P-04[CC-P-04]
 
 [#VD-P-08]
 == VD-P-08: Brand
+
+Status:: `done` — `PLAN-27` (`web-brand`), continued by `PLAN-130` and `PLAN-131`; the brand pieces are `BrandMark`, `MascotFigure` and `WaitingMark` in `pm-web-app/src/lib/components/`.
 
 Resolves: VD-F-07.
 
@@ -216,6 +232,8 @@ Resolves: VD-F-07.
 
 [#VD-P-09]
 == VD-P-09: Changes to the Design Documents
+
+Status:: `done` — the five documents it names carry the v2 content: `doc/design/web-app/README.adoc#visual-language`, `theme-readability.adoc`, `view-density-and-filtering.adoc`, `brand-mark.adoc` and `components.adoc`.
 
 [cols="2,3",options="header"]
 |===

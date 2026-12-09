@@ -16,6 +16,8 @@ link:../ux/proposals.adoc[UX, Proposals].
 [#UC-P-01]
 === UC-P-01: Every state has a designed screen; no generic state card
 
+Status:: `open` — `UC-V-02` `fail`: three texts match the state-id regex outside a code block (`docs.anthropic.com/en/docs/claude-code/setup` and `opencode.ai/docs/` on `harness.none`, the model-id placeholder on `catalogue.select`); `PLAN-64` built the registry and `screens.registry.test.ts` is green (`verification-results/verify-web-onboarding.adoc`).
+
 Resolves: UC-F-05, UC-F-13, and the generic card in UC-F-02.
 
 * Replace the `{:else}` chain in `pm-web-app/src/lib/views/OnboardingView.svelte` by a registry
@@ -32,6 +34,8 @@ Resolves: UC-F-05, UC-F-13, and the generic card in UC-F-02.
 [#UC-P-02]
 === UC-P-02: Acts derive from the state
 
+Status:: `done` — `PLAN-47` (`web-actions-by-state`); `UC-V-04` `pass`.
+
 Resolves: UC-F-18 (part 2), UC-F-27, UC-F-39.
 
 * One component `ActionBar` (link:../ux/proposals.adoc#UX-P-04[UX-P-04]) takes the acts the server offers for the
@@ -46,6 +50,8 @@ Resolves: UC-F-18 (part 2), UC-F-27, UC-F-39.
 
 [#UC-P-03]
 === UC-P-03: The missing variations of the onboarding
+
+Status:: `open` — `UC-V-05` `fail`: `harness.none` shows the install hints, not the per-harness name, path, failed check, answer and fix; the other clauses pass and three cannot be seen in the mock (`verification-results/verify-web-onboarding.adoc`).
 
 Resolves: UC-F-01 to UC-F-04, UC-F-06 to UC-F-12.
 
@@ -101,6 +107,8 @@ and "Apply mine again".
 [#UC-P-04]
 === UC-P-04: The plan shows its phase workflows and its intent
 
+Status:: `open` — `UC-V-06` `fail`: six phases are drawn where `doc/design/shared/plan-view.adoc:45` names seven; the expanders, the phase narrative and the Intent tab pass (`verification-results/verify-web-work-views.adoc`).
+
 Resolves: UC-F-15 to UC-F-18.
 
 * The plan tree renders an expand control only for a node with children.
@@ -117,6 +125,8 @@ Resolves: UC-F-15 to UC-F-18.
 [#UC-P-05]
 === UC-P-05: Correct feedback for a decision
 
+Status:: `done` — `PLAN-57` (`web-decision-feedback`); `UC-V-07` `pass`.
+
 Resolves: UC-F-19 to UC-F-21.
 
 * The recommendation reads "Recommended: Rebase onto main (by implement)". The option list keeps its marker.
@@ -129,6 +139,8 @@ Resolves: UC-F-19 to UC-F-21.
 [#UC-P-06]
 === UC-P-06: Overview and epic agree with themselves
 
+Status:: `open` — `UC-V-08` `fail`: the epic counts disagree with the rows ("3 plans · 1 epic" over three drawn rows, one of them under "without epic"), and no "showing n of m" bridges them (`verification-results/verify-web-work-views.adoc`).
+
 Resolves: UC-F-23 to UC-F-26, UC-F-29.
 
 * Overview by epic and by plan render from one list of plans; a test asserts both groupings hold the same plans.
@@ -140,6 +152,8 @@ Resolves: UC-F-23 to UC-F-26, UC-F-29.
 
 [#UC-P-07]
 === UC-P-07: Project onboarding and the start gate
+
+Status:: `done` — `PLAN-53` (`web-start-wizard`) and `PLAN-59` (`web-projects-and-onboarding`); `UC-V-10` `pass` (the terminal step and the 20 s gate are `not verified`).
 
 Resolves: UC-F-31, UC-F-34 to UC-F-37.
 
@@ -157,6 +171,8 @@ Resolves: UC-F-31, UC-F-34 to UC-F-37.
 
 [#UC-P-08]
 === UC-P-08: Every scenario state reaches the views it concerns
+
+Status:: `done` — `PLAN-03` (`mock-scenario-states`); `UC-V-01` `pass` (`verification-results/verify-shared-foundation.adoc`).
 
 Resolves: UC-F-12, UC-F-16, UC-F-38, and the "not verified" verdicts.
 
@@ -178,6 +194,8 @@ between the clients.
 
 [#UC-P-09]
 === UC-P-09: New UC-PLN-7 "See What Needs You"
+
+Status:: `done` — `PLAN-08` (`use-case-documents`) added UC-PLN-7 to `03-plans.adoc` and the index, and `PLAN-49`/`PLAN-36` build the two client halves; `UC-V-09` is `not verified` for its `doc-review` clause only.
 
 Resolves: UC-F-46. Target: `03-plans.adoc`, after UC-PLN-6.
 
@@ -211,6 +229,8 @@ Design:: the shared design: no design document yet.
 [#UC-P-10]
 === UC-P-10: New UC-PLN-8 "Go to Work by Name"
 
+Status:: `done` — `PLAN-08` added UC-PLN-8, and `PLAN-46`/`PLAN-84` build the palette and the terminal's `find`; `UC-V-09` is `not verified` for its `doc-review` clause only.
+
 Resolves: UC-F-47. Target: `03-plans.adoc`, after UC-PLN-7.
 
 [source,asciidoc]
@@ -238,6 +258,8 @@ Design:: the shared design: no design document yet.
 [#UC-P-11]
 === UC-P-11: UC-PLN-2: the order of open decisions and the own answer
 
+Status:: `done` — `PLAN-08` (`use-case-documents`); the order is rendered blocking first and the own answer is confirmed with its option (`UC-V-07`).
+
 Resolves: UC-F-48, UC-F-21. Target: UC-PLN-2, `Variations::`.
 
 [source,asciidoc]
@@ -251,6 +273,8 @@ Resolves: UC-F-48, UC-F-21. Target: UC-PLN-2, `Variations::`.
 [#UC-P-12]
 === UC-P-12: UC-PRJ-1: a step that needs the machine's terminal
 
+Status:: `done` — `PLAN-08` (`use-case-documents`); the step is drawn with its command and "Check again" (`ProjectOnboardingView.svelte:801-828`, `not verified` in the mock because no state carries it).
+
 Resolves: UC-F-49. Target: UC-PRJ-1, `Variations::`.
 
 [source,asciidoc]
@@ -262,6 +286,8 @@ Resolves: UC-F-49. Target: UC-PRJ-1, `Variations::`.
 
 [#UC-P-13]
 === UC-P-13: UC-ONB-1: the onboarding only, until onboarded
+
+Status:: `done` — `PLAN-08` (`use-case-documents`); the header carries no navigation before onboarding is done (`UC-V-05`'s header clause passes).
 
 Resolves: UC-F-45. Target: UC-ONB-1, `Variations::`.
 
