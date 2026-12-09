@@ -124,18 +124,21 @@ It exits with code `4`.
 
 *Is it a bug?* Not in the narrow sense. The requirement asks for exactly these checks and records the bypass as an
 accepted residual risk: "a model-driven shell that deliberately defeats them (a pseudo-terminal, a cleared
-environment, indirect invocation) can run operator verbs". The proof that the model cannot produce is deferred to
-`L-1`. The implementation matches the requirement.
+environment, indirect invocation) can run operator verbs". The operator decided on 2026-12-09 that no local proof of
+presence is added, that the boundary is the harness's OS-level sandbox where it is on and configured, and that `L-1`
+keeps device roles with step-up alone (link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]). The
+implementation matches the requirement.
 
 *Is it a good control?* No. It is weak where it should be strong, and strong where it should be absent:
 
 * *Easy to defeat.* This review ran the client with `env -i` under `script(1)`, after the operator agreed. The
   project's own `PtySession` does the same for every PTY test (`builder.environment().clear()`). Any agent that can
   run a shell can do it.
-* *It is not the real boundary.* Two things stop a model from acting as the operator:
-** the host rule that denies the whole binary to the model (`Bash(pm-operator:*)`);
-** the runtime token, which any process of the same OS user can read to call the operator endpoints directly.
-   The gate adds no protection beyond the host rule.
+* *It is not the real boundary.* Neither of the two things that were named as the boundary is one: the host rule that
+  denies the whole binary to the model (`Bash(pm-operator:*)`) matches the command text as written, and the runtime
+  token, which any process of the same OS user can read, lets that process call the operator endpoints directly. The
+  boundary the operator named on 2026-12-09 is the harness's OS-level sandbox, where it is on and configured
+  (link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]).
 * *It costs the developers.* The agent that builds and tests the client cannot run it to check its own work. Every
   PTY test must clear the environment. Reviews like this one need an exception.
 * *It refuses the real operator in some places.* An operator who types `! pm-operator questions` into a Claude Code
@@ -145,8 +148,9 @@ environment, indirect invocation) can run operator verbs". The proof that the mo
   is a silent hole.
 
 Verdict: a requirement that works as written, with a design weakness. Fix the scope now
-(link:#CLI-CC-F-08[CLI-CC-F-08]); replace the guard with a proof of presence when `L-1` is planned
-(link:proposals.adoc#CLI-CC-P-05[CLI-CC-P-05]).
+(link:#CLI-CC-F-08[CLI-CC-F-08]); the operator decided on 2026-12-09 that the boundary is the harness's sandbox and that
+no local proof of presence is planned (link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003],
+link:proposals.adoc#CLI-CC-P-05[CLI-CC-P-05]).
 
 [#CLI-CC-F-08]
 == CLI-CC-F-08: The Gate Covers Read-Only Verbs
