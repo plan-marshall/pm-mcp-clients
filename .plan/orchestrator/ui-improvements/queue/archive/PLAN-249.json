@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-249",
+  "slug": "web-verification-residue",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-249-web-verification-residue",
+  "pr": "#794",
+  "landing": "landings/PLAN-249.md",
+  "seq": 249
+}

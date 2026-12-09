@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-250",
+  "slug": "cli-landing-residue",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-250-cli-landing-residue",
+  "pr": "#796",
+  "landing": "landings/PLAN-250.md",
+  "seq": 250
+}
