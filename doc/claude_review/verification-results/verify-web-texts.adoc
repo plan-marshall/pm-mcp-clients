@@ -172,17 +172,19 @@ start page's, reads as expected.
 |link:../cross-cutting/verification.adoc[CC-V-05]
 |`pass`
 |No ISO timestamp appears in the text the guard scans: its `iso-time` rule reports nothing on any declared view in `de`
-and `en` (theme run). The guard skips model-written subtrees (`[data-model-text]`), code editors (`[data-code-editor]`)
-and code elements (`tests/helpers/textGuard.js:89,233-239`), so a timestamp inside them would go unseen; the mock renders
-no such content on these views. The reports show relative figures with the full date on hover — every row's `.item-time`
-reads "letzten Monat" with `title="16. Okt., 13:25"` (`reports-de.json`, `reports-de.png`). Both directions of the live
-switch leave no foreign word: `en` → `de` turned the whole page German, the only English left being the German
-catalogue's own words ("Live" is `web.frame.live.connected=Live` in `common.de.properties:296`, and "Maschine:
-mock-machine" is the frame's German text); `de` → `en` turned it English again on the system view, with no German word
-left — the one hit, "Design", is the same word in both languages (`.plan/temp/verify-41/lang-switch-de-to-en.json`). The
-recorded language after onboarding is asserted by `onboarding.spec.js:168` ("a fresh browser opens in German after
-onboarding recorded Deutsch for both") and by `chrome.spec.js:113-138` (light and German through a reload), both green in
-the `chromium` run.
+and `en` (theme run). The guard skips model-written subtrees (`[data-model-text]`), unrendered nodes and the whole
+`[data-code-editor]` subtree, including the editor's displayed value (`tests/helpers/textGuard.js:89,233-239,342-357`),
+so a timestamp inside those would go unseen; the mock renders no such content on these views. It does scan code elements
+for `iso-time` and `emoji` (only `raw-enum` and `state-id` are skipped there, `:192-198,272`), and a control's
+placeholder and `aria-label`/`title` are scanned too. The reports show relative figures with the full date on hover —
+every row's `.item-time` reads "letzten Monat" with `title="16. Okt., 13:25"` (`reports-de.json`, `reports-de.png`). Both
+directions of the live switch leave no foreign word: `en` → `de` turned the whole page German, the only English left
+being the German catalogue's own words ("Live" is `web.frame.live.connected=Live` in `common.de.properties:296`, and
+"Maschine: mock-machine" is the frame's German text); `de` → `en` turned it English again on the system view, with no
+German word left — the one hit, "Design", is the same word in both languages
+(`.plan/temp/verify-41/lang-switch-de-to-en.json`). The recorded language after onboarding is asserted by
+`onboarding.spec.js:168` ("a fresh browser opens in German after onboarding recorded Deutsch for both") and by
+`chrome.spec.js:113-138` (light and German through a reload), both green in the `chromium` run.
 |The check's example "vor 9 Tagen" is the relative form of a nine-day-old item; the mock's reports are a month old, so
 the live text is "letzten Monat" with the same shape. The `iso-time` clause holds for the text the guard reads, not for
 the subtrees it deliberately skips.

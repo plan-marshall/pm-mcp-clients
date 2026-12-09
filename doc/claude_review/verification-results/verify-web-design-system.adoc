@@ -158,7 +158,9 @@ and by `NavRail.test.ts:320-327` ("drops the bear class while a mascot figure is
 above. The "never beside the waiting mark" rule (`doc/design/web-app/brand-mark-mascot.adoc:142`) is a design rule with
 no test of its own; the `WaitingMark` appears only inside `ChatTurn` (`ChatTurn.svelte:197`), and no view draws a figure
 beside it.
-|No emoji in rendered text, a monogram where no icon is fetched, and the mascot only on the surfaces of
+|No emoji in the text the guard scans — model-written subtrees (`[data-model-text]`), code editors (`[data-code-editor]`)
+and unrendered nodes are skipped (`tests/helpers/textGuard.js:89,233-239`), and the mock renders no such content on these
+views — a monogram where no icon is fetched, and the mascot only on the surfaces of
 `doc/design/web-app/brand-mark-mascot.adoc#surfaces`.
 
 |link:../visual-design/verification.adoc[VD-V-05]
