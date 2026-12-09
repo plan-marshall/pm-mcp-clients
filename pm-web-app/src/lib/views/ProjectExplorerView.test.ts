@@ -631,6 +631,9 @@ describe('the one project page', () => {
     expect(within(error).getByRole('heading')).toHaveTextContent('There is no such project');
     expect(error).toHaveTextContent('Open the project list and choose a project.');
     expect(within(error).getByRole('button', { name: 'All projects' })).toBeInTheDocument();
+    // The one act goes somewhere: it opens the project list, not only names it.
+    await fireEvent.click(within(error).getByRole('button', { name: 'All projects' }));
+    expect(get(runtimeStore).currentRoute).toBe('projects');
     // The code is the technical detail, folded under Details, never a line of the state's own.
     const details = error.querySelector('details');
     expect(details).not.toBeNull();

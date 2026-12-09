@@ -252,6 +252,13 @@ describe('the decomposition review', () => {
     expect(screen.queryByLabelText('Objective')).toBeNull();
     const instructPanel = screen.getByTestId('decomposition-instruction');
     const textbox = within(instructPanel).getByRole('textbox', { name: 'What should change?' });
+
+    // The dialog's cancel names the close in German too.
+    messagesStore.set(loadMessages('de'));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('instruct-cancel')).toHaveTextContent('Schließen'),
+    );
+
     await fireEvent.input(textbox, {
       target: { value: 'keep the API compatible' },
     });
