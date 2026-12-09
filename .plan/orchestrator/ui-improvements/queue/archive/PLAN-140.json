@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-140",
+  "slug": "cli-chat-places",
+  "workstream": "WS-07",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-140-cli-chat-places",
+  "pr": "#793",
+  "landing": "landings/PLAN-140.md",
+  "seq": 140
+}
