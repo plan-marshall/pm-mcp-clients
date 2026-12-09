@@ -174,7 +174,7 @@
     "effort": {},
     "parallelization_scope": 3,
     "use_worktree": true,
-    "decision_confidence_threshold": 70,
+    "decision_confidence_threshold": 69,
     "epic_md_warn_bytes": 80000
   },
   "build": {

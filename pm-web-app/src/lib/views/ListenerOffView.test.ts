@@ -1,11 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import path from 'node:path';
-import { render, screen, within, fireEvent } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import type { Writable } from 'svelte/store';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/svelte';
 import ListenerOffView from './ListenerOffView.svelte';
 import { heldFigure } from '../stores/heldFigure';
 import { runtimeStore } from '../stores/runtime';
 import * as runtimeModule from '../stores/runtime';
+import { currentLocale, messagesStore } from '../i18n';
+import { apiClient } from '../api/client';
+import { themeChoiceStore } from '../shell/preferences';
+import { applyTheme } from '../theme';
 import { makeRuntimeState } from '../test/runtimeState';
 import { blockOf, ruleOf, stylesheetOf, withoutBlocks } from '../test/stylesheet';
 import { loadMessages } from '../../test/catalogue-fixture';
@@ -70,6 +75,73 @@ describe('ListenerOffView', () => {
     });
   });
 
+  describe('the choices', () => {
+    it('offers the theme and language choices and applies them at once', async () => {
+      currentLocale.set('en');
+      messagesStore.set(loadMessages('en'));
+      themeChoiceStore.set('system');
+      // The light theme is what `system` resolves to here (no matchMedia); it makes the dark this
+      // case applies an observable change rather than the state the previous case left.
+      applyTheme('light');
+      expect(document.documentElement.dataset.theme).toBe('light');
+      vi.spyOn(apiClient, 'getMessages').mockImplementation(async (locale: string) =>
+        loadMessages(locale as 'en' | 'de'),
+      );
+
+      try {
+        render(ListenerOffView);
+
+        const preferences = screen.getByTestId('listener-off-preferences');
+        expect(within(preferences).getByTestId('listener-off-theme-dark')).toBeInTheDocument();
+        expect(within(preferences).getByTestId('listener-off-language-toggle')).toBeInTheDocument();
+
+        await fireEvent.click(within(preferences).getByRole('radio', { name: 'Dark' }));
+        expect(get(themeChoiceStore)).toBe('dark');
+        expect(document.documentElement.dataset.theme).toBe('dark');
+
+        await fireEvent.click(within(preferences).getByTestId('listener-off-language-toggle'));
+        await waitFor(() => expect(get(currentLocale)).toBe('de'));
+        // The texts are in the other language now: the theme option reads German.
+        expect(within(preferences).getByTestId('listener-off-theme-dark')).toHaveTextContent(
+          'Dunkel',
+        );
+      } finally {
+        currentLocale.set('en');
+        messagesStore.set(loadMessages('en'));
+        themeChoiceStore.set('system');
+        applyTheme('light');
+      }
+    });
+  });
+
+  describe('the alert', () => {
+    it('announces the static message, never the choices or the reconnect act', () => {
+      runtimeStore.update((state) => ({ ...state, listenerClosedAt: new Date().toISOString() }));
+
+      render(ListenerOffView);
+      const view = screen.getByTestId('listener-off-view');
+      const alert = within(view).getByRole('alert');
+
+      // The row keeps the layout and loses the announcement; the inner message carries it.
+      expect(view).not.toHaveAttribute('role', 'alert');
+      expect(within(alert).getByRole('heading', { level: 1 })).toHaveTextContent(
+        'This machine is not reachable over the network now',
+      );
+      expect(alert).toHaveTextContent('Its network access was turned off at');
+
+      // The controls are not part of the announcement: neither the choices nor the act.
+      expect(within(alert).queryByRole('radio')).toBeNull();
+      expect(within(alert).queryByRole('button')).toBeNull();
+      expect(within(alert).queryByTestId('listener-off-preferences')).toBeNull();
+      expect(alert.contains(screen.getByTestId('listener-off-preferences'))).toBe(false);
+      expect(
+        alert.contains(
+          screen.getByRole('button', { name: loadMessages('en')['web.offline.reconnecting'] }),
+        ),
+      ).toBe(false);
+    });
+  });
+
   describe('the narrow page', () => {
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'ListenerOffView.svelte'));
 
@@ -105,9 +177,9 @@ describe('ListenerOffView', () => {
 
       render(ListenerOffView);
       const view = screen.getByTestId('listener-off-view');
+      const alert = within(view).getByRole('alert');
 
-      expect(view).toHaveAttribute('role', 'alert');
-      expect(within(view).getByRole('heading', { level: 1 })).toHaveTextContent(
+      expect(within(alert).getByRole('heading', { level: 1 })).toHaveTextContent(
         'This machine is not reachable over the network now',
       );
       expect(view).toHaveTextContent('This machine is not reachable over the network.');

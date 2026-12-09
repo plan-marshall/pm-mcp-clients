@@ -91,13 +91,13 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 ## Claim Labels
 
 - OBSERVED: `ProjectOnboardingView` uses no page template and draws its own chat drawer (~`:937-1000`), sending through `applyStep('chat')` (`:578-586`) — read at `3dea04b2` (cleanup 2026-11-25)
-  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView.svelte:957 Dialog setup chat; hand-drawn chat-drawer__turns; applyStep('chat') :603; chatOffered :113
+  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ProjectOnboardingView.svelte:957 Dialog, :961 project-chat-drawer, :964 hand-drawn turns, :603 applyStep('chat') (re-read), :113 chatOffered; file unchanged since bb87b4e0
 - OBSERVED: `ChatRoutes.java:27-28` leaves the review and decomposition chats out "until the runtime specification names their addresses"; runtime-model `01-processes-and-transport.adoc:179,289-300` lists plan, epic, entry, decision and ended routes only — read at `3dea04b2` / documentation `origin/main`
-  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java class javadoc still leaves the decomposition draft and review chats out; the runtime-model doc half was not re-read
+  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ChatRoutes.java:27-28 leaves draft and review chats out; runtime-model/01-processes-and-transport.adoc#chat-routes :292-296 names plan, epic, entry, decision, ended only; anchors moved from :179,289-300
 - OBSERVED: `EpicView.svelte:655-658` reads the review chat through `getChat('epic:'+id)` without the item, and `:693-696` ends it locally only — read at `3dea04b2`
-  - verdict: corroborated | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte:791 getChat(epic:id) with no item; :800-803 chatWithSubject; :826 endReviewChat; ChatPanel rendered at :1293
+  - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: EpicView.svelte:838 getChat, :850 chatWithSubject, :873-876 endReviewChat resets local state only, :1342 ChatPanel; anchors moved from :763,:798-801,:1286
 - Verify-first clause: before each deliverable, re-read its block; a deliverable whose block still stands is not started and is reported.
-  - verdict: unverifiable | checked_at: bb87b4e0edb73c9489ec3285a4b0b07cb2454c0f | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
+  - verdict: unverifiable | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -161,7 +161,12 @@ The emit scope of 2026-12-07 is SPENT: the lane ran D1, hit its gate and stopped
 
 - **The gate is refuted.** The setup run's state carries no question or decision id (`client.ts:216-242`; `MockRuntimeEngine.java:11527-11545`), and `ChatRoutes` has no chat subject for a project setup run (`workspaceDecision(projectId, questionId)` needs a question id, `ChatRoutes.java:116-124`). D1's heading names only the side-column block; the missing question id is a second one.
 - **Two ways forward, the operator decides which:** (a) read the setup question from the decisions list (`getDecisions`, `client.ts:3958-3969`) and open its chat at the workspace decision route (`chat/routes.ts:62-68`, as `DecisionView.svelte:1458-1471` does) , a client-only change that departs from "the chat of a question of the project's setup" as the run delivers it; (b) a contract change in the daemon / `pm-mcp-core` (a question id on the run's state, or a chat subject for the setup run). Unverified lead from the lane, not re-read: that the question's id lives only in the decision record (`06-setup-epic-other.adoc:15`, another repository).
+- **Decided 2026-12-09, on the operator's word: (b).** D1 waits for a contract change (a question id on the setup run's state, or a chat subject for the setup run) in the daemon / `pm-mcp-core`, another repository with its own owner. The client-only reading of the decisions list (a) is rejected. PLAN-193 stays `parked` and is NOT emitted until that contract exists on the runtime this repository builds against; no plan for the contract change is staged here (the operator words every staging). When it exists, D1 is re-grounded against the real field names before the next emit. Whether D2 and D3 meet the same gap (`ChatRoutes.java:27-29` names no address for them) is not read yet; re-read it with D1.
 - D2, D3 and D4 are unchanged and still held. The declared `## Expected Surface` is unchanged: this note adds no file surface.
+
+## Cleanup Re-Grounding 2026-12-09 (`ui-improvements/cleanup` at `db8b2383`; NOT an emit)
+
+Claims 0 to 2 corroborated again, claim 3 procedural (`unverifiable`). The Claim Labels anchors for `EpicView.svelte` moved and must be re-read at emit: `getChat` :838, `chatWithSubject` :850, `endReviewChat` :873-876 (resets local state only), `ChatPanel` :1342 (the spec says :763, :798-801, :1286); the runtime-model anchor is `01-processes-and-transport.adoc#chat-routes` :292-296 (the spec says :179, :289-300). D1 still waits on the contract change decided 2026-12-09 (no question id or chat subject on the setup run, `client.ts:216-242`). The parked state stands.
 
 ## Hand-Off Command
 
