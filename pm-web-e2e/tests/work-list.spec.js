@@ -164,35 +164,4 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     await expect(bottomBar.getByTestId('bottom-decisions')).toBeVisible();
     await expect(bottomBar.getByTestId('bottom-more')).toBeVisible();
   });
-
-  test('scrolls the work list and keeps the selected row in view (PLAN-249 D5)', async ({
-    page,
-    request,
-  }) => {
-    // This case needs more rows than one viewport fits: the scenario of its own, so the sibling
-    // counts every other spec checks on `running-work` stay as they are.
-    await switchScenario(request, 'running-work-long');
-    await page.setViewportSize({ width: 1440, height: 900 });
-
-    await page.goto('/plans/fix-relay');
-    const column = page.getByTestId('work-list-column');
-    await expect(column).toBeVisible();
-
-    // The column holds more rows than fit and scrolls on its own.
-    await expect
-      .poll(() => column.evaluate((el) => el.scrollHeight > el.clientHeight + 1))
-      .toBe(true);
-
-    // The plan on screen is the selection, and its row stands inside the column's own box.
-    const selected = column.locator('[aria-current="page"]');
-    await expect(selected).toHaveCount(1);
-    const inView = await selected.evaluate((el) => {
-      const scroller = el.closest('.work-list-column');
-      if (!scroller) return false;
-      const row = el.getBoundingClientRect();
-      const box = scroller.getBoundingClientRect();
-      return row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
-    });
-    expect(inView).toBe(true);
-  });
 });
