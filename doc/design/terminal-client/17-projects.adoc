@@ -47,9 +47,15 @@ What the explorer and a project's onboarding show is link:../shared/project-expl
 ----
 plan-marshall  Projects                                                                                     ● connected
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Being added
+▶ ~/git/cui-parent   identity (2 of 10)
+  Favourites
+  ★ pm-mcp-clients                         needs you: 2 · ready · 3 plans · 1 epic
+  Recent
+  pm-mcp-core                              ready · 2 plans · 0 epics
   All projects · by name
-▶ plan-marshall                            needs you: 1 · ready · 0 plans · 1 epic
-  pm-mcp-clients                           needs you: 2 · ready · 3 plans · 1 epic
+  plan-marshall-observability-and-operator-channel-residue-service needs you: 2 · ready · 3 plans · 1 epic
+  ★ pm-mcp-clients                         needs you: 2 · ready · 3 plans · 1 epic
   pm-mcp-core                              ready · 2 plans · 0 epics
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ↑↓ move   Enter actions   ? help   q leave   * favourite   s sort   / filter   + add
@@ -355,15 +361,15 @@ pm ›
 ----
 pm › projects --list
 Being added
-    /home/oliver/git/cui-parent   Identity (2 of 10)
+    /home/oliver/git/cui-parent   identity (2 of 10)
 Favourites
-  ★ pm-mcp-clients    ready   needs you: 2 · decision   3 plans · 1 epic   2 min ago
-  ★ pm-mcp-core       ready   2 plans   9 min ago
+  ★ pm-mcp-clients   ready   needs you: 2   3 plans · 1 epic   2 min ago
+  ★ pm-mcp-core      ready   2 plans   9 min ago
 Recent
-    plan-marshall     setup open   needs you: setup   1 d ago
+    plan-marshall    setup needs: credential sonar   needs you: 1   1 d ago
 All projects (by name)
-    API-Sheriff       ready   last month
-    legacy-portal     released   2 months ago
+    API-Sheriff      ready   last month
+    legacy-portal    released   2 months ago
     …
 pm ›
 ----
