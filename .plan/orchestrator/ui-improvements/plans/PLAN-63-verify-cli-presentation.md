@@ -114,6 +114,10 @@ Re-grounded by the cleanup of 2026-11-25 (read-only sub-agent, contradictions sp
 - Wherever this spec names `PLAN-42` (`cli-verb-modes-and-help`) as a dependency, read **PLAN-224** (`cli-verb-modes-42a`), its successor (the operator's Q-24, 2026-11-29; staged 2026-11-30).
 - CLI-UX-V-05 verifies help and the verb modes as the design states them (help console-only, `help <verb>` prints the verb's usage, `epic <epic_id>` prints), not PLAN-42's former D1/D2.
 
+## Note 2026-12-09: PLAN-24 shipped partly (`landings/PLAN-24.md`)
+
+PLAN-24 (#791, `0f39fc63`) shipped deliverables 1, 3 and 6; deliverable 4 (`plan-marshall-documentation`, where `PM-SEC-3` and `L-1` live) and deliverable 5 (`pm-mcp-core`) are NOT done. The check `CLI-CC-V-08` ("ADR 003 exists, records the operator's decision, and `PM-SEC-3` and `L-1` state it") therefore FAILS today on its `PM-SEC-3` and `L-1` clauses, and that fail is expected, not a defect of this plan's subject: record it as `fail` with the reason "deliverable 4 of PLAN-24 not landed" and route it to Open Defect 21 of the epic; it is re-run when deliverable 4 lands. The claims of this spec are stale since `09d0fa49` (documents under `doc/claude_review/cli/cross-cutting/` changed) and are re-stamped at emit.
+
 ## Hand-Off Command
 
 Lane: `plan-marshall` (verification plans run in the plan lifecycle, separate from the implementation runs).
