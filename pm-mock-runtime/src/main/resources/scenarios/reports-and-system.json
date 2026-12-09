@@ -44,7 +44,7 @@
               "plan_id": "fix-relay"
             },
             "kind": "plan.ended",
-            "subject": "fix-relay ended: merged (#214)",
+            "subject": "ended: merged (#214)",
             "subject_params": {
               "plan": "fix-relay",
               "outcome": "merged (#214)"
@@ -100,7 +100,7 @@
               "plan_id": "docs-typo"
             },
             "kind": "plan.ended",
-            "subject": "docs-typo ended: no change",
+            "subject": "ended: no change",
             "subject_params": {
               "plan": "docs-typo",
               "outcome": "no change"
@@ -797,7 +797,7 @@
                   "plan_id": "fix-relay"
                 },
                 "kind": "plan.ended",
-                "subject": "fix-relay ended: merged (#214)",
+                "subject": "ended: merged (#214)",
                 "subject_params": {
                   "plan": "fix-relay",
                   "outcome": "merged (#214)"
@@ -853,7 +853,7 @@
                   "plan_id": "docs-typo"
                 },
                 "kind": "plan.ended",
-                "subject": "docs-typo ended: no change",
+                "subject": "ended: no change",
                 "subject_params": {
                   "plan": "docs-typo",
                   "outcome": "no change"
@@ -884,7 +884,7 @@
                   "plan_id": "relay-auth-v2"
                 },
                 "kind": "plan.ended",
-                "subject": "relay-auth-v2 ended: merged (#210)",
+                "subject": "ended: merged (#210)",
                 "subject_params": {
                   "plan": "relay-auth-v2",
                   "outcome": "merged (#210)"
@@ -1343,7 +1343,7 @@
           "data": {
             "report_id": "rep-0150",
             "kind": "plan.ended",
-            "subject": "relay-cursor ended: merged (#220)",
+            "subject": "ended: merged (#220)",
             "event": "report.sent",
             "at": "2026-10-16T12:00:00Z",
             "scope": {
@@ -1392,7 +1392,7 @@
                   "plan_id": "fix-relay"
                 },
                 "kind": "plan.ended",
-                "subject": "fix-relay ended: merged (#214)",
+                "subject": "ended: merged (#214)",
                 "subject_params": {
                   "plan": "fix-relay",
                   "outcome": "merged (#214)"
@@ -1455,7 +1455,7 @@
                   "plan_id": "docs-typo"
                 },
                 "kind": "plan.ended",
-                "subject": "docs-typo ended: no change",
+                "subject": "ended: no change",
                 "subject_params": {
                   "plan": "docs-typo",
                   "outcome": "no change"
@@ -1492,7 +1492,7 @@
                   "plan_id": "relay-auth-v2"
                 },
                 "kind": "plan.ended",
-                "subject": "relay-auth-v2 ended: merged (#210)",
+                "subject": "ended: merged (#210)",
                 "subject_params": {
                   "plan": "relay-auth-v2",
                   "outcome": "merged (#210)"

@@ -233,7 +233,7 @@ test.describe('Reports & Completion Reports Flow (UC-PLN-6)', () => {
     await expect(page.getByTestId('unread-count')).toContainText('2 unread reports');
     await expect(page.locator('.report-card')).toHaveCount(2);
     await expect(
-      page.locator('.report-card', { hasText: 'relay-auth-v2 ended: merged (#210)' }),
+      page.locator('.report-card[data-report-id="rep-0120"]'),
     ).toBeVisible();
     await expect(
       page.locator('.report-card', { hasText: 'A source of codeberg-issues was flagged' }),

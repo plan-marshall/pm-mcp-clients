@@ -3322,7 +3322,7 @@
                   "plan_id": "fix-relay"
                 },
                 "kind": "plan.ended",
-                "subject": "fix-relay ended: merged (#214)",
+                "subject": "ended: merged (#214)",
                 "subject_params": {
                   "plan": "fix-relay",
                   "outcome": "merged (#214)"
@@ -3406,7 +3406,7 @@
                   "plan_id": "docs-typo"
                 },
                 "kind": "plan.ended",
-                "subject": "docs-typo ended: no change",
+                "subject": "ended: no change",
                 "subject_params": {
                   "plan": "docs-typo",
                   "outcome": "no change"
