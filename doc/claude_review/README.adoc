@@ -28,8 +28,8 @@ The review does not change code. It states findings, proposes changes, plans the
 
 |Use cases
 |`partial`
-|Of 39 use cases: 5 conform, 20 are partial, 3 deviate, 1 is missing, and 10 were not verifiable in the mock through
-Chrome. The main flows work. Many variations are absent, and several states show raw data. See
+|Of 39 use cases: 18 conform, 10 are partial, 1 is missing, and 10 were not verifiable in the mock through Chrome. The
+main flows work. Many variations are absent, and several states show raw data. See
 link:use-cases/analysis.adoc[Use Cases, Analysis].
 
 |UX
@@ -47,7 +47,8 @@ link:visual-design/analysis.adoc[Visual Design, Analysis].
 |Cross-cutting
 |`not ready`
 |German and English mix on one screen. Raw enums, state ids, and placeholders reach the operator. Timestamps are raw
-ISO strings. The theme choice is lost on reload. See link:cross-cutting/analysis.adoc[Cross-Cutting, Analysis].
+ISO strings. The theme choice is remembered across a reload. See link:cross-cutting/analysis.adoc[Cross-Cutting,
+Analysis].
 |===
 
 What to keep:

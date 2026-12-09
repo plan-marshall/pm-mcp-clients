@@ -22,7 +22,8 @@ labels. It breaks it wherever a value from the server reaches the screen:
 On a German screen, a typical row mixes three languages: German labels, English states, and machine ids. For a
 product sold to teams in Germany this is the most visible defect after the missing hierarchy.
 
-Two smaller defects cut across views: the theme is not remembered, and counts disagree between views.
+Two smaller defects cut across views: counts disagree between views, and the theme was not remembered at the time of
+this analysis (it is now: a full load re-applies the stored choice, `VD-V-03`).
 
 [#causes]
 == Causes

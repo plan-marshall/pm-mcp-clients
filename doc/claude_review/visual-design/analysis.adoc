@@ -28,7 +28,8 @@ Three causes:
 [#against-design]
 == The Build Against Its Own Design
 
-The design document states rules that the build breaks. These are defects of the build, not of the design:
+The design document states rules that the build breaks. These are defects of the build, not of the design, except the
+theme row below, which records a defect the build has since fixed:
 
 [cols="2,2,1",options="header"]
 |===

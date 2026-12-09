@@ -15,10 +15,11 @@ check names; the light/dark matrix and the phone width are the Playwright runs'.
 link:verify-web-design-system.adoc[The Web Design System v2] records `VD-V-01` to `VD-V-05b`, `CC-V-06` and `CC-V-07`;
 `CC-V-04`'s reload clause and `VD-V-03` are one check, and the reload runs in the design-system document, cited here.
 
-Two checks pass — one of them with notes — and three fail as written and are routed to the epic inbox
-(`rb-41-verify-web-design-system-002`, `-003` and `-004`): `CC-V-01` (the guard covers CC-F-01 to CC-F-04 and not
-CC-F-05), `CC-V-02` (the phase enumeration carries six values where the design has seven) and `CC-V-04` (the tab titles
-carry the plan's and the epic's ids, not their titles). Nothing that was found was fixed.
+Two checks pass — one of them with notes — and three fail as written and are routed to the epic inbox (`-004` for
+`CC-V-01`, the guard covers CC-F-01 to CC-F-04 and not CC-F-05; `-002` for `CC-V-02`, the phase enumeration carries six
+values where the design has seven; `-003` for `CC-V-04`, the tab titles carried the plan's and the epic's ids at the
+verified commit). Nothing that was found was fixed here; PLAN-249 (#794) fixed the tab-title defect after the verified
+commit.
 
 The plan absorbs the archived `PLAN-29` (`verify-web-texts`); its checks are these five, and they are recorded once, in
 this file. The emit refresh of 2026-12-08 binds over the body of the plan where they differ: the theme-readability
@@ -128,14 +129,14 @@ clause fails: `PhaseLabel.svelte:7-14` carries six phase keys (`init`, `refine`,
 |The check's own sample figures ("3 laufen") do not appear in `fully-onboarded`: the live counts are one running plan
 and four running tasks. The words are what the clause is about and they are plain; the figures are fixture data. The
 failing part is the seventh phase, exactly as the 2026-12-06 and 2026-12-08 notes expect. The enum clause was then read
-over the six scenario files at this head, not over the enum alone: `running-work.json` and `fully-onboarded.json` carry
-the plan phase enum in their `/api/v1/plans` representation, `execute` and `finalize` only; `designer.json`,
-`projects-and-start.json` and `reports-and-system.json` carry no plan `phase` value (the designer's `phase-6-finalize` is
-a subworkflow name, not an enum value); `onboarding.json` carries the role-side words `planning`, `execution` and
-`review` on its role rows, not the plan phase enum. So the six scenarios exercise two of the six phase values (`execute`,
-`finalize`); `init`, `refine`, `outline` and `plan` appear in no scenario, and the check's "every enum value in the six
-scenarios" clause is answered for the two the scenarios carry. The fail stands on the seventh design phase,
-`sanity-check`.
+over the six scenario files at this head, not over the enum alone: `running-work.json` carries every one of the six phase
+values in `current_phase` (`init` at `:1155`, `:5199`, `:5297`; `refine` at `:5420`; `outline` at `:5543`; `plan` at
+`:5666`; `execute` in many records; `finalize` at `:4481` and elsewhere); `fully-onboarded.json` carries `init`
+(`:826`), `execute` and `finalize`; `designer.json`, `projects-and-start.json` and `reports-and-system.json` carry no
+plan phase value (the designer's `phase-6-finalize` is a subworkflow name, not an enum value); `onboarding.json` carries
+the role-side words `planning`, `execution` and `review` on its role rows, not the plan phase enum. Every phase value the
+scenarios carry has a `phase.name.*` key in `de` and `en`; the design's seventh phase, `sanity-check`, appears in no
+scenario and has no key, which is the fail.
 
 |link:../cross-cutting/verification.adoc[CC-V-03]
 |`pass`
@@ -211,13 +212,17 @@ the subtrees it deliberately skips.
 == The Review of This File
 
 The plan's 2026-12-03 note replaces "passes `doc-review`" by `docs review` plus the two AsciiDoc validators (PLAN-71,
-the operator's word of 2026-11-26). All three ran over this file and its sibling:
+the operator's word of 2026-11-26). The two AsciiDoc validators ran over this file alone, and `docs review` ran over
+this file and its sibling:
 `pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**
-(`.plan/temp/rb-41-verify-web-design-system/validate-texts.txt`); `… verify-links` reports **9 links, 0 broken, 0 format
+(`.plan/temp/rb-41-verify-web-design-system/validate-texts.txt`); `verify-links` reports **9 links, 0 broken, 0 format
 violations** (`.plan/temp/rb-41-verify-web-design-system/links-texts.md`); and
-`pm-documents:ref-documentation:docs review` reports **0 issues** (no tone, correctness or completeness issue;
+`pm-documents:ref-documentation:docs review` reports **0 issues** over this file and its sibling (no tone, correctness
+or completeness issue;
 `.plan/temp/rb-41-verify-web-design-system/docs-review-texts.txt`). The link check's `unchecked_link_classes` and
-`unexamined_files` are both empty, so nothing was skipped.
+`unexamined_files` are both empty, so nothing was skipped. The landing-era files under `.plan/temp/rb-41-…` are not kept;
+this correction's own runs are in
+`.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/validate-summary.md`.
 
 [#matrices]
 == The Analysis Matrices

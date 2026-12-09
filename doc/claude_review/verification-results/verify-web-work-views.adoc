@@ -161,7 +161,7 @@ plan settings are a dialogue opened from the overflow ("Plan settings"). The bro
 runnable was not in the record; read at this head, the tab names the plan's and the epic's titles: `routes.ts:257-261`
 (`planTitle`) and `:272-276` (`epicTitle`) take the title from the loaded process tree when it belongs to the selected
 id and otherwise keep the loading text, never the id. PLAN-249 (#794) landed that fix after the verified commit, where
-the tab still read the id (`CC-V-04` of the design-system record, filed there as `-003`). The clause therefore holds at
+the tab still read the id (`CC-V-04` of the texts record, filed there as `-003`). The clause therefore holds at
 this head, and the check stays `pass`.
 
 |link:../use-cases/verification.adoc[UC-V-08]
@@ -365,9 +365,9 @@ assertion exists; `not verified`, and none was written.
 [#matrix]
 == The Verdict Matrices
 
-Three rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] move to `conforms` on this record's evidence,
-and `UC-PLN-4` moves on the corrected `UC-V-08`. Three rows an earlier draft moved on `UC-V-08` do not move: each lacks
-evidence for `conforms`, so each stays `partial` with the reason its row now carries.
+Four rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] move to `conforms` on this record's evidence:
+`UC-PLN-2`, `UC-PLN-5`, `UC-PRJ-1`, and `UC-PLN-4` on the corrected `UC-V-08`. Three rows an earlier draft of this
+record moved to `conforms` on `UC-V-08` move back to `partial`, because each lacks evidence for `conforms`:
 
 |===
 |Use case |Before |After |Why
@@ -391,22 +391,22 @@ not hold the row open
 the build environment's own, not the identity's
 
 |UC-CTL-1 (Control a Plan)
-|`partial` |`partial` |`UC-V-04` verifies the strip and the in-place decision, but this walk did not measure the pause
-confirm buttons' styling the old reason named, so the row stays `partial` on that unmeasured clause
+|`conforms` |`partial` |`UC-V-04` verifies the strip and the in-place decision, but this walk did not measure the pause
+confirm buttons' styling the old reason named, so the row moves back to `partial` on that unmeasured clause
 
 |UC-CTL-3 (Review an Epic's Findings or Watches)
-|`partial` |`partial` |`UC-V-08`: the review opens on the first open item (F-0004), but "its counts agree with the
-epic's card" is not evidenced by this walk; the row stays `partial`
+|`conforms` |`partial` |`UC-V-08`: the review opens on the first open item (F-0004), but "its counts agree with the
+epic's card" is not evidenced by this walk; the row moves back to `partial`
 
 |UC-SYS-1 (Manage the Runtime)
-|`partial` |`partial` |`UC-V-04`: the two acts and the countdown are drawn, but the banner lists one blocker of the two
-the state declares and says nothing about "showing 1 of 2"; the row stays `partial`
+|`conforms` |`partial` |`UC-V-04`: the two acts and the countdown are drawn, but the banner lists one blocker of the two
+the state declares and says nothing about "showing 1 of 2"; the row moves back to `partial`
 |===
 
-One row stays open: **UC-PLN-1** stays `partial`, because the phase workflow and the Intent tab are drawn (`UC-V-06`)
-but the plan tree draws six phases where the design names seven. The rule the walk applied: a clause the mock cannot feed
-is `not verified` and does not hold a row open; a clause the walk did not measure keeps the row at its old verdict; a
-clause the record contradicts keeps it open.
+Four rows stay open: **UC-PLN-1** (`partial`, because the phase workflow and the Intent tab are drawn (`UC-V-06`) but
+the plan tree draws six phases where the design names seven) and the three rows that move back above. The rule the walk
+applied: a clause the mock cannot feed is `not verified` and does not hold a row open; a clause the walk did not measure
+keeps the row at its old verdict; a clause the record contradicts keeps it open.
 
 The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the two disagreeing pairs it keeps (the
 cleanup counts and the draining banner) are in the finding below.
@@ -414,8 +414,8 @@ cleanup counts and the draining banner) are in the finding below.
 [#results]
 == What the Checks Found
 
-Five checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`. `UC-V-08` is
-now `pass`, not a defect: see its row.
+Five checks fail and are routed to the epic inbox of `ui-improvements`: four as one `finding` message each, and
+`UC-V-06` twice (the filing fact below). `UC-V-08` is now `pass`, not a defect: see its row.
 
 . *`UX-V-04`* — three views set their own page width, outside the test's reach: `SettingsView.svelte:1739`, `CleanupView.svelte:704`, `ProjectExplorerView.svelte:1698`. Plans concerned: the settings place (PLAN-60), the cleanup view (PLAN-54) and the projects lens (PLAN-59).
 
@@ -466,7 +466,9 @@ links, 0 broken. Over the changed link:../use-cases/analysis.adoc[Use Cases, Ana
 links, 0 broken and 0 format violations; its `validate` reports 0 errors and 0 warnings after this correction brought
 the document's header and list wrapping to the validator's standard (it carried 4 missing attributes and 7
 list-formatting warnings before). The runs and their verbatim results are recorded in
-`.plan/temp/rb-65-verify-web-work-views/doc-review-run.txt`. The `doc-review` skill's own phases review the concept corpus of
+`.plan/temp/rb-65-verify-web-work-views/doc-review-run.txt`; that landing-era file is not kept, and this correction's
+own runs are in `.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/validate-summary.md`. The
+`doc-review` skill's own phases review the concept corpus of
 `plan-marshall-documentation`; they do not apply to a verification result file. What `doc-review` checks for a new
 document — format, links, anchors and agreement with the artefacts it cites — ran as the two validators, as it did for
 `verify-web-onboarding.adoc`.

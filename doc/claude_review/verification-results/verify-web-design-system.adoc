@@ -164,8 +164,11 @@ The brand screenshot spec was run once at this run's head with `PM_E2E_BRAND_SHO
 `./mvnw verify -Pe2e -pl pm-web-e2e -am` on ports 22510/22511: the suite gave **374 passed, 17 failed, 0 skipped**, and
 16 of the failures are `brand-s12-screenshots.spec.js` itself (`rail head and tab icon on fully-onboarded`,
 `revoked device` and `rail-foot bear` in the six locale/theme/width arms; the 17th is the known
-`showroom.spec.js:92` defect of `main`). A spec that failed is not evidence, so the mascot clause is `not verified` and
-the check with it; never "green".
+`showroom.spec.js:92` defect of `main`). The failures are assertion mismatches and a timeout, not screenshot flakes:
+`/brand-mark-attention.svg` expected where `/brand-mark.svg` was drawn, the `nav-rail--bear` class absent at 1280 px,
+and a 30 s timeout on the settings Access tab. The spec is skipped by default on `main`, so no base-branch baseline
+exists for it. A spec that failed is not evidence, so the mascot clause is `not verified` and the check with it; never
+"green".
 |No emoji in the text the guard scans — model-written subtrees (`[data-model-text]`), code editors (`[data-code-editor]`)
 and unrendered nodes are skipped (`tests/helpers/textGuard.js:89,233-239`), and the mock renders no such content on these
 views — and a monogram where no icon is fetched are verified. The mascot-only-on-calm-surfaces clause rests on the unit
@@ -250,14 +253,14 @@ walk met.
 * *A scenario switch resets the scenario's states.* The mock was restarted with each scenario under test and the browser stayed paired, because the device secret lives machine-wide; a state reached by `POST /mock/goto/<state>` is gone on the next scenario switch, so each screen cited above names the scenario it was read in.
 * *The mock's summaries stay English in the German arm.* Nine onboarding screens carry the state's `facts.summary` as the card body, and the mock's German pack holds the English sentence for some of them: on `onboard.completed` the German heading is the catalogue's "Diese Maschine ist bereit" over the mock's "This machine is ready", and the English arm reads "This machine is ready" over "Machine setup is complete." (`onboard-completed-de.txt`, `-en.txt`). That is the known CC-F-10 class — a server-provided phrase that does not follow the locale — and it is the mock's text, not the app's, so `CC-V-03` records it as a note.
 * *A first-paint `[i18n] Missing translation` warning in the dev server.* The keys the layout and the always-rendered modal resolve before the catalogue arrives are the drain-dialog ones (`system.stopping.stop_now`, `system.stopping.confirm_now_left`, `system.confirm.keep`, `system.confirm.now_explain`), the initializing label (`web.frame.initializing`), the git-sources modal's (`git_sources.title`, `git_sources.tab.pr`, `git_sources.tab.local`) and `onboard.step.defaults`; the dev log warns once per key per page load (2207 lines over the theme run), and after the catalogue lands they all resolve from the German pack (`system.stopping.stop_now` is `system.de.properties:93`), so no such text reaches the screen. The warning is a development-mode artifact.
-* *The tab title carries the plan's id where the check expects its title* — see `CC-V-04` in link:verify-web-texts.adoc[The Web Texts]; it is routed as a finding there and is not repeated here.
+* *The tab title carried the plan's id where the check expects its title* — see `CC-V-04` in link:verify-web-texts.adoc[The Web Texts]; it was routed as a finding there, and PLAN-249 (#794) fixed it after the verified commit (`routes.ts:257-261,272-276` now take the title and keep the loading text otherwise).
 * *One spec of the `chromium` project fails on `main`.* `showroom.spec.js:92` does not find the chat panel, and it fails identically with no change of this plan on the tree (`.plan/temp/rb-41-verify-web-design-system/e2e-showroom-retry.log`); it belongs to the base branch, not to this plan, and it is none of the checks here.
 
 [#cited]
 == The Cited Evidence, Summarised
 
-Every raw artifact this file cites sits under the gitignored `.plan/temp/`, and none of it is kept in the repository; what
-follows is the record of each, with the command that produced it and its counts.
+Every raw artifact this file cites sits under the gitignored `.plan/temp/` or `.plan/local/`, and none of it is kept in
+the repository; what follows is the record of each, with the command that produced it and its counts.
 
 * *The theme run* (`npm run test:theme`, project `theme-readability`, at `b818009e0beb`): **197 passed**, 0 failed, 0 skipped, 5.1 min; its `[text-guard]` section carries the 48 lines, two per declared view (`0 - none` in `de` and `en`).
 * *The chromium run* (`npm test`, project `chromium`, every other spec): **314 passed, 1 failed, 75 skipped**, 7.4 min; the 75 skipped are the `brand-s12-screenshots.spec.js` cases (the spec is `test.skip` unless `PM_E2E_BRAND_SHOTS=1`), and the one failure is `showroom.spec.js:92` ("opens the start entry's refinement chat", `chat-panel` not visible).
@@ -278,13 +281,16 @@ The plan's 2026-12-03 note replaces "passes `doc-review`" by `docs review` plus 
 the operator's word of 2026-11-26). The two AsciiDoc validators ran over this file alone, and `docs review` ran over
 this file and its sibling:
 `pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**
-(`.plan/temp/rb-41-verify-web-design-system/validate-design-system.txt`); `verify-links` reports **18 links, 0 broken,
+(`.plan/temp/rb-41-verify-web-design-system/validate-design-system.txt`); `verify-links` reports **19 links, 0 broken,
 0 format violations** (`.plan/temp/rb-41-verify-web-design-system/links-design-system.md`); and
 `pm-documents:ref-documentation:docs review` reports **0 issues** over this file and its sibling (no tone, correctness
 or completeness issue;
 `.plan/temp/rb-41-verify-web-design-system/docs-review-design-system.txt`). The link check counts the classes it
 verified — cross-references, file links, anchors and relative images; its `unchecked_link_classes` and
-`unexamined_files` are both empty, so nothing was skipped.
+`unexamined_files` are both empty, so nothing was skipped. The landing-era files under `.plan/temp/rb-41-…` are not kept;
+this correction's own runs are recorded in
+`.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/validate-summary.md` and its five link
+reports beside it.
 
 [#matrices]
 == The Analysis Matrices
@@ -292,15 +298,17 @@ verified — cross-references, file links, anchors and relative images; its `unc
 Deliverable 2 also asks to move the verdicts of the analysis matrices named in the plan's Expected Surface where the
 checks prove a change. The two documents named there — `visual-design/analysis.adoc` and
 `cross-cutting/analysis.adoc` — carry no verdict matrix: they state causes, limits and direction, and their aspect
-verdict lives in the review README's link:../README.adoc#verdict[Verdict] table, which this plan does not rewrite. There
-was therefore no matrix row to move. The `CC-F-06` row of `visual-design/analysis.adoc` was corrected all the same,
-because `VD-V-03` contradicts it (see that row); `cross-cutting/analysis.adoc` is unchanged. The verdicts of the checks
-are in <<checks>>.
+verdict lives in the review README's link:../README.adoc#verdict[Verdict] table. This correction updates that table's
+figures where the corrected matrix changes them (the use-case tally, now 18 `conforms` / 10 `partial` / 1 `missing` / 10
+`not verified`, and the theme sentence) and leaves the aspect verdicts themselves alone. There was therefore no matrix
+row to move. The `CC-F-06` row of `visual-design/analysis.adoc` was corrected all the same, because `VD-V-03`
+contradicts it (see that row). The verdicts of the checks are in <<checks>>.
 
 [#findings]
 == What the Checks Found
 
-Four checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
+This file's one fail is `VD-V-05b`, filed as one `finding` message to the epic inbox of `ui-improvements`; the three
+failing checks of the sibling (<<checks>> names them) are filed there under their own messages:
 
 . *`VD-V-05b`* — the vocabulary lint reports 31 findings in 11 files (15 raw `button`, 3 `a`, 10 `input`, 1 `textarea`, 2
 `select`). Plans concerned: the lint side is PLAN-151 and its follow-ups PLAN-170 (`vocabulary-lint-hardening`) and
@@ -308,17 +316,5 @@ PLAN-227 (`web-vocabulary-lint-gaps`); the findings themselves belong to the vie
 `ProcessDesigner`, `PlanView`, `NavRail`, `ProjectExplorerView`, `GapStrip`, `EpicView`, `SettingsView`, `BottomBar`,
 `CommandPalette`, `DecisionView`, `ProjectOnboardingView` — whose packages the epic names.
 
-. *`CC-V-01`* — the text guard's six rules cover CC-F-01 to CC-F-04 (and emoji for `VD-V-04`), not CC-F-05 ("Broken and
-repeated strings"). Plans concerned: the text-guard package (`pm-web-e2e/tests/helpers/textGuard.js`), whose rule set
-would gain a CC-F-05 rule, or the check's row, which would drop CC-F-05 from its list.
-
-. *`CC-V-02`* — the phase enumeration carries six values where the design has seven. Plans concerned: the seven-phase
-package that waits for the design session (`doc/design/shared/plan-view.adoc:45` names `sanity-check`; no
-`phase.name.sanity-check` key exists in `de` or `en`).
-
-. *`CC-V-04`* — the tab titles carry the plan's and the epic's ids, not their titles. Plans concerned: the shell/title
-package (`ROUTE_TITLES` in `pm-web-app/src/lib/routes.ts:280-288` carries `selectedPlanId` and `selectedEpicId`; the
-catalogue `plan.view.title={plan}` and `epic.view.title={epic}` render the id).
-
-Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` (`VD-V-05b`), `-002` (`CC-V-02`), `-003`
-(`CC-V-04`) and `-004` (`CC-V-01`).
+Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` (`VD-V-05b`), and the sibling's `-002`
+(`CC-V-02`), `-003` (`CC-V-04`) and `-004` (`CC-V-01`).
