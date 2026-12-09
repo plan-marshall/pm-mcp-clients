@@ -16,10 +16,11 @@ check names; the light/dark matrix of every view and the phone width are the Pla
 375 and 1280 px in both themes, the brand pass at 390 px). The sibling document link:verify-web-texts.adoc[The Web Texts]
 records `CC-V-01` to `CC-V-05`; the two share one reload check, and `VD-V-03` is the one that runs it here.
 
-Nine checks pass, one is `not verified` with its reason, and three fail as written and are routed to the epic inbox
-(`rb-41-verify-web-design-system-001` to `-003`): `VD-V-05b` (the vocabulary lint reports 31 findings), `CC-V-02` (the
-phase enumeration carries six values where the design has seven) and `CC-V-04` (the tab titles carry the plan's and the
-epic's ids, not their titles). Nothing that was found was fixed.
+Eight checks pass, one is `not verified` with its reason, and four fail as written and are routed to the epic inbox
+(`rb-41-verify-web-design-system-001` to `-004`): `VD-V-05b` (the vocabulary lint reports 31 findings), `CC-V-01` (the
+guard covers CC-F-01 to CC-F-04, not CC-F-05), `CC-V-02` (the phase enumeration carries six values where the design has
+seven) and `CC-V-04` (the tab titles carry the plan's and the epic's ids, not their titles). Nothing that was found was
+fixed.
 
 The emit refresh of 2026-12-08 binds over the body of the plan where they differ. It says the theme-readability workflow
 is green on `main` and that the facts of the 2026-12-06 note must be read live; the facts were read live (each check
@@ -137,18 +138,21 @@ self-hosted; the project's own UI icon set; axe-core in `pm-web-e2e`; stylelint 
 a reload" are green in the `chromium` run. Live: dark chosen, reload, `data-theme="dark"` and `pm_theme="dark"` still set
 (`.plan/temp/verify-41/theme-dark-after-reload.png`); with *System* selected the document followed an emulated OS
 setting in both directions (`light` → `light`, `dark` → `dark`). The no-flash mechanism is the inline script of
-`src/app.html:9-21` before the first paint, held by `theme.test.ts`.
+`src/app.html:17-38` before the first paint, held by `theme.test.ts`.
 |The theme survives a reload, `system` follows `prefers-color-scheme`, and the choice is offered in *This browser*
 (`/settings?tab=browser`, `.plan/temp/verify-41/browser-settings-de.txt`).
 
 |link:../visual-design/verification.adoc[VD-V-04]
 |`pass`
 |The text guard's `emoji` rule (`/\p{Extended_Pictographic}/gu`, `tests/helpers/textGuard.js:197`) reports `0 - none`
-for every one of the 23 declared views in `de` and in `en` (`theme-run.log`, the `[text-guard]` lines). Live
+for every one of the **24** declared views in `de` and in `en` (`theme-run.log`, the 48 `[text-guard]` lines). Live
 `harness.choose` shows a monogram for every harness without an icon: `CC` (Claude Code), `C` (Codex), `O` (OpenCode),
-`A` (Antigravity) — `.plan/temp/verify-41/harness-choose-en.png`, `.txt`. The mascot surfaces are asserted by
-`brand-s12-screenshots.spec.js` (pairing hero, revoked, listener-off, unreachable, empty reports, rail foot) and by
-`NavRail.test.ts` "a screen with a figure shows no waiting mark"; both are green in the runs above.
+`A` (Antigravity) — `.plan/temp/verify-41/harness-choose-en.png`, `harness-choose-en.txt`. The mascot surfaces are
+asserted by `brand-s12-screenshots.spec.js` (pairing hero, revoked, listener-off, unreachable, empty reports, rail foot)
+and by `NavRail.test.ts:320-327` ("drops the bear class while a mascot figure is on screen"); both are green in the runs
+above. The "never beside the waiting mark" rule (`doc/design/web-app/brand-mark-mascot.adoc:142`) is a design rule with
+no test of its own; the `WaitingMark` appears only inside `ChatTurn` (`ChatTurn.svelte:197`), and no view draws a figure
+beside it.
 |No emoji in rendered text, a monogram where no icon is fetched, and the mascot only on the surfaces of
 `doc/design/web-app/brand-mark-mascot.adoc#surfaces`.
 
@@ -175,12 +179,15 @@ note expected `fail` and gave 34 findings in 11 files; the live count is 31 in t
 |`pass`
 |The keyboard checks of the `chromium` run are green: `workspace.spec.js:85-136` (the pause dialog and the chat panel
 close with Escape; the overflow sheet returns the focus to its opener), `control.spec.js:227-246,423-431`,
-`projects.spec.js:126-128`, `system.spec.js:203-213`, `decisions.spec.js:139`. Manual, keyboard only: from the
-decisions list, Tab reached the row link, Enter opened `Q-007`, Tab reached the radio group, ArrowUp moved the choice
-from *Rebase onto main* to *Merge main into the branch*, Tab reached *Entscheide*, Enter answered it, and the notice
-read "Entschieden: Merge main into the branch" (`.plan/temp/verify-41/decision-open-kb-de.txt`,
-`decision-open-kb-de.png`, `decision-answered-de.txt`, `decision-answered-de.png`). The *Entscheide* control carries its
-advisory ("Sende deine Antwort und lass den Plan weiterlaufen").
+`projects.spec.js:126-128`, `system.spec.js:203-213`, `decisions.spec.js:139`. The column keys of the check are covered
+by `TriagePage.test.ts:318-461` (Ctrl+←/→ moves and shifts the window, `[` and `]` move between columns, the focus lands
+on the heading of the new column, and the quiet-navigation notice announces it) in the 206-file run, and the advisories
+by `chrome.spec.js:42,82` in the `chromium` run. Manual, keyboard only: from the decisions list, Tab reached the row
+link, Enter opened `Q-007`, Tab reached the radio group, ArrowUp moved the choice from *Rebase onto main* to *Merge
+main into the branch*, Tab reached *Entscheide*, Enter answered it, and the notice read "Entschieden: Merge main into
+the branch" (`.plan/temp/verify-41/decision-open-kb-de.txt`, `decision-open-kb-de.png`, `decision-answered-de.txt`,
+`decision-answered-de.png`). The *Entscheide* control carries its advisory ("Sende deine Antwort und lass den Plan
+weiterlaufen").
 |T2 of link:../ux/analysis.adoc#tasks[UX, Key Tasks] is done without a mouse (Decisions, choose an option, *Entscheide*),
 Escape and focus return hold in the e2e suite, and a control that cannot be used says why. No disabled control stood on
 the pages the manual walk reached, so the advisory clause rests on the e2e advisory test and on *Entscheide*.
@@ -225,7 +232,7 @@ walk met.
 
 * *A scenario switch resets the scenario's states.* The mock was restarted with each scenario under test and the browser stayed paired, because the device secret lives machine-wide; a state reached by `POST /mock/goto/<state>` is gone on the next scenario switch, so each screen cited above names the scenario it was read in.
 * *The mock's summaries stay English in the German arm.* Nine onboarding screens carry the state's `facts.summary` as the card body, and the mock's German pack holds the English sentence for some of them: on `onboard.completed` the German heading is the catalogue's "Diese Maschine ist bereit" over the mock's "This machine is ready", and the English arm reads "This machine is ready" over "Machine setup is complete." (`onboard-completed-de.txt`, `-en.txt`). That is the known CC-F-10 class — a server-provided phrase that does not follow the locale — and it is the mock's text, not the app's, so `CC-V-03` records it as a note.
-* *A first-paint `[i18n] Missing translation` warning in the dev server.* The layout resolves the drain-dialog keys and the initializing label before the catalogue arrives, so the dev log warns once per key per page load (2207 lines over the theme run); after the catalogue lands the same keys resolve from the German pack (`system.stopping.stop_now` is `system.de.properties:93`) and no such text reaches the screen. The warning is a development-mode artifact of Svelte evaluating the dialog props on every layout render.
+* *A first-paint `[i18n] Missing translation` warning in the dev server.* The keys the layout and the always-rendered modal resolve before the catalogue arrives are the drain-dialog ones (`system.stopping.stop_now`, `system.stopping.confirm_now_left`, `system.confirm.keep`, `system.confirm.now_explain`), the initializing label (`web.frame.initializing`), the git-sources modal's (`git_sources.title`, `git_sources.tab.pr`, `git_sources.tab.local`) and `onboard.step.defaults`; the dev log warns once per key per page load (2207 lines over the theme run), and after the catalogue lands they all resolve from the German pack (`system.stopping.stop_now` is `system.de.properties:93`), so no such text reaches the screen. The warning is a development-mode artifact.
 * *The tab title carries the plan's id where the check expects its title* — see `CC-V-04` in link:verify-web-texts.adoc[The Web Texts]; it is routed as a finding there and is not repeated here.
 * *One spec of the `chromium` project fails on `main`.* `showroom.spec.js:92` does not find the chat panel, and it fails identically with no change of this plan on the tree (`.plan/temp/rb-41-verify-web-design-system/e2e-showroom-retry.log`); it belongs to the base branch, not to this plan, and it is none of the checks here.
 
@@ -234,11 +241,13 @@ walk met.
 
 The plan's 2026-12-03 note replaces "passes `doc-review`" by `docs review` plus the two AsciiDoc validators (PLAN-71,
 the operator's word of 2026-11-26). All three ran over this file and its sibling:
-`pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**;
-`… verify-links` reports **17 links, 0 broken, 0 format violations**; and
-`pm-documents:ref-documentation:docs review` reports **0 issues** (no tone, correctness or completeness issue). The
-link check counts the classes it verified — cross-references, file links, anchors and relative images; its
-`unchecked_link_classes` and `unexamined_files` are both empty, so nothing was skipped.
+`pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**
+(`.plan/temp/rb-41-verify-web-design-system/validate-design-system.txt`); `… verify-links` reports **17 links, 0 broken,
+0 format violations** (`.plan/temp/rb-41-verify-web-design-system/links-design-system.md`); and
+`pm-documents:ref-documentation:docs review` reports **0 issues** (no tone, correctness or completeness issue;
+`.plan/temp/rb-41-verify-web-design-system/docs-review-design-system.txt`). The link check counts the classes it
+verified — cross-references, file links, anchors and relative images; its `unchecked_link_classes` and
+`unexamined_files` are both empty, so nothing was skipped.
 
 [#matrices]
 == The Analysis Matrices
@@ -260,6 +269,10 @@ PLAN-227 (`web-vocabulary-lint-gaps`); the findings themselves belong to the vie
 `ProcessDesigner`, `PlanView`, `NavRail`, `ProjectExplorerView`, `GapStrip`, `EpicView`, `SettingsView`, `BottomBar`,
 `CommandPalette`, `DecisionView`, `ProjectOnboardingView` — whose packages the epic names.
 
+. *`CC-V-01`* — the text guard's six rules cover CC-F-01 to CC-F-04 (and emoji for `VD-V-04`), not CC-F-05 ("Broken and
+repeated strings"). Plans concerned: the text-guard package (`pm-web-e2e/tests/helpers/textGuard.js`), whose rule set
+would gain a CC-F-05 rule, or the check's row, which would drop CC-F-05 from its list.
+
 . *`CC-V-02`* — the phase enumeration carries six values where the design has seven. Plans concerned: the seven-phase
 package that waits for the design session (`doc/design/shared/plan-view.adoc:45` names `sanity-check`; no
 `phase.name.sanity-check` key exists in `de` or `en`).
@@ -268,4 +281,5 @@ package that waits for the design session (`doc/design/shared/plan-view.adoc:45`
 package (`ROUTE_TITLES` in `pm-web-app/src/lib/routes.ts:280-288` carries `selectedPlanId` and `selectedEpicId`; the
 catalogue `plan.view.title={plan}` and `epic.view.title={epic}` render the id).
 
-Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` to `-003`.
+Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` (`VD-V-05b`), `-002` (`CC-V-02`), `-003`
+(`CC-V-04`) and `-004` (`CC-V-01`).
