@@ -155,6 +155,31 @@ class ProjectsExplorerLevelTest {
                             "below 100 columns the row is the plain one, with no grid applied");
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+                        en | needs you: 2
+                        de | braucht dich: 2
+                        """)
+    @DisplayName("a long project id leaves the need words whole at 80 and at 60 columns")
+    void longIdKeepsTheNeedWords(String locale, String expectedNeed) {
+        var projectId = "p" + Generators.letterStrings(70, 90).next().toLowerCase(Locale.ROOT);
+        assertTrue(projectId.length() >= 70, projectId);
+        var explorer = new ProjectExplorer(
+                            List.of(project(projectId, false, ProjectReadiness.READY, 2, 0, 0,
+                                                "2026-10-20T11:58:00Z")),
+                            List.of(), List.of(), List.of());
+        var row = new ProjectsExplorerLevel(explorer, false).rows(locale, CLOCK).stream()
+                            .filter(candidate -> candidate.id().endsWith(projectId))
+                            .findFirst().orElseThrow();
+        var layout = row.layout();
+        assertNotNull(layout, "the explorer row carries the grid");
+
+        for (var columns : new int[]{80, 60}) {
+            var drawn = text(layout.compose(columns, false));
+            assertTrue(drawn.contains(expectedNeed), "at " + columns + " columns: " + drawn);
+        }
+    }
+
     private static String text(List<TuiSegment> segments) {
         var text = new StringBuilder();
         for (var segment : segments) {
