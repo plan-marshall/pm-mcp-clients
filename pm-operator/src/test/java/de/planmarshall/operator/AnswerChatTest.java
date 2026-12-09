@@ -138,14 +138,12 @@ class AnswerChatTest {
     @DisplayName("the held prompt while the role writes offers chat, later and help alone")
     void heldPromptWhileWriting() throws Exception {
         serve(planEnvelope(), writingChat());
-        var code = run("en", "h\n\nq\n", "answer", "Q-007", "-i");
+        var code = run("en", "h\n\nl\n", "answer", "Q-007", "-i");
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains("Answer once the reply has finished."),
                                                 out.toString()),
-                            () -> assertTrue(terminalText.toString().contains("h) chat"), terminalText.toString()),
-                            () -> assertTrue(terminalText.toString().contains("l) later"), terminalText.toString()),
-                            () -> assertFalse(terminalText.toString().contains("w) in my own words"),
+                            () -> assertTrue(terminalText.toString().contains("h) chat   l) later   ?"),
                                                 terminalText.toString()));
     }
 
@@ -153,7 +151,7 @@ class AnswerChatTest {
     @DisplayName("the held prompt with a proposal open says the proposal decides it")
     void heldPromptWithProposalOpen() throws Exception {
         serve(planEnvelope(), openProposalChat());
-        var code = run("en", "h\n\nq\n", "answer", "Q-007", "-i");
+        var code = run("en", "h\nq\nl\n", "answer", "Q-007", "-i");
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(out.toString().contains(
@@ -285,7 +283,7 @@ class AnswerChatTest {
                                {"turn_id": "T-1", "kind": "message", "author": "operator", "status": "complete",
                                 "format": "plain", "untrusted": false, "text": "What does a rebase mean?",
                                 "steps": [], "refs": [], "at": "2026-10-19T10:00:00Z"},
-                               {"turn_id": "T-2", "kind": "reply", "author": "implement", "status": "streaming",
+                               {"turn_id": "T-2", "kind": "message", "author": "implement", "status": "streaming",
                                 "format": "plain", "untrusted": false, "model": "sonnet", "text": "",
                                 "steps": [], "refs": [], "at": "2026-10-19T10:00:05Z"}
                              ]}
