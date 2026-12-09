@@ -162,3 +162,24 @@ Not read: the primary page of Codex (`developers.openai.com/codex/security`, to 
 `docs/sandbox.md` points), Cursor, and Antigravity; the trusted-folder and policy-engine behaviour of Gemini CLI; and
 whether a Unix socket is reachable from a sandboxed command by default on macOS, which the Claude Code page does not
 state.
+
+== What This Plan Does Not Do
+
+This ADR records the decision. The operator has staged none of the following, and this plan does none of it:
+
+* *The sandbox setting as a bundle manifest element and its install.* The manifest carries `permission_rule` elements and
+  no sandbox element, and the install flow applies no harness sandbox setting
+  (link:../specification/harness-integration/02-bundle-manifest.adoc#recommended-permission-rules[Recommended
+  permission rules]). A later plan that adds one changes the manifest schema, the installer, and the operator gate for
+  security-weakening changes.
+* *A diagnostic that reports whether the harness sandbox is on.* Nothing today tells an operator whether the boundary
+  this ADR names is in place for a given harness. A check that reads the harness's resolved settings and reports the gaps
+  the recommendation lists is unbuilt.
+* *The open questions.* This plan records them and answers none of them by assumption:
+** Does `pm-mcp serve --job`, which stays allowed for the model, need the runtime socket? If it does, a sandbox that
+   denies `run/runtime.sock` breaks the job relay, and the socket has to be excluded for that one command.
+** Is a Unix socket reachable from a sandboxed command by default on macOS? The Claude Code sandbox page states the
+   `network.allowUnixSockets` settings and the optional seccomp filter on Linux, and does not say what macOS does by
+   default.
+** What do the primary pages of Cursor and Antigravity say? Neither was read for this ADR; the Gemini CLI and OpenCode
+   pages were.
