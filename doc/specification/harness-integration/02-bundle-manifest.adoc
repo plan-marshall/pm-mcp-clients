@@ -329,7 +329,7 @@ The settings file names and rule forms of the `claude` example are established C
 *Recommended sandbox setting*: On every harness that has an OS-level sandbox, the same bundle recommends — in the harness's own settings form, never as a manifest element — that sandbox configured to deny the model's shell both reads of `<PM_MCP_BASE>` and access to `run/runtime.sock`; where those settings hold, that sandbox is the boundary and the rules above are not (link:../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]). Per harness, as far as the pages read for ADR 003 state it:
 
 * *Claude Code*: `sandbox.enabled`, `sandbox.filesystem.denyRead` of the machine root, the `network.allowUnixSockets` settings, `sandbox.failIfUnavailable`, and `sandbox.allowUnsandboxedCommands: false`.
-* *Gemini CLI*: `tools.sandbox` (or `GEMINI_SANDBOX`), with a `strict-*` Seatbelt profile where the default profile's broad reads are unacceptable; the page read documents no per-path read deny.
+* *Gemini CLI*: `tools.sandbox` (or `GEMINI_SANDBOX`), with a `strict-open` or `strict-proxied` Seatbelt profile where the default profile's broad reads are unacceptable; the page read documents no per-path read deny.
 * *Codex*: the `workspace-write` sandbox mode the research records; its primary page was not read.
 * *OpenCode*: no sandbox — the permission rules above are all it has.
 

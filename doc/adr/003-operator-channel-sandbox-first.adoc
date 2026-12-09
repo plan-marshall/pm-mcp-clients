@@ -51,11 +51,12 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
   Claude Code starts, and — on native Windows — every command, because there the sandbox does not run at all.
 * *Gemini CLI*: sandboxing is opt-in (`-s`, `GEMINI_SANDBOX`, or the `tools.sandbox` setting) and per platform: macOS
   Seatbelt through `sandbox-exec`, with profiles from `permissive-open` (the default, which confines writes to the
-  project directory while allowing broad reads and network access) to `strict-*`; container sandboxes through Docker or
-  Podman; gVisor; LXC (link:https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md[Gemini CLI,
-  Sandboxing in Gemini CLI]). The page states no per-path read deny, and that sandboxing "reduces but doesn't eliminate
-  all risks" and the most restrictive profile that allows the work should be used. Its trusted folders and policy engine
-  were not read in this page.
+  project directory while allowing broad reads and network access) to `strict-open` and `strict-proxied`, which restrict
+  reads and writes too; container sandboxes through Docker or Podman; gVisor; LXC
+  (link:https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md[Gemini CLI, Sandboxing in Gemini
+  CLI]). The page states no per-path read deny, and that sandboxing "reduces but doesn't eliminate all risks" and the
+  most restrictive profile that allows the work should be used. Its trusted folders and policy engine were not read in
+  this page.
 * *OpenCode*: permission rules only — `allow`, `ask` and `deny`, the last matching rule winning — and no sandbox, as far
   as the research found (link:https://opencode.ai/docs/permissions/[OpenCode, Permissions]). Its own documentation says
   the `shell` action "runs with the host user's filesystem, process, and network authority" and that directory inference
