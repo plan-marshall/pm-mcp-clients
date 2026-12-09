@@ -79,7 +79,7 @@ Run the presentation checks and the key-task walk of the terminal client against
 - OBSERVED: the checks are stated in the verification documents of the review — read at `doc/claude_review/cli/visual-design/verification.adoc`
   - verdict: corroborated | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: all 21 check ids exist in doc/claude_review/cli/*/verification.adoc
 - Verify-first clause: before running, confirm that every plan named under Depends on has landed on `main`; a dependency that has not landed makes its checks `not verified`.
-  - verdict: unverifiable | checked_at: 616e64c6 | by: ui-improvements/cleanup | rescoped: n/a | evidence: procedural clause; premise true at HEAD (PLAN-48, 50, 24 not landed)
+  - verdict: unverifiable | checked_at: a92c6772a34584ce20507cffb133703dcbee0a90 | by: ui-improvements/emit | rescoped: n/a | evidence: procedural clause; its premise (PLAN-48, 50, 24 not landed) no longer holds: PLAN-48 and PLAN-24 landed, PLAN-24 shipped 3 of 6 (Open Defect 21); the lane settles the dependency states itself
 
 ## Expected Surface
 
@@ -148,3 +148,7 @@ any text here that differs.
   (`unresolved_review_threads=`, `review_body_findings_total=`, `review_body_findings_handled=`), read through `ci pr comments`.
 - The run merges the pull request itself once these gates hold, without a further word of the operator (`CLAUDE.md`, Git Workflow, #423). Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`. The pull
   request body carries no generator footer.
+
+## Note 2026-12-09 (PLAN-250 and PLAN-140 shipped)
+
+The terminal client changed under this plan's checks: PLAN-250 (#796, `a92c6772`) keeps the explorer row's need words against a long id, names the enrolment refusal's missing member only, answers `{"running":false}` when the runtime drops between two reads, gives every `--json` verb an `operator.json.option.<verb>` text, and PLAN-140 (#793, `e0f487bf`) opened the decision's chat and the menus' chat key. The checks read the code at the head they run on, so nothing here is re-pinned. Two reads are worth doing while running: the root `pm-operator --json --help` under a German non-UTF-8 locale (does it print umlauts unconverted? `landings/PLAN-250.md` D-2, record `CLI-VD-V-04` as it is found) and the row layout of the grid with a suffix wider than the room (`RowLayout.cut`, D-4). The premise of the verify-first clause above (PLAN-48, 50 and 24 not landed) no longer holds: PLAN-48 and PLAN-24 landed; PLAN-24 shipped 3 of 6, its documents are owed in the sibling repositories (Open Defect 21), so `CLI-CC-V-08` stays an expected fail until they land.
