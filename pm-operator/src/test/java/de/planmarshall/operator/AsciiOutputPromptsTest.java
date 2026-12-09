@@ -641,25 +641,53 @@ class AsciiOutputPromptsTest {
     }
 
     @Test
-    @DisplayName("a refused --json request in the console keeps its error unconverted under LANG=C")
-    void consoleRefusedJsonKeepsTheErrorUnconvertedUnderLangC() throws Exception {
+    @DisplayName("a refused --json request in the console prints the JSON error body, unconverted, under LANG=C")
+    void consoleRefusedJsonPrintsTheErrorBodyUnconvertedUnderLangC() throws Exception {
         fixture.start((request, response) -> {
             if ("/api/v1/status".equals(request.target())) {
                 response.json(200, READY_STATUS);
             } else if ("/api/v1/web/devices".equals(request.target())) {
                 response.json(200, "[]");
             } else {
-                response.send(404, null, "{\"error\":\"project_not_enrolled\",\"message\":\"no project\"}");
+                // An unknown code keeps the body's own text, and the text is non-ASCII: a run that
+                // glyph-substitutes its error stream would turn the umlaut into the ASCII fallback.
+                response.send(404, null, "{\"error\":\"runtime_refused_this\",\"message\":\"B\u00fcro fehlt\"}");
             }
         });
         var env = langCEnv();
 
         var console = consoleRun(env, "plans --json", "exit");
 
-        // The run's argv says machine-readable, so its error stream is the raw one: the renderer's
-        // cross reaches the terminal as the glyph, never as its ASCII fallback.
-        assertTrue(console.contains(Glyphs.CROSS + " "),
-                            "the refusal of a --json run is the renderer's, unconverted: " + console);
+        // In the console stdout and stderr are one stream, and a machine-readable run's error is the
+        // error document there too: no glyph of the human refusal renderer reaches the stream, and
+        // the document keeps its own characters.
+        assertAll(
+                            () -> assertTrue(console.contains(
+                                                                    "{\"error\":\"runtime_refused_this\",\"message\":"
+                                                                                        + "\"The runtime refused: B\u00fcro fehlt\"}"),
+                                                "the refusal of a --json run is the JSON error body, unconverted: " + console),
+                            () -> assertFalse(console.contains(Glyphs.CROSS + " "),
+                                                "the human refusal renderer does not run beside it: " + console));
+    }
+
+    @Test
+    @DisplayName("a --json usage error under LANG=C is converted to ASCII on stderr")
+    void jsonUsageErrorIsConvertedUnderLangC() {
+        var env = langCEnv();
+        var standardOut = new StringWriter();
+        var standardErr = new StringWriter();
+        var context = new OperatorContext(env, tempDir, false, ClientEnvironment.capture(env), null, null);
+
+        var code = PmOperator.execute(context, new PrintWriter(standardOut, true),
+                            new PrintWriter(standardErr, true), "status", "--json", "--no-such-option");
+
+        var bytes = standardErr.toString().getBytes(StandardCharsets.UTF_8);
+        assertAll(
+                            () -> assertEquals(2, code, "a usage error exits 2: " + standardErr),
+                            () -> assertAllAscii(bytes, "PmOperator.handleParameterException"),
+                            () -> assertTrue(standardErr.toString()
+                                                                    .contains("x --no-such-option is not an option. -> help lists them."),
+                                                "the cross and the arrow are converted: " + standardErr));
     }
 
     @Test
