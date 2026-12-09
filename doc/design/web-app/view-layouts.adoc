@@ -56,7 +56,7 @@ body      Runtime   pm-mcpd 0.9.1 · build 2026-10-02 (a1b2c3d)   0.10.0 availab
           Jobs      build 1 of 2 slots · 1 queued · locks 3 held
           Models    [Last hour] [Today] [7 days]   [Per model] [Per role]
 ──────────────────────────────────────────────────────────────────────────
-          Cleanup   due: 12 plans · 2 epics · 40 logs · frees 1.8 GB  [Review…]
+          Cleanup   due: 12 plans · 2 epics · 40 logs · frees 1.9 GB  [Review…]
 ──────────────────────────────────────────────────────────────────────────
 ----
 
@@ -75,7 +75,7 @@ header
 ──────────────────────────────────────────────────────────────────────────
 context   Cleanup
 ──────────────────────────────────────────────────────────────────────────
-body      Summary   12 plans · 2 epics · 40 logs · 1.8 GB        [Check all]
+body      Summary   12 plans · 2 epics · 40 logs · 1.9 GB        [Check all]
           4 kept for good · last sweep today 03:00
 ──────────────────────────────────────────────────────────────────────────
           Details   [x] Archived plans      30 days     1.2 GB

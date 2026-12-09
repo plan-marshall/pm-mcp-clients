@@ -140,6 +140,55 @@ class PlanViewLevelTest {
     }
 
     @Test
+    @DisplayName("a queued revision whose chat has ended names the decision it came from")
+    void queuedRevisionOrigin() throws Exception {
+        var line = revisionLine("""
+                            {"chat_id": "chat-1", "turn_id": "turn-3",
+                             "subject": {"kind": "decision", "id": "fix-relay/Q-016"},
+                             "chat_open": false,
+                             "applies": {"key": "chat.applies.after_task", "args": {"task_id": "TASK-4"}}}""");
+        assertAll(
+                            () -> assertTrue(line.contains(
+                                                "Revision from the chat queued \u00b7 applies after TASK-4"), line),
+                            () -> assertTrue(line.contains("from the chat of Q-016"), line),
+                            () -> assertFalse(line.contains("h) chat"), line));
+    }
+
+    @Test
+    @DisplayName("a queued revision of a plan that starts again says when it applies")
+    void queuedRevisionWhenThePlanStartsAgain() throws Exception {
+        var line = revisionLine("""
+                            {"chat_id": "chat-1", "turn_id": "turn-3",
+                             "subject": {"kind": "plan", "id": "fix-relay"}, "chat_open": true,
+                             "applies": {"key": "chat.applies.on_start", "args": {}}}""");
+        assertAll(
+                            () -> assertTrue(line.contains(
+                                                                    "Revision from the chat queued \u00b7 applies when fix-relay starts again"),
+                                                line),
+                            () -> assertTrue(line.contains("h) chat"), line));
+    }
+
+    @Test
+    @DisplayName("a queued revision with no task bound is called just queued, never after null")
+    void queuedRevisionUnscheduled() throws Exception {
+        var line = revisionLine("""
+                            {"chat_id": "chat-1", "turn_id": "turn-3",
+                             "subject": {"kind": "plan", "id": "fix-relay"}, "chat_open": true,
+                             "applies": {"key": "chat.applies.after_task", "args": {}}}""");
+        assertAll(
+                            () -> assertTrue(line.startsWith("Revision from the chat queued   h) chat"), line),
+                            () -> assertFalse(line.contains("null"), line));
+    }
+
+    private static String revisionLine(String revisionJson) throws Exception {
+        var queued = TREE.replace("\"current_position_path\"",
+                            "\"queued_revision\": " + revisionJson + ",\n  \"current_position_path\"");
+        return new PlanViewLevel(ProcessTree.fromJson(queued)).rows("en").stream()
+                            .filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+    }
+
+    @Test
     @DisplayName("two days renders as 2 d in English and 2 T in German")
     void twoDaysRendersInBothLanguages() throws Exception {
         var twoDays = new PlanViewLevel(ProcessTree.fromJson(

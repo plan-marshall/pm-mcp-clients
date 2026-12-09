@@ -30,6 +30,11 @@ const VIEWS_ON_TEMPLATES: ReadonlyArray<{ file: string; root: string }> = [
   { file: 'DecisionView.svelte', root: '.decisions-view' },
   // PLAN-55 moves the plan onto the object page (`plan-view-interaction.adoc#layout`).
   { file: 'PlanView.svelte', root: '.plan-view' },
+  // PLAN-249 moves the settings and the cleanup pages onto the dashboard template and the projects
+  // lens onto the column engine (`view-density-and-filtering.adoc#templates`).
+  { file: 'SettingsView.svelte', root: '.settings-view' },
+  { file: 'CleanupView.svelte', root: '.cleanup-container' },
+  { file: 'ProjectExplorerView.svelte', root: '.project-explorer' },
 ];
 
 /** The templates a view can sit on: every `*Page.svelte` component in this directory. */

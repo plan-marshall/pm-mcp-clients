@@ -383,6 +383,23 @@ public final class StartPrompt {
     }
 
     /**
+     * A prompt that reads through a reader a caller already opened, so one dialogue hands its terminal
+     * to another without building a second reader over it (the decision's chat, which runs inside the
+     * answer dialogue).
+     *
+     * @param context the operator context
+     * @param out     the output of the verb
+     * @param reader  the caller's line reader
+     * @param locale  the interface locale
+     * @return the prompt
+     */
+    static StartPrompt sharing(OperatorContext context, PrintWriter out, LineReader reader, String locale) {
+        var prompt = new StartPrompt(context, out, out, locale, false);
+        prompt.reader = Objects.requireNonNull(reader, "reader");
+        return prompt;
+    }
+
+    /**
      * The line reader the dialogue draws on. A console or a view lends its terminal, so the reader
      * is built on it; a direct verb has no scope, and the terminal it opens is the process's own for
      * the rest of the run — it is not closed here, because the only owner is the process, which

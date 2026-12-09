@@ -24,6 +24,20 @@ const SELECTED: TitleState = {
 /** The same store while an epic's start is open. */
 const EPIC_START: TitleState = { ...SELECTED, startKind: 'epic' };
 
+/** The same store once the selected plan and epic have loaded their titles. */
+const TITLED: TitleState = {
+  ...SELECTED,
+  currentProcessTree: { plan_id: 'drop-legacy-api', title: 'Drop the legacy API' },
+  currentEpicTitle: { epicId: 'relay-hardening', title: 'Relay hardening' },
+};
+
+/** A store whose loaded titles belong to a plan and an epic that are no longer selected. */
+const TITLED_ELSEWHERE: TitleState = {
+  ...SELECTED,
+  currentProcessTree: { plan_id: 'another-plan', title: 'Another plan' },
+  currentEpicTitle: { epicId: 'another-epic', title: 'Another epic' },
+};
+
 for (const locale of ['en', 'de'] as const) {
   const catalogue = loadMessages(locale);
 
@@ -55,18 +69,31 @@ for (const locale of ['en', 'de'] as const) {
 }
 
 describe('the names a route title carries', () => {
-  it('names the plan of the plan route and its epic', () => {
-    expect(ROUTE_TITLES.plan(SELECTED)).toEqual({
+  it('names the plan of the plan and task routes, and the epic of the epic and decomposition routes, by their titles', () => {
+    expect(ROUTE_TITLES.plan(TITLED)).toEqual({
       key: 'plan.view.title',
-      args: { plan: 'drop-legacy-api' },
+      args: { plan: 'Drop the legacy API' },
     });
-    expect(ROUTE_TITLES.epic(SELECTED)).toEqual({
-      key: 'epic.view.title',
-      args: { epic: 'relay-hardening' },
+    expect(ROUTE_TITLES.task(TITLED)).toEqual({
+      key: 'plan.view.title',
+      args: { plan: 'Drop the legacy API' },
     });
-    expect(ROUTE_TITLES.decomposition(SELECTED)).toEqual({
+    expect(ROUTE_TITLES.epic(TITLED)).toEqual({
       key: 'epic.view.title',
-      args: { epic: 'relay-hardening' },
+      args: { epic: 'Relay hardening' },
+    });
+    expect(ROUTE_TITLES.decomposition(TITLED)).toEqual({
+      key: 'epic.view.title',
+      args: { epic: 'Relay hardening' },
+    });
+  });
+
+  it('keeps the loading text while the loaded title belongs to another object', () => {
+    expect(ROUTE_TITLES.plan(TITLED_ELSEWHERE)).toEqual({ key: 'plan.view.title.loading' });
+    expect(ROUTE_TITLES.task(TITLED_ELSEWHERE)).toEqual({ key: 'plan.view.title.loading' });
+    expect(ROUTE_TITLES.epic(TITLED_ELSEWHERE)).toEqual({ key: 'epic.view.title.loading' });
+    expect(ROUTE_TITLES.decomposition(TITLED_ELSEWHERE)).toEqual({
+      key: 'epic.view.title.loading',
     });
   });
 
@@ -103,9 +130,9 @@ describe('the names a route title carries', () => {
     // The project page, a task, one decision and one report: the tab names the object, and a
     // route that carries a name falls back to its loading text until the name is known.
     expect(ROUTE_TITLES.project(SELECTED)).toEqual({ key: 'project.explorer.title' });
-    expect(ROUTE_TITLES.task(SELECTED)).toEqual({
+    expect(ROUTE_TITLES.task(TITLED)).toEqual({
       key: 'plan.view.title',
-      args: { plan: 'drop-legacy-api' },
+      args: { plan: 'Drop the legacy API' },
     });
     expect(ROUTE_TITLES.task(NOTHING_SELECTED)).toEqual({ key: 'plan.view.title.loading' });
     expect(ROUTE_TITLES.decision(SELECTED)).toEqual({ key: 'decisions.list.title' });

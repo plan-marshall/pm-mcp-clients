@@ -7,6 +7,7 @@
   import Skeleton from '../components/Skeleton.svelte';
   import CheckField from '../components/CheckField.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
+  import DashboardPage from '../templates/DashboardPage.svelte';
   import KindMark, { type Kind } from '../components/KindMark.svelte';
   import Link from '../components/Link.svelte';
   import Tabs from '../components/Tabs.svelte';
@@ -407,7 +408,8 @@
   });
 </script>
 
-<div class="cleanup-container" data-testid="cleanup-view">
+<DashboardPage>
+  <div class="cleanup-container" data-testid="cleanup-view">
   <div class="cleanup-header">
     <div class="cleanup-header__titles">
       <Link href="/system" label={$t('system.view.title')} />
@@ -679,7 +681,8 @@
       {/if}
     </section>
   {/if}
-</div>
+  </div>
+</DashboardPage>
 
 <!-- Delete Confirmation Dialogue -->
 <ConfirmDialog
@@ -700,10 +703,9 @@
 
 <style>
   .cleanup-container {
-    padding: var(--space-6);
-    max-width: 1000px;
-    margin: 0 auto;
-    width: 100%;
+    /* The dashboard template owns the page's width and its inset; the view spans its grid. */
+    grid-column: 1 / -1;
+    min-inline-size: 0;
   }
 
   .cleanup-header {
@@ -910,9 +912,6 @@
   }
 
   @media (max-width: 640px) {
-    .cleanup-container {
-      padding: var(--space-3);
-    }
     .cleanup-actions-bar {
       flex-direction: column;
       align-items: stretch;
