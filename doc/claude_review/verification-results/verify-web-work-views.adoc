@@ -233,12 +233,13 @@ sees them: `SettingsView.svelte:1739` (`.settings-view { max-width: 64rem }`), `
 The three offenders are views the templates have not taken over, which is exactly where the test cannot look.
 
 |link:../ux/verification.adoc[UX-V-05]
-|`pass`
+|`not verified`
 |`byState.test.ts` is green: for every state of `byState.ts` at most one primary act, and it is the first; a destructive
 act is never primary and never one of the outlined secondary acts. The walk shows one primary act per state (the start's
 "Continue", the plan's "Pause"/"Chat" as secondary, the decision's radio group).
-|The e2e clause is `not verified`: `theme-readability.spec.js` carries no assertion about the danger background at rest,
-and the emit refresh forbids writing one.
+|The check is a conjunction, and its second half has no guard: `theme-readability.spec.js` carries no assertion about
+the danger background at rest, and the emit refresh forbids writing one. The primary-act half passes; the check as a
+whole is therefore `not verified`, not `pass`.
 
 |link:../ux/verification.adoc[UX-V-06]
 |`fail`
@@ -287,7 +288,7 @@ has no digit handler, and pressing `2` with the page focused leaves the decision
 integration tests not taken" (`uc-v-06-phase-execute-en-light-1440.png`); a node without children has no expander
 (`uc-v-06-phase-init-en-light-1440.png`). The Intent tab shows the goal, four criteria with met/not-met state and the
 evidence, and the non-goals (`uc-v-06-intent-en-light-1440.png`). *Fails as written* on the phases: six are drawn
-(`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where `doc/design/shared/plan-view.adoc:44` names seven.
+(`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where `doc/design/shared/plan-view.adoc:45` names seven.
 |`process.pruned-lane` is `not verified`: the state declares only a summary and its process is the scenario's default
 (`uc-v-06-pruned-lane-en-light-1440.png`); the catalogue key `plan.node.state.not_in_plan` exists. The tokens per phase
 (UC-F-15 to UC-F-18) were not checked: the plan page offers "By phase and role", and it was not opened.
