@@ -16,7 +16,8 @@ check names; the light/dark matrix of every view and the phone width are the Pla
 375 and 1280 px in both themes, the brand pass at 390 px). The sibling document link:verify-web-texts.adoc[The Web Texts]
 records `CC-V-01` to `CC-V-05`; the two share one reload check, and `VD-V-03` is the one that runs it here.
 
-Eight checks pass, one is `not verified` with its reason, and four fail as written and are routed to the epic inbox
+Eight checks pass — `VD-V-02` with one clause, the focus indicator, `not verified` — one is `not verified` with its
+reason, and four fail as written and are routed to the epic inbox
 (`rb-41-verify-web-design-system-001` to `-004`): `VD-V-05b` (the vocabulary lint reports 31 findings), `CC-V-01` (the
 guard covers CC-F-01 to CC-F-04, not CC-F-05), `CC-V-02` (the phase enumeration carries six values where the design has
 seven) and `CC-V-04` (the tab titles carry the plan's and the epic's ids, not their titles). Nothing that was found was
@@ -125,12 +126,16 @@ self-hosted; the project's own UI icon set; axe-core in `pm-web-e2e`; stylelint 
 |The check asks that the two decisions be recorded with their date; both decision sessions are, each under its date.
 
 |link:../visual-design/verification.adoc#VD-V-02[VD-V-02]
-|`pass`
+|`pass`, one clause `not verified`
 |`src/styles/tokens.test.ts` is one of the 206 files of the 4232-test run above. The contrast matrix of
 `theme-readability.spec.js` audits every text-on-surface and state-dot pair in both themes at three widths and is green
 (197 passed). `CONTRAST_ALLOWLIST` is empty (`theme-readability.spec.js:517`), and the allowlist guard
 (`:570-580`) passes, so every documented exception carries nothing.
-|WCAG 2.1 AA holds in both themes and the allowlist is empty, not merely reasoned.
+|WCAG 2.1 AA holds for the text, dot and control-border pairs in both themes, and the allowlist is empty, not merely
+reasoned. The focus-indicator pair (3:1) is `not verified`: `tokens.test.ts` asserts the focus ring's structure and its
+`:focus-visible` rules (`:1037-1113`), and the e2e matrix audits text and state pairs only — no cited run measures the
+focus ring's contrast against the surfaces in either theme. The focus colour is `--color-brand`
+(`doc/design/web-app/theme-readability.adoc:47`), but its ratio is not asserted anywhere the run read.
 
 |link:../visual-design/verification.adoc[VD-V-03]
 |`pass`
@@ -171,7 +176,9 @@ the check cannot be verified for it as written; the clause is `not verified`, ne
 |`npm run lint:vocabulary` reports **31 findings in 11 files** — 15 raw `button`, 3 `a`, 10 `input`, 1 `textarea`, 2
 `select`; no `outline: none` and no unparseable file. The heaviest files are `ProcessDesigner.svelte` (8),
 `PlanView.svelte` (5), `NavRail.svelte` (4) and `ProjectExplorerView.svelte` (4) —
-`.plan/temp/rb-41-verify-web-design-system/vocabulary-lint.log`.
+`.plan/temp/rb-41-verify-web-design-system/vocabulary-lint.log`. The check is defined by the plan's 2026-11-10 amendment
+(the `visual-design/verification.adoc` table stops at `VD-V-10` and carries no `VD-V-05b` anchor); the rule it checks is
+`doc/design/web-app/components.adoc#rules` ("The vocabulary is closed"), enforced by `pm-web-app/scripts/vocabulary-lint.mjs`.
 |The check asks that the lint report nothing on every view. It reports 31 findings, so it fails as written. The 2026-12-06
 note expected `fail` and gave 34 findings in 11 files; the live count is 31 in the same 11 files.
 
@@ -261,7 +268,7 @@ was therefore no row to move, and neither file changed. The verdicts of the chec
 [#findings]
 == What the Checks Found
 
-Three checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
+Four checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
 
 . *`VD-V-05b`* — the vocabulary lint reports 31 findings in 11 files (15 raw `button`, 3 `a`, 10 `input`, 1 `textarea`, 2
 `select`). Plans concerned: the lint side is PLAN-151 and its follow-ups PLAN-170 (`vocabulary-lint-hardening`) and
