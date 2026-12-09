@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-239",
+  "slug": "web-entry-controls-tests-and-ended-epic-chat",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-239-web-entry-controls-tests-and-ended-epic-chat",
+  "pr": "#782",
+  "landing": "landings/PLAN-239.md",
+  "seq": 239
+}

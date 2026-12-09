@@ -203,8 +203,8 @@ class EpicViewLevelTest {
                                                 "the title is drawn, cut at its end: " + wideDrawn),
                             () -> assertTrue(wideDrawn.endsWith("\u2026"),
                                                 "the title is the cell that carries the ellipsis: " + wideDrawn));
-        var staged = view.rows("en").stream()                            .filter(candidate -> candidate.id().equals(
-                                                EpicViewLevel.PLAN_PREFIX + "relay-reconnect-metrics"))
+        var staged = view.rows("en").stream().filter(candidate -> candidate.id().equals(
+                            EpicViewLevel.PLAN_PREFIX + "relay-reconnect-metrics"))
                             .findFirst().orElseThrow();
         var stagedDrawn = text(staged.layout().compose(120, true));
         assertAll(
