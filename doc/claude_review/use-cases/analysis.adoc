@@ -141,7 +141,7 @@ present (UC-V-08).
 |Onboard a Project
 |`conforms`
 |The identity step carries the id, the name and the pilot; the build environment's terminal contact is the step's own,
-not the identity's (UC-V-10).
+not the identity's (`ProjectOnboardingView.svelte:801-828`; UC-V-10).
 
 |link:{uc}/04-projects.adoc#UC-PRJ-2[UC-PRJ-2]
 |Explore Projects
