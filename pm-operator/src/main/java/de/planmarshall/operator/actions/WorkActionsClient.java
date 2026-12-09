@@ -63,6 +63,7 @@ public record WorkActionsClient(OperatorContext context) {
     private static final String PLANS = "/api/v1/plans/";
     private static final String EPICS = "/api/v1/epics/";
     private static final String ENTRIES = "/api/v1/entries/";
+    private static final String PROJECTS = "/api/v1/projects/";
     private static final String DECISIONS = "/api/v1/decisions";
     private static final String ACTIONS = "/actions";
     private static final String EVENTS = "/events";
@@ -364,7 +365,7 @@ public record WorkActionsClient(OperatorContext context) {
             case "plan-decision" -> PLANS + path(scopeOf(id)) + EVENTS;
             case "epic-decision" -> EPICS + path(scopeOf(id)) + EVENTS;
             case "entry-decision" -> ENTRIES + path(scopeOf(id)) + EVENTS;
-            case "workspace-decision" -> "/api/v1/projects/" + path(scopeOf(id)) + "/workspace" + EVENTS;
+            case "workspace-decision" -> PROJECTS + path(scopeOf(id)) + "/workspace" + EVENTS;
             default -> prefix(kind) + path(id) + EVENTS;
         };
     }
@@ -766,7 +767,7 @@ public record WorkActionsClient(OperatorContext context) {
         int pageNumber = 1;
         while (true) {
             var endedResp = context.runtime(true).send(HttpRequest.get(
-                                "/api/v1/projects/" + path(projectId) + "/ended?page=" + pageNumber));
+                                PROJECTS + path(projectId) + "/ended?page=" + pageNumber));
             if (endedResp.status() != 200) {
                 return false;
             }
@@ -818,7 +819,7 @@ public record WorkActionsClient(OperatorContext context) {
     public void performLanding(String projectId, String unit, String action) throws IOException {
         context.gate().verifyAct();
         var response = context.runtime(true).send(HttpRequest.json("POST",
-                            "/api/v1/projects/" + path(projectId) + "/landings/" + path(unit)
+                            PROJECTS + path(projectId) + "/landings/" + path(unit)
                                                 + "/actions/" + path(action), "{}"));
         if (response.status() != 200) {
             throw new OperatorRefusedException("landing " + action, response);
