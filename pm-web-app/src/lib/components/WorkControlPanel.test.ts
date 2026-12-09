@@ -964,6 +964,33 @@ describe('WorkControlPanel component', () => {
     expect(within(dialog).queryByText('…')).toBeNull();
   });
 
+  it('holds the archive check’s retry while its read runs, so one click reads once', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'archive', available: true }],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck')
+      .mockRejectedValueOnce(new Error('none'))
+      // The retry's own read never answers within the test: it is still pending.
+      .mockReturnValue(new Promise<ArchiveCheck>(() => {}));
+    render(WorkControlPanel, {
+      props: { subjectId: 'relay-hardening', subjectKind: 'epic' },
+    });
+
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-archive'));
+    await screen.findByTestId('archive-check-retry');
+
+    await fireEvent.click(screen.getByTestId('archive-check-retry'));
+
+    // The read the first click started is pending: the act says so and takes no second click.
+    await waitFor(() => expect(screen.getByTestId('archive-check-retry')).toBeDisabled());
+    await fireEvent.click(screen.getByTestId('archive-check-retry'));
+    expect(apiClient.getEpicArchiveCheck).toHaveBeenCalledTimes(2);
+  });
+
   it('opens the pause as a modal dialog named by its title and gives the focus back on Escape', async () => {
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 

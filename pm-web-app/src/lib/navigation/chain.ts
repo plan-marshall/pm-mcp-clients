@@ -60,9 +60,12 @@ function buildTaskChain(facts: ChainFacts, translate: Translator): ChainSegment[
   }
 
   if (epic) {
+    const epicTitle = epic.title ?? '';
     segments.push({
       kind: 'epic',
-      title: epic.title || epic.epic_id,
+      title: epicTitle || epic.epic_id,
+      // An epic with no title of its own shows its id, so only that case is shortened on a phone.
+      ...(epicTitle === '' ? { id: true } : {}),
       address: { route: 'epic', epicId: epic.epic_id },
     });
   }
@@ -71,8 +74,9 @@ function buildTaskChain(facts: ChainFacts, translate: Translator): ChainSegment[
     segments.push({
       kind: 'plan',
       title: planTitle,
+      // A loaded title is copy; only a plan with no title of its own shows an id.
+      ...(plan?.title ? {} : { id: true }),
       address: { route: 'plan', planId },
-      id: true,
     });
   }
 
@@ -153,7 +157,8 @@ function buildEpicChain(facts: ChainFacts, translate: Translator): ChainSegment[
   segments.push({
     kind: 'epic',
     title: epicTitle,
-    id: true,
+    // The epic's own title is copy; only a read that answered no title shows its id.
+    ...(facts.epicTitle ? {} : { id: true }),
   });
 
   return segments;
@@ -173,7 +178,8 @@ function buildOverviewChain(facts: ChainFacts, translate: Translator): ChainSegm
       {
         kind: 'project',
         title: projectTitle,
-        id: true,
+        // A project's display name is copy; only a project with no name shows its id.
+        ...(facts.projectDisplayName ? {} : { id: true }),
       },
     ];
   }
