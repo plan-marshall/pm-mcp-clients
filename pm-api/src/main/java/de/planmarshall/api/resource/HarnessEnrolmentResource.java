@@ -200,7 +200,7 @@ public record HarnessEnrolmentResource(
      * @return the names of the members that are absent, in declaration order
      */
     private static List<String> missingMembers(@Nullable String client, @Nullable String executablePath,
-                        @Nullable String version, @Nullable String digest) {
+                                               @Nullable String version, @Nullable String digest) {
         var missing = new ArrayList<String>(4);
         if (client == null) {
             missing.add(FIELD_CLIENT);
