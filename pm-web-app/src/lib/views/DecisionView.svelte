@@ -927,6 +927,11 @@
         if (!own && chatTarget?.id === id) {
           endChatOf(id, answeredElsewhereNotice(id, answer.channel, answer.device));
         }
+        if (own && chatTarget?.id === id) {
+          // The answer ends the chat the person is in: closed here, before the successor is
+          // selected, so it never stands open over the next decision.
+          hideDecisionChat();
+        }
         removeDecision(id);
       } else {
         void loadDecisions();

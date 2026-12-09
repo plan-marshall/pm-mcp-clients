@@ -1927,6 +1927,30 @@ describe('DecisionView component', () => {
       await waitFor(() => expect(rowOf('dec-101')).toBeNull());
     });
 
+    it('closes the own chat before the decision’s successor is selected', async () => {
+      arrangeChat();
+      const emit = await openTheChat();
+      const detail = screen.getByTestId('decision-detail');
+      // The answer's request is still in flight when its event arrives.
+      let finish: ((value: unknown) => void) | undefined;
+      vi.mocked(apiClient.answerDecision).mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }) as never,
+      );
+
+      await fireEvent.click(within(detail).getByDisplayValue('rebase'));
+      await fireEvent.click(within(detail).getByRole('button', { name: 'Decide' }));
+      await waitFor(() => expect(apiClient.answerDecision).toHaveBeenCalled());
+
+      await emit('decision.answered', { id: 'dec-101', answer: 'rebase' });
+
+      // The chat of the answered decision is gone before the next decision is shown.
+      await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+      expect(screen.queryByTestId('decision-notices')).toBeNull();
+      finish?.({});
+    });
+
     it('posts no answered-elsewhere notice for the chat’s own answer', async () => {
       arrangeChat();
       const emit = await openTheChat();

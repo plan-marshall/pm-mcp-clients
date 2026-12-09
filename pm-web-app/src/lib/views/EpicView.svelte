@@ -84,6 +84,8 @@
    * while the next epic loads; an epic of another project replaces it and the column reads that one.
    */
   let listProjectId = $state('');
+  /** The epic the retained project belongs to, so another epic's failed reads never keep it. */
+  let listProjectFor = $state('');
 
   // The page owns its subject's chat side column, as the plan page does: hiding it keeps the store
   // running, and the chat act counts the replies that arrived meanwhile.
@@ -474,6 +476,12 @@
           : '';
     if (projectOfEpic) {
       listProjectId = projectOfEpic;
+      listProjectFor = currentId;
+    } else if (listProjectFor !== currentId) {
+      // The reads of another epic established no project: the retained column belongs to the epic
+      // left behind, so it goes rather than showing that epic's rows under this one.
+      listProjectId = '';
+      listProjectFor = '';
     }
     if (gen === epicLoadGeneration) {
       isLoading = false;

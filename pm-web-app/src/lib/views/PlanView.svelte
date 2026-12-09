@@ -133,6 +133,8 @@
    * while the next plan loads; a plan of another project replaces it and the column reads that one.
    */
   let listProjectId = $state('');
+  /** The epic of the plan the column's project came from, held across a switch inside it. */
+  let listEpicId = $state<string | null>(null);
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
 
@@ -1060,6 +1062,7 @@
       // the column mounted while a switch inside the project loads.
       if (res.project?.project_id) {
         listProjectId = res.project.project_id;
+        listEpicId = res.epic?.epic_id ?? null;
       }
       // The resource carries the queued revision too, so a reload while one waits shows its line.
       if (queuedRevisionEvent === queuedEventsAtStart) {
@@ -2162,7 +2165,7 @@
     <WorkListColumn
       projectId={listProjectId}
       currentPlanId={planId}
-      parentEpicId={plan?.plan_id === planId ? (plan?.epic?.epic_id ?? null) : null}
+      parentEpicId={plan?.plan_id === planId ? (plan?.epic?.epic_id ?? null) : listEpicId}
     />
   {/if}
   <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>

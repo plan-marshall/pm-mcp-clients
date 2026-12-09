@@ -77,9 +77,16 @@
   let detailError: string | null = null;
   /**
    * The code of a read behind the rows that already show: the rows stay, and one notice beside them
-   * says the read failed, so a refused refresh never blanks what the person is looking at.
+   * says the read failed, so a refused refresh never blanks what the person is looking at. The list
+   * read and a detail refresh are told apart, so a detail that answers again never clears the list's
+   * failure, and a refresh's own progress is visible on the notice's retry.
    */
+  let listError: string | null = null;
+  let detailRefreshError: string | null = null;
+  /** Whether a refresh the notice started is still running. */
+  let refreshing = false;
   let refreshError: string | null = null;
+  $: refreshError = listError ?? detailRefreshError;
   /** The code of a failed read of the ended-work page, or `null`. */
   let endedError: string | null = null;
   // The page that failed to load: Try again asks for it, not for the page that was open before.
@@ -449,13 +456,16 @@
       if (projectId === selectedProjectId && requestGeneration === detailRequestGeneration) {
         detail = res;
         detailError = null;
-        refreshError = null;
+        detailRefreshError = null;
       }
     } catch (err: unknown) {
       if (projectId === selectedProjectId && requestGeneration === detailRequestGeneration) {
+        // A background read keeps the rows it shows — but only rows of the project it read: a stale
+        // background read of another project changes nothing at all.
         if (background) {
-          // The rows the view already shows stay: the notice beside them says the read failed.
-          refreshError = errorCodeOf(err);
+          if (detail?.project_id === projectId) {
+            detailRefreshError = errorCodeOf(err);
+          }
         } else {
           detail = null;
           detailError = errorCodeOf(err);
@@ -469,13 +479,14 @@
   }
 
   async function refreshAll() {
+    refreshing = true;
     try {
       const previousProjects = projects;
       const previousSelected = selectedProject;
       const res = await apiClient.getProjects();
       projects = res.projects || [];
       hasShownProjects = true;
-      refreshError = null;
+      listError = null;
       if (selectedProjectId) {
         if (projects.some((p) => p.project_id === selectedProjectId)) {
           pinnedProject = null;
@@ -496,7 +507,9 @@
       }
     } catch (err: unknown) {
       // The rows the view already shows stay: the notice beside them says the read failed.
-      refreshError = errorCodeOf(err);
+      listError = errorCodeOf(err);
+    } finally {
+      refreshing = false;
     }
   }
 
@@ -1148,6 +1161,26 @@
 
   <!-- Main Panel -->
   <main class="overview-main">
+    {#if refreshError !== null}
+      <!-- One notice for a read behind the rows, whatever the panel shows: the rows stay, and the
+           retry says so while it runs. -->
+      <p class="detail-refresh-error" data-testid="overview-refresh-error" role="status">
+        <span>
+          {$t('overview.details.refresh_failed', {
+            reason: displayError(refreshError, $t).title,
+          })}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={refreshing}
+          data-testid="overview-refresh-retry"
+          onclick={() => void refreshAll()}
+        >
+          {$t('common.action.retry')}
+        </Button>
+      </p>
+    {/if}
     {#if errorCode !== null}
       <!-- The sidebar already states the failed read; the main panel adds no empty sentence. -->
     {:else if !selectedProject}
@@ -1380,25 +1413,6 @@
             }}
             onChanged={refreshAll}
           />
-        {/if}
-
-        {#if refreshError !== null}
-          <p class="detail-refresh-error" data-testid="overview-refresh-error" role="status">
-            <span>
-              {$t('overview.details.refresh_failed', {
-                reason: displayError(refreshError, $t).title,
-              })}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              loading={isLoadingDetail}
-              data-testid="overview-refresh-retry"
-              onclick={() => void refreshAll()}
-            >
-              {$t('common.action.retry')}
-            </Button>
-          </p>
         {/if}
 
         {#if isLoadingDetail}

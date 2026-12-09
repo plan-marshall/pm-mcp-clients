@@ -817,6 +817,28 @@ describe('OverviewView component', () => {
     expect(screen.getAllByTestId('plan-card')).toHaveLength(3);
   });
 
+  it('keeps the list-refresh notice when only a project detail answers again', async () => {
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
+    const getProjects = vi.spyOn(apiClient, 'getProjects');
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    // The list read is refused behind the rows; its notice says so.
+    getProjects.mockRejectedValue(new ClientError('timeout'));
+    onEvent?.('project.changed');
+    expect(await screen.findByTestId('overview-refresh-error')).toBeInTheDocument();
+
+    // The other project's detail reads cleanly: that answers the detail, never the list.
+    await fireEvent.click(screen.getByRole('link', { name: /pm-mcp-core/ }));
+    await screen.findByText('Session log and generations');
+
+    expect(screen.getByTestId('overview-refresh-error')).toBeInTheDocument();
+  });
+
   it('re-reads the pinned project’s detail when the project list refreshes', async () => {
     let onEvent: ((event: string) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {

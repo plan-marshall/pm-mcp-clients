@@ -35,6 +35,11 @@
   /** The code of a failed cut read, which replaces the cut with the error pattern. */
   let loadError = $state<string | null>(null);
   let busy = $state(false);
+  /**
+   * The act generation: a switch starts a new one, and an answer of the previous epic clears the
+   * busy flag only if the generation it started in still owns the view.
+   */
+  let actionGeneration = 0;
   let committed = $state<DecompositionCommitResult | null>(null);
 
   let instructOpen = $state(false);
@@ -84,6 +89,7 @@
     // The previous epic's request keeps running, but its busy flag belongs to it: the new epic's
     // Agree and Send are not held shut by work the person has already left.
     busy = false;
+    actionGeneration += 1;
     dialogError = '';
     instructOpen = false;
     instructPlanId = null;
@@ -232,6 +238,7 @@
     // must never turn into the new epic's read-back, and the diff is the one the person asked for.
     const before = cut;
     const targetId = epicId;
+    const generation = actionGeneration;
     busy = true;
     errorMessage = null;
     dialogError = '';
@@ -249,7 +256,9 @@
       // The person is still in the dialog, so its failure is drawn there, not behind its backdrop.
       if (targetId === epicId) dialogError = errorCodeOf(err);
     } finally {
-      busy = false;
+      // Only the generation that started this act clears the flag: an answer of the epic left behind
+      // never opens the new epic's acts while its own request still waits.
+      if (generation === actionGeneration) busy = false;
     }
   }
 
@@ -261,6 +270,7 @@
     // changed plan instead of the findings of the cut before the edit. The epic this check serves
     // is captured first: a switch during the request must keep its answer out of the new view.
     const targetId = epicId;
+    const generation = actionGeneration;
     busy = true;
     errorMessage = null;
     try {
@@ -270,7 +280,7 @@
     } catch (err: unknown) {
       if (targetId === epicId) errorMessage = errorCodeOf(err);
     } finally {
-      busy = false;
+      if (generation === actionGeneration) busy = false;
     }
   }
 
@@ -283,6 +293,7 @@
     // The epic this act serves, captured before any await: a switch during the check or the commit
     // must never install the old epic's cut, nor commit under the new epic's ids.
     const targetId = epicId;
+    const generation = actionGeneration;
     busy = true;
     errorMessage = null;
     try {
@@ -297,7 +308,7 @@
     } catch (err: unknown) {
       if (targetId === epicId) errorMessage = errorCodeOf(err);
     } finally {
-      busy = false;
+      if (generation === actionGeneration) busy = false;
     }
   }
 

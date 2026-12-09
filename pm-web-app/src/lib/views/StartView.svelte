@@ -794,11 +794,16 @@
     if (prSubmitting) return;
     prSubmitting = true;
     prError = '';
+    // The reference and the entry belong to the moment the person submitted: a read that answers
+    // later must neither take an edited reference nor post to an entry the view left.
+    const target = entry?.entry_id ?? null;
+    const reference = prReference;
     try {
       // A bare number names the project's own pull request, so a read still in flight is awaited
       // rather than read as a forge this machine does not know.
       await (projectRemoteRead ?? Promise.resolve());
-      const parsed = referenceOf(prReference, projectRemote);
+      if (target === null || entry?.entry_id !== target) return;
+      const parsed = referenceOf(reference, projectRemote);
       if (!parsed) {
         prError = $t('start.cause.unknown_forge');
         return;
