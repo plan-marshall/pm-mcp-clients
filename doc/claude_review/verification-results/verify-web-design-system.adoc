@@ -16,12 +16,15 @@ check names; the light/dark matrix of every view and the phone width are the Pla
 375 and 1280 px in both themes, the brand pass at 390 px). The sibling document link:verify-web-texts.adoc[The Web Texts]
 records `CC-V-01` to `CC-V-05`; the two share one reload check, and `VD-V-03` is the one that runs it here.
 
-Eight checks pass — `VD-V-02` with one clause, the focus indicator, `not verified` — one is `not verified` with its
-reason, and four fail as written and are routed to the epic inbox
-(`rb-41-verify-web-design-system-001` to `-004`): `VD-V-05b` (the vocabulary lint reports 31 findings), `CC-V-01` (the
-guard covers CC-F-01 to CC-F-04, not CC-F-05), `CC-V-02` (the phase enumeration carries six values where the design has
-seven) and `CC-V-04` (the tab titles carry the plan's and the epic's ids, not their titles). Nothing that was found was
-fixed.
+The table carries eight checks: **four `pass`** (`VD-V-01`, `VD-V-03`, `CC-V-06`, `CC-V-07`), **three `not verified`**
+(`VD-V-02` for its focus-indicator clause, `VD-V-04` for its mascot clause, `VD-V-05` for `VoiceInput`) and **one
+`fail`** (`VD-V-05b`, the vocabulary lint reports 31 findings, routed as `rb-41-verify-web-design-system-001`). The
+counting rule, one verdict per row and applied to every row: a check is `pass` only when every clause it carries is
+verified; a check with any clause `not verified` is `not verified`, with its verified clauses named beside it; a
+contradicted clause makes the check `fail`. The other three checks of the sibling
+link:verify-web-texts.adoc[The Web Texts] — `CC-V-01` (the guard covers CC-F-01 to CC-F-04, not CC-F-05), `CC-V-02` (the
+phase enumeration carries six values where the design has seven) and `CC-V-04` (the tab titles carry the plan's and the
+epic's ids, not their titles) — are its table's, not this one's, and fail there. Nothing that was found was fixed.
 
 The emit refresh of 2026-12-08 binds over the body of the plan where they differ. It says the theme-readability workflow
 is green on `main` and that the facts of the 2026-12-06 note must be read live; the facts were read live (each check
@@ -123,10 +126,11 @@ Verdict: `pass`. Every dependency has a landing on `main` before `b818009e0beb`;
 |`doc/design/web-app/README.adoc:44-58` § *Decisions of the Operator* records the decisions of *2026-10-25* (Inter
 self-hosted; the project's own UI icon set; axe-core in `pm-web-e2e`; stylelint in `pm-web-app`) and of *2026-11-29*
 (the baseline widely available browser target). Read at `b818009e0beb`.
-|The check asks that the two decisions be recorded with their date; both decision sessions are, each under its date.
+|The check asks that the decisions be recorded with their date; both decision sessions are, each under its date — the
+four items of 2026-10-25 and the browser-target decision of 2026-11-29.
 
 |link:../visual-design/verification.adoc#VD-V-02[VD-V-02]
-|`pass`, one clause `not verified`
+|`not verified`
 |`src/styles/tokens.test.ts` is one of the 206 files of the 4232-test run above. The contrast matrix of
 `theme-readability.spec.js` audits every text-on-surface and state-dot pair in both themes at three widths and is green
 (197 passed). `CONTRAST_ALLOWLIST` is empty (`theme-readability.spec.js:517`), and the allowlist guard
@@ -135,7 +139,8 @@ self-hosted; the project's own UI icon set; axe-core in `pm-web-e2e`; stylelint 
 reasoned. The focus-indicator pair (3:1) is `not verified`: `tokens.test.ts` asserts the focus ring's structure and its
 `:focus-visible` rules (`:1037-1113`), and the e2e matrix audits text and state pairs only — no cited run measures the
 focus ring's contrast against the surfaces in either theme. The focus colour is `--color-brand`
-(`doc/design/web-app/theme-readability.adoc:47`), but its ratio is not asserted anywhere the run read.
+(`doc/design/web-app/theme-readability.adoc:47`), but its ratio is not asserted anywhere the run read. Under the counting
+rule above the check is therefore `not verified`, with the text, dot and control-border pairs verified.
 
 |link:../visual-design/verification.adoc[VD-V-03]
 |`pass`
@@ -148,20 +153,23 @@ setting in both directions (`light` → `light`, `dark` → `dark`). The no-flas
 (`/settings?tab=browser`, `.plan/temp/verify-41/browser-settings-de.txt`).
 
 |link:../visual-design/verification.adoc[VD-V-04]
-|`pass`
+|`not verified`
 |The text guard's `emoji` rule (`/\p{Extended_Pictographic}/gu`, `tests/helpers/textGuard.js:197`) reports `0 - none`
 for every one of the **24** declared views in `de` and in `en` (`theme-run.log`, the 48 `[text-guard]` lines). Live
 `harness.choose` shows a monogram for every harness without an icon: `CC` (Claude Code), `C` (Codex), `O` (OpenCode),
-`A` (Antigravity) — `.plan/temp/verify-41/harness-choose-en.png`, `harness-choose-en.txt`. The mascot surfaces are
-asserted by `brand-s12-screenshots.spec.js` (pairing hero, revoked, listener-off, unreachable, empty reports, rail foot)
-and by `NavRail.test.ts:320-327` ("drops the bear class while a mascot figure is on screen"); both are green in the runs
-above. The "never beside the waiting mark" rule (`doc/design/web-app/brand-mark-mascot.adoc:142`) is a design rule with
-no test of its own; the `WaitingMark` appears only inside `ChatTurn` (`ChatTurn.svelte:197`), and no view draws a figure
-beside it.
+`A` (Antigravity) — `.plan/temp/verify-41/harness-choose-en.png`, `harness-choose-en.txt`. The mascot clause rests on
+`NavRail.test.ts:320-327` ("drops the bear class while a mascot figure is on screen", green in the 206-file run) and on a
+reading: the `WaitingMark` appears only inside `ChatTurn` (`ChatTurn.svelte:197`), and no view draws a figure beside it.
+The brand screenshot spec was run once at this run's head with `PM_E2E_BRAND_SHOTS=1` through
+`./mvnw verify -Pe2e -pl pm-web-e2e -am` on ports 22510/22511: the suite gave **374 passed, 17 failed, 0 skipped**, and
+16 of the failures are `brand-s12-screenshots.spec.js` itself (`rail head and tab icon on fully-onboarded`,
+`revoked device` and `rail-foot bear` in the six locale/theme/width arms; the 17th is the known
+`showroom.spec.js:92` defect of `main`). A spec that failed is not evidence, so the mascot clause is `not verified` and
+the check with it; never "green".
 |No emoji in the text the guard scans — model-written subtrees (`[data-model-text]`), code editors (`[data-code-editor]`)
 and unrendered nodes are skipped (`tests/helpers/textGuard.js:89,233-239`), and the mock renders no such content on these
-views — a monogram where no icon is fetched, and the mascot only on the surfaces of
-`doc/design/web-app/brand-mark-mascot.adoc#surfaces`.
+views — and a monogram where no icon is fetched are verified. The mascot-only-on-calm-surfaces clause rests on the unit
+test and the reading above, not on a passing browser run.
 
 |link:../visual-design/verification.adoc[VD-V-05]
 |`not verified`
@@ -245,15 +253,35 @@ walk met.
 * *The tab title carries the plan's id where the check expects its title* — see `CC-V-04` in link:verify-web-texts.adoc[The Web Texts]; it is routed as a finding there and is not repeated here.
 * *One spec of the `chromium` project fails on `main`.* `showroom.spec.js:92` does not find the chat panel, and it fails identically with no change of this plan on the tree (`.plan/temp/rb-41-verify-web-design-system/e2e-showroom-retry.log`); it belongs to the base branch, not to this plan, and it is none of the checks here.
 
+[#cited]
+== The Cited Evidence, Summarised
+
+Every raw artifact this file cites sits under the gitignored `.plan/temp/`, and none of it is kept in the repository; what
+follows is the record of each, with the command that produced it and its counts.
+
+* *The theme run* (`npm run test:theme`, project `theme-readability`, at `b818009e0beb`): **197 passed**, 0 failed, 0 skipped, 5.1 min; its `[text-guard]` section carries the 48 lines, two per declared view (`0 - none` in `de` and `en`).
+* *The chromium run* (`npm test`, project `chromium`, every other spec): **314 passed, 1 failed, 75 skipped**, 7.4 min; the 75 skipped are the `brand-s12-screenshots.spec.js` cases (the spec is `test.skip` unless `PM_E2E_BRAND_SHOTS=1`), and the one failure is `showroom.spec.js:92` ("opens the start entry's refinement chat", `chat-panel` not visible).
+* *The showroom retry*: the same spec on the base commit with nothing of this plan applied — **1 failed, 10 passed** — so the failure is `main`'s.
+* *The module-tests build* (`package -pl pm-web-app -am`, canonical `module-tests`): `BUILD SUCCESS`, **206 test files and 4232 tests passed**; the build tool's `test_run_executed_nothing` is vitest's missing Surefire report, not a skipped run.
+* *The vocabulary lint* (`npm run lint:vocabulary`): **31 findings in 11 files** — 15 `button`, 3 `a`, 10 `input`, 1 `textarea`, 2 `select`, 0 `outline: none`.
+* *The dev-components dump* (`/dev/components`, both themes): two blocks of 12564 and 12565 characters with the same 40 group headings.
+* *The brand screenshot run of this plan* (`PM_E2E_BRAND_SHOTS=1 ./mvnw verify -Pe2e -pl pm-web-e2e -am`, ports 22510/22511, at this run's head): **374 passed, 17 failed, 0 skipped**; 16 of the failures are `brand-s12-screenshots.spec.js` (`rail head and tab icon on fully-onboarded` ×8, `revoked device` ×4, `rail-foot bear` ×4), the 17th `showroom.spec.js:92`.
+* *The manual walk*: the page texts, screenshots and browser-settings captures named in the rows above; the walk ran at a 1185 px viewport, and the `-1440` in some artifact names is a label, not the capture width.
+
+The raw logs, screenshots and dumps are not committed: `.plan/temp/` and `.plan/local/` are gitignored, so a later reader
+of `main` has these counts and key lines, not the files.
+
 [#doc-review]
 == The Review of This File
 
 The plan's 2026-12-03 note replaces "passes `doc-review`" by `docs review` plus the two AsciiDoc validators (PLAN-71,
-the operator's word of 2026-11-26). All three ran over this file and its sibling:
+the operator's word of 2026-11-26). The two AsciiDoc validators ran over this file alone, and `docs review` ran over
+this file and its sibling:
 `pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**
-(`.plan/temp/rb-41-verify-web-design-system/validate-design-system.txt`); `… verify-links` reports **17 links, 0 broken,
+(`.plan/temp/rb-41-verify-web-design-system/validate-design-system.txt`); `verify-links` reports **18 links, 0 broken,
 0 format violations** (`.plan/temp/rb-41-verify-web-design-system/links-design-system.md`); and
-`pm-documents:ref-documentation:docs review` reports **0 issues** (no tone, correctness or completeness issue;
+`pm-documents:ref-documentation:docs review` reports **0 issues** over this file and its sibling (no tone, correctness
+or completeness issue;
 `.plan/temp/rb-41-verify-web-design-system/docs-review-design-system.txt`). The link check counts the classes it
 verified — cross-references, file links, anchors and relative images; its `unchecked_link_classes` and
 `unexamined_files` are both empty, so nothing was skipped.
@@ -265,7 +293,9 @@ Deliverable 2 also asks to move the verdicts of the analysis matrices named in t
 checks prove a change. The two documents named there — `visual-design/analysis.adoc` and
 `cross-cutting/analysis.adoc` — carry no verdict matrix: they state causes, limits and direction, and their aspect
 verdict lives in the review README's link:../README.adoc#verdict[Verdict] table, which this plan does not rewrite. There
-was therefore no row to move, and neither file changed. The verdicts of the checks are in <<checks>>.
+was therefore no matrix row to move. The `CC-F-06` row of `visual-design/analysis.adoc` was corrected all the same,
+because `VD-V-03` contradicts it (see that row); `cross-cutting/analysis.adoc` is unchanged. The verdicts of the checks
+are in <<checks>>.
 
 [#findings]
 == What the Checks Found

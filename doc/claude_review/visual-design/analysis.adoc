@@ -1,6 +1,9 @@
 = Visual Design: Analysis
 :toc: left
-:toclevels: 2
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
 :nofooter:
 
 link:../README.adoc[Review] » link:README.adoc[Visual Design] » Analysis
@@ -15,8 +18,10 @@ Three causes:
 
 . *No hierarchy.* Almost all text is `0.75rem` to `0.875rem`. Titles are only one step larger. Every card has the
   same border and the same surface. The eye has no first place to land.
+
 . *No identity.* A system font, a generic blue as the only accent, a tiny brand mark, and emoji in the header. Nothing
   says "plan-marshall" except the word.
+
 . *Inconsistency in the build.* Controls appear in five forms (filled, outlined, plain text, underlined link, pill
   link). Badges use many saturated colours. One view (Start) has no styling at all. Content widths change per view.
 
@@ -36,8 +41,9 @@ plain danger-coloured link." (link:../../design/web-app/README.adoc#colour[Seman
 
 |"The theme … the choice is remembered per browser." (link:../../design/web-app/README.adoc#themes[Light and Dark
 Themes])
-|The theme falls back to the system on every full load.
-|link:../cross-cutting/findings.adoc#CC-F-06[CC-F-06]
+|The choice is remembered: a full load re-applies the stored theme before the first paint (`src/app.html:17-38`,
+`theme.test.ts`), and a stored *System* choice follows `prefers-color-scheme` in both directions (`VD-V-03`).
+|link:../cross-cutting/findings.adoc#CC-F-06[CC-F-06] is resolved by `VD-V-03`; the row records what the code does.
 
 |Content bounds: reading 480 px, table 1000 px, explorer and reports 1200 px, process views full width
 (link:../../design/web-app/README.adoc#grid[Layout Grid]).
@@ -60,13 +66,16 @@ Some rules of the design hold the product back. They need a change of the design
 
 * *The type scale stops at `1.5rem`.* There is no size for a page title that leads, and no display size for a
   figure. A product needs at least two more steps.
+
 * *Monospace for "anything the operator may compare".* This puts token counts, versions, model ids, and plan ids in
   monospace in running text. Lines such as "Tokens bisher ≥ 412 Tsd. (≥ 380 Tsd. rein · ≥ 32 Tsd. raus)" become
   noisy. Tabular numerals in the sans face do the job for numbers; monospace should stay for code, paths, and ids in
   chips.
+
 * *The frame is one column with a header row.* With seven entries plus switches, the header is full on the desktop and
   wraps on the phone. The UX proposal of a left rail (link:../ux/proposals.adoc#UX-P-02[UX-P-02]) needs a design change
   of the frame.
+
 * *The palette has no brand colour.* Primary is the blue of a framework default (`#2563eb`). The brand mark has no
   colour of its own.
 
@@ -80,6 +89,7 @@ design should be quiet by default and loud only where the operator must act.
 * *One brand accent* (indigo-violet) for the primary act, the selection, and the brand mark. Not for state.
 * *State colours are semantic and soft*: amber for "needs you", blue for "running", red for "failed or held", green for
   "done", grey for neutral. Shown as a dot with a word, not as saturated pills.
+
 * *Clear hierarchy*: a larger page title, bold section titles, regular body, muted meta.
 * *One control language*: primary, secondary, ghost, and icon buttons; links only inside text.
 * *A typeface with character* and tabular numerals.

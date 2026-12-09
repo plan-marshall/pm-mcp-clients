@@ -127,7 +127,15 @@ clause fails: `PhaseLabel.svelte:7-14` carries six phase keys (`init`, `refine`,
 `phase.name.sanity-check` key exists in `de` or `en`, so an enum value of the closed phase list has no key.
 |The check's own sample figures ("3 laufen") do not appear in `fully-onboarded`: the live counts are one running plan
 and four running tasks. The words are what the clause is about and they are plain; the figures are fixture data. The
-failing part is the seventh phase, exactly as the 2026-12-06 and 2026-12-08 notes expect.
+failing part is the seventh phase, exactly as the 2026-12-06 and 2026-12-08 notes expect. The enum clause was then read
+over the six scenario files at this head, not over the enum alone: `running-work.json` and `fully-onboarded.json` carry
+the plan phase enum in their `/api/v1/plans` representation, `execute` and `finalize` only; `designer.json`,
+`projects-and-start.json` and `reports-and-system.json` carry no plan `phase` value (the designer's `phase-6-finalize` is
+a subworkflow name, not an enum value); `onboarding.json` carries the role-side words `planning`, `execution` and
+`review` on its role rows, not the plan phase enum. So the six scenarios exercise two of the six phase values (`execute`,
+`finalize`); `init`, `refine`, `outline` and `plan` appear in no scenario, and the check's "every enum value in the six
+scenarios" clause is answered for the two the scenarios carry. The fail stands on the seventh design phase,
+`sanity-check`.
 
 |link:../cross-cutting/verification.adoc[CC-V-03]
 |`pass`
@@ -167,7 +175,9 @@ views in `plan-de-1440.png` and `epic-de-1440.png`. `ROUTE_TITLES` carries `sele
 (`pm-web-app/src/lib/routes.ts:280-288`) and the catalogue `plan.view.title={plan}`, `epic.view.title={epic}`
 (`pm-api/src/main/resources/messages/plan_view.en.properties:1`, `epic_view.en.properties:1`) render the id.
 |The check expects the tab titles to read the plan's and the epic's titles. They read their ids. The third title, the
-start page's, reads as expected.
+start page's, reads as expected. PLAN-249 (#794) fixed this after the verified commit: `routes.ts:257-261` (`planTitle`)
+and `:272-276` (`epicTitle`) take the title from the loaded tree and keep the loading text otherwise, never the id, so
+the fail is a fact of `b818009e` that the head no longer shows.
 
 |link:../cross-cutting/verification.adoc[CC-V-05]
 |`pass`
