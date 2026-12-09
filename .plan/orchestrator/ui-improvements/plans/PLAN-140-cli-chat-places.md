@@ -49,15 +49,13 @@ workstream: WS-07
 ## Objective
 
 The dialogue of PLAN-138 and PLAN-139 holds for every place a chat opens; the terminal has the plan's, the epic's and ended work's. This plan adds
-the places that are missing or wrong: the decision's chat (`h)` / `t)` at its prompt; the key is not advertised today), the review's chat (it opens the
-whole epic's chat whatever the item), the decomposition's, and the start's (`ChatDialogue`, which ends on an empty line and uses its own `start.chat.*`
-texts), and the `h) chat` of the menus and ended views.
+the places that are missing or wrong: the decision's chat (`h)` / `t)` at its prompt; the key is not advertised today), and the `h) chat` of the menus and ended views. The review's and the decomposition's chats are PARKED (they wait on the engine's chat contract, see `## Parked`), and the start's chat is PLAN-244's (shipped, #762); this plan carries its residue.
 
 ## Deliverables
 
 Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t-decision-chat` and the setup note; `doc/design/terminal-client/19-actions.adoc`
-§ `#review`, `#chat`; `doc/design/terminal-client/18-starting.adoc` § `#decomposition`, `#chat`; `doc/design/shared/decisions.adoc` § `#chat`, `#setup`;
-`doc/design/shared/starting-work.adoc` § `#chat`; `doc/design/shared/work-actions.adoc` § `#chat-places`, `#review`; `doc/design/terminal-client/28-chat.adoc`.
+§ `#chat`; `doc/design/terminal-client/18-starting.adoc` § `#chat`; `doc/design/shared/decisions.adoc` § `#chat`, `#setup`;
+`doc/design/shared/starting-work.adoc` § `#chat`; `doc/design/shared/work-actions.adoc` § `#chat-places`; `doc/design/terminal-client/28-chat.adoc`.
 
 1. **The decision's chat**
  - What:
@@ -74,15 +72,7 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
  - Done when:
    - Tests assert the key is offered in `en` and `de`, not for a waiver, refused with the catalogue text for a rule-raised setup question; a proposed answer reaches `interpret`
      unchanged; the held prompt while writing and with a proposal open; answering ends the chat (evidence order: `test-first`).
-2. **The review's chat and the decomposition's chat**
- - What:
-   - `h) chat` in the review asks its scope, `1) this item ←   2) the whole register`, and opens the chat with that scope; an accepted change becomes the item's disposition or rewrite
-     (`ReviewDialogue` opens the whole epic's chat whatever the choice today); the decomposition's `h) chat` opens the chat of the draft; both end with their review or draft.
-   - The addresses of these two chats follow the operator's answer to O10; until then this deliverable is blocked.
- - Persona: plan-marshall:persona-implementer
- - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
- - Done when:
-   - Tests assert the item scope is the one requested, a register scope the other, an accepted change lands on the item, and the chat ends with the review (evidence order: `test-first`).
+2. **PARKED 2026-12-09: the review's chat and the decomposition's chat** — not built by this run; the text moved to `## Parked` and waits on the engine's chat contract (`briefs/engine-chat-contract-work-package.md`, the operator's direct session in `pm-mcp-core`).
 3. **The start's chat: MOVED to PLAN-244** (staged 2026-12-07, Part A). Nothing of it is built by this plan.
 4. **`h) chat` in the menus and the ended views**
  - What:
@@ -94,8 +84,8 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
    - Tests assert the key in the row menu and the ended menu and that it opens the chat of the right subject (evidence order: `test-first`).
 5. **Evidence and documents**
  - What:
-   - PTY tests `DecisionChatIT`, and a review and start chat case in the existing ITs; screen captures in `en` and `de` saved as `pm-operator/src/test/resources/screen-captures/PLAN-140.txt`:
-     a decision chat with a proposed answer, a held prompt, a review scope choice, the start chat.
+   - PTY tests `DecisionChatIT`, and a start chat case in the existing ITs; screen captures in `en` and `de` saved as `pm-operator/src/test/resources/screen-captures/PLAN-140.txt`:
+     a decision chat with a proposed answer, a held prompt, the start chat.
    - The text table of `14-transcripts-decisions.adoc` and `22-texts-actions.adoc` is updated with every key the places use.
  - Persona: plan-marshall:persona-module-tester
  - Skills: pm-dev-java:junit-core, pm-dev-java:junit-integration, pm-dev-java-cui:cui-testing, pm-documents:ref-asciidoc
@@ -135,15 +125,15 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 
 - OBSERVED: `AnswerCommand.java` offers no `h) chat` today (PLAN-124 removed the advertisement until the surface exists); `git grep -n chat -- AnswerCommand.java` finds one unrelated line — read at `pm-operator/src/main/java/de/planmarshall/operator/AnswerCommand.java`
   - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: AnswerCommand.java has no chat reference at db8b2383 (git grep); re-grounded after #773,#775,#779,#780,#782 touched no chat code
-- OBSERVED: `ReviewDialogue` has a `CHAT` decision and the key `chat` at its prompt — read at `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java:106,120,175,201`
+- OBSERVED (PARKED deliverable 2, not in this run): `ReviewDialogue` has a `CHAT` decision and the key `chat` at its prompt — read at `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java:106,120,175,201`
   - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:109 case CHAT, :123 enum Decision CHAT, :188 offer key chat
-- OBSERVED: `StartDialogue` handles `h` with `openChat()` and runs `ChatDialogue` — read at `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java:247,672-682`
-  - verdict: contradicted | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: no | evidence: PLAN-244 #762: StartDialogue.openChat :889 calls WorkChatDialogue.run(...KEY_ENTRY...) at :902 (re-read); ChatDialogue no longer exists
-- OBSERVED: `ChatDialogue` ends the chat on an empty line — read at `pm-operator/src/main/java/de/planmarshall/operator/ChatDialogue.java:58-91`
-  - verdict: contradicted | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: no | evidence: PLAN-244 #762: no ChatDialogue.java in git ls-files (re-read); WorkChatDialogue replaced it
+- OBSERVED: `StartDialogue` handles `h` with `openChat()`, which runs `WorkChatDialogue.run(..., KEY_ENTRY, ...)` for the entry (PLAN-244 #762 replaced `ChatDialogue`) — read at `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java:313,889-902`
+  - verdict: corroborated | checked_at: 7811d888ce68c7b6e78096ca8bdcf3159dedbf82 | by: ui-improvements/cleanup | rescoped: n/a | evidence: StartDialogue.java:313 (h calls openChat), :889 openChat, :902 WorkChatDialogue.run(context, prompt, KEY_ENTRY, entryId, displaySubject, false); claim rewritten to the shipped code, read 2026-12-09 at 7811d888
+- OBSERVED: `ChatDialogue.java` no longer exists in the tree (only `WorkChatDialogue.java` and the stale-named `ChatDialogueIT.java` remain) — read with `git ls-files` at `pm-operator/src/main/java/de/planmarshall/operator/`
+  - verdict: corroborated | checked_at: 7811d888ce68c7b6e78096ca8bdcf3159dedbf82 | by: ui-improvements/cleanup | rescoped: n/a | evidence: git ls-files: no ChatDialogue.java; WorkChatDialogue.java, WorkChatDialogueTest.java and ChatDialogueIT.java (stale name) remain; claim rewritten, read 2026-12-09 at 7811d888
 - OBSERVED: the design says the decision chat's key is `operator.actions.key.chat` (`h`, `t`) and that without the surface it is not advertised — read at `doc/design/terminal-client/14-transcripts-decisions.adoc:17,195,253`
   - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: 14-transcripts-decisions.adoc:17,195,253; operator.en.properties:529 key h, operator.de.properties:529 t
-- HYPOTHESIS: the review chat's item scope is not sent by the current client (the web one is the same) — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java` § `case CHAT` (verify-at-outline)
+- HYPOTHESIS (PARKED deliverable 2, not in this run): the review chat's item scope is not sent by the current client (the web one is the same) — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java` § `case CHAT` (verify-at-outline)
   - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ReviewDialogue.java:110 WorkChatDialogue.run(context,out,epic,epicId,false,!prompt.asks()) carries no item scope
 - HYPOTHESIS: `ActionMenus` and `ActionsMenu` already list a chat entry that runs `WorkChatDialogue` for plans and epics only — confirm/refute at `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionMenus.java` (verify-at-outline)
   - verdict: corroborated | checked_at: db8b2383d686174ed583829be0d2cadff004cb16 | by: ui-improvements/cleanup | rescoped: n/a | evidence: ActionMenus.java:137-138,256,276; ActionsMenu.java:39; OperatorActions.java:98-102 chatAboutEnded
@@ -155,8 +145,6 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 ## Expected Surface
 
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/AnswerCommand.java` — present at `1cc0e10e`
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ReviewDialogue.java` — present at `1cc0e10e`
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/DecomposeCommand.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionMenus.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/ActionsMenu.java` — present at `1cc0e10e`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/AnswerMultipartTest.java` — present at `1cc0e10e`
@@ -173,7 +161,6 @@ Specification: `doc/design/terminal-client/14-transcripts-decisions.adoc` § `#t
 - OBSERVED: `pm-api/src/main/java/de/planmarshall/api/chat/ChatRoutes.java` — present at HEAD 7b60cec0 (cleanup 2026-11-22, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/decisions.en.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-api/src/main/resources/messages/decisions.de.properties` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
-- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/EpicDecompositionDialogue.java` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `doc/design/terminal-client/28-chat.adoc` — present at HEAD 3dea04b2 (cleanup 2026-11-25, declared surface understated)
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/actions/WorkActionsClient.java` — present at HEAD 33aed802 (cleanup 2026-11-28, declared surface understated)
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/WorkChatDialogueTest.java` — present at HEAD 33aed802 (cleanup 2026-11-28, declared surface understated)
@@ -364,6 +351,31 @@ On the operator's decision of 2026-11-30 to split PLAN-140 in two, not three: th
 ## Cleanup Re-Grounding 2026-12-09 (`ui-improvements/cleanup` at `db8b2383`; NOT an emit)
 
 All nine claims re-grounded; no earlier verdict changed. Claims 2 and 3 stay `contradicted` (PLAN-244 #762: `StartDialogue.openChat` :889 now calls `WorkChatDialogue.run(..., KEY_ENTRY, ...)` at :902; `ChatDialogue` is gone), so the spec still needs its re-scope before an emit. The spec is NOT obsolete: D1 and D2 are still open (`WorkActionsClient.chatRoutes` :639-645 knows plan, epic and entry only; the `ChatRoutes` decision builders :121 have no caller; `operator.decision.chat_wait` is in no pack; `DecisionChatIT` and `screen-captures/PLAN-140.txt` do not exist; `26-cleanup.adoc:50` says "frees 1.8 GB", :71 "frees 1.7 GB"), and every D6 residue is still present (`control.chat.wait_ended` in `control.{en,de}.properties:268`, `start.de.properties:43` `start.chat.subject`, the `link("chat")` null-assertions at `StartContractTest:217,227` and `StartScenarioTest:818,863,878`, the dead `StartApi` chat surface). Anchors that moved: `decision.chat.answered` is printed at `WorkChatDialogue.java:920` (not :889), `control.chat.wait_ended` is at :268 (not :267), and the `operator.*.properties` anchors :377 and :541 must be re-read (#775 added 8 lines to those packs). `decision.chat.closed_elsewhere_no_device` already exists (`decisions.{en,de}:94`, not built by this plan; the operator's decision f2 says not to use it). The declared Expected Surface is intact (every file exists except the two this plan creates).
+
+## Re-Scope 2026-12-09 (the operator, handle-open Q3 "1"; at `main` `7811d888`; binds over the Objective, the Deliverables, the Claim Labels, the Expected Surface and every earlier note where they differ)
+
+The operator chose to re-scope this plan so it can be emitted without waiting for the engine. What changed:
+
+- **Contradicted claims rewritten.** Claims 2 and 3 now state the shipped code (PLAN-244 #762): `StartDialogue.openChat` (`:889`) runs `WorkChatDialogue.run(..., KEY_ENTRY, ...)` (`:902`), and `ChatDialogue.java` is gone. Both are re-read and stamped `corroborated`; the other seven claims keep their verdicts.
+- **Deliverable 2 (the review's and the decomposition's chat) is PARKED**: it waits on the engine's chat contract (`briefs/engine-chat-contract-work-package.md`, the operator's direct session in `pm-mcp-core`; decision 6 of 2026-11-23). Its text moved to `## Parked` unchanged, and `ReviewDialogue.java`, `DecomposeCommand.java` and `EpicDecompositionDialogue.java` left the Expected Surface with it. It returns as its own spec once the engine contract exists; nothing is staged now.
+- **Deliverable 3 stays a stub** (the start chat moved to PLAN-244, shipped).
+- **Live deliverables, numbering unchanged so that every later note keeps its reference: 1 (the decision's chat), 4 (`h) chat` in the menus and the ended views), 5 (evidence and documents; the screen captures and the IT case no longer include a review scope choice), 6 (the start chat's residue).** Four live deliverables, under the cap of six.
+- **Verify-first.** Before deliverable 1 re-read `AnswerCommand.java` at the then-current head (it offers no `h) chat` today: a grep for the key finds nothing, re-read 2026-12-09); `PLAN-123` and `PLAN-124` have landed. The anchors of deliverable 6 moved: `decision.chat.answered` at `WorkChatDialogue.java:920`, `control.chat.wait_ended` `:268`, `operator.*` `:377`/`:541` (re-read them).
+- **Overlap.** The plan shares `doc/design/shared/work-actions.adoc` with the running PLAN-74 (documents only, never a block); the staged plans PLAN-30, PLAN-44 and PLAN-79 share `AnswerCommand.java` and the operator packs and are not running.
+
+## Parked
+
+The text below was deliverable 2 of this plan until 2026-12-09. It is NOT part of the run; it becomes its own spec after the engine's chat contract exists.
+
+2. **The review's chat and the decomposition's chat**
+ - What:
+   - `h) chat` in the review asks its scope, `1) this item ←   2) the whole register`, and opens the chat with that scope; an accepted change becomes the item's disposition or rewrite
+     (`ReviewDialogue` opens the whole epic's chat whatever the choice today); the decomposition's `h) chat` opens the chat of the draft; both end with their review or draft.
+   - The addresses of these two chats follow the operator's answer to O10; until then this deliverable is blocked.
+ - Persona: plan-marshall:persona-implementer
+ - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+ - Done when:
+   - Tests assert the item scope is the one requested, a register scope the other, an accepted change lands on the item, and the chat ends with the review (evidence order: `test-first`).
 
 ## Hand-Off Command
 
