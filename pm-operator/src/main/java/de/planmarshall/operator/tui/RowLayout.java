@@ -215,7 +215,7 @@ public final class RowLayout {
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = gridRoom(columns, content, head);
-        int titleWidth = (int) Math.clamp((long) room - factsReserve, 0, gridTitleWidth(head, facts, room));
+        int titleWidth = (int) Math.clamp(room - factsReserve, 0, gridTitleWidth(head, facts, room));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, true);
     }
@@ -224,7 +224,7 @@ public final class RowLayout {
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = plainRoom(columns, content, head, ascii);
-        int titleWidth = head.isEmpty() ? 0 : (int) Math.clamp((long) width(head), 0, Math.max(0, room - factsReserve));
+        int titleWidth = head.isEmpty() ? 0 : (int) Math.clamp(width(head), 0, Math.max(0, room - factsReserve));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, false);
     }
