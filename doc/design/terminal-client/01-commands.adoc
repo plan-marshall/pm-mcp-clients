@@ -35,7 +35,7 @@ pm-operator config <aspect> [<choices>]                         [op]  one aspect
                    [--asking every-phase|key-points|questions-only] [--posture minimal|standard|full|unset]
     consents       the remembered consents, to withdraw one (08-transcripts-later)
     documents      [--mode copy|move|ask]   how documents are taken into a plan (UC-ONB-10)
-pm-operator projects [--list]                                  the explorer of the machine's projects; full screen in the console (17-projects)
+pm-operator projects [--list] [--json]                           the explorer of the machine's projects; full screen in the console (17-projects)
 pm-operator project add [<path>] [--pilot]                [op]  onboard a project; the working directory is the proposed checkout;
                                                                 --pilot enrols it in pilot mode (17-projects)
 pm-operator project setup <project_id> [<step>]           [op]  a later run of a project's onboarding, or the open one continued
@@ -85,10 +85,10 @@ pm-operator config unset <key> [--machine|--project <project_id>|--plan <plan_id
 pm-operator status [--project <project_id>] [--by epic] [--watch] [--json]
                                                                 the running work as a tree, and the runtime (15-overview)
 pm-operator status --ended [--project <project_id>]             the ended work as a tree, opened read-only as it ended (15-overview)
-pm-operator reports [--project <project_id>|.] [--older]        the unread reports, grouped, newest first (24-reports)
+pm-operator reports [--project <project_id>|.] [--older] [--json]  the unread reports, grouped, newest first (24-reports)
 pm-operator reports read <report_id>...|--all             [op]  mark reports read: those named, or the ids of the first page it reads
 pm-operator reports open <report_id>                      [op]  a report's detail; reads it
-pm-operator system [--project <project_id>|.] [--window hour|today|7d] [--by model|role] [--watch]
+pm-operator system [--project <project_id>|.] [--window hour|today|7d] [--by model|role] [--watch] [--json]
                                                                 the system view; full screen in the console (25-system)
 pm-operator runtime stop|restart [--when-done|--drain|--now]      [op]  stop or restart the runtime (UC-SYS-1, 25-system)
 pm-operator runtime stop --withdraw                       [op]  withdraw a drain asked from a client
@@ -115,15 +115,15 @@ common:    --no-input   never ask; stop at the first choice not given (exit code
            --consent <kind>   the operator's yes to one consent kind for this run (never remembered)
 
 In the console and as direct verbs:
-  plans                       the overview of running work, full screen (15-overview); E shows the ended work, R the reports
-  plan <plan_id> [--print] [--all|--depth <n>] [--tokens [--components]] [--activity <task_id> [--watch]]
+  plans [--json]              the overview of running work, full screen (15-overview); E shows the ended work, R the reports
+  plan <plan_id> [--print] [--json] [--all|--depth <n>] [--tokens [--components]] [--activity <task_id> [--watch]]
                               a plan's process as a tree, its tokens so far, what a task's worker does;
                               opens full screen in a terminal, prints with --print (16-plan-view)
   plan <plan_id> --changes [--file <path>]
                               the plan's changes, or one file's hunks; prints into the scrollback, each
                               file's full path so that --file accepts it (16-plan-view)
-  epic <epic_id> [--tokens]   an epic's view as a tree, with its tokens per plan (19-actions)
-  questions                   the open decisions and waiver requests, with what they block and the recommendation
+  epic <epic_id> [--tokens] [--json]   an epic's view as a tree, with its tokens per plan (19-actions)
+  questions [--json]          the open decisions and waiver requests, with what they block and the recommendation
   answer <id> [<option>]      open a decision or a waiver request as a dialogue, or answer a decision with an option
   needs [--page <n>] [--json] the list of what waits across projects, in runtime order, one page at a time;
                               each item names the command that opens it (UC-PLN-7). --page reads the runtime's
@@ -164,6 +164,61 @@ In the console only:
 * *No `onboard`, and none of what it carried*: the verb is folded (above), and `onboard --auto` and `onboard --step` go with it — no line of this tree names them, and no state of the onboarding takes them. The entry is the bare `pm-operator` and `config <aspect>`.
 * *Open items of this tree*, each with its owner:
 ** `profile`, `decision-log`, `waive`, `grant-access` and `sweep` stand in the verb listing above and no registered verb answers them. Owner: `plan-marshall/pm-mcp-clients` — each needs its verb with its options, or its removal, decided per verb.
+
+[#machine-readable]
+=== Machine-Readable Output
+
+A listing verb prints one JSON document on stdout when it is given `--json`, and exits `0`; a refused request exits `1` and writes nothing on stdout (<<exit-codes>>). The document is the runtime's own body passed through, exactly as the read served it, except `plans --json`, which builds one document of its own from several reads. Field names are the runtime's wire names and stay stable: a field a later runtime adds is additive, and a client ignores what it does not know. The console and the direct verb print the same document, and in the console stdout and stderr are one terminal, so a `--json` verb typed at its prompt writes its document, and its error document, into that one stream.
+
+[cols="2,3,3",options="header"]
+|===
+|Verb |Document |Read
+
+|`plans --json`
+|One document of exactly four collections, in this order: `projects`, `plans`, `epics`, `needs`. `--project <project_id>` keeps that project's entries; `--ended` prints the ended-work document instead (below).
+|Built by the client from `GET /api/v1/projects`, every project's detail, and every page of `GET /api/v1/machine/needs-operator`
+
+|`status --json`
+|The runtime's status body (`status`, `version`, `pid`, `listener`, `socket_path`, `started_at`, `web`, and the figures the runtime adds), or one project's detail with `--project <project_id>`.
+|`GET /api/v1/status`, or `GET /api/v1/projects/<project_id>`
+
+|`needs --json`
+|The needs page: `page`, `total_pages`, `has_newer`, `has_older`, `total`, `items`.
+|`GET /api/v1/machine/needs-operator`
+
+|`questions --json`
+|The open decisions: one array, each entry carrying `id`, `title` and the fields the runtime serves (`blocks`, `asking_phase`, `reversibility`, ...).
+|`GET /api/v1/decisions`, or `GET /api/v1/questions` on a `404`
+
+|`reports --json`
+|The unread reports page: `unread_count`, `items`, `has_older`, `older_count`, and `oldest_unread_time` when the runtime serves one.
+|`GET /api/v1/reports`
+
+|`projects --list --json`
+|The projects document the runtime serves at that route: the explorer's `favourites`, `recent`, `all_projects` and `being_added`, or the overview's `projects` on a runtime that answers that shape.
+|`GET /api/v1/projects`
+
+|`system --json`
+|The system snapshot.
+|`GET /api/v1/system`
+
+|`epic <epic_id> --json`
+|The epic: its resource, or its process.
+|`GET /api/v1/epics/<epic_id>`, or `GET /api/v1/epics/<epic_id>/process` on a `404`
+
+|`plan <plan_id> --json`
+|The plan's process tree; without a plan id, the running plans' list.
+|`GET /api/v1/plans/<plan_id>/process`, or `GET /api/v1/plans`
+|===
+
+* *`project_id` on every plan and every epic.* A `plans --json` document concatenates every project's detail, so one `plan_id` may occur in two projects. Every entry of `plans` and of `epics` therefore carries `project_id`, the project the entry was read from, and every plan nested in an epic's `plans` array carries it too. A consumer keys a plan by the pair `project_id` and `plan_id`.
+* *`needs` names its project differently.* A needs entry carries no `project_id`: its project is the nested object `project`, and the entry names the project as `project.id`. Each document's project attribution is read in its own shape, never in the other's.
+* *`status --json --project <project_id>`* prints that project's detail. A runtime that does not serve the detail route answers a `404` that carries no refusal at all, and the status body is the document then; every other answer — a refusal that names a code, or a body this client cannot read — is that refusal, never a silent fall of the document back to the machine-wide status body.
+* *`plans --json --ended`* prints the ended-work document the runtime serves, the same document `status --ended --json` prints: the ended work of every project as the runtime answers it, or one project's ended page with `--project <project_id>`. A project's ended page carries `project_id`, `items`, `page`, `total_pages`, `has_newer` and `has_older`.
+* *A stopped runtime* answers `plans --json` with `{"running":false,"projects":[],"plans":[],"epics":[],"needs":[]}` — the four empty collections, so a script needs no special case — and `status --json` and `system --json` with `{"running":false}`. All three exit `0`.
+* *A view-only option does not change the document.* `--by`, `--by-epic`, `--filter`, `--tokens` and `--all` shape what a screen shows; a `--json` run prints the runtime's document whatever they say. `--depth` shapes the printed process tree only, and `--json` reads the process without it. An option that selects another read — `plan --changes`, `--file` and `--activity` — is refused beside `--json` rather than answered with a document the caller did not ask for.
+* *Errors.* A machine-readable run answers a refused read, and any error the verb raises, as one document on stderr, `{"error": "<code>", "message": "<one line>"}`, with a non-zero exit. `<code>` is the runtime's wire code where the refusal carries one (`project_not_enrolled`, ...); `route_missing` for a `404` the runtime does not know; `unreadable` for a body that is no refusal; `refused` for a condition the client finds itself, and for a body that puts a sentence where a code belongs; `operator_checks` for an operator act the gate refused; and `internal_fault` for any other failure. A usage error (an unknown verb, option or option value) is human text and exits `2`; it is no document, because none was produced. A run that stops at a choice not given exits `3` and prints a line naming what it needs, as every run does.
+* *What has no `--json`.* `find` has none — a search is a choice to open, so `find --json` is a usage error — and `--watch` combined with `--json` is refused with the `refused` error document and exit `1`, because a watch is a stream of frames, never one document. A `--json` given to a verb that only hands it down to a subcommand (`plan --json report`, `reports --json read`) is refused the same way: the subcommand's output is its own, and it is human text.
 
 [#one-surface]
 === One Surface in Every Language

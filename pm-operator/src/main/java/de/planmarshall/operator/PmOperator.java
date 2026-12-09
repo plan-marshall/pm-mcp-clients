@@ -187,7 +187,9 @@ public final class PmOperator implements Callable<Integer> {
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, command, _) ->
-                            handleExecutionException(exception, command, context, stderr));
+                            handleExecutionException(exception, command, context, stderr, machineReadable));
+        commandLine.setExecutionStrategy(parseResult ->
+                            executeSelected(parseResult, context, stderr, machineReadable));
         var code = commandLine.execute(selection.args().toArray(String[]::new));
         stdout.flush();
         stderr.flush();
@@ -249,8 +251,45 @@ public final class PmOperator implements Callable<Integer> {
         commandLine.setParameterExceptionHandler((ex, parseArgs) ->
                             handleParameterException(ex, context));
         commandLine.setExecutionExceptionHandler((exception, executed, _) ->
-                            handleExecutionException(exception, executed, context, err));
+                            handleExecutionException(exception, executed, context, err, false));
         return commandLine;
+    }
+
+    /**
+     * Runs the command the arguments selected, refusing first a {@code --json} that was given to a
+     * verb which only hands it down to a subcommand: the subcommand's output is its own, and would be
+     * human text beside a machine-readable flag.
+     *
+     * @param parseResult the parsed command line
+     * @param context     the operator context
+     * @param err         standard error
+     * @param machineReadable whether the run prints a machine-readable document
+     * @return the exit code
+     */
+    private static int executeSelected(CommandLine.ParseResult parseResult, OperatorContext context,
+                        PrintWriter err, boolean machineReadable) {
+        var handingDown = machineReadable ? jsonHandedToSubcommand(parseResult) : null;
+        if (handingDown != null) {
+            RefusalRenderer.renderJson(err, context.locale(),
+                                new OperatorRefusedException(MessageCatalogue.format(context.locale(),
+                                                    "operator.json.subcommand_conflict",
+                                                    Map.of("verb", handingDown))));
+            return EXIT_FAILURE;
+        }
+        return new CommandLine.RunLast().execute(parseResult);
+    }
+
+    /**
+     * @param parseResult the parsed command line
+     * @return the verb whose {@code --json} a selected subcommand would ignore, or {@code null}
+     */
+    private static @Nullable String jsonHandedToSubcommand(CommandLine.ParseResult parseResult) {
+        for (var current = parseResult; current != null; current = current.subcommand()) {
+            if (current.hasMatchedOption("--json") && current.subcommand() != null) {
+                return current.commandSpec().name();
+            }
+        }
+        return null;
     }
 
     private static int handleParameterException(CommandLine.ParameterException ex, OperatorContext context) {
@@ -282,23 +321,39 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     private static int handleExecutionException(Exception exception, CommandLine command,
-                        OperatorContext context, PrintWriter err) {
+                        OperatorContext context, PrintWriter err, boolean machineReadable) {
         if (exception instanceof StartPrompt.InterruptException
                             || exception instanceof UserInterruptException) {
             return StartPrompt.EXIT_INTERRUPTED;
         }
         if (exception instanceof OperatorSecurityException ose) {
-            err.println(command.getCommandName() + ": " + TerminalSanitizer.sanitizeLine(ose.getMessage()));
-            err.flush();
+            var message = TerminalSanitizer.sanitizeLine(ose.getMessage());
+            if (machineReadable) {
+                RefusalRenderer.renderJsonOperatorChecks(err, message);
+            } else {
+                err.println(command.getCommandName() + ": " + message);
+                err.flush();
+            }
             return ose.exitCode();
         }
         if (exception instanceof OperatorRefusedException ore) {
-            RefusalRenderer.render(err, context.locale(), ore, OperatorStyle.of(context));
+            if (machineReadable) {
+                // A run whose argv asks for JSON answers every error as one document, so its error
+                // stream carries no human sentence the caller would have to parse away.
+                RefusalRenderer.renderJson(err, context.locale(), ore);
+            } else {
+                RefusalRenderer.render(err, context.locale(), ore, OperatorStyle.of(context));
+            }
             err.flush();
             return ore.exitCode();
         }
-        err.println(command.getCommandName() + ": " + TerminalSanitizer.sanitizeLine(exception.getMessage()));
-        err.flush();
+        var message = TerminalSanitizer.sanitizeLine(exception.getMessage());
+        if (machineReadable) {
+            RefusalRenderer.renderJsonFault(err, message);
+        } else {
+            err.println(command.getCommandName() + ": " + message);
+            err.flush();
+        }
         return EXIT_FAILURE;
     }
 

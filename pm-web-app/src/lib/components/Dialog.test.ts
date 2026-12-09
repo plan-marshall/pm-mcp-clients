@@ -10,6 +10,7 @@ import DialogInThemeSectionFixture from '../../test/fixtures/DialogInThemeSectio
 import NestedDialogFixture from '../../test/fixtures/NestedDialogFixture.svelte';
 import DialogWithAutofocusFixture from '../../test/fixtures/DialogWithAutofocusFixture.svelte';
 import DialogFooterSwapFixture from '../../test/fixtures/DialogFooterSwapFixture.svelte';
+import DialogWithOutsidePopoverFixture from '../../test/fixtures/DialogWithOutsidePopoverFixture.svelte';
 import DialogRadioFixture from '../../test/fixtures/DialogRadioFixture.svelte';
 
 /**
@@ -102,6 +103,31 @@ describe('Dialog', () => {
     await fireEvent.keyDown(window, { key: 'Tab' });
 
     expect(document.activeElement).toBe(cancel);
+  });
+
+  it('leaves the focus in a popover outside the box that holds it over the dialog', async () => {
+    render(DialogWithOutsidePopoverFixture, {
+      props: {
+        openLabel: 'Delete',
+        title: 'Delete the plan',
+        body: 'The plan and its tasks are removed.',
+        outsideLabel: 'Outside act',
+      },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog');
+
+    const outside = screen.getByTestId('outside-popover-action');
+    outside.focus();
+    expect(document.activeElement).toBe(outside);
+
+    // A change inside the box fires the observer that repairs a focus fallen to the page; the
+    // popover outside the box is not that, so the focus stays where the top layer put it.
+    dialog.appendChild(document.createElement('span'));
+    await Promise.resolve();
+    await tick();
+
+    expect(document.activeElement).toBe(outside);
   });
 
   it('keeps Tab on the dialog box inside it, and Shift-Tab too', async () => {

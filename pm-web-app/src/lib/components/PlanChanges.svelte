@@ -399,9 +399,9 @@
             </li>
           {/each}
         </ol>
-        {#if answer.truncated}
+        {#if answer.truncated && answer.files_omitted !== undefined && answer.files_omitted > 0}
           <p class="change-list__truncated text-muted" data-testid="changes-list-truncated">
-            {$t('plan.changes.list_truncated', { files: answer.files_omitted ?? 0 })}
+            {$t('plan.changes.list_truncated', { files: answer.files_omitted })}
           </p>
         {/if}
       </div>

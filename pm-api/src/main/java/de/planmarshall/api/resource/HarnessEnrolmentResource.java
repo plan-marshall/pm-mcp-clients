@@ -174,6 +174,11 @@ public record HarnessEnrolmentResource(
         var executablePath = JsonTree.string(map, FIELD_EXECUTABLE_PATH);
         var version = JsonTree.string(map, FIELD_VERSION);
         var digest = JsonTree.string(map, FIELD_SHA256_DIGEST);
+        if (client == null || executablePath == null || version == null || digest == null) {
+            throw new JsonFormatException("Missing required fields for HarnessEnrolmentResource: "
+                    + FIELD_CLIENT + ", " + FIELD_EXECUTABLE_PATH + ", " + FIELD_VERSION + " or "
+                    + FIELD_SHA256_DIGEST);
+        }
         var wireStatus = JsonTree.string(map, FIELD_STATUS);
         var status = Status.fromWire(wireStatus);
         if (status == null) {

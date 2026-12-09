@@ -943,6 +943,27 @@ describe('WorkControlPanel component', () => {
     expect(onReview).toHaveBeenCalledWith('findings');
   });
 
+  it('names the archive check’s failed read, not a bare ellipsis', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      actions: [{ action: 'archive', available: true }],
+    });
+    vi.spyOn(apiClient, 'getEpicArchiveCheck').mockRejectedValue(new Error('none'));
+    render(WorkControlPanel, {
+      props: { subjectId: 'relay-hardening', subjectKind: 'epic' },
+    });
+
+    await openOverflow();
+    await fireEvent.click(screen.getByTestId('action-archive'));
+
+    const failed = await screen.findByTestId('archive-check-failed');
+    expect(failed).toHaveTextContent('The archive check could not be read');
+    const dialog = screen.getByTestId('control-dialog-archive');
+    expect(within(dialog).queryByText('…')).toBeNull();
+  });
+
   it('opens the pause as a modal dialog named by its title and gives the focus back on Escape', async () => {
     render(WorkControlPanel, { props: { subjectId: 'fix-relay', subjectKind: 'plan' } });
 

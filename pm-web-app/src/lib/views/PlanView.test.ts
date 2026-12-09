@@ -3603,8 +3603,9 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(outlineRead).toHaveBeenCalledTimes(1);
   });
 
-  it('draws the outline’s error state when its first read fails and the intent answered', async () => {
-    vi.spyOn(apiClient, 'getPlanOutline')
+  it('announces the outline’s failed first read and offers a retry that reads it again', async () => {
+    const outlineRead = vi
+      .spyOn(apiClient, 'getPlanOutline')
       .mockRejectedValueOnce(new ClientError('network_offline'))
       .mockResolvedValue(outlineRecord);
     runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
@@ -3613,12 +3614,67 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     render(PlanView);
     await screen.findByTestId('plan-title');
 
-    // The error stands in the outline's place, inside the Intent tab and not in the intent panel.
+    // The error stands in the outline's place, inside the Intent tab and not in the intent panel,
+    // and it is announced: it arrived after the page was shown.
     const tab = screen.getByTestId('plan-intent-panel-tab');
     const error = await within(tab).findByTestId('error-state');
+    expect(error).toHaveAttribute('role', 'alert');
     expect(screen.getByTestId('plan-intent-panel').contains(error)).toBe(false);
     expect(screen.queryByText('The outline has not been written yet.')).toBeNull();
-    expect(screen.getByTestId('plan-intent-panel')).toBeInTheDocument();
+
+    // The retry the error offers reads the outline again, and the panel takes the error's place.
+    await fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+    expect(within(tab).queryByTestId('error-state')).toBeNull();
+    expect(outlineRead).toHaveBeenCalledTimes(2);
+  });
+
+  it('says the record changed only for a runtime event, not for a reopened tab', async () => {
+    const intentRead = vi
+      .spyOn(apiClient, 'getPlanIntent')
+      .mockResolvedValueOnce(intentRecord)
+      .mockResolvedValue({ ...intentRecord, revision: 4 });
+    const outlineRead = vi
+      .spyOn(apiClient, 'getPlanOutline')
+      .mockResolvedValueOnce(outlineRecord)
+      .mockResolvedValue({ ...outlineRecord, revision: 3 });
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+
+    // Leave the tab and come back: the newer records arrive without the runtime reporting a change.
+    await fireEvent.click(screen.getByRole('tab', { name: 'Process' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Intent' }));
+
+    await waitFor(() => expect(intentRead).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(outlineRead).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('plan-intent-changed')).toBeNull();
+  });
+
+  it('names the intent tab’s wait by its full phrase, not the bare noun', async () => {
+    let answer: ((value: PlanIntentRecord | null) => void) | undefined;
+    vi.spyOn(apiClient, 'getPlanIntent').mockReturnValue(
+      new Promise<PlanIntentRecord | null>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    await screen.findByTestId('plan-title');
+
+    const waiting = await screen.findByTestId('plan-intent-loading');
+    const status = within(waiting).getByRole('status');
+    expect(status).toHaveAccessibleName('Loading the intent and its outline…');
+    expect(status).not.toHaveAccessibleName('Intent');
+
+    answer?.(intentRecord);
   });
 
   it('says the record changed once at the tab when a refresh answers new revisions', async () => {
@@ -4205,7 +4261,8 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       getProcess.mockResolvedValue({ ...samplePlan, plan_id: 'other-plan' });
       runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
 
-      // Assert: the size the previous plan announced is gone, so Changes cannot show its figures.
+      // Assert: the size the previous plan announced is gone the moment its plan is replaced, so
+      // Changes cannot show the old capture's figures under the new plan.
       await waitFor(() => expect(screen.queryByTestId('plan-change-size')).toBeNull());
       expect(screen.queryByRole('tab', { name: 'Changes' })).toBeNull();
     });
@@ -4229,10 +4286,12 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     it('ignores stale selectedProjectId and stale currentProcessTree while switching plans', async () => {
       mockViewportWidth(false);
       const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      const getDetail = vi.spyOn(apiClient, 'getProjectDetail');
 
       render(PlanView);
       await screen.findByTestId('plan-title');
       await screen.findByTestId('work-list-column');
+      getDetail.mockClear();
 
       getProcess.mockReturnValue(new Promise(() => {}));
       runtimeStore.update((state) => ({
@@ -4242,9 +4301,75 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       }));
       await tick();
 
-      expect(screen.queryByTestId('work-list-column')).toBeNull();
-      const upWrap = screen.getByTestId('plan-view-up');
-      expect(within(upWrap).getByTestId('up-link')).toHaveAttribute('href', '/overview');
+      // The column keeps the project of the plan it showed, never the stale one, and the stale tree
+      // is no part of the loading view.
+      expect(screen.getByTestId('work-list-column')).toBeInTheDocument();
+      expect(getDetail).not.toHaveBeenCalledWith('stale-proj');
+      expect(screen.getByTestId('plan-loading')).toBeInTheDocument();
+    });
+
+    it('keeps the work list column mounted across an in-place switch', async () => {
+      mockViewportWidth(false);
+      let answer: ((value: ProcessTree) => void) | undefined;
+      const getProcess = vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      const getDetail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      const column = await screen.findByTestId('work-list-column');
+      column.scrollTop = 120;
+
+      getProcess.mockReturnValue(
+        new Promise<ProcessTree>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+      await tick();
+
+      // Pending: the column does not leave, it keeps the scroll, and it reads nothing again.
+      expect(screen.getByTestId('work-list-column')).toBe(column);
+      expect(column.isConnected).toBe(true);
+      expect(column.scrollTop).toBe(120);
+      expect(getDetail).toHaveBeenCalledTimes(1);
+
+      // The same project's plan answers: still the column the person scrolled.
+      answer?.({ ...samplePlan, plan_id: 'other-plan', title: 'other-plan' });
+      await waitFor(() => expect(screen.getByTestId('plan-title')).toHaveTextContent('other-plan'));
+      expect(screen.getByTestId('work-list-column')).toBe(column);
+      expect(getDetail).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the other project’s list after a switch to a plan of that project', async () => {
+      mockViewportWidth(false);
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      const getDetail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await screen.findByTestId('work-list-column');
+      getDetail.mockClear();
+
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...samplePlan,
+        plan_id: 'other-plan',
+        project: { project_id: 'pm-mcp-core', display_name: 'pm-mcp-core' },
+      });
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+
+      await waitFor(() => expect(getDetail).toHaveBeenCalledWith('pm-mcp-core'));
     });
   });
 });

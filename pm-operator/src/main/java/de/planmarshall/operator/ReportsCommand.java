@@ -63,6 +63,10 @@ public final class ReportsCommand implements Callable<Integer> {
     @Option(names = "--older", description = "Show older reports page")
     boolean older;
 
+    @Option(names = "--json", descriptionKey = "operator.json.option.reports",
+                        description = "Prints the unread reports as JSON.")
+    boolean json;
+
     ReportsCommand(OperatorContext context) {
         this.context = context;
     }
@@ -77,6 +81,12 @@ public final class ReportsCommand implements Callable<Integer> {
 
         var response = context.runtime(true).send(HttpRequest.get(path));
         if (response.status() == 200) {
+            if (json) {
+                // The runtime's own page, passed through (Q-26 of 2026-12-08).
+                out.println(response.bodyText());
+                out.flush();
+                return 0;
+            }
             printReports(out, context.clientEnvironment().locale(), response.bodyText(), OperatorStyle.of(context));
             return 0;
         }

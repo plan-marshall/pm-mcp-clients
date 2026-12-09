@@ -119,6 +119,19 @@ class HarnessRolesResourcesTest {
     }
 
     @Test
+    @DisplayName("a harness enrolment refuses a missing required member before it constructs one")
+    void harnessEnrolmentRefusesAMissingMember() {
+        var exception = assertThrows(JsonFormatException.class,
+                            () -> HarnessEnrolmentResource.fromMap(Map.of(
+                                                "client", "claude",
+                                                "version", "2.4.1",
+                                                "sha256_digest", SHA,
+                                                "status", "enrolled")));
+
+        assertTrue(exception.getMessage().contains("Missing required fields"), exception.getMessage());
+    }
+
+    @Test
     @DisplayName("RoleSummaryResource round-trips and defaults an absent member")
     void roleSummaryRoundTrip() throws Exception {
         var displayName = Generators.nonBlankStrings().next();

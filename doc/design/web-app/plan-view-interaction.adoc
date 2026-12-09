@@ -118,7 +118,7 @@ part that completed without tasks is not a task with an empty feed.
 [#intent]
 == The Intent Tab
 
-The tab shows the records of link:../shared/intent-and-outline.adoc#web[Intent and Outline, The Web App]: the intent, the builder check and the outline, in that order, one below the other, each reference one step away. The tab is the one reader of its records for all its parts, and a failed refresh is said once at the top of the tab, with one retry. Before refine has submitted a record the tab says so (`intent.plan.none`) and shows no empty sections.
+The tab shows the records of link:../shared/intent-and-outline.adoc#web[Intent and Outline, The Web App]: the intent, the builder check and the outline, in that order, one below the other, each reference one step away. The tab is the one reader of its records for all its parts, and a failed refresh is said once at the top of the tab, with one retry. Before refine has submitted a record the tab says so (`intent.plan.none`) and shows no empty sections. A first read of the outline that fails draws its own error state in the outline's place, announced, and offers the same retry; a tab reopened on a newer record shows it without `the record changed`, which is the runtime event's word alone.
 
 [#changes]
 == The Changes Tab

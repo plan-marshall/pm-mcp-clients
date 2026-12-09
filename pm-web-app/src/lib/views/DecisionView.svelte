@@ -922,8 +922,15 @@
               };
         }
         ownRequests.delete(id);
-        if (chatTarget?.id === id) {
+        // The chat already ended with the answer given here; only an answer from elsewhere ends it
+        // and says so, so this client's own answer never posts the answered-elsewhere line.
+        if (!own && chatTarget?.id === id) {
           endChatOf(id, answeredElsewhereNotice(id, answer.channel, answer.device));
+        }
+        if (own && chatTarget?.id === id) {
+          // The answer ends the chat the person is in: closed here, before the successor is
+          // selected, so it never stands open over the next decision.
+          hideDecisionChat();
         }
         removeDecision(id);
       } else {
@@ -1758,7 +1765,7 @@
     {#if notices.length > 0}
       <div class="notice-list" data-testid="decision-notices">
         {#each notices as notice (notice.id)}
-          <div class="notice-line" role="status">
+          <div class="notice-line" role="status" data-notice-id={notice.id}>
             <span>{notice.text}</span>
             <button
               type="button"
