@@ -1101,8 +1101,9 @@ public final class AnswerCommand implements Callable<Integer> {
         try {
             var outcome = WorkChatDialogue.runOutcome(context, prompt, target.kind(), target.subjectId(),
                                 target.scopeId(), envelope.id());
-            if (outcome.openTarget() != null) {
-                ActionSupport.open(context, session.out(), outcome.openTarget());
+            var openTarget = outcome.openTarget();
+            if (openTarget != null) {
+                ActionSupport.open(context, session.out(), openTarget);
             }
             chatAnswersHeld = heldChatReason(target) != null;
             answeredAfterChat = true;

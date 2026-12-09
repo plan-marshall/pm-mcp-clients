@@ -191,7 +191,6 @@ class AnswerChatTest {
     void setupQuestionWithRoleOpensItsWorkspaceChat() throws Exception {
         var question = "Q-" + Generators.integers(100, 999).next();
         var workspaceChat = "/api/v1/projects/" + projectId + "/workspace/decisions/" + question + "/chat";
-        var requests = new CopyOnWriteArrayList<String>();
         fixture.start((request, response) -> {
             requests.add(request.method() + " " + request.target());
             if ("GET".equals(request.method()) && request.target().endsWith("/" + question)) {
