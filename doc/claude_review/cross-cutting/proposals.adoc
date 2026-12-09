@@ -93,7 +93,7 @@ Resolves: CC-F-06.
 [#CC-P-07]
 == CC-P-07: Accessibility Baseline
 
-Status:: `done` — `PLAN-37` (`web-accessibility-baseline`); `CC-V-06` and `CC-V-07` `pass`.
+Status:: `open` — `PLAN-37` (`web-accessibility-baseline`) built the baseline, and `CC-V-06`/`CC-V-07` `pass`, but the proposal's own "no uppercase transforms" clause is not covered by them and two components still transform text (`WorkListColumn.svelte:303`, `CodeField.svelte:179`); record the remaining work or drop the clause.
 
 Resolves: CC-F-07.
 

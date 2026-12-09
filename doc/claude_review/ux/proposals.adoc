@@ -256,7 +256,7 @@ local button rows in `EpicView.svelte`, `ProjectExplorerView.svelte`, `SettingsV
 [#UX-P-05]
 == UX-P-05: The Plan Page
 
-Status:: `done` — `PLAN-55` (`web-plan-page`); `UX-V-07` `pass`.
+Status:: `done` — `PLAN-55` (`web-plan-page`); `UX-V-07` `pass`. Its "the form of UC-CTL-5 as a tab, not a modal" clause is superseded by the D6 decision: plan settings stay a dialogue.
 
 Resolves: UX-F-07, UX-F-08, UX-F-09. Carries link:../use-cases/proposals.adoc#UC-P-04[UC-P-04].
 
@@ -376,7 +376,7 @@ Resolves: UX-F-05, UX-F-09, UX-F-15, UX-F-16 (parts).
 [#UX-P-11]
 == UX-P-11: Forms
 
-Status:: `done` — `PLAN-60` (`web-settings-one-place`); `UX-V-12` `pass` (reworded where plan settings stay a dialogue).
+Status:: `done` — `PLAN-60` (`web-settings-one-place`); `UX-V-12` `pass`. Its "plan settings become the Settings tab of the plan page" clause is superseded by the D6 decision: plan settings stay a dialogue.
 
 Resolves: UX-F-16.
 

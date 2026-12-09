@@ -51,7 +51,7 @@ Resolves: UC-F-18 (part 2), UC-F-27, UC-F-39.
 [#UC-P-03]
 === UC-P-03: The missing variations of the onboarding
 
-Status:: `open` — `UC-V-05` `fail`: `harness.none` shows the install hints, not the per-harness name, path, failed check, answer and fix; the other clauses pass and three cannot be seen in the mock (`../verification-results/verify-web-onboarding.adoc`).
+Status:: `open` — `UC-V-05` `fail`: `harness.none` shows the install hints, not the per-harness name, path, failed check, answer and fix; the other clauses pass and three cannot be seen in the mock (`../verification-results/verify-web-onboarding.adoc`). Note a conflict to settle first: this check asks for the per-harness failure details at `harness.none`, while `doc/design/web-app/onboarding.adoc:215` assigns them to `harness.blocked`.
 
 Resolves: UC-F-01 to UC-F-04, UC-F-06 to UC-F-12.
 

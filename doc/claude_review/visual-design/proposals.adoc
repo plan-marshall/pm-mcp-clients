@@ -102,7 +102,7 @@ Resolves: VD-F-01, VD-F-04.
 [#VD-P-04]
 == VD-P-04: Layout, Spacing, Radius, Elevation, Motion
 
-Status:: `done` — `PLAN-12` (the tokens) and `PLAN-43` (the four page templates in `pm-web-app/src/lib/templates/`).
+Status:: `open` — the tokens are `PLAN-12`'s and the four templates are `PLAN-43`'s (`pm-web-app/src/lib/templates/`), but the rule that page widths come only from the templates is not met: `SettingsView.svelte:1739`, `CleanupView.svelte:704` and `ProjectExplorerView.svelte:1698` set their own (`UX-V-04`).
 
 Resolves: VD-F-05, VD-F-09, VD-F-12.
 
