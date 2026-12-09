@@ -155,6 +155,14 @@ Re-grounded by the cleanup of 2026-11-28: a read-only leaf, with the verdicts st
 - **Shared with PLAN-140:** both delete `start.chat.*` keys in `start.{en,de}.properties`. This plan deletes the keys the web no longer uses; both keep `start.chat.subject/waits/proposed/stored`. Whichever lands second rebases.
 - Re-read the block of each deliverable before starting it.
 
+## Re-Grounding 2026-12-08 (analyze of the stopped lane run; landings/PLAN-193.md; at `main` `5545f4bb`; NOT an emit)
+
+The emit scope of 2026-12-07 is SPENT: the lane ran D1, hit its gate and stopped on the operator's word, with no code and no PR. The row is `parked` again. Facts that bind over the body:
+
+- **The gate is refuted.** The setup run's state carries no question or decision id (`client.ts:216-242`; `MockRuntimeEngine.java:11527-11545`), and `ChatRoutes` has no chat subject for a project setup run (`workspaceDecision(projectId, questionId)` needs a question id, `ChatRoutes.java:116-124`). D1's heading names only the side-column block; the missing question id is a second one.
+- **Two ways forward, the operator decides which:** (a) read the setup question from the decisions list (`getDecisions`, `client.ts:3958-3969`) and open its chat at the workspace decision route (`chat/routes.ts:62-68`, as `DecisionView.svelte:1458-1471` does) , a client-only change that departs from "the chat of a question of the project's setup" as the run delivers it; (b) a contract change in the daemon / `pm-mcp-core` (a question id on the run's state, or a chat subject for the setup run). Unverified lead from the lane, not re-read: that the question's id lives only in the decision record (`06-setup-epic-other.adoc:15`, another repository).
+- D2, D3 and D4 are unchanged and still held. The declared `## Expected Surface` is unchanged: this note adds no file surface.
+
 ## Hand-Off Command
 
 Lane: `runbook`.
