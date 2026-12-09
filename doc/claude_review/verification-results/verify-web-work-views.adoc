@@ -1,0 +1,432 @@
+= Verification Results: The Web Work Views
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Review] » Verification Results » The Web Work Views
+
+This document records the eighteen checks of the inbox, the running work, the start, the epic, the projects, the
+reports, the designer and the settings. The checks come from
+link:../ux/verification.adoc[UX, Verification] (`UX-V-01` to `UX-V-12`),
+link:../use-cases/verification.adoc[Use Cases, Verification] (`UC-V-04`, `UC-V-06` to `UC-V-08`, `UC-V-10`) and
+link:../cross-cutting/verification.adoc[Cross-Cutting, Verification] (`CC-V-08`). Each check ran against the mock
+runtime in the Playwright browser that stands in for Chrome, paired per session. Six checks fail as written and are
+routed to the epic inbox. Nothing that was found was fixed.
+
+The re-grounding of 2026-12-07 and the emit refresh of 2026-12-09 bind over the body of the plan where they differ.
+They name the check texts that had to be reworded before running, and this document says where each rewording was
+applied (§ <<rewordings,The Reworded Checks>>). They also fix the method: the theme clauses are recorded from the
+live run, never from a note.
+
+[#subject]
+== What Was Verified
+
+[cols="1,3",options="header"]
+|===
+|Item |Value
+
+|Commit
+|`b818009e0bebd617d64c36579efe33866db63d61`, `main` of `pm-mcp-clients` (the branch of this plan adds this file and the
+matrix edits)
+
+|Date
+|2026-12-09
+
+|Machine
+|macOS, `aarch64`, locale `de_DE`, UTF-8
+
+|Mock
+|`pm-mock-runtime/start.sh --scenario <name> --web-port 20650`, one scenario per pass: `fully-onboarded`,
+`running-work`, `reports-and-system`, `designer`, `projects-and-start` and `onboarding`. States were reached with
+`POST /mock/goto/<state>` and a reload. The mock was restarted between scenarios; the paired device survived every
+restart because the mock keeps its device secret in one machine-wide file.
+
+|App
+|`PM_MOCK_WEB_PORT=20650 ./pm-web-app/start.sh -p 20651`, Vite dev server on `http://localhost:20651`. Ports `20650`
+and `20651` are this plan's block (`AGENTS.md` § Ports, PLAN-76); no process of another plan was stopped or reused.
+
+|Browser
+|The Playwright MCP browser (`opencode.json`, `--isolated`), paired per session with the single-use code the mock
+prints. The main walk ran in `en`, light, at 1440 × 900. The extra arms are: `de`, dark, 1440 × 900 for the inbox
+(`UX-V-01`, `UX-V-02`); `de`, dark, 390 × 844 for the bottom bar and the horizontal-scroll sweep (`UX-V-01`). Every
+other check is read in the one `en`-light-1440 arm its row names, and the row says so where that matters.
+Screenshots: `.plan/temp/screens/<check>-<state>-<locale>-<theme>-<width>.png`.
+
+|Builds
+|`package` (canonical `module-tests`) against the worktree: see <<builds,The Build>>.
+|===
+
+[#builds]
+=== The Build
+
+The unit tests the checks name — `pageWidth.test.ts` (`UX-V-04`), `byState.test.ts` (`UX-V-05`, `UC-V-04`) and
+`FixtureConsistencyTest` (`CC-V-08`) — ran in one `package` of the whole tree through the build seam. The run is the
+record for those four checks; the walk is the record for the other fourteen.
+
+`package` (canonical `module-tests`): `status: success`, `exit_code: 0`, routed to the build daemon
+(`mechanism=daemon_longpoll`, 145 s), log `.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-09-081952.log`.
+The seam reports 6096 tests executed over the reactor; the log itself reports `Tests 4232 passed` and `Test Files 206
+passed (206)` (vitest). The log names the tests the checks cite: `pageWidth.test.ts (14 tests)`, `byState.test.ts
+(20 tests)`, and `FixtureConsistencyTest` with its nested classes — "The cleanup summary and its details" (6),
+"The epic's counts" (3) and "The overview groupings" (1) among them, closing with `BUILD SUCCESS`. The run is green; a
+green test is not a verdict by itself, which is why each check carries its own row above.
+
+[#dependencies]
+== Verify-First: The Dependency Plans
+
+The plan depends on PLAN-49, 52, 53, 58, 59, 54, 88, 60, 76, 39, 43, 45, 47, 46, 55, 62, 51 and 85. The emit refresh
+of 2026-12-09 records the gate as met: PLAN-204 (#692), PLAN-209 and PLAN-85 (#729) are shipped, PLAN-62 shipped as
+#610, and the row is `staged`. Verdict: `pass` for the gate. The checks that still wait on a running plan say so where
+they wait: the read-only chat of `UC-V-08` waits on PLAN-239.
+
+[#checks]
+== The Checks
+
+[cols="1,1,4,2",options="header"]
+|===
+|Check |Verdict |Evidence |Note
+
+|link:../ux/verification.adoc[UX-V-02]
+|`pass`
+|The inbox in `running-work` serves 18 items, blocking first (`ux-v-02-inbox-en-light-1440.png`): rows 1 to 14 name a
+blocked object, rows 15 to 18 say `blocks nothing`. Every row's act points at the place of its kind — an epic row at
+`/epics/relay-hardening`, a plan row at `/plans/fix-relay`, a decision row at `/decisions/Q-009`, the cleanup row at
+`/system/cleanup`, the credential row at `/settings?tab=credentials`, the setup row at
+`/projects/plan-marshall`. After the runtime resolves the waiting items the decisions leave the list (0 decision rows of
+11) and the polite region says "… was resolved in another client; it left the list."
+(`ux-v-02-inbox-resolved-notice-en-light-1440.png`).
+|The five kinds the check names are among the 18: decisions, the failed landing, the setup question, the expiring
+token, the due cleanup. The check's `Where` column names `fully-onboarded`, whose scenario declares no
+`machine/needs-operator` route at all, so its inbox is empty ("Nothing waits for you.") in `en`-light and in `de`-dark
+(`ux-v-02-inbox-de-light-1440.png` is the `de`-dark capture of that empty inbox; the name's theme token is the run's
+slip) — the list lives in `running-work`. The "five items" is stale wording; the list has grown to 18 items of 12
+kinds.
+
+|link:../ux/verification.adoc[UX-V-09]
+|`pass`
+|Running work lists all three projects — `pm-mcp-clients`, `plan-marshall` (setup needs you), `pm-mcp-core`
+(`ux-v-09-overview-en-light-1440.png`). Each row's menu is an icon button ("More acts for Fix Relay Transport", no text
+of its own). Ended work is a table with aligned columns — Kind, Title, Outcome / Reason, Pull Request, Ended, Actions —
+and 5 matches (`ux-v-09-ended-en-light-1440.png`). The rail's Running work item returns to `/overview` from
+`/overview?mode=ended`.
+|Reworded: PLAN-216 dropped the plan-row column alignment, so "columns align at 1440 px" is recorded as what is there —
+a flex row per plan whose fields flow, and a real table for the ended work. The table's widest column (Actions) sits
+past the viewport at 1440 and is reached by the table's own horizontal scroll; the columns are aligned within it.
+
+|link:../ux/verification.adoc[UX-V-10]
+|`pass`
+|The start shows the three steps (`① ─ ② ─ ✓`). Step 1 offers two choices, each with its own act ("Start from
+sources", "Choose a recipe"). Step 2 has one primary act, "Continue", disabled and explained ("waits for 1 source")
+(`ux-v-10-start-step2-ready-en-light-1440.png`). Back is drawn where the entry's contract offers it: on the recipe step
+"Back" returns to the sources step (`ux-v-10-start-recipe-back-en-light-1440.png`). Abandon deletes the entry: the
+entry answers 404 afterwards, and the app leaves the flow for `/projects`
+(`ux-v-10-abandoned-en-light-1440.png`).
+|Back is `not verified` for step 2 itself: the `start.sources` state of the mock offers no `back` link (its links are
+`add_description`, `pick`, `add_issue`, `add_lesson`, `add_local_changes`, `add_pull_request`, `start`, `abandon`), so
+the client correctly draws none there.
+
+|link:../ux/verification.adoc[UX-V-11]
+|`pass`
+|Epic waits name their since as a `<time datetime="2026-10-16T09:28:00Z">last month</time>` beside the wait line
+(`epic.views.wait.dependency`; `ux-v-11-epic-en-light-1440.png`). The project's release and unenrol live in its Setup
+tab under "Ending the project" (`Release the project…`, `Unenrol the project…`;
+`ux-v-11-project-setup-en-light-1440.png`). Unread reports stand apart: 5 "unread" marks on `/reports`
+(`ux-v-11-reports-unread-en-light-1440.png`). The designer's results render above the text after Validate
+(`ux-v-11-designer-validation-results-en-light-1440.png`).
+|Reworded twice: "project overflow" is contradicted (release and unenrol are in the Setup tab,
+`project-explorer.adoc:108,112-115`), and "epic waits show since" is rendered as the relative time beside the wait. The
+designer clause is half `not verified`: the state `designer.unit-invalid` names one finding in its facts, but the
+mock's validate answers "Valid: the runtime would load it.", so no finding is drawn and the jump to its line cannot be
+seen (`ux-v-11-designer-results-en-light-1440.png`).
+
+|link:../ux/verification.adoc[UX-V-12]
+|`pass`
+|`/settings/machine` resolves to `/settings?tab=setup`. The settings form carries one Save ("Save", test id
+`save-documents`) and it is disabled with "Nothing has changed yet."
+(`ux-v-12-settings-machine-en-light-1440.png`). Plan settings stay a dialogue — `Settings · fix-relay` — with plain
+names: Pull request, Main branch, Test first, Tests after, Use the inherited value, Ask every phase
+(`ux-v-12-plan-settings-en-light-1440.png`); its one Save is disabled with "Change a value first."
+|Reworded: "the Settings tab replaces the modal" is contradicted. Plan tabs are `process`, `intent`, `changes`, and
+plan settings are a dialogue opened from the overflow ("Plan settings").
+
+|link:../use-cases/verification.adoc[UC-V-08]
+|`fail`
+|By plan and by epic hold the same three plans (`drop-legacy-api`, `fix-relay`, `relay-metrics`); only their order
+differs (`uc-v-08-overview-by-epic-en-light-1440.png`). The epic Intent tab is filled — destination, completion
+review with met/not-met done-when and evidence, non-goals, "Not yet specified", per-plan done-when
+(`uc-v-08-epic-intent-en-light-1440.png`). The findings review opens on the first open item, F-0004 "Reconnect loses
+the last event" (`uc-v-08-findings-review-en-light-1440.png`).
+*Fails as written* on the epic counts: the by-epic grouping draws "Relay Hardening · 2 running · 3 staged" over two
+rows, and the third plan (`drop-legacy-api`) stands under "without epic" while the project header says "3 plans · 1
+epic". Five named plans against three drawn ones, with no "showing n of m".
+|The read-only chat clause is `not verified`: no scenario declares an ended plan's or an ended epic's detail route, so
+`/plans/fix-relay-v1` and `/epics/relay-hardening-v1` answer "This entry does not exist"
+(`uc-v-08-ended-plan-chat-en-light-1440.png`, `uc-v-08-ended-epic-en-light-1440.png`). The emit refresh records that an
+ended epic still docks the LIVE chat until PLAN-239 lands.
+
+|link:../use-cases/verification.adoc[UC-V-10]
+|`pass`
+|The identity step shows the id ("Id (used in commands, never changes)"), the name, and the pilot ("this version of
+PM-MCP runs plans only in pilot projects") (`uc-v-10-identity-step-en-light-1440.png`). `/start` without a project
+shows the error pattern with its act, "Choose a project" (`uc-v-10-start-no-project-en-light-1440.png`). A gate that
+refuses shows its cause and the next act, "pm-mcp-clients is not ready: credential sonar." with "Continue the project's
+onboarding" (`uc-v-10-start-refused-entry-en-light-1440.png`). Leaving the start without a source leaves no entry.
+|Two clauses are `not verified`. The terminal step ("This step needs a terminal", the command, "Check again";
+`ProjectOnboardingView.svelte:801-828`) is drawn only at step 3 of a run without a captured build environment, and the
+mock's two being-added runs stand at step 2 and step 5. A gate that does not answer within 20 s has no state in the
+mock; the refused gate is the closest state and is shown above.
+
+|link:../cross-cutting/verification.adoc[CC-V-08]
+|`fail`
+|Four pairs disagree. The cleanup page's summary says "12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled
+project" and "frees 1.3 GB", while the system banner says the same plan counts and "frees 1.9 GB"
+(`cc-v-08-cleanup-en-light-1440.png`, `uc-v-04-system-draining-en-light-1440.png`); the cleanup's detail list holds 3
+plans and 1 epic, and no "showing n of m" bridges 12 to 3. The overview's epic counts and rows disagree with each
+other (see `UC-V-08`). The onboarding's completed screen and the settings agree on the roles — "31 roles assigned"
+against the settings' "31 roles" (`cc-v-08-onboarding-completed-en-light-1440.png`,
+`ux-v-12-settings-machine-en-light-1440.png`), and the epic's Landings tab agrees with itself: "1 landing" over the one
+row (`cc-v-08-epic-landings-en-light-1440.png`).
+|The fourth pair is the draining banner: it says "1 left: execute task of fix-relay" and lists that one item while
+the state declares two blockers (`fix-relay` task and `build-42`, `reports-and-system.json:2751-2765`); the app draws
+only the plan blocker, and nothing on screen says "showing 1 of 2". The findings counts agree today (3 items, 1 open,
+2 decided). "3 new · 4 open · 2 kept" no longer exists as a pair. The historical 1.8 GB of the review's finding is
+1.9 GB at `b818009e`.
+
+|link:../ux/verification.adoc[UX-V-01]
+|`pass`
+|The rail shows three groups — Work, Records, Machine — and its counts are the figures the pages themselves carry: in
+`running-work` the decisions rail entry carries 8, and `/decisions`' header says "8 open"; the reports entry carries 7,
+and `/reports`' header says "7 unread reports" (`ux-v-01-decisions-header-en-light-1440.png`,
+`ux-v-01-reports-header-en-light-1440.png`); the `fully-onboarded` inbox's rail reads 3 and 5, the same figures its
+pages carry (`ux-v-01-inbox-de-dark-1440.png`). At 390 px the bottom bar shows four items with labels — "Was wartet",
+"Laufende Arbeit", "Entscheidungen 3", "Mehr 5" (`ux-v-01-bottom-de-dark-390.png`). The eleven routes walked at 390 px
+do not scroll sideways: `scrollWidth` equals `clientWidth` on `/`, `/overview`, `/projects`, `/decisions`, `/reports`,
+`/system`, `/system/cleanup`, `/designer`, `/settings`, `/plans/fix-relay` and `/epics/relay-hardening`. The live
+indicator is green (`rgb(30, 122, 78)`, "Live"); with the mock stopped under an open page it turns amber
+(`rgb(184, 110, 0)`, "Reconnecting…"); it is green again when the mock returns
+(`ux-v-01-live-green-en-light-1440.png`, `ux-v-01-live-amber-mock-down-en-light-1440.png`,
+`ux-v-01-live-green-again-en-light-1440.png`).
+|The counts clause is read at 1440 in `en`; the bottom bar and the horizontal-scroll sweep at 390 in `de`, dark. A page
+loaded while the mock is down shows the unreachable view instead of the bar ("plan-marshall is not reachable on this
+machine … Try again"), which is the `UX-V-06` error pattern; the indicator clause is proved on an open page.
+
+|link:../ux/verification.adoc[UX-V-03]
+|`pass`
+|`⌘K` opens "Go to work by name"; "relay" lists the epic Relay Hardening, the plans Fix Relay Transport and Relay
+metrics, and the decision "fix-relay asks for a waiver" (`ux-v-03-palette-relay-en-light-1440.png`). `Enter` opens the
+first result, `/epics/relay-hardening`. "214" lists Fix Relay Transport first, the plan of pull request 214
+(`ux-v-03-palette-214-en-light-1440.png`).
+|The search is the runtime's own (`GET /api/v1/find`), whose matches the palette draws as delivered.
+
+|link:../ux/verification.adoc[UX-V-04]
+|`fail`
+|`pageWidth.test.ts` is green: no listed view caps its own page root, and the control fixtures prove the guard reports
+a `max-width`, a `max-inline-size`, a media-query cap and a style directive when a view carries one.
+*Fails as written* on three views that carry their own page width and are not on a page template, so the test never
+sees them: `SettingsView.svelte:1739` (`.settings-view { max-width: 64rem }`), `CleanupView.svelte:704`
+(`.cleanup-container { max-width: 1000px }`) and `ProjectExplorerView.svelte:1698`
+(`.projects-lens { max-inline-size: 1400px }`).
+|The test's list covers the seven views on the four templates — System, Reports, Start, Epic, Inbox, Decisions, Plan.
+The three offenders are views the templates have not taken over, which is exactly where the test cannot look.
+
+|link:../ux/verification.adoc[UX-V-05]
+|`not verified`
+|`byState.test.ts` is green: for every state of `byState.ts` at most one primary act, and it is the first; a destructive
+act is never primary and never one of the outlined secondary acts. The walk shows one primary act per state (the start's
+"Continue", the plan's "Pause"/"Chat" as secondary, the decision's radio group).
+|The check is a conjunction, and its second half has no guard: `theme-readability.spec.js` carries no assertion about
+the danger background at rest, and the emit refresh forbids writing one. The primary-act half passes; the check as a
+whole is therefore `not verified`, not `pass`.
+
+|link:../ux/verification.adoc[UX-V-06]
+|`fail`
+|Stopping the mock and loading a view then shows the error pattern within about 2 s — "plan-marshall is not reachable
+on this machine", "Start it in a terminal: pm-operator. This page reconnects on its own.", "Try again"
+(`ux-v-06-mock-down-error-en-light-1440.png`). `plan_not_found` shows the title, the cause, the act and the code only
+under "Details" — "This entry does not exist", "No plan, epic, decision, report or entry carries this id.",
+`scope_not_found` (`ux-v-06-plan-not-found-details-en-light-1440.png`). *Fails as written* on `project_not_found`:
+`/projects/does-not-exist` draws the projects list and one muted line, "No project is enrolled as does-not-exist.",
+with no title, no cause, no act and no Details (`ux-v-06-project-not-found-en-light-1440.png`).
+|The 15 s clause is met; the not-found clause is met for plans and not for projects.
+
+|link:../use-cases/verification.adoc[UC-V-04]
+|`pass`
+|A running plan offers no completion report: `/plans/fix-relay` draws Pause, Chat and the design link only
+(`ux-v-07-plan-en-light-1440.png`). A waiting plan draws the attention strip "Waits for your decision" and the link
+"Open the decision"; the link opens Q-009 in place — `/plans/drop-legacy-api?open=decision:Q-009`, the decision
+panel with its options (`ux-v-07-plan-waiting-running-work-en-light-1440.png`,
+`uc-v-04-open-decision-en-light-1440.png`). `system.draining` offers exactly two acts — "Withdraw the stop" and "Stop
+now" — and lists what still runs, counted down: "Stopping when what runs is done · 1 left: execute task of fix-relay"
+(`uc-v-04-system-draining-en-light-1440.png`). `byState.test.ts` is green.
+|The check's "primary act" is drawn as the head's "Open the decision" link beside the strip, not as a primary button;
+the act opens the decision in place (`PlanView.svelte:2283-2299`).
+
+|link:../ux/verification.adoc[UX-V-07]
+|`pass`
+|The plan head shows the title "Fix Relay Transport", the id chip `fix-relay`, and the state sentence "execute ·
+running · for 2 h 10 min · task 3 of 3" (`ux-v-07-plan-en-light-1440.png`). A waiting plan shows the attention strip
+with "Open the decision" (see `UC-V-04`). No `LINK` row is empty: every link in the plan page's main area carries text
+or an accessible name. Plan settings are a dialogue, not a tab.
+|Reworded: "The Settings tab replaces the modal" is contradicted — see <<rewordings,The Reworded Checks>>. The clause is
+recorded as what is there.
+
+|link:../ux/verification.adoc[UX-V-08]
+|`fail`
+|Eight decisions are ordered blocking first; the one that blocks nothing is last
+(`ux-v-08-decisions-en-light-1440.png`). `Enter` decides a focused option: the notice reads "Decided: Rebase onto
+main", the list drops from 8 to 7, and the next decision (Q-009) is selected
+(`ux-v-08-decided-enter-en-light-1440.png`). *Fails as written* on the digit keys: `1` and `2` decide nothing — the app
+has no digit handler, and pressing `2` with the page focused leaves the decision unanswered.
+|The ordering, the next selection and the toast pass; the `1`/`2` shortcut does not exist.
+
+|link:../use-cases/verification.adoc[UC-V-06]
+|`fail`
+|A phase expands to its workflow with taken and not-taken steps — `execute` shows "CI failure not taken" and "Run the
+integration tests not taken" (`uc-v-06-phase-execute-en-light-1440.png`); a node without children has no expander
+(`uc-v-06-phase-init-en-light-1440.png`). The Intent tab shows the goal, four criteria with met/not-met state and the
+evidence, and the non-goals (`uc-v-06-intent-en-light-1440.png`). *Fails as written* on the phases: six are drawn
+(`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where `doc/design/shared/plan-view.adoc:45` names seven.
+|`process.pruned-lane` is `not verified`: the state declares only a summary and its process is the scenario's default
+(`uc-v-06-pruned-lane-en-light-1440.png`); the catalogue key `plan.node.state.not_in_plan` exists. The tokens per phase
+(UC-F-15 to UC-F-18) were not checked: the plan page offers "By phase and role", and it was not opened.
+
+|link:../use-cases/verification.adoc[UC-V-07]
+|`pass`
+|The recommendation names the option — "Recommended by implement: Rebase onto main" — and the evidence shows fields
+(Lines 42-58, Summary, File) (`ux-v-08-decision-open-en-light-1440.png`). A decision answered in the web app says
+"Decided: Rebase onto main" (`ux-v-08-decided-enter-en-light-1440.png`); one answered elsewhere (a
+`POST /mock/broadcast` of `decision.answered` with `channel: cli`) says "answered in the console, terminal-01:
+Deprecate them, delete in 0.11" and the item leaves (`uc-v-07-answered-elsewhere-en-light-1440.png`).
+|The check says "answered in the terminal"; the app's word is "console", which is the terminal client's own name for
+itself. The "own answer" clause was not exercised: the page offers "in my own words", and the walk did not open it.
+|===
+
+[#rewordings]
+== The Reworded Checks
+
+The emit refresh of 2026-12-09 names the check texts written before the views were reworked. Each row states the stale
+text and what was recorded instead.
+
+[cols="1,3",options="header"]
+|===
+|Check |Rewording
+
+|`UX-V-02`
+|"in `fully-onboarded`" → the list lives in `running-work`; "the five items" → 18 items of 12 kinds, the five kinds
+among them.
+
+|`UX-V-07`
+|"The Settings tab replaces the modal" → contradicted. Plan tabs are `process`, `intent`, `changes`; plan settings
+stay a dialogue (`Settings · fix-relay`), opened from the overflow.
+
+|`UX-V-09`
+|"columns align at 1440 px" → contradicted by PLAN-216, which dropped the plan-row column alignment. The rows are
+flex rows; only the ended table has aligned columns.
+
+|`UX-V-11`
+|"Project cards keep release and unenrol in the overflow" → release and unenrol live in the project's Setup tab
+("Ending the project", `project-explorer.adoc:108,112-115`); "epic waits show since" → rendered as the `<time>` beside
+the wait.
+
+|`UC-V-08`
+|"Waits show since" → rendered; "Ended work offers a read-only chat" → `not verified` (no ended detail route in the
+mock; PLAN-239 pending).
+
+|`UC-V-06`
+|Six phases are drawn against the design's seven. The check therefore fails by design and is filed as a finding.
+
+|`UX-V-05`
+|"a test in `theme-readability.spec.js` asserts no element with the danger background outside an open dialog" → no such
+assertion exists; `not verified`, and none was written.
+|===
+
+[#matrix]
+== The Verdict Matrices
+
+Six rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] move to `conforms`; the reasons the rows named
+are gone, and the walk is the evidence.
+
+|===
+|Use case |Before |After |Why
+
+|UC-PLN-2 (Decide What a Plan Asks)
+|`partial` |`conforms` |`UC-V-07`: the recommendation names the option ("Recommended by implement: Rebase onto main"),
+the evidence shows fields (Lines, Summary, File), and the notice names the answer ("Decided: Rebase onto main");
+a decision answered from the console says so ("answered in the console, terminal-01: …")
+
+|UC-PLN-5 (Follow an Epic)
+|`partial` |`conforms` |`UC-V-08`: the epic's Intent tab is filled, and every wait carries its `<time>` since
+
+|UC-CTL-1 (Control a Plan)
+|`partial` |`conforms` |`UC-V-04`: a running plan offers no completion report; a waiting plan's strip and
+"Open the decision" open its decision
+
+|UC-CTL-3 (Review an Epic's Findings or Watches)
+|`partial` |`conforms` |`UC-V-08`: the review opens on the first open item (F-0004) and its counts agree with the
+epic's card
+
+|UC-SYS-1 (Manage the Runtime)
+|`deviates` |`conforms` |`UC-V-04`: while draining the view offers only "Withdraw the stop" and "Stop now", lists
+what still runs, and counts it down ("1 left: execute task of fix-relay")
+
+|UC-PRJ-1 (Onboard a Project)
+|`deviates` |`conforms` |`UC-V-10`: the identity step carries the id, the name and the pilot; the terminal contact is
+the build environment's own, not the identity's
+|===
+
+Two rows stay open, and the rule that separates them from the six above is the one the onboarding walk applied.
+
+* **UC-PLN-1** stays `partial`: the phase workflow and the Intent tab are drawn (`UC-V-06`), but the plan tree draws six phases where the design names seven.
+* **UC-PLN-4** stays `partial`: by plan and by epic hold the same plans, but the epic's counts disagree with its rows (`UC-V-08`), and the ended work's read-only chat is not visible in the mock.
+
+The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the four disagreeing pairs named above are
+the finding below.
+
+[#results]
+== What the Checks Found
+
+Six checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
+
+. *`UX-V-04`* — three views set their own page width, outside the test's reach: `SettingsView.svelte:1739`, `CleanupView.svelte:704`, `ProjectExplorerView.svelte:1698`. Plans concerned: the settings place (PLAN-60), the cleanup view (PLAN-54) and the projects lens (PLAN-59).
+
+. *`UX-V-06`* — `project_not_found` shows neither title, cause, nor act: `/projects/does-not-exist` draws the projects list with a muted line, "No project is enrolled as does-not-exist.", while `plan_not_found` shows the whole pattern ("This entry does not exist", the cause, "Try again", and the code under "Details"). Plan concerned: PLAN-59 (`web-projects-and-onboarding`).
+
+. *`UX-V-08`* — `1` and `2` are not decision keys: the app has no digit shortcut, and only `Enter` on a focused option decides. The ordering, the next selection and the toast pass. Plan concerned: PLAN-51 (decisions lens).
+
+. *`UC-V-06`* — the plan tree draws six phases (`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where the design names seven, including `sanity-check`. Plans concerned: `PLAN-55-web-plan-page` (the phase tree) and the owed seven-phases staging (doc-review of 2026-11-24, § 2).
+
+. *`UC-V-08`* — the overview's epic counts disagree with its rows: "2 running · 3 staged" over two rows, a third plan under "without epic", and "3 plans · 1 epic" in the project header, with no "showing n of m". Plan concerned: PLAN-52 (`web-running-work`).
+
+. *`CC-V-08`* — the cleanup's freed size is "1.3 GB" on its page and "1.9 GB" in the system banner, and its summary names 12 plans while its own detail list holds 3, with no "showing n of m"; the draining banner counts one blocker while the state declares two. Plans concerned: `PLAN-54-web-reports-and-designer` (the cleanup) and `PLAN-47-web-actions-by-state` (the draining banner).
+
+[#residue]
+== Residue
+
+The limits of the mock in general are in link:../README.adoc#limits[Review, Limits of the Mock]; these are the ones
+this walk met.
+
+* *`fully-onboarded` declares no `machine/needs-operator` route.* The inbox is empty there ("Nothing waits for you."), which is why `UX-V-02` ran in `running-work`. The check's `Where` column still names the empty scenario.
+* *No ended work detail.* No scenario declares `/api/v1/plans/<ended>` or `/api/v1/epics/<ended>`; the pages answer "This entry does not exist". The read-only chat of an ended plan or epic is therefore `not verified`.
+* *The designer's invalid unit is not fed.* `designer.unit-invalid` carries one finding in its facts, but the mock's validate answers "Valid: the runtime would load it.", so the jump to a finding's line cannot be seen.
+* *`process.pruned-lane` changes only the state's summary.* The served process is the scenario's default, so "Not in this plan" is `not verified`; the catalogue key exists (`plan.node.state.not_in_plan`).
+* *The onboarding run does not reach the terminal step.* Neither being-added run stands at step 3 without a captured build environment, so "the command and Check again" is `not verified` although the component exists.
+* *No state carries a gate that does not answer.* The 20 s clause of `UC-V-10` is `not verified`; the refused gate is shown instead.
+* *The plan resource of a plan the scenario does not declare answers 401.* In `fully-onboarded`, `/api/v1/plans/drop-legacy-api` answers 401, so the waiting plan drew no attention strip there; in `running-work`, where the plan resource is served, the strip and "Open the decision" are drawn.
+* *The walk's arms.* The main walk is `en`-light-1440. The `de`-dark arms were walked for the inbox (`UX-V-01`, `UX-V-02`) and 390 px for the bottom bar and the scroll sweep (`UX-V-01`); every other check is read in the one arm its row names.
+* *No theme clause rests on an audit.* `UX-V-05`'s danger-background clause has no guard in `theme-readability.spec.js`, and the plan forbids writing one; no other check carries a theme clause, so `npm run test:theme` was not run for this plan.
+
+[#doc-review]
+== The Review of This File
+
+This file was checked with the AsciiDoc validators of `pm-documents:ref-asciidoc`: `asciidoc validate --path
+…/verification-results/verify-web-work-views.adoc` reports 0 errors and 0 warnings, and `asciidoc verify-links` 28
+links, 0 broken. Over the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], `verify-links` reports 39
+links, 0 broken and 0 format violations; its `validate` reports the 4 missing attributes and 7 list-formatting warnings
+the file carried before this plan, unchanged. The runs and their verbatim results are recorded in
+`.plan/temp/rb-65-verify-web-work-views/doc-review-run.txt`. The `doc-review` skill's own phases review the concept corpus of
+`plan-marshall-documentation`; they do not apply to a verification result file. What `doc-review` checks for a new
+document — format, links, anchors and agreement with the artefacts it cites — ran as the two validators, as it did for
+`verify-web-onboarding.adoc`.
