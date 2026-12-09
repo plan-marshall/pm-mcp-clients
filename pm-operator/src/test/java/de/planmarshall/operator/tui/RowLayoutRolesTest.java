@@ -287,7 +287,7 @@ class RowLayoutRolesTest {
         }
 
         private static TuiRow reportRow(String locale) {
-            return endedRow(locale, locale.equals("de") ? "zusammengeführt (#214)" : "merged (#214)");
+            return endedRow(locale, "de".equals(locale) ? "zusammengeführt (#214)" : "merged (#214)");
         }
 
         private static TuiRow endedRow(String locale, String wireOutcome) {
@@ -315,9 +315,9 @@ class RowLayoutRolesTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource(delimiter = '|', textBlock = """
-                        en | merged (#214)             | ended: merged (#214)
-                        de | zusammengeführt (#214)     | ist beendet: zusammengeführt (#214)
-                        """)
+                            en | merged (#214)             | ended: merged (#214)
+                            de | zusammengeführt (#214)     | ist beendet: zusammengeführt (#214)
+                            """)
         @DisplayName("an ended plan is named once, and its outcome follows the colon in its role")
         void endedPlanNamedOnce(String locale, String wireOutcome, String expectedSubject) {
             var row = endedRow(locale, wireOutcome);
@@ -333,12 +333,12 @@ class RowLayoutRolesTest {
 
         @ParameterizedTest(name = "{0} {1}")
         @CsvSource(delimiter = '|', textBlock = """
-                        en | merged (#214)         | DONE
-                        en | aborted               | DANGER
-                        en | no change             | NONE
-                        de | zusammengeführt (#214) | DONE
-                        de | abgebrochen           | DANGER
-                        """)
+                            en | merged (#214)         | DONE
+                            en | aborted               | DANGER
+                            en | no change             | NONE
+                            de | zusammengeführt (#214) | DONE
+                            de | abgebrochen           | DANGER
+                            """)
         @DisplayName("the ended outcome takes the role its words name, in either language, and none where the ended row has none")
         void endedOutcomeRole(String locale, String wireOutcome, String expectedRole) {
             var row = endedRow(locale, wireOutcome);

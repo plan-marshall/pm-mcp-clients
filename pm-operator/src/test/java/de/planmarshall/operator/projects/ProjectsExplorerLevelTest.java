@@ -128,9 +128,9 @@ class ProjectsExplorerLevelTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
-                    en | needs you: 2 · ready · 3 plans · 1 epic · 2 min ago
-                    de | braucht dich: 2 · bereit · 3 Pläne · 1 Epic · vor 2 min
-                    """)
+                        en | needs you: 2 · ready · 3 plans · 1 epic · 2 min ago
+                        de | braucht dich: 2 · bereit · 3 Pläne · 1 Epic · vor 2 min
+                        """)
     @DisplayName("a project that needs the operator names the need in words, at 120 and 100 columns and below")
     void needInWords(String locale, String expectedFacts) {
         var projectId = "p" + Generators.letterStrings(4, 8).next().toLowerCase(Locale.ROOT);
