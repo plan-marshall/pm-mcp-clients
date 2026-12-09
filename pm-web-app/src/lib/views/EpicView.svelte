@@ -203,9 +203,13 @@
 
   /**
    * Whether the epic has ended: its tabs stand, none of them opens an act, and its chat act opens
-   * the ended follow-up card instead of docking the live chat.
+   * the ended follow-up card instead of docking the live chat. The resource read decides while it
+   * has answered; a failed resource read leaves the fresh process state to decide, so a stale
+   * running resource never masks an ended process.
    */
-  const ended = $derived((resource?.state ?? epic?.state ?? '') === 'ended');
+  const ended = $derived(
+    ((resourceErrorCode === null ? resource?.state : null) ?? epic?.state ?? '') === 'ended',
+  );
 
   /**
    * Whether the epic's live chat docks beside the page. The page owns the chat only where its side
