@@ -19,7 +19,7 @@ The cross-cutting foundation, interaction model, and presentation of `pm-operato
 | PLAN-07-cli-terminal-design-docs | staged | runbook | Terminal: Presentation in the Design Documents |
 | PLAN-14-cli-gate-scope | staged | runbook | Terminal: The Operator Gate on Acts Only |
 | PLAN-15-cli-footer-and-help-overlay | staged | runbook | Terminal: Clean Rows, a Footer and a Help That Never Lie |
-| PLAN-24-cli-proof-of-presence-decision | staged | runbook | Terminal: Decision Record for a Proof of Presence |
+| PLAN-24-cli-proof-of-presence-decision | staged | runbook | Operator Channel: Sandbox First, No Local Proof of Presence (decision record and documentation, three repositories) |
 | PLAN-30-cli-texts-and-errors | staged | runbook | Terminal: Every Text Through the Catalogue, One Error Pattern |
 | PLAN-34-cli-display-layer | staged | runbook | Terminal: Display Layer in pm-api |
 | PLAN-36-cli-needs-verb | staged | runbook | Terminal: "Needs You" in Every Surface |
