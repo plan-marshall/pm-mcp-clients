@@ -1769,7 +1769,7 @@
     margin-top: var(--space-6);
   }
 
-  /* The browser tab's content keeps the reading measure every settings section takes. */
+  /* The browser tab is one form; its content keeps the reading measure below. */
   #settings-panel-browser {
     max-width: 480px;
   }

@@ -5,7 +5,15 @@ import { get, type Writable } from 'svelte/store';
 import { messagesStore } from '../lib/i18n';
 import Layout from './+layout.svelte';
 import AppRouter from '../lib/views/AppRouter.svelte';
-import { apiClient, type ProcessTree, type ReportsPage, type StatusResponse, type EpicDecomposition, type EpicProcess, type EpicResource } from '../lib/api/client';
+import {
+  apiClient,
+  type ProcessTree,
+  type ReportsPage,
+  type StatusResponse,
+  type EpicDecomposition,
+  type EpicProcess,
+  type EpicResource,
+} from '../lib/api/client';
 import { ClientError } from '../lib/api/errors';
 import {
   runtimeStore,

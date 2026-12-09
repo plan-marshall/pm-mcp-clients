@@ -6,6 +6,7 @@
   import { errorCodeOf, actFailureText } from '../api/errors';
   import FilterInput from '../components/FilterInput.svelte';
   import Button from '../components/Button.svelte';
+  import ExternalLink from '../components/ExternalLink.svelte';
   import WorkControlPanel from '../components/WorkControlPanel.svelte';
   import WorkListColumn from '../components/WorkListColumn.svelte';
   import UpLink from '../components/UpLink.svelte';
@@ -1077,14 +1078,12 @@
                   <li class="landing-item" data-testid={`epic-landing-${landing.plan_id}`}>
                     <span class="landing-item__plan mono">{landing.plan_id}</span>
                     {#if pullRequestUrl(landing.pull_request_url)}
-                      <a
-                        class="landing-item__pr"
-                        href={pullRequestUrl(landing.pull_request_url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {$t('epic.views.pr', { number: landing.pull_request_number })}
-                      </a>
+                      <span class="landing-item__pr">
+                        <ExternalLink
+                          href={pullRequestUrl(landing.pull_request_url)}
+                          label={$t('epic.views.pr', { number: landing.pull_request_number })}
+                        />
+                      </span>
                     {:else}
                       <span class="landing-item__pr mono">
                         {$t('epic.views.pr', { number: landing.pull_request_number })}

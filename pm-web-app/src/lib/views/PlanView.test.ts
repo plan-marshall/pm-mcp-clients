@@ -4413,6 +4413,50 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       await waitFor(() => expect(screen.queryByTestId('work-list-column')).toBeNull());
     });
 
+    it('reads the other project’s list when a switch lands on a plan of that project', async () => {
+      mockViewportWidth(false);
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      const getDetail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await screen.findByTestId('work-list-column');
+      getDetail.mockClear();
+
+      getDetail.mockResolvedValue({
+        project_id: 'pm-mcp-core',
+        display_name: 'pm-mcp-core',
+        plans: [
+          {
+            plan_id: 'core-plan',
+            title: 'Core plan',
+            current_phase: 'execute',
+            phase_state: 'running',
+          },
+        ],
+        epics: [],
+        alongside_landings: [],
+      });
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...samplePlan,
+        plan_id: 'other-plan',
+        epic: null,
+        project: { project_id: 'pm-mcp-core', display_name: 'pm-mcp-core' },
+      });
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+
+      // The switch reads the new project, and the column lists the row only that read carries:
+      // a regression that kept the old project's list would leave the row absent.
+      await waitFor(() => expect(getDetail).toHaveBeenCalledWith('pm-mcp-core'));
+      expect(await screen.findByTestId('work-item-core-plan')).toBeInTheDocument();
+    });
+
   });
 });
 
