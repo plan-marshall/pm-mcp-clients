@@ -1,0 +1,164 @@
+= ADR 003: The Operator Channel Is Confined by the Harness Sandbox, Not by a Local Proof of Presence
+:nofooter:
+
+== Status
+
+Accepted
+
+== Date
+
+2026-12-09
+
+== Context
+
+Operator acts are unreachable from every MCP tool: the runtime's operator endpoints answer the terminal client
+`pm-operator` and a paired web device, and the model holds neither. What stands between a model-driven shell and those
+endpoints today is two things:
+
+. The permission rules a bundle installs on a harness with permission rules: the `Read`/`Edit` deny rules of
+  `<PM_MCP_BASE>/**` and one deny rule for the whole binary `pm-operator` (`Bash(pm-operator:*)`), the relay
+  `pm-mcp serve --job` staying allowed
+  (link:../specification/harness-integration/02-bundle-manifest.adoc#recommended-permission-rules[Harness Integration & Bundle Manifest Specification, Recommended permission rules]).
+. The checks of the terminal client before it sends an act: an interactive terminal and no coding-agent marker in the
+  environment (link:../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[CLI,
+  Coordination & Security Specification, Operator Channel Isolation], item 2).
+
+Neither one is a boundary. The runtime token is `<PM_MCP_BASE>/run/runtime.token` and the socket is
+`<PM_MCP_BASE>/run/runtime.sock`, both mode `0600` (link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/filesystem-layout/02-machine-runtime.adoc[Filesystem Layout Specification]),
+so any process of the same OS user that reads the token can call the operator endpoints directly, for example with
+`curl --unix-socket`. A file-tool deny rule does not reach the shell, and a `Bash` rule matches the command text as
+written: the Claude Code documentation says such a rule "isn't a security boundary around the program", because the
+same program invoked by path or through `sh -c` is not matched
+(link:https://code.claude.com/docs/en/permissions[Claude Code, Configure permissions]).
+
+`PM-SEC-3` records this as accepted residual risk for the first iteration. `L-1` carried three proposed remedies: an
+operator passphrase over PBKDF2, an OS user-presence check, and device roles with step-up. The question the operator
+put on 2026-12-09 was which of them closes the gap, or whether something else does.
+
+The research of 2026-12-09 read the harness documentation (the sources are listed under *Source* below):
+
+* *Claude Code*: the sandbox is a boundary the operating system enforces — Seatbelt on macOS, `bubblewrap` on Linux and
+  WSL2 — around Bash, PowerShell and Monitor commands and the processes they start
+  (link:https://code.claude.com/docs/en/sandboxing[Claude Code, Configure the sandboxed Bash tool]). It is *off by
+  default*. Sandboxed commands read most of the machine, credential files included, unless `sandbox.filesystem.denyRead`
+  denies a path; network egress goes through a proxy with an allowlist that starts empty; Unix-socket access follows the
+  `network.allowUnixSockets` settings, and blocking a socket on Linux needs the optional seccomp filter;
+  `sandbox.failIfUnavailable` makes startup fail instead of running unsandboxed, and `allowUnsandboxedCommands: false`
+  removes the model's request to retry a failed command outside the sandbox, which otherwise is a human-answered prompt.
+  What the sandbox does *not* cover: the built-in file tools and WebFetch/WebSearch, which follow permission rules
+  instead ("a `denyRead` entry doesn't stop the Read tool"), hooks, MCP servers, LSP servers and other helper processes
+  Claude Code starts, and — on native Windows — every command, because there the sandbox does not run at all.
+* *Gemini CLI*: sandboxing is opt-in (`-s`, `GEMINI_SANDBOX`, or the `tools.sandbox` setting) and per platform: macOS
+  Seatbelt through `sandbox-exec` with `permissive-open` as the default profile, which confines writes to the project
+  directory while allowing broad reads and network access; container sandboxes through Docker or Podman; gVisor; LXC
+  (link:https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md[Gemini CLI, Sandboxing in Gemini CLI]).
+  The same page states that sandboxing "reduces but doesn't eliminate all risks" and that the most restrictive profile
+  that allows the work should be used. Its trusted folders and policy engine were not read in this page.
+* *OpenCode*: permission rules only — `allow`, `ask` and `deny`, the last matching rule winning — and no sandbox, as far
+  as the research found (link:https://opencode.ai/docs/permissions/[OpenCode, Permissions]). Its own documentation says
+  the `shell` action "runs with the host user's filesystem, process, and network authority" and that directory inference
+  from the command text is best effort.
+* *Codex*: the repository's `docs/sandbox.md` sends the reader to
+  link:https://developers.openai.com/codex/security[developers.openai.com/codex/security], which this run did not open.
+  The 2026-12-09 research records Seatbelt, `bwrap` and `seccomp`, with `.git`, `.codex`, `.agents` and `.aws` read-only
+  in the `workspace-write` mode.
+* *Cursor and Antigravity*: primary pages not read.
+
+None of the harnesses studied asks its user for a passphrase or a presence proof. They confine the model instead.
+
+The step-up literature for agents (vendor blogs of WorkOS and MojoAuth) puts an approval on a channel the agent cannot
+originate or render, with a fresh credential bound to the exact act, single-use and short-lived, for one risk tier; it
+names prompt-bombing and approval fatigue as the failure modes. That maps onto a paired web device, not onto the
+terminal.
+
+== Decision
+
+Sandbox first:
+
+* The boundary between a model's shell and the operator endpoints is the harness's OS-level sandbox, configured as part
+  of the supported harness setup. Where it is on and configured to deny reads of `<PM_MCP_BASE>` and access to
+  `run/runtime.sock`, the model's commands reach neither the runtime token nor the socket.
+* The permission rules the bundles install stay as defence in depth. They are never described as a boundary, in the
+  specifications or in the installer's output.
+* What the product states about a harness sandbox is limited to what it can verify, and a gap is stated as a gap: the
+  Claude Code sandbox is off by default, native Windows runs commands unsandboxed, blocking a Unix socket on Linux needs
+  the optional seccomp filter, hooks and MCP servers run outside it, and the model can ask for an unsandboxed retry
+  (a human answers, or the setting is off); OpenCode has permission rules only. Where a harness has no sandbox and no
+  configuration covers the machine root, the residual risk of the first iteration stands as `PM-SEC-3` states it.
+* No local proof of presence: the product adds no operator passphrase, no operator session, and no OS user-presence
+  prompt (Touch ID, polkit). No verifier file, no session token and no per-act proof is introduced.
+* The product changes no harness setting outside the existing operator-gated install flow, and this decision implements
+  no setting.
+* Device roles and step-up for the web adapter stay deferred and undecided. They answer a different threat — a lost or
+  shared paired browser — so `L-1` shrinks to that one item.
+
+The CLI checks of `pm-operator` stand as the guard against accidental and naive invocation, which is what they were
+written for.
+
+== Alternatives Considered
+
+* *Operator passphrase with a session.* Rejected. There is no privilege boundary between the model and the operator on
+  one machine: a verifier file is writable by the same OS user, and a session token is readable by it, so the model can
+  satisfy or steal the proof the same way it can read the runtime token. A presence proof shows that a human acted, not
+  that the human intended this one act. The cost is friction on every operator act, a recovery path that is itself a
+  bypass, one more test seam and one more mock-runtime bypass, and a false sense of security.
+* *OS user presence (macOS LocalAuthentication / Touch ID, polkit on Linux).* Rejected for the same reasons: it is a
+  prompt the model can bring about, it proves a human at the machine rather than the intent of the act, and it is
+  friction on every act.
+* *A second operator-only token in the OS keychain, released only with user presence.* Rejected as the passphrase
+  variant of the same idea, with a store the same OS user can read.
+* *Device roles with step-up.* Deferred, not rejected. It answers a lost or shared paired browser, and the step-up
+  literature places the approval on a channel the agent cannot originate. Whether the web adapter gets it is undecided.
+* *Keeping the residual risk and changing nothing.* This is what `PM-SEC-3` documented for the first iteration; the
+  decision replaces it for the solvable part by naming the sandbox as the boundary and by stating the gaps.
+
+== Consequences
+
+The specifications state a boundary the harness enforces where it is on, and the residual risk where it is not. A
+sandbox claim is limited to what was verified, and every gap is listed with it. The permission rules keep their
+purpose — they stop accidental invocation — and lose the role of a boundary they never had.
+
+What a later change has to respect:
+
+* A local proof of presence is not reintroduced silently. A passphrase, an operator session, an OS presence prompt or a
+  device step-up reopens this decision.
+* The bundles' permission rules are never described as a boundary, and no text claims that a `Bash` deny rule stops a
+  model shell.
+* A statement about a harness sandbox is checked against that harness's documentation at the time it is written, and a
+  page that was not read is named as not read.
+* The product ships no harness setting outside the operator-gated install flow.
+
+The specification text this decision changes: operator channel items 2 and 3
+(link:../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation]),
+the residual-risk sentence of the harness gate
+(link:../specification/cli-and-security/01-cli-and-installer.adoc#harness-operator-gate[Operator Gate for
+Security-Weakening Changes]), and the recommended-permission-rules paragraph
+(link:../specification/harness-integration/02-bundle-manifest.adoc#recommended-permission-rules[Recommended permission
+rules]). `PM-SEC-3` and `L-1` in `plan-marshall-documentation` state the same boundary; that change is
+deliverable 4 of the plan this ADR belongs to.
+
+== Source
+
+Operator decision of 2026-12-09 (recorded in the staged spec `PLAN-24` of the epic `ui-improvements`,
+`.plan/orchestrator/ui-improvements/plans/PLAN-24-cli-proof-of-presence-decision.md`), with the review that posed the
+question: link:../claude_review/cli/cross-cutting/plan.adoc#CLI-CC-S-06[CLI-CC-S-06 The Proof of Presence] and
+link:../claude_review/cli/cross-cutting/proposals.adoc#CLI-CC-P-05[CLI-CC-P-05 The Operator Gate].
+
+Specification sections the decision rests on:
+link:../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation],
+link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/filesystem-layout/02-machine-runtime.adoc[Filesystem Layout Specification, Machine Runtime]
+for the token and the socket, and
+link:../specification/harness-integration/02-bundle-manifest.adoc#recommended-permission-rules[Recommended permission
+rules] for the bundles' rules.
+
+Harness documentation read for this ADR:
+
+* link:https://code.claude.com/docs/en/sandboxing[Claude Code, Configure the sandboxed Bash tool]
+* link:https://code.claude.com/docs/en/permissions[Claude Code, Configure permissions]
+* link:https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md[Gemini CLI, Sandboxing in Gemini CLI]
+* link:https://opencode.ai/docs/permissions/[OpenCode, Permissions]
+
+Not read: the primary page of Codex (`developers.openai.com/codex/security`, to which the repository's
+`docs/sandbox.md` points), Cursor, and Antigravity; the trusted-folder and policy-engine behaviour of Gemini CLI; and
+whether a Unix socket is reachable from a sandboxed command by default on macOS, which the Claude Code page does not
+state.
