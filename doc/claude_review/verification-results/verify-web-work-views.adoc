@@ -198,23 +198,24 @@ mock; the refused gate is the closest state and is shown above.
 
 |link:../cross-cutting/verification.adoc[CC-V-08]
 |`fail`
-|The pairs, re-read. *The freed size is one measurement, not a disagreement*: the cleanup page's "frees 1.3 GB" is the
-sum of the checked items (`CleanupView.svelte:191-494`, `selectedFreedBytes`), the system banner's "frees 1.9 GB" is the
-summary's `freed_bytes` (`reports-and-system.json:678,697`, both 1997956704) — a selection against a total. What remains
-is only whether the labels say so. *The cleanup's counts do* disagree: the summary says "12 plans · 2 epics · 40 logs ·
-5 read reports · 1 unenrolled project" and its own detail list holds 3 plans and 1 epic, with no "showing n of m"
-bridging 12 to 3 (`cc-v-08-cleanup-en-light-1440.png`). The overview's epic counts are a mock-fixture oddity, not a
-disagreement (see `UC-V-08`). The roles agree ("31 roles assigned" against the settings' "31 roles"), and the epic's
-Landings tab agrees with itself ("1 landing" over its one row) (`cc-v-08-onboarding-completed-en-light-1440.png`,
+|The pairs, re-read. *The freed size fails on its labels*: the cleanup page's "frees 1.3 GB" is the sum of the checked
+items (`CleanupView.svelte:191-494`, `selectedFreedBytes`), the system banner's "frees 1.9 GB" is the summary's
+`freed_bytes` (`reports-and-system.json:678,697`, both 1997956704) — a selection against a total. Both views call the
+figure "frees" and neither says "selected" or "total" (`system.en.properties`, the summary and banner keys), and
+neither states "showing n of m", so for a reader the two numbers still disagree, which is what `CC-V-08` asks about.
+*The cleanup's counts do* disagree as well: the summary says "12 plans · 2 epics · 40 logs · 5 read reports · 1
+unenrolled project" and its own detail list holds 3 plans and 1 epic, with no "showing n of m" bridging 12 to 3
+(`cc-v-08-cleanup-en-light-1440.png`). The overview's epic counts are a mock-fixture oddity, not a disagreement (see
+`UC-V-08`). The roles agree ("31 roles assigned" against the settings' "31 roles"), and the epic's Landings tab agrees
+with itself ("1 landing" over its one row) (`cc-v-08-onboarding-completed-en-light-1440.png`,
 `ux-v-12-settings-machine-en-light-1440.png`, `cc-v-08-epic-landings-en-light-1440.png`).
-|The cleanup's counts keep the fail; the draining banner does not, on re-reading the scenario. The banner renders the
-latest `runtime.draining` event: the fixture sends two remaining items at 800 ms and one at 1800 ms
-(`reports-and-system.json:2780-2813`), and `runtime.ts:1417-1437` replaces the banner's `drainInfo` from that event's
+|The freed-size pair and the cleanup's counts keep the fail; the draining banner does not, on re-reading the scenario.
+The banner renders the latest `runtime.draining` event: the fixture sends two remaining items at 800 ms and one at 1800
+ms (`reports-and-system.json:2780-2813`), and `runtime.ts:1417-1437` replaces the banner's `drainInfo` from that event's
 `remaining_items`, so "1 left: execute task of fix-relay" matches the state at the capture time. The `facts.blockers`
 list of two (`:2751-2765`) is the earlier state, before the build finished, and the banner does not render it. There is
 therefore no undercount, and the `UC-SYS-1` row stays `conforms`. The findings counts agree (3 items, 1 open, 2
-decided). "3 new · 4 open · 2 kept" no longer exists as a pair. The selection-vs-total pair is not a fail either: the
-two figures measure different things, and only the labels' silence about it is the remaining clause (`not verified`).
+decided). "3 new · 4 open · 2 kept" no longer exists as a pair.
 
 |link:../ux/verification.adoc[UX-V-01]
 |`pass`
@@ -426,7 +427,7 @@ Five checks fail and are routed to the epic inbox of `ui-improvements`: four as 
 
 . *`UC-V-06`* — the plan tree draws six phases (`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where the design names seven, including `sanity-check`. Plans concerned: `PLAN-55-web-plan-page` (the phase tree) and the owed seven-phases staging (doc-review of 2026-11-24, § 2).
 
-. *`CC-V-08`* — the cleanup's summary names 12 plans while its own detail list holds 3, with no "showing n of m". Plan concerned: `PLAN-54-web-reports-and-designer` (the cleanup). The freed-size pair and the draining banner are no longer part of the finding (see its row).
+. *`CC-V-08`* — the cleanup's freed size reads "frees 1.3 GB" on its page (the selected items) and "frees 1.9 GB" in the system banner (the summary total), with neither labelled as selection or total and no "showing n of m"; its summary names 12 plans while its own detail list holds 3, with no "showing n of m". Plan concerned: `PLAN-54-web-reports-and-designer` (the cleanup). The draining banner is no longer part of the finding (see its row).
 
 The filing has one fact worth recording, because an earlier draft read it wrong: the inbox messages `-004` and `-005`
 both file `UC-V-06` (the same six-phase defect), and no message files `UC-V-08` because it is not a defect. The six
