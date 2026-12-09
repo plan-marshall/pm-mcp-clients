@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-248",
+  "slug": "cli-grid-and-sonar-residue",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-248-cli-grid-and-sonar-residue",
+  "pr": "#779",
+  "landing": "landings/PLAN-248.md",
+  "seq": 248
+}
