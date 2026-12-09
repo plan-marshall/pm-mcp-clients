@@ -229,7 +229,8 @@ Deliverable 2 also asks to move the verdicts of the analysis matrices named in t
 checks prove a change. `cross-cutting/analysis.adoc`, the one this document's checks belong to, carries no verdict
 matrix: it states causes, limits and direction, and its aspect verdict lives in the review README's
 link:../README.adoc#verdict[Verdict] table. This correction updates that table's use-case figures and theme sentence
-where the corrected matrix changes them; there was no matrix row to move, and the analysis file itself did not change.
+where the corrected matrix changes them; there was no matrix row to move, and the only change in the analysis file is
+the theme sentence itself.
 
 [#findings]
 == What the Checks Found

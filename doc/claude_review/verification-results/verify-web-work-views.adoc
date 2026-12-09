@@ -456,7 +456,7 @@ the repository; what follows is the record of each, with the command or the stat
 
 * *The module-tests build* (`package`, canonical `module-tests`, 145 s, routed to the daemon): `status: success`, `exit_code: 0`, `BUILD SUCCESS`; the seam reports 6096 tests over the reactor and the log itself `Tests 4232 passed` and `Test Files 206 passed (206)` (vitest), with `pageWidth.test.ts` (14 tests) and `byState.test.ts` (20 tests) among them.
 * *The walk*: 18 checks in the Playwright browser, main arm `en`-light-1440, the `de`-dark arms for the inbox (`UX-V-01`, `UX-V-02`) and 390 px for the bottom bar and the horizontal-scroll sweep (`UX-V-01`); the screenshots are named per row and are not committed.
-* *The document review*: the `asciidoc validate` and `verify-links` results for this file and the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], and the `docs review` output, are in `.plan/temp/rb-65-verify-web-work-views/doc-review-run.txt`.
+* *The document review*: the `asciidoc validate` and `verify-links` results for this file and the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], and the `docs review` output, are in `.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/`.
 
 [#doc-review]
 == The Review of This File

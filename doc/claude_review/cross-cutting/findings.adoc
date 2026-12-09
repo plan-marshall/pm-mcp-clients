@@ -109,11 +109,11 @@ image::{shots}/cc-system-raw-enums.jpg[System view with raw enums,width=640]
 
 * Severity: `minor`
 * Seen: light theme chosen; after a navigation with a full load, the app is dark again. The language is remembered.
-* Cause: `toggleTheme()` in `routes/+layout.svelte` only sets `data-theme`; start-up reads `prefers-color-scheme`.
+* Cause: at review time, `toggleTheme()` in `routes/+layout.svelte` only set `data-theme`; start-up read `prefers-color-scheme`.
 * Breaks: link:../../design/web-app/README.adoc#themes[Light and Dark Themes] ("remembered per browser").
 * Resolved: no longer reproduces. A full load re-applies the stored choice before the first paint (`src/app.html:17-38`,
   `theme.test.ts`), and a stored *System* choice follows `prefers-color-scheme` (`VD-V-03`); the
-  link:../visual-design/analysis.adoc#CC-F-06[Visual Design, Analysis] row records what the code does.
+  link:../visual-design/analysis.adoc#against-design[Visual Design, Analysis] row records what the code does.
 
 [#CC-F-07]
 == CC-F-07: Accessibility gaps seen in passing
