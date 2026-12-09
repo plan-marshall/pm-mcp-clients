@@ -24,17 +24,22 @@ import org.jspecify.annotations.Nullable;
  * sub-label cells take their declared widths ({@link #NEED_COLUMNS}, {@link #STATE_COLUMNS},
  * {@link #LABEL_COLUMNS}, {@link #SUB_LABEL_COLUMNS}), and the title and the facts share what is
  * left. Below that width the shared grid is not applied: the cells are joined with one space each,
- * the row stays one line, and the facts give way first.
+ * the row stays one line, and the facts give way first. A view may reserve columns for the leading
+ * facts ({@link Builder#factsReserve(int)}): those columns are taken off the room before the title is
+ * offered any, and the leading facts they cover are never cut, so a row whose first facts must
+ * survive a long title keeps them.
  *
  * <p>Truncation is this class's own job, because the renderer's {@link TuiLayout} cuts a line from
  * left to right and would reach the id before the title. The id is kept whole: the facts give way
- * first, then the title's text is cut, and the id is never cut for the title's sake. Each cell keeps
- * its role when it is cut.
+ * first, then the title's text is cut, and the id is never cut for the title's sake. It is shortened
+ * with the cut suffix only when it alone exceeds the room the title has, which is what a reserved
+ * facts width can make happen. Each cell keeps its role when it is cut.
  *
  * <p>Every cell carries a colour role, never an escape sequence: the state glyph takes its state's
  * role, the need the attention role, the id the place weight, and the facts the muted weight unless
- * a view gives them the role its subject takes (the explorer gives a project that needs the operator
- * the attention role on the facts that name the need).
+ * a view gives them the role its subject takes — the explorer gives a project that needs the operator
+ * the attention role on the facts that name the need alone, the readiness the role the printed list
+ * paints it with, and the counts and the age the muted weight.
  * {@link TuiLayout} maps the roles to the terminal's attributes, so a screen under {@code NO_COLOR}
  * keeps the same visible text.
  */
@@ -125,10 +130,12 @@ public final class RowLayout {
 
     private final List<Cell> cells;
     private final List<Kind> order;
+    private final int factsReserve;
 
-    private RowLayout(List<Cell> cells, List<Kind> order) {
+    private RowLayout(List<Cell> cells, List<Kind> order, int factsReserve) {
         this.cells = List.copyOf(cells);
         this.order = List.copyOf(order);
+        this.factsReserve = factsReserve;
     }
 
     /**
@@ -208,7 +215,7 @@ public final class RowLayout {
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = gridRoom(columns, content, head);
-        int titleWidth = gridTitleWidth(head, facts, room);
+        int titleWidth = Math.min(gridTitleWidth(head, facts, room), Math.max(0, room - factsReserve));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, true);
     }
@@ -217,7 +224,7 @@ public final class RowLayout {
                         List<TuiSegment> facts, int columns, String suffix, boolean ascii) {
         var content = new Content(id, title, facts, orderedFixedCells());
         int room = plainRoom(columns, content, head, ascii);
-        int titleWidth = head.isEmpty() ? 0 : Math.clamp(width(head), 0, room);
+        int titleWidth = head.isEmpty() ? 0 : Math.clamp(width(head), 0, Math.max(0, room - factsReserve));
         int factsWidth = factsWidth(head, facts, room, titleWidth);
         return emit(content, titleWidth, factsWidth, suffix, ascii, false);
     }
@@ -283,7 +290,8 @@ public final class RowLayout {
                     yield headCells(content.id(), content.title(), titleWidth, suffix);
                 }
                 case FACTS -> factsWidth > 0
-                                    ? truncate(content.facts(), factsWidth, suffix) : List.<TuiSegment>of();
+                                    ? truncate(content.facts(), factsWidth, suffix, factsReserve)
+                                    : List.<TuiSegment>of();
                 default -> fixedRendered(cellOf(content.fixed(), kind), suffix, ascii, grid);
             };
             append(line, rendered);
@@ -488,6 +496,44 @@ public final class RowLayout {
      * @return the segments cut to {@code width}, each keeping its role, the suffix ending the cut
      */
     private static List<TuiSegment> truncate(List<TuiSegment> segments, int width, String suffix) {
+        return cut(segments, width, suffix);
+    }
+
+    /**
+     * @param segments the line's segments
+     * @param width    the columns it may use
+     * @param suffix   the cut suffix
+     * @param keep     the leading columns that are never cut; the tail is cut instead
+     * @return the segments cut to {@code width}, the leading {@code keep} columns whole
+     */
+    private static List<TuiSegment> truncate(List<TuiSegment> segments, int width, String suffix, int keep) {
+        if (keep <= 0) {
+            return cut(segments, width, suffix);
+        }
+        if (width <= 0) {
+            return List.of();
+        }
+        if (width(segments) <= width) {
+            return segments;
+        }
+        int kept = 0;
+        int index = 0;
+        int limit = Math.min(keep, width);
+        while (index < segments.size() && kept + width(segments.get(index)) <= limit) {
+            kept += width(segments.get(index));
+            index++;
+        }
+        if (index == 0) {
+            return cut(segments, width, suffix);
+        }
+        var tail = cut(segments.subList(index, segments.size()), width - kept, suffix);
+        var fitted = new ArrayList<TuiSegment>(index + tail.size());
+        fitted.addAll(segments.subList(0, index));
+        fitted.addAll(tail);
+        return List.copyOf(fitted);
+    }
+
+    private static List<TuiSegment> cut(List<TuiSegment> segments, int width, String suffix) {
         if (width <= 0) {
             return List.of();
         }
@@ -520,6 +566,10 @@ public final class RowLayout {
         return List.copyOf(fitted);
     }
 
+    private static int width(TuiSegment segment) {
+        return TuiLayout.displayWidth(segment.text());
+    }
+
     private static String headToWidth(String text, int maxColumns) {
         int used = 0;
         int index = 0;
@@ -550,6 +600,7 @@ public final class RowLayout {
 
         private final List<Cell> cells = new ArrayList<>(5);
         private @Nullable List<Kind> order;
+        private int factsReserve;
 
         private Builder() {
         }
@@ -660,6 +711,30 @@ public final class RowLayout {
         }
 
         /**
+         * Draws the facts as several runs, each keeping its own role; the runs are joined without a
+         * separator, so the view puts the separator into the runs themselves.
+         *
+         * @param segments the facts' visible runs, each with its role, or {@code null}
+         * @return this builder
+         */
+        public Builder facts(@Nullable List<TuiSegment> segments) {
+            return segments == null ? this : cell(Kind.FACTS, segments);
+        }
+
+        /**
+         * Reserves columns for the leading facts: the title takes at most the room those columns
+         * leave, and the reserved leading facts are never cut. A row that declines to reserve
+         * nothing keeps the whole room for the title.
+         *
+         * @param columns the columns the leading facts keep, never negative
+         * @return this builder
+         */
+        public Builder factsReserve(int columns) {
+            factsReserve = Math.max(0, columns);
+            return this;
+        }
+
+        /**
          * @param kind the cell's kind
          * @param text the cell's visible text, or {@code null}
          * @param role the role it is drawn with, or {@code null}
@@ -673,6 +748,24 @@ public final class RowLayout {
             return this;
         }
 
+        /**
+         * @param kind     the cell's kind
+         * @param segments the cell's visible runs, each keeping its own role
+         * @return this builder
+         */
+        public Builder cell(Kind kind, List<TuiSegment> segments) {
+            var safe = new ArrayList<TuiSegment>(segments.size());
+            for (var segment : segments) {
+                if (!segment.text().isEmpty()) {
+                    safe.add(new TuiSegment(TuiLayout.sanitizeCell(segment.text()), segment.role()));
+                }
+            }
+            if (!safe.isEmpty() || isFixed(kind)) {
+                cells.add(new Cell(kind, safe));
+            }
+            return this;
+        }
+
         private static boolean isFixed(Kind kind) {
             return kind == Kind.NEED || kind == Kind.STATE || kind == Kind.LABEL
                                 || kind == Kind.SUB_LABEL;
@@ -682,7 +775,7 @@ public final class RowLayout {
          * @return the row
          */
         public RowLayout build() {
-            return new RowLayout(cells, order == null ? DEFAULT_ORDER : order);
+            return new RowLayout(cells, order == null ? DEFAULT_ORDER : order, factsReserve);
         }
     }
 }

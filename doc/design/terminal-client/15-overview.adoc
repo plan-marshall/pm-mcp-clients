@@ -100,9 +100,14 @@ Every row of the overview, the plan view, the reports, the system view, the epic
   for a cell it lacks.
 
 * *Below 100 columns the shared grid is not applied*: the row stays one line, the cells are joined
-  with one space each, and the facts give way first; 80 columns is defined as "no grid".
+  with one space each, and the facts give way first; 80 columns is defined as "no grid". A view that
+  reserves room for its leading facts takes that room off the title before the title is offered the
+  rest, so the facts it reserved are never cut (the explorer's need words, `17-projects.adoc#explorer`).
 
-* *Truncation*: truncation cuts the title last and the facts first; ids are never cut.
+* *Truncation*: truncation cuts the title last and the facts first; ids are never cut — with one
+  exception, a row that reserves room for its need words: the title may take only what the need
+  leaves, and an id that alone exceeds that is shortened with the cut suffix rather than dropping
+  the need.
 * *Segments*: a row's first line is an ordered list of segments, each a visible text and an
   optional colour role, and the layout draws it — a row never carries an escape sequence. Width is
   counted on the segments' visible text; a line that would pass the right edge is cut at the cells

@@ -30,8 +30,10 @@ import de.planmarshall.operator.overview.OverviewFormatting;
 import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.Style;
+import de.planmarshall.operator.tui.TuiLayout;
 import de.planmarshall.operator.tui.TuiLevel;
 import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 /**
  * The explorer's view model ({@code doc/design/terminal-client/17-projects.adoc#explorer}): the
@@ -328,30 +330,44 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
 
     private TuiRow projectRow(String locale, EnrolledProject project, Clock clock, String group) {
         var needs = project.needsOperatorCount() > 0;
-        var facts = new ArrayList<String>();
+        var needWords = needs
+                            ? MessageCatalogue.format(locale, "project.explorer.needs_you",
+                                                Map.of("count", project.needsOperatorCount()))
+                            : "";
+        var facts = new ArrayList<TuiSegment>();
         if (needs) {
-            // the need is named in words where the row has room for them: the twelve-cell need
-            // column cannot hold it in both languages, and the row names the need once
-            facts.add(MessageCatalogue.format(locale, "project.explorer.needs_you",
-                                Map.of("count", project.needsOperatorCount())));
+            addFact(facts, needWords, Style.Role.ATTENTION);
         }
-        facts.add(readiness(locale, project));
+        addFact(facts, readiness(locale, project), readinessRole(project));
         if (project.activePlansCount() > 0 || project.activeEpicsCount() > 0) {
-            facts.add(MessageCatalogue.format(locale, "project.explorer.counts",
-                                Map.of("plans", project.activePlansCount(), "epics", project.activeEpicsCount())));
+            addFact(facts, MessageCatalogue.format(locale, "project.explorer.counts",
+                                Map.of("plans", project.activePlansCount(), "epics", project.activeEpicsCount())),
+                                Style.Role.MUTED);
         }
         var active = OverviewFormatting.formatRelativeActivity(locale, project.lastActive(), clock);
         if (!active.isEmpty()) {
-            facts.add(active);
+            addFact(facts, active, Style.Role.MUTED);
         }
         var title = (project.isFavourite() ? STAR : "") + OutputSafety.stripControlSequences(project.projectId());
-        var factsRole = needs ? Style.Role.ATTENTION : Style.Role.MUTED;
-        return TuiRow.laidOut(projectRowId(group, project.projectId()),
-                            RowLayout.builder()
-                                                .title(title)
-                                                .facts(String.join(DOT_SEPARATOR, facts), factsRole)
-                                                .build(),
-                            null, needs, true);
+        var layout = RowLayout.builder().title(title).facts(facts);
+        if (needs) {
+            layout = layout.factsReserve(TuiLayout.displayWidth(needWords));
+        }
+        return TuiRow.laidOut(projectRowId(group, project.projectId()), layout.build(), null, needs, true);
+    }
+
+    private static void addFact(List<TuiSegment> facts, String text, Style.Role role) {
+        if (!facts.isEmpty()) {
+            facts.add(TuiSegment.plain(DOT_SEPARATOR));
+        }
+        facts.add(TuiSegment.styled(text, role));
+    }
+
+    private static Style.Role readinessRole(EnrolledProject project) {
+        if (project.isReleased() || project.readiness() == ProjectReadiness.RELEASED) {
+            return Style.Role.MUTED;
+        }
+        return project.readiness() == ProjectReadiness.SETUP_NEEDS ? Style.Role.ATTENTION : Style.Role.DONE;
     }
 
     private static String readiness(String locale, EnrolledProject project) {

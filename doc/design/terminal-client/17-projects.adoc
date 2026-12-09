@@ -57,6 +57,7 @@ plan-marshall  Projects                                                         
 
 * *Being added*: a project's onboarding that has not reached its enrolment yet, by the path of its checkout and the step it waits at; it has no id yet. Once enrolled, the project is listed by its id like every other, with `setup open` until it is ready, and it names what waits in words, `needs you: N` (`braucht dich: N`), only while something waits for the operator — its setup included, never while the setup runs by itself; what the setup needs is read where its act opens, never as a technical key on the row (link:../shared/project-explorer.adoc#project-row[Project Explorer, A Project]).
 * A released project is listed with `released`; an unenrolled one is not listed.
+* *The row's roles*: `needs you: N` (`braucht dich: N`) is never cut — the row reserves its width before the title takes any, so a long project id is shortened instead — and it alone takes the attention colour; `ready` is done, `released` muted and `setup needs` attention, as in the printed list, and the counts and the age stay muted.
 
 `Enter` on a project opens its actions in place:
 
