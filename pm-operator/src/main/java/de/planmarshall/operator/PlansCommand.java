@@ -80,7 +80,8 @@ public final class PlansCommand implements Callable<Integer> {
     @Spec
     CommandSpec spec = CommandSpec.create();
 
-    @Option(names = "--json", description = "Prints the overview as JSON; with --ended, the ended work as JSON.")
+    @Option(names = "--json", descriptionKey = "operator.json.option.plans",
+                        description = "Prints the overview as JSON; with --ended, the ended work as JSON.")
     boolean json;
 
     @Option(names = "--project", description = "Target project ID")

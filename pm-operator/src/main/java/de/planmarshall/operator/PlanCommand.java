@@ -177,7 +177,7 @@ public final class PlanCommand implements Callable<Integer> {
                         description = "Prints the plan into the scrollback instead of opening the full-screen view.")
     boolean print;
 
-    @Option(names = "--json", descriptionKey = "plan.option.json",
+    @Option(names = "--json", descriptionKey = "operator.json.option.plan",
                         description = "Prints the plan as JSON; never opens a view.")
     boolean json;
 
@@ -240,22 +240,6 @@ public final class PlanCommand implements Callable<Integer> {
         return PmOperator.EXIT_FAILURE;
     }
 
-    /**
-     * Refuses a local condition the way the run prints: the human line for a printed run, the error
-     * document for a machine-readable one, which carries no human sentence on its error stream.
-     *
-     * @param err  the verb's error output
-     * @param line the refusal's text in the operator's locale
-     * @return the exit code of a refusal
-     * @throws OperatorRefusedException when the run is machine-readable
-     */
-    private int refuseOrThrow(PrintWriter err, String line) throws OperatorRefusedException {
-        if (json) {
-            throw new OperatorRefusedException(line);
-        }
-        return refuse(err, line);
-    }
-
     @Override
     public Integer call() throws IOException {
         var out = spec.commandLine().getOut();
@@ -273,10 +257,17 @@ public final class PlanCommand implements Callable<Integer> {
                                 "operator.json.selector_conflict", Map.of()));
         }
         if (conflictingChangesFlag() != null) {
-            return refuseOrThrow(err, MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of()));
+            var conflict = MessageCatalogue.format(locale, "operator.plan.changes.conflict", Map.of());
+            if (json) {
+                // --tokens and --components reach this conflict with --json (the flags above cover
+                // only --watch, --changes, --file and --activity): a machine-readable run still
+                // answers every error as the error document, never as a human line on stderr.
+                throw new OperatorRefusedException(conflict);
+            }
+            return refuse(err, conflict);
         }
         if (changesFile != null && changesFile.isBlank()) {
-            return refuseOrThrow(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
+            return refuse(err, MessageCatalogue.format(locale, "operator.plan.changes.file_blank", Map.of()));
         }
         if (json) {
             return printJson(out);
