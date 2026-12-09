@@ -150,6 +150,18 @@
 
   $effect(() => {
     chatStore?.setVisible(chatShown);
+    // An epic that ends releases the live chat the page held: the ended card replaces the live
+    // panel, and the stream the running epic opened no longer serves a visible purpose
+    // (`chat.adoc#placement`). A running epic keeps its store while its chat is hidden.
+    if (!chatShown && ended && chatStore !== null) {
+      // Close the stream first, then forget the store; the registry's identity guard makes the
+      // second call a no-op when the store is already gone.
+      chatStore.disconnect();
+      releaseChatStoreByKey(chatStoreKey, chatStore);
+      chatStore = null;
+      chatStoreKey = '';
+      chatConnected = null;
+    }
   });
 
   /** The parent Up leads to, from what this view already holds: the epic's project. */
