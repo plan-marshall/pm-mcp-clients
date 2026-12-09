@@ -16,7 +16,7 @@ link:../ux/proposals.adoc[UX, Proposals].
 [#UC-P-01]
 === UC-P-01: Every state has a designed screen; no generic state card
 
-Status:: `open` — `UC-V-02` `fail`: three texts match the state-id regex outside a code block (`docs.anthropic.com/en/docs/claude-code/setup` and `opencode.ai/docs/` on `harness.none`, the model-id placeholder on `catalogue.select`); `PLAN-64` built the registry and `screens.registry.test.ts` is green (`verification-results/verify-web-onboarding.adoc`).
+Status:: `open` — `UC-V-02` `fail`: three texts match the state-id regex outside a code block (`docs.anthropic.com/en/docs/claude-code/setup` and `opencode.ai/docs/` on `harness.none`, the model-id placeholder on `catalogue.select`); `PLAN-64` built the registry and `screens.registry.test.ts` is green (`../verification-results/verify-web-onboarding.adoc`).
 
 Resolves: UC-F-05, UC-F-13, and the generic card in UC-F-02.
 
@@ -51,7 +51,7 @@ Resolves: UC-F-18 (part 2), UC-F-27, UC-F-39.
 [#UC-P-03]
 === UC-P-03: The missing variations of the onboarding
 
-Status:: `open` — `UC-V-05` `fail`: `harness.none` shows the install hints, not the per-harness name, path, failed check, answer and fix; the other clauses pass and three cannot be seen in the mock (`verification-results/verify-web-onboarding.adoc`).
+Status:: `open` — `UC-V-05` `fail`: `harness.none` shows the install hints, not the per-harness name, path, failed check, answer and fix; the other clauses pass and three cannot be seen in the mock (`../verification-results/verify-web-onboarding.adoc`).
 
 Resolves: UC-F-01 to UC-F-04, UC-F-06 to UC-F-12.
 
@@ -107,7 +107,7 @@ and "Apply mine again".
 [#UC-P-04]
 === UC-P-04: The plan shows its phase workflows and its intent
 
-Status:: `open` — `UC-V-06` `fail`: six phases are drawn where `doc/design/shared/plan-view.adoc:45` names seven; the expanders, the phase narrative and the Intent tab pass (`verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `UC-V-06` `fail`: six phases are drawn where `doc/design/shared/plan-view.adoc:45` names seven; the expanders, the phase narrative and the Intent tab pass (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UC-F-15 to UC-F-18.
 
@@ -139,7 +139,7 @@ Resolves: UC-F-19 to UC-F-21.
 [#UC-P-06]
 === UC-P-06: Overview and epic agree with themselves
 
-Status:: `open` — `UC-V-08` `fail`: the epic counts disagree with the rows ("3 plans · 1 epic" over three drawn rows, one of them under "without epic"), and no "showing n of m" bridges them (`verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `UC-V-08` `fail`: the epic counts disagree with the rows ("3 plans · 1 epic" over three drawn rows, one of them under "without epic"), and no "showing n of m" bridges them (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UC-F-23 to UC-F-26, UC-F-29.
 
@@ -172,7 +172,7 @@ Resolves: UC-F-31, UC-F-34 to UC-F-37.
 [#UC-P-08]
 === UC-P-08: Every scenario state reaches the views it concerns
 
-Status:: `done` — `PLAN-03` (`mock-scenario-states`); `UC-V-01` `pass` (`verification-results/verify-shared-foundation.adoc`).
+Status:: `done` — `PLAN-03` (`mock-scenario-states`); `UC-V-01` `pass` (`../verification-results/verify-shared-foundation.adoc`).
 
 Resolves: UC-F-12, UC-F-16, UC-F-38, and the "not verified" verdicts.
 

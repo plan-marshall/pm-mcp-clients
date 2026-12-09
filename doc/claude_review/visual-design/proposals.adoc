@@ -15,7 +15,7 @@ image::vd-design-system.svg[Design system v2: palette in dark and light, type sc
 [#VD-P-01]
 == VD-P-01: Direction "Calm Control Room"
 
-Status:: `done` — carried by the tokens (`PLAN-12`) and the components (`PLAN-25`, `PLAN-31`, `PLAN-35`); no check names the direction alone, and `VD-V-06` to `VD-V-08` carry no recorded verdict in `verification-results/verify-web-design-system.adoc`.
+Status:: `done` — carried by the tokens (`PLAN-12`) and the components (`PLAN-25`, `PLAN-31`, `PLAN-35`). No check names the direction alone; the no-raw-control clause it shares with `VD-P-05` is measured by `VD-V-05b`, which fails and keeps `VD-P-05` open.
 
 Resolves: VD-F-01, VD-F-03, VD-F-07.
 
@@ -121,7 +121,7 @@ Resolves: VD-F-05, VD-F-09, VD-F-12.
 [#VD-P-05]
 == VD-P-05: Components
 
-Status:: `open` — `VD-V-05b` `fail`: the vocabulary lint reports 31 findings in 11 files, and `VD-V-05` is `not verified` for `VoiceInput`, which is on `PENDING_LIST` and has no owner (`verification-results/verify-web-design-system.adoc`).
+Status:: `open` — `VD-V-05b` `fail`: the vocabulary lint reports 31 findings in 11 files, and `VD-V-05` is `not verified` for `VoiceInput`, which is on `PENDING_LIST` and has no owner (`../verification-results/verify-web-design-system.adoc`).
 
 Resolves: VD-F-02, VD-F-03, VD-F-09, VD-F-11.
 
@@ -206,7 +206,7 @@ Resolves: VD-F-08.
 [#VD-P-07]
 == VD-P-07: Data Display
 
-Status:: `done` — `PLAN-16` (`web-time-format-and-locale`); `CC-V-05` `pass` (`verification-results/verify-web-texts.adoc`).
+Status:: `done` — `PLAN-16` (`web-time-format-and-locale`); `CC-V-05` `pass` (`../verification-results/verify-web-texts.adoc`).
 
 Resolves: VD-F-04; carries link:../cross-cutting/proposals.adoc#CC-P-04[CC-P-04].
 
@@ -233,7 +233,7 @@ Resolves: VD-F-07.
 [#VD-P-09]
 == VD-P-09: Changes to the Design Documents
 
-Status:: `done` — the five documents it names carry the v2 content: `doc/design/web-app/README.adoc#visual-language`, `theme-readability.adoc`, `view-density-and-filtering.adoc`, `brand-mark.adoc` and `components.adoc`.
+Status:: `done` — the five documents it names carry the v2 content (`doc/design/web-app/README.adoc#visual-language`, `theme-readability.adoc`, `view-density-and-filtering.adoc`, `brand-mark.adoc` and `components.adoc`), written by `PLAN-12` (tokens and theme readability), `PLAN-43` (view density and filtering), `PLAN-112` (the component vocabulary) and `PLAN-114` (the brand).
 
 [cols="2,3",options="header"]
 |===

@@ -10,7 +10,7 @@ Paths are relative to `pm-web-app/src/` unless stated.
 [#CC-P-01]
 == CC-P-01: A Display Layer for Server Values
 
-Status:: `open` — `CC-V-02` `fail`: the phase enumeration carries six values where the design names seven, and no `phase.name.sanity-check` key exists (`verification-results/verify-web-texts.adoc`). The display layer itself is in `pm-web-app/src/lib/display/` (`PLAN-06`, `PLAN-09`).
+Status:: `open` — `CC-V-02` `fail`: the phase enumeration carries six values where the design names seven, and no `phase.name.sanity-check` key exists (`../verification-results/verify-web-texts.adoc`). The display layer itself is in `pm-web-app/src/lib/display/` (`PLAN-06`, `PLAN-09`).
 
 Resolves: CC-F-01, CC-F-02.
 
@@ -40,7 +40,7 @@ and remove terminal key hints from texts the web uses. Loading texts get keys pe
 [#CC-P-03]
 == CC-P-03: Titles with Their Arguments
 
-Status:: `open` — `CC-V-04` `fail`: the plan and epic tab titles carry the ids `fix-relay` and `relay-hardening` where the check expects their titles (`verification-results/verify-web-texts.adoc`).
+Status:: `open` — `CC-V-04` `fail`: the plan and epic tab titles carry the ids `fix-relay` and `relay-hardening` where the check expects their titles (`../verification-results/verify-web-texts.adoc`).
 
 Resolves: CC-F-03.
 
@@ -107,7 +107,7 @@ Resolves: CC-F-07.
 [#CC-P-08]
 == CC-P-08: One Source per Number
 
-Status:: `open` — `CC-V-08` `fail`: four number pairs disagree, among them the cleanup summary against the system banner and the overview's epic counts against its rows (`verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `CC-V-08` `fail`: four number pairs disagree, among them the cleanup summary against the system banner and the overview's epic counts against its rows (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: CC-F-09.
 
@@ -118,7 +118,7 @@ Resolves: CC-F-09.
 [#CC-P-09]
 == CC-P-09: The Text Guard
 
-Status:: `open` — `CC-V-01` `fail`: the guard has no rule for CC-F-05 ("Broken and repeated strings"); its six rules cover CC-F-01 to CC-F-04 and emoji (`verification-results/verify-web-texts.adoc`).
+Status:: `open` — `CC-V-01` `fail`: the guard has no rule for CC-F-05 ("Broken and repeated strings"); its six rules cover CC-F-01 to CC-F-04 and emoji (`../verification-results/verify-web-texts.adoc`).
 
 Resolves: all findings of this folder as a regression guard.
 

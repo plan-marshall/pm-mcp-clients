@@ -12,7 +12,7 @@ App, Principles]). They change how the states are arranged and led, not what the
 [#UX-P-01]
 == UX-P-01: The Attention Inbox as Home
 
-Status:: `done` — `PLAN-49` (`web-attention-inbox`); `UX-V-02` `pass` (`verification-results/verify-web-work-views.adoc`).
+Status:: `done` — `PLAN-49` (`web-attention-inbox`); `UX-V-02` `pass` (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UX-F-01, UX-F-13 (part). Serves UC-PLN-7 (proposed, link:../use-cases/proposals.adoc#UC-P-09[UC-P-09]).
 
@@ -145,7 +145,7 @@ from the ended-work resource on demand.
 == UX-P-03: Four Page Templates
 
 Status:: `open` — `UX-V-04` `fail`: three views set their own page width outside the templates,
-`SettingsView.svelte:1739`, `CleanupView.svelte:704` and `ProjectExplorerView.svelte:1698` (`verification-results/verify-web-work-views.adoc`). The four templates of `PLAN-43` are in `pm-web-app/src/lib/templates/`.
+`SettingsView.svelte:1739`, `CleanupView.svelte:704` and `ProjectExplorerView.svelte:1698` (`../verification-results/verify-web-work-views.adoc`). The four templates of `PLAN-43` are in `pm-web-app/src/lib/templates/`.
 
 Resolves: UX-F-10, UX-F-11, UX-F-12 (part).
 
@@ -280,7 +280,7 @@ image::ux-plan-page.svg[Wireframe: plan page with head, attention strip, tabs, t
 [#UX-P-06]
 == UX-P-06: Decisions as Triage
 
-Status:: `open` — `UX-V-08` `fail`: `1` and `2` decide nothing, the app has no digit shortcut; the ordering, the next selection and the toast pass (`verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `UX-V-08` `fail`: `1` and `2` decide nothing, the app has no digit shortcut; the ordering, the next selection and the toast pass (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UX-F-11. Carries link:../use-cases/proposals.adoc#UC-P-05[UC-P-05] and UC-P-11.
 
@@ -329,7 +329,7 @@ added.
 [#UX-P-08]
 == UX-P-08: One Error Pattern, One Loading Pattern
 
-Status:: `open` — `UX-V-06` `fail`: `project_not_found` draws the projects list and one muted line, with no title, no cause, no act and no Details (`verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `UX-V-06` `fail`: `project_not_found` draws the projects list and one muted line, with no title, no cause, no act and no Details (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UX-F-06, UX-F-14.
 
@@ -358,7 +358,7 @@ Resolves: UX-F-13.
 [#UX-P-10]
 == UX-P-10: Epic, Projects, Reports, Designer
 
-Status:: `done` — `PLAN-58` (epic), `PLAN-59` (projects), `PLAN-52` (reports), `PLAN-54` and `PLAN-88` (designer); `UX-V-11` `pass` (reworded twice).
+Status:: `done` — `PLAN-58` (epic), `PLAN-59` (projects), `PLAN-54` (reports) and `PLAN-88` (designer); `UX-V-11` `pass` (reworded twice; its designer-results clause is `not verified`).
 
 Resolves: UX-F-05, UX-F-09, UX-F-15, UX-F-16 (parts).
 
