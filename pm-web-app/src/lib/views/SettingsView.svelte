@@ -13,6 +13,7 @@
   import LanListenerModal from '../components/LanListenerModal.svelte';
   import CredentialEntry from '../components/CredentialEntry.svelte';
   import BrowserSettingsView from './BrowserSettingsView.svelte';
+  import DashboardPage from '../templates/DashboardPage.svelte';
   import { DEVICE_ACTS, type ActSpec } from '../actions/byState';
   import {
     apiClient,
@@ -1086,7 +1087,8 @@
   }
 </script>
 
-<div class="settings-view" data-testid="settings-view">
+<DashboardPage>
+  <div class="settings-view" data-testid="settings-view">
   <div class="settings-view__header">
     <h1 class="settings-view__title">{$t('web.settings.title')}</h1>
     <div class="settings-view__actions">
@@ -1720,7 +1722,8 @@
       </Button>
     </svelte:fragment>
   </Dialog>
-</div>
+  </div>
+</DashboardPage>
 
 <style>
   .visually-hidden {
@@ -1736,9 +1739,9 @@
   }
 
   .settings-view {
-    max-width: 64rem;
-    margin: 0 auto;
-    padding: var(--space-8) var(--space-4);
+    /* The dashboard template owns the page's width and its inset; the view spans its grid. */
+    grid-column: 1 / -1;
+    min-inline-size: 0;
   }
 
   .settings-view__header {
@@ -1773,6 +1776,11 @@
 
   .settings-section {
     margin-bottom: var(--space-8);
+    /*
+     * The dashboard page is 1440 px wide; a settings form keeps the measure of a reading column
+     * instead of stretching a label and its control across the page (README.adoc#spacing).
+     */
+    max-width: 480px;
   }
 
   .section-header {

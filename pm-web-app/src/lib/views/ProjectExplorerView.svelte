@@ -27,6 +27,7 @@
   import Tabs from '../components/Tabs.svelte';
   import ErrorState from '../components/ErrorState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
+  import TriagePage, { type Level } from '../templates/TriagePage.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
   import TextArea from '../components/TextArea.svelte';
   import { actsFor, type ActSpec } from '../actions/byState';
@@ -63,6 +64,30 @@
   let errorMessage = $state<string | null>(null);
   /** A failed act on the list, shown beside it instead of replacing a loaded list. */
   let actionError = $state('');
+
+  /** The one level of the lens, and the project page as its object column once one is open. */
+  const lensLevels = $derived.by<Level[]>(() => {
+    const list: Level = {
+      key: 'projects',
+      kind: 'project',
+      title: $t('project.explorer.title'),
+      href: pathForRoute('projects') ?? '/projects',
+      state: '',
+    };
+    if (requestedProjectId === null) {
+      return [list];
+    }
+    return [
+      list,
+      {
+        key: `project:${requestedProjectId}`,
+        kind: 'project',
+        title: selectedProject?.display_name ?? requestedProjectId,
+        href: pathForRoute('project', { projectId: requestedProjectId }) ?? '/projects',
+        state: '',
+      },
+    ];
+  });
 
   let filter = $state('');
   let sortBy = $state<'name' | 'most_used'>('name');
@@ -983,7 +1008,23 @@
 {/snippet}
 
 <div class="project-explorer" data-testid="project-explorer-view">
-  <div class="projects-lens" class:projects-lens--object-open={selectedProject !== null}>
+  <TriagePage
+    levels={lensLevels}
+    label={$t('project.explorer.title')}
+    column={listColumn}
+    object={requestedProjectId === null ? undefined : objectColumn}
+  />
+</div>
+
+{#snippet listColumn()}
+  {@render listPane()}
+{/snippet}
+
+{#snippet objectColumn()}
+  {@render detailPane()}
+{/snippet}
+
+{#snippet listPane()}
     <section class="projects-list" aria-labelledby="projects-list-title">
       <header class="explorer-header">
         <div class="explorer-header__title-row">
@@ -1198,7 +1239,9 @@
         {/if}
       {/if}
     </section>
+{/snippet}
 
+{#snippet detailPane()}
     {#if requestedProjectId && !selectedProject}
       <section class="project-page" data-testid="project-page-pending">
         {#if isLoading && !explorer}
@@ -1600,8 +1643,7 @@
         {/if}
       </section>
     {/if}
-  </div>
-</div>
+{/snippet}
 
 {#if releaseTarget}
   <ConfirmDialog
@@ -1682,21 +1724,8 @@
 
 <style>
   .project-explorer {
+    /* The column engine owns the page's width and its split; the view only wraps it. */
     min-inline-size: 0;
-    max-inline-size: 100%;
-    padding: var(--space-6);
-  }
-
-  /*
-   * The lens: the list is the left column, the project page the object column. Below the wide
-   * breakpoint the object column takes the screen and the list waits behind the address.
-   */
-  .projects-lens {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-    max-inline-size: 1400px;
-    margin: 0 auto;
   }
 
   .projects-list {
@@ -2047,11 +2076,6 @@
   }
 
   @media (min-width: 1024px) {
-    .projects-lens--object-open {
-      grid-template-columns: minmax(22rem, 1fr) minmax(0, 1.6fr);
-      align-items: start;
-    }
-
     .project-page {
       position: sticky;
       inset-block-start: var(--space-4);
@@ -2062,20 +2086,12 @@
 
   /* The phone: an opened project takes the screen, and its head carries the way back to the list. */
   @media (max-width: 1023px) {
-    .projects-lens--object-open .projects-list {
-      display: none;
-    }
-
     .project-page__back {
       display: block;
     }
   }
 
   @media (max-width: 767px) {
-    .project-explorer {
-      padding: var(--space-3);
-    }
-
     .explorer-header__title-row,
     .explorer-controls {
       flex-direction: column;
