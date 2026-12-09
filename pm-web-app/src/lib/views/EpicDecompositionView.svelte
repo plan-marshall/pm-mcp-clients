@@ -252,12 +252,12 @@
         action: instructAction,
       };
       const after = await apiClient.instructDecomposition(projectId, targetId, request);
-      if (targetId !== epicId) return;
+      if (generation !== actionGeneration) return;
       readBack = { before, after };
       instructOpen = false;
     } catch (err: unknown) {
       // The person is still in the dialog, so its failure is drawn there, not behind its backdrop.
-      if (targetId === epicId) dialogError = errorCodeOf(err);
+      if (generation === actionGeneration) dialogError = errorCodeOf(err);
     } finally {
       // Only the generation that started this act clears the flag: an answer of the epic left behind
       // never opens the new epic's acts while its own request still waits.
@@ -278,10 +278,10 @@
     errorMessage = null;
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
-      if (targetId !== epicId) return;
+      if (generation !== actionGeneration) return;
       cut = checked;
     } catch (err: unknown) {
-      if (targetId === epicId) errorMessage = errorCodeOf(err);
+      if (generation === actionGeneration) errorMessage = errorCodeOf(err);
     } finally {
       if (generation === actionGeneration) busy = false;
     }
@@ -301,15 +301,15 @@
     errorMessage = null;
     try {
       const checked = await apiClient.checkDecomposition(projectId, targetId);
-      if (targetId !== epicId) return;
+      if (generation !== actionGeneration) return;
       cut = checked;
       if (everyCheckPasses(checked)) {
         const committedCut = await apiClient.commitDecomposition(projectId, targetId);
-        if (targetId !== epicId) return;
+        if (generation !== actionGeneration) return;
         committed = committedCut;
       }
     } catch (err: unknown) {
-      if (targetId === epicId) errorMessage = errorCodeOf(err);
+      if (generation === actionGeneration) errorMessage = errorCodeOf(err);
     } finally {
       if (generation === actionGeneration) busy = false;
     }
