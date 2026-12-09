@@ -1,6 +1,7 @@
 # PLAN-250's terminal check: the explorer row of the reserved need words and the per-fact roles at
-# 80 and 60 columns with a project id long enough to crowd them, and the printed reports and the
-# cleanup console of the subject text that no longer repeats the plan's name, in both languages.
+# 80 and 60 columns with a project id long enough to crowd them, the printed reports and the printed
+# cleanup job, and the console's own `reports` listing, of the subject text that no longer repeats
+# the plan's name, in both languages.
 #
 # One capture per line, pipe separated:
 #   name | scenario | states | command | keys | columns x rows | locale | environment | before-keys | broadcast | expected exit
@@ -19,7 +20,12 @@ explorer-60x24-de | running-work | explorer.long-id | projects | q | 60x24 | de_
 reports-printed-en | running-work | - | reports | - | 120x30 | en_US.UTF-8 | - | - | - | 0
 reports-printed-de | running-work | - | reports | - | 120x30 | de_DE.UTF-8 | - | - | - | 0
 
-cleanup-console-en | reports-and-system | - | cleanup | - | 120x30 | en_US.UTF-8 | - | - | - | 0
-cleanup-console-de | reports-and-system | - | cleanup | - | 120x30 | de_DE.UTF-8 | - | - | - | 0
+cleanup-job-en | reports-and-system | - | cleanup | - | 120x30 | en_US.UTF-8 | - | - | - | 0
+cleanup-job-de | reports-and-system | - | cleanup | - | 120x30 | de_DE.UTF-8 | - | - | - | 0
+
+# The console's own `reports` listing: the base capture is the prompt, the `.after` screen is the
+# console after `reports` printed the list, and `exit` leaves it.
+console-reports-en | reports-and-system | - |  | exit\n | 120x30 | en_US.UTF-8 | - | reports\n
+console-reports-de | reports-and-system | - |  | exit\n | 120x30 | de_DE.UTF-8 | - | reports\n
 
 overview-by-epic-en | running-work | - | plans --project pm-mcp-clients --by epic | q | 120x30 | en_US.UTF-8 | - | -

@@ -196,9 +196,11 @@ class MachineReadableRulesTest {
         writeLiveRecord();
         fixture.start((request, response) -> {
             if (request.target().startsWith("/api/v1/status")) {
-                response.json(200, "{\"running\":true}");
-                // the runtime goes away before the detail read: the second connect finds no socket
+                // the runtime goes away before the detail read: the second connect finds no socket.
+                // The listener is closed first, so the status answer cannot be followed by a detail
+                // read that the fake would answer with its own 500.
                 fixture.stop();
+                response.json(200, "{\"running\":true}");
             }
         });
 

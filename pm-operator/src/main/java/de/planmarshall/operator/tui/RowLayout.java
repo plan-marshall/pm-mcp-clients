@@ -551,7 +551,9 @@ public final class RowLayout {
         }
         int suffixWidth = TuiLayout.displayWidth(suffix);
         if (width <= suffixWidth) {
-            return List.of(segment(suffix, null));
+            // A cut suffix wider than the room left over would push the row past its columns: the
+            // bound is the row's own width, so the suffix is dropped rather than overflowing.
+            return width >= suffixWidth ? List.of(segment(suffix, null)) : List.of();
         }
         int budget = width - suffixWidth;
         var fitted = new ArrayList<TuiSegment>(segments.size() + 1);
