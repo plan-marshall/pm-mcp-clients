@@ -2,12 +2,13 @@ import { displayError } from '../display';
 import { hasMessage } from '../i18n';
 
 /**
- * The closed set of error codes the web client raises itself.
+ * The closed set of error codes the web client raises itself or shows for a state it infers.
  *
  * The daemon's error catalogue (`ApiErrorCode`, `error.*`) names the refusals the runtime makes.
- * The client's own failures — a request that ran out of its time, a machine that could not be
- * reached, a pairing the runtime no longer accepts — are a separate, closed set: their texts live
- * in the `common.error.*` area of the catalogue, and every view reads them through the same
+ * The client's own codes — a request that ran out of its time, a machine that could not be
+ * reached, a pairing the runtime no longer accepts, and a state a view infers such as a project
+ * address the list does not hold — are a separate, closed set: their texts live in the
+ * `common.error.*` area of the catalogue, and every view reads them through the same
  * `displayError` seam as the daemon's codes.
  */
 export const CLIENT_ERROR_CODES = [

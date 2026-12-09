@@ -1777,8 +1777,9 @@
   .settings-section {
     margin-bottom: var(--space-8);
     /*
-     * The dashboard page is 1440 px wide; a settings form keeps the measure of a reading column
-     * instead of stretching a label and its control across the page (README.adoc#spacing).
+     * The dashboard page is 1440 px wide; a settings form keeps the measure the design names for a
+     * reading column, the reading view's own bound of 480 px (`README.adoc`, the content bound),
+     * instead of stretching a label and its control across the page.
      */
     max-width: 480px;
   }

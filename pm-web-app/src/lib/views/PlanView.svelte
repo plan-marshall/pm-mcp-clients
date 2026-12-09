@@ -126,7 +126,6 @@
       ? $runtimeStore.currentProcessTree
       : null,
   );
-  const planProjectId = $derived(shownPlan?.project?.project_id ?? '');
   /**
    * The project whose work list the column shows. It comes from the plan that loaded and is held
    * across a switch, so a switch inside one project keeps the column — with its scroll and focus —

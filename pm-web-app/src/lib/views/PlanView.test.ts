@@ -4412,6 +4412,32 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
 
       await waitFor(() => expect(screen.queryByTestId('work-list-column')).toBeNull());
     });
+
+    it('reads the other project’s list after a switch to a plan of that project', async () => {
+      mockViewportWidth(false);
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
+      const getDetail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+        project_id: 'pm-mcp-clients',
+        display_name: 'pm-mcp-clients',
+        plans: [],
+        epics: [],
+        alongside_landings: [],
+      });
+
+      render(PlanView);
+      await screen.findByTestId('plan-title');
+      await screen.findByTestId('work-list-column');
+      getDetail.mockClear();
+
+      vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
+        ...samplePlan,
+        plan_id: 'other-plan',
+        project: { project_id: 'pm-mcp-core', display_name: 'pm-mcp-core' },
+      });
+      runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
+
+      await waitFor(() => expect(getDetail).toHaveBeenCalledWith('pm-mcp-core'));
+    });
   });
 });
 

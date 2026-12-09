@@ -214,9 +214,8 @@ export function pathOf(route: AppRoute, state: TitleState): PathCrumb[] {
   if (title.args) {
     crumb.args = title.args;
   }
-  if (route === 'plan' || route === 'epic' || route === 'decomposition') {
-    crumb.id = true;
-  }
+  // A plan, an epic and a decomposition carry their title, never an id: a title is copy, so a phone
+  // never shortens it as it shortens an identifier (`Breadcrumb.svelte`).
   crumbs.push(crumb);
   return crumbs;
 }
