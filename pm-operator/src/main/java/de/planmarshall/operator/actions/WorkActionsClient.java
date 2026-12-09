@@ -65,6 +65,7 @@ public record WorkActionsClient(OperatorContext context) {
     private static final String ENTRIES = "/api/v1/entries/";
     private static final String DECISIONS = "/api/v1/decisions";
     private static final String ACTIONS = "/actions";
+    private static final String EVENTS = "/events";
     private static final String HOLDS = "/holds/";
     private static final String REASON = "reason";
 
@@ -360,11 +361,11 @@ public record WorkActionsClient(OperatorContext context) {
 
     private static String eventSubjectPath(String kind, String id) {
         return switch (kind) {
-            case "plan-decision" -> PLANS + path(scopeOf(id)) + "/events";
-            case "epic-decision" -> EPICS + path(scopeOf(id)) + "/events";
-            case "entry-decision" -> ENTRIES + path(scopeOf(id)) + "/events";
-            case "workspace-decision" -> "/api/v1/projects/" + path(scopeOf(id)) + "/workspace/events";
-            default -> prefix(kind) + path(id) + "/events";
+            case "plan-decision" -> PLANS + path(scopeOf(id)) + EVENTS;
+            case "epic-decision" -> EPICS + path(scopeOf(id)) + EVENTS;
+            case "entry-decision" -> ENTRIES + path(scopeOf(id)) + EVENTS;
+            case "workspace-decision" -> "/api/v1/projects/" + path(scopeOf(id)) + "/workspace" + EVENTS;
+            default -> prefix(kind) + path(id) + EVENTS;
         };
     }
 

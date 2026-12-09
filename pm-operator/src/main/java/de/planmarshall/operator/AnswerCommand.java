@@ -1009,38 +1009,41 @@ public final class AnswerCommand implements Callable<Integer> {
     private PartOutcome askPart(DialogueSession session, DecisionEnvelope envelope, PartContext context) throws IOException {
         var target = chatTarget(envelope);
         while (true) {
-            if (chatAnswersHeld) {
-                var held = target == null ? null : heldChatReason(target);
-                if (held == null) {
-                    chatAnswersHeld = false;
-                } else {
-                    var heldOutcome = askHeld(session, envelope, context, target, held);
-                    if (heldOutcome != null) {
-                        return heldOutcome;
-                    }
-                    continue;
-                }
-            }
-            var chatOption = offersChat(envelope, target)
-                                ? MessageCatalogue.format(session.locale(), CHAT_OPTION_KEY, Map.of()) : null;
-            var prompt = buildPartPrompt(context.part(), context.stake(), context.recommended(),
-                                context.index(), context.currentNote(), session.locale(), chatOption);
-            var choice = readLineSafe(session.reader(), session.environment(), prompt).trim();
-            if (chatOption != null && isChatChoice(choice, session.locale())) {
-                var proposed = runDecisionChat(session, envelope, target);
-                if (proposed != null) {
-                    return new PartOutcome(PartSignal.ANSWER, proposed, context.currentNote(), 0);
-                }
-                continue;
-            }
-            if (handleInfo(session, envelope, context, choice)) {
-                continue;
-            }
-            var outcome = answerOrLeave(session, envelope, context, choice);
+            var outcome = askPartOnce(session, envelope, context, target);
             if (outcome != null) {
                 return outcome;
             }
         }
+    }
+
+    /**
+     * One attempt at the part: the held prompt while the chat holds the decision, else the part's own
+     * prompt with the chat's key.
+     *
+     * @return the outcome, or {@code null} to ask again
+     */
+    private @Nullable PartOutcome askPartOnce(DialogueSession session, DecisionEnvelope envelope,
+                        PartContext context, @Nullable DecisionChatTarget target) throws IOException {
+        if (chatAnswersHeld) {
+            var held = target == null ? null : heldChatReason(target);
+            if (held != null) {
+                return askHeld(session, envelope, context, target, held);
+            }
+            chatAnswersHeld = false;
+        }
+        var chatOption = offersChat(envelope, target)
+                            ? MessageCatalogue.format(session.locale(), CHAT_OPTION_KEY, Map.of()) : null;
+        var prompt = buildPartPrompt(context.part(), context.stake(), context.recommended(),
+                            context.index(), context.currentNote(), session.locale(), chatOption);
+        var choice = readLineSafe(session.reader(), session.environment(), prompt).trim();
+        if (chatOption != null && isChatChoice(choice, session.locale())) {
+            var proposed = runDecisionChat(session, envelope, target);
+            return proposed == null ? null : new PartOutcome(PartSignal.ANSWER, proposed, context.currentNote(), 0);
+        }
+        if (handleInfo(session, envelope, context, choice)) {
+            return null;
+        }
+        return answerOrLeave(session, envelope, context, choice);
     }
 
     /**
@@ -1119,15 +1122,16 @@ public final class AnswerCommand implements Callable<Integer> {
             return null;
         }
         if (envelope.scope() == DecisionScope.PLAN && notBlank(envelope.plan())) {
-            return new DecisionChatTarget("plan-decision", envelope.plan() + "/" + envelope.id(),
-                                envelope.plan());
+            var planId = Objects.requireNonNull(envelope.plan(), PLAN_KEY);
+            return new DecisionChatTarget("plan-decision", planId + "/" + envelope.id(), planId);
         }
         if (envelope.scope() == DecisionScope.PROJECT_SETUP && notBlank(envelope.project())) {
             // A question the setup's workflow raised itself has no role to chat with: the key is
             // offered and refused with its reason (shared/decisions.adoc#chat).
+            var projectId = Objects.requireNonNull(envelope.project(), PROJECT_KEY);
             return notBlank(envelope.askingRole())
                                 ? new DecisionChatTarget("workspace-decision",
-                                envelope.project() + "/" + envelope.id(), envelope.project())
+                                                    projectId + "/" + envelope.id(), projectId)
                                 : null;
         }
         return null;
@@ -1173,7 +1177,7 @@ public final class AnswerCommand implements Callable<Integer> {
      * Answering a decision ends its chat ({@code 14-transcripts-decisions.adoc#t-decision-chat}); a
      * chat that is gone, ended or unreadable needs nothing.
      */
-    private void endChatIfPresent(DialogueSession session, DecisionEnvelope envelope) {
+    private void endChatIfPresent(DecisionEnvelope envelope) {
         var target = chatTarget(envelope);
         if (target == null) {
             return;
@@ -1716,7 +1720,7 @@ public final class AnswerCommand implements Callable<Integer> {
             session.out().println(MessageCatalogue.format(session.locale(), "operator.decision.answered_parts",
                                 Map.of(ID_KEY, envelope.id())));
             session.out().flush();
-            endChatIfPresent(session, envelope);
+            endChatIfPresent(envelope);
             return 0;
         }
         throw new OperatorRefusedException("answer " + envelope.id(), response);
@@ -1744,7 +1748,7 @@ public final class AnswerCommand implements Callable<Integer> {
                                     LABEL_KEY, TerminalSanitizer.sanitizeLine(words))));
             }
             session.out().flush();
-            endChatIfPresent(session, envelope);
+            endChatIfPresent(envelope);
             return 0;
         }
         throw new OperatorRefusedException("answer " + envelope.id(), response);
@@ -1847,30 +1851,39 @@ public final class AnswerCommand implements Callable<Integer> {
                     return null;
                 }
             }
-            var interp = interpret(session, envelope, wordsInput);
-            var interpretedWords = wordsInput;
-            if (interp.interpretationType() == InterpretationType.UNCLEAR) {
-                var question = interp.clarificationQuestion();
-                if (question == null) {
-                    // Unclear words with nothing to ask are never posted as understood: ask again.
-                    printUnclear(session, locale);
-                    wordsInput = null;
-                    continue;
-                }
-                var clarification = clarified(session, envelope, wordsInput, question, locale);
-                if (clarification == null) {
-                    wordsInput = null;
-                    continue;
-                }
-                interp = clarification.interpretation();
-                interpretedWords = clarification.words();
-            }
-            var readBack = readBack(session, interp, interpretedWords, locale);
-            if (!readBack.repeat()) {
+            var readBack = interpretAndConfirm(session, envelope, wordsInput, locale);
+            if (readBack != null && !readBack.repeat()) {
                 return readBack.answer();
             }
             wordsInput = null;
         }
+    }
+
+    /**
+     * Interprets the operator's words, clarifies them where the reading is unclear, and reads the
+     * read-back.
+     *
+     * @return the read-back, or {@code null} when the words stayed unclear
+     */
+    private @Nullable ReadBack interpretAndConfirm(DialogueSession session, DecisionEnvelope envelope,
+                        String words, String locale) throws IOException {
+        var interp = interpret(session, envelope, words);
+        var interpretedWords = words;
+        if (interp.interpretationType() == InterpretationType.UNCLEAR) {
+            var question = interp.clarificationQuestion();
+            if (question == null) {
+                // Unclear words with nothing to ask are never posted as understood: ask again.
+                printUnclear(session, locale);
+                return null;
+            }
+            var clarification = clarified(session, envelope, words, question, locale);
+            if (clarification == null) {
+                return null;
+            }
+            interp = clarification.interpretation();
+            interpretedWords = clarification.words();
+        }
+        return readBack(session, interp, interpretedWords, locale);
     }
 
     private static ReadBack readBack(DialogueSession session, DecisionInterpretation interp, String wordsInput,
@@ -1965,7 +1978,7 @@ public final class AnswerCommand implements Callable<Integer> {
                                 "goes_on", goesOn
             )));
             out.flush();
-            endChatIfPresent(session, envelope);
+            endChatIfPresent(envelope);
             return 0;
         }
         throw new OperatorRefusedException("answer " + envelope.id(), ansRes);

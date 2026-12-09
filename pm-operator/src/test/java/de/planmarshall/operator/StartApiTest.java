@@ -187,18 +187,6 @@ class StartApiTest {
                             () -> assertFalse(text.contains(serverMessage), text));
     }
 
-    /** A chat of the entry with one reply of the role in the given state and status. */
-    private static String chatJson(String state, String status, String text) {
-        return """
-                            {"id":"C-1","subject":{"kind":"entry","id":"ent-1"},
-                            "role":{"name":"refine","model":"sonnet"},"scope":"entry","state":"%s",
-                            "context":{"knows":[{"key":"chat.knows.description"}],"as_of":"2026-10-19T10:00:05Z"},
-                            "turns":[{"turn_id":"T-2","kind":"message","author":"refine","status":"%s",
-                            "format":"markdown","untrusted":false,"model":"sonnet","text":"%s","steps":[],
-                            "refs":[],"at":"2026-10-19T10:00:05Z"}]}
-                            """.formatted(state, status, text);
-    }
-
     @Test
     @DisplayName("a refused projects read is no project")
     void projectsRefused() throws Exception {
