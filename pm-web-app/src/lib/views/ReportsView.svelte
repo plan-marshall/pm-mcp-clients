@@ -1015,11 +1015,15 @@
 
   /**
    * @param report a report
-   * @returns the accessible name of its actions menu, carrying the subject so two menus differ
+   * @returns the accessible name of its actions menu, carrying its origin and subject so two
+   *          reports with the same subject text still differ
    */
   function rowMenuLabel(report: ReportItem): string {
     const subject = (report.subject ?? '').trim();
-    return subject ? `${$t('report.list.row_menu')}: ${subject}` : $t('report.list.row_menu');
+    const origin = fromLabel(report);
+    return subject
+      ? `${$t('report.list.row_menu')}: ${origin}: ${subject}`
+      : `${$t('report.list.row_menu')}: ${origin}`;
   }
 
   /**
@@ -1104,10 +1108,17 @@
   function reportDay(item: ReportItem): string {
     return formatDay(item.created_at, $currentLocale);
   }
+  /**
+   * @param report a report
+   * @param open   whether the body is open
+   * @returns the toggle's accessible name, carrying its origin and subject so two reports with the
+   *          same subject text still differ
+   */
   function bodyToggleLabel(report: ReportItem, open: boolean): string {
     const action = $t(open ? 'report.body.less' : 'report.body.more');
     const subject = (report.subject ?? '').trim();
-    return subject ? `${action}: ${subject}` : action;
+    const origin = fromLabel(report);
+    return subject ? `${action}: ${origin}: ${subject}` : `${action}: ${origin}`;
   }
 </script>
 
