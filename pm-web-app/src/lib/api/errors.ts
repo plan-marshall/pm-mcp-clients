@@ -15,6 +15,9 @@ export const CLIENT_ERROR_CODES = [
   'network_offline',
   'unauthorized',
   'no_project_to_start',
+  // The state an address names whose project the list does not hold: the view infers it, so no
+  // runtime code stands behind it (UX-V-06).
+  'project_not_found',
 ] as const;
 
 /** One code of the client's own closed set. */

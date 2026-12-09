@@ -1256,9 +1256,17 @@
             />
           </div>
         {:else}
-          <p class="text-muted" data-testid="project-page-not-found">
-            {$t('project.page.not_found', { project: requestedProjectId })}
-          </p>
+          <!-- The list loaded and does not hold the id: the address is mistyped or stale, which is
+               the error pattern's own state — the code is the client's, folded under Details. -->
+          <div data-testid="project-page-not-found">
+            <ErrorState
+              code="project_not_found"
+              actionLabel={$t('project.page.back')}
+              onAct={() => navigateTo('projects')}
+              titleLevel={2}
+              announce={false}
+            />
+          </div>
         {/if}
       </section>
     {:else if selectedProject}

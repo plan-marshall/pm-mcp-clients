@@ -630,9 +630,7 @@ describe('the one project page', () => {
     const error = within(page).getByTestId('error-state');
     expect(within(error).getByRole('heading')).toHaveTextContent('There is no such project');
     expect(error).toHaveTextContent('Open the project list and choose a project.');
-    expect(
-      within(error).getByRole('button', { name: 'Open the project list' }),
-    ).toBeInTheDocument();
+    expect(within(error).getByRole('button', { name: 'All projects' })).toBeInTheDocument();
     // The code is the technical detail, folded under Details, never a line of the state's own.
     const details = error.querySelector('details');
     expect(details).not.toBeNull();

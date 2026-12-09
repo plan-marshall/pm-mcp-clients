@@ -60,7 +60,7 @@ test.describe('The one error and loading pattern (UX-S-06)', () => {
     await expect(error).toBeVisible();
     await expect(error.getByRole('heading')).toHaveText('There is no such project');
     await expect(error).toContainText('Open the project list and choose a project.');
-    await expect(error.getByRole('button', { name: 'Open the project list' })).toBeVisible();
+    await expect(error.getByRole('button', { name: 'All projects' })).toBeVisible();
 
     const details = error.locator('details');
     await expect(details.locator('summary')).toHaveText('Details');
