@@ -36,7 +36,7 @@
   $: closedAt = $runtimeStore.listenerClosedAt ?? '';
 </script>
 
-<div class="listener-off" data-testid="listener-off-view" role="alert">
+<div class="listener-off" data-testid="listener-off-view">
   <MascotFigure pose="searching" height={FIGURE_HEIGHT} src={$heldFigure} />
   <div class="listener-off__card">
     <!-- Below 768 px the rail is hidden, so this page carries the browser's two choices. -->
@@ -45,20 +45,26 @@
       <LocaleSwitch idPrefix="listener-off" />
     </div>
 
-    <h1 class="listener-off__title">{$t('web.entry.lan_off.title')}</h1>
+    <!--
+      The alert announces the static message only: a theme change or the reconnect act's loading
+      state is no event of the page's own, so neither stands in the announced subtree.
+    -->
+    <div class="listener-off__alert" role="alert">
+      <h1 class="listener-off__title">{$t('web.entry.lan_off.title')}</h1>
 
-    {#if closedAt}
-      <p class="listener-off__reason">
-        {$t('web.entry.lan_off.reason', {
-          time: formatTime(closedAt, 'short', $currentLocale),
-          command: 'pm-operator web lan',
-        })}
-      </p>
-    {:else}
-      <p class="listener-off__reason">{$t('web.entry.lan_off.unknown')}</p>
-    {/if}
+      {#if closedAt}
+        <p class="listener-off__reason">
+          {$t('web.entry.lan_off.reason', {
+            time: formatTime(closedAt, 'short', $currentLocale),
+            command: 'pm-operator web lan',
+          })}
+        </p>
+      {:else}
+        <p class="listener-off__reason">{$t('web.entry.lan_off.unknown')}</p>
+      {/if}
 
-    <p class="listener-off__wait">{$t('web.entry.lan_off.wait')}</p>
+      <p class="listener-off__wait">{$t('web.entry.lan_off.wait')}</p>
+    </div>
 
     <div class="listener-off__actions">
       <Button variant="primary" loading={isReconnecting} on:click={() => void loop.reconnect()}>
