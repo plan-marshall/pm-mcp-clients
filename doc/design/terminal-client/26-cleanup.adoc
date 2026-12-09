@@ -47,7 +47,7 @@ What the cleanup offers, what its commands do, and what deleting leaves is link:
 pm › cleanup
 Cleanup cln-0007 · due since today 03:00
 Summary   12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project
-          frees 1.8 GB
+          frees 1.9 GB
 pm-mcp-clients
    1) ▸ fix-relay           merged (#214)     ended 12 Sep    84 MB    6 logs
    2) ▸ docs-typo           no change         ended 11 Sep     2 MB    1 log
