@@ -1584,6 +1584,50 @@ describe('EpicView component', () => {
     expect(pathEvents).not.toHaveBeenCalled();
   });
 
+  it('opens the ended card when a refresh reports the epic ended and its resource read fails', async () => {
+    vi.spyOn(apiClient, 'getEpicProcess')
+      .mockResolvedValueOnce(mockEpic)
+      .mockResolvedValue({ ...mockEpic, state: 'ended' });
+    vi.spyOn(apiClient, 'getEpicResource')
+      .mockResolvedValueOnce(mockResource)
+      .mockRejectedValue(new ClientError('network_offline'));
+    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue(null);
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target.endsWith('/chat')) {
+        return Promise.resolve({
+          id: 'C-0002',
+          subject: { kind: 'epic', id: 'relay-hardening' },
+          role: { name: 'decompose', model: 'sonnet' },
+          scope: 'epic',
+          state: 'chat.open',
+          context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+          proposal: null,
+          turns: [],
+          before: null,
+        }) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+    let deliver: ((event: string) => void) | null = null;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((onEvent) => {
+      deliver = onEvent as (event: string) => void;
+      return () => {};
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+
+    // The runtime says the epic ended while its resource refresh fails: the fresh process state
+    // decides, not the running resource the failed read left on screen.
+    deliver?.('scope.ended');
+
+    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+  });
+
   describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
     const originalMatchMedia = window.matchMedia;
 
