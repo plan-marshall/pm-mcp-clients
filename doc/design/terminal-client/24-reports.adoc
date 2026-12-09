@@ -50,6 +50,7 @@ pm ›
 ----
 
 * *Grouped and ordered* as link:../shared/reports.adoc#list[Reports, The List] says: project, then epic, then plan; the newest first. The first line names the plan, the epic, or `project`; the second the body, with the command of its detail where it has one.
+* *The subject's role*: the role the outcome names paints the whole subject cell, the plan's name the first line carries included — not only the words after the colon.
 * *Sent* stands beside _created_ only where the two differ by more than a minute (`sent 09:40`).
 * More than one screen of unread reports prints the newest page and the line `12 older: reports --older` (`operator.reports.older`); `reports --older` prints the next page.
 * No unread report: `Nothing new. Reports you have read are not shown any more.` (`report.list.empty`).

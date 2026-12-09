@@ -14,6 +14,7 @@ import com.fasterxml.jackson.core.JsonParser;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -174,10 +175,22 @@ public record HarnessEnrolmentResource(
         var executablePath = JsonTree.string(map, FIELD_EXECUTABLE_PATH);
         var version = JsonTree.string(map, FIELD_VERSION);
         var digest = JsonTree.string(map, FIELD_SHA256_DIGEST);
-        if (client == null || executablePath == null || version == null || digest == null) {
+        var missing = new ArrayList<String>(4);
+        if (client == null) {
+            missing.add(FIELD_CLIENT);
+        }
+        if (executablePath == null) {
+            missing.add(FIELD_EXECUTABLE_PATH);
+        }
+        if (version == null) {
+            missing.add(FIELD_VERSION);
+        }
+        if (digest == null) {
+            missing.add(FIELD_SHA256_DIGEST);
+        }
+        if (!missing.isEmpty()) {
             throw new JsonFormatException("Missing required fields for HarnessEnrolmentResource: "
-                    + FIELD_CLIENT + ", " + FIELD_EXECUTABLE_PATH + ", " + FIELD_VERSION + " or "
-                    + FIELD_SHA256_DIGEST);
+                    + String.join(", ", missing));
         }
         var wireStatus = JsonTree.string(map, FIELD_STATUS);
         var status = Status.fromWire(wireStatus);
