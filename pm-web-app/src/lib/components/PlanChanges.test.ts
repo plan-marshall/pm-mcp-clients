@@ -246,6 +246,28 @@ describe('PlanChanges', () => {
     expect(screen.queryByTestId('changes-list-truncated')).toBeNull();
   });
 
+  it('shows no cut notice for a cut list that carries no count', async () => {
+    // Arrange: a runtime that marks the list cut but names no count — the answer the terminal
+    // refuses outright.
+    vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue({
+      ...CAPTURED,
+      truncated: true,
+    });
+
+    // Act
+    render(PlanChanges, {
+      planId: 'fix-relay',
+      change: CHANGE,
+      selectedFile: null,
+      onSelectFile: () => {},
+    });
+
+    // Assert: no "0 more files not shown", and no cut notice without a count to name.
+    await screen.findByTestId('changes-title');
+    expect(screen.queryByTestId('changes-list-truncated')).toBeNull();
+    expect(screen.queryByText(/0 more files not shown/)).toBeNull();
+  });
+
   it('shows the plan’s whole size in the head, not the listed sum', async () => {
     // Arrange: the plan carries five files, the cut list answers three of them.
     vi.spyOn(apiClient, 'getPlanChanges').mockResolvedValue({

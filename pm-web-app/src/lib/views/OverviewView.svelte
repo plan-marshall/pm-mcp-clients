@@ -18,7 +18,7 @@
   import SegmentedControl from '../components/SegmentedControl.svelte';
   import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
-  import { displayState, displayUnit, hasUnitName } from '../display';
+  import { displayError, displayState, displayUnit, hasUnitName } from '../display';
   import { projectCountsText } from '../display/projectCounts';
   import { formatDuration, formatTime } from '../display/format';
   import {
@@ -75,6 +75,18 @@
   let hasShownProjects = false;
   /** The code of a failed detail read, which `ErrorState` resolves to its words. */
   let detailError: string | null = null;
+  /**
+   * The code of a read behind the rows that already show: the rows stay, and one notice beside them
+   * says the read failed, so a refused refresh never blanks what the person is looking at. The list
+   * read and a detail refresh are told apart, so a detail that answers again never clears the list's
+   * failure, and a refresh's own progress is visible on the notice's retry.
+   */
+  let listError: string | null = null;
+  let detailRefreshError: string | null = null;
+  /** Whether a refresh the notice started is still running. */
+  let refreshing = false;
+  let refreshError: string | null = null;
+  $: refreshError = listError ?? detailRefreshError;
   /** The code of a failed read of the ended-work page, or `null`. */
   let endedError: string | null = null;
   // The page that failed to load: Try again asks for it, not for the page that was open before.
@@ -435,17 +447,29 @@
    */
   async function loadProjectDetail(projectId: string, background = false) {
     const requestGeneration = ++detailRequestGeneration;
-    if (!background) isLoadingDetail = true;
-    detailError = null;
+    if (!background) {
+      isLoadingDetail = true;
+      detailError = null;
+    }
     try {
       const res = await apiClient.getProjectDetail(projectId);
       if (projectId === selectedProjectId && requestGeneration === detailRequestGeneration) {
         detail = res;
+        detailError = null;
+        detailRefreshError = null;
       }
     } catch (err: unknown) {
       if (projectId === selectedProjectId && requestGeneration === detailRequestGeneration) {
-        detail = null;
-        detailError = errorCodeOf(err);
+        // A background read keeps the rows it shows — but only rows of the project it read: a stale
+        // background read of another project changes nothing at all.
+        if (background) {
+          if (detail?.project_id === projectId) {
+            detailRefreshError = errorCodeOf(err);
+          }
+        } else {
+          detail = null;
+          detailError = errorCodeOf(err);
+        }
       }
     } finally {
       if (requestGeneration === detailRequestGeneration) {
@@ -455,12 +479,14 @@
   }
 
   async function refreshAll() {
+    refreshing = true;
     try {
       const previousProjects = projects;
       const previousSelected = selectedProject;
       const res = await apiClient.getProjects();
       projects = res.projects || [];
       hasShownProjects = true;
+      listError = null;
       if (selectedProjectId) {
         if (projects.some((p) => p.project_id === selectedProjectId)) {
           pinnedProject = null;
@@ -470,16 +496,20 @@
           }
         } else {
           // The selection stays. Its row is pinned at the top of the list, labelled ended, and its
-          // detail stays readable; the view never jumps to the first project the list happens to hold.
+          // detail is re-read so a pinned project never goes stale behind a refreshed list.
           const stillKnown =
             previousSelected?.project_id === selectedProjectId
               ? previousSelected
               : previousProjects.find((p) => p.project_id === selectedProjectId);
           pinnedProject = stillKnown ?? pinnedProject;
+          await loadProjectDetail(selectedProjectId, true);
         }
       }
-    } catch {
-      // background refresh fail soft
+    } catch (err: unknown) {
+      // The rows the view already shows stay: the notice beside them says the read failed.
+      listError = errorCodeOf(err);
+    } finally {
+      refreshing = false;
     }
   }
 
@@ -1131,6 +1161,26 @@
 
   <!-- Main Panel -->
   <main class="overview-main">
+    {#if refreshError !== null}
+      <!-- One notice for a read behind the rows, whatever the panel shows: the rows stay, and the
+           retry says so while it runs. -->
+      <p class="detail-refresh-error" data-testid="overview-refresh-error" role="status">
+        <span>
+          {$t('overview.details.refresh_failed', {
+            reason: displayError(refreshError, $t).title,
+          })}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={refreshing}
+          data-testid="overview-refresh-retry"
+          onclick={() => void refreshAll()}
+        >
+          {$t('common.action.retry')}
+        </Button>
+      </p>
+    {/if}
     {#if errorCode !== null}
       <!-- The sidebar already states the failed read; the main panel adds no empty sentence. -->
     {:else if !selectedProject}
@@ -1626,6 +1676,16 @@
 </div>
 
 <style>
+  /* The notice a failed read behind the rows leaves: the rows stay, and this line says why. */
+  .detail-refresh-error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block: var(--space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
   .overview-container {
     display: flex;
     flex-direction: row;

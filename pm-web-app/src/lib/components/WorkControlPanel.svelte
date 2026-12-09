@@ -558,8 +558,12 @@
     } catch (err: unknown) {
       if (!current()) return;
       // For an epic, the archive check is never read when this read fails: it is not "still being
-      // read", so the reason the archive cannot run must say the read failed.
-      if (subjectKind === 'epic') archiveCheckFailed = true;
+      // read", so the reason the archive cannot run must say the read failed — and an earlier check
+      // is no longer the answer, so the dialog shows the failure and its retry.
+      if (subjectKind === 'epic') {
+        archiveCheckFailed = true;
+        archiveCheck = null;
+      }
       failure = $t('control.action.failed', { reason: reasonOf(err) });
     }
   }
@@ -1151,6 +1155,19 @@
           })}
         </p>
       {/if}
+    {:else if archiveCheckFailed}
+      <p class="control-body__line" data-testid="archive-check-failed" role="status">
+        <span>{$t('control.archive.check_failed')}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="archive-check-retry"
+          disabled={busy}
+          on:click={() => void load()}
+        >
+          {$t('common.action.retry')}
+        </Button>
+      </p>
     {:else}
       <p class="control-body__line">…</p>
     {/if}

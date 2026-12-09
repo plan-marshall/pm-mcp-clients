@@ -115,6 +115,8 @@
   /** Whether a submission is waiting for the project's forge read, so a second click is ignored. */
   let issueSubmitting = false;
   let prOpen = false;
+  /** Whether the pull request's submit is on its way, so a second press sends nothing. */
+  let prSubmitting = false;
   let prReference = '';
   let prError = '';
 
@@ -789,14 +791,28 @@
   }
 
   async function submitPullRequest(): Promise<void> {
+    if (prSubmitting) return;
+    prSubmitting = true;
     prError = '';
-    const parsed = referenceOf(prReference, projectRemote);
-    if (!parsed) {
-      prError = $t('start.cause.unknown_forge');
-      return;
+    // The reference and the entry belong to the moment the person submitted: a read that answers
+    // later must neither take an edited reference nor post to an entry the view left.
+    const target = entry?.entry_id ?? null;
+    const reference = prReference;
+    try {
+      // A bare number names the project's own pull request, so a read still in flight is awaited
+      // rather than read as a forge this machine does not know.
+      await (projectRemoteRead ?? Promise.resolve());
+      if (target === null || entry?.entry_id !== target) return;
+      const parsed = referenceOf(reference, projectRemote);
+      if (!parsed) {
+        prError = $t('start.cause.unknown_forge');
+        return;
+      }
+      prOpen = false;
+      await act('add_pull_request', { reference: parsed.url });
+    } finally {
+      prSubmitting = false;
     }
-    prOpen = false;
-    await act('add_pull_request', { reference: parsed.url });
   }
 
   async function openLocalChanges(): Promise<void> {

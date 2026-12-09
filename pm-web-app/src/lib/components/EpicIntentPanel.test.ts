@@ -219,6 +219,17 @@ describe('EpicIntentPanel', () => {
     );
   });
 
+  it('names the epic intent’s wait by its phrase, not the bare noun', async () => {
+    vi.spyOn(apiClient, 'getEpicIntent').mockReturnValue(new Promise<never>(() => {}));
+    vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
+    render(EpicIntentPanel, { props: { epicId: 'relay-hardening' } });
+
+    const waiting = await screen.findByTestId('epic-intent-panel-waiting');
+    const status = within(waiting).getByRole('status');
+    expect(status).toHaveAccessibleName('Loading the intent…');
+    expect(status).not.toHaveAccessibleName('Intent');
+  });
+
   it("reads the record again on the epic's own events and says the record changed once", async () => {
     let onEvent: ((event: string, data?: unknown) => void) | undefined;
     vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {

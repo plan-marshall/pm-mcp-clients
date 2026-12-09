@@ -127,6 +127,14 @@
       : null,
   );
   const planProjectId = $derived(shownPlan?.project?.project_id ?? '');
+  /**
+   * The project whose work list the column shows. It comes from the plan that loaded and is held
+   * across a switch, so a switch inside one project keeps the column — with its scroll and focus —
+   * while the next plan loads; a plan of another project replaces it and the column reads that one.
+   */
+  let listProjectId = $state('');
+  /** The epic of the plan the column's project came from, held across a switch inside it. */
+  let listEpicId = $state<string | null>(null);
   let isLoading = $state(true);
   let errorCode = $state<string | null>(null);
 
@@ -625,8 +633,13 @@
    * The tab reads again whenever it is opened and whenever the runtime reports a change of the
    * records, so a record refine writes while the tab is closed reaches it. A failed refresh keeps
    * both records on screen and is said once at the top of the tab.
+   *
+   * `the record changed` is the runtime event's word alone: a reopened tab and a manual retry bring
+   * the newer record without claiming a change happened under the person's eyes.
+   *
+   * @param announceChanges whether the read answers a change the runtime reported
    */
-  async function loadIntent(): Promise<void> {
+  async function loadIntent(announceChanges = false): Promise<void> {
     if (!planId) {
       return;
     }
@@ -641,7 +654,7 @@
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
-      intentAnnounced = changedRevision(intentRecord, record, first);
+      intentAnnounced = announceChanges ? changedRevision(intentRecord, record, first) : null;
       intentRecord = record;
       intentError = null;
     } catch (err: unknown) {
@@ -663,7 +676,7 @@
       if (request !== intentRequest || currentId !== planId) {
         return;
       }
-      outlineAnnounced = changedRevision(outlineRecord, outline, first);
+      outlineAnnounced = announceChanges ? changedRevision(outlineRecord, outline, first) : null;
       outlineRecord = outline;
       outlineError = null;
     } catch (err: unknown) {
@@ -941,7 +954,7 @@
         applyCapturedChange(data);
       }
       if (refreshesIntentView(event, data, planId) && activeTab === 'intent') {
-        void loadIntent();
+        void loadIntent(true);
       }
     });
     clockTimer = setInterval(() => {
@@ -1045,6 +1058,12 @@
       initialReadPending = false;
       const previousPlanId = plan?.plan_id ?? null;
       plan = res;
+      // The work list column follows the project of the plan it loaded; holding it here is what keeps
+      // the column mounted while a switch inside the project loads.
+      if (res.project?.project_id) {
+        listProjectId = res.project.project_id;
+        listEpicId = res.epic?.epic_id ?? null;
+      }
       // The resource carries the queued revision too, so a reload while one waits shows its line.
       if (queuedRevisionEvent === queuedEventsAtStart) {
         queuedRevision = queuedRevisionOf(res.queued_revision);
@@ -1979,7 +1998,7 @@
   <!-- The task as the object column: its head and the activity of its worker
        (`plan-view.adoc#worker`). -->
   <div class="task-column" data-testid="task-column">
-    {#if ($narrowLayout || !planProjectId) && upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !listProjectId) && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
@@ -2142,15 +2161,15 @@
   class:plan-view-layout--with-object={inPlaceDecisionId !== null || inPlaceReportId !== null}
   data-testid="plan-view-layout"
 >
-  {#if planProjectId}
+  {#if listProjectId}
     <WorkListColumn
-      projectId={planProjectId}
+      projectId={listProjectId}
       currentPlanId={planId}
-      parentEpicId={plan?.plan_id === planId ? (plan?.epic?.epic_id ?? null) : null}
+      parentEpicId={plan?.plan_id === planId ? (plan?.epic?.epic_id ?? null) : listEpicId}
     />
   {/if}
   <div class="plan-view" data-testid="plan-view" bind:this={columnElement}>
-    {#if ($narrowLayout || !planProjectId) && (!taskLevelTaskId || isLoading) && upParent?.kind && upParent.address}
+    {#if ($narrowLayout || !listProjectId) && (!taskLevelTaskId || isLoading) && upParent?.kind && upParent.address}
       <div class="plan-view__up" data-testid="plan-view-up">
         <UpLink kind={upParent.kind} title={upParent.title} address={upParent.address} />
       </div>
@@ -2498,7 +2517,7 @@
                   />
                 {:else if !intentSettled || (intentLoading && intentRecord === null)}
                   <div class="plan-intent-panel__loading" data-testid="plan-intent-loading">
-                    <Spinner size="1.5rem" label={$t('intent.tab.title')} />
+                    <Spinner size="1.5rem" label={$t('intent.tab.loading')} />
                   </div>
                 {:else if intentRecord === null}
                   <p class="text-muted" data-testid="plan-intent-none">{$t('intent.plan.none')}</p>
@@ -2536,7 +2555,12 @@
                     <BuilderCheckList check={intentCheck} />
                   {/if}
                   {#if outlineError !== null && outlineRecord === null}
-                    <ErrorState code={outlineError} announce={false} titleLevel={2} />
+                    <ErrorState
+                      code={outlineError}
+                      actionLabel={$t('common.action.retry')}
+                      onAct={() => void loadIntent()}
+                      titleLevel={2}
+                    />
                   {:else}
                     <OutlinePanel planId={plan.plan_id} record={outlineRecord} />
                   {/if}

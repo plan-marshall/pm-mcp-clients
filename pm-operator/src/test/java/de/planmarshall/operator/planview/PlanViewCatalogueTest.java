@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.planview;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -71,6 +72,18 @@ class PlanViewCatalogueTest {
             assertNotEquals(en, key, key);
             assertNotEquals(de, key, key);
         }
+    }
+
+    @Test
+    @DisplayName("the changes list's cut says the same in the terminal's catalogue")
+    void changesListCutSaysTheSameInBothLanguages() {
+        var en = MessageCatalogue.getMessages("en", "plan_view");
+        var de = MessageCatalogue.getMessages("de", "plan_view");
+
+        assertEquals("{files, plural, one {# more file not shown} other {# more files not shown}}",
+                            en.get("plan.changes.list_truncated"));
+        assertEquals("{files, plural, one {# weitere Datei nicht gezeigt} "
+                            + "other {# weitere Dateien nicht gezeigt}}", de.get("plan.changes.list_truncated"));
     }
 
     @Test

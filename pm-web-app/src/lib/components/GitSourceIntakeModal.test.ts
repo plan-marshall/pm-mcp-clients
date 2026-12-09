@@ -187,6 +187,39 @@ describe('GitSourceIntakeModal component', () => {
     );
   });
 
+  it('drops an adopt that completes after Escape, so the next open shows no stale panel', async () => {
+    let finish: ((value: PrAdoptResult) => void) | undefined;
+    vi.spyOn(apiClient, 'adoptPullRequest').mockReturnValue(
+      new Promise<PrAdoptResult>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(GitSourceIntakeFixture, {
+      props: { projectId: 'pm-mcp-clients', openLabel: 'Adopt a PR' },
+    });
+    const opener = screen.getByRole('button', { name: 'Adopt a PR' });
+    await fireEvent.click(opener);
+    await screen.findByRole('dialog', { name: 'Git sources in pm-mcp-clients' });
+
+    await fireEvent.input(screen.getByTestId('pr-reference-input'), { target: { value: '4711' } });
+    await fireEvent.click(screen.getByTestId('pr-observe'));
+    await waitFor(() => expect(screen.getByTestId('pr-observation')).toBeInTheDocument());
+    await fireEvent.click(screen.getByTestId('pr-adopt-submit'));
+
+    // Escape closes the dialog while the adopt is still in flight; its answer arrives afterwards.
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('git-source-modal')).toBeNull());
+    finish?.(adoptResult);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // The next open starts from the form again: no stale "adopted" panel for a dialog that closed.
+    await fireEvent.click(opener);
+    await screen.findByTestId('git-source-modal');
+    expect(screen.queryByTestId('git-source-done')).toBeNull();
+    expect(screen.getByTestId('pr-reference-input')).toBeInTheDocument();
+  });
+
   it('requires an explicit acceptance before a flagged pull request can be adopted', async () => {
     vi.spyOn(apiClient, 'observePullRequest').mockResolvedValue({
       ...observation,

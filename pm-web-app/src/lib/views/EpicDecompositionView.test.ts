@@ -558,16 +558,40 @@ describe('EpicDecompositionView', () => {
     expect(screen.queryByTestId('decomposition-committed')).toBeNull();
   });
 
-  it('shows neither the previous cut, its banner nor its error after a switch', async () => {
+  it('shows neither the previous cut, its banner nor its error after a switch, and keeps the new epic’s acts usable', async () => {
     let releaseB: ((value: EpicResource) => void) | undefined;
+    let onEvent: ((event: string) => void) | undefined;
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      onEvent = callback as (event: string) => void;
+      return () => {};
+    });
     vi.spyOn(apiClient, 'getEpicResource').mockImplementation((id: string) =>
       id === 'relay-hardening'
         ? Promise.resolve(epicResource('pm-mcp-clients'))
         : new Promise<EpicResource>((resolve) => (releaseB = resolve)),
     );
-    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
-    vi.spyOn(apiClient, 'instructDecomposition').mockResolvedValue(cut());
-    vi.spyOn(apiClient, 'checkDecomposition').mockRejectedValue(new ClientError('timeout'));
+    const passing = cut({ epic_id: 'platform-setup', status: 'review', findings: [] });
+    let aFails = false;
+    let bCheckFails = false;
+    vi.spyOn(apiClient, 'getDecomposition').mockImplementation((_project: string, id: string) => {
+      if (id === 'relay-hardening') {
+        return aFails ? Promise.reject(new ClientError('timeout')) : Promise.resolve(cut());
+      }
+      return Promise.resolve(passing);
+    });
+    // A's first edit answers a read-back, its second one another, and its third stays in flight: the
+    // busy flag of that request must not follow the switch.
+    let instructs = 0;
+    vi.spyOn(apiClient, 'instructDecomposition').mockImplementation(() => {
+      instructs += 1;
+      if (instructs === 1) return Promise.resolve(cut());
+      if (instructs === 2) return Promise.resolve(cut({ revision: 4 }));
+      return new Promise<EpicDecomposition>(() => {});
+    });
+    vi.spyOn(apiClient, 'checkDecomposition').mockImplementation((_project: string, id: string) => {
+      if (id === 'relay-hardening') return Promise.reject(new ClientError('timeout'));
+      return bCheckFails ? Promise.reject(new ClientError('timeout')) : Promise.resolve(passing);
+    });
 
     render(EpicDecompositionView);
     await screen.findByTestId('plan-edit-relay-auth-v2');
@@ -575,20 +599,82 @@ describe('EpicDecompositionView', () => {
 
     // An edit's read-back accept fails on the checks: the action error is on screen.
     await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
-    const modal = screen.getByTestId('instruct-modal');
+    let modal = screen.getByTestId('instruct-modal');
     await fireEvent.input(within(modal).getByRole('textbox'), { target: { value: 'retry' } });
     await fireEvent.keyDown(within(modal).getByRole('textbox'), { key: 'Enter' });
     await fireEvent.click(await screen.findByTestId('read-back-accept'));
     expect(await screen.findByTestId('decomposition-action-error')).toBeInTheDocument();
+
+    // A second edit answers a read-back, and a third request then waits: both stand when the route
+    // switches.
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    modal = screen.getByTestId('instruct-modal');
+    await fireEvent.input(within(modal).getByRole('textbox'), { target: { value: 'again' } });
+    await fireEvent.keyDown(within(modal).getByRole('textbox'), { key: 'Enter' });
+    await screen.findByTestId('read-back');
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+    modal = screen.getByTestId('instruct-modal');
+    await fireEvent.input(within(modal).getByRole('textbox'), { target: { value: 'later' } });
+    await fireEvent.keyDown(within(modal).getByRole('textbox'), { key: 'Enter' });
+    await vi.waitFor(() => expect(apiClient.instructDecomposition).toHaveBeenCalledTimes(3));
+
+    // A's own refresh then fails: its load error stands beside the read-back and the waiting request.
+    aFails = true;
+    onEvent?.('epic.decomposition_updated');
+    await screen.findByTestId('decomposition-error');
 
     runtimeStore.update((s) => ({ ...s, selectedEpicId: 'platform-setup' }));
     await vi.waitFor(() =>
       expect(apiClient.getEpicResource).toHaveBeenCalledWith('platform-setup'),
     );
 
+    // While B's resource read runs, nothing of A stands: no banner, no error, no read-back.
     expect(screen.queryByTestId('conflict-banner')).toBeNull();
     expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
+    expect(screen.queryByTestId('decomposition-error')).toBeNull();
+    expect(screen.queryByTestId('read-back')).toBeNull();
     expect(screen.queryByTestId('plan-relay-cursor-order')).toBeNull();
+    expect(screen.queryByTestId('decomposition-title')).toBeNull();
+    expect(await screen.findByTestId('skeleton')).toBeInTheDocument();
+
+    // B's own cut renders, and A's pending request does not hold B's acts shut.
+    releaseB?.(epicResource('plan-marshall'));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('decomposition-title')).toHaveTextContent('platform-setup'),
+    );
+    expect(screen.queryByTestId('conflict-banner')).toBeNull();
+    expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
+    expect(screen.queryByTestId('read-back')).toBeNull();
+    expect(screen.queryByTestId('decomposition-error')).toBeNull();
+    expect(screen.getByTestId('agree-commit')).not.toBeDisabled();
+
+    const edit = screen.getByTestId('plan-edit-relay-auth-v2');
+    expect(edit).not.toBeDisabled();
+    await fireEvent.click(edit);
+    modal = screen.getByTestId('instruct-modal');
+    await fireEvent.input(within(modal).getByRole('textbox'), { target: { value: 'B edit' } });
+    expect(screen.getByTestId('instruct-submit')).not.toBeDisabled();
+    await fireEvent.click(screen.getByTestId('instruct-cancel'));
+
+    // B's own Agree then fails: its action error must not follow the route back to A.
+    bCheckFails = true;
+    aFails = false;
+    await fireEvent.click(screen.getByTestId('agree-commit'));
+    expect(await screen.findByTestId('decomposition-action-error')).toBeInTheDocument();
+
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: 'relay-hardening' }));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('decomposition-title')).toHaveTextContent('relay-hardening'),
+    );
+    expect(screen.queryByTestId('decomposition-action-error')).toBeNull();
+
+    // A's refresh then fails, and the route leaves the decomposition: no failed read of the epic
+    // stands as the empty view's error.
+    aFails = true;
+    onEvent?.('epic.decomposition_updated');
+    await screen.findByTestId('decomposition-error');
+    runtimeStore.update((s) => ({ ...s, selectedEpicId: null }));
+    await vi.waitFor(() => expect(screen.queryByTestId('decomposition-error')).toBeNull());
     expect(screen.queryByTestId('decomposition-title')).toBeNull();
   });
 

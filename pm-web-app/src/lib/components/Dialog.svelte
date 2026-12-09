@@ -61,6 +61,22 @@
   let panel: HTMLElement | undefined = undefined;
 
   /**
+   * Whether the focus outside the box belongs to a layer that stands over the dialog: a popover, a
+   * menu or a listbox the page opened outside the box (a portal). Those sit in the top layer above
+   * the modal and legitimately hold the focus, so pulling it back would break the layer, not repair
+   * a focus that fell to the page behind the dialog.
+   *
+   * @param active the element that holds the focus, outside the box
+   * @returns whether a floating layer outside the box holds it
+   */
+  function heldByAFloatingLayer(active: Element | null): boolean {
+    if (active === null) {
+      return false;
+    }
+    return active.closest('[popover], [role="menu"], [role="listbox"]') !== null;
+  }
+
+  /**
    * Takes the focus into the dialog when it opens, and gives it back to where it came from when the
    * dialog is removed.
    *
@@ -88,7 +104,7 @@
           return;
         }
         const active = document.activeElement;
-        if (active === null || !node.contains(active)) {
+        if (active === null || (!node.contains(active) && !heldByAFloatingLayer(active))) {
           node.focus();
         }
       });
@@ -96,8 +112,12 @@
     }
     queueMicrotask(() => {
       // A child that took the focus while mounting — an autofocused field — keeps it: the dialog
-      // box only takes it back when nothing inside the dialog holds it.
-      if (panel === node && !node.contains(document.activeElement)) {
+      // box only takes it back when nothing inside the dialog, and no layer above it, holds it.
+      if (
+        panel === node &&
+        !node.contains(document.activeElement) &&
+        !heldByAFloatingLayer(document.activeElement)
+      ) {
         node.focus();
       }
     });
@@ -219,7 +239,10 @@
       return;
     }
     const active = typeof document === 'undefined' ? null : document.activeElement;
-    if (active === null || !panel.contains(active)) {
+    if (
+      active === null ||
+      (!panel.contains(active) && !heldByAFloatingLayer(active))
+    ) {
       panel.focus();
     }
   });
