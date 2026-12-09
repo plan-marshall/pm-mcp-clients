@@ -1570,6 +1570,20 @@ describe('EpicView component', () => {
     await waitFor(() => expect(pathEvents).not.toHaveBeenCalled());
   });
 
+  it('opens no live chat stream for an epic whose first read fails', async () => {
+    vi.spyOn(apiClient, 'getEpicProcess').mockRejectedValue(new ClientError('network_offline'));
+    vi.spyOn(apiClient, 'getEpicResource').mockRejectedValue(new ClientError('network_offline'));
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents');
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+
+    expect(await screen.findByTestId('epic-error')).toBeInTheDocument();
+    // The epic's state is unknown, so the page docks no live chat and opens no stream.
+    expect(screen.queryByTestId('side-column')).toBeNull();
+    expect(pathEvents).not.toHaveBeenCalled();
+  });
+
   describe('Up link at every width and parent isolation (PLAN-209 D3)', () => {
     const originalMatchMedia = window.matchMedia;
 
