@@ -2,10 +2,10 @@
   "id": "PLAN-193",
   "slug": "web-chat-held-places",
   "workstream": "WS-07",
-  "status": "staged",
+  "status": "parked",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
-  "landing": "",
+  "landing": "landings/PLAN-193.md",
   "seq": 193
 }

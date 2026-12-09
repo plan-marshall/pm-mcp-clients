@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-243",
+  "slug": "web-landing-residue",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-243-web-landing-residue",
+  "pr": "#780",
+  "landing": "landings/PLAN-243.md",
+  "seq": 243
+}
