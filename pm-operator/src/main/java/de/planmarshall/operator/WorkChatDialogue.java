@@ -329,6 +329,23 @@ final class WorkChatDialogue {
     }
 
     /**
+     * Runs one chat and reports its outcome, with the subject's carrier case.
+     *
+     * @param context        the operator context
+     * @param prompt         the caller's prompt
+     * @param kind           the subject kind
+     * @param subjectId      the subject id
+     * @param displaySubject the human label shown for the subject, or {@code null}
+     * @param carrierSubject the label in the case the carrier messages need, or {@code null}
+     * @return the outcome
+     * @throws IOException on transport failure
+     */
+    static Outcome runOutcome(OperatorContext context, StartPrompt prompt, String kind, String subjectId,
+                        @Nullable String displaySubject, @Nullable String carrierSubject) throws IOException {
+        return runDetailed(context, prompt, kind, subjectId, displaySubject, carrierSubject, false);
+    }
+
+    /**
      * Runs one chat and reports the target an {@code o} asked to open, so the caller can open it.
      *
      * @param context   the operator context

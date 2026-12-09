@@ -1088,7 +1088,7 @@ public final class AnswerCommand implements Callable<Integer> {
         var prompt = StartPrompt.sharing(context, session.out(), session.reader(), locale);
         try {
             var outcome = WorkChatDialogue.runOutcome(context, prompt, target.kind(), target.subjectId(),
-                                envelope.subject());
+                                target.scopeId(), envelope.id());
             chatAnswersHeld = heldChatReason(target) != null;
             if (outcome.proposedAnswer() == null) {
                 return null;
@@ -1106,8 +1106,12 @@ public final class AnswerCommand implements Callable<Integer> {
      * The scope a decision's chat is addressed below: a plan's decision below the plan, a setup
      * decision below the project's workspace ({@code 01-processes-and-transport.adoc#chat-routes}).
      * A decision the contract gives no address is no chat.
+     *
+     * @param kind      the chat's subject kind
+     * @param subjectId the chat's subject id, {@code <scope id>/<question id>}
+     * @param scopeId   the id the chat's head names
      */
-    private record DecisionChatTarget(String kind, String subjectId) {
+    private record DecisionChatTarget(String kind, String subjectId, String scopeId) {
     }
 
     private static @Nullable DecisionChatTarget chatTarget(DecisionEnvelope envelope) {
@@ -1115,14 +1119,15 @@ public final class AnswerCommand implements Callable<Integer> {
             return null;
         }
         if (envelope.scope() == DecisionScope.PLAN && notBlank(envelope.plan())) {
-            return new DecisionChatTarget("plan-decision", envelope.plan() + "/" + envelope.id());
+            return new DecisionChatTarget("plan-decision", envelope.plan() + "/" + envelope.id(),
+                                envelope.plan());
         }
         if (envelope.scope() == DecisionScope.PROJECT_SETUP && notBlank(envelope.project())) {
             // A question the setup's workflow raised itself has no role to chat with: the key is
             // offered and refused with its reason (shared/decisions.adoc#chat).
             return notBlank(envelope.askingRole())
                                 ? new DecisionChatTarget("workspace-decision",
-                                                    envelope.project() + "/" + envelope.id())
+                                                    envelope.project() + "/" + envelope.id(), envelope.project())
                                 : null;
         }
         return null;
