@@ -332,7 +332,7 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
         var needs = project.needsOperatorCount() > 0;
         var needWords = needs
                             ? MessageCatalogue.format(locale, "project.explorer.needs_you",
-                                                Map.of("count", project.needsOperatorCount()))
+                            Map.of("count", project.needsOperatorCount()))
                             : "";
         var facts = new ArrayList<TuiSegment>();
         if (needs) {
@@ -341,7 +341,7 @@ public record ProjectsExplorerLevel(ProjectExplorer explorer, boolean byMostUsed
         addFact(facts, readiness(locale, project), readinessRole(project));
         if (project.activePlansCount() > 0 || project.activeEpicsCount() > 0) {
             addFact(facts, MessageCatalogue.format(locale, "project.explorer.counts",
-                                Map.of("plans", project.activePlansCount(), "epics", project.activeEpicsCount())),
+                                                    Map.of("plans", project.activePlansCount(), "epics", project.activeEpicsCount())),
                                 Style.Role.MUTED);
         }
         var active = OverviewFormatting.formatRelativeActivity(locale, project.lastActive(), clock);
