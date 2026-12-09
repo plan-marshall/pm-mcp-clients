@@ -173,6 +173,32 @@ describe('the page width belongs to the template', () => {
   });
 });
 
+describe('the settings reading measure stays off the table', () => {
+  const SETTINGS = path.resolve(__dirname, '../views/SettingsView.svelte');
+
+  /**
+   * @returns the settings view's style block
+   */
+  function settingsCss(): string {
+    const source = fs.readFileSync(SETTINGS, 'utf-8');
+    return /<style>([\s\S]*?)<\/style>/.exec(source)?.[1] ?? '';
+  }
+
+  it('sets no max-width on a .settings-section root and none on a rule that holds a table', () => {
+    const css = settingsCss();
+    const sectionRule = /\.settings-section\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(sectionRule).not.toMatch(/max-width\s*:/);
+    // A rule that selects a table is no reading column: the paired-devices table keeps the width.
+    const tableRuleWithCap = /[^{}]*\btable\b[^{}]*\{[^}]*max-width[^}]*\}/.exec(css);
+    expect(tableRuleWithCap).toBeNull();
+  });
+
+  it('keeps the reading measure on the form fields', () => {
+    const css = settingsCss();
+    expect(css).toMatch(/\.settings-section\s+:global\(\.field\)[^{]*\{[^}]*max-width:\s*480px/);
+  });
+});
+
 describe('the Changes list’s width in the wide plan column', () => {
   const CHANGES = path.resolve(__dirname, '../components/PlanChanges.svelte');
 
