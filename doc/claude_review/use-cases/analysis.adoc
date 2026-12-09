@@ -18,8 +18,9 @@ decision, start a plan from a description, and clean up. Three points stand betw
 . *Raw data still reaches the operator.* The onboarding's generic card with the state id is gone: every onboarding
   state has a screen, and `entry.*` lands on the fallback that names `pm-operator`. What remains is a raw error code on
   a refused request (`plan_not_found`).
-. *Actions are not offered by state.* The system view offers stop, restart, and upgrade while the runtime drains. The
-  plan view offers a completion report for a plan that still runs.
+. *Actions follow the state now.* While the runtime drains, the view offers "Withdraw the stop" and "Stop now" only,
+  and a running plan offers no completion report (UC-V-04). What stays open is the decision's keyboard (UX-V-08) and the
+  projects' not-found card (UX-V-06).
 
 The use-case documents are in good shape. They need five additions, mainly for the speed the operator needs in
 production (link:proposals.adoc#documents[Proposals, Changes to the Use-Case Documents]).
@@ -238,10 +239,10 @@ open. UC-F-03 is retired by this walk.
 . *The variations of the onboarding.* Most are visible now (`UC-V-05`): the change link, the steward, the model-id
   field, the protection lines, the fix action, the phase grouping. What the mock does not feed, and the walk leaves
   `not verified`, is the advice's recommendation and the machine settings' conflict notice.
-. *The plan's intent and the phase workflow.* UC-PLN-1 drills from a phase to its workflow, taken and not taken.
-  The app stops at the phase (link:proposals.adoc#UC-P-04[UC-P-04]).
-. *Feedback after an act.* The decision answer reports the wrong channel and an index instead of the option
-  (link:proposals.adoc#UC-P-05[UC-P-05]).
+. *The plan's phases.* UC-PLN-1 drills from a phase to its workflow, taken and not taken — the app now does that too
+  (`UC-V-06`). What stays open is the phase list: six phases where the design names seven.
+. *Feedback after an act.* UC-PLN-2's answer names the option and its channel (`UC-V-07`). What stays open is the
+  decision's keyboard: `1` and `2` decide nothing (`UX-V-08`).
 
 [#mock]
 == The Mock as a Test Bed

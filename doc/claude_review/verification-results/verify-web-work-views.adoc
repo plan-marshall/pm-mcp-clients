@@ -228,6 +228,66 @@ act is never primary and never one of the outlined secondary acts. The walk show
 "Continue", the plan's "Pause"/"Chat" as secondary, the decision's radio group).
 |The e2e clause is `not verified`: `theme-readability.spec.js` carries no assertion about the danger background at rest,
 and the emit refresh forbids writing one.
+
+|link:../ux/verification.adoc[UX-V-06]
+|`fail`
+|Stopping the mock under a loading view shows the error pattern in about 2 s — "plan-marshall is not reachable on this
+machine", "Start it in a terminal: pm-operator. This page reconnects on its own.", "Try again"
+(`ux-v-06-mock-down-error-en-light-1440.png`). `plan_not_found` shows the title, the cause, the act and the code only
+under "Details" — "This entry does not exist", "No plan, epic, decision, report or entry carries this id.",
+`scope_not_found` (`ux-v-06-plan-not-found-details-en-light-1440.png`). *Fails as written* on `project_not_found`:
+`/projects/does-not-exist` draws the projects list and one muted line, "No project is enrolled as does-not-exist.",
+with no title, no cause, no act and no Details (`ux-v-06-project-not-found-en-light-1440.png`).
+|The 15 s clause is met; the not-found clause is met for plans and not for projects.
+
+|link:../use-cases/verification.adoc[UC-V-04]
+|`pass`
+|A running plan offers no completion report: `/plans/fix-relay` draws Pause, Chat and the design link only
+(`ux-v-07-plan-en-light-1440.png`). A waiting plan draws the attention strip "Waits for your decision" and the link
+"Open the decision" pointing at `?open=decision:Q-009`
+(`ux-v-07-plan-waiting-running-work-en-light-1440.png`). `system.draining` offers exactly two acts — "Withdraw the
+stop" and "Stop now" — and lists what still runs, counted down: "Stopping when what runs is done · 1 left: execute task
+of fix-relay" (`uc-v-04-system-draining-en-light-1440.png`). `byState.test.ts` is green.
+|The check's "primary act" is drawn as the head's "Open the decision" link beside the strip, not as a primary button;
+the act opens the decision in place (`PlanView.svelte:2283-2299`).
+
+|link:../ux/verification.adoc[UX-V-07]
+|`pass`
+|The plan head shows the title "Fix Relay Transport", the id chip `fix-relay`, and the state sentence "execute ·
+running · for 2 h 10 min · task 3 of 3" (`ux-v-07-plan-en-light-1440.png`). A waiting plan shows the attention strip
+with "Open the decision" (see `UC-V-04`). No `LINK` row is empty: every link in the plan page's main area carries text
+or an accessible name. Plan settings are a dialogue, not a tab.
+|Reworded: "The Settings tab replaces the modal" is contradicted — see <<rewordings,The Reworded Checks>>. The clause is
+recorded as what is there.
+
+|link:../ux/verification.adoc[UX-V-08]
+|`fail`
+|Eight decisions are ordered blocking first; the one that blocks nothing is last
+(`ux-v-08-decisions-en-light-1440.png`). `Enter` decides a focused option: the notice reads "Decided: Rebase onto
+main", the list drops from 8 to 7, and the next decision (Q-009) is selected
+(`ux-v-08-decided-enter-en-light-1440.png`). *Fails as written* on the digit keys: `1` and `2` decide nothing — the app
+has no digit handler, and pressing `2` with the page focused leaves the decision unanswered.
+|The ordering, the next selection and the toast pass; the `1`/`2` shortcut does not exist.
+
+|link:../use-cases/verification.adoc[UC-V-06]
+|`fail`
+|A phase expands to its workflow with taken and not-taken steps — `execute` shows "CI failure not taken" and "Run the
+integration tests not taken" (`uc-v-06-phase-execute-en-light-1440.png`); a node without children has no expander
+(`uc-v-06-phase-init-en-light-1440.png`). The Intent tab shows the goal, four criteria with met/not-met state and the
+evidence, and the non-goals (`uc-v-06-intent-en-light-1440.png`). *Fails as written* on the phases: six are drawn
+(`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where `doc/design/shared/plan-view.adoc:44` names seven.
+|`process.pruned-lane` is `not verified`: the state declares only a summary and its process is the scenario's default
+(`uc-v-06-pruned-lane-en-light-1440.png`); the catalogue key `plan.node.state.not_in_plan` exists.
+
+|link:../use-cases/verification.adoc[UC-V-07]
+|`pass`
+|The recommendation names the option — "Recommended by implement: Rebase onto main" — and the evidence shows fields
+(Lines 42-58, Summary, File) (`ux-v-08-decision-open-en-light-1440.png`). A decision answered in the web app says
+"Decided: Rebase onto main"; one answered elsewhere (a `POST /mock/broadcast` of `decision.answered` with
+`channel: cli`) says "answered in the console, terminal-01: Deprecate them, delete in 0.11" and the item leaves
+(`uc-v-07-answered-elsewhere-en-light-1440.png`).
+|The check says "answered in the terminal"; the app's word is "console", which is the terminal client's own name for
+itself. The "own answer" read-back is exercised by `decisions.spec.js`, not by this walk.
 |===
 
 [#rewordings]
@@ -347,8 +407,10 @@ this walk met.
 == The Review of This File
 
 This file was checked with the AsciiDoc validators of `pm-documents:ref-asciidoc`: `asciidoc validate --path
-…/verification-results/verify-web-work-views.adoc`, and `asciidoc verify-links --file
-…/verification-results/verify-web-work-views.adoc` over it and over the changed link:../use-cases/analysis.adoc[Use
-Cases, Analysis]. The `doc-review` skill's own phases review the concept corpus of `plan-marshall-documentation`; they
-do not apply to a verification result file. What `doc-review` checks for a new document — format, links, anchors and
-agreement with the artefacts it cites — ran as the two validators, as it did for `verify-web-onboarding.adoc`.
+…/verification-results/verify-web-work-views.adoc` reports 0 errors and 0 warnings, and `asciidoc verify-links` 27
+links, 0 broken. Over the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], `verify-links` reports 39
+links, 0 broken and 0 format violations; its `validate` reports the 4 missing attributes and 7 list-formatting warnings
+the file carried before this plan, unchanged. The `doc-review` skill's own phases review the concept corpus of
+`plan-marshall-documentation`; they do not apply to a verification result file. What `doc-review` checks for a new
+document — format, links, anchors and agreement with the artefacts it cites — ran as the two validators, as it did for
+`verify-web-onboarding.adoc`.
