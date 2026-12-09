@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-24",
-  "slug": "cli-proof-of-presence-decision",
+  "id": "PLAN-251",
+  "slug": "verification-and-decision-documents-corrected",
   "workstream": "WS-05",
   "status": "staged",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 24
+  "seq": 251
 }
