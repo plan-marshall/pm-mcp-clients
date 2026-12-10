@@ -87,7 +87,7 @@ The results: `mascot-full` `289` × `360` and `577` × `720` px, `mascot-bust` `
 A reversible test (the operator's decision of 2026-11-06): the bear peeking up from the bottom edge of the rail, above the rail's foot controls.
 
 * *Drawing*: `mascot-bust`, cropped just below the shoulders so the top of the clipboard shows (<<assets>>), as the background of the rail column, anchored to its bottom edge above the foot controls, as wide as the rail.
-* *Fixed opacity*: `0.18` in the light theme, `0.12` in the dark. The bear lies under no text and no control: its box ends `--space-2` above the foot controls and below the last destination of the rail. PLAN-70's light-theme pass checks it in both themes: the nearest label keeps `4.5:1` with the bear present, and the bear stays faint enough not to draw the eye.
+* *Fixed opacity*: `0.18` in the light theme, `0.12` in the dark. The bear lies under no text and no control: its box ends `--space-2` above the foot controls and below the last destination of the rail. It holds in both themes: the nearest label keeps `4.5:1` with the bear present, and the bear stays faint enough not to draw the eye.
 * *Hidden* when the rail is collapsed (`64` px), when the rail's free height below its last destination is below `260` px, on the phone (no rail), and while the view shows a mascot figure or a mascot empty state, so a screen never shows two.
 * *Always the same*: the neutral source bust; it never changes with state or with the view.
 * *Reversible*: one class on the rail and one stylesheet rule with its asset. Removing them touches no other screen.

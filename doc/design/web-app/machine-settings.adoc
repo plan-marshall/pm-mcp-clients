@@ -57,7 +57,7 @@ Status: `AGREED`. The settings of the machine, behind ⚙ in the header of every
 └──────────────────────────────────────────────────────────────────────────────┘
 ----
 
-The page is one view with a tab per part (`/settings?tab=…`, UX-S-12): *Setup* carries ① Language, ② Harnesses, ③ Models, ④ Roles, ⑦ Plans and the documents mode; *Access* the paired devices and the network listener; *Credentials* ⑤ the credential store, ⑥ Providers and the tokens; *Consents* the remembered consents; *Retention* the cleanup's durations; *This browser* the theme and the language that belong to the browser alone (applied at once, kept in this browser, never sent to the machine; `PLAN-85`). The first tab is `/settings?tab=setup`, the addresses `/settings/machine` and `/settings/browser` are replaced by `?tab=setup` and `?tab=browser`, and the page maps the aspects onto these tabs rather than onto a column chain.
+The page is one view with a tab per part (`/settings?tab=…`, UX-S-12): *Setup* carries ① Language, ② Harnesses, ③ Models, ④ Roles, ⑦ Plans and the documents mode; *Access* the paired devices and the network listener; *Credentials* ⑤ the credential store, ⑥ Providers and the tokens; *Consents* the remembered consents; *Retention* the cleanup's durations; *This browser* the theme and the language that belong to the browser alone (applied at once, kept in this browser, never sent to the machine). The first tab is `/settings?tab=setup`, the addresses `/settings/machine` and `/settings/browser` are replaced by `?tab=setup` and `?tab=browser`, and the page maps the aspects onto these tabs rather than onto a column chain.
 
 [#aspects]
 == A Later Run of One Aspect

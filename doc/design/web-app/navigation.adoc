@@ -282,7 +282,7 @@ A shorter chain gives its strip's width to its columns: a plan of a project at `
 * *Where the window cannot show the object column (or the wizard's content) and the chat side by side*, the chat takes the space and the object becomes a hidden level; with one column there is no strip, and _Hide the chat_ returns to the object or the wizard. The object column's own levels shift left as usual.
 * *Its address* is the query `chat=open`; opening and hiding it replace the address and never push.
 * *Hiding the chat* (`Escape`, _Hide the chat_) keeps it running; _New chat_ is the chat's own act. What the chat shows is the chat design's.
-* *From the chat to an object*: a reference chip or a status card's _Open it_ (link:chat.adoc#status-cards[Chat and Voice, Status Cards]) opens the target. A target of the chat's own subject (its task, its decision, its hold, its queued revision; in a decision's chat the plan, and with it its queued revision, is another subject) replaces the object column's address and keeps `chat=open`, so it stands beside the chat (`/plans/fix-relay/tasks/TASK-4?chat=open`, a decision in place `/plans/fix-relay?open=decision:Q-007&chat=open`, an `open=` form that waits for the address model of `PLAN-143`, until which the decision's own address is pushed); closing a decision opened so replaces the address again with the one it replaced (its `open` removed, `chat=open` kept), never a history back, which would leave the plan. `chat=open` always names the chat of the object column's object (the plan), never one of an object opened in place: a decision's own chat opens at the decision's own address (`/decisions/Q-007?chat=open`). On a task's address the task stands in the object column, but a task has no chat of its own: `chat=open` there names the chat of the plan the address is in (`/plans/fix-relay/tasks/TASK-4?chat=open` is the plan's chat beside the task), and a reload restores it so. A target of another subject (another plan, the epic) is a change of object: its address is pushed without `chat`, the chat stays with its subject, and the history's back returns to it. Where the window shows one column only, every target is pushed without `chat`, so a reload shows the target, and the history's back returns to the chat (D5, the operator, 2026-11-09).
+* *From the chat to an object*: a reference chip or a status card's _Open it_ (link:chat.adoc#status-cards[Chat and Voice, Status Cards]) opens the target. A target of the chat's own subject (its task, its decision, its hold, its queued revision; in a decision's chat the plan, and with it its queued revision, is another subject) replaces the object column's address and keeps `chat=open`, so it stands beside the chat (`/plans/fix-relay/tasks/TASK-4?chat=open`, a decision in place `/plans/fix-relay?open=decision:Q-007&chat=open`); closing a decision opened so replaces the address again with the one it replaced (its `open` removed, `chat=open` kept), never a history back, which would leave the plan. `chat=open` always names the chat of the object column's object (the plan), never one of an object opened in place: a decision's own chat opens at the decision's own address (`/decisions/Q-007?chat=open`). On a task's address the task stands in the object column, but a task has no chat of its own: `chat=open` there names the chat of the plan the address is in (`/plans/fix-relay/tasks/TASK-4?chat=open` is the plan's chat beside the task), and a reload restores it so. A target of another subject (another plan, the epic) is a change of object: its address is pushed without `chat`, the chat stays with its subject, and the history's back returns to it. Where the window shows one column only, every target is pushed without `chat`, so a reload shows the target, and the history's back returns to the chat (D5, the operator, 2026-11-09).
 
 [cols="1,3,3",options="header"]
 |===
@@ -374,7 +374,7 @@ The kinds' words are `common.kind.*` (link:components-tags.adoc#kind-mark[Tags a
 The design of this document was settled by the operator's review of 2026-11-06. The width table was the one open point; the operator settled it on 2026-11-08 from a throw-away prototype of the column window on the mock runtime (`running-work`, machine `mock-machine`), which checked the window, the focus, the live region and the gap strip at `1024`, `1280` and `1440 px` and on the phone:
 
 * *Names first*: the strip shows its names wherever the window keeps two or more columns with them, and shows its marks only where the names would leave a single column (`1024 px`, rail expanded). At `1280 px` with the rail expanded the window therefore shows two columns with names rather than three with marks.
-* *A peek stretches*: while a mark of the strip shows a hidden level, the rightmost visible column fills the window, and a strip at the right edge returns to the object. A peek that ends at the object is the object's own window, since there is no level to its right to stand for (PLAN-166).
+* *A peek stretches*: while a mark of the strip shows a hidden level, the rightmost visible column fills the window, and a strip at the right edge returns to the object. A peek that ends at the object is the object's own window, since there is no level to its right to stand for.
 * *`[` and `]` beside `Ctrl+←`/`→`*, because macOS takes the latter by default.
 * *The chat takes `400 px` where `480 px` would cost a column.*
 * *The breadcrumb stays in the lens* (the operator's decision of 2026-11-08, where message 003 named the plan's breadcrumb among the links to the project page): its segments navigate as Up does, and only a project link outside the chain opens the project page.
@@ -382,38 +382,38 @@ The design of this document was settled by the operator's review of 2026-11-06. 
 The prototype is not part of the product; its findings are this document.
 
 [#rely]
-== What the Staged Plans Rely On
+== What the Views Rely On
 
-Each plan reads the parts named here; a plan that finds them changed is re-scoped before it starts.
+Each view of the app builds on the parts named here; a view that finds them changed is re-scoped before it is built.
 
 [cols="1,3",options="header"]
 |===
-|Plan |The parts of this design it relies on
+|Part |The parts of this design it relies on
 
-|The navigation engine (`PLAN-142`, `PLAN-143`, `PLAN-144`)
-|<<window>> and <<gap-strip>> on `TriagePage` as the column engine, and the side column of <<side-columns>> on `TriagePage` and `WizardPage` with the props of link:components.adoc#triage-page[Components, TriagePage] (`PLAN-142`); <<url>> in the address sync, with the app's mark in `history.state` and the remembered place filled only at the two entry points (`PLAN-143`); <<up>>: Up and the breadcrumb with its `KindMark`s in `TopBar`, the lens segment and Up from a project pushing the lens's unfilled list (`PLAN-144`); the rail's lens from the route (<<lenses>>); the caller stack and the in-page Backs removed; <<keys>>; the work list beside a plan (the task of `web-moving-between-plans`)
+|The navigation engine
+|<<window>> and <<gap-strip>> on `TriagePage` as the column engine, and the side column of <<side-columns>> on `TriagePage` and `WizardPage` with the props of link:components.adoc#triage-page[Components, TriagePage]; <<url>> in the address sync, with the app's mark in `history.state` and the remembered place filled only at the two entry points; <<up>>: Up and the breadcrumb with its `KindMark`s in `TopBar`, the lens segment and Up from a project pushing the lens's unfilled list; the rail's lens from the route (<<lenses>>); the caller stack and the in-page Backs removed; <<keys>>; the work list beside a plan
 
-|`PLAN-52` (Running work)
+|Running work
 |<<levels>>: the project list column, running and ended, by plan and by epic and the follow mode as modes in the address (<<url>>); the remembered place without the mode, so the rail opens running work (<<url>>)
 
-|`PLAN-55`, `PLAN-58` (the plan, the epic)
+|The plan and the epic
 |<<column-types>>: the object column and the list column; the plan's tabs Process, Intent and Changes (link:../shared/plan-view.adoc#tabs[Plan View, The Tabs of the Web App], link:plan-view-interaction.adoc[Plan View Interaction]) and the epic's tabs Plans, Intent, Landings, Reviews and Events (link:../shared/epic-view.adoc#tabs[Epic View, The Tabs of the Web App]) as `tab=` (<<url>>); the decision of a waiting plan in place (<<lenses>>); the chat as a side column (<<side-columns>>)
 
-|`PLAN-59` (Projects)
+|Projects
 |the one project page as the Projects lens's object (<<lenses>>)
 
-|`PLAN-51` (Decisions)
+|Decisions
 |the list and one decision; the next decision after deciding is a replace (<<url>>); `Enter` decides (<<keys>>)
 
-|`PLAN-49` (What waits)
+|What waits
 |What waits as a launcher (<<lenses>>); its rows (<<kinds>>); the bottom bar (<<phone>>)
 
-|`PLAN-62` (the phase tree)
+|The phase tree
 |the phase tree as the plan's list of children (<<levels>>) and in its tab _Process_, `node=` written only with that tab (<<url>>); plain arrows stay with the tree (<<keys>>)
 
-|The web chat packages (`PLAN-135`, `PLAN-136`, `PLAN-137`)
-|<<side-columns>>: no side column of their own; they render inside the landed side column (`PLAN-142`) and open target references in place beside the chat through the landed address model (`PLAN-143`, `open=`)
+|The web chat packages
+|<<side-columns>>: no side column of their own; they render inside the app's side column and open target references in place beside the chat through its address model (`open=`)
 
-|`PLAN-60`, `PLAN-85` (settings)
+|Settings
 |the tabs of the settings as `tab=` (<<url>>), `/settings/machine` and `/settings/browser` replaced by their tabs
 |===
