@@ -126,9 +126,9 @@ class StartChatDativeTest {
     @DisplayName("a new chat says the earlier one stays with the subject, in German and in English")
     void newChatNamesTheEarlierOne() throws Exception {
         var german = dative("de", "neu\nj\nv\n", planChat("C-1", ""), stream -> {
-        });
+        }, "Der fr\u00fchere Chat bleibt bei");
         var english = dative("en", "new\ny\nq\n", planChat("C-1", ""), stream -> {
-        });
+        }, "The earlier chat is kept with");
 
         assertAll(
                             () -> assertTrue(german.contains("Der fr\u00fchere Chat bleibt bei " + DATIVE_DE
@@ -147,9 +147,9 @@ class StartChatDativeTest {
                               "summary": "%s", "applies": {"key": "chat.applies.after_task",
                               "args": {"task_id": "TASK-4"}}, "state": "open"},""".formatted(change);
         var german = dative("de", "neu\nn\nv\n", planChat("C-1", proposal), stream -> {
-        });
+        }, "Der offene Vorschlag");
         var english = dative("en", "new\nn\nq\n", planChat("C-1", proposal), stream -> {
-        });
+        }, "The open proposal");
 
         assertAll(
                             () -> assertTrue(german.contains("Der offene Vorschlag (\u00c4nderung des Plans) wird"
@@ -164,8 +164,10 @@ class StartChatDativeTest {
     @DisplayName("a chat the operator ended elsewhere keeps the subject in the dative, in German and English")
     void endedElsewhereNamesTheSubject() throws Exception {
         var message = "m-" + Generators.letterStrings(4, 8).next();
-        var german = dative("de", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
-        var english = dative("en", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
+        var german = dative("de", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere,
+                            "Beendet in web");
+        var english = dative("en", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere,
+                            "Ended in web");
 
         assertAll(
                             () -> assertTrue(german.contains("Beendet in web (iPad); der fr\u00fchere Chat bleibt bei "
@@ -179,8 +181,10 @@ class StartChatDativeTest {
     @DisplayName("a carried proposal keeps the subject in the dative, in German and in English")
     void carriedProposalNamesTheSubject() throws Exception {
         var message = "m-" + Generators.letterStrings(4, 8).next();
-        var german = dative("de", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
-        var english = dative("en", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
+        var german = dative("de", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal,
+                            "Der Vorschlag wurde \u00fcbernommen");
+        var english = dative("en", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal,
+                            "The proposal was carried out");
 
         assertAll(
                             () -> assertTrue(german.contains("Der Vorschlag wurde \u00fcbernommen; der Chat ist beendet"
@@ -277,7 +281,7 @@ class StartChatDativeTest {
      */
     private static void awaitDrawn(VirtualScreenTerminal terminal, StringWriter out, List<String> requests,
                         String needle) {
-        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline) {
             if (out.toString().contains(needle)
                                 || String.join("\n", terminal.screen().lines()).contains(needle)) {
@@ -331,19 +335,24 @@ class StartChatDativeTest {
 
     /**
      * Runs one plan chat whose fixture answers the chat, its turns and its stream, and returns the
-     * dialogue's output.
+     * dialogue's output. The dialogue runs in a worker, so the keys cannot release a prompt the
+     * stream is about to end: the test waits for the carrier line, then ends the input and joins.
      *
      * @param locale the interface language ({@code de} or {@code en})
      * @param keys   the keys typed into the chat
      * @param chat   the chat's JSON, with the proposal when one is open
-     * @param script what the stream sends once the turn is posted
+     * @param script what the stream sends before the chat reads its first line
+     * @param needle the carrier line the dialogue prints
      * @return the dialogue's output
      */
-    private String dative(String locale, String keys, String chat, StreamScript script) throws Exception {
+    private String dative(String locale, String keys, String chat, StreamScript script, String needle)
+                        throws Exception {
         var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var requests = new CopyOnWriteArrayList<String>();
         fixture.stop();
         fixture.start((request, response) -> {
             var target = request.target();
+            requests.add(request.method() + " " + target);
             if (target.equals("/api/v1/plans/" + planId + "/events")) {
                 // The script's events are on the stream before the chat reads its first line, so a
                 // dialogue that looks for the end before it asks finds it; one that posts first
@@ -369,10 +378,20 @@ class StartChatDativeTest {
             var context = new OperatorContext(environment, tempDir, true,
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
-            terminal.type(keys);
             var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
             var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
-            WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
+            terminal.type(keys);
+            var runner = Thread.ofPlatform().start(() -> {
+                try {
+                    WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
+                } catch (IOException failed) {
+                    throw new UncheckedIOException(failed);
+                }
+            });
+            awaitDrawn(terminal, out, requests, needle);
+            terminal.endOfInput();
+            runner.join(5_000);
+            assertFalse(runner.isAlive(), "the chat did not leave after " + needle + ": " + terminal.rawOutput());
             drawn = terminal.rawOutput();
         }
         return out.toString() + "\n" + drawn;

@@ -271,10 +271,25 @@ class AnswerChatTest {
         });
 
         var message = "m-" + Generators.letterStrings(4, 8).next();
-        var code = run("en", "h\n" + message + "\n\n", "answer", "Q-007", "-i");
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "en_US.UTF-8");
+        var outcome = new AtomicReference<Integer>();
 
+        try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), terminal::terminal, null);
+            terminal.type("h\n" + message + "\n\n");
+            var runner = Thread.ofPlatform().start(() -> outcome.set(PmOperator.execute(context, new PrintWriter(out),
+                                new PrintWriter(err), new String[]{"answer", "Q-007", "-i"})));
+            awaitDrawn(terminal, "is answered; the chat has ended with it");
+            terminal.endOfInput();
+            runner.join(5_000);
+            assertFalse(runner.isAlive(), "the decision did not leave after the notice: " + terminal.rawOutput());
+        }
+
+        var code = outcome.get();
         assertAll(
-                            () -> assertEquals(0, code, requests + " / " + err),
+                            () -> assertEquals(0, code == null ? -1 : code, requests + " / " + err),
                             () -> assertTrue(out.toString().contains("Q-007 is answered; the chat has ended with it."),
                                                 requests + " / " + out));
     }
