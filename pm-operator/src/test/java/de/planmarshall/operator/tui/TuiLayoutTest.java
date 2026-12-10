@@ -398,17 +398,20 @@ class TuiLayoutTest {
         var plan = layout.render(new TuiScreen("fix-relay", TuiLevel.Kind.PLAN, screen(0, 3).rows(),
                                                 0, "", false, true, 0, TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, "en", 0)),
                             80, 24).getLast().toString().strip();
+        var wide = layout.render(new TuiScreen("Running work", TuiLevel.Kind.OVERVIEW,
+                            screen(0, 3).rows(), 0, "", false, true, 5), 200, 24).getLast().toString().strip();
 
         assertAll(
-                            () -> assertTrue(overview.contains("? help"), overview),
                             () -> assertTrue(overview.contains("q leave"), overview),
-                            () -> assertFalse(overview.contains("? more"),
-                                                "nothing was left out, so nothing names a left-out key: " + overview),
+                            () -> assertTrue(overview.contains("?"), overview),
+                            () -> assertFalse(overview.contains("? help"),
+                                                "a footer that left cells out ends with ? more alone: " + overview),
                             () -> assertTrue(activity.contains("Enter open"), activity),
                             () -> assertTrue(activity.contains("a actions"), activity),
-                            () -> assertTrue(activity.contains("q leave"), activity),
                             () -> assertTrue(activity.contains("? help"), activity),
-                            () -> assertFalse(activity.contains("? more"), activity),
+                            () -> assertFalse(activity.contains("? more"),
+                                                "the activity's footer fits, so it keeps ? help: " + activity),
+                            () -> assertTrue(activity.contains("q leave"), activity),
                             () -> assertTrue(plan.contains("Enter"), plan),
                             () -> assertTrue(plan.contains("Esc back"), plan),
                             () -> assertTrue(plan.contains("a actions"), plan),
@@ -417,6 +420,11 @@ class TuiLayoutTest {
                             () -> assertTrue(plan.contains("?"), "the ? key is present, as ? more: " + plan),
                             () -> assertTrue(plan.contains("? more"),
                                                 "a footer that left cells out names them: " + plan),
+                            () -> assertFalse(plan.contains("? help"),
+                                                "? more stands for the ? key: no second ? help takes its room: " + plan),
+                            () -> assertTrue(wide.contains("? help"), wide),
+                            () -> assertFalse(wide.contains("? more"),
+                                                "a footer that left nothing out advertises no ? more: " + wide),
                             () -> assertFalse(plan.contains("\u2026"), plan),
                             () -> assertFalse(overview.contains("\u2026"), overview),
                             () -> assertFalse(activity.contains("\u2026"), activity)
