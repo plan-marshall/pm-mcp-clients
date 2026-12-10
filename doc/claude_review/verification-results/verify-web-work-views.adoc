@@ -15,12 +15,16 @@ link:../use-cases/verification.adoc[Use Cases, Verification] (`UC-V-04`, `UC-V-0
 link:../cross-cutting/verification.adoc[Cross-Cutting, Verification] (`CC-V-08`). Each check ran against the mock
 runtime in the Playwright browser that stands in for Chrome, paired per session.
 
-The table carries eighteen checks: **twelve `pass`**, **one `not verified`** (`UX-V-05`) and **five `fail`** (`UX-V-04`,
-`UX-V-06`, `UX-V-08`, `UC-V-06`, `CC-V-08`). The counting rule, one verdict per row: a check is `pass` when the clauses
-its row names hold, with any clause a run could not read named `not verified` beside it; it is `not verified` when the
-check's whole verdict rests on a clause no run could read; a contradicted clause makes it `fail`. This record re-decided
-`UC-V-08`: its "counts disagree" verdict was a mock-fixture oddity, not an app defect, so the check passes with its
-unfeedable chat clause and its screenshot-only clauses named `not verified` beside it. Nothing that was found was fixed.
+The table carries eighteen checks: **eight `pass`** (`UX-V-01`, `UX-V-02`, `UX-V-03`, `UX-V-07`, `UX-V-09`, `UX-V-12`,
+`UC-V-04`, `UC-V-07`), **five `not verified`** (`UX-V-05`, `UX-V-10`, `UX-V-11`, `UC-V-08`, `UC-V-10`) and **five
+`fail`** (`UX-V-04`, `UX-V-06`, `UX-V-08`, `UC-V-06`, `CC-V-08`). The counting rule, one verdict per row and applied to
+every row: a check is `pass` only when every clause it carries is verified; a check with any clause `not verified` and
+no contradicted clause is `not verified`, with its verified clauses named beside it; a contradicted clause makes the
+check `fail`. The rule was re-applied to every row on 2026-12-10 (PLAN-253): `UX-V-10`, `UX-V-11`, `UC-V-08` and
+`UC-V-10` carry clauses no run could read, so each is `not verified` rather than `pass`, with the clauses it did verify
+named in its row. `UC-V-08`'s counts are re-read below: the epic head's figure is computed from the rows it draws, so
+head and rows agree, and the ended work's read-only chat stays `not verified` for the mock's missing detail route.
+Nothing that was found was fixed.
 
 The re-grounding of 2026-12-07 and the emit refresh of 2026-12-09 bind over the body of the plan where they differ.
 They name the check texts that had to be reworded before running, and this document says where each rewording was
@@ -124,7 +128,7 @@ a flex row per plan whose fields flow, and a real table for the ended work. The 
 past the viewport at 1440 and is reached by the table's own horizontal scroll; the columns are aligned within it.
 
 |link:../ux/verification.adoc[UX-V-10]
-|`pass`
+|`not verified`
 |The start shows the three steps (`① ─ ② ─ ✓`). Step 1 offers two choices, each with its own act ("Start from
 sources", "Choose a recipe"). Step 2 has one primary act, "Continue", disabled and explained ("waits for 1 source")
 (`ux-v-10-start-step2-ready-en-light-1440.png`). Back is drawn where the entry's contract offers it: on the recipe step
@@ -133,10 +137,11 @@ entry answers 404 afterwards, and the app leaves the flow for `/projects`
 (`ux-v-10-abandoned-en-light-1440.png`).
 |Back is `not verified` for step 2 itself: the `start.sources` state of the mock offers no `back` link (its links are
 `add_description`, `pick`, `add_issue`, `add_lesson`, `add_local_changes`, `add_pull_request`, `start`, `abandon`), so
-the client correctly draws none there.
+the client correctly draws none there. Under the counting rule the check is therefore `not verified`; the three steps,
+the one primary act per step, Back on the recipe step and the abandoned start are verified.
 
 |link:../ux/verification.adoc[UX-V-11]
-|`pass`
+|`not verified`
 |Epic waits name their since as a `<time datetime="2026-10-16T09:28:00Z">last month</time>` beside the wait line
 (`epic.views.wait.dependency`; `ux-v-11-epic-en-light-1440.png`). The project's release and unenrol live in its Setup
 tab under "Ending the project" (`Release the project…`, `Unenrol the project…`;
@@ -147,7 +152,8 @@ tab under "Ending the project" (`Release the project…`, `Unenrol the project�
 `project-explorer.adoc:108,112-115`), and "epic waits show since" is rendered as the relative time beside the wait. The
 designer clause is half `not verified`: the state `designer.unit-invalid` names one finding in its facts, but the
 mock's validate answers "Valid: the runtime would load it.", so no finding is drawn and the jump to its line cannot be
-seen (`ux-v-11-designer-results-en-light-1440.png`).
+seen (`ux-v-11-designer-results-en-light-1440.png`). Under the counting rule the check is `not verified`; the since of
+the waits, the release and unenrol in the Setup tab and the unread reports are verified.
 
 |link:../ux/verification.adoc[UX-V-12]
 |`pass`
@@ -165,27 +171,29 @@ the tab still read the id (`CC-V-04` of the texts record, filed there as `-003`)
 this head, and the check stays `pass`.
 
 |link:../use-cases/verification.adoc[UC-V-08]
-|`pass`
+|`not verified`
 |By plan and by epic hold the same three plans (`drop-legacy-api`, `fix-relay`, `relay-metrics`); only their order
 differs (`uc-v-08-overview-by-epic-en-light-1440.png`). The epic Intent tab is filled — destination, completion
 review with met/not-met done-when and evidence, non-goals, "Not yet specified", per-plan done-when
 (`uc-v-08-epic-intent-en-light-1440.png`). The findings review opens on the first open item, F-0004 "Reconnect loses
 the last event" (`uc-v-08-findings-review-en-light-1440.png`).
-*Re-decided from the code, not from the screenshot*: the counts are no disagreement.
-`OverviewView.svelte:1065-1074` computes "running" from the drawn plans (`getEpicPlans(...).length`) and "staged"
-from `staged_plans_count`, which by design has no rows; in the mock (`running-work.json:440-475`) `drop-legacy-api`
-carries no `epic_id`, so it falls under "without epic", and "five named plans against three drawn" counts staged plans
-as if they were rows. That is a mock-fixture oddity (`running_plans_count` 1 with two plans carrying the epic id), not
-an app defect.
+*Re-read on 2026-12-10 (PLAN-253) from the code and the fixture, not from the screenshot*: the epic head's "running"
+figure is the number of plans the view draws for the epic (`OverviewView.svelte:1065-1070`, drawn at `:1584`), so the
+head and the rows agree inside the view. The epic resource's own count differs: `running-work.json` gives
+`relay-hardening` `running_plans_count` 1, while two plans carry its id — `fix-relay` (`running`) and `relay-metrics`
+(`paused`, `epic_id: relay-hardening`) — so the view counts the paused `relay-metrics` as running. `drop-legacy-api`
+carries no `epic_id` and falls under "without epic". The earlier "five named plans against three drawn" compared
+`staged_plans_count` with rows, which is a reading error, not a mock-fixture oddity.
 |The read-only chat clause is `not verified`: no scenario declares an ended plan's or an ended epic's detail route, so
 `/plans/fix-relay-v1` and `/epics/relay-hardening-v1` answer "This entry does not exist"
 (`uc-v-08-ended-plan-chat-en-light-1440.png`, `uc-v-08-ended-epic-en-light-1440.png`). PLAN-239 landed as #782 on
 `main`, so the ended-epic dock is fixed; only the mock's missing detail route keeps the clause unverified. The two
 clauses only a screenshot can decide ("Intent filled", "findings opens on F-0004") are `not verified` beyond the two
-captures named above.
+captures named above. Under the counting rule the check is therefore `not verified`, not `pass`: the three clauses no
+run could read would have to be verified for a `pass`. The plans, the groupings, the waits and the counts match hold.
 
 |link:../use-cases/verification.adoc[UC-V-10]
-|`pass`
+|`not verified`
 |The identity step shows the id ("Id (used in commands, never changes)"), the name, and the pilot ("this version of
 PM-MCP runs plans only in pilot projects") (`uc-v-10-identity-step-en-light-1440.png`). `/start` without a project
 shows the error pattern with its act, "Choose a project" (`uc-v-10-start-no-project-en-light-1440.png`). A gate that
@@ -194,7 +202,8 @@ onboarding" (`uc-v-10-start-refused-entry-en-light-1440.png`). Leaving the start
 |Two clauses are `not verified`. The terminal step ("This step needs a terminal", the command, "Check again";
 `ProjectOnboardingView.svelte:801-828`) is drawn only at step 3 of a run without a captured build environment, and the
 mock's two being-added runs stand at step 2 and step 5. A gate that does not answer within 20 s has no state in the
-mock; the refused gate is the closest state and is shown above.
+mock; the refused gate is the closest state and is shown above. Under the counting rule the check is `not verified`;
+the identity step, `/start` without a project, the refused gate and the abandoned start are verified.
 
 |link:../cross-cutting/verification.adoc[CC-V-08]
 |`fail`
@@ -203,13 +212,20 @@ items (`CleanupView.svelte:191-494`, `selectedFreedBytes`), the system banner's 
 `freed_bytes` (`reports-and-system.json:678,697`, both 1997956704) — a selection against a total. Both views call the
 figure "frees" and neither says "selected" or "total" (`system.en.properties`, the summary and banner keys), and
 neither states "showing n of m", so for a reader the two numbers still disagree, which is what `CC-V-08` asks about.
-*The cleanup's counts do* disagree as well: the summary says "12 plans · 2 epics · 40 logs · 5 read reports · 1
-unenrolled project" and its own detail list holds 3 plans and 1 epic, with no "showing n of m" bridging 12 to 3
-(`cc-v-08-cleanup-en-light-1440.png`). The overview's epic counts are a mock-fixture oddity, not a disagreement (see
-`UC-V-08`). The roles agree ("31 roles assigned" against the settings' "31 roles"), and the epic's Landings tab agrees
-with itself ("1 landing" over its one row) (`cc-v-08-onboarding-completed-en-light-1440.png`,
+*The cleanup's counts are `not verified`, not a second disagreement*: the screenshot read shows the summary's "12
+plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project" beside a detail list of 3 plans and 1 epic
+(`cc-v-08-cleanup-en-light-1440.png`), but no run measures two figures for one set. `FixtureConsistencyTest` shows the
+summary is the sum of the project items (`summaryIsTheSumOfTheProjectItems`, `assertCleanupAgrees`: plans 12 is the
+sum of the projects' `plans_count`), so the 3 rows are projects and the 12 is plans across them; only the screenshot's
+reading put the two side by side. The overview's epic counts are re-read on `UC-V-08`: the head's figure is the rows
+the view draws, so head and rows agree, and the epic resource's own `running_plans_count` is a separate number. The
+roles agree ("31 roles assigned" against the settings' "31 roles"), and the epic's Landings tab agrees with itself ("1
+landing" over its one row) (`cc-v-08-onboarding-completed-en-light-1440.png`,
 `ux-v-12-settings-machine-en-light-1440.png`, `cc-v-08-epic-landings-en-light-1440.png`).
-|The freed-size pair and the cleanup's counts keep the fail; the draining banner does not, on re-reading the scenario.
+|The freed-size pair keeps the fail: it is read from the code and the fixture, not from a screenshot, and the two
+figures are 1.3 GB and 1.9 GB under one word. The cleanup's counts are `not verified`, because the only evidence for a
+disagreement is the screenshot read and the fixture is consistent. The draining banner does not fail, on re-reading the
+scenario.
 The banner renders the latest `runtime.draining` event: the fixture sends two remaining items at 800 ms and one at 1800
 ms (`reports-and-system.json:2780-2813`), and `runtime.ts:1417-1437` replaces the banner's `drainInfo` from that event's
 `remaining_items`, so "1 left: execute task of fix-relay" matches the state at the capture time. The `facts.blockers`
@@ -253,6 +269,11 @@ sees them: `SettingsView.svelte:1739` (`.settings-view { max-width: 64rem }`), `
 (`.projects-lens { max-inline-size: 1400px }`).
 |The test's list covers the seven views on the four templates — System, Reports, Start, Epic, Inbox, Decisions, Plan.
 The three offenders are views the templates have not taken over, which is exactly where the test cannot look.
+*Note of 2026-12-10 (PLAN-253):* PLAN-249 (#794) moved those three views onto the templates and appended their page
+roots to the guard's list (`pageWidth.test.ts:33-37`), and the three `max-width` rules are gone at head — read in
+`SettingsView.svelte`, `CleanupView.svelte` and `ProjectExplorerView.svelte`, none of which caps its page root any
+more. The fail is therefore a fact of the verified commit `b818009e` that the head no longer shows; the check's wording
+stands, and no walk was re-run.
 
 |link:../ux/verification.adoc[UX-V-05]
 |`not verified`
@@ -355,8 +376,10 @@ the wait.
 
 |`UC-V-08`
 |"Waits show since" → rendered; "Ended work offers a read-only chat" → `not verified` (no ended detail route in the
-mock; PLAN-239 landed as #782). "The epic's counts disagree with its rows" → not a defect: the counts come from the
-drawn plans and a staged count that has no rows, and the mock's `drop-legacy-api` carries no `epic_id`.
+mock; PLAN-239 landed as #782). "The epic's counts disagree with its rows" → contradicted: the head's figure is the
+rows the view draws (`OverviewView.svelte:1065-1070`), so head and rows agree; the epic resource's own
+`running_plans_count` is 1 while two plans carry its id, one of them paused, which the row records as a note. Under the
+counting rule the check is `not verified`, not `pass`.
 
 |`UC-V-06`
 |Six phases are drawn against the design's seven. The check therefore fails by design and is filed as a finding.
@@ -369,55 +392,64 @@ assertion exists; `not verified`, and none was written.
 [#matrix]
 == The Verdict Matrices
 
-Four rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] move to `conforms` on this record's evidence:
-`UC-PLN-2`, `UC-PLN-5`, `UC-PRJ-1`, and `UC-PLN-4` on the corrected `UC-V-08`. Two rows an earlier draft of this record
-moved to `conforms` (UC-CTL-1 on `UC-V-04`, UC-CTL-3 on `UC-V-08`) move back to `partial`, because each lacks evidence for
-`conforms`. `UC-SYS-1` stays `conforms`: the later `runtime.draining` event it renders carries one remaining item, so the
-earlier "one of two" reading was wrong.
+Four rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] moved to `conforms` on this record's evidence
+when it was taken: `UC-PLN-2`, `UC-PLN-5`, `UC-PRJ-1`, and `UC-PLN-4` on the corrected `UC-V-08`. Two rows an earlier
+draft of this record moved to `conforms` (UC-CTL-1 on `UC-V-04`, UC-CTL-3 on `UC-V-08`) moved back to `partial`, because
+each lacks evidence for `conforms`. `UC-SYS-1` stays `conforms`: the later `runtime.draining` event it renders carries
+one remaining item, so the earlier "one of two" reading was wrong.
+
+The rows were re-decided on 2026-12-10 (PLAN-253) under one counting rule for the matrix, the rule of the checks above:
+a row is `conforms` only when the evidence covers every clause the use case names; a row with a clause no run could
+read, and no contradicted clause, is `not verified` with the clauses the record did verify named beside it; a
+contradicted or absent behaviour keeps it `partial` or `missing`. The rule this record applied before — a clause the
+mock cannot feed does not hold a row open — is withdrawn: it let three rows read `conforms` on a clause no run had
+seen, which is the defect being corrected here. The table states what this record's evidence supports; the matrix in
+link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] carries the resulting verdicts.
 
 |===
 |Use case |Before |After |Why
 
 |UC-PLN-2 (Decide What a Plan Asks)
-|`partial` |`conforms` |`UC-V-07`: the recommendation names the option ("Recommended by implement: Rebase onto main"),
-the evidence shows fields (Lines, Summary, File), and the notice names the answer ("Decided: Rebase onto main");
-a decision answered from the console says so ("answered in the console, terminal-01: …")
+|`partial` |`not verified` |`UC-V-07`: the recommendation names the option ("Recommended by implement: Rebase onto
+main"), the evidence shows fields (Lines, Summary, File), and the notice names the answer ("Decided: Rebase onto main");
+a decision answered from the console says so ("answered in the console, terminal-01: …"). The walk did not open the
+page's answer "in my own words", so that clause of the use case is unmeasured and the row is `not verified`
 
 |UC-PLN-5 (Follow an Epic)
 |`partial` |`conforms` |`UC-V-08`: the epic's head, workstreams, sources, landings, findings, events and filled Intent
-tab are drawn, and every wait carries its `<time>` since; the counts are not an app defect (see `UC-V-08`)
+tab are drawn, and every wait carries its `<time>` since; the head's counts are computed from the rows it draws
 
 |UC-PLN-4 (See What Runs, Across Projects)
-|`partial` |`conforms` |`UC-V-08` corrected: both groupings hold the same plans and the epic counts are a mock-fixture
-oddity, not a disagreement; the ended work's read-only chat is a mock `not verified` clause, which by the rule below does
-not hold the row open
+|`partial` |`not verified` |`UC-V-08`: both groupings hold the same plans and the head's counts agree with the rows it
+draws, but the ended work's read-only chat is `not verified` (the mock declares no ended detail route), so the use
+case's ended-work clause is unmeasured
 
 |UC-PRJ-1 (Onboard a Project)
-|`deviates` |`conforms` |`UC-V-10`: the identity step carries the id, the name and the pilot; the terminal contact is
-the build environment's own, not the identity's
+|`deviates` |`not verified` |`UC-V-10`: the identity step carries the id, the name and the pilot, but the terminal step
+and the 20 s gate are `not verified` in the mock, so two clauses of the use case are unmeasured
 
 |UC-CTL-1 (Control a Plan)
-|`conforms` |`partial` |`UC-V-04` verifies the strip and the in-place decision, but this walk did not measure the pause
-confirm buttons' styling the old reason named, so the row moves back to `partial` on that unmeasured clause
+|`partial` |`not verified` |`UC-V-04` verifies the attention strip and the in-place decision; the pause confirm
+buttons' styling the old reason named was not measured by this walk, so the row is `not verified`, not `partial`
 
 |UC-CTL-3 (Review an Epic's Findings or Watches)
-|`conforms` |`partial` |`UC-V-08`: the review opens on the first open item (F-0004), but "its counts agree with the
-epic's card" is not evidenced by this walk; the row moves back to `partial`
+|`conforms` |`not verified` |`UC-V-08`: the review opens on the first open item (F-0004), but "its counts agree with
+the epic's card" is not evidenced by this walk; the clause is unmeasured, so the row is `not verified`
 |===
 
-Three rows stay open: **UC-PLN-1** (`partial`, because the phase workflow and the Intent tab are drawn (`UC-V-06`) but
-the plan tree draws six phases where the design names seven) and the two rows that move back above. The rule the walk
-applied: a clause the mock cannot feed is `not verified` and does not hold a row open; a clause the walk did not measure
-keeps the row at its old verdict; a clause the record contradicts keeps it open.
+One row stays open as a defect: **UC-PLN-1** (`partial`, the plan tree draws six phases where the design names seven,
+`UC-V-06`). An unmeasured clause is no longer a reason to leave a row open: it is `not verified` and holds the row
+there, with the clauses the record did verify named beside it. A contradicted or absent behaviour is what keeps a row
+`partial` or `missing`.
 
-The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the two disagreeing pairs it keeps (the
-freed size and the cleanup counts) are in the finding below.
+The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the one disagreeing pair it keeps (the
+freed size) is in the finding below.
 
 [#results]
 == What the Checks Found
 
 Five checks fail and are routed to the epic inbox of `ui-improvements`: four as one `finding` message each, and
-`UC-V-06` twice (the filing fact below). `UC-V-08` is now `pass`, not a defect: see its row.
+`UC-V-06` twice (the filing fact below). `UC-V-08` is `not verified`, not a defect and not a `pass`: see its row.
 
 . *`UX-V-04`* — three views set their own page width, outside the test's reach: `SettingsView.svelte:1739`, `CleanupView.svelte:704`, `ProjectExplorerView.svelte:1698`. Plans concerned: the settings place (PLAN-60), the cleanup view (PLAN-54) and the projects lens (PLAN-59).
 
@@ -427,7 +459,7 @@ Five checks fail and are routed to the epic inbox of `ui-improvements`: four as 
 
 . *`UC-V-06`* — the plan tree draws six phases (`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where the design names seven, including `sanity-check`. Plans concerned: `PLAN-55-web-plan-page` (the phase tree) and the owed seven-phases staging (doc-review of 2026-11-24, § 2).
 
-. *`CC-V-08`* — the cleanup's freed size reads "frees 1.3 GB" on its page (the selected items) and "frees 1.9 GB" in the system banner (the summary total), with neither labelled as selection or total and no "showing n of m"; its summary names 12 plans while its own detail list holds 3, with no "showing n of m". Plan concerned: `PLAN-54-web-reports-and-designer` (the cleanup). The draining banner is no longer part of the finding (see its row).
+. *`CC-V-08`* — the cleanup's freed size reads "frees 1.3 GB" on its page (the selected items) and "frees 1.9 GB" in the system banner (the summary total), with neither labelled as selection or total and no "showing n of m". Plan concerned: `PLAN-54-web-reports-and-designer` (the cleanup). The cleanup's 12-versus-3 counts are `not verified`, not part of the finding: the fixture is consistent (`FixtureConsistencyTest`), and only the screenshot read put the summary's plan total beside the project rows. The draining banner is no longer part of the finding (see its row).
 
 The filing has one fact worth recording, because an earlier draft read it wrong: the inbox messages `-004` and `-005`
 both file `UC-V-06` (the same six-phase defect), and no message files `UC-V-08` because it is not a defect. The six
@@ -463,11 +495,13 @@ the repository; what follows is the record of each, with the command or the stat
 == The Review of This File
 
 This file was checked with the AsciiDoc validators of `pm-documents:ref-asciidoc` and the content review: `asciidoc
-validate` reports 0 errors and 0 warnings, `asciidoc verify-links` 29 links, 0 broken, and `docs review` 0 issues (1
-file). Over the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], `verify-links` reports 39 links, 0 broken
+validate` reports 0 errors and 0 warnings, `asciidoc verify-links` 30 links, 0 broken, and `docs review` 0 issues (1
+file). Over the changed link:../use-cases/analysis.adoc[Use Cases, Analysis], `verify-links` reports 40 links, 0 broken
 and 0 format violations; its `validate` reports 0 errors and 0 warnings after this correction brought the document's
 header and list wrapping to the validator's standard (it carried 4 missing attributes and 7 list-formatting warnings
-before). The runs' outputs are in `.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/`; the
+before). Both counts were taken again on 2026-12-10 (PLAN-253) over the re-decided rows and are one higher than
+PLAN-251's, because each document gained one cross-reference to the sibling record. The runs' outputs are in
+`.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/`; the
 landing's file `.plan/temp/rb-65-verify-web-work-views/doc-review-run.txt` (28 links, the analysis file's 4 errors and 7
 warnings) is still on this machine but is the landing's, and nothing under `.plan/temp/` is committed. The
 `doc-review` skill's own phases review the concept corpus of

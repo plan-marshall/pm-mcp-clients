@@ -139,7 +139,7 @@ Resolves: UC-F-19 to UC-F-21.
 [#UC-P-06]
 === UC-P-06: Overview and epic agree with themselves
 
-Status:: `open` — `UC-V-08` `fail`: the epic counts disagree with the rows ("3 plans · 1 epic" over three drawn rows, one of them under "without epic"), and no "showing n of m" bridges them (`../verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `UC-V-08` `not verified`: the ended work's read-only chat has no detail route in the mock, and the "Intent filled" and "findings opens on F-0004" clauses rest on two captures only; the plans, the groupings, the waits and the head's counts (computed from the rows the view draws) hold (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UC-F-23 to UC-F-26, UC-F-29.
 
@@ -153,7 +153,7 @@ Resolves: UC-F-23 to UC-F-26, UC-F-29.
 [#UC-P-07]
 === UC-P-07: Project onboarding and the start gate
 
-Status:: `done` — `PLAN-53` (`web-start-wizard`) and `PLAN-59` (`web-projects-and-onboarding`); `UC-V-10` `pass` (the terminal step and the 20 s gate are `not verified`).
+Status:: `open` — `PLAN-53` (`web-start-wizard`) and `PLAN-59` (`web-projects-and-onboarding`) built the flow, but `UC-V-10` is `not verified`: the terminal step and the 20 s gate are `not verified` in the mock, and a check is `pass` only when every clause it carries is verified (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UC-F-31, UC-F-34 to UC-F-37.
 

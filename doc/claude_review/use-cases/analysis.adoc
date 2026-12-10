@@ -64,7 +64,7 @@ follows the engine catalogue and shows the install hints, and the per-harness ca
 
 |link:{uc}/01-onboarding.adoc#UC-ONB-5[UC-ONB-5]
 |Choose the Models for the Work
-|`conforms`
+|`not verified`
 |Selection present; the recommendation block and the "recommended" marker are drawn, and a harness that cannot list
 its models gets a field (UC-V-05). The mock carries no recommendation, so that clause is `not verified`.
 
@@ -86,12 +86,13 @@ assignable (UC-V-05).
 
 |link:{uc}/01-onboarding.adoc#UC-ONB-9[UC-ONB-9]
 |Choose How Plans Run by Default
-|`conforms`
-|Plain names, one sentence per axis, and a choice per variant (UC-V-05).
+|`not verified`
+|Plain names, one sentence per axis, and a choice per variant (UC-V-05). No mock state carries an unavailable variant,
+so the "variants that need a missing provider disabled with the reason" clause is `not verified`.
 
 |link:{uc}/01-onboarding.adoc#UC-ONB-10[UC-ONB-10]
 |Change the Machine's Settings
-|`conforms`
+|`not verified`
 |Aspects and consents present; one settings place with its tabs (UC-F-11). The conflict notice is drawn on that page
 when a save conflicts (UC-F-12); the mock's `settings.conflict` state does not feed it, so the clause is
 `not verified`.
@@ -116,9 +117,10 @@ the tree draws six phases where the design names seven (UC-V-06).
 
 |link:{uc}/03-plans.adoc#UC-PLN-2[UC-PLN-2]
 |Decide What a Plan Asks
-|`conforms`
+|`not verified`
 |The recommendation names the option, the evidence shows fields, and the notice names the answer — the web app's own
-"Decided: …" or the console's "answered in the console, …" (UC-V-07).
+"Decided: …" or the console's "answered in the console, …" (UC-V-07). The walk did not open the answer "in my own
+words", so that clause of the use case is unmeasured.
 
 |link:{uc}/03-plans.adoc#UC-PLN-3[UC-PLN-3]
 |Design a Plan's Process
@@ -127,11 +129,11 @@ the tree draws six phases where the design names seven (UC-V-06).
 
 |link:{uc}/03-plans.adoc#UC-PLN-4[UC-PLN-4]
 |See What Runs, Across Projects
-|`conforms`
-|Projects, by plan, by epic and ended work are present, and both groupings hold the same plans; the overview's epic
-counts are a mock-fixture oddity, not a disagreement — the counts are the drawn plans' and a staged count that has no
-rows (UC-V-08). The ended work's read-only chat is `not verified` because no scenario declares the ended detail route,
-a mock limit that does not hold the row open.
+|`not verified`
+|Projects, by plan, by epic and ended work are present, and both groupings hold the same plans; the epic head's
+counts are computed from the rows it draws, and the epic resource's own `running_plans_count` is a separate number
+(UC-V-08). The ended work's read-only chat is `not verified` because no scenario declares the ended detail route, so
+that clause of the use case is unmeasured.
 
 |link:{uc}/03-plans.adoc#UC-PLN-5[UC-PLN-5]
 |Follow an Epic
@@ -146,9 +148,10 @@ present (UC-V-08).
 
 |link:{uc}/04-projects.adoc#UC-PRJ-1[UC-PRJ-1]
 |Onboard a Project
-|`conforms`
+|`not verified`
 |The identity step carries the id, the name and the pilot; the build environment's terminal contact is the step's own,
-not the identity's (`ProjectOnboardingView.svelte:801-828`; UC-V-10).
+not the identity's (`ProjectOnboardingView.svelte:801-828`; UC-V-10). The terminal step's command and "Check again" and
+the 20 s gate are `not verified` in the mock, so those clauses of the use case are unmeasured.
 
 |link:{uc}/04-projects.adoc#UC-PRJ-2[UC-PRJ-2]
 |Explore Projects
@@ -178,10 +181,10 @@ not the identity's (`ProjectOnboardingView.svelte:801-828`; UC-V-10).
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-1[UC-CTL-1]
 |Control a Plan
-|`partial`
+|`not verified`
 |A running plan offers no completion report; a waiting plan's attention strip and "Open the decision" open its
 decision (UC-V-04). Whether the pause confirm buttons are styled was named by the old reason and not measured by this
-walk, so the row stays `partial` on that unmeasured clause.
+walk, so that clause of the use case is unmeasured.
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-2[UC-CTL-2]
 |Control an Epic
@@ -190,9 +193,9 @@ walk, so the row stays `partial` on that unmeasured clause.
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-3[UC-CTL-3]
 |Review an Epic's Findings or Watches
-|`partial`
+|`not verified`
 |The review opens on the first open item (F-0004) and its own counts agree (UC-V-08); that its counts agree with the
-epic's card is not evidenced by this walk, so the row stays `partial`.
+epic's card is not evidenced by this walk, so that clause of the use case is unmeasured.
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-4[UC-CTL-4]
 |Resolve What Holds a Plan
@@ -221,23 +224,34 @@ runtime event's remaining items, so "1 left" matches the state at capture (UC-V-
 |Summary, details, selection, three answers present; raw kinds and duplicated words (UC-F-41).
 |===
 
-Totals: 19 `conforms`, 9 `partial`, 1 `missing`, 10 `not verified` (39 use cases in 32 rows).
+Totals: 13 `conforms`, 7 `partial`, 1 `missing`, 18 `not verified` (39 use cases in 32 rows).
 
-Four rows moved with link:../verification-results/verify-web-work-views.adoc[Verification Results, The Web Work Views]
-(`UC-V-04`, `UC-V-07`, `UC-V-08`, `UC-V-10`): UC-PLN-2, UC-PLN-5 and UC-PRJ-1, and UC-PLN-4 on the corrected `UC-V-08`.
-UC-PLN-1 stays `partial` on the six-phases-against-seven defect (`UC-V-06`). UC-CTL-1 and UC-CTL-3 move back to
-`partial`: this walk did not measure the pause confirm buttons' styling, and did not evidence that the findings counts
-agree with the epic's card. UC-SYS-1 stays `conforms`: the draining banner renders the latest runtime event, whose one
-remaining item matches the countdown.
+One counting rule, stated once here and applied to every row (PLAN-253): a row is `conforms` only when the evidence
+covers every clause the use case names; a row with a clause no run could read, and no contradicted clause, is
+`not verified`, with the clauses the record did verify named beside it; a contradicted or absent behaviour keeps the
+row `partial`, and a use case with no view at all is `missing`. The rule this matrix used before — an unmeasured
+clause does not hold a row open — is withdrawn: it let five rows read `conforms` on a clause no run had seen.
+
+Eight rows were re-decided from their own evidence on 2026-12-10 (PLAN-253). With
+link:../verification-results/verify-web-onboarding.adoc[Verification Results, The Web Onboarding] (`UC-V-05`):
+UC-ONB-5 (the mock carries no recommendation), UC-ONB-9 (no mock state carries an unavailable variant) and UC-ONB-10
+(the mock does not feed a conflicting save) move from `conforms` to `not verified`, each on the clause its record names.
+With link:../verification-results/verify-web-work-views.adoc[Verification Results, The Web Work Views] (`UC-V-04`,
+`UC-V-07`, `UC-V-08`, `UC-V-10`): UC-PLN-5 stays `conforms`; UC-PLN-2 (the answer "in my own words" was not opened),
+UC-PLN-4 (the ended work's read-only chat), UC-PRJ-1 (the terminal step and the 20 s gate), UC-CTL-1 (the pause confirm
+buttons' styling) and UC-CTL-3 (the findings counts against the epic's card) move from `conforms`/`partial` to
+`not verified`, each on a clause its record leaves `not verified`. UC-PLN-1 stays `partial` on the
+six-phases-against-seven defect (`UC-V-06`). UC-SYS-1 stays `conforms`: the draining banner renders the latest runtime
+event, whose one remaining item matches the countdown.
 
 Nine rows moved with link:../verification-results/verify-web-onboarding.adoc[Verification Results, The Web
-Onboarding] (`UC-V-05`): the eight `partial` rows of UC-ONB-1, UC-ONB-2, UC-ONB-3, UC-ONB-5, UC-ONB-6, UC-ONB-7,
-UC-ONB-8 and UC-ONB-10, and UC-ONB-9 from `deviates`. Two rows stay where the walk could not clear them: UC-ONB-4
-(`harness.none` does not carry the per-harness failure facts UC-F-05 asks for, and the engine catalogue puts them in
-`harness.blocked`), and UC-ENT-1 (the web app shows no listener screen, by the operator's decision). The rule the walk
-applied: a change the client draws but the mock does not feed is a `not verified` clause and does not hold a row open;
-a screen that contradicts the check's row, or a use case the client answers in another client by decision, keeps it
-open. UC-F-03 is retired by this walk.
+Onboarding] (`UC-V-05`) when that walk was taken: the eight `partial` rows of UC-ONB-1, UC-ONB-2, UC-ONB-3, UC-ONB-5,
+UC-ONB-6, UC-ONB-7, UC-ONB-8 and UC-ONB-10, and UC-ONB-9 from `deviates`; three of them — UC-ONB-5, UC-ONB-9 and
+UC-ONB-10 — were re-decided above on the clause that walk left `not verified`. Two rows stay where the walk could not
+clear them: UC-ONB-4 (`harness.none` does not carry the per-harness failure facts UC-F-05 asks for, and the engine
+catalogue puts them in `harness.blocked`), and UC-ENT-1 (the web app shows no listener screen, by the operator's
+decision). A screen that contradicts the check's row, or a use case the client answers in another client by decision,
+keeps the row open. UC-F-03 is retired by this walk.
 
 [#gaps]
 == Main Gaps

@@ -144,7 +144,7 @@ from the ended-work resource on demand.
 [#UX-P-03]
 == UX-P-03: Four Page Templates
 
-Status:: `done` — the four templates are `PLAN-43`'s (`pm-web-app/src/lib/templates/`) and `PLAN-249` moved the last three views onto them; the page-width guard covers every view that sits on a template and is green.
+Status:: `done` — the four templates are `PLAN-43`'s (`pm-web-app/src/lib/templates/`) and `PLAN-249` moved the last three views onto them and appended their page roots to the page-width guard's list (`pageWidth.test.ts:33-37`, complete for every view that imports a template). `UX-V-04`'s recorded `fail` is a fact of the verified commit `b818009e` that the head no longer shows (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UX-F-10, UX-F-11, UX-F-12 (part).
 
@@ -182,7 +182,7 @@ primary.
 [#UX-P-04]
 == UX-P-04: One Primary Act per State
 
-Status:: `done` — `PLAN-47` (`web-actions-by-state`); `UX-V-05`'s primary-act clause `pass`, its danger-at-rest clause `not verified` (no guard was written).
+Status:: `open` — `PLAN-47` (`web-actions-by-state`) built the rule, but `UX-V-05` is `not verified`: its primary-act clause passes and its danger-at-rest clause has no guard (`theme-readability.spec.js` carries no such assertion), and a check is `pass` only when every clause is verified (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UX-F-04, UX-F-05. Also carries link:../use-cases/proposals.adoc#UC-P-02[UC-P-02].
 
@@ -296,7 +296,7 @@ image::ux-decision-triage.svg[Wireframe: decisions list on the left, the selecte
 [#UX-P-07]
 == UX-P-07: Start as a Wizard
 
-Status:: `done` — `PLAN-53` (`web-start-wizard`); `UX-V-10` `pass` (its Back clause for the sources step `not verified`).
+Status:: `open` — `PLAN-53` (`web-start-wizard`) built the wizard, but `UX-V-10` is `not verified`: the three steps, the one primary act per step and the abandoned start pass, and Back is `not verified` for step 2 because the mock's `start.sources` state offers no `back` link, so the check is `not verified` (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UX-F-12. Carries link:../use-cases/proposals.adoc#UC-P-07[UC-P-07].
 
@@ -357,7 +357,7 @@ Resolves: UX-F-13.
 [#UX-P-10]
 == UX-P-10: Epic, Projects, Reports, Designer
 
-Status:: `done` — `PLAN-58` (epic), `PLAN-59` (projects), `PLAN-54` (reports) and `PLAN-88` (designer); `UX-V-11` `pass` (reworded twice; its designer-results clause is `not verified`).
+Status:: `open` — `PLAN-58` (epic), `PLAN-59` (projects), `PLAN-54` (reports) and `PLAN-88` (designer) built the views, but `UX-V-11` is `not verified`: the since of the waits, the release and unenrol in the Setup tab and the unread reports pass, and the designer's jump to a finding's line is `not verified` because the mock's validate draws no finding, so the check is `not verified` (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UX-F-05, UX-F-09, UX-F-15, UX-F-16 (parts).
 

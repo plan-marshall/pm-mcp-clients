@@ -10,7 +10,7 @@ Paths are relative to `pm-web-app/src/` unless stated.
 [#CC-P-01]
 == CC-P-01: A Display Layer for Server Values
 
-Status:: `open` — `CC-V-02` `fail`: the phase enumeration carries six values where the design names seven, and no `phase.name.sanity-check` key exists (`../verification-results/verify-web-texts.adoc`). The display layer itself is in `pm-web-app/src/lib/display/` (`PLAN-06`, `PLAN-09`).
+Status:: `done` — `CC-V-02` `pass`: every phase value the six scenarios carry has a key in `de` and `en`, so the display layer covers the enumeration; the design's seventh phase, `sanity-check`, appears in no scenario and is the separate `UC-V-06` defect (`../verification-results/verify-web-texts.adoc`). The display layer itself is in `pm-web-app/src/lib/display/` (`PLAN-06`, `PLAN-09`).
 
 Resolves: CC-F-01, CC-F-02.
 
@@ -40,7 +40,7 @@ and remove terminal key hints from texts the web uses. Loading texts get keys pe
 [#CC-P-03]
 == CC-P-03: Titles with Their Arguments
 
-Status:: `open` — `CC-V-04` `fail`: the plan and epic tab titles carry the ids `fix-relay` and `relay-hardening` where the check expects their titles (`../verification-results/verify-web-texts.adoc`).
+Status:: `done` — `CC-V-04` recorded `fail` at `b818009e` (the plan and epic tab titles read the ids `fix-relay` and `relay-hardening`); PLAN-249 (#794) fixed it at head, `routes.ts:257-261,272-276` take the title from the loaded tree and keep the loading text otherwise, and the check's other clauses (the reload, the theme, *This browser*) pass (`../verification-results/verify-web-texts.adoc`).
 
 Resolves: CC-F-03.
 
@@ -107,7 +107,7 @@ Resolves: CC-F-07.
 [#CC-P-08]
 == CC-P-08: One Source per Number
 
-Status:: `open` — `CC-V-08` `fail`: four number pairs disagree, among them the cleanup summary against the system banner and the overview's epic counts against its rows (`../verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `CC-V-08` `fail`: the cleanup page's "frees 1.3 GB" is the sum of the checked items, the system banner's "frees 1.9 GB" is the summary's total, both views call the figure "frees" and neither says which it is nor states "showing n of m" (`../verification-results/verify-web-work-views.adoc`). The cleanup's 12-versus-3 counts and the overview's epic counts are not part of it: the fixture is consistent (`FixtureConsistencyTest`) and the head's counts are the rows it draws.
 
 Resolves: CC-F-09.
 

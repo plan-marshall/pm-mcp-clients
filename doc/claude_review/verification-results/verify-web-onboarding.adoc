@@ -14,6 +14,11 @@ code. The checks come from link:../use-cases/verification.adoc[Use Cases, Verifi
 390 px, and every one of the mock scenario's 92 states was walked. Two checks fail as written and are routed to the
 epic inbox (`rb-71-verify-web-onboarding-001` and `-002`). Nothing that was found was fixed.
 
+The counting rule, one verdict per check and applied to every row: a check is `pass` only when every clause it carries
+is verified; a check with any clause `not verified` and no contradicted clause is `not verified`, with its verified
+clauses named beside it; a contradicted clause makes the check `fail`. The rule was applied to the three checks on
+2026-12-10 (PLAN-253): the three screens that carried one `not verified` clause beside a `pass` are `not verified`.
+
 The re-grounding of 2026-11-25 binds over the body of the plan where they differ. It retires `UC-V-03`'s
 settings-frame expectation: `entry.*` states have no web screen (operator decision 2026-11-10,
 `doc/design/web-app/onboarding.adoc:45`), so the fallback screen was verified instead and the check's own text is
@@ -187,7 +192,7 @@ per-harness cause and fix under `harness.blocked` — where the screen shows the
 (`harness.probe-failed`: name, cause, fix). The proposal's row is the artefact at odds with the engine catalogue.
 
 |`catalogue.select`
-|`pass`, one clause `not verified`
+|`not verified`
 |A text field per harness that cannot list its models ("Opencode — cannot list its models", "Model id for Opencode")
 and the chosen models with "Remove"; the field's example placeholder is `e.g. anthropic/claude-sonnet-4-6` (a
 regex hit on its `e.g`, routed under `UC-V-02`). The advice's recommendation preselected and marked "recommended" is
@@ -210,14 +215,14 @@ marked. The values read "not reported for this store" — the mock reports none 
 "Continue without" (`.plan/temp/screens/providers-failed-after-token-en-dark-1440.png`).
 
 |`defaults.review`
-|`pass`, one clause `not verified`
+|`not verified`
 |Per axis a name, one sentence of meaning and a choice with plain names (Landing, Method, Asking) as radio options;
 the raw unit ids appear only as form values, never on screen. "Variants that need a missing provider disabled with
 the reason" is *not verified*: no state in the mock carries an unavailable variant. Posture appears on no first-run
 screen, as designed.
 
 |Settings (UC-ONB-10)
-|`pass`, one clause `not verified`
+|`not verified`
 |One settings place: `/settings` with the tabs Setup, Access, Credentials, Consents, Retention (Process designer is the
 page's own button, not a tab); `/settings/machine` resolves into it. The conflict notice is drawn on that page when a
 save conflicts — "Changed meanwhile", the current value, "Your value", "Keep the current value", and "Apply yours
@@ -230,8 +235,9 @@ unit tests cover the dialog.
 [#matrices]
 == The Verdict Matrices
 
-The walk and the code prove nine rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis]. Eight move from
-`partial` and one from `deviates` to `conforms`:
+The walk and the code prove six rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] as `conforms`; three
+further rows it moved became `not verified` on 2026-12-10 (PLAN-253), because each rests on a clause no run could read
+and the counting rule forbids a `conforms` on such a clause:
 
 |===
 |Use case |Before |After |Why
@@ -246,9 +252,9 @@ The walk and the code prove nine rows of link:../use-cases/analysis.adoc#matrix[
 |`partial` |`conforms` |UC-F-03: after the record step the next screen is German; a browser's own choice still wins
 
 |UC-ONB-5 (Choose the Models for the Work)
-|`partial` |`conforms` |UC-F-06: the recommendation block and the "recommended" marker are drawn
+|`partial` |`not verified` |UC-F-06: the recommendation block and the "recommended" marker are drawn
 (`ModelsChoice.svelte:320-323,378-379`), and a field per harness that cannot list its models; the mock carries no
-recommendation, so that clause is `not verified`
+recommendation, so that clause is `not verified` and the row with it
 
 |UC-ONB-6 (Assign Models to the Roles)
 |`partial` |`conforms` |UC-F-07: grouping, departures, advisory and change per role, steward accept/reject, empty role
@@ -260,20 +266,22 @@ recommendation, so that clause is `not verified`
 |`partial` |`conforms` |UC-F-09: the label "Provider" and the three acts, the credential entry included
 
 |UC-ONB-9 (Choose How Plans Run by Default)
-|`deviates` |`conforms` |UC-F-10: plain names, a sentence per axis, and a choice per variant
+|`deviates` |`not verified` |UC-F-10: plain names, a sentence per axis, and a choice per variant; "variants that need a
+missing provider disabled with the reason" is `not verified` — no state in the mock carries an unavailable variant — so
+the row is `not verified`
 
 |UC-ONB-10 (Change the Machine's Settings)
-|`partial` |`conforms` |UC-F-11: one settings place. UC-F-12: the machine settings page draws the conflict notice with
-the current value, "Your value", keep, and "Apply yours again" (`SettingsView.svelte:1072-1088`, fed by
+|`partial` |`not verified` |UC-F-11: one settings place. UC-F-12: the machine settings page draws the conflict notice
+with the current value, "Your value", keep, and "Apply yours again" (`SettingsView.svelte:1072-1088`, fed by
 `SettingsView.svelte:721-731`); the mock's `settings.conflict` state does not feed it, so that clause is `not verified`
+and the row with it
 |===
 
-Two rows stay, and the rule that separates them from the nine above is the one this walk applied. A change the client
-draws but the mock does not feed is a `not verified` clause and does not hold the row open — this is
-`catalogue.select`'s recommendation, `store.choose`'s protection values, `defaults.review`'s missing-provider variant,
-and the machine settings' conflict notice. A screen whose content contradicts the check's row keeps the row open — this
-is `harness.none`, where the engine catalogue and the proposal disagree. A use case the client answers in another
-client by the operator's decision keeps its row open here — this is `UC-ENT-1`.
+Two rows stay `partial`, and the rule that separates them from the six above is the one this walk applied and PLAN-253
+kept: a clause the mock cannot feed is `not verified` and holds its row at `not verified`, never at `conforms`; a
+screen whose content contradicts the check's row keeps the row open as a defect — this is `harness.none`, where the
+engine catalogue and the proposal disagree; a use case the client answers in another client by the operator's decision
+keeps its row open here — this is `UC-ENT-1`.
 
 `UC-F-03` is retired by this walk: the recorded interface language is adopted, and a browser's own choice overrides it.
 
@@ -284,8 +292,10 @@ and the engine catalogue puts them there).
 **UC-ENT-1** stays `partial`: the web app shows no listener screen at all, by the operator's decision of 2026-11-10;
 it shows the fallback, and the matrix row still grades the web app's showing of the use case.
 
-Totals: 14 `conforms`, 12 `partial`, 2 `deviates`, 1 `missing`, and 10 `not verified` (39 use cases), against
-5, 20, 3, 1, and 10 before.
+Totals: 11 `conforms`, 12 `partial`, 2 `deviates`, 1 `missing`, and 13 `not verified` (39 use cases), against
+5, 20, 3, 1, and 10 before. Three of the nine rows this walk moved to `conforms` were re-decided to `not verified` on
+2026-12-10 (PLAN-253) under the one counting rule; the matrix in link:../use-cases/analysis.adoc#matrix[Use Cases,
+Analysis] carries the current state.
 
 [#results]
 == What the Checks Found

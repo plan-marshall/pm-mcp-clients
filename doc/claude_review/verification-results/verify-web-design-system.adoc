@@ -165,14 +165,20 @@ production view draws a figure beside it; the `/dev/components` catalogue render
 catalogue exhibit (`src/routes/dev/components/+page.svelte:601`), which is not a production surface.
 The brand screenshot spec was run once at this run's head as
 `PM_E2E_BRAND_SHOTS=1 PM_MOCK_WEB_PORT=22510 PM_WEB_PORT=22511 ./mvnw verify -Pe2e -pl pm-web-e2e -am`: the suite gave
-**374 passed, 17 failed, 0 skipped**, and
-16 of the failures are `brand-s12-screenshots.spec.js` itself (`rail head and tab icon on fully-onboarded`,
-`revoked device` and `rail-foot bear` in the six locale/theme/width arms; the 17th is the known
-`showroom.spec.js:92` defect of `main`). The failures are assertion mismatches and a timeout, not screenshot flakes:
-`/brand-mark-attention.svg` expected where `/brand-mark.svg` was drawn, the `nav-rail--bear` class absent at 1280 px,
-and a 30 s timeout on the settings Access tab. The spec is skipped by default on `main`, so no base-branch baseline
-exists for it. A spec that failed is not evidence, so the mascot clause is `not verified` and the check with it; never
-"green".
+**374 passed, 17 failed, 0 skipped**, and 16 of the failures are `brand-s12-screenshots.spec.js` itself (the 17th is
+the known `showroom.spec.js:92` defect of `main`). The spec runs every case in eight arms — two locales (`de`, `en`) ×
+two themes (`light`, `dark`) × two widths (1280 px, 390 px) — and the sixteen failing cases are listed here by case,
+because the later verification reads them:
+**`rail head and tab icon on fully-onboarded` — all eight arms** (`de, light, 1280px`; `de, light, 390px`; `de, dark,
+1280px`; `de, dark, 390px`; `en, light, 1280px`; `en, light, 390px`; `en, dark, 1280px`; `en, dark, 390px`), on the tab
+icon's href: the case expects `/brand-mark-attention.svg` and the page draws `/brand-mark.svg`;
+**`revoked device` — four of the eight arms**, on the same attention-vs-plain mark;
+**`rail-foot bear` — four of the eight arms**, on the `nav-rail--bear` class, which is absent at 1280 px (the 390 px
+arms pass);
+one of the sixteen is a 30 s timeout reaching the settings Access tab, an assertion that never settled rather than a
+screenshot flake. The failures are assertion mismatches and the timeout, not screenshot flakes. The spec is skipped by
+default on `main`, so no base-branch baseline exists for it. A spec that failed is not evidence, so the mascot clause
+is `not verified` and the check with it; never "green".
 |No emoji in the text the guard scans — model-written subtrees (`[data-model-text]`), code editors (`[data-code-editor]`)
 and unrendered nodes are skipped (`tests/helpers/textGuard.js:89,233-239`), and the mock renders no such content on these
 views — and a monogram where no icon is fetched are verified. The mascot-only-on-calm-surfaces clause rests on the unit
@@ -298,7 +304,7 @@ Deliverable 2 also asks to move the verdicts of the analysis matrices named in t
 checks prove a change. The two documents named there — `visual-design/analysis.adoc` and
 `cross-cutting/analysis.adoc` — carry no verdict matrix: they state causes, limits and direction, and their aspect
 verdict lives in the review README's link:../README.adoc#verdict[Verdict] table. This correction updates that table's
-figures where the corrected matrix changes them (the use-case tally, now 18 `conforms` / 10 `partial` / 1 `missing` / 10
+figures where the corrected matrix changes them (the use-case tally, now 13 `conforms` / 7 `partial` / 1 `missing` / 18
 `not verified`, and the theme sentence) and leaves the aspect verdicts themselves alone. There was therefore no matrix
 row to move. The `CC-F-06` row of `visual-design/analysis.adoc` was corrected all the same, because `VD-V-03`
 contradicts it (see that row). The verdicts of the checks are in <<checks>>.
