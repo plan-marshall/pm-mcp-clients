@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
   import KindMark from './KindMark.svelte';
@@ -44,6 +44,8 @@
   let error = $state<string | null>(null);
   let loadGeneration = 0;
   let loadedProjectId: string | null = null;
+  /** The column's own scroll box, so the row a view opens is brought into it. */
+  let columnElement = $state<HTMLElement | null>(null);
 
   async function loadDetail(): Promise<void> {
     const currentId = projectId;
@@ -200,6 +202,44 @@
     ];
   });
 
+  /**
+   * Brings the row the view opened into the column's own scroll box. The row is named by the open
+   * plan/epic, not by `aria-current`, which another row can carry while a list is re-rendering.
+   */
+  function scrollCurrentIntoView(): void {
+    if (!columnElement) return;
+    const currentId = activePlanId || activeEpicId;
+    if (!currentId) return;
+    const row = columnElement.querySelector<HTMLElement>(
+      `[data-testid="work-item-${CSS.escape(currentId)}"]`,
+    );
+    if (row === null) return;
+    const padBottom = Number.parseFloat(getComputedStyle(columnElement).paddingBottom) || 0;
+    const rowBottom = row.offsetTop + row.offsetHeight;
+    const visibleBottom = columnElement.scrollTop + columnElement.clientHeight - padBottom;
+    if (row.offsetTop < columnElement.scrollTop) {
+      columnElement.scrollTop = Math.max(0, row.offsetTop - padBottom);
+    } else if (rowBottom > visibleBottom) {
+      columnElement.scrollTop = rowBottom - columnElement.clientHeight + padBottom;
+    }
+  }
+
+  onMount(() => {
+    if (!columnElement || typeof MutationObserver !== 'function') return;
+    // The rows arrive after an async read and the column's own header can settle after them: watch
+    // the column itself, so whichever comes last still brings the opened row into the scroll box.
+    const observer = new MutationObserver(() => scrollCurrentIntoView());
+    observer.observe(columnElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['aria-current'],
+    });
+    scrollCurrentIntoView();
+    return () => observer.disconnect();
+  });
+
   function onRowClick(event: MouseEvent, item: WorkRowItem): void {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
@@ -222,6 +262,7 @@
   class="work-list-column"
   data-testid="work-list-column"
   aria-label={$t('overview.running.title')}
+  bind:this={columnElement}
 >
   <header class="work-list-column__head">
     {#if !$narrowLayout && upParent && upParent.kind && upParent.address}
@@ -278,7 +319,11 @@
     flex: 0 0 280px;
     inline-size: 280px;
     min-inline-size: 0;
-    max-block-size: 100%;
+    /* The plan page is `100vh - 4rem` tall; the column shares that bound, so a list longer than it
+       scrolls inside the column instead of growing the page. `relative` makes the rows' offsets
+       relative to this scroll box. */
+    position: relative;
+    max-block-size: calc(100vh - 4rem);
     overflow-y: auto;
     overflow-x: hidden;
     padding: var(--space-4) var(--space-3);
@@ -311,6 +356,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+    /* The rows keep their height so the column, not the list, is the thing that scrolls. */
+    flex: 0 0 auto;
   }
 
   .work-list-column__item {

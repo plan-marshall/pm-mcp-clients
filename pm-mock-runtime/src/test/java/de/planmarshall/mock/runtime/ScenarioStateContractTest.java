@@ -339,6 +339,9 @@ class ScenarioStateContractTest {
         if (stateId.startsWith("explorer.")) {
             return declaredRoute(scenario, stateId);
         }
+        if (stateId.startsWith("work.")) {
+            return declaredRoute(scenario, stateId);
+        }
         if ("intent.ready".equals(stateId)) {
             return "/api/v1/plans/fix-relay/intent";
         }
