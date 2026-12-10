@@ -254,7 +254,7 @@ class AnswerChatTest {
                     stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}");
                 }
             } else if (target.equals(chatPath() + "/turns")) {
-                response.json(202, "{\"turn_id\":\"T-10\"}");
+                response.json(202, "{\"turn_id\":\"T-9\"}");
                 turnPosted.countDown();
             } else if (target.equals(chatPath())) {
                 response.json(200, openChat());
@@ -286,7 +286,7 @@ class AnswerChatTest {
                     stream.send("chat.turn.completed", completedReply("T-10"));
                 }
             } else if (target.equals(chatPath() + "/turns")) {
-                response.json(202, "{\"turn_id\":\"T-10\"}");
+                response.json(202, "{\"turn_id\":\"T-9\"}");
                 turnPosted.countDown();
             } else if (target.equals(chatPath())) {
                 response.json(200, openChat());
@@ -378,9 +378,8 @@ class AnswerChatTest {
 
     private static String completedReply(String turnId) {
         return """
-                            {"chat_id":"C-1","turn_id":"%s","kind":"message","author":"implement",
-                             "status":"complete","format":"plain","untrusted":false,"text":"answered",
-                             "steps":[],"refs":[],"at":"2026-10-19T10:00:30Z"}
+                            {"chat_id":"C-1","turn_id":"%s","kind":"message","status":"complete",
+                             "untrusted":false,"text":"answered","refs":[]}
                             """.formatted(turnId);
     }
 
