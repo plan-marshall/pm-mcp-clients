@@ -18,16 +18,18 @@ code: the checks whose *Where* names a test cite that test's green run in the re
 that need a screen cite the files `ScreenCaptureIT` of the `cli-pty-dialogue-harness` wrote on a real pseudo-terminal.
 Nothing that was found was fixed.
 
-Totals: of 21 checks, 8 `pass`, 8 `fail`, and 5 `not verified`. Each `fail` is routed as one `finding` message to the
+Totals: of 21 checks, 7 `pass`, 8 `fail`, and 6 `not verified`. Each `fail` is routed as one `finding` message to the
 epic inbox of `ui-improvements`, except `CLI-UX-V-03`, which fails against its own wording and is corrected in this
 record.
 
-Two grades of the first run changed, by the epic's strict rule of 2026-12-10 (a check is `pass` only when every clause
+Three grades of the first run changed, by the epic's strict rule of 2026-12-10 (a check is `pass` only when every clause
 it names is verified; a clause with no proof and none broken makes it `not verified` and lists the verified clauses;
 one broken clause makes it `fail`). `CLI-UX-V-03` changes from `pass` to `fail`: the check asks the three-line refusal
 pattern of `bogus`, and `ExitCodesTest.unknownVerbExitsTwo` measures one line and exit `2`. `CLI-UX-V-05` changes from
-`pass` to `not verified`: no cited evidence and no test names `plan --help`. PLAN-255 re-graded them from the evidence
-this record already holds; no check was re-run.
+`pass` to `not verified`: no cited evidence and no test names `plan --help`. `CLI-VD-V-03` changes from `pass` to
+`not verified`: the dim details line is measured under `reports-and-system`, and the check names `running-work`, where
+the system view has no route. PLAN-255 re-graded them from the evidence this record already holds; no check was
+re-run.
 
 [#subject]
 == What Was Verified
@@ -119,17 +121,24 @@ glyph and a planted raw escape` is the negative control; `the guard passes on a 
 own widening of the check, not the check's wording; recorded here and in <<residue,Residue>>, and routed.
 
 |CLI-VD-V-03
-|`pass`
-|`TuiCapabilityIT.rolesReachTheViews` passes: on `running-work` the `!` cell is colour 3 (yellow), `✓` colour 2
-(green), `▶` colour 6 (cyan), `failed` colour 1 (red), the header row carries a bold cell and the system view's details
-line a dim one. `TuiCapabilityIT.colourSwitchesOff` passes: with `NO_COLOR=1` no cell carries a colour, and with
-`TERM=dumb` no cell carries any attribute. The screen captures carry the rest and agree:
-`pm-operator/target/screens/44-cli-colour-roles-and-brand/overview-120-en.attrs.txt` reads `row 4: 0-1 rc6 2-13 rc3
-14-55 r …`, `overview-120-nocolor.attrs.txt` reads `row 4: 0-55 r 56-117 dr …` (no `c` code) while keeping `b`, `r` and
-`d` (rows 1, 4 and 5-24), and `overview-120-dumb.attrs.txt` is `-` on every cell of every row.
+|`not verified`
+|`TuiCapabilityIT.rolesReachTheViews` passes, and each clause it measures is verified: on `running-work` the
+overview's `!` cell is colour 3 (yellow) and the header row carries a bold cell; in the plan view `✓` is colour 2
+(green) and `▶` colour 6 (cyan); `failed` is colour 1 (red) on the printed `status` tree, which the same test runs after
+the two screens. `TuiCapabilityIT.colourSwitchesOff` passes: with `NO_COLOR=1` no cell carries a colour, and with
+`TERM=dumb` no cell carries any attribute. The system view's details line is dim, but it is measured under
+`reports-and-system` (`TuiCapabilityIT.java:587-593`, `assertDimDetails`), never in `running-work`, which the check
+names: that scenario serves no `GET /api/v1/system` route and the view refuses (see <<residue,Residue>>). The screen
+captures carry the rest and agree: `pm-operator/target/screens/44-cli-colour-roles-and-brand/overview-120-en.attrs.txt`
+reads `row 4: 0-1 rc6 2-13 rc3 14-55 r …`, `overview-120-nocolor.attrs.txt` reads `row 4: 0-55 r 56-117 dr …` (no `c`
+code) while keeping `b`, `r` and `d` (rows 1, 4 and 5-24), and `overview-120-dumb.attrs.txt` is `-` on every cell of
+every row.
 |The test asserts the colour switch-off; the "bold and reverse stay" arm is read from the `NO_COLOR` capture.
 `TERM=dumb` falls back to the printed tree, so its "no attribute" arm is the tree, as the design states; the full-screen
-attribute arms are the `NO_COLOR` and default captures.
+attribute arms are the `NO_COLOR` and default captures. The `failed` red is the printed `status` verb's tree, not the
+system view, and the details-dim arm is measured in `reports-and-system`; the check names `running-work` for it, so the
+strict rule makes this check `not verified`, not `pass`. The dim-details role itself is verified for the view, and no
+clause is broken.
 
 |CLI-VD-V-04
 |`pass`
@@ -151,12 +160,15 @@ depend on it (the check is about `LANG=C`), and the read stands open in <<residu
 |The one-state-column clause passes: `PlanViewFullScreenTest.statesStartInOneColumn` (160, 120, 100 and 80 columns)
 asserts that the `✓` of a phase row and of a task row stand at index 2, and `PLAN-50/plan-view-120x30-en.txt` shows
 `✓ done  phase init` and `✓ done  TASK-001` in one column. The no-repeat clause does not:
-`PLAN-50/overview-120x30-en.txt` carries `! credential credential … · credentials`, `! cleanup d… cleanup … ·
-cleanup` and `! new findi… Relay Hardening … · epic findings re…`, so a kind cell and the subject or the act of the same
-row say the same fact twice.
+`PLAN-50/overview-120x30-en.txt` carries `! credential credential … · credentials` and `! cleanup d… cleanup … ·
+cleanup`, so a kind cell and the subject of the same row say the same fact twice. The findings row does not repeat a
+fact: its subject is the place title, not a second kind (`OverviewFormatting.formatNeedsItemSubject`, `:485-499`,
+returns the title of the item's plan, epic or project; the kind text is the subject only for a credential or a cleanup
+item that belongs to no place).
 |`PlanViewLevelTest.noRowRepeatsAFact` covers the plan view only, and `landings/PLAN-50.md` records that its first
 assertion could not fail; `landings/PLAN-246.md` records one tautology left in `RowLayoutRolesTest`. The repeat is in
-the overview's needs rows, whose need cell and subject column are the subject of PLAN-50 and its repair PLAN-246.
+the overview's needs rows, whose need cell and subject column are the subject of PLAN-50 and its repair PLAN-246. The
+verdict stands on the credential and cleanup rows; the findings row was struck on 2026-12-10 after the code was read.
 
 |CLI-VD-V-06
 |`pass`
@@ -388,7 +400,8 @@ eighth, `CLI-UX-V-03`, fails against its own wording and is corrected here, not 
 |One internal anchor of the design corpus is broken: `04-console.adoc:27` xrefs `15-overview.adoc#overview`, and that
 file has no `overview` anchor. The subjects of the check (roles, switch-off rules, ASCII table, grid, brand line) are
 all stated.
-|PLAN-07 (`cli-terminal-design-docs`)
+|PLAN-253 D4 (`documents-reconciled-after-three-landings`); PLAN-07 (`cli-terminal-design-docs`) landed without the
+anchor
 
 |`CLI-VD-V-02`
 |Two raw `ESC[` sequences (`\u001b[5~`, `\u001b[6~`) stand outside `Style` and `Glyphs` in
@@ -397,8 +410,9 @@ all stated.
 (PLAN-38 is superseded and must not be emitted); the two constants belong to PLAN-15's key registry
 
 |`CLI-VD-V-05`
-|The overview's needs rows repeat a fact: `credential credential … · credentials`, `cleanup d… cleanup … · cleanup`,
-`new findi… … · epic findings re…`. The one-state-column clause passes.
+|The overview's needs rows repeat a fact: `credential credential … · credentials` and `cleanup d… cleanup … ·
+cleanup` — the kind cell and the subject say the same. The findings row is not a repeat: its subject is the place
+title. The one-state-column clause passes.
 |PLAN-246 (`cli-column-grid-repair`), with PLAN-50 (`cli-column-grid`) as the origin
 
 |`CLI-UX-V-02`
@@ -427,8 +441,13 @@ event links and PLAN-104 (`cli-console-third-residue`) for the console line
 
 No check was fixed. Each finding names its check, the evidence above, and the plan. Seven findings were filed:
 `rb-63-verify-cli-presentation-001.md` … `-006.md` for the first six in filing order (`CLI-VD-V-01`, `CLI-VD-V-05`,
-`CLI-UX-V-02`, `CLI-CC-V-01`, `CLI-CC-V-02`, `CLI-CC-V-08`, now in the inbox archive), and `-007.md` for `CLI-VD-V-02`
-(queued). `-007` is the second row of the table above but the last message filed.
+`CLI-UX-V-02`, `CLI-CC-V-01`, `CLI-CC-V-02`, `CLI-CC-V-08`), and `-007.md` for `CLI-VD-V-02`, which is the second row of
+the table above but the last message filed. All seven are archived, with the landing message `-008`.
+
+Finding `-005` (`CLI-CC-V-02`) is archived too, and it names two wrong line cites: the raw ISO instant at
+`pm-operator/target/screens/14-cli-gate-scope/questions-120-en.txt:3` (the instant is the console's unread-reports line,
+`PLAN-84/console-find-120x30-en.txt:3`) and the overview's title row at `PLAN-50/overview-120x30-en.txt:3` (it is line
+`6`). This record's table above supersedes the message with the corrected cites; the message stays as it was filed.
 
 [#operator]
 == The Operator Questions
