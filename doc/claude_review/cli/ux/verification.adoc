@@ -73,7 +73,11 @@ badges, the overview, `status`, and `needs` give the same counts. `!` on the wai
 |CLI-UX-V-05
 |CLI-UX-S-05
 |`help` lists every verb in groups; `help plan` and `plan --help` show the plan verbs; `epic <id>` opens full screen
-in a terminal; `epic <id> --print` prints.
+in a terminal; `epic <id> --print` prints. *Note of 2026-12-10:* the verification record
+(`../../verification-results/verify-cli-presentation.adoc`, `CLI-UX-V-05`) records this check as run in the form of
+the record's amendment of 2026-11-30 — `help` is console-only, `help <verb>` prints the verb's own usage, and
+`epic <epic_id>` prints (`../../design/terminal-client/01-commands.adoc:119-125,132,161`) — and grades it
+`not verified`, because no evidence names `plan --help`. The wording above is kept as written.
 |walk; transcript tests
 
 |CLI-UX-V-06
