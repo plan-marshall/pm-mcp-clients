@@ -249,11 +249,17 @@ class AnswerChatTest {
             if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
                 response.json(200, planEnvelope());
             } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
-                // The end is on the stream before the chat reads its first line: the dialogue drains
-                // it at that prompt, so no timer and no second request decides the path.
+                // The end is on the stream before the chat reads its first line, and again right
+                // after it: whichever the dialogue reaches first, the end is taken at once and the
+                // notice needs no timer. The duplicate is one chat's end, deduplicated by the
+                // follower.
                 try (var stream = response.events(200)) {
-                    stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}");
+                    var end = "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}";
+                    stream.send("chat.ended", end);
+                    stream.send("chat.ended", end);
                 }
+            } else if (target.equals(chatPath() + "/turns")) {
+                response.json(202, "{\"turn_id\":\"T-9\"}");
             } else if (target.equals(chatPath())) {
                 response.json(200, openChat());
             } else {
@@ -261,7 +267,8 @@ class AnswerChatTest {
             }
         });
 
-        var code = run("en", "h\n", "answer", "Q-007", "-i");
+        var message = "m-" + Generators.letterStrings(4, 8).next();
+        var code = run("en", "h\n" + message + "\n\n", "answer", "Q-007", "-i");
 
         assertAll(
                             () -> assertEquals(0, code, requests + " / " + err),
