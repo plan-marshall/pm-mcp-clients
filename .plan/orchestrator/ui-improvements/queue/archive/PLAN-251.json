@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-251",
+  "slug": "verification-and-decision-documents-corrected",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-251-verification-and-decision-documents-corrected",
+  "pr": "#800",
+  "landing": "landings/PLAN-251.md",
+  "seq": 251
+}
