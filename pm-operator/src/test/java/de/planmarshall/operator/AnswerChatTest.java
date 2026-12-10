@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
@@ -271,28 +272,59 @@ class AnswerChatTest {
     @Test
     @DisplayName("a hold the chat sees cleared prints its line at the next prompt")
     void holdReleasePrintsItsNotice() throws Exception {
+        var turnPosted = new CountDownLatch(1);
         fixture.start((request, response) -> {
             var target = request.target();
-            if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
-                response.json(200, planEnvelope());
-            } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
-                // The notice is on the stream before the chat reads its first line: the dialogue
-                // prints it at that prompt, so no timer decides it.
+            requests.add(request.method() + " " + target);
+            if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                // The notice and the reply are on the stream once the chat posted its turn: the
+                // dialogue prints the notice at the next prompt.
                 try (var stream = response.events(200)) {
+                    assertTrue(turnPosted.await(5, TimeUnit.SECONDS), "the turn was posted before the notice");
                     stream.send("chat.turn.completed", holdClearedNotice());
+                    stream.send("chat.turn.completed", completedReply("T-10"));
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
                 }
+            } else if (target.equals(chatPath() + "/turns")) {
+                response.json(202, "{\"turn_id\":\"T-9\"}");
+                turnPosted.countDown();
             } else if (target.equals(chatPath())) {
                 response.json(200, openChat());
             } else {
                 response.send(404, null, "");
             }
         });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "en_US.UTF-8");
+        var message = "m-" + Generators.letterStrings(4, 8).next();
+        var outcome = new AtomicReference<WorkChatDialogue.Outcome>();
+        String drawn;
 
-        var code = run("en", "h\nq\n", "answer", "Q-007", "-i");
+        try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), terminal::terminal, null);
+            var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
+            terminal.type(message + "\n\n");
+            var runner = Thread.ofPlatform().start(() -> {
+                try {
+                    outcome.set(WorkChatDialogue.runOutcome(context, prompt, "plan-decision",
+                                        planId + "/" + QUESTION, null));
+                } catch (IOException failed) {
+                    throw new UncheckedIOException(failed);
+                }
+            });
+            awaitDrawn(terminal, "hold cleared");
+            terminal.endOfInput();
+            runner.join(5_000);
+            assertFalse(runner.isAlive(), "the chat did not leave after the notice: " + terminal.rawOutput());
+            drawn = terminal.rawOutput();
+        }
 
-        var text = out + "\n" + terminalText;
+        var code = outcome.get();
+        var text = out + "\n" + drawn;
         assertAll(
-                            () -> assertEquals(0, code, requests + " / " + err),
+                            () -> assertEquals(0, code == null ? -1 : code.exitCode(), requests + " / " + err),
                             () -> assertTrue(text.contains("hold cleared: the branch is free"), text));
     }
 

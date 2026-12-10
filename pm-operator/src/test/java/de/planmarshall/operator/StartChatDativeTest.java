@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
@@ -209,17 +210,28 @@ class StartChatDativeTest {
      */
     private String folded(String locale) throws Exception {
         var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var message = "m-" + Generators.letterStrings(4, 8).next();
+        var turnPosted = new CountDownLatch(1);
         var requests = new CopyOnWriteArrayList<String>();
         fixture.stop();
         fixture.start((request, response) -> {
             var target = request.target();
             requests.add(request.method() + " " + target);
             if (target.equals("/api/v1/plans/" + planId + "/events")) {
-                // The notice is on the stream before the chat reads its first line: the dialogue
-                // prints it at that prompt, and the fold is the line this test reads.
+                // The notice and the reply are on the stream once the chat posted its turn: the
+                // dialogue folds the four lines at the next prompt.
                 try (var stream = response.events(200)) {
+                    assertTrue(turnPosted.await(5, TimeUnit.SECONDS), "the turn was posted before the notice");
                     fourNoticeLines(stream);
+                    stream.send("chat.turn.completed", "{\"chat_id\":\"C-1\",\"turn_id\":\"T-10\","
+                                        + "\"kind\":\"message\",\"status\":\"complete\",\"untrusted\":false,"
+                                        + "\"text\":\"answered\",\"refs\":[]}");
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
                 }
+            } else if (target.equals("/api/v1/plans/" + planId + "/chat/turns")) {
+                response.json(202, "{\"turn_id\":\"T-9\"}");
+                turnPosted.countDown();
             } else if (target.endsWith("/chat")) {
                 response.json(200, planChat("C-1", ""));
             } else {
@@ -236,6 +248,7 @@ class StartChatDativeTest {
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
             var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
             var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
+            terminal.type(message + "\n\n");
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
