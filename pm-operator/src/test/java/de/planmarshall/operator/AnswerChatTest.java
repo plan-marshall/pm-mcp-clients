@@ -28,11 +28,17 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
+import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -231,6 +237,147 @@ class AnswerChatTest {
                                                 requests.toString()),
                             () -> assertEquals(1, asked,
                                                 "the rejected proposal is not asked a second time: " + out));
+    }
+
+    @Test
+    @DisplayName("the answered-elsewhere notice names the decision when the chat ends with it")
+    void answeredElsewherePrintsItsNotice() throws Exception {
+        var turnPosted = new CountDownLatch(1);
+        fixture.start((request, response) -> {
+            var target = request.target();
+            requests.add(request.method() + " " + target);
+            if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
+                response.json(200, planEnvelope());
+            } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                awaitPosted(turnPosted);
+                try (var stream = response.events(200)) {
+                    stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}");
+                }
+            } else if (target.equals(chatPath() + "/turns")) {
+                response.json(202, "{\"turn_id\":\"T-10\"}");
+                turnPosted.countDown();
+            } else if (target.equals(chatPath())) {
+                response.json(200, openChat());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run("en", "h\nhello\n\n", "answer", "Q-007", "-i");
+
+        assertAll(
+                            () -> assertEquals(0, code, requests + " / " + err),
+                            () -> assertTrue(out.toString().contains("Q-007 is answered; the chat has ended with it."),
+                                                out.toString()));
+    }
+
+    @Test
+    @DisplayName("a hold the chat sees cleared prints its line at the next prompt")
+    void holdReleasePrintsItsNotice() throws Exception {
+        var turnPosted = new CountDownLatch(1);
+        fixture.start((request, response) -> {
+            var target = request.target();
+            if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
+                response.json(200, planEnvelope());
+            } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                awaitPosted(turnPosted);
+                try (var stream = response.events(200)) {
+                    stream.send("chat.turn.completed", holdClearedNotice());
+                    stream.send("chat.turn.completed", completedReply("T-10"));
+                }
+            } else if (target.equals(chatPath() + "/turns")) {
+                response.json(202, "{\"turn_id\":\"T-10\"}");
+                turnPosted.countDown();
+            } else if (target.equals(chatPath())) {
+                response.json(200, openChat());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var code = run("en", "h\nhello\n\n", "answer", "Q-007", "-i");
+
+        assertAll(
+                            () -> assertEquals(0, code, requests + " / " + err),
+                            () -> assertTrue(out.toString().contains("hold cleared: the branch is free"),
+                                                out.toString()));
+    }
+
+    @Test
+    @DisplayName("Ctrl+C leaves the chat and sends nothing")
+    void ctrlCLeavesWithNothingSent() throws Exception {
+        serve(planEnvelope(), openChat());
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "en_US.UTF-8");
+        var code = new AtomicInteger(-1);
+
+        try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), terminal::terminal, null);
+            var runner = Thread.ofPlatform().start(() -> code.set(PmOperator.execute(context, new PrintWriter(out),
+                                new PrintWriter(err), "answer", "Q-007", "-i")));
+            awaitDrawn(terminal, "h) chat");
+            terminal.type("h\n");
+            awaitDrawn(terminal, "you ");
+            // The operator's Ctrl+C arrives while the chat waits for a line: the signal the terminal
+            // forwards, raised again until the reader that reads it has installed its handler.
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (runner.isAlive() && System.nanoTime() < deadline) {
+                terminal.terminal().raise(Terminal.Signal.INT);
+                terminal.type("\u0003");
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+            }
+            runner.join(5_000);
+            assertFalse(runner.isAlive(), "the chat did not leave after Ctrl+C: " + terminal.rawOutput());
+            terminal.endOfInput();
+        }
+
+        assertAll(
+                            () -> assertEquals(0, code.get(), requests + " / " + err),
+                            () -> assertFalse(requests.contains("POST " + chatPath() + "/turns"),
+                                                requests.toString()));
+    }
+
+    /**
+     * @param terminal the terminal a verb draws on
+     * @param marker   the text the verb prints when it asks
+     */
+    private void awaitDrawn(VirtualScreenTerminal terminal, String marker) {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            if (out.toString().contains(marker)
+                                || String.join("\n", terminal.screen().lines()).contains(marker)) {
+                return;
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+        }
+        throw new AssertionError(marker + " was never drawn: " + out + " / " + requests + " / "
+                            + terminal.rawOutput());
+    }
+
+    private static void awaitPosted(CountDownLatch turnPosted) {
+        try {
+            turnPosted.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private String holdClearedNotice() {
+        return """
+                            {"chat_id":"C-1","turn_id":"T-8","kind":"notice","status":"complete",
+                             "untrusted":false,"text":"","refs":[],
+                             "lines":[{"key":"chat.line.hold_cleared","args":{"reason":"the branch is free"},
+                                       "refs":[],"at":"2026-10-19T10:00:20Z"}]}
+                            """;
+    }
+
+    private static String completedReply(String turnId) {
+        return """
+                            {"chat_id":"C-1","turn_id":"%s","kind":"message","author":"implement",
+                             "status":"complete","format":"plain","untrusted":false,"text":"answered",
+                             "steps":[],"refs":[],"at":"2026-10-19T10:00:30Z"}
+                            """.formatted(turnId);
     }
 
     private String setupEnvelopeWithRole(String question) {
