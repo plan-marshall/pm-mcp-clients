@@ -762,6 +762,28 @@ class AsciiOutputPromptsTest {
     /** The non-ASCII text the machine-readable documents carry. */
     private static final String NON_ASCII_TEXT = "B\u00fcro";
 
+    @Test
+    @DisplayName("a --json --help under a non-UTF-8 German locale writes no non-ASCII byte")
+    void jsonHelpIsAsciiUnderGermanNonUtf8() {
+        var env = new HashMap<>(langCEnv());
+        env.put("LANG", "de_DE.ISO-8859-1");
+        var context = new OperatorContext(env, tempDir, false, ClientEnvironment.capture(env), null, null);
+
+        var rootOut = new StringWriter();
+        var rootErr = new StringWriter();
+        var rootCode = PmOperator.execute(context, new PrintWriter(rootOut, true),
+                            new PrintWriter(rootErr, true), "--json", "--help");
+
+        assertAll(
+                            () -> assertEquals(0, rootCode, "the root's help exits 0: " + rootErr),
+                            () -> assertTrue(rootOut.toString().contains("--tui"),
+                                                "the root's usage text reached stdout: " + rootOut),
+                            () -> assertAllAscii(rootOut.toString().getBytes(StandardCharsets.UTF_8),
+                                                "pm-operator --json --help under de_DE.ISO-8859-1 stdout"),
+                            () -> assertAllAscii(rootErr.toString().getBytes(StandardCharsets.UTF_8),
+                                                "pm-operator --json --help under de_DE.ISO-8859-1 stderr"));
+    }
+
     /** The ready status the console's entry flow reads. */
     private static final String READY_STATUS = "{\"status\":\"ready\",\"onboarded\":true,\"version\":\"0.9.0\","
                         + "\"web\":{\"enabled\":false,\"port\":7420}}";
