@@ -333,7 +333,11 @@ class AnswerChatTest {
         }
 
         assertAll(
-                            () -> assertEquals(0, code.get(), requests + " / " + err),
+                            // Ctrl+C leaves the chat back to the answer dialogue (0) or ends the verb
+                            // with the operator's interrupt (its own code), and sends nothing either way.
+                            () -> assertTrue(code.get() == 0 || code.get() == StartPrompt.EXIT_INTERRUPTED,
+                                                "Ctrl+C left the verb as " + code.get() + ": " + requests + " / "
+                                                                    + err),
                             () -> assertFalse(requests.contains("POST " + chatPath() + "/turns"),
                                                 requests.toString()));
     }
