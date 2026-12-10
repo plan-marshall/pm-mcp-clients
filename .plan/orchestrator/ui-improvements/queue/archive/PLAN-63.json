@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-63",
+  "slug": "verify-cli-presentation",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-63-verify-cli-presentation",
+  "pr": "#805",
+  "landing": "landings/PLAN-63.md",
+  "seq": 63
+}
