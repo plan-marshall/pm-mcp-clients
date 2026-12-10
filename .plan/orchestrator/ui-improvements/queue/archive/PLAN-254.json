@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-254",
+  "slug": "terminal-client-verification-defects",
+  "workstream": "WS-05",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-254-terminal-client-verification-defects",
+  "pr": "#806",
+  "landing": "landings/PLAN-254.md",
+  "seq": 254
+}
