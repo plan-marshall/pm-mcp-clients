@@ -28,7 +28,7 @@ The review does not change code. It states findings, proposes changes, plans the
 
 |Use cases
 |`partial`
-|Of 39 use cases: 14 conform, 7 are partial, 1 is missing, and 17 were not verifiable in the mock through Chrome. The
+|Of 39 use cases: 13 conform, 7 are partial, 1 is missing, and 18 were not verifiable in the mock through Chrome. The
 main flows work. Many variations are absent, and several states show raw data. See
 link:use-cases/analysis.adoc[Use Cases, Analysis].
 

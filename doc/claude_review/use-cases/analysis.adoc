@@ -56,10 +56,11 @@ production (link:proposals.adoc#documents[Proposals, Changes to the Use-Case Doc
 
 |link:{uc}/01-onboarding.adoc#UC-ONB-4[UC-ONB-4]
 |Enrol the Harnesses
-|`conforms`
+|`not verified`
 |Consent, choice, blocked state good; the monogram, the token line and the designed none-found screen are there
 (UC-V-05). The per-harness failure facts UC-F-05 asks for sit in `harness.blocked`/`harness.probe-failed`, where the
-design puts them and where the screen shows them (name, cause, fix), so nothing of the row is open.
+design puts them and where the screen shows them (name, cause, fix). Three clauses of the check are unmeasured — the
+advice's recommendation, the settings conflict and the unavailable-provider variant — so the row is `not verified`.
 
 |link:{uc}/01-onboarding.adoc#UC-ONB-5[UC-ONB-5]
 |Choose the Models for the Work
@@ -223,7 +224,7 @@ runtime event's remaining items, so "1 left" matches the state at capture (UC-V-
 |Summary, details, selection, three answers present; raw kinds and duplicated words (UC-F-41).
 |===
 
-Totals: 14 `conforms`, 7 `partial`, 1 `missing`, 17 `not verified` (39 use cases in 32 rows).
+Totals: 13 `conforms`, 7 `partial`, 1 `missing`, 18 `not verified` (39 use cases in 32 rows).
 
 One counting rule, stated once here and applied to every row (PLAN-253): a row is `conforms` only when the evidence
 covers every clause the use case names; a row with a clause no run could read, and no contradicted clause, is
@@ -247,11 +248,11 @@ event, whose one remaining item matches the countdown.
 Nine rows moved with link:../verification-results/verify-web-onboarding.adoc[Verification Results, The Web
 Onboarding] (`UC-V-05`) when that walk was taken: the eight `partial` rows of UC-ONB-1, UC-ONB-2, UC-ONB-3, UC-ONB-5,
 UC-ONB-6, UC-ONB-7, UC-ONB-8 and UC-ONB-10, and UC-ONB-9 from `deviates`; three of them — UC-ONB-5, UC-ONB-9 and
-UC-ONB-10 — were re-decided above on the clause that walk left `not verified`, and UC-ONB-4 moved to `conforms` on
-2026-12-10 (PLAN-253), because the `UC-P-03` row puts the per-harness failure facts under `harness.blocked`, where the
-screen shows them. One row stays where the walk could not clear it: UC-ENT-1 (the web app shows no listener screen, by
-the operator's decision). A screen that contradicts the check's row, or a use case the client answers in another client
-by decision, keeps the row open. UC-F-03 is retired by this walk.
+UC-ONB-10 — were re-decided above on the clause that walk left `not verified`, and UC-ONB-4 moved to `not verified` on
+2026-12-10 (PLAN-253): the `UC-P-03` row puts the per-harness failure facts under `harness.blocked`, where the screen
+shows them, and the check's other three clauses stay unmeasured. One row stays where the walk could not clear it: UC-ENT-1
+(the web app shows no listener screen, by the operator's decision). A screen that contradicts the check's row, or a use
+case the client answers in another client by decision, keeps the row open. UC-F-03 is retired by this walk.
 
 [#gaps]
 == Main Gaps

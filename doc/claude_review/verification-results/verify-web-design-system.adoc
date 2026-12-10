@@ -304,7 +304,7 @@ Deliverable 2 also asks to move the verdicts of the analysis matrices named in t
 checks prove a change. The two documents named there — `visual-design/analysis.adoc` and
 `cross-cutting/analysis.adoc` — carry no verdict matrix: they state causes, limits and direction, and their aspect
 verdict lives in the review README's link:../README.adoc#verdict[Verdict] table. This correction updates that table's
-figures where the corrected matrix changes them (the use-case tally, now 14 `conforms` / 7 `partial` / 1 `missing` / 17
+figures where the corrected matrix changes them (the use-case tally, now 13 `conforms` / 7 `partial` / 1 `missing` / 18
 `not verified`, and the theme sentence) and leaves the aspect verdicts themselves alone. There was therefore no matrix
 row to move. The `CC-F-06` row of `visual-design/analysis.adoc` was corrected all the same, because `VD-V-03`
 contradicts it (see that row). The verdicts of the checks are in <<checks>>.

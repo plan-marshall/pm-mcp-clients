@@ -12,14 +12,15 @@ This document records the three checks of the onboarding's screen registry and i
 code. The checks come from link:../use-cases/verification.adoc[Use Cases, Verification]: `UC-V-02`, `UC-V-03`, and
 `UC-V-05`. Each check ran against the mock runtime in Chrome, in `en` and `de`, dark and light, at 1440 px and
 390 px, and every one of the mock scenario's 92 states was walked. One check fails as written and is routed to the
-epic inbox (`rb-71-verify-web-onboarding-001`); the other two pass. Nothing that was found was fixed.
+epic inbox (`rb-71-verify-web-onboarding-001`); one passes (`UC-V-03`); one is `not verified` on three clauses the mock
+cannot feed (`UC-V-05`). Nothing that was found was fixed.
 
 The counting rule, one verdict per check and applied to every row: a check is `pass` only when every clause it carries
 is verified; a check with any clause `not verified` and no contradicted clause is `not verified`, with its verified
 clauses named beside it; a contradicted clause makes the check `fail`. The rule was applied to the three checks on
 2026-12-10 (PLAN-253): the three screens that carried one `not verified` clause beside a `pass` are `not verified`. Of
-the three checks, two are `pass` and one `fail`; the variations table below carries eleven screens — eight `pass` and
-three `not verified`.
+the three checks, one is `pass`, one `fail` and one `not verified`; the variations table below carries eleven screens —
+eight `pass` and three `not verified`.
 
 The re-grounding of 2026-11-25 binds over the body of the plan where they differ. It retires `UC-V-03`'s
 settings-frame expectation: `entry.*` states have no web screen (operator decision 2026-11-10,
@@ -134,7 +135,7 @@ fingerprint — by the operator's decision that `entry.*` belongs to the termina
 finding of `UC-V-05`; the fallback is what the app owes here.
 
 |link:../use-cases/verification.adoc[UC-V-05]
-|`pass`
+|`not verified`
 |The header carries no navigation before onboarding is done: on `onboard.mode` the header is
 `Machine: mock-machine` alone — no breadcrumb, no search, no live indicator; the rail offers no destination and its
 brand is inert (`.plan/temp/screens/stepbar-onboard.mode-en-dark-1440.png`). The step bar marks no step on the mode
@@ -148,7 +149,8 @@ under `harness.blocked`, and the screen shows the hints, *Check again* and *Add 
 row asks of that state.
 |The header and language clauses pass in every arm. The `harness.none` clause passes against the row it verifies (see
 <<variations,The Variations>>); three clauses cannot be seen in the mock (the catalogue advice, the settings conflict,
-the unavailable-provider variant) and are `not verified` with their reason.
+the unavailable-provider variant) and are `not verified` with their reason, so under the counting rule the check is
+`not verified`.
 
 |===
 
@@ -292,15 +294,16 @@ keeps its row open here — this is `UC-ENT-1`.
 
 `UC-F-03` is retired by this walk: the recorded interface language is adopted, and a browser's own choice overrides it.
 
-**UC-ONB-4** is `conforms`: the monogram and the token line are fixed and the state id is gone, and the per-harness
-failure facts UC-F-05 asks for live in `harness.blocked`/`harness.probe-failed`, where the `UC-P-03` row puts them and
-where the screen shows them (name, cause, fix). The earlier `partial` graded the screen against the engine catalogue's
-split rather than against the row it verifies.
+**UC-ONB-4** is `not verified`: the monogram and the token line are fixed and the state id is gone, and the
+per-harness failure facts UC-F-05 asks for live in `harness.blocked`/`harness.probe-failed`, where the `UC-P-03` row
+puts them and where the screen shows them (name, cause, fix). Three clauses of the check the row cites stay unmeasured
+(the advice's recommendation, the settings conflict and the unavailable-provider variant), so the row is `not verified`,
+not `partial` and not `conforms`.
 
 **UC-ENT-1** stays `partial`: the web app shows no listener screen at all, by the operator's decision of 2026-11-10;
 it shows the fallback, and the matrix row still grades the web app's showing of the use case.
 
-Totals, after the re-decisions of 2026-12-10 (PLAN-253): 14 `conforms`, 7 `partial`, 1 `missing`, 17 `not verified`
+Totals, after the re-decisions of 2026-12-10 (PLAN-253): 13 `conforms`, 7 `partial`, 1 `missing`, 18 `not verified`
 (39 use cases) — the figures link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] states. The walk moved nine
 rows to `conforms` when it ran (eight from `partial`, one from `deviates`), and three of them — UC-ONB-5, UC-ONB-9 and
 UC-ONB-10 — are `not verified` now that the one counting rule applies; before the walk the matrix read 5, 20, 3, 1 and
@@ -309,7 +312,7 @@ UC-ONB-10 — are `not verified` now that the one counting rule applies; before 
 [#results]
 == What the Checks Found
 
-Two checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
+One check fails and is routed, as one `finding` message to the epic inbox of `ui-improvements`:
 
 . *`UC-V-02`* — three visible texts match the check's regex outside a `<code>` element: the two install-hint hostnames
 on `harness.none` in a `<span class="…mono">`, and the `e.g` of the example `e.g. anthropic/claude-sonnet-4-6` in the
@@ -317,12 +320,12 @@ model-id field's placeholder on `catalogue.select` (`pm-api/src/main/resources/m
 None is a state id; the fix is the element (or the check's wording). Plan concerned: PLAN-66 (D5, `harness.none`), and
 the catalogue text of `UC-P-03`'s `catalogue.select` row.
 
-. *`UC-V-05`* — `harness.none` does not show the per-harness name, path, failed check, answer, and fix that the
-`UC-P-03` row asks for; the state carries the install hints and the engine's catalogue puts the per-harness cause
-and fix under `harness.blocked`. Either the check's row or the state's contract has to move. The same message
-records the clauses that could not be verified in the mock (the advice's recommendation on `catalogue.select`, the
-conflict notice on the settings place, and the unavailable-provider variant on `defaults.review`) and the stale
-`UC-V-03` text. Plans concerned: PLAN-66 (D5, `harness.none`), and the review documents for the two stale rows.
+`UC-V-05` is not a defect: every screen of `UC-P-03` shows the change its row asks for, `harness.none` included, because
+that row assigns the per-harness name, path, failed check, answer and fix to `harness.blocked`, where the screen shows
+them (`harness.probe-failed`). The check is `not verified`, not `fail`, on the three clauses the mock cannot feed (the
+advice's recommendation on `catalogue.select`, the conflict notice on the settings place, and the unavailable-provider
+variant on `defaults.review`); the same message records them, with the stale `UC-V-03` text. Plans concerned: the mock's
+scenarios for those three states, and the review documents for the stale row.
 
 The messages are `rb-71-verify-web-onboarding-001` and `rb-71-verify-web-onboarding-002`. Nothing was fixed here.
 
