@@ -410,8 +410,8 @@ the plan tree draws six phases where the design names seven) and the two rows th
 applied: a clause the mock cannot feed is `not verified` and does not hold a row open; a clause the walk did not measure
 keeps the row at its old verdict; a clause the record contradicts keeps it open.
 
-The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the one disagreeing pair it keeps (the
-cleanup counts) is in the finding below.
+The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the two disagreeing pairs it keeps (the
+freed size and the cleanup counts) are in the finding below.
 
 [#results]
 == What the Checks Found
