@@ -1772,15 +1772,15 @@
         {#each notices as notice (notice.id)}
           <div class="notice-line" role="status" data-notice-id={notice.id}>
             <span>{notice.text}</span>
-            <button
-              type="button"
-              class="notice-dismiss"
+            <Button
+              variant="ghost"
+              size="sm"
               aria-label={$t('common.action.close')}
               data-advisory={$t('decision.notice.dismiss.title')}
               onclick={() => (notices = notices.filter((entry) => entry.id !== notice.id))}
             >
               ×
-            </button>
+            </Button>
           </div>
         {/each}
       </div>
@@ -2645,15 +2645,6 @@
     background-color: var(--color-bg-subtle);
     color: var(--color-text-secondary);
     font-size: var(--text-sm);
-  }
-
-  .notice-dismiss {
-    border: none;
-    background: none;
-    color: var(--color-text-muted);
-    cursor: pointer;
-    font-size: var(--text-md);
-    line-height: 1;
   }
 
   .decision-chat {

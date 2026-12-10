@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { pair, switchScenario } from './helpers/pairing.js';
+import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 
 /**
  * Work list column, Up navigation and top bar breadcrumb (PLAN-144 D5).
@@ -137,6 +138,38 @@ test.describe('Work list column and navigation (PLAN-144 D5)', () => {
     await expect(page.locator('.app-header__machine')).toBeVisible();
     await expect(page).toHaveURL(/\/overview$/);
     await expect(page.locator('.overview')).toBeVisible();
+  });
+
+  test('scrolls a long work list and keeps the selected row in view', async ({ page, request }) => {
+    const jump = await request.post(`${MOCK_RUNTIME_URL}/mock/goto/work.long-list`);
+    expect(jump.ok()).toBeTruthy();
+    await pair(page, request);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // The plan opened last in its epic: the column has more rows than it can hold.
+    await page.goto('/plans/fix-relay');
+    await expect(page.getByTestId('plan-view')).toBeVisible();
+
+    const workList = page.getByTestId('work-list-column');
+    await expect(workList).toBeVisible();
+    const selected = page.getByTestId('work-item-fix-relay');
+    await expect(selected).toBeVisible();
+
+    // The column overflows and the selected row sits inside its visible box.
+    const overflow = await workList.evaluate((el) => ({
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      scrollTop: el.scrollTop,
+    }));
+    expect(overflow.scrollHeight).toBeGreaterThan(overflow.clientHeight);
+    expect(overflow.scrollTop).toBeGreaterThan(0);
+
+    const rowBox = await selected.boundingBox();
+    const listBox = await workList.boundingBox();
+    expect(rowBox).not.toBeNull();
+    expect(listBox).not.toBeNull();
+    expect(rowBox.y).toBeGreaterThanOrEqual(listBox.y - 1);
+    expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(listBox.y + listBox.height + 1);
   });
 
   test('hides work list column on phone, shows Up there, and displays bottom bar', async ({

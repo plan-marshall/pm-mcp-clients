@@ -37,6 +37,8 @@ link:../../claude_review/ux/proposals.adoc#UX-P-03[UX-P-03] replaced the three l
 
 *The template's split is the only layout*: for a list view it is the column window, and no view keeps a layout mode, a layout toggle or a `pm_view_layout_<view>` choice. A view sets no page width of its own. The filter of <<filter>> stays with the view — the template owns the columns, the view owns its items, its matches and its result count.
 
+The table above *names widths only*; the link:README.adoc[web app README] *maps kinds* — a lens is the triage template, a single page the 1440 px dashboard. By that map Settings and Cleanup are single pages and sit on `DashboardPage` at 1440 px, and the Projects explorer is a lens and sits on the column engine (`TriagePage`). The one reading measure a settings form keeps is the 480 px reading column of link:README.adoc#visual-language[the visual language], applied to its fields and never to a table: the paired-devices table keeps the dashboard's width.
+
 [#filter]
 == The Filter Contract
 

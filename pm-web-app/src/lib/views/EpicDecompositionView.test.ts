@@ -385,6 +385,17 @@ describe('EpicDecompositionView', () => {
     });
   });
 
+  it('names the instruct dialog’s discard in German', async () => {
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
+    messagesStore.set(loadMessages('de'));
+
+    render(EpicDecompositionView);
+    await screen.findByTestId('plan-edit-relay-auth-v2');
+    await fireEvent.click(screen.getByTestId('plan-edit-relay-auth-v2'));
+
+    expect(screen.getByTestId('instruct-cancel')).toHaveTextContent('Verwirf die Änderung');
+  });
+
   it('reads a removal back from the old cut, never from the first plan', async () => {
     vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue(cut());
     const removed = cut({

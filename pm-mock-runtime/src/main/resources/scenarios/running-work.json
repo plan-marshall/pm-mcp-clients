@@ -8834,6 +8834,227 @@
         "links": []
       },
       "links": {}
+    },
+    "work.long-list": {
+      "representation": {
+        "scope": {
+          "kind": "workspace",
+          "project_id": "pm-mcp-clients"
+        },
+        "state": {
+          "state_id": "work.long-list"
+        },
+        "facts": {
+          "summary": "The work list column with more plans than it can hold",
+          "runtime": {
+            "routes": {
+              "GET /api/v1/projects/pm-mcp-clients": {
+                "project_id": "pm-mcp-clients",
+                "display_name": "pm-mcp-clients",
+                "plans": [],
+                "epics": [
+                  {
+                    "epic_id": "relay-hardening",
+                    "title": "Relay Hardening",
+                    "running_since": "2026-10-13T15:38:00Z",
+                    "running_plans_count": 25,
+                    "staged_plans_count": 0,
+                    "plans_done": 0,
+                    "plans_total": 30,
+                    "plans": [
+                      {
+                        "plan_id": "long-plan-01",
+                        "title": "Long list plan 01",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-02",
+                        "title": "Long list plan 02",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-03",
+                        "title": "Long list plan 03",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-04",
+                        "title": "Long list plan 04",
+                        "current_phase": "execute",
+                        "phase_state": "paused"
+                      },
+                      {
+                        "plan_id": "long-plan-05",
+                        "title": "Long list plan 05",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-06",
+                        "title": "Long list plan 06",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-07",
+                        "title": "Long list plan 07",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-08",
+                        "title": "Long list plan 08",
+                        "current_phase": "execute",
+                        "phase_state": "paused"
+                      },
+                      {
+                        "plan_id": "long-plan-09",
+                        "title": "Long list plan 09",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-10",
+                        "title": "Long list plan 10",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-11",
+                        "title": "Long list plan 11",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-12",
+                        "title": "Long list plan 12",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-13",
+                        "title": "Long list plan 13",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-14",
+                        "title": "Long list plan 14",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-15",
+                        "title": "Long list plan 15",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-16",
+                        "title": "Long list plan 16",
+                        "current_phase": "execute",
+                        "phase_state": "paused"
+                      },
+                      {
+                        "plan_id": "long-plan-17",
+                        "title": "Long list plan 17",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-18",
+                        "title": "Long list plan 18",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-19",
+                        "title": "Long list plan 19",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-20",
+                        "title": "Long list plan 20",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-21",
+                        "title": "Long list plan 21",
+                        "current_phase": "execute",
+                        "phase_state": "paused"
+                      },
+                      {
+                        "plan_id": "long-plan-22",
+                        "title": "Long list plan 22",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-23",
+                        "title": "Long list plan 23",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-24",
+                        "title": "Long list plan 24",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-25",
+                        "title": "Long list plan 25",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-26",
+                        "title": "Long list plan 26",
+                        "current_phase": "execute",
+                        "phase_state": "paused"
+                      },
+                      {
+                        "plan_id": "long-plan-27",
+                        "title": "Long list plan 27",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-28",
+                        "title": "Long list plan 28",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "long-plan-29",
+                        "title": "Long list plan 29",
+                        "current_phase": "execute",
+                        "phase_state": "running"
+                      },
+                      {
+                        "plan_id": "fix-relay",
+                        "title": "Fix Relay Transport",
+                        "current_phase": "execute",
+                        "phase_state": "running",
+                        "epic_id": "relay-hardening",
+                        "epic_title": "Relay Hardening"
+                      }
+                    ]
+                  }
+                ],
+                "alongside_landings": []
+              }
+            }
+          }
+        },
+        "links": []
+      },
+      "links": {}
     }
   }
 }

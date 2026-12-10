@@ -55,6 +55,8 @@
 
   let unsubscribeEvents: (() => void) | null = null;
   let loadedFor = '';
+  /** The epic whose title this view has read, so a failed or superseded read is retried. */
+  let titleResolvedFor = '';
 
   onMount(() => {
     unsubscribeEvents = apiClient.subscribeEvents((event) => {
@@ -103,6 +105,12 @@
   }
 
   onDestroy(() => {
+    // A read still in flight belongs to the view that is going away: advancing the generation makes
+    // its continuation return before it writes a title, then the tab's name is dropped.
+    loadGeneration += 1;
+    // The tab named this epic while it stood: leaving the page drops that name, as the epic's own
+    // page does, so the next route keeps its own loading text rather than a stale title.
+    runtimeStore.update((s) => ({ ...s, currentEpicTitle: null }));
     if (unsubscribeEvents) {
       unsubscribeEvents();
       unsubscribeEvents = null;
@@ -126,6 +134,21 @@
         if (generation !== loadGeneration) return;
         projectId = resource.project_id;
         projectResolvedFor = targetId;
+      }
+      // The tab names the epic as the epic's own page does, once per epic. A superseded or failed
+      // read leaves this unset, so the next load retries it without repeating the project read.
+      if (titleResolvedFor !== targetId) {
+        try {
+          const process = await apiClient.getEpicProcess(targetId);
+          if (generation !== loadGeneration) return;
+          titleResolvedFor = targetId;
+          runtimeStore.update((s) => ({
+            ...s,
+            currentEpicTitle: process.title ? { epicId: targetId, title: process.title } : null,
+          }));
+        } catch {
+          // The cut is the page's subject; a failed title read is retried on the next load.
+        }
       }
       const nextCut = await apiClient.getDecomposition(projectId, targetId);
       if (generation !== loadGeneration) return;

@@ -252,6 +252,15 @@ describe('the decomposition review', () => {
     expect(screen.queryByLabelText('Objective')).toBeNull();
     const instructPanel = screen.getByTestId('decomposition-instruction');
     const textbox = within(instructPanel).getByRole('textbox', { name: 'What should change?' });
+
+    // This dialog's cancel is `common.action.close` (Close), not `decomposition.discard`: the
+    // clause's "Verwirf die Änderung" belongs to the EpicDecompositionView dialog, where it is
+    // asserted; here the same control is named by the shared close key.
+    messagesStore.set(loadMessages('de'));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('instruct-cancel')).toHaveTextContent('Schließen'),
+    );
+
     await fireEvent.input(textbox, {
       target: { value: 'keep the API compatible' },
     });

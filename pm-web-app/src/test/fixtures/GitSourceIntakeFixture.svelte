@@ -7,10 +7,12 @@
    */
   export let projectId = '';
   export let openLabel: string;
+  /** Reports the plan a panel adopted or captured, so a test can wait for a late answer. */
+  export let onCompleted: (planId: string) => void = () => {};
 
   let open = false;
 </script>
 
 <button type="button" on:click={() => (open = true)}>{openLabel}</button>
 
-<GitSourceIntakeModal {projectId} {open} onClose={() => (open = false)} />
+<GitSourceIntakeModal {projectId} {open} {onCompleted} onClose={() => (open = false)} />

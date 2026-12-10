@@ -189,13 +189,14 @@ describe('GitSourceIntakeModal component', () => {
 
   it('drops an adopt that completes after Escape, so the next open shows no stale panel', async () => {
     let finish: ((value: PrAdoptResult) => void) | undefined;
+    const onCompleted = vi.fn();
     vi.spyOn(apiClient, 'adoptPullRequest').mockReturnValue(
       new Promise<PrAdoptResult>((resolve) => {
         finish = resolve;
       }),
     );
     render(GitSourceIntakeFixture, {
-      props: { projectId: 'pm-mcp-clients', openLabel: 'Adopt a PR' },
+      props: { projectId: 'pm-mcp-clients', openLabel: 'Adopt a PR', onCompleted },
     });
     const opener = screen.getByRole('button', { name: 'Adopt a PR' });
     await fireEvent.click(opener);
@@ -210,8 +211,8 @@ describe('GitSourceIntakeModal component', () => {
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('git-source-modal')).toBeNull());
     finish?.(adoptResult);
-    await Promise.resolve();
-    await Promise.resolve();
+    // The late answer has been processed (the completion ran); it must not have marked the panel.
+    await vi.waitFor(() => expect(onCompleted).toHaveBeenCalledWith('adopt-pr-4711'));
 
     // The next open starts from the form again: no stale "adopted" panel for a dialog that closed.
     await fireEvent.click(opener);
@@ -222,6 +223,7 @@ describe('GitSourceIntakeModal component', () => {
 
   it('keeps the second session’s adoption when the first one answers late', async () => {
     let finishFirst: ((value: PrAdoptResult) => void) | undefined;
+    const onCompleted = vi.fn();
     const adopt = vi
       .spyOn(apiClient, 'adoptPullRequest')
       .mockReturnValueOnce(
@@ -231,7 +233,7 @@ describe('GitSourceIntakeModal component', () => {
       )
       .mockResolvedValue({ ...adoptResult, plan_id: 'adopt-pr-4711-again' });
     render(GitSourceIntakeFixture, {
-      props: { projectId: 'pm-mcp-clients', openLabel: 'Adopt a PR' },
+      props: { projectId: 'pm-mcp-clients', openLabel: 'Adopt a PR', onCompleted },
     });
     const opener = screen.getByRole('button', { name: 'Adopt a PR' });
     await fireEvent.click(opener);
@@ -261,8 +263,8 @@ describe('GitSourceIntakeModal component', () => {
 
     // The first session's answer lands last and marks nothing: the panel keeps the second's plan.
     finishFirst?.(adoptResult);
-    await Promise.resolve();
-    await Promise.resolve();
+    // The late answer has been processed (the completion saw the first plan) and marked nothing.
+    await vi.waitFor(() => expect(onCompleted).toHaveBeenCalledWith('adopt-pr-4711'));
     expect(screen.getByTestId('git-source-done')).toHaveTextContent(
       'adopt-pr-4711-again adopted the pull request',
     );
