@@ -27,7 +27,15 @@ link:../README.adoc[CLI Review] » link:README.adoc[Visual Design] » Verificati
 
 |CLI-VD-V-02
 |CLI-VD-S-02
-|No raw `ESC[` and no glyph literal outside `Style` and `Glyphs`.
+|No raw `ESC[` styling sequence outside `Style`, and no glyph literal outside `Glyphs`. The guard's one exemption is
+the two input-key constants of the key registry, `\u001b[5~` and `\u001b[6~` (page up and page down,
+`TuiKeyRegistry.java:124-125`), which are keys and not styling.
+
+_Note of 2026-12-10 (PLAN-253):_ the check was worded "No raw `ESC[` and no glyph literal outside `Style` and
+`Glyphs`", which the guard never proved: `RawEscapeGuardTest` exempts `INPUT_KEY_CSI`, and its Javadoc gives the
+reason (a key sequence is a key, not a style). The wording above is what the guard proves; it also skips comments and
+does not flag the OSC sequences (the clipboard's OSC 52, the notification's OSC 9, the window title's OSC 0/2, the
+hyperlink's OSC 8), which are protocol, not colour.
 |unit test
 
 |CLI-VD-V-03
