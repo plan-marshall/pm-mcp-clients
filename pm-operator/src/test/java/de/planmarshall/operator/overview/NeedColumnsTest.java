@@ -11,10 +11,22 @@ package de.planmarshall.operator.overview;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+
+import de.planmarshall.api.overview.NeedsOperatorItem;
+import de.planmarshall.api.overview.NeedsOperatorKind;
+import de.planmarshall.api.overview.NeedsOperatorPage;
 import de.planmarshall.operator.tui.RowLayout;
 import de.planmarshall.operator.tui.TuiLayout;
+import de.planmarshall.operator.tui.TuiRow;
+import de.planmarshall.operator.tui.TuiSegment;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,8 +38,12 @@ import org.junit.jupiter.params.provider.CsvSource;
  * words are the contract: a word chosen to fit is named here rather than derived, so a catalogue
  * change that would overflow the column fails this test.
  */
+@EnableGeneratorController
 @DisplayName("The need column's words")
 class NeedColumnsTest {
+
+    private static final java.time.Clock CLOCK = java.time.Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"),
+                        java.time.ZoneOffset.UTC);
 
     @ParameterizedTest(name = "{0} fits in en and de")
     @CsvSource(delimiter = '|', value = {
@@ -66,5 +82,47 @@ class NeedColumnsTest {
                             () -> assertEquals("! 2 \u00b7 wartet", german),
                             () -> assertTrue(TuiLayout.displayWidth(german) <= RowLayout.NEED_COLUMNS,
                                                 "de " + german + " is " + TuiLayout.displayWidth(german)));
+    }
+
+    @ParameterizedTest(name = "{0} at {1} columns")
+    @CsvSource({"en, 120", "en, 80", "de, 120", "de, 80"})
+    @DisplayName("a placeless machine row never repeats its kind in the subject cell")
+    void machineRowNamesTheKindOnce(String locale, int columns) {
+        var credential = new NeedsOperatorItem(NeedsOperatorKind.CREDENTIAL,
+                            "/api/v1/credentials/" + Generators.letterStrings(4, 8).next(),
+                            null, null, null, Instant.parse("2026-10-16T09:00:00Z"), "nothing");
+        var cleanup = new NeedsOperatorItem(NeedsOperatorKind.CLEANUP_DUE,
+                            "/api/v1/system/cleanup", null, null, null,
+                            Instant.parse("2026-10-15T08:00:00Z"), "nothing");
+        var page = new NeedsOperatorPage(1, 1, false, false, 2, List.of(credential, cleanup));
+
+        var machineRows = new ProjectsOverviewLevel(List.of(), page).rows(locale, CLOCK).stream()
+                            .filter(TuiRow::needsOperator)
+                            .toList();
+
+        assertEquals(2, machineRows.size(), "both machine items are rows: " + machineRows);
+        for (var row : machineRows) {
+            var layout = Objects.requireNonNull(row.layout(), "a laid-out row: " + row.id());
+            var kindCell = cellText(layout, RowLayout.Kind.NEED);
+            var subjectCell = cellText(layout, RowLayout.Kind.TITLE);
+            var drawn = layout.compose(columns - 2, true).stream().map(TuiSegment::text).reduce("", String::concat);
+            assertAll(
+                                () -> assertFalse(kindCell.isBlank(), "the kind cell names the reason"),
+                                () -> assertFalse(subjectCell.equals(kindCell.substring("! ".length())),
+                                                    "the subject cell repeats the kind word in " + locale),
+                                () -> assertTrue(subjectCell.isBlank(),
+                                                    "a placeless machine row shows no title, as the design draws "
+                                                                        + "the reason alone: " + subjectCell),
+                                () -> assertTrue(drawn.startsWith("!"),
+                                                    "the row is drawn at " + columns + " columns: " + drawn));
+        }
+    }
+
+    private static String cellText(RowLayout layout, RowLayout.Kind kind) {
+        return layout.cells().stream()
+                            .filter(cell -> cell.kind() == kind)
+                            .map(RowLayout.Cell::text)
+                            .findFirst()
+                            .orElse("");
     }
 }
