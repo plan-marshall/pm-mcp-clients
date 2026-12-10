@@ -18,8 +18,34 @@ code: the checks whose *Where* names a test cite that test's green run in the re
 that need a screen cite the files `ScreenCaptureIT` of the `cli-pty-dialogue-harness` wrote on a real pseudo-terminal.
 Nothing that was found was fixed.
 
-Totals: of 21 checks, 10 `pass`, 7 `fail`, and 4 `not verified`. Each `fail` is routed as one `finding` message to the
-epic inbox of `ui-improvements`.
+The evidence this record cites has five kinds, and only the capture sets themselves are in the repository. The
+*capture sets* are committed as `pm-operator/src/test/resources/screen-captures/{set}.txt`, one capture per line; their
+*outputs* are written below `pm-operator/target/screens/{set}/` and are not committed, so a reader regenerates rather
+than reads them: `./mvnw -pl pm-operator -am verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens={set}`
+runs one set, `-am` taking `pm-api` and `pm-mock-runtime` from the reactor in a clean checkout, and `-Dpm.screens.out`
+moves the output, as `doc/design/terminal-client/27-tui-testing.adoc:152-166` states.
+The *test reports* below `pm-operator/target/surefire-reports/` and `pm-operator/target/failsafe-reports/` are not
+committed either; the runs that write them are the build's own module-test run, `./mvnw package`, and the
+integration-test run of the profile `CLAUDE.md` names, `./mvnw verify -Pintegration-tests`. The *validator reports* of
+`verify-links` and
+`docs review` are not committed: they live under the main checkout's `.plan/temp/`, and the same validators write them
+again with their `--report` and `--output` paths (<<doc-review,The Review of This File>> names this record's three).
+The *job logs* of the builds are not committed either — the build server keeps them under
+`.plan/local/marshalld/job-logs/` in the worktree and no other run reproduces them, so a reader who cannot reach them
+reads the test reports instead. Nothing under `target/` or `.plan/` belongs to the pull request.
+
+Totals: of 21 checks, 7 `pass`, 8 `fail`, and 6 `not verified`. Each `fail` is routed as one `finding` message to the
+epic inbox of `ui-improvements`, except `CLI-UX-V-03`, which fails against its own wording and is corrected in this
+record.
+
+Three grades of the first run changed, by the epic's strict rule of 2026-12-10 (a check is `pass` only when every clause
+it names is verified; a clause with no proof and none broken makes it `not verified` and lists the verified clauses;
+one broken clause makes it `fail`). `CLI-UX-V-03` changes from `pass` to `fail`: the check asks the three-line refusal
+pattern of `bogus`, and `ExitCodesTest.unknownVerbExitsTwo` measures one line and exit `2`. `CLI-UX-V-05` changes from
+`pass` to `not verified`: no cited evidence and no test names `plan --help`. `CLI-VD-V-03` changes from `pass` to
+`not verified`: the dim details line is measured under `reports-and-system`, and the check names `running-work`, where
+the system view has no route. PLAN-255 re-graded them from the evidence this record already holds; no check was
+re-run.
 
 [#subject]
 == What Was Verified
@@ -111,17 +137,27 @@ glyph and a planted raw escape` is the negative control; `the guard passes on a 
 own widening of the check, not the check's wording; recorded here and in <<residue,Residue>>, and routed.
 
 |CLI-VD-V-03
-|`pass`
-|`TuiCapabilityIT.rolesReachTheViews` passes: on `running-work` the `!` cell is colour 3 (yellow), `✓` colour 2
-(green), `▶` colour 6 (cyan), `failed` colour 1 (red), the header row carries a bold cell and the system view's details
-line a dim one. `TuiCapabilityIT.colourSwitchesOff` passes: with `NO_COLOR=1` no cell carries a colour, and with
-`TERM=dumb` no cell carries any attribute. The screen captures carry the rest and agree:
-`pm-operator/target/screens/44-cli-colour-roles-and-brand/overview-120-en.attrs.txt` reads `row 4: 0-1 rc6 2-13 rc3
-14-55 r …`, `overview-120-nocolor.attrs.txt` reads `row 4: 0-55 r 56-117 dr …` (no `c` code) while keeping `b`, `r` and
-`d` (rows 1, 4 and 5-24), and `overview-120-dumb.attrs.txt` is `-` on every cell of every row.
+|`not verified`
+|`TuiCapabilityIT.rolesReachTheViews` passes, and each clause it measures is verified: on `running-work` the
+overview's `!` cell is colour 3 (yellow) and the header row carries a bold cell; in the plan view `✓` is colour 2
+(green) and `▶` colour 6 (cyan); `failed` is colour 1 (red) on the printed `status` tree, which the same test runs after
+the two screens. `TuiCapabilityIT.colourSwitchesOff` passes: with `NO_COLOR=1` no cell carries a colour, and with
+`TERM=dumb` no cell carries any attribute. The system view's details line is dim, but the arm that measures dimness is
+`reports-and-system`, never `running-work`, which the check names: that scenario serves no `GET /api/v1/system` route
+and the view refuses (see <<residue,Residue>>). `TuiCapabilityIT.java:590-596` starts that scenario, opens the view and
+calls `assertDimDetails` (`:657-662`), which accepts any dim cell below the first two rows and so does not single out the
+details line; the test establishes a dim cell on the system screen, and the design gives the details lines that `muted`
+role (`doc/design/terminal-client/03-dialogues.adoc:304-306`). The screen
+captures carry the rest and agree: `pm-operator/target/screens/44-cli-colour-roles-and-brand/overview-120-en.attrs.txt`
+reads `row 4: 0-1 rc6 2-13 rc3 14-55 r …`, `overview-120-nocolor.attrs.txt` reads `row 4: 0-55 r 56-117 dr …` (no `c`
+code) while keeping `b`, `r` and `d` (rows 1, 4 and 5-24), and `overview-120-dumb.attrs.txt` is `-` on every cell of
+every row.
 |The test asserts the colour switch-off; the "bold and reverse stay" arm is read from the `NO_COLOR` capture.
 `TERM=dumb` falls back to the printed tree, so its "no attribute" arm is the tree, as the design states; the full-screen
-attribute arms are the `NO_COLOR` and default captures.
+attribute arms are the `NO_COLOR` and default captures. The `failed` red is the printed `status` verb's tree, not the
+system view, and the details-dim arm is measured in `reports-and-system`; the check names `running-work` for it, so the
+strict rule makes this check `not verified`, not `pass`. The dim-details role itself is verified for the view, and no
+clause is broken.
 
 |CLI-VD-V-04
 |`pass`
@@ -144,11 +180,19 @@ depend on it (the check is about `LANG=C`), and the read stands open in <<residu
 asserts that the `✓` of a phase row and of a task row stand at index 2, and `PLAN-50/plan-view-120x30-en.txt` shows
 `✓ done  phase init` and `✓ done  TASK-001` in one column. The no-repeat clause does not:
 `PLAN-50/overview-120x30-en.txt` carries `! credential credential … · credentials`, `! cleanup d… cleanup … ·
-cleanup` and `! new findi… Relay Hardening … · epic findings re…`, so a kind cell and the subject or the act of the same
-row say the same fact twice.
+cleanup` and `! new findi… Relay Hardening … · epic findings re…`. At the head this record measured (`d0823513`) the
+subject carried the kind on a placeless credential or cleanup item and the act carried it on every row. PLAN-254 has
+since landed `formatNeedsItemSubject` returning no subject for such an item (`:488-498`,
+`NeedColumnsTest.machineRowNamesTheKindOnce`), so at the merged head the repeat stands in the act alone —
+`credentials`, `cleanup` and `epic findings <epic_id>` (`needsItemCommand`, `:573-580`) — and the clause still fails.
 |`PlanViewLevelTest.noRowRepeatsAFact` covers the plan view only, and `landings/PLAN-50.md` records that its first
 assertion could not fail; `landings/PLAN-246.md` records one tautology left in `RowLayoutRolesTest`. The repeat is in
-the overview's needs rows, whose need cell and subject column are the subject of PLAN-50 and its repair PLAN-246.
+the overview's needs rows, which `ProjectsOverviewLevel.addNeedsYouRows` (`:223-257`) lays out: `shortNeedsItemKind`
+(`:355-360`) fills the need cell, `formatNeedsItemSubject` the subject and `needsItemCommand` the act. All three rows
+stand: each act names the kind's word, and at the measured head the credential and cleanup subjects named it too — a
+second reason the clause fails, which PLAN-254 removed on the subject side without touching the act
+(`rb-63-verify-cli-presentation-002.md` stays the routed finding). The check forbids a repeated fact of the row, its
+act included.
 
 |CLI-VD-V-06
 |`pass`
@@ -199,17 +243,29 @@ the one that fails. The activity level's own 80-column footer keeps `q leave`
 which is why the green test did not catch the cut.
 
 |CLI-UX-V-03
-|`pass`
+|`fail`
 |`ExitCodesTest` passes (89 tests): every registered verb has a refusal that exits `1`, and the rows that render
 `RefusalRenderer`'s pattern assert its three lines (`refusalRendersThreeLines`); the four rows that carry their own
-line (`drain`'s unidentifiable runtime, `credentials`, `answer`'s unreadable parts, `enrol-harness`'s failed accept)
-assert that one line instead, so they do not prove the three-line pattern. An unknown verb exits `2` and names it
-(`unknownVerbExitsTwo`), an unknown option exits `2` and names it, and the exit-code table is covered (`0`, `1`, `2`,
-`3`, `4`, `130`). The walk arms are captured in both languages: `PLAN-168/PLAN-168-plan-nope-80x24-en.txt` and `-de.txt`
-(exit `1`), `PLAN-168/PLAN-168-answer-nope-80x24-en.txt` and `-de.txt` (`answer Q-999 1`, exit `1`); the four commands'
-expected exits are the `expected-exit` column of `PLAN-168.txt:8-24`, checked by the green capture run.
+single line (`drain`'s unidentifiable runtime, `credentials`' `status`, `answer`'s unreadable parts, `accept-edit`'s
+failed accept) assert that one line instead, so they do not prove the three-line pattern. An unknown verb exits `2` and
+its whole stderr is the one line `operator.cli.unknown_verb` (`unknownVerbExitsTwo`), an unknown option exits `2` and
+names it, and the exit-code table is covered (`0`, `1`, `2`, `3`, `4`, `130`). Clause by clause: `plan nope` prints the
+three lines — verified (`refusalRendersThreeLines` with `plan`'s refusal; `PLAN-168.txt:8-12` expects exit `1`); no HTTP
+status and no JSON — verified (the test compares the three rendered lines exactly, and `RefusalRendererTest` covers the
+renderer); exit codes `1`, `1`, `2`, `1` — verified for `answer Q-999 1` (`PLAN-168.txt:23-24`, exit `1`), `plan nope`
+(`PLAN-168.txt:8-12`, exit `1`) and `bogus` (`PLAN-30.txt:14-17`, exit `2`), and not triggered for `config show`, whose
+clause is conditional. `bogus` prints the three-line pattern — **fails**: the measured stderr is one line, with exit
+`2` (`unknownVerbExitsTwo`). `answer Q-999 1` prints the three-line pattern — not verified: the measured arm is the
+own-line `operator.decision.parts_unreadable` refusal. The walk arms are captured in both languages:
+`PLAN-168/PLAN-168-plan-nope-80x24-en.txt` and `-de.txt`, `PLAN-168/PLAN-168-answer-nope-80x24-en.txt` and `-de.txt`.
+The `PLAN-168.txt:8-24` block holds four refusal rows — `plan nope`, `epic nope`, `config cleanup --remind never --yes`
+and `answer Q-999 1`, each exit `1` — and none for `bogus` or `config show`, whose rows are `PLAN-30.txt:14-17` and
+`PLAN-33.txt:43-46`.
 |The `config show` arm is conditional — "if still refused". It is no longer refused: `config-show-120x30-en` exits `0`
-in the current mock, so the clause is not triggered (see <<residue,Residue>>).
+in the current mock, so the clause is not triggered (see <<residue,Residue>>). The grade follows the strict rule: one
+clause is broken by a measurement, so the check is `fail`, although no code is wrong — the check asks a usage error of
+exit `2` for the pattern the design draws for refusals of exit `1`. The defect is the check's own text, so no finding
+was filed.
 
 |CLI-UX-V-04
 |`pass`
@@ -224,17 +280,28 @@ prints`; `OverviewWaitsKeysTest` proves the same act for every level. The `find`
 runtime's order and marks ended work` covers the ended part.
 
 |CLI-UX-V-05
-|`pass`
-|`PmConsoleTest.help names the design's verbs, the designer line once, and one verb's own usage` passes, and the
-capture `PLAN-224/help-console-120-en.after.txt` shows the two groups ("in the console and as direct verbs", "in the
-console only") and every verb in them; `help-plan-120-en.after.txt` shows the plan verb's own usage.
-`PmOperatorTest.--help lists every registered verb and none of the folded ones` and `OperatorVerbsTest.the help
-sentence names every registered verb, in both languages` pass. `EpicCommandTest.epic <id> prints the epic as a tree
-from its resource` passes.
+|`not verified`
+|`help` lists every verb in groups — verified: `PmConsoleTest.help names the design's verbs, the designer line once,
+and one verb's own usage` passes, and the capture `PLAN-224/help-console-120-en.after.txt` (row `help-console-120-en`)
+shows the two groups ("in the console and as direct verbs", "in the console only") and every verb in them. `help plan`
+shows the plan verbs — verified: the capture `help-plan-120-en.after.txt` (row `help-plan-120-en`) shows the plan
+verb's own usage. `epic <epic_id>` prints — verified: `EpicCommandTest.epic <id> prints the epic as a tree from its
+resource` passes, and the design gives the verb a printed tree with no `--print` option (`01-commands.adoc:125`;
+`EpicCommand.java:86-92` lists `--all`, `--tokens` and `--json`). `plan --help` shows the plan verbs — **not
+verified**: no capture set drives `plan --help`
+(`pm-operator/src/test/resources/screen-captures/` holds `help`, `help plan` and the program's `--help` only) and no
+test names it (`grep -rn "plan --help" pm-operator/src/test` finds none); `plan --help` would answer with the plan
+verb's own options, not the plan verbs. `PmOperatorTest.--help lists every registered verb and none of the folded ones`
+and `OperatorVerbsTest.the help sentence names every registered verb, in both languages` pass.
 |Run as the spec's Amendment of 2026-11-30 states it: help is console-only, `help <verb>` prints the verb's usage, and
-`epic <epic_id>` prints. The check's original "epic <id> opens full screen; epic <id> --print prints" contradicts the
-design (`doc/design/terminal-client/01-commands.adoc:119-125,132,161`) and is recorded as amended here; the check text in
-`doc/claude_review/cli/ux/verification.adoc` was not edited, because this plan changes no design or review document.
+`epic <epic_id>` prints (`doc/design/terminal-client/01-commands.adoc:119-125,136-141,161`). The check's original two
+epic clauses — `epic <id>` opens full screen in a terminal and `epic <id> --print` prints — the design contradicts
+(`:161` prints the epic, `:125` has no `--print`), and the amendment replaced them before the run; the clause graded is
+`epic <epic_id>` prints, verified above. Of the clauses as amended only `plan --help` lacks proof, which is why the
+check is `not verified` and not `fail`.
+`doc/claude_review/cli/ux/verification.adoc` now carries a dated note of 2026-12-10 on the `CLI-UX-S-05` row that
+records the amended run, with the original text kept; the `CLI-UX-V-03` row carries the matching note of the grade this
+record gives it.
 
 |CLI-UX-V-06
 |`pass`
@@ -348,7 +415,8 @@ not landed", routed to Open Defect 21, and re-run when deliverable 4 lands.
 [#results]
 == What the Checks Found
 
-Seven checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
+Eight checks fail. Seven are routed, each as one `finding` message to the epic inbox of `ui-improvements`; the
+eighth, `CLI-UX-V-03`, fails against its own wording and is corrected here, not routed:
 
 [cols="1,4,2",options="header"]
 |===
@@ -358,7 +426,8 @@ Seven checks fail and are routed, each as one `finding` message to the epic inbo
 |One internal anchor of the design corpus is broken: `04-console.adoc:27` xrefs `15-overview.adoc#overview`, and that
 file has no `overview` anchor. The subjects of the check (roles, switch-off rules, ASCII table, grid, brand line) are
 all stated.
-|PLAN-07 (`cli-terminal-design-docs`)
+|PLAN-253 D4 (`documents-reconciled-after-three-landings`); PLAN-07 (`cli-terminal-design-docs`) landed without the
+anchor
 
 |`CLI-VD-V-02`
 |Two raw `ESC[` sequences (`\u001b[5~`, `\u001b[6~`) stand outside `Style` and `Glyphs` in
@@ -367,8 +436,10 @@ all stated.
 (PLAN-38 is superseded and must not be emitted); the two constants belong to PLAN-15's key registry
 
 |`CLI-VD-V-05`
-|The overview's needs rows repeat a fact: `credential credential … · credentials`, `cleanup d… cleanup … · cleanup`,
-`new findi… … · epic findings re…`. The one-state-column clause passes.
+|The overview's needs rows repeat a fact: `credential credential … · credentials`, `cleanup d… cleanup … · cleanup`
+and `new findi… Relay Hardening … · epic findings re…` — each row's act names the kind's word, and at the measured head
+the credential and cleanup subjects named it too (PLAN-254 has since blanked those subjects; the acts remain). The
+one-state-column clause passes.
 |PLAN-246 (`cli-column-grid-repair`), with PLAN-50 (`cli-column-grid`) as the origin
 
 |`CLI-UX-V-02`
@@ -397,8 +468,13 @@ event links and PLAN-104 (`cli-console-third-residue`) for the console line
 
 No check was fixed. Each finding names its check, the evidence above, and the plan. Seven findings were filed:
 `rb-63-verify-cli-presentation-001.md` … `-006.md` for the first six in filing order (`CLI-VD-V-01`, `CLI-VD-V-05`,
-`CLI-UX-V-02`, `CLI-CC-V-01`, `CLI-CC-V-02`, `CLI-CC-V-08`, now in the inbox archive), and `-007.md` for `CLI-VD-V-02`
-(queued). `-007` is the second row of the table above but the last message filed.
+`CLI-UX-V-02`, `CLI-CC-V-01`, `CLI-CC-V-02`, `CLI-CC-V-08`), and `-007.md` for `CLI-VD-V-02`, which is the second row of
+the table above but the last message filed. All seven are archived, with the landing message `-008`.
+
+Finding `-005` (`CLI-CC-V-02`) is archived too, and it names two wrong line cites: the raw ISO instant at
+`pm-operator/target/screens/14-cli-gate-scope/questions-120-en.txt:3` (the instant is the console's unread-reports line,
+`PLAN-84/console-find-120x30-en.txt:3`) and the overview's title row at `PLAN-50/overview-120x30-en.txt:3` (it is line
+`6`). This record's table above supersedes the message with the corrected cites; the message stays as it was filed.
 
 [#operator]
 == The Operator Questions
@@ -472,10 +548,10 @@ exemption is sound engineering and the finding points at whichever of the two sh
 * *The three analysis matrices carry no verdict to move*: the Expected Surface names
 link:../cli/visual-design/analysis.adoc[visual-design/analysis.adoc] (64 lines),
 link:../cli/cross-cutting/analysis.adoc[cross-cutting/analysis.adoc] (48 lines) and
-link:../cli/ux/analysis.adoc[ux/analysis.adoc] (125 lines); none holds a verdict column or a `conforms`/`partial`
-matrix at this head. The only verdict matrix is link:../cli/use-cases/analysis.adoc[use-cases/analysis.adoc], which the
-Expected Surface does not name and whose rows these checks do not move. Nothing was moved, and nothing was written
-into those three files.
+link:../cli/ux/analysis.adoc[ux/analysis.adoc] (125 lines); read again at the head of this plan (2026-12-10,
+`45435bac`), none holds a verdict column or a `conforms`/`partial` matrix. The only verdict matrix is
+link:../cli/use-cases/analysis.adoc[use-cases/analysis.adoc], which the Expected Surface does not name and whose rows
+these checks do not move. Nothing was moved, and nothing was written into those three files.
 
 * *`CLI-CC-V-02`'s `E` case also exposes an empty level*: the ended-work level opened from a "Needs you" row shows
 `Nothing in <uri>` rather than refusing the scope. It is reported inside the `CLI-CC-V-02` finding, not as a separate
@@ -489,7 +565,7 @@ test reports it cites. The three checks of the file at this head, with the two r
 under the main checkout's `.plan/temp/`, the store the executor writes to):
 
 * `asciidoc validate --path …/verification-results/verify-cli-presentation.adoc`: 1 file, 0 errors, 0 warnings (`status: success`, `compliant_files: 1`). The validator has no report option — `asciidoc validate --help` lists only `--path`, `--format` and `--ignore` — so the printed output above is its whole artifact.
-* `asciidoc verify-links --file …/verification-results/verify-cli-presentation.adoc --report .plan/temp/verify-links-63-verify-cli-presentation.json`: 19 links, 0 broken, 0 format violations; the report is the artifact.
+* `asciidoc verify-links --file …/verification-results/verify-cli-presentation.adoc --report .plan/temp/verify-links-63-verify-cli-presentation.json`: 21 links, 0 broken, 0 format violations, read again at the head of PLAN-255 on 2026-12-10 after it added its cross references; the report named here is PLAN-63's run of 19 links, and a new run rewrites it with the same `--report` path.
 * `docs review --file …/verification-results/verify-cli-presentation.adoc --output .plan/temp/docs-review-63-verify-cli-presentation.json`: 1 file, 0 issues (`tone_issues: 0`, `completeness_issues: 0`); the report is the artifact.
 
 The file's cross references to the design corpus use the anchors the corpus holds (`#full-screen-brand`,
