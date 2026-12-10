@@ -45,6 +45,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -55,6 +56,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @DisplayName("AnswerCommand offers the decision's chat")
 @EnableGeneratorController
+@Timeout(60)
 class AnswerChatTest {
 
     private static final String QUESTION = "Q-007";
