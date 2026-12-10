@@ -2,7 +2,7 @@
   "id": "PLAN-252",
   "slug": "web-verification-residue-two",
   "workstream": "WS-03",
-  "status": "parked",
+  "status": "running",
   "lane": "runbook",
   "plan_marshall_plan_id": "rb-252-web-verification-residue-two",
   "pr": "#802",
