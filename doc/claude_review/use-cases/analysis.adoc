@@ -228,8 +228,8 @@ Totals: 13 `conforms`, 8 `partial`, 1 `missing`, 17 `not verified` (39 use cases
 
 One counting rule, stated once here and applied to every row (PLAN-253): a row is `conforms` only when the evidence
 covers every clause the use case names; a row with a clause no run could read, and no contradicted clause, is
-`not verified`, with the clauses the record did verify named beside it; a contradicted or absent behaviour keeps the
-row `partial`, and a use case with no view at all is `missing`. The rule this matrix used before — an unmeasured
+`not verified`, with the clauses the record did verify named beside it; a contradicted or absent behaviour in a clause
+the use case names keeps the row `partial`, and a use case with no view at all is `missing`. The rule this matrix used before — an unmeasured
 clause does not hold a row open — is withdrawn: it let six rows read `conforms` on a clause no run had seen.
 
 Eight rows were re-decided from their own evidence on 2026-12-10 (PLAN-253). With

@@ -209,7 +209,9 @@ steward to refine…"; "Assign the 1 open role first".
 |`store.choose`
 |`pass`
 |Two lines per option: "Protects a secret against: …" and "Does not protect against: …", with the recommendation
-marked. The values read "not reported for this store" — the mock reports none for either option.
+marked. The values read "not reported for this store", which is the app's own designed text for an unknown value
+(`onboard.store.choose.unknown.protects` and `.does_not_protect`); the mock reports no value for either option, which is
+fixture content and not a clause of this check, so nothing here is left unmeasured.
 
 |`providers.failed`
 |`pass`

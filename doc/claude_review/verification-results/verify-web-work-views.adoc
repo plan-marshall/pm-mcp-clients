@@ -443,10 +443,10 @@ buttons' styling the old reason named was not measured by this walk, so the row 
 the epic's card" is not evidenced by this walk; the clause is unmeasured, so the row is `not verified`
 |===
 
-One row stays open as a defect: **UC-PLN-1** (`partial`, the plan tree draws six phases where the design names seven,
-`UC-V-06`). An unmeasured clause is no longer a reason to leave a row open: it is `not verified` and holds the row
-there, with the clauses the record did verify named beside it. A contradicted or absent behaviour is what keeps a row
-`partial` or `missing`.
+Two rows stay open as defects: **UC-PLN-4** (the epic head's count, above) and **UC-PLN-1** (`partial`, the plan tree
+draws six phases where the design names seven, `UC-V-06`). An unmeasured clause is no longer a reason to leave a row
+open: it is `not verified` and holds the row there, with the clauses the record did verify named beside it. A
+contradicted or absent behaviour is what keeps a row `partial` or `missing`.
 
 The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the two disagreeing pairs it keeps
 (the freed size and the cleanup's counts) are in the finding below.
