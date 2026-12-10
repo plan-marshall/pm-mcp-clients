@@ -144,8 +144,8 @@ overview's `!` cell is colour 3 (yellow) and the header row carries a bold cell;
 the two screens. `TuiCapabilityIT.colourSwitchesOff` passes: with `NO_COLOR=1` no cell carries a colour, and with
 `TERM=dumb` no cell carries any attribute. The system view's details line is dim, but the arm that measures dimness is
 `reports-and-system`, never `running-work`, which the check names: that scenario serves no `GET /api/v1/system` route
-and the view refuses (see <<residue,Residue>>). `TuiCapabilityIT.java:587-593` starts that scenario, opens the view and
-calls `assertDimDetails` (`:654-659`), which accepts any dim cell below the first two rows and so does not single out the
+and the view refuses (see <<residue,Residue>>). `TuiCapabilityIT.java:590-596` starts that scenario, opens the view and
+calls `assertDimDetails` (`:657-662`), which accepts any dim cell below the first two rows and so does not single out the
 details line; the test establishes a dim cell on the system screen, and the design gives the details lines that `muted`
 role (`doc/design/terminal-client/03-dialogues.adoc:304-306`). The screen
 captures carry the rest and agree: `pm-operator/target/screens/44-cli-colour-roles-and-brand/overview-120-en.attrs.txt`
@@ -180,18 +180,19 @@ depend on it (the check is about `LANG=C`), and the read stands open in <<residu
 asserts that the `✓` of a phase row and of a task row stand at index 2, and `PLAN-50/plan-view-120x30-en.txt` shows
 `✓ done  phase init` and `✓ done  TASK-001` in one column. The no-repeat clause does not:
 `PLAN-50/overview-120x30-en.txt` carries `! credential credential … · credentials`, `! cleanup d… cleanup … ·
-cleanup` and `! new findi… Relay Hardening … · epic findings re…`, so the kind cell's fact stands again on the same
-row: in the subject of a credential or a cleanup item, whose act repeats it too, and in the act of a findings item
-(`OverviewFormatting.needsItemCommand`, `:577-579`, gives `epic findings <epic_id>`; `shortNeedsItemKind`, `:355-360`,
-gives the need cell). The findings row's subject is not the repeat — it is the place title
-(`OverviewFormatting.formatNeedsItemSubject`, `:485-497`) — but its act is, because the verb's own name is the kind's
-word.
+cleanup` and `! new findi… Relay Hardening … · epic findings re…`. At the head this record measured (`d0823513`) the
+subject carried the kind on a placeless credential or cleanup item and the act carried it on every row. PLAN-254 has
+since landed `formatNeedsItemSubject` returning no subject for such an item (`:488-498`,
+`NeedColumnsTest.machineRowNamesTheKindOnce`), so at the merged head the repeat stands in the act alone —
+`credentials`, `cleanup` and `epic findings <epic_id>` (`needsItemCommand`, `:573-580`) — and the clause still fails.
 |`PlanViewLevelTest.noRowRepeatsAFact` covers the plan view only, and `landings/PLAN-50.md` records that its first
 assertion could not fail; `landings/PLAN-246.md` records one tautology left in `RowLayoutRolesTest`. The repeat is in
 the overview's needs rows, which `ProjectsOverviewLevel.addNeedsYouRows` (`:223-257`) lays out: `shortNeedsItemKind`
-fills the need cell, `formatNeedsItemSubject` the subject and `needsItemCommand` the act. All three rows stand: the
-subject repeats the kind on the credential and cleanup rows, the act on the findings row, and the check forbids a
-repeated fact of the row, its act included.
+(`:355-360`) fills the need cell, `formatNeedsItemSubject` the subject and `needsItemCommand` the act. All three rows
+stand: each act names the kind's word, and at the measured head the credential and cleanup subjects named it too — a
+second reason the clause fails, which PLAN-254 removed on the subject side without touching the act
+(`rb-63-verify-cli-presentation-002.md` stays the routed finding). The check forbids a repeated fact of the row, its
+act included.
 
 |CLI-VD-V-06
 |`pass`
@@ -436,8 +437,9 @@ anchor
 
 |`CLI-VD-V-05`
 |The overview's needs rows repeat a fact: `credential credential … · credentials`, `cleanup d… cleanup … · cleanup`
-and `new findi… Relay Hardening … · epic findings re…` — the kind cell and the subject say the same on the first two,
-the kind cell and the act on the findings row. The one-state-column clause passes.
+and `new findi… Relay Hardening … · epic findings re…` — each row's act names the kind's word, and at the measured head
+the credential and cleanup subjects named it too (PLAN-254 has since blanked those subjects; the acts remain). The
+one-state-column clause passes.
 |PLAN-246 (`cli-column-grid-repair`), with PLAN-50 (`cli-column-grid`) as the origin
 
 |`CLI-UX-V-02`
