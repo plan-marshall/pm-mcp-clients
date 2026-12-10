@@ -258,7 +258,9 @@ class StartChatDativeTest {
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
-                } catch (Throwable failed) {
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (IOException | RuntimeException failed) {
                     failure.set(failed);
                 }
             });
@@ -398,7 +400,9 @@ class StartChatDativeTest {
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
-                } catch (Throwable failed) {
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (IOException | RuntimeException failed) {
                     failure.set(failed);
                 }
             });

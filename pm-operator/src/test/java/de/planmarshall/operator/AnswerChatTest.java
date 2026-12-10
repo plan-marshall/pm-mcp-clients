@@ -283,7 +283,9 @@ class AnswerChatTest {
                 try {
                     outcome.set(PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
                                         new String[]{"answer", "Q-007", "-i"}));
-                } catch (Throwable failed) {
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (RuntimeException failed) {
                     failure.set(failed);
                 }
             });
@@ -343,7 +345,9 @@ class AnswerChatTest {
                 try {
                     outcome.set(WorkChatDialogue.runOutcome(context, prompt, "plan-decision",
                                         planId + "/" + QUESTION, null));
-                } catch (Throwable failed) {
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (IOException | RuntimeException failed) {
                     failure.set(failed);
                 }
             });
@@ -387,7 +391,9 @@ class AnswerChatTest {
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     outcome.set(WorkChatDialogue.runOutcome(context, prompt, "plan-decision", subject, null));
-                } catch (Throwable failed) {
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (IOException | RuntimeException failed) {
                     failure.set(failed);
                 }
             });
