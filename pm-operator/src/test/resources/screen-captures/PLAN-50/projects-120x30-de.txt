@@ -1,0 +1,30 @@
+plan-marshall  Projekte                                                                                     ● verbunden
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Alle Projekte · nach Name
+▶ plan-marshall                            braucht dich: 1 · bereit · 0 Pläne · 1 Epic
+  pm-mcp-clients                           braucht dich: 2 · bereit · 3 Pläne · 1 Epic
+  pm-mcp-core                              bereit · 2 Pläne · 0 Epics
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+↑↓ bewege   Enter Aktionen   ? Hilfe   q verlasse   * Favorit   s sortiere   / filtere   + füge hinzu

@@ -1,0 +1,30 @@
+plan-marshall  Running work · projects                                                                      ● connected
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Needs you · 18
+▶ ! new findi… Relay Hardening                          blocks the epic · waits since 16 Oct, 16:25 · epic findings re…
+  ! landing    Drop the legacy endpoints                blocks the epic · waits since 16 Oct, 16:30 · epic relay-harde…
+  ! held       Fix Relay Transport                      blocks the plan · waits since 16 Oct, 16:35 · epic relay-harde…
+  ! needs a f… Session log and generations              blocks the plan · waits since 16 Oct, 16:40 · plan session-log
+  ! stalled    Profile loader                           blocks the plan · waits since 16 Oct, 16:45 · plan profile-loa…
+  ! integrity… Relay metrics                            blocks the plan · waits since 16 Oct, 16:50 · plan relay-metri…
+  ! waits for… Session log and generations              blocks the plan · waits since 16 Oct, 16:55 · plan session-log
+  ! waiver     Fix Relay Transport                      blocks the plan · waits since 16 Oct, 16:58 · questions
+  ! decision   Drop the legacy endpoints                blocks the plan · waits since 16 Oct, 17:05 · questions
+  ! decision   Drop the legacy endpoints                blocks the plan · waits since 16 Oct, 17:15 · answer Q-009
+  ! decision   Storage v2                               blocks the plan · waits since 16 Oct, 17:20 · answer Q-012
+  ! decision   pm-mcp-clients                           blocks the project's setup · waits since 16 Oct, 17:45 · answe…
+  ! decision   Relay Hardening                          blocks the epic · waits since 16 Oct, 17:50 · answer Q-015
+  ! waiver     Session log and generations              blocks the plan · waits since 16 Oct, 18:02 · answer WR-3
+  ! cleanup d… blocks nothing · waits since 15 Oct, 10:00 · cleanup
+  ! credential blocks nothing · waits since 16 Oct, 11:00 · credentials
+  ! setup      plan-marshall                            blocks nothing · waits since 16 Oct, 16:20 · project setup pla…
+  ! decision   machine                                  blocks nothing · waits since 16 Oct, 18:02 · answer Q-016
+  ! 2          pm-mcp-clients                           3 plans · 1 epic · last month
+  ! 1          plan-marshall                            setup needs you · last month
+               pm-mcp-core                              2 plans · last month
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+↑↓ move   Enter open   ? help   q leave   ! what waits   E ended work   R 7 reports   / filter

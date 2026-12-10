@@ -1,0 +1,30 @@
+✓ Runtime running (pm-mcpd 0.9.1)
+✓ Web app: http://127.0.0.1:7420   (paired: Firefox on mbp-oliver)
+▪ 7 unread reports since last month · reports shows them
+Type plans or tui to open the full-screen overview.
+pm [setup cui-parent 2/10] ›
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

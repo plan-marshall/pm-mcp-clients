@@ -1,0 +1,24 @@
+plan-marshall  pm-mcp-clients › relay-hardening › fix-relay › TASK… ● verbunden
+───────────────────────────────────────────────────────────────────────────────
+  fix-relay · execute · läuft · 2 h 10 min · #214
+  Tokens bisher   ≥ 412 Tsd. (≥ 380 Tsd. rein · ≥ 32 Tsd. raus)
+  Änderung bisher   16 Dateien · +340 −27 · 2 ungeplant
+  ✓ fertig   Phase init 2 min
+  ✓ fertig   Phase refine 14 min
+  ✓ fertig   Phase outline 31 min
+  ✓ fertig   Phase plan 9 min
+  ▶ läuft ▾ Phase execute 25 min
+  ▶ läuft   ▾ Execute the envelope 6 min
+      2 von 3 Tasks fertig
+  ✓ fertig     TASK-001 · implement · claude sonnet · Versuch 1 4 min
+  ✓ fertig     TASK-002 · module-tester · claude sonnet · Versuch 1 3 min
+▶ ▶ läuft     TASK-003 · implement · claude sonnet · Versuch 1 6 min · abseits…
+  ○ geplant     ↳ Sub-Workflow CI failure
+  ○ geplant   Phase finalize
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────
+↑↓ bewege   Enter Details   → öffne   Esc zurück   a Aktionen   ? mehr

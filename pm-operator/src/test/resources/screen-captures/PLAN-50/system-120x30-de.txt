@@ -1,0 +1,30 @@
+✓ Runtime läuft (pm-mcpd 0.9.1)
+✓ Web-App: http://127.0.0.1:7420   (gekoppelt: Firefox on mbp-oliver)
+▪ 7 ungelesene Berichte seit letzten Monat · reports zeigt sie
+plans oder tui öffnet die Vollbild-Übersicht.
+pm [Einrichtung cui-parent 2/10] ›
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,24 @@
+plan-marshall  Berichte · 7 ungelesen                               ● verbunden
+───────────────────────────────────────────────────────────────────────────────
+  pm-mcp-clients
+    ◇ relay-hardening
+▶     ▸ relay-token-store relay-token-store started by relay-hardening (2 of …
+      ▸ relay-docs relay-docs waits: overlap with relay-auth-v2 (2 files) 55 d…
+      ▸ fix-relay ended: merged (#214) 55 d ago
+    ▸ docs-typo ended: no change 55 d ago · gesendet 55 d ago
+  pm-mcp-core
+    ▪ Projekt pm-mcp-core is onboarded 56 d ago
+
+
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────
+↑↓ bewege   Enter Details   Esc zurück   q verlasse   e Epic   ? mehr

@@ -1,0 +1,24 @@
+plan-marshall  System · pm-mcpd 0.9.1                               ● verbunden
+───────────────────────────────────────────────────────────────────────────────
+
+▶ Runtime läuft seit today 08:14 · 6 h 12 min · 0.10.0 verfügbar
+          Arbeitsspeicher 412 MB von 1 GB belegt · 680 MB im RAM · CPU 4 %
+          Maschinenablage 2.3 GB · 38 GB frei auf ihrem Datenträger · gemessen…
+          Listener  Socket · Loopback 127.0.0.1:58509 · Netzwerk aus
+  Arbeit Pläne  3 läuft · 1 wartet auf dich · 1 aufgehalten · 2 angehalten
+          Epics  1 läuft · 1 wartet auf dich
+          Tasks  4 laufen · 6 in der Warteschlange
+          3 Projekte mit laufender Arbeit
+  Worker 5 · 3 beschäftigt · 2 frei
+          planner       claude    opus-4.5    beschäftigt fix-relay
+          implementer   claude    sonnet-4.5  beschäftigt relay-docs
+          implementer   codex     gpt-5       frei
+          implementer   claude    sonnet-4.5  beschäftigt token-usage
+          reviewer      claude    sonnet-4.5  frei
+  Jobs Locks  3 gehalten
+          build  1 von 2 Slots · 1 wartend
+          test  0 von 1 Slot
+  Modelle Letzte Stunde · pro Modell · 172 Aufrufe · Tokens ≥ 5,63 Mio. (≥ 5,1…
+2 weitere
+───────────────────────────────────────────────────────────────────────────────
+↑↓ bewege   Enter öffne   a Aktionen   q verlasse   w Zeitraum   ? mehr

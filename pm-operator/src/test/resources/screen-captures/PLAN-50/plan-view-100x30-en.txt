@@ -1,0 +1,30 @@
+plan-marshall  pm-mcp-clients › relay-hardening › fix-relay › TASK-003                  ● connected
+───────────────────────────────────────────────────────────────────────────────────────────────────
+  fix-relay · execute · running · 2 h 10 min · #214
+  tokens so far   ≥ 412 k (≥ 380 k in · ≥ 32 k out)
+  change so far   16 files · +340 −27 · 2 unplanned
+  ✓ done         phase init                             2 min
+  ✓ done         phase refine                           14 min
+  ✓ done         phase outline                          31 min
+  ✓ done         phase plan                             9 min
+  ▶ running    ▾ phase execute                          25 min
+  ▶ running      ▾ Execute the envelope                 6 min
+      2 of 3 tasks done
+  ✓ done           TASK-001 · implement · claude sonnet · attempt 1 4 min
+  ✓ done           TASK-002 · module-tester · claude sonnet · attempt 1 3 min
+▶ ▶ running        TASK-003 · implement · claude sonnet · attempt 1 6 min · off-track: repeating
+  ○ planned        ↳ sub-workflow CI failure
+  ○ planned      phase finalize
+
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────────────────────────
+↑↓ move   Enter details   → open   Esc back   a actions   q leave   e epic   p project   ? more
