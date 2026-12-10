@@ -43,6 +43,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The German dative of the start chat's subject in the six prepositional carrier messages
@@ -125,10 +126,8 @@ class StartChatDativeTest {
     @Test
     @DisplayName("a new chat says the earlier one stays with the subject, in German and in English")
     void newChatNamesTheEarlierOne() throws Exception {
-        var german = dative("de", "neu\nj\nv\n", planChat("C-1", ""), stream -> {
-        }, "Der fr\u00fchere Chat bleibt bei");
-        var english = dative("en", "new\ny\nq\n", planChat("C-1", ""), stream -> {
-        }, "The earlier chat is kept with");
+        var german = dative("de", "neu\nj\nv\n", planChat("C-1", ""), null, "Der fr\u00fchere Chat bleibt bei");
+        var english = dative("en", "new\ny\nq\n", planChat("C-1", ""), null, "The earlier chat is kept with");
 
         assertAll(
                             () -> assertTrue(german.contains("Der fr\u00fchere Chat bleibt bei " + DATIVE_DE
@@ -146,10 +145,8 @@ class StartChatDativeTest {
                             "proposal": {"turn_id": "T-9", "reply_turn_id": "T-8", "kind": "revision",
                               "summary": "%s", "applies": {"key": "chat.applies.after_task",
                               "args": {"task_id": "TASK-4"}}, "state": "open"},""".formatted(change);
-        var german = dative("de", "neu\nn\nv\n", planChat("C-1", proposal), stream -> {
-        }, "Der offene Vorschlag");
-        var english = dative("en", "new\nn\nq\n", planChat("C-1", proposal), stream -> {
-        }, "The open proposal");
+        var german = dative("de", "neu\nn\nv\n", planChat("C-1", proposal), null, "Der offene Vorschlag");
+        var english = dative("en", "new\nn\nq\n", planChat("C-1", proposal), null, "The open proposal");
 
         assertAll(
                             () -> assertTrue(german.contains("Der offene Vorschlag (\u00c4nderung des Plans) wird"
@@ -307,19 +304,10 @@ class StartChatDativeTest {
     private static void endElsewhere(FakeRuntimeServer.EventStream stream) throws IOException {
         stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"operator\","
                             + "\"channel\":\"web\",\"device\":\"iPad\"}");
-        completedReply(stream);
     }
 
     private static void carriedProposal(FakeRuntimeServer.EventStream stream) throws IOException {
         stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"proposal_carried\"}");
-        completedReply(stream);
-    }
-
-    /** A completed reply behind the end, so a dialogue that posted its turn takes the end while following. */
-    private static void completedReply(FakeRuntimeServer.EventStream stream) throws IOException {
-        stream.send("chat.turn.completed", "{\"chat_id\":\"C-1\",\"turn_id\":\"T-10\","
-                            + "\"kind\":\"message\",\"status\":\"complete\",\"untrusted\":false,"
-                            + "\"text\":\"answered\",\"refs\":[]}");
     }
 
     private static void fourNoticeLines(FakeRuntimeServer.EventStream stream) throws IOException {
@@ -341,27 +329,35 @@ class StartChatDativeTest {
      * @param locale the interface language ({@code de} or {@code en})
      * @param keys   the keys typed into the chat
      * @param chat   the chat's JSON, with the proposal when one is open
-     * @param script what the stream sends before the chat reads its first line
+     * @param script what the stream sends once the chat posted its turn, or {@code null} when the
+     *               chat ends on its own
      * @param needle the carrier line the dialogue prints
      * @return the dialogue's output
      */
-    private String dative(String locale, String keys, String chat, StreamScript script, String needle)
+    private String dative(String locale, String keys, String chat, @Nullable StreamScript script, String needle)
                         throws Exception {
         var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var turnPosted = new CountDownLatch(1);
         var requests = new CopyOnWriteArrayList<String>();
         fixture.stop();
         fixture.start((request, response) -> {
             var target = request.target();
             requests.add(request.method() + " " + target);
             if (target.equals("/api/v1/plans/" + planId + "/events")) {
-                // The script's events are on the stream before the chat reads its first line, so a
-                // dialogue that looks for the end before it asks finds it; one that posts first
-                // takes the end while it follows, because the script releases the follow itself.
+                // The end is on the stream only once the chat posted its turn, so the dialogue is
+                // already following when it arrives and takes it; nothing can land in the drain that
+                // precedes the post and stay there.
                 try (var stream = response.events(200)) {
-                    script.play(stream);
+                    if (script != null) {
+                        assertTrue(turnPosted.await(5, TimeUnit.SECONDS), "the turn was posted before the end");
+                        script.play(stream);
+                    }
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
                 }
             } else if (target.equals("/api/v1/plans/" + planId + "/chat/turns")) {
                 response.json(202, "{\"turn_id\":\"T-9\"}");
+                turnPosted.countDown();
             } else if (target.endsWith("/chat/end")) {
                 response.json(200, chat);
             } else if (target.endsWith("/chat")) {
