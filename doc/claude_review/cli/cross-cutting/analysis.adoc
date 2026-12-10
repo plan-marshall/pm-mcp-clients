@@ -45,4 +45,4 @@ the host rule that denies `pm-operator` to the model nor the runtime token that 
 is a boundary; the operator decided on 2026-12-09 that the harness's OS-level sandbox is, where it is on and configured
 (link:../../../adr/003-operator-channel-sandbox-first.adoc[ADR 003]). Meanwhile the gate blocks the developer's own agent
 from running the client it builds, and it gates read-only verbs. The proposals keep the guard, narrow it to acts, make
-its limit visible, and point to the real control (link:proposals.adoc#CLI-CC-P-05[CLI-CC-P-05]).
+its limit visible, and point to the sandbox boundary the decision names (link:proposals.adoc#CLI-CC-P-05[CLI-CC-P-05]).

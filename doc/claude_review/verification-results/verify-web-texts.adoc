@@ -15,10 +15,12 @@ check names; the light/dark matrix and the phone width are the Playwright runs'.
 link:verify-web-design-system.adoc[The Web Design System v2] records `VD-V-01` to `VD-V-05b`, `CC-V-06` and `CC-V-07`;
 `CC-V-04`'s reload clause and `VD-V-03` are one check, and the reload runs in the design-system document, cited here.
 
-Two checks pass — one of them with notes — and three fail as written and are routed to the epic inbox
-(`rb-41-verify-web-design-system-002`, `-003` and `-004`): `CC-V-01` (the guard covers CC-F-01 to CC-F-04 and not
-CC-F-05), `CC-V-02` (the phase enumeration carries six values where the design has seven) and `CC-V-04` (the tab titles
-carry the plan's and the epic's ids, not their titles). Nothing that was found was fixed.
+Three checks pass — one of them with notes — and two fail as written and are routed to the epic inbox (`-004` for
+`CC-V-01`, the guard covers CC-F-01 to CC-F-04 and not CC-F-05; `-003` for `CC-V-04`, the tab titles carried the plan's
+and the epic's ids at the verified commit). `CC-V-02` passes on the check's own scope (every phase value the six
+scenarios carry has a key); the design's seventh phase, `sanity-check`, is absent from the scenarios and is the separate
+`UC-V-06` defect, so the landing's `-002` message is withdrawn by this correction. Nothing that was found was fixed
+here; PLAN-249 (#794) fixed the tab-title defect after the verified commit.
 
 The plan absorbs the archived `PLAN-29` (`verify-web-texts`); its checks are these five, and they are recorded once, in
 this file. The emit refresh of 2026-12-08 binds over the body of the plan where they differ: the theme-readability
@@ -115,19 +117,28 @@ under `CC-V-03`, not by the guard. The check's `How` also still says `-Pintegrat
 Playwright; the run is `npm run test:theme` plus the `chromium` project, and the `How` is stale.
 
 |link:../cross-cutting/verification.adoc[CC-V-02]
-|`fail`
+|`pass`
 |The plain German words hold live. The system view in `de` reads "1 wartet auf dich", "läuft 1", "aufgehalten 2",
 "3 beschäftigt · 2 frei", "4 laufen · 6 in der Warteschlange" and "3 Projekte mit laufender Arbeit"
 (`.plan/temp/verify-41/system-de.txt`, `system-de-1440.png`). The cleanup shows plain kind names — Plan, Epic,
 Protokolle, Gelesene Berichte, Ausgetragenes Projekt (`system-cleanup-de.txt`, `system-cleanup-de-1440.png`). The plan
 defaults read "Pull Request · Test first · key points" (`settings-de.txt`, `settings-de-1440.png`). The enumeration
-clause fails: `PhaseLabel.svelte:7-14` carries six phase keys (`init`, `refine`, `outline`, `plan`, `execute`,
-`finalize`) and `common.{de,en}.properties:427-432` six words, while the design names seven phases, `init`, `refine`,
-`outline`, `plan`, `execute`, `sanity-check`, `finalize` (`doc/design/shared/plan-view.adoc:45`). No
-`phase.name.sanity-check` key exists in `de` or `en`, so an enum value of the closed phase list has no key.
+clause holds for the check's own scope, the six scenarios: `PhaseLabel.svelte:7-14` carries six phase keys (`init`,
+`refine`, `outline`, `plan`, `execute`, `finalize`) and `common.{de,en}.properties:427-432` six words, and every one of
+those values is carried by a scenario and has its key.
 |The check's own sample figures ("3 laufen") do not appear in `fully-onboarded`: the live counts are one running plan
 and four running tasks. The words are what the clause is about and they are plain; the figures are fixture data. The
-failing part is the seventh phase, exactly as the 2026-12-06 and 2026-12-08 notes expect.
+enum clause was read over the six scenario files at this head, not over the enum alone: `running-work.json` carries every
+one of the six phase values in `current_phase` (`init` at `:1155`, `:5199`, `:5297`; `refine` at `:5420`; `outline` at
+`:5543`; `plan` at `:5666`; `execute` in many records; `finalize` at `:4481` and elsewhere); `fully-onboarded.json`
+carries `init` (`:826`), `execute` and `finalize`; `designer.json`, `projects-and-start.json` and
+`reports-and-system.json` carry no plan `phase`/`current_phase` field (the designer's `phase-6-finalize` is a subworkflow
+name, and `reports-and-system.json` carries four of the six words only as `by_phase[].label` — `refine`, `outline`,
+`execute` and `finalize` — which the same `phase.name.*` keys cover); `onboarding.json` carries the role-side words
+`planning`, `execution` and `review` on its role rows, not the plan phase enum. Every phase value the scenarios carry has
+a `phase.name.*` key in `de` and `en`, so the check passes. The design's seventh phase, `sanity-check`
+(`doc/design/shared/plan-view.adoc:45`), appears in no scenario and has no `phase.name.sanity-check` key; that is a real
+gap of the design's phase list, recorded as `UC-V-06` and the seven-phase package, not a failure of this check.
 
 |link:../cross-cutting/verification.adoc[CC-V-03]
 |`pass`
@@ -167,7 +178,9 @@ views in `plan-de-1440.png` and `epic-de-1440.png`. `ROUTE_TITLES` carries `sele
 (`pm-web-app/src/lib/routes.ts:280-288`) and the catalogue `plan.view.title={plan}`, `epic.view.title={epic}`
 (`pm-api/src/main/resources/messages/plan_view.en.properties:1`, `epic_view.en.properties:1`) render the id.
 |The check expects the tab titles to read the plan's and the epic's titles. They read their ids. The third title, the
-start page's, reads as expected.
+start page's, reads as expected. PLAN-249 (#794) fixed this after the verified commit: `routes.ts:257-261` (`planTitle`)
+and `:272-276` (`epicTitle`) take the title from the loaded tree and keep the loading text otherwise, never the id, so
+the fail is a fact of `b818009e` that the head no longer shows.
 
 |link:../cross-cutting/verification.adoc[CC-V-05]
 |`pass`
@@ -201,13 +214,13 @@ the subtrees it deliberately skips.
 == The Review of This File
 
 The plan's 2026-12-03 note replaces "passes `doc-review`" by `docs review` plus the two AsciiDoc validators (PLAN-71,
-the operator's word of 2026-11-26). All three ran over this file and its sibling:
-`pm-documents:ref-asciidoc:asciidoc validate` reports **1 file, 0 errors, 0 warnings**
-(`.plan/temp/rb-41-verify-web-design-system/validate-texts.txt`); `… verify-links` reports **9 links, 0 broken, 0 format
-violations** (`.plan/temp/rb-41-verify-web-design-system/links-texts.md`); and
-`pm-documents:ref-documentation:docs review` reports **0 issues** (no tone, correctness or completeness issue;
-`.plan/temp/rb-41-verify-web-design-system/docs-review-texts.txt`). The link check's `unchecked_link_classes` and
-`unexamined_files` are both empty, so nothing was skipped.
+the operator's word of 2026-11-26). This correction ran all three over this file: `asciidoc validate` reports **1 file,
+0 errors, 0 warnings**; `verify-links` reports **9 links, 0 broken, 0 format violations**; and `docs review` reports
+**0 issues** (1 file, 0 tone and 0 completeness issues). The link check's `unchecked_link_classes` and
+`unexamined_files` are both empty, so nothing was skipped. The runs' outputs are in
+`.plan/temp/rb-251-verification-and-decision-documents-corrected/validators/`; the landing's runs under
+`.plan/temp/rb-41-verify-web-design-system/` are still on this machine but are the landing's, and nothing under
+`.plan/temp/` is committed.
 
 [#matrices]
 == The Analysis Matrices
@@ -215,26 +228,24 @@ violations** (`.plan/temp/rb-41-verify-web-design-system/links-texts.md`); and
 Deliverable 2 also asks to move the verdicts of the analysis matrices named in the plan's Expected Surface where the
 checks prove a change. `cross-cutting/analysis.adoc`, the one this document's checks belong to, carries no verdict
 matrix: it states causes, limits and direction, and its aspect verdict lives in the review README's
-link:../README.adoc#verdict[Verdict] table, which this plan does not rewrite. There was therefore no row to move, and
-the file did not change.
+link:../README.adoc#verdict[Verdict] table. This correction updates that table's use-case figures and theme sentence
+where the corrected matrix changes them; there was no matrix row to move, and the only change in the analysis file is
+the theme sentence itself.
 
 [#findings]
 == What the Checks Found
 
-Three checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
+Two checks fail and are routed, each as one `finding` message to the epic inbox of `ui-improvements`:
 
 . *`CC-V-01`* — the text guard's six rules cover CC-F-01 to CC-F-04 (and emoji for `VD-V-04`), not CC-F-05 ("Broken and
 repeated strings"), so the report-mode clause asks for a class the guard cannot list. Plans concerned: the text-guard
 package (`pm-web-e2e/tests/helpers/textGuard.js`), whose rule set would gain a CC-F-05 rule, or the check's row, which
 would drop CC-F-05 from its list.
 
-. *`CC-V-02`* — the phase enumeration carries six values where the design has seven; no `phase.name.sanity-check` key
-exists in `de` or `en`. The seven-phase package waits for the design session
-(`doc/design/shared/plan-view.adoc:45`).
-
 . *`CC-V-04`* — the tab titles of the plan view and the epic view carry the ids "fix-relay" and "relay-hardening" where
 the check expects "Fix Relay Transport" and "Relay Hardening". `ROUTE_TITLES` carries `selectedPlanId`/`selectedEpicId`
 (`pm-web-app/src/lib/routes.ts:280-288`) and the catalogue renders `{plan}`/`{epic}` from it.
 
-Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` (`VD-V-05b`), `-002` (`CC-V-02`), `-003`
-(`CC-V-04`) and `-004` (`CC-V-01`).
+Nothing was fixed here. The messages are `rb-41-verify-web-design-system-001` (`VD-V-05b`), `-003` (`CC-V-04`) and
+`-004` (`CC-V-01`); the landing's `-002` (`CC-V-02`) is withdrawn, because the check passes on its own scope and the
+seventh design phase is `UC-V-06`'s.
