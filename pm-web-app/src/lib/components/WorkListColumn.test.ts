@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import WorkListColumn from './WorkListColumn.svelte';
 import {
   apiClient,
@@ -93,6 +94,72 @@ describe('WorkListColumn component', () => {
 
     const otherLink = screen.getByRole('link', { name: /Staged Plan/i });
     expect(otherLink).not.toHaveAttribute('aria-current');
+  });
+
+  /** Gives a rendered row the box a browser would report, so a scroll can be measured in jsdom. */
+  function giveRowBox(element: HTMLElement, top: number): void {
+    Object.defineProperty(element, 'offsetTop', { configurable: true, value: top });
+    Object.defineProperty(element, 'offsetHeight', { configurable: true, value: 40 });
+  }
+
+  /** Gives the column the height a browser would report, so its scroll box can be measured. */
+  function giveColumnHeight(element: HTMLElement, height: number): void {
+    Object.defineProperty(element, 'clientHeight', { configurable: true, value: height });
+  }
+
+  it('keeps the place a reader scrolled to when a live refresh redraws the rows (D2, D-2)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+
+    const column = screen.getByTestId('work-list-column');
+    giveColumnHeight(column, 100);
+    giveRowBox(screen.getByTestId('work-item-staged-plan'), 0);
+    giveRowBox(screen.getByTestId('work-item-fix-relay'), 40);
+    giveRowBox(screen.getByTestId('work-item-staged-epic'), 80);
+    giveRowBox(screen.getByTestId('work-item-relay-hardening'), 120);
+
+    // The reader scrolled away from the open row, the last one, which sits below the 100 px window.
+    column.scrollTop = 20;
+
+    // A live refresh redraws one row's text. The row list is the same, so the column keeps the
+    // place the reader chose instead of pulling them back to the open row.
+    screen.getByTestId('work-item-staged-plan').textContent = 'Staged Plan, refreshed';
+    // The observer this replaces answered a mutation on the next microtask; give that answer its
+    // turn before the position is read, so a re-scroll cannot hide behind the await.
+    await tick();
+    await tick();
+
+    expect(column.scrollTop).toBe(20);
+  });
+
+  it('brings the open row into the column when the open row or the rows change (D2, D-3)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+
+    const { rerender } = render(WorkListColumn, {
+      projectId: 'pm-mcp-clients',
+      currentPlanId: 'staged-plan',
+    });
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+
+    const column = screen.getByTestId('work-list-column');
+    giveColumnHeight(column, 100);
+    giveRowBox(screen.getByTestId('work-item-staged-plan'), 0);
+    giveRowBox(screen.getByTestId('work-item-fix-relay'), 40);
+    giveRowBox(screen.getByTestId('work-item-staged-epic'), 80);
+    giveRowBox(screen.getByTestId('work-item-relay-hardening'), 120);
+
+    // The open row moves to the last row, which sits below the window: the column follows it.
+    await rerender({ projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
+    await waitFor(() => expect(column.scrollTop).toBe(60));
+
+    // The rows change — another project's list arrives — and the open row is at the top of the
+    // new list: the column moves there too.
+    column.scrollTop = 20;
+    await rerender({ projectId: 'second-project', currentPlanId: 'relay-hardening' });
+    await waitFor(() => expect(screen.getByTestId('work-item-staged-plan')).toBeInTheDocument());
+    await waitFor(() => expect(column.scrollTop).toBe(0));
   });
 
   it('replaces the address when a sibling plan is clicked (D4)', async () => {
