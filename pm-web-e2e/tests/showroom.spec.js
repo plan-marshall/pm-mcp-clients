@@ -87,17 +87,19 @@ test.describe('Fully onboarded showroom', () => {
 
   /*
    * PLAN-133 (a139ec62) moved the mock runtime onto the B1 chat contract and left the web client's
-   * chat behind; PLAN-161 (the chat bridge) migrated it, so the mark is gone.
+   * chat behind; PLAN-161 (the chat bridge) migrated it, so the mark is gone. The start's chat is
+   * the wizard's side column since PLAN-161/PLAN-252 (`Chat.svelte`), not the in-flow `ChatPanel`.
    */
   test("opens the start entry's refinement chat", async ({ page }) => {
     await page.goto('/entries/ent-showroom');
     await expect(page.getByTestId('start-view')).toBeVisible();
 
-    // The refinement chat carries the read-back proposal.
+    // The refinement chat carries the read-back proposal in the side column.
     await page.getByTestId('source-chat').click();
-    await expect(page.getByTestId('chat-panel')).toBeVisible();
-    await expect(page.getByTestId('chat-proposal')).toBeVisible();
-    await expect(page.getByTestId('chat-proposal-after')).toContainText('fsynced');
+    const chat = page.getByTestId('chat');
+    await expect(chat).toBeVisible();
+    await expect(page.getByTestId('chat-pinned-proposal')).toBeVisible();
+    await expect(chat).toContainText('fsynced');
   });
 
   test('walks the six-phase process tree of the running plan', async ({ page }) => {

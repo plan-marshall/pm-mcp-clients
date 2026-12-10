@@ -1295,15 +1295,12 @@
                 {#if row.pull_request_number}
                   <!-- A row shows its pull request whatever its state; only a shipped row is a landing. -->
                   {#if pullRequestUrl(row.pull_request_url)}
-                    <a
-                      class="pr-link mono"
+                    <ExternalLink
                       href={pullRequestUrl(row.pull_request_url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid={`epic-pr-${row.plan_id}`}
-                    >
-                      {$t('epic.views.pr', { number: row.pull_request_number })}
-                    </a>
+                      label={$t('epic.views.pr', { number: row.pull_request_number })}
+                      chip
+                      testid={`epic-pr-${row.plan_id}`}
+                    />
                   {:else}
                     <span class="pr-link mono" data-testid={`epic-pr-${row.plan_id}`}>
                       {$t('epic.views.pr', { number: row.pull_request_number })}
@@ -1374,7 +1371,7 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    min-height: calc(100vh - 4rem);
+    min-height: var(--view-band-block-size);
     background-color: var(--color-bg-app);
     color: var(--color-text-primary);
   }

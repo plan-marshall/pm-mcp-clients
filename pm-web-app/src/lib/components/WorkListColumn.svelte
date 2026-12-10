@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack, onMount } from 'svelte';
+  import { untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../i18n';
   import KindMark from './KindMark.svelte';
@@ -203,15 +203,15 @@
   });
 
   /**
-   * Brings the row the view opened into the column's own scroll box. The row is named by the open
-   * plan/epic, not by `aria-current`, which another row can carry while a list is re-rendering.
+   * Brings the row the view opened into the column's own scroll box.
+   *
+   * The row is named by the open plan/epic, not by `aria-current`, which another row can carry
+   * while a list is re-rendering.
+   *
+   * @param currentId the row the view opened
    */
-  function scrollCurrentIntoView(): void {
+  function scrollCurrentIntoView(currentId: string): void {
     if (!columnElement) return;
-    // The explicit object the column was drawn for wins over a retained store selection: after an
-    // epic opens, `selectedPlanId` can still name the plan the view left.
-    const currentId = currentEpicId || currentPlanId || activeEpicId || activePlanId;
-    if (!currentId) return;
     const row = columnElement.querySelector<HTMLElement>(
       `[data-testid="work-item-${CSS.escape(currentId)}"]`,
     );
@@ -226,20 +226,28 @@
     }
   }
 
-  onMount(() => {
-    if (!columnElement || typeof MutationObserver !== 'function') return;
-    // The rows arrive after an async read and the column's own header can settle after them: watch
-    // the column itself, so whichever comes last still brings the opened row into the scroll box.
-    const observer = new MutationObserver(() => scrollCurrentIntoView());
-    observer.observe(columnElement, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ['aria-current'],
-    });
-    scrollCurrentIntoView();
-    return () => observer.disconnect();
+  /**
+   * The rows the scroll keys on: their ids and which one is open. A live refresh that redraws a
+   * row's text or status leaves this unchanged, so it never pulls a reader back to a row they
+   * scrolled away from; a changed row list or a changed open row does.
+   */
+  const rowSignature = $derived(
+    items.map((item) => `${item.id}${item.isCurrent ? '*' : ''}`).join(','),
+  );
+
+  // The rows arrive after an async read, and the open row can change while the list stays: this
+  // effect — run after the DOM is painted — brings the row the view opened into the scroll box for
+  // exactly those two changes, and for nothing a redraw does inside one row.
+  $effect(() => {
+    // Reading the signature is what keys the effect on the row list; the id keys it on the open row.
+    if (rowSignature === '') return;
+    // The explicit object the column was drawn for wins over a retained store selection: after an
+    // epic opens, `selectedPlanId` can still name the plan the view left.
+    const currentId = currentEpicId || currentPlanId || activeEpicId || activePlanId;
+    // Below 1024 px the column is hidden and has no usable row geometry; reading the narrow layout
+    // makes the effect run again when the window widens, so the row is placed in the box then.
+    if (!currentId || !columnElement || $narrowLayout) return;
+    scrollCurrentIntoView(currentId);
   });
 
   function onRowClick(event: MouseEvent, item: WorkRowItem): void {
@@ -321,11 +329,12 @@
     flex: 0 0 280px;
     inline-size: 280px;
     min-inline-size: 0;
-    /* The plan page is `100vh - 4rem` tall; the column shares that bound, so a list longer than it
-       scrolls inside the column instead of growing the page. `relative` makes the rows' offsets
-       relative to this scroll box. */
+    /* The object pages are one band below the top bar; the column shares that bound, so a list
+       longer than it scrolls inside the column instead of growing the page. The number lives in
+       one token, so a change of the bar moves four rules at once. `relative` makes the rows'
+       offsets relative to this scroll box. */
     position: relative;
-    max-block-size: calc(100vh - 4rem);
+    max-block-size: var(--view-band-block-size);
     overflow-y: auto;
     overflow-x: hidden;
     padding: var(--space-4) var(--space-3);

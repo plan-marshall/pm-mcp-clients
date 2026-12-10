@@ -2685,7 +2685,7 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    min-height: calc(100vh - 4rem);
+    min-height: var(--view-band-block-size);
     background-color: var(--color-bg-app);
     color: var(--color-text-primary);
   }

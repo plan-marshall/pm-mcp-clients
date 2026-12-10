@@ -7,6 +7,7 @@
   import RadioGroup from '../components/RadioGroup.svelte';
   import NumberField from '../components/NumberField.svelte';
   import SecretField from '../components/SecretField.svelte';
+  import TextField from '../components/TextField.svelte';
   import FormStatus from '../components/FormStatus.svelte';
   import ActionBar from '../components/ActionBar.svelte';
   import ConfirmDialog from '../components/ConfirmDialog.svelte';
@@ -1658,12 +1659,10 @@
               </label>
             </dt>
             <dd>
-              <input
+              <TextField
                 id="replace-kind"
-                type="text"
-                class="rotate-input"
                 bind:value={rotatingKind}
-                data-testid="replace-kind"
+                testid="replace-kind"
               />
             </dd>
           </div>
@@ -2072,15 +2071,6 @@
     font-weight: 600;
     color: var(--color-text-secondary);
     margin-bottom: var(--space-1);
-  }
-
-  .rotate-input {
-    width: 100%;
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-app);
-    color: var(--color-text-primary);
   }
 
   @media (max-width: 767px) {

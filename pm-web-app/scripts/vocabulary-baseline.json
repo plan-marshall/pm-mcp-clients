@@ -12,9 +12,6 @@
   "src/lib/templates/GapStrip.svelte": {
     "button": 2
   },
-  "src/lib/views/EpicView.svelte": {
-    "a": 1
-  },
   "src/lib/views/PlanView.svelte": {
     "a": 1,
     "button": 2
@@ -29,6 +26,6 @@
     "input": 1
   },
   "src/lib/views/SettingsView.svelte": {
-    "input": 2
+    "input": 1
   }
 }
