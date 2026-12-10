@@ -3656,6 +3656,50 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(screen.queryByTestId('plan-intent-changed')).toBeNull();
   });
 
+  it('does not carry an announcement across a switch from a plan whose read ends empty', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    let firstRead = true;
+    const intentRead = vi.spyOn(apiClient, 'getPlanIntent').mockImplementation(async (id: string) => {
+      if (firstRead) {
+        firstRead = false;
+        return intentRecord;
+      }
+      if (id === 'fix-relay') {
+        return null;
+      }
+      return { ...intentRecord, plan_id: 'next-plan', revision: 9 };
+    });
+    const processRead = vi.spyOn(apiClient, 'getPlanProcess');
+    processRead.mockImplementation(async (id: string) => ({ ...capturedPlan, plan_id: id }));
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+
+    // A runtime event starts a read of plan A that answers no record, so it ends at the early
+    // return; the carried announcement must not survive it.
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    expect(await screen.findByTestId('plan-intent-none')).toBeInTheDocument();
+
+    // Plan B opens with its own record: nothing was announced for A, so B says nothing changed.
+    window.history.replaceState({}, '', '/plans/next-plan?tab=intent');
+    runtimeStore.update((state) => ({
+      ...state,
+      selectedPlanId: 'next-plan',
+      objectTab: 'intent',
+    }));
+    await waitFor(() => expect(intentRead).toHaveBeenCalledWith('next-plan'));
+    await tick();
+    expect(screen.queryByTestId('plan-intent-changed')).toBeNull();
+  });
+
   it('names the intent tab’s wait by its full phrase, not the bare noun', async () => {
     let answer: ((value: PlanIntentRecord | null) => void) | undefined;
     vi.spyOn(apiClient, 'getPlanIntent').mockReturnValue(
@@ -4413,7 +4457,7 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       await waitFor(() => expect(screen.queryByTestId('work-list-column')).toBeNull());
     });
 
-    it('reads the other project’s list after a switch to a plan of that project', async () => {
+    it('reads the other project’s list when a switch lands on a plan of that project', async () => {
       mockViewportWidth(false);
       vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue(samplePlan);
       const getDetail = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
@@ -4429,15 +4473,34 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
       await screen.findByTestId('work-list-column');
       getDetail.mockClear();
 
+      getDetail.mockResolvedValue({
+        project_id: 'pm-mcp-core',
+        display_name: 'pm-mcp-core',
+        plans: [
+          {
+            plan_id: 'core-plan',
+            title: 'Core plan',
+            current_phase: 'execute',
+            phase_state: 'running',
+          },
+        ],
+        epics: [],
+        alongside_landings: [],
+      });
       vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
         ...samplePlan,
         plan_id: 'other-plan',
+        epic: null,
         project: { project_id: 'pm-mcp-core', display_name: 'pm-mcp-core' },
       });
       runtimeStore.update((state) => ({ ...state, selectedPlanId: 'other-plan' }));
 
+      // The switch reads the new project, and the column lists the row only that read carries:
+      // a regression that kept the old project's list would leave the row absent.
       await waitFor(() => expect(getDetail).toHaveBeenCalledWith('pm-mcp-core'));
+      expect(await screen.findByTestId('work-item-core-plan')).toBeInTheDocument();
     });
+
   });
 });
 
