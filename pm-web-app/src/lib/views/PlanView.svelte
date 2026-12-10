@@ -688,9 +688,12 @@
     }
     if (intentRecord === null) {
       // Nothing stands to keep, so no outline read can change the tab: the tab's own state shows
-      // the empty answer or the first read's failure, and the empty state stands at once.
+      // the empty answer or the first read's failure, and the empty state stands at once. The
+      // carried announcement belongs to the plan it was asked for; a read that ends here never
+      // said it, so it must not travel to the next plan.
       intentLoading = false;
       intentSettled = true;
+      announceCarried = false;
       return;
     }
     try {
