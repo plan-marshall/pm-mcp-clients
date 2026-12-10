@@ -2,10 +2,10 @@
   "id": "PLAN-255",
   "slug": "cli-verification-record-corrected",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "rb-255-cli-verification-record-corrected",
   "pr": "#809",
-  "landing": "",
+  "landing": "landings/PLAN-255.md",
   "seq": 255
 }

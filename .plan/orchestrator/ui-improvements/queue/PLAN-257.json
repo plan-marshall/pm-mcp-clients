@@ -2,9 +2,9 @@
   "id": "PLAN-257",
   "slug": "terminal-client-residue-two",
   "workstream": "WS-05",
-  "status": "launched",
+  "status": "running",
   "lane": "runbook",
-  "plan_marshall_plan_id": "",
+  "plan_marshall_plan_id": "rb-257-terminal-client-residue-two",
   "pr": "",
   "landing": "",
   "seq": 257
