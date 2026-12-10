@@ -234,17 +234,18 @@ class EntryFlowTest {
             new EntryFlow(context).run(new PrintWriter(writer), createReader(""));
 
             var text = writer.toString();
-            var age = Display.time(clientEnvironment.locale(), Instant.parse("2026-10-14T10:00:00Z"), clock);
-            // The arrival notice is one line: the display layer's age, the count, and no instant.
+            var moment = Display.time(clientEnvironment.locale(), Instant.parse("2026-10-14T10:00:00Z"),
+                                Display.TimeStyle.SHORT, clock);
+            // The arrival notice is one line: the display layer's moment, the count, and no instant.
             var arrival = text.lines()
-                                .filter(line -> line.contains(age))
+                                .filter(line -> line.contains(moment))
                                 .findFirst()
                                 .orElse("");
             assertAll(
-                                () -> assertFalse(age.isBlank(), "the display layer names the age"),
+                                () -> assertFalse(moment.isBlank(), "the display layer names the moment"),
                                 () -> assertFalse(arrival.isBlank(),
-                                                    "the line carries the display layer's age: " + text),
-                                () -> assertTrue(arrival.contains("2"),
+                                                    "the line carries the display layer's moment: " + text),
+                                () -> assertTrue(arrival.contains("2 "),
                                                     "the line keeps the unread count: " + arrival),
                                 () -> assertFalse(Pattern.compile("\\dT\\d").matcher(arrival).find(),
                                                     "an ISO instant reached the line: " + arrival),

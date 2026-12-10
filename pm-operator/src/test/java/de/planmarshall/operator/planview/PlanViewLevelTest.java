@@ -183,9 +183,12 @@ class PlanViewLevelTest {
     @Test
     @DisplayName("a paused plan's queued revision applies when the plan starts again")
     void queuedRevisionOfAPausedPlan() throws Exception {
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.letterStrings(4, 8).next();
         var paused = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"paused\"")
                             .replace("\"current_position_path\"",
-                                                "\"queued_revision\": {\"chat_id\": \"chat-1\", \"turn_id\": \"turn-3\","
+                                                "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \""
+                                                                    + turnId + "\","
                                                                     + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
                                                                     + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
                                                                     + " \"args\": {\"task_id\": \"TASK-4\"}}},\n"

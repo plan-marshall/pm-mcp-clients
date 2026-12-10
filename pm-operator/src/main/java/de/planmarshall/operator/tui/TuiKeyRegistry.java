@@ -374,8 +374,12 @@ public final class TuiKeyRegistry {
             return tail(keptHelp, help);
         }
         var kept = keepCells(cells, width, help, more);
-        if (kept.size() < bodySize && displayWidth(tail(kept, more)) <= width) {
-            return tail(kept, more);
+        // A body that fits beside the narrower ? more may still not fit beside ? help; then one cell
+        // fewer is kept so the line still names what it left out, never dropping a cell silently.
+        var strict = kept.size() == bodySize && !kept.isEmpty()
+                            ? kept.subList(0, kept.size() - 1) : kept;
+        if (strict.size() < bodySize && displayWidth(tail(strict, more)) <= width) {
+            return tail(strict, more);
         }
         if (displayWidth(tail(keptHelp, help)) <= width) {
             return tail(keptHelp, help);

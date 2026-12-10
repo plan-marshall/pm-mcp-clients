@@ -112,10 +112,12 @@ class ProjectWorkLevelTest {
     @DisplayName("a paused plan's queued revision applies when the plan starts again")
     void queuedRevisionOfAPausedPlan() {
         var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.letterStrings(4, 8).next();
         var summary = new ActivePlanSummary(planId, "Plan One", "execute", "paused",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
                             2, 5, null, null, null, null, null, null, null, null,
-                            new QueuedRevision("chat-1", "turn-3",
+                            new QueuedRevision(chatId, turnId,
                                                 new ChatSubject(ChatSubjectKind.PLAN, planId), true,
                                                 new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4"))));
         var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());

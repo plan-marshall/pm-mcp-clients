@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Pattern;
 import org.jline.terminal.impl.DumbTerminal;
 
 import de.planmarshall.api.json.JsonTree;
@@ -221,12 +222,15 @@ class AnswerChatTest {
         serve(planEnvelope(), answerProposal("merge main into the branch"));
         var code = run("en", "h\nr\nq\nl\n", "answer", "Q-007", "-i");
 
+        var asked = out.toString().split(Pattern.quote("Answer in these words?"), -1).length - 1;
         assertAll(
                             () -> assertEquals(0, code, err.toString()),
                             () -> assertTrue(requests.contains("POST " + chatPath() + "/proposal/reject"),
                                                 requests.toString()),
                             () -> assertFalse(requests.contains("POST " + chatPath() + "/proposal/accept"),
-                                                requests.toString()));
+                                                requests.toString()),
+                            () -> assertEquals(1, asked,
+                                                "the rejected proposal is not asked a second time: " + out));
     }
 
     private String setupEnvelopeWithRole(String question) {
@@ -272,6 +276,9 @@ class AnswerChatTest {
                                 || "/api/v1/decisions/Q-031/answer".equals(target)) {
                 postedBodies.add(request.bodyText());
                 response.json(200, "{\"ok\":true}");
+            } else if (target.endsWith("/chat/proposal/reject")) {
+                // The rejected proposal is gone and the chat goes on: the next step asks for a message.
+                response.json(200, openChat());
             } else if (target.endsWith("/chat/end") || target.endsWith("/chat/proposal/accept")
                                 || target.endsWith("/chat/proposal/reject")) {
                 response.json(200, chat);

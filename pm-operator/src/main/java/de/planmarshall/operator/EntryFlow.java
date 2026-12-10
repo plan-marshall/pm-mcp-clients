@@ -444,10 +444,11 @@ public final class EntryFlow {
             if (response.status() == 200) {
                 var page = ReportsPage.fromJson(response.bodyText());
                 if (page.unreadCount() > 0) {
-                    // The line names the age the display layer renders, never the wire's ISO instant
-                    // (doc/design/terminal-client/24-reports.adoc#arrival): an absent time stays empty.
+                    // The line names the moment in the display layer's short style, the design's
+                    // `since yesterday 18:40`, never the wire's ISO instant, and never a relative age
+                    // that `seit` cannot take (doc/design/terminal-client/24-reports.adoc#arrival).
                     var since = Display.time(context.clientEnvironment().locale(), page.oldestUnreadTime(),
-                                        context.clock());
+                                        Display.TimeStyle.SHORT, context.clock());
                     var arrivalLine = MessageCatalogue.format(context.clientEnvironment().locale(),
                                         "report.arrival.line",
                                         Map.of("count", page.unreadCount(), "time", since));

@@ -142,6 +142,31 @@ class TuiKeyRegistryTest {
     }
 
     @Test
+    @DisplayName("a German footer never drops a cell without naming the left-out keys")
+    void germanFooterNamesEveryOmission() {
+        var kind = TuiLevel.Kind.OVERVIEW;
+        var complete = TuiKeyRegistry.footer(kind, "de", 7);
+        var widest = TuiLayout.displayWidth(complete);
+        var failures = new ArrayList<String>();
+        for (var width = 20; width <= widest + 2; width++) {
+            var footer = TuiKeyRegistry.footer(kind, "de", 7, width);
+            var all = TuiKeyRegistry.footerEntries(kind).stream()
+                                .filter(entry -> entry.action() != TuiKeyAction.REPORTS)
+                                .map(entry -> entry.display() + " "
+                                                    + TuiKeyRegistry.label(entry.action(), kind, "de", 7))
+                                .allMatch(footer::contains);
+            if (!all && !footer.contains(TuiKeyRegistry.moreCell("de"))) {
+                failures.add(width + ": " + footer);
+            }
+            if (footer.contains(TuiKeyRegistry.moreCell("de"))
+                                && footer.contains(TuiKeyRegistry.helpCell("de"))) {
+                failures.add(width + ": both tails: " + footer);
+            }
+        }
+        assertTrue(failures.isEmpty(), String.join("\n", failures));
+    }
+
+    @Test
     @DisplayName("a wider footer shows more keys and keeps the narrower one's order")
     void widerFooterShowsMoreKeysInPriorityOrder() {
         var narrow = cells(TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, "en", 0, 79));

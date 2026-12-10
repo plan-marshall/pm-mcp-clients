@@ -37,9 +37,11 @@ class ChatRevisionTextTest {
 
     private static QueuedRevision revision(ChatSubjectKind kind, String id, boolean open, String applies) {
         var subject = new ChatSubject(kind, id);
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.letterStrings(4, 8).next();
         var point = new MessageText(applies, "after_task".equals(applies.substring(applies.lastIndexOf('.') + 1))
                             ? Map.of("task_id", "TASK-4") : Map.of());
-        return new QueuedRevision("chat-1", "turn-3", subject, open, point);
+        return new QueuedRevision(chatId, turnId, subject, open, point);
     }
 
     @ParameterizedTest(name = "{0}")
