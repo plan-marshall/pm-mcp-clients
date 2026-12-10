@@ -254,7 +254,10 @@ class TuiCapabilityIT {
                                 .anyMatch(cell -> !footer.contains(cell));
             assertAll(
                                 () -> assertTrue(footer.contains("move"), session.screenText()),
-                                () -> assertTrue(footer.contains("? help"), footer),
+                                () -> assertTrue(footer.contains("? help") || footer.contains("? more"),
+                                                    "the ? key is drawn as ? help or as ? more: " + footer),
+                                () -> assertFalse(footer.contains("? help") && footer.contains("? more"),
+                                                    "the ? key is drawn once: " + footer),
                                 () -> assertTrue(!cut || footer.contains("? more"), footer),
                                 () -> assertFalse(!cut && footer.contains("? more"),
                                                     "a footer that left nothing out never advertises ? more: " + footer),

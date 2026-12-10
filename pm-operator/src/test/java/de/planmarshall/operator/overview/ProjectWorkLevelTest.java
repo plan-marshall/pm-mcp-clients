@@ -108,6 +108,39 @@ class ProjectWorkLevelTest {
                             () -> assertFalse(details.contains("null"), details));
     }
 
+    @Test
+    @DisplayName("a paused plan's queued revision applies when the plan starts again")
+    void queuedRevisionOfAPausedPlan() {
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.letterStrings(4, 8).next();
+        var summary = new ActivePlanSummary(planId, "Plan One", "execute", "paused",
+                            null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
+                            2, 5, null, null, null, null, null, null, null, null,
+                            new QueuedRevision(chatId, turnId,
+                                                new ChatSubject(ChatSubjectKind.PLAN, planId), true,
+                                                new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4"))));
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
+        var details = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
+
+        assertAll(
+                            () -> assertTrue(details.contains("applies when " + planId + " starts again"), details),
+                            () -> assertFalse(details.contains("after TASK-4"), details));
+    }
+
+    @Test
+    @DisplayName("a queued revision refused or lapsed at the runtime leaves no line")
+    void queuedRevisionRemoved() {
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var summary = new ActivePlanSummary(planId, "Plan One", "execute", "running",
+                            null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
+                            2, 5, null, null, null, null, null, null, null, null, null);
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
+        var details = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
+
+        assertTrue(details == null || !details.contains("Revision from the chat"), String.valueOf(details));
+    }
+
     private String details(String planId, QueuedRevision revision) {
         var summary = new ActivePlanSummary(planId, "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),

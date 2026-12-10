@@ -476,22 +476,23 @@ public final class OverviewFormatting {
     /**
      * Formats the subject of a {@link NeedsOperatorItem}: the title of the place it belongs to, and
      * where the store carries no title, what {@link Display#title(String, String, String)} names in
-     * its place — never a bare id the operator cannot read.
+     * its place — never a bare id the operator cannot read. A machine item belongs to no place: the
+     * design draws its kind mark and the reason bracket and no title, and the row's need cell already
+     * names the reason, so its subject is empty and never the kind word a second time
+     * ({@code doc/design/shared/needs-and-find.adoc#waits}).
      *
      * @param item   the needs-operator item
      * @param locale the target locale
-     * @return clean subject string
+     * @return clean subject string, empty for the machine's own items
      */
     public static String formatNeedsItemSubject(NeedsOperatorItem item, String locale) {
         var place = firstPlaceOf(item);
         if (place != null) {
             return clean(Display.title(locale, place.title(), place.id()));
         }
-        if (item.kind() == NeedsOperatorKind.CLEANUP_DUE) {
-            return MessageCatalogue.format(locale, "overview.needs.subject.cleanup", Map.of());
-        }
-        if (item.kind() == NeedsOperatorKind.CREDENTIAL) {
-            return MessageCatalogue.format(locale, "overview.needs.credential", Map.of());
+        if (item.kind() == NeedsOperatorKind.CLEANUP_DUE || item.kind() == NeedsOperatorKind.CREDENTIAL) {
+            // The machine's own items carry the reason in the need cell; a subject would repeat it.
+            return "";
         }
         return MessageCatalogue.format(locale, "common.kind.machine", Map.of());
     }

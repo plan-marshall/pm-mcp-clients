@@ -102,6 +102,15 @@ class LiteralTextGuardTest {
     /** The message constructor of a refusal: its single argument is what the operator reads. */
     private static final Pattern REFUSAL_MESSAGE = Pattern.compile("\\bnew\\s+OperatorRefusedException\\s*\\(");
 
+    /** An annotation whose description, header or footer text the operator reads. */
+    private static final Pattern TEXT_ANNOTATION = Pattern.compile("@(Command|Option|Parameters)\\s*\\(");
+
+    /** A text attribute of an annotation: the words Picocli renders from it. */
+    private static final Pattern TEXT_ATTRIBUTE = Pattern.compile("\\b(description|header|footer)\\s*=\\s*");
+
+    /** The root command's source: the catalogue answers its description under its own key. */
+    private static final String ROOT_COMMAND_SOURCE = "PmOperator.java";
+
     /**
      * An assignment of a {@code String} or {@code var} variable or field, or a reassignment; a
      * literal on its right side is read when the variable is printed within its scope.
@@ -491,9 +500,52 @@ class LiteralTextGuardTest {
         }
     }
 
+    /** The annotation a command or an option is declared with names its text in the catalogue. */
+    @Nested
+    @DisplayName("an annotation's own text is read")
+    class Annotations {
+
+        @Test
+        @DisplayName("the root command's description literal fails the guard")
+        void rootCommandDescriptionIsText() {
+            var sample = """
+                                class A {
+                                    @Command(name = "pm-operator", description = "Operator command line of PM-MCP.")
+                                    void a() {}
+                                }
+                                """;
+            assertEquals(List.of("PmOperator.java:2  \"Operator command line of PM-MCP.\""),
+                                scan(sample, "PmOperator.java"));
+        }
+
+        @Test
+        @DisplayName("a literal beside its descriptionKey fails; a command's own text without the root file does not")
+        void literalBesideItsKeyIsDeadText() {
+            var sample = """
+                                class A {
+                                    @Command(name = "pm-operator", descriptionKey = "pm-operator.usage.description")
+                                    void root() {}
+                                    @Option(names = "--tui", descriptionKey = "pm-operator.option.tui",
+                                                        description = "Launch the TUI")
+                                    boolean tui;
+                                    @Command(name = "status", description = "Shows the runtime status.")
+                                    void status() {}
+                                }
+                                """;
+            assertEquals(List.of("PmOperator.java:5  \"Launch the TUI\"",
+                                "PmOperator.java:7  \"Shows the runtime status.\""), scan(sample, "PmOperator.java"));
+            assertEquals(List.of(), scan(sample, "StatusCommand.java"),
+                                "another command's literal is the debt of PLAN-30 L3-12");
+        }
+    }
+
     private static List<String> scan(String sample) {
+        return scan(sample, "Sample.java");
+    }
+
+    private static List<String> scan(String sample, String fileName) {
         var violations = new ArrayList<String>();
-        collect(sample, Path.of("Sample.java"), violations);
+        collect(sample, Path.of(fileName), violations);
         return violations;
     }
 
@@ -518,6 +570,7 @@ class LiteralTextGuardTest {
             sinks.add(new int[]{start, end});
         }
         sinks.addAll(code.choiceTitles());
+        sinks.addAll(code.annotationTexts(source.getFileName().toString()));
         for (var sink : sinks) {
             var start = sink[0];
             var end = sink[1];
@@ -743,6 +796,38 @@ class LiteralTextGuardTest {
                 }
             }
             return depth;
+        }
+
+        /**
+         * The description, header and footer literals of the root command's annotations
+         * ({@code PmOperator.java}): its texts are answered by the catalogue under the command's
+         * own key ({@code pm-operator.usage.description} and the {@code …Key} of every option), so
+         * a literal there is text the operator reads from the code. The other commands' literals
+         * are the debt of PLAN-30 L3-12 and not this guard's finding.
+         *
+         * @param fileName the source's file name, which identifies the root command
+         * @return the ranges of the root command's annotation text literals, empty elsewhere
+         */
+        List<int[]> annotationTexts(String fileName) {
+            var ranges = new ArrayList<int[]>();
+            if (!ROOT_COMMAND_SOURCE.equals(fileName)) {
+                return ranges;
+            }
+            var annotation = TEXT_ANNOTATION.matcher(text);
+            while (annotation.find()) {
+                if (inLiteral(annotation.start())) {
+                    continue;
+                }
+                var end = matchingParen(annotation.end());
+                var attribute = TEXT_ATTRIBUTE.matcher(text);
+                attribute.region(annotation.end(), end);
+                while (attribute.find()) {
+                    if (!inLiteral(attribute.start())) {
+                        ranges.add(new int[]{attribute.end(), statementEnd(attribute.end())});
+                    }
+                }
+            }
+            return ranges;
         }
 
         /**

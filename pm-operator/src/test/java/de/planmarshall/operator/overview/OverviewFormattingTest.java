@@ -357,7 +357,7 @@ class OverviewFormattingTest {
         assertFalse(german.isBlank(), "de has no word for " + kind);
         assertFalse(german.contains("."), "a catalogue key leaked: " + german);
 
-        // The subject: the narrowest place's own title, and the machine's word where there is none.
+        // The subject: the narrowest place's own title, and nothing for the machine's own items.
         var itemMachine = new NeedsOperatorItem(kind, null, null, null, null, recent, "nothing");
         assertEquals(placelessSubject(kind), OverviewFormatting.formatNeedsItemSubject(itemMachine, "en"));
         var itemProj = new NeedsOperatorItem(kind, null, project, null, null, recent, "nothing");
@@ -394,8 +394,7 @@ class OverviewFormattingTest {
      */
     private static String placelessSubject(NeedsOperatorKind kind) {
         return switch (kind) {
-            case CLEANUP_DUE -> "cleanup";
-            case CREDENTIAL -> "credential";
+            case CLEANUP_DUE, CREDENTIAL -> "";
             default -> "machine";
         };
     }
