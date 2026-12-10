@@ -21,8 +21,9 @@ Nothing that was found was fixed.
 The evidence this record cites has five kinds, and only the capture sets themselves are in the repository. The
 *capture sets* are committed as `pm-operator/src/test/resources/screen-captures/{set}.txt`, one capture per line; their
 *outputs* are written below `pm-operator/target/screens/{set}/` and are not committed, so a reader regenerates rather
-than reads them: `./mvnw -pl pm-operator verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens={set}` runs
-one set, and `-Dpm.screens.out` moves the output, as `doc/design/terminal-client/27-tui-testing.adoc:152-166` states.
+than reads them: `./mvnw -pl pm-operator -am verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens={set}`
+runs one set, `-am` taking `pm-api` and `pm-mock-runtime` from the reactor in a clean checkout, and `-Dpm.screens.out`
+moves the output, as `doc/design/terminal-client/27-tui-testing.adoc:152-166` states.
 The *test reports* below `pm-operator/target/surefire-reports/` and `pm-operator/target/failsafe-reports/` are not
 committed either; the runs that write them are the build's own module-test run, `./mvnw package`, and the
 integration-test run of the profile `CLAUDE.md` names, `./mvnw verify -Pintegration-tests`. The *validator reports* of
@@ -141,9 +142,12 @@ own widening of the check, not the check's wording; recorded here and in <<resid
 overview's `!` cell is colour 3 (yellow) and the header row carries a bold cell; in the plan view `✓` is colour 2
 (green) and `▶` colour 6 (cyan); `failed` is colour 1 (red) on the printed `status` tree, which the same test runs after
 the two screens. `TuiCapabilityIT.colourSwitchesOff` passes: with `NO_COLOR=1` no cell carries a colour, and with
-`TERM=dumb` no cell carries any attribute. The system view's details line is dim, but it is measured under
-`reports-and-system` (`TuiCapabilityIT.java:587-593`, `assertDimDetails`), never in `running-work`, which the check
-names: that scenario serves no `GET /api/v1/system` route and the view refuses (see <<residue,Residue>>). The screen
+`TERM=dumb` no cell carries any attribute. The system view's details line is dim, but the arm that measures dimness is
+`reports-and-system`, never `running-work`, which the check names: that scenario serves no `GET /api/v1/system` route
+and the view refuses (see <<residue,Residue>>). `TuiCapabilityIT.java:587-593` starts that scenario, opens the view and
+calls `assertDimDetails` (`:654-659`), which accepts any dim cell below the first two rows and so does not single out the
+details line; the test establishes a dim cell on the system screen, and the design gives the details lines that `muted`
+role (`doc/design/terminal-client/03-dialogues.adoc:304-306`). The screen
 captures carry the rest and agree: `pm-operator/target/screens/44-cli-colour-roles-and-brand/overview-120-en.attrs.txt`
 reads `row 4: 0-1 rc6 2-13 rc3 14-55 r …`, `overview-120-nocolor.attrs.txt` reads `row 4: 0-55 r 56-117 dr …` (no `c`
 code) while keeping `b`, `r` and `d` (rows 1, 4 and 5-24), and `overview-120-dumb.attrs.txt` is `-` on every cell of
@@ -280,22 +284,23 @@ runtime's order and marks ended work` covers the ended part.
 and one verb's own usage` passes, and the capture `PLAN-224/help-console-120-en.after.txt` (row `help-console-120-en`)
 shows the two groups ("in the console and as direct verbs", "in the console only") and every verb in them. `help plan`
 shows the plan verbs — verified: the capture `help-plan-120-en.after.txt` (row `help-plan-120-en`) shows the plan
-verb's own usage. `epic <id> --print` prints — verified, read as the amendment states it: `EpicCommandTest.epic <id>
-prints the epic as a tree from its resource` passes, and the design gives `epic <epic_id>` a printed tree with no
-`--print` option (`doc/design/terminal-client/01-commands.adoc:125` lists none; the verb takes `--all`, `--tokens` and
-`--json`, `EpicCommand.java:86-92`). `plan --help` shows the plan verbs — **not verified**: no capture set drives
-`plan --help`
+verb's own usage. `epic <epic_id>` prints — verified: `EpicCommandTest.epic <id> prints the epic as a tree from its
+resource` passes, and the design gives the verb a printed tree with no `--print` option (`01-commands.adoc:125`;
+`EpicCommand.java:86-92` lists `--all`, `--tokens` and `--json`). `plan --help` shows the plan verbs — **not
+verified**: no capture set drives `plan --help`
 (`pm-operator/src/test/resources/screen-captures/` holds `help`, `help plan` and the program's `--help` only) and no
 test names it (`grep -rn "plan --help" pm-operator/src/test` finds none); `plan --help` would answer with the plan
-verb's own options, not the plan verbs. `epic <id>` opens full screen in a terminal — not verified as written: the
-design and the code print it (`01-commands.adoc:125,161`). `PmOperatorTest.--help lists every registered verb and none
-of the folded ones` and `OperatorVerbsTest.the help sentence names every registered verb, in both languages` pass.
-|Run as the spec's Amendment of 2026-11-30 states it, and read as amended here: help is console-only, `help <verb>`
-prints the verb's usage, and `epic <epic_id>` prints. The check's original "epic <id> opens full screen; epic <id>
---print prints" contradicts the design (`doc/design/terminal-client/01-commands.adoc:119-125,136-141,161`);
+verb's own options, not the plan verbs. `PmOperatorTest.--help lists every registered verb and none of the folded ones`
+and `OperatorVerbsTest.the help sentence names every registered verb, in both languages` pass.
+|Run as the spec's Amendment of 2026-11-30 states it: help is console-only, `help <verb>` prints the verb's usage, and
+`epic <epic_id>` prints (`doc/design/terminal-client/01-commands.adoc:119-125,136-141,161`). The check's original two
+epic clauses — `epic <id>` opens full screen in a terminal and `epic <id> --print` prints — the design contradicts
+(`:161` prints the epic, `:125` has no `--print`), and the amendment replaced them before the run; the clause graded is
+`epic <epic_id>` prints, verified above. Of the clauses as amended only `plan --help` lacks proof, which is why the
+check is `not verified` and not `fail`.
 `doc/claude_review/cli/ux/verification.adoc` now carries a dated note of 2026-12-10 on the `CLI-UX-S-05` row that
-records the amended run, with the original text kept. The check is `not verified` because `plan --help` has no proof;
-the other clauses stand.
+records the amended run, with the original text kept; the `CLI-UX-V-03` row carries the matching note of the grade this
+record gives it.
 
 |CLI-UX-V-06
 |`pass`

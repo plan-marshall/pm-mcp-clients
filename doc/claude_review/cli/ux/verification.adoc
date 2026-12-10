@@ -61,7 +61,11 @@ priority and `? more` when cut; no key is cut in the middle. At 80 columns `a`, 
 |CLI-UX-V-03
 |CLI-UX-S-03
 |`answer Q-999 1`, `plan nope`, `bogus`, and `config show` (if still refused) print the three-line pattern, no HTTP
-status, no JSON. Exit codes: `1`, `1`, `2`, `1`.
+status, no JSON. Exit codes: `1`, `1`, `2`, `1`. *Note of 2026-12-10:* the verification record
+(`../../verification-results/verify-cli-presentation.adoc`, `CLI-UX-V-03`) grades this check `fail`, because the
+measurement contradicts the `bogus` arm: `bogus` exits `2` and its whole stderr is the one line
+`operator.cli.unknown_verb` (`ExitCodesTest.unknownVerbExitsTwo`), and no test renders the three-line pattern for it.
+The wording above is kept as written; the record's row names every clause.
 |`ExitCodesTest`; walk
 
 |CLI-UX-V-04
