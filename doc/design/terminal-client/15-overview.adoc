@@ -39,9 +39,9 @@ What the overview of running work shows and in which order is link:../shared/pla
 
 * *Header*: the full-screen header starts with the product name in bold (`plan-marshall`), then the place (`projects`, or the project and its view), and the connection to the runtime (<<full-screen-brand>>).
 * *List*: one row per project, plan, or epic, the selected one marked `▶` and drawn inverted; it scrolls when it is longer than the screen, with `↑ 3 more` and `↓ 5 more` at its edges. Rows follow a single column grid (<<full-screen-grid>>).
-* *Footer*: the keys that apply here, filled by priority: `q leave` is kept, `? help` is drawn while
-  every cell fits, and otherwise the line ends with `? more`, the same `?` key that opens the overlay
-  with the cells the width left out (<<full-screen-footer>>).
+* *Footer*: the keys that apply here, filled by priority: `q leave` is kept at the documented widths,
+  `? help` is drawn while every cell fits, and otherwise the line ends with `? more`, the same `?` key
+  that opens the overlay with the cells the width left out (<<full-screen-footer>>).
 
 * The view opens on the terminal's alternate screen, so the scrollback and the prompt are as they were when it is left.
 

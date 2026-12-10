@@ -38,8 +38,8 @@ public final class ChatRevisionText {
      * @param revision   the revision accepted in a chat
      * @param planId     the plan it belongs to
      * @param phaseState the plan's phase state as the runtime sends it ({@code running}, {@code pausing},
-     *                   {@code paused}, {@code waiting}/{@code waiting_for_you}, {@code held}), or
-     *                   {@code null} for a plan whose state was not read
+     *                   {@code paused}, {@code waiting}/{@code waiting_for_you}, {@code held}), matched
+     *                   without regard to case, or {@code null} for a plan whose state was not read
      * @return the line, with {@code h) chat} or the origin of the chat that proposed it
      */
     public static String line(String locale, QueuedRevision revision, String planId, @Nullable String phaseState) {
@@ -47,10 +47,10 @@ public final class ChatRevisionText {
         revision.applies().args().forEach((name, value) -> args.put(name,
                             value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
         // A paused plan shows the revision applying when it starts again, never at a task boundary it
-        // does not reach while paused (doc/design/shared/plan-view.adoc#chat-revision). The other
-        // states keep the point the revision itself names, because the client cannot know when such a
-        // plan reaches the boundary: `pausing` reaches it before the pause, `waiting` once the answer
-        // comes, `held` once the hold is released, and `running` has it ahead.
+        // does not reach while paused (doc/design/shared/plan-view.adoc#chat-revision). Every other
+        // state keeps the point the revision itself names, because the client cannot know when such a
+        // plan reaches that boundary; the spec's state list is the client's own
+        // (16-plan-view.adoc#full-screen, "The state").
         var state = phaseState == null ? null : phaseState.trim().toLowerCase(Locale.ROOT);
         var paused = PAUSED.equals(state);
         var onStart = paused || revision.applies().key().endsWith(ON_START);

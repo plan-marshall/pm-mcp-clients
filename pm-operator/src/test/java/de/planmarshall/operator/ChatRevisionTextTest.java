@@ -129,6 +129,19 @@ class ChatRevisionTextTest {
                             () -> assertFalse(text.contains("starts again"), text));
     }
 
+    @Test
+    @DisplayName("a state the runtime spells with other case is the state it names")
+    void stateIsCaseInsensitive() {
+        var paused = ChatRevisionText.line("en",
+                            revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK), "fix-relay", "Paused");
+        var spaced = ChatRevisionText.line("en",
+                            revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK), "fix-relay", " paused ");
+
+        assertAll(
+                            () -> assertTrue(paused.contains("applies when fix-relay starts again"), paused),
+                            () -> assertTrue(spaced.contains("applies when fix-relay starts again"), spaced));
+    }
+
     @ParameterizedTest(name = "{0}")
     @CsvSource({"en, from the chat of Q-007", "de, aus dem Chat von Q-007"})
     @DisplayName("a decision's chat that ended names where the revision came from")

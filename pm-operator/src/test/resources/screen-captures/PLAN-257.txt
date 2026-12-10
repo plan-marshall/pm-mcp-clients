@@ -1,9 +1,10 @@
 # Screen captures for PLAN-257: the five levels whose 80-column footer PLAN-254 did not check (D-4,
-# D-6). The renders below are the 80-column footer line of each level, captured through
+# D-6). The renders below are a transcription of the run's screens, captured through
 # ScreenCaptureIT on a real PTY (`-Dpm.screens=PLAN-257`); the capture of a level reached by a key
-# writes it as the `.after` screen, as 27-tui-testing.adoc documents.
+# writes it as the `.after` screen, as 27-tui-testing.adoc documents. TuiKeyRegistryTest proves the
+# same rule at 80 and 120 columns; the renders below are the durable record of the run's own footers.
 #
-# Rendered 80x24 footers (TuiKeyRegistryTest proves the same rule at 80 and 120 columns):
+# Rendered 80x24 footers:
 #   reports   en  ↑↓ move   Enter details   Esc back   q leave   e epic   p project   ? more
 #   reports   de  ↑↓ bewege   Enter Details   Esc zurück   q verlasse   e Epic   ? mehr
 #   system    en  ↑↓ move   Enter open   a actions   q leave   w window   b by role   ? more
@@ -17,8 +18,9 @@
 #
 # One capture per line, pipe separated:
 #   name | scenario | states | command | keys | columns x rows | locale | environment | keys before the capture
-# The reports, the system, the epic and ended work open from the overview (`R`, `S`, `e`, `E`), so
-# their footer is the `.after` screen of the named capture; the explorer is the capture itself.
+# The reports, the system and ended work open from the overview (`R`, `S`, `E`); the epic opens from
+# the plan view (`e`). Their footer is the `.after` screen of the named capture; the explorer is the
+# capture itself.
 
 reports-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | R
 reports-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | R

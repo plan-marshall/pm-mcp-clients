@@ -285,6 +285,8 @@ class TuiKeyRegistryTest {
                                                 "? more stands for the ? key, never beside ? help: " + footer),
                             () -> assertFalse(help && footer.contains(TuiKeyRegistry.moreCell(locale)),
                                                 "? help is drawn only when nothing is left out: " + footer),
+                            () -> assertEquals(leftOut.isEmpty(), footer.contains(TuiKeyRegistry.helpCell(locale)),
+                                                "? help is present exactly when nothing is left out: " + footer),
                             () -> assertTrue(!pinsTheOmissions
                                                 || EIGHTY_COLUMN_OMISSIONS.get(kind).equals(leftOut),
                                                 "the design page's omissions are the footer's: " + leftOut)

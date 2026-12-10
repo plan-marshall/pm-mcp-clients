@@ -157,7 +157,7 @@ class ProjectWorkLevelTest {
                                                 String.valueOf(before)),
                             () -> assertNotNull(after, "the row still carries its own details"),
                             () -> assertFalse(after.contains("Revision from the chat"), after),
-                            () -> assertFalse(after.startsWith(Glyphs.SEP + " "),
+                            () -> assertFalse(after.startsWith(Glyphs.SEP),
                                                 "the omitted revision leaves no empty part: " + after));
     }
 
