@@ -25,6 +25,9 @@ import java.io.StringWriter;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,10 +35,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Pattern;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.terminal.impl.DumbTerminal;
 
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.onboarding.OnboardingAspect;
 import de.planmarshall.api.project.BeingAddedProject;
 import de.planmarshall.api.runtime.RuntimeClient;
@@ -49,6 +54,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @EnableGeneratorController
 @DisplayName("EntryFlow")
@@ -195,18 +202,17 @@ class EntryFlowTest {
             );
         }
 
-        @Test
-        @DisplayName("the reports arrival notice fills its {time} placeholder")
-        void reportsArrivalNoticeFormatsTime() throws Exception {
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8"})
+        @DisplayName("the reports arrival notice names the age, never the oldest unread ISO instant")
+        void reportsArrivalNoticeNamesTheAge(String lang) throws Exception {
             fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, """
                                         {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"port":7420}}
                                         """);
                 } else if ("/api/v1/web/devices".equals(request.target())) {
-                    response.json(200, """
-                                        [{"device_id":"d1","label":"Firefox on mbp-oliver","paired_from":"loopback","paired_by":"open"}]
-                                        """);
+                    response.json(200, "[]");
                 } else if ("/api/v1/reports".equals(request.target())) {
                     response.json(200, """
                                         {"items":[],"unread_count":2,"oldest_unread_time":"2026-10-14T10:00:00Z",
@@ -218,15 +224,25 @@ class EntryFlowTest {
             });
             PmOperatorTest.writeLiveRecord(fixture);
 
-            var context = new OperatorContext(fixture.environment(), tempDir, true);
+            var environment = new HashMap<>(fixture.environment());
+            environment.put("LANG", lang);
+            var clientEnvironment = ClientEnvironment.capture(environment);
+            var clock = Clock.fixed(Instant.parse("2026-10-14T10:20:00Z"), ZoneOffset.UTC);
+            var context = new OperatorContext(environment, tempDir, true, clientEnvironment, null, null, clock);
             var writer = new StringWriter();
-            var out = new PrintWriter(writer);
 
-            new EntryFlow(context).run(out, createReader(""));
+            new EntryFlow(context).run(new PrintWriter(writer), createReader(""));
 
             var text = writer.toString();
+            var age = Display.time(clientEnvironment.locale(), Instant.parse("2026-10-14T10:00:00Z"), clock);
             assertAll(
-                                () -> assertTrue(text.contains("2 unread reports since 2026-10-14T10:00:00Z"), text),
+                                () -> assertFalse(age.isBlank(), "the display layer names the age"),
+                                () -> assertTrue(text.contains(age),
+                                                    "the line carries the display layer's age: " + text),
+                                () -> assertFalse(Pattern.compile("\\dT\\d").matcher(text).find(),
+                                                    "an ISO instant reached the line: " + text),
+                                () -> assertFalse(Pattern.compile("\\dZ").matcher(text).find(),
+                                                    "an ISO instant reached the line: " + text),
                                 () -> assertFalse(text.contains("{time}"), text)
             );
         }
