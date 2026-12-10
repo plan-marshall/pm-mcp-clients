@@ -3261,21 +3261,7 @@ public final class OverviewFullScreenApp {
                 }
                 return;
             }
-            String targetProjectId = null;
-            if (kind == TuiLevel.Kind.OVERVIEW) {
-                var sel = stack.selected();
-                var overview = currentOverviewLevel.get();
-                var needsItem = sel != null && overview != null ? overview.needsItemOf(sel.id()) : null;
-                if (needsItem != null) {
-                    // A needs row's id names the item, never a project: its scope is the project the
-                    // item belongs to, and a machine item that belongs to none opens nothing.
-                    targetProjectId = needsItem.project() != null ? needsItem.project().id() : null;
-                } else {
-                    targetProjectId = sel != null ? sel.id() : null;
-                }
-            } else if (kind == TuiLevel.Kind.PROJECT_BY_PLAN || kind == TuiLevel.Kind.PROJECT_BY_EPIC) {
-                targetProjectId = lvl.id();
-            }
+            var targetProjectId = scopeProjectIdOf(lvl, kind);
             if (targetProjectId != null && !targetProjectId.startsWith("__")) {
                 try {
                     openEnded(context.runtime(true), targetProjectId);
@@ -3283,6 +3269,38 @@ public final class OverviewFullScreenApp {
                     // best effort
                 }
             }
+        }
+
+        /**
+         * @param lvl  the level {@code E} is pressed on
+         * @param kind its kind
+         * @return the project id the ended work is scoped to, or {@code null} when the level names none
+         */
+        private @Nullable String scopeProjectIdOf(TuiLevel lvl, TuiLevel.Kind kind) {
+            if (kind == TuiLevel.Kind.OVERVIEW) {
+                return overviewScopeProjectId();
+            }
+            if (kind == TuiLevel.Kind.PROJECT_BY_PLAN || kind == TuiLevel.Kind.PROJECT_BY_EPIC) {
+                return lvl.id();
+            }
+            return null;
+        }
+
+        /**
+         * A needs row's id names the item, never a project: its scope is the project the item belongs
+         * to, and a machine item that belongs to none opens nothing
+         * ({@code doc/design/shared/needs-and-find.adoc#waits}).
+         *
+         * @return the scope the selected overview row names, or {@code null}
+         */
+        private @Nullable String overviewScopeProjectId() {
+            var sel = stack.selected();
+            var overview = currentOverviewLevel.get();
+            var needsItem = sel != null && overview != null ? overview.needsItemOf(sel.id()) : null;
+            if (needsItem != null) {
+                return needsItem.project() != null ? needsItem.project().id() : null;
+            }
+            return sel != null ? sel.id() : null;
         }
 
         private boolean isReportsLevel() {
