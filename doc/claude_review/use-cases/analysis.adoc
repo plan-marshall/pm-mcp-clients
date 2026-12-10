@@ -129,11 +129,11 @@ words", so that clause of the use case is unmeasured.
 
 |link:{uc}/03-plans.adoc#UC-PLN-4[UC-PLN-4]
 |See What Runs, Across Projects
-|`not verified`
-|Projects, by plan, by epic and ended work are present, and both groupings hold the same plans; the epic head's
-counts are computed from the rows it draws, and the count itself is a code defect — it counts a paused plan as running
-— reported by `PLAN-253`'s landing (UC-V-08). The ended work's read-only chat is `not verified` because no scenario
-declares the ended detail route, so that clause of the use case is unmeasured.
+|`partial`
+|Projects, by plan, by epic and ended work are present, and both groupings hold the same plans; the epic head's figure
+is computed from the rows it draws, but the figure is contradicted — it counts a paused plan as running, a code defect
+reported by `PLAN-253`'s landing (UC-V-08) — so the row stays `partial`. The ended work's read-only chat is `not
+verified` because no scenario declares the ended detail route, so that clause is unmeasured too.
 
 |link:{uc}/03-plans.adoc#UC-PLN-5[UC-PLN-5]
 |Follow an Epic
@@ -224,7 +224,7 @@ runtime event's remaining items, so "1 left" matches the state at capture (UC-V-
 |Summary, details, selection, three answers present; raw kinds and duplicated words (UC-F-41).
 |===
 
-Totals: 13 `conforms`, 7 `partial`, 1 `missing`, 18 `not verified` (39 use cases in 32 rows).
+Totals: 13 `conforms`, 8 `partial`, 1 `missing`, 17 `not verified` (39 use cases in 32 rows).
 
 One counting rule, stated once here and applied to every row (PLAN-253): a row is `conforms` only when the evidence
 covers every clause the use case names; a row with a clause no run could read, and no contradicted clause, is
@@ -238,9 +238,10 @@ UC-ONB-5 (the mock carries no recommendation), UC-ONB-9 (no mock state carries a
 (the mock does not feed a conflicting save) move from `conforms` to `not verified`, each on the clause its record names.
 With link:../verification-results/verify-web-work-views.adoc[Verification Results, The Web Work Views] (`UC-V-04`,
 `UC-V-07`, `UC-V-08`, `UC-V-10`): UC-PLN-5 stays `conforms`; UC-PLN-2 (the answer "in my own words" was not opened),
-UC-PLN-4 (the ended work's read-only chat), UC-PRJ-1 (the terminal step and the 20 s gate), UC-CTL-1 (the pause confirm
-buttons' styling) and UC-CTL-3 (the findings counts against the epic's card) move from `conforms`/`partial` to
-`not verified`, each on a clause its record leaves `not verified`. UC-PLN-1 stays `partial` on the
+UC-PRJ-1 (the terminal step and the 20 s gate), UC-CTL-1 (the pause confirm buttons' styling) and UC-CTL-3 (the
+findings counts against the epic's card) move from `conforms`/`partial` to `not verified`, each on a clause its record
+leaves `not verified`; UC-PLN-4 stays `partial`, because the epic head's count is contradicted — it counts a paused
+plan as running — as well as unmeasured in its ended-work clause. UC-PLN-1 stays `partial` on the
 six-phases-against-seven defect (`UC-V-06`). UC-SYS-1 stays `conforms`: the draining banner renders the latest runtime
 event, whose one remaining item matches the countdown.
 

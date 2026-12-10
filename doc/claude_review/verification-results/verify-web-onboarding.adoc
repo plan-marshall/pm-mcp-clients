@@ -294,7 +294,7 @@ and the engine catalogue puts them there).
 **UC-ENT-1** stays `partial`: the web app shows no listener screen at all, by the operator's decision of 2026-11-10;
 it shows the fallback, and the matrix row still grades the web app's showing of the use case.
 
-Totals, after the re-decisions of 2026-12-10 (PLAN-253): 13 `conforms`, 7 `partial`, 1 `missing`, 18 `not verified`
+Totals, after the re-decisions of 2026-12-10 (PLAN-253): 13 `conforms`, 8 `partial`, 1 `missing`, 17 `not verified`
 (39 use cases) — the figures link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] states. The walk moved nine
 rows to `conforms` when it ran (eight from `partial`, one from `deviates`), and three of them — UC-ONB-5, UC-ONB-9 and
 UC-ONB-10 — are `not verified` now that the one counting rule applies; before the walk the matrix read 5, 20, 3, 1 and

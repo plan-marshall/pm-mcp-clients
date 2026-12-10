@@ -139,7 +139,7 @@ Resolves: UC-F-19 to UC-F-21.
 [#UC-P-06]
 === UC-P-06: Overview and epic agree with themselves
 
-Status:: `open` — `UC-V-08` `not verified`: the ended work's read-only chat has no detail route in the mock, and the "Intent filled" and "findings opens on F-0004" clauses rest on two captures only; the plans, the groupings and the waits hold. The epic head's count is a code defect of its own — it counts a paused plan as running — reported by this plan's landing (`../verification-results/verify-web-work-views.adoc`).
+Status:: `open` — `UC-V-08` `not verified`: the ended work's read-only chat has no detail route in the mock, and the "Intent filled" and "findings opens on F-0004" clauses rest on two captures only; the plans, the groupings and the waits hold. The epic head's count is a code defect of its own — it counts a paused plan as running — reported by `PLAN-253`'s landing (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UC-F-23 to UC-F-26, UC-F-29.
 

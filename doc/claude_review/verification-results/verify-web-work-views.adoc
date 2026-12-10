@@ -188,7 +188,8 @@ reads "2 running" where the epic resource and the terminal's overview both read 
 That is a *code defect* of the count, reported in this plan's landing message and not fixed here (documents only).
 `drop-legacy-api` carries no `epic_id` and falls under "without epic"; the earlier "five named plans against three
 drawn" compared `staged_plans_count` with rows, which is a reading error. The clause "Epic counts match the rows"
-therefore holds for the rows drawn and not for the truth of the number.
+holds for the figure's derivation; the figure's truth is not one of the check's clauses and is reported as the code
+defect above.
 |The read-only chat clause is `not verified`: no scenario declares an ended plan's or an ended epic's detail route, so
 `/plans/fix-relay-v1` and `/epics/relay-hardening-v1` answer "This entry does not exist"
 (`uc-v-08-ended-plan-chat-en-light-1440.png`, `uc-v-08-ended-epic-en-light-1440.png`). PLAN-239 landed as #782 on
@@ -424,9 +425,10 @@ page's answer "in my own words", so that clause of the use case is unmeasured an
 tab are drawn, and every wait carries its `<time>` since; the head's counts are computed from the rows it draws
 
 |UC-PLN-4 (See What Runs, Across Projects)
-|`partial` |`not verified` |`UC-V-08`: both groupings hold the same plans and the head's counts agree with the rows it
-draws, but the ended work's read-only chat is `not verified` (the mock declares no ended detail route), so the use
-case's ended-work clause is unmeasured
+|`partial` |`partial` |`UC-V-08`: both groupings hold the same plans and the head's figure is computed from the rows it
+draws, but the figure itself is contradicted — it counts the paused `relay-metrics` as running (a code defect, reported)
+— so the row stays `partial`; the ended work's read-only chat is `not verified` (the mock declares no ended detail
+route)
 
 |UC-PRJ-1 (Onboard a Project)
 |`deviates` |`not verified` |`UC-V-10`: the identity step carries the id, the name and the pilot, but the terminal step
