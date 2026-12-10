@@ -253,7 +253,9 @@ describe('the decomposition review', () => {
     const instructPanel = screen.getByTestId('decomposition-instruction');
     const textbox = within(instructPanel).getByRole('textbox', { name: 'What should change?' });
 
-    // The dialog's cancel names the close in German too.
+    // This dialog's cancel is `common.action.close` (Close), not `decomposition.discard`: the
+    // clause's "Verwirf die Änderung" belongs to the EpicDecompositionView dialog, where it is
+    // asserted; here the same control is named by the shared close key.
     messagesStore.set(loadMessages('de'));
     await vi.waitFor(() =>
       expect(screen.getByTestId('instruct-cancel')).toHaveTextContent('Schließen'),
