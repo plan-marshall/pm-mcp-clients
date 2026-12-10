@@ -208,7 +208,7 @@ class PlanViewLevelTest {
         assertAll(
                             () -> assertFalse(ids(view).contains(PlanViewLevel.REVISION_ROW_ID), ids(view).toString()),
                             () -> assertFalse(view.rows("en").stream().map(TuiRow::line)
-                                                .anyMatch(line -> line.contains("Revision from the chat")),
+                                                                    .anyMatch(line -> line.contains("Revision from the chat")),
                                                 view.rows("en").toString()));
     }
 

@@ -12,11 +12,14 @@ package de.planmarshall.operator.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
 import de.cuioss.test.generator.junit.EnableGeneratorController;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 
@@ -42,8 +45,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 @DisplayName("The need column's words")
 class NeedColumnsTest {
 
-    private static final java.time.Clock CLOCK = java.time.Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"),
-                        java.time.ZoneOffset.UTC);
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"),
+                        ZoneOffset.UTC);
 
     @ParameterizedTest(name = "{0} fits in en and de")
     @CsvSource(delimiter = '|', value = {
@@ -108,8 +111,7 @@ class NeedColumnsTest {
             var drawn = layout.compose(columns - 2, true).stream().map(TuiSegment::text).reduce("", String::concat);
             assertAll(
                                 () -> assertFalse(kindCell.isBlank(), "the kind cell names the reason"),
-                                () -> assertFalse(subjectCell.equals(kindCell.substring("! ".length())),
-                                                    "the subject cell repeats the kind word in " + locale),
+                                () -> assertNotEquals(subjectCell, kindCell.substring("! ".length()), "the subject cell repeats the kind word in " + locale),
                                 () -> assertTrue(subjectCell.isBlank(),
                                                     "a placeless machine row shows no title, as the design draws "
                                                                         + "the reason alone: " + subjectCell),
