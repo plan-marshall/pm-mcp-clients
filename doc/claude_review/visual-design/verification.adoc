@@ -30,8 +30,14 @@ both themes. The audit allowlist is empty or every entry has its reason.
 |VD-V-04
 |VD-S-02
 |No emoji in the rendered text of any view (`/\p{Extended_Pictographic}/u` finds nothing). Every harness without an icon
-shows a monogram.
-|e2e guard in `theme-readability.spec.js`; `onboarding` → `harness.choose`
+shows a monogram. The mascot appears only on the calm surfaces the brand design names (link:../../design/web-app/brand-mark-mascot.adoc[Brand
+Mark and Mascot]).
+|e2e guard in `theme-readability.spec.js`; `onboarding` → `harness.choose`; `brand-s12-screenshots.spec.js` for the
+mascot
+
+_Note of 2026-12-10 (PLAN-253):_ the mascot clause was added here because the design requires it
+(`brand-mark-mascot.adoc`) and the record's verdict was taken against it; before this note the check named only the
+emoji and monogram clauses, which the record's evidence already covered.
 
 |VD-V-05
 |VD-S-03, VD-S-04

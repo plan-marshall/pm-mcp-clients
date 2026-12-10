@@ -14,7 +14,7 @@ Status: `AGREED`. The web part of the work package link:../../plans/needs-and-fi
 [#start-page]
 == The Start Page Is What Waits
 
-*The decision of 2026-10-31*: the list of what waits is the web app's start page, at `/`, and the app opens there after pairing and whenever the operator opens it without a remembered place. The staged plan PLAN-49 assumes `/` for its inbox view, and that assumption stands confirmed here.
+*The decision of 2026-10-31*: the list of what waits is the web app's start page, at `/`, and the app opens there after pairing and whenever the operator opens it without a remembered place. The attention inbox is the start page, and that assumption stands confirmed here.
 
 The reason is the question the operator opens the app with: "what needs me now?". An app that opens on what runs answers a question the operator asked second. Nothing is lost on the way: the running work is one step away, because the list's empty state names it and the rail carries it beside the list.
 
@@ -42,9 +42,9 @@ A remembered place still wins at a bare start of the app (link:../shared/plan-ov
 [#search]
 == The Search Button of the Top Bar
 
-The button of the top bar is the way into going to work by name (link:../shared/needs-and-find.adoc#find[Going to Work by Name]). `PLAN-46` enabled it and retired the pending key that disabled it:
+The button of the top bar is the way into going to work by name (link:../shared/needs-and-find.adoc#find[Going to Work by Name]). The command palette carries it, and the pending key that disabled it is retired:
 
-* *The label* is `web.frame.search` with the advisory `web.frame.search.title`; the pending key is retired by the plan that enables the button (PLAN-46).
+* *The label* is `web.frame.search` with the advisory `web.frame.search.title`; the pending key is retired by the palette that enables the button.
 * *It opens a panel over the view the operator is on*, never a route: the operator is looking for a place, so the view behind the panel stays where it was and returns to it when the panel closes. `Ctrl+K` opens the same panel everywhere, and `/` while nothing in a field has the focus and the view has no list filter of its own — where it has one, `/` focuses that filter (link:view-density-and-filtering.adoc#filter-control[View Density and Filtering, The Control]); `Esc` and a click outside the panel close it; the field has the focus when the panel opens.
 * *A visible close control at every width*: the panel's header carries the design system's `Close` control, reachable by pointer and by `Tab` at the desktop and the phone width alike, so closing never depends on `Esc` or on a hardware keyboard.
 * *The panel* holds the one field and the matches (link:../shared/needs-and-find.adoc#find[Going to Work by Name]): grouped by kind in the order served, running work first, ended work marked, each match one step. It reads `GET /api/v1/find?q=` when the text pauses, never on every keystroke, and the last answer wins.
@@ -89,21 +89,21 @@ The keys of the two views are the shared design's, area `overview` (link:../shar
 [#rely]
 == What the Staged Plans Rely On
 
-Each plan of the work package `needs-and-find` reads one part of this design; a plan that finds the lines below changed is re-scoped before it starts.
+Each view named below reads one part of this design; a view that finds the lines changed is re-scoped before it is built.
 
 [cols="1,3",options="header"]
 |===
-|Plan |The lines of this design (and the shared one) it relies on
+|View |The lines of this design (and the shared one) it relies on
 
-|`PLAN-36` (terminal `needs` verb, badges, `!` on the overview)
+|The terminal's `needs` verb, badges, `!` on the overview
 |link:../shared/needs-and-find.adoc#waits[The List of What Waits]: the order kept from the runtime, a row's fields (kind, subject, what it blocks, since, the act), the machine's own `credential` and `cleanup_due` items, the kinds' words `overview.needs.credential` and `overview.needs.cleanup_due`; link:../shared/needs-and-find.adoc#terminal[The Terminal Client]: `needs`, the badges counting the machine's summary, the overview's `Needs you` group and `!`.
 
-|`PLAN-46` (web command palette)
+|The web command palette
 |link:#search[The Search Button of the Top Bar]: the button with `web.frame.search` and its advisory, the panel over the view, `Ctrl+K` and `/`, one read per pause against `GET /api/v1/find?q=`, plain text titles; and link:../shared/needs-and-find.adoc#find[Going to Work by Name] for the panel's content.
 
-|`PLAN-49` (web attention inbox as home)
+|The web attention inbox as home
 |link:#start-page[The Start Page Is What Waits]: `/` is the list and the app opens there without a remembered place; link:#route[The Route and the Rail]: the rail entry with the total and the tab title; link:#list-layout[The List in the Frame]: the empty state, the quiet notice for an item resolved elsewhere, the button-per-act rule, a due cleanup opening the cleanup job.
 
-|`PLAN-84` (terminal `find` command)
+|The terminal's `find` command
 |link:../shared/needs-and-find.adoc#find[Going to Work by Name]: the matches, their order, ended work marked, no match keeping the text, the empty text refused; link:../shared/needs-and-find.adoc#terminal[The Terminal Client]: `find <text>`, `--print`, the matches as a choice, and `/` at the empty prompt as the key that opens the find field.
 |===

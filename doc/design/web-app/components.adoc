@@ -158,7 +158,7 @@ Source and surface: `pm-web-app/src/lib/components/Button.svelte`, tests in `But
 
 image::../../resources/diagrams/web-component-icon-button.svg[IconButton in its three sizes,360,align=center]
 
-Square and ghost: one icon and no visible label, at every width; the hover advisory from the view's `X.title` key. Used for a row menu (`⋯`), copy and clear. The accessible name is always a label of its own, because an icon does not name an act. A button that shows a word beside its icon is a `Button` with `icon`; `IconButton` never shows its label (today it does from `768 px` up, and that goes).
+Square and ghost: one icon and no visible label, at every width; the hover advisory from the view's `X.title` key. Used for a row menu (`⋯`), copy and clear. The accessible name is always a label of its own, because an icon does not name an act. A button that shows a word beside its icon is a `Button` with `icon`; `IconButton` never shows its label — the component draws its icon alone at every width and names the control with `aria-label` (`IconButton.svelte`).
 
 Source and surface: `pm-web-app/src/lib/components/IconButton.svelte`, tests in `IconButton.test.ts`; the props are `icon`, `label`, `advisory`, `size` (`sm` 28 px, `md` 34 px, `lg` 40 px), `disabled` and `disabledReason`.
 
@@ -191,7 +191,7 @@ The WAI-ARIA menu button pattern, one implementation for `RowMenu` and the `Acti
 * Activating an entry closes the menu, returns the focus to the trigger and runs the act; a destructive entry opens its `ConfirmDialog`.
 * Every entry has a visible focus ring with at least 3:1 against its surface in both themes, and the 44 px target on a phone.
 
-So `RowMenu` takes the `disabledReason` the `ActionBar` already has (today it skips a disabled entry, and the package that builds this design changes that): an entry is `id`, `label`, `destructive`, `disabled`, `disabledReason` and `advisory`, and a view no longer passes a disabled entry without its reason.
+So a `RowMenu` entry is `id`, `label`, `destructive`, `disabled`, `disabledReason` and `advisory`: `RowMenu` hands its items unchanged to the same `ActMenu` the `ActionBar`'s overflow opens (`RowMenu.svelte`, `ActMenu.svelte`), so a disabled entry stays in the menu and its reason is drawn beside it, and a view passes a reason with every disabled entry it offers. One place does not yet: `StartView.svelte` disables _Abandon_ while a Sources request is pending with no `disabledReason`, so the entry shows no reason — open.
 
 [#row-menu-placement]
 ==== Where the Menu Opens

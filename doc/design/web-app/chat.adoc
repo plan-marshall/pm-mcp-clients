@@ -351,12 +351,12 @@ The dictation choice of this browser belongs to a package this design does not b
 |<<contract>>; the runtime's routes, events and errors as specified (link:../../../../plan-marshall-documentation/doc/specification/runtime-model/01-processes-and-transport.adoc#chat-routes[The Chat's Routes], link:../../specification/runtime-model/06-event-catalogue.adoc#chat-events[Event Catalogue, Chat])
 
 |the D4 web chat package
-|<<everywhere>> to <<waiting>>, the pieces of link:components-chat.adoc[Chat Pieces], and <<renderer-decision>>; it adopts the chat on the decomposition, the epic review, the start entry and the project onboarding, using the landed side column (`PLAN-142`) and the landed address model (`PLAN-143`, `open=` beside the chat) rather than building its own column engine or fallback link routing
+|<<everywhere>> to <<waiting>>, the pieces of link:components-chat.adoc[Chat Pieces], and <<renderer-decision>>; it adopts the chat on the decomposition, the epic review, the start entry and the project onboarding, using the side column the app already has and its address model (`open=` beside the chat) rather than building its own column engine or fallback link routing
 
 |the D4 voice package
 |<<voice>>, the speech role in the onboarding and the machine settings, the per-browser choice, and the terminal's part
 
-|the plans that adopt the chat in their own views (PLAN-51, 52, 53, 55, 58, 59, 65)
+|the views that adopt the chat in their own place (decisions, running work, the start, the plan, the epic, the projects and the reports)
 |<<placement>> and the web chat package
 
 |the D5 contract and mock package, the D5 web chat and the D5 terminal chat

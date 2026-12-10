@@ -30,7 +30,7 @@ Resolves: VD-F-01, VD-F-03, VD-F-07.
 [#VD-P-02]
 == VD-P-02: Colour Tokens
 
-Status:: `done` — `PLAN-12` (`web-design-tokens-v2`); `VD-V-02` `pass` (the focus-ring contrast clause is `not verified`) and `VD-V-03` `pass`.
+Status:: `open` — `PLAN-12` (`web-design-tokens-v2`) built the tokens, but `VD-V-02` is `not verified`: no cited run measures the focus indicator's contrast against the surfaces in either theme, so the proposal waits on that pair; the text, dot and control-border pairs and `VD-V-03` pass (`../verification-results/verify-web-design-system.adoc`).
 
 Resolves: VD-F-03, VD-F-06, VD-F-10.
 
@@ -73,7 +73,7 @@ Rules:
 [#VD-P-03]
 == VD-P-03: Typography
 
-Status:: `done` — `PLAN-12` (`web-design-tokens-v2`); Inter was agreed on 2026-10-25 (`doc/design/web-app/README.adoc:49`), and `VD-V-02`/`VD-V-03` `pass`.
+Status:: `done` — `PLAN-12` (`web-design-tokens-v2`); Inter was agreed on 2026-10-25 (`doc/design/web-app/README.adoc:49`), and `VD-V-03` `pass`. `VD-V-02` is `not verified` for its focus-indicator pair alone, which is the colour check's clause and not this proposal's type scale (`../verification-results/verify-web-design-system.adoc`).
 
 Resolves: VD-F-01, VD-F-04.
 
@@ -102,7 +102,7 @@ Resolves: VD-F-01, VD-F-04.
 [#VD-P-04]
 == VD-P-04: Layout, Spacing, Radius, Elevation, Motion
 
-Status:: `done` — the tokens are `PLAN-12`'s and the four templates are `PLAN-43`'s (`pm-web-app/src/lib/templates/`); `PLAN-249` moved the last three views onto them and the page-width guard is green.
+Status:: `done` — the tokens are `PLAN-12`'s and the four templates are `PLAN-43`'s (`pm-web-app/src/lib/templates/`); `PLAN-249` moved the last three views onto them and appended their page roots to the page-width guard's list (`pageWidth.test.ts:33-37`), whose list is complete for every view that imports a template. `UX-V-04`'s recorded `fail` is a fact of the verified commit `b818009e` that the head no longer shows (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: VD-F-05, VD-F-09, VD-F-12.
 
@@ -188,7 +188,7 @@ Every component lives in `pm-web-app/src/lib/components/` with a test and a stor
 [#VD-P-06]
 == VD-P-06: Iconography
 
-Status:: `done` — `PLAN-19` (`web-ui-icon-set`); the operator chose the project's own set (`doc/design/web-app/README.adoc:50`) and `VD-V-04` `pass`.
+Status:: `open` — `PLAN-19` (`web-ui-icon-set`) built the set and the operator chose the project's own icons (`doc/design/web-app/README.adoc:50`), but `VD-V-04` is `not verified`: its mascot clause rests on a unit test and a reading, and the spec that would have shown it failed in 16 of its cases; the emoji rule reports nothing on any declared view and every harness without an icon shows a monogram (`../verification-results/verify-web-design-system.adoc`).
 
 Resolves: VD-F-08.
 
