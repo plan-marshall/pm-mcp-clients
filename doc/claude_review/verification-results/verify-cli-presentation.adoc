@@ -39,7 +39,9 @@ epic inbox of `ui-improvements`.
 
 |Harness
 |The screens came from `ScreenCaptureIT` of `cli-pty-dialogue-harness`, on a real pseudo-terminal, in `en_US.UTF-8`
-and `de_DE.UTF-8`, 120 × 30 and 80 × 24, driving the packaged `pm-operator`. `ScreenCaptureIT` is
+and `de_DE.UTF-8`, 120 × 30 and 80 × 24, driving `pm-operator` in **JVM mode**: no native image exists at
+`pm-operator/target/pm-operator` in this checkout and `pm.it.jvm` was not set, so `BinaryUnderTest` ran the class path,
+which `pm-operator/target/verification-results/tui-capability-jvm.json` records as `"mode":"jvm"`. `ScreenCaptureIT` is
 `@EnabledOnOs({MAC, LINUX})` and needs an executable `/usr/bin/script`. `pm-operator` was never started in the agent's
 own shell: the operator gate refuses that by design (`PM-SEC-3`), and a check that needs a person at a real terminal
 asks the operator, never the shell. Two checks did: `CLI-VD-V-07` and `CLI-UX-V-07` (see <<operator>>).
@@ -198,12 +200,14 @@ which is why the green test did not catch the cut.
 
 |CLI-UX-V-03
 |`pass`
-|`ExitCodesTest` passes (89 tests): every registered verb renders its refusal in the three lines of `RefusalRenderer`
-and exits `1` (`refusalRendersThreeLines`), an unknown verb exits `2` and names it (`unknownVerbExitsTwo`), an unknown
-option exits `2` and names it, and the exit-code table is covered (`0`, `1`, `2`, `3`, `4`, `130`). The walk arms are
-captured in both languages: `PLAN-168/PLAN-168-plan-nope-80x24-en.txt` and `-de.txt` (exit `1`),
-`PLAN-168/PLAN-168-answer-nope-80x24-en.txt` and `-de.txt` (`answer Q-999 1`, exit `1`); the four commands' expected
-exits are the `expected-exit` column of `PLAN-168.txt:8-24`, checked by the green capture run.
+|`ExitCodesTest` passes (89 tests): every registered verb has a refusal that exits `1`, and the rows that render
+`RefusalRenderer`'s pattern assert its three lines (`refusalRendersThreeLines`); the four rows that carry their own
+line (`drain`'s unidentifiable runtime, `credentials`, `answer`'s unreadable parts, `enrol-harness`'s failed accept)
+assert that one line instead, so they do not prove the three-line pattern. An unknown verb exits `2` and names it
+(`unknownVerbExitsTwo`), an unknown option exits `2` and names it, and the exit-code table is covered (`0`, `1`, `2`,
+`3`, `4`, `130`). The walk arms are captured in both languages: `PLAN-168/PLAN-168-plan-nope-80x24-en.txt` and `-de.txt`
+(exit `1`), `PLAN-168/PLAN-168-answer-nope-80x24-en.txt` and `-de.txt` (`answer Q-999 1`, exit `1`); the four commands'
+expected exits are the `expected-exit` column of `PLAN-168.txt:8-24`, checked by the green capture run.
 |The `config show` arm is conditional — "if still refused". It is no longer refused: `config-show-120x30-en` exits `0`
 in the current mock, so the clause is not triggered (see <<residue,Residue>>).
 
@@ -432,11 +436,13 @@ exit-code assertion at `InterruptDialogueIT.java:120,157` (`expected: <130> but 
 skipped 7` (job `6d9dc6b5127d410a802c24339d580fb6`). Recorded as an environment-dependent flake of the PTY dialogue
 harness, not as a failure of a check; the same class the earlier verification results record.
 
-* *The `15-cli-footer-and-help-overlay` set fails at `project-by-plan-80-en`*: the capture types `Enter` before the
-screen and `q` after it, the `Enter` lands on the "Needs you" group rather than a project, the `.after` screen is the
-same overview, and `q` does not exit within 40 s, so `ScreenCaptureIT.captureSet` reports `project-by-plan-80-en did not
-exit within PT40S` after 74 of the 80 captures ran. The captures the checks need (`overview-*`, `plan-*`, `activity-*`,
-`back-*`) are written; the two `project-by-*` arms are not. Recorded as a capture-set defect, not a client defect.
+* *The `15-cli-footer-and-help-overlay` set fails at `project-by-plan-80-en`*: the set has 71 capture rows, the failing
+row is row 69, and the capture types `Enter` before the screen and `q` after it. The `Enter` lands on the "Needs you"
+group rather than a project, so the `.after` screen is the same overview; the harness writes that row's screen and
+attribute files and then `q` does not exit within 40 s, so `ScreenCaptureIT.captureSet` reports `project-by-plan-80-en
+did not exit within PT40S`. Rows 70 and 71 (`project-by-epic-80-en`, `project-by-plan-120-en`) do not run. The captures
+the checks need (`overview-*`, `plan-*`, `activity-*`, `back-*`) are written; the three `project-by-*` arms are partly
+missing. Recorded as a capture-set defect, not a client defect.
 
 * *The `PLAN-33` set fails at `config-show-120x30-en`*: the row expects exit `1`, the current mock serves the settings
 and the verb exits `0`. The set is stale on that row; the captures before it ran. This is why `CLI-UX-V-03`'s
