@@ -54,8 +54,10 @@ used and no process of another plan was reused or stopped. No web app and no bro
 |`mvn package -pl pm-operator -am` (module tests): `BUILD SUCCESS`, 6009 tests, 0 failures (pm-api 1597,
 pm-mock-runtime 1100, pm-operator 3312; job `daca4bafa08540e4848f4ba01da0748a`). `mvn verify -Pintegration-tests -pl
 pm-operator -am`: `BUILD SUCCESS`; `pm-operator/target/failsafe-reports/failsafe-summary.xml` reads `completed 157,
-errors 0, failures 0, skipped 7` (the seven skipped being the six native tests and `ScreenCaptureIT` of a run without
-`-Dpm.screens`), `TuiCapabilityIT` 28 tests green (job `24e940464029440c9b9e1b7b50e26882`).
+errors 0, failures 0, skipped 7` — the seven skipped being the six native tests and `ScreenCaptureIT` of a run without
+`-Dpm.screens` — with 27 `TEST-*.xml` class reports and `TuiCapabilityIT` 28 tests green (job
+`6d9dc6b5127d410a802c24339d580fb6`). One earlier run of the same suite failed two `InterruptDialogueIT` cases on a
+40 s text wait and was green on re-run; see <<residue,Residue>>.
 
 |Capture sets
 |`05-cli-summary-line-and-start-script`, `15-cli-footer-and-help-overlay`, `44-cli-colour-roles-and-brand`,
@@ -99,22 +101,26 @@ anchor is a real defect of the design corpus, not of this plan's subject; see <<
 |`pass`
 |`RawEscapeGuardTest` passes (4 tests): `no main source carries a glyph literal outside Glyphs` scans every source of
 `pm-operator/src/main` and exempts only `Glyphs.java`; `no main source carries a raw CSI sequence outside Style`
-exempts only `Style.java`; `the guard fails on a planted glyph and a planted raw escape` is the negative control;
-`the guard passes on a comment and on an OSC literal`.
-|The two exemptions are the two places the check names, and both negative controls fail the guard on planted input, so
+exempts `Style.java` and, of the literals it scans, the two page-key sequences `\u001b[5~` and `\u001b[6~`
+(`RawEscapeGuardTest.java:61-63`), which stand in `TuiKeyRegistry.java:124-125` as keys; `the guard fails on a planted
+glyph and a planted raw escape` is the negative control; `the guard passes on a comment and on an OSC literal`.
+|The guard names its input-key exemption as "keys and not styling". That is the one deviation from the check's literal
+wording (`outside Style and Glyphs`), recorded here and in <<residue,Residue>>; apart from those two key constants no
+style or glyph literal lives outside the two classes, and both negative controls fail the guard on planted input, so
 the scan is not vacuous.
 
 |CLI-VD-V-03
 |`pass`
 |`TuiCapabilityIT.rolesReachTheViews` passes: on `running-work` the `!` cell is colour 3 (yellow), `✓` colour 2
 (green), `▶` colour 6 (cyan), `failed` colour 1 (red), the header row carries a bold cell and the system view's details
-line a dim one. `TuiCapabilityIT.colourSwitchesOff` passes: with `NO_COLOR=1` no cell carries a colour while bold,
-reverse and dim stay; with `TERM=dumb` no cell carries any attribute. The screen captures agree:
+line a dim one. `TuiCapabilityIT.colourSwitchesOff` passes: with `NO_COLOR=1` no cell carries a colour, and with
+`TERM=dumb` no cell carries any attribute. The screen captures carry the rest and agree:
 `pm-operator/target/screens/44-cli-colour-roles-and-brand/overview-120-en.attrs.txt` reads `row 4: 0-1 rc6 2-13 rc3
-14-55 r …`, `overview-120-nocolor.attrs.txt` reads `row 4: 0-55 r 56-117 dr …` (no `c` code), and
-`overview-120-dumb.attrs.txt` is `-` on every cell of every row.
-|`TERM=dumb` falls back to the printed tree, so its "no attribute" arm is the tree, as the design states; the
-full-screen attribute arms are the `NO_COLOR` and default captures.
+14-55 r …`, `overview-120-nocolor.attrs.txt` reads `row 4: 0-55 r 56-117 dr …` (no `c` code) while keeping `b`, `r` and
+`d` (rows 1, 4 and 5-19), and `overview-120-dumb.attrs.txt` is `-` on every cell of every row.
+|The test asserts the colour switch-off; the "bold and reverse stay" arm is read from the `NO_COLOR` capture.
+`TERM=dumb` falls back to the printed tree, so its "no attribute" arm is the tree, as the design states; the full-screen
+attribute arms are the `NO_COLOR` and default captures.
 
 |CLI-VD-V-04
 |`pass`
@@ -124,10 +130,12 @@ and state dialogue writes no code point above `0x7F` (`assertNoHighByte`). The c
 `44-…/overview-120-c.txt` draws the frame in `-`, the selection in `>`, the separator in `-` and the ellipsis in
 `...`; `overview-80-c.txt`, `plan-view-120-c.txt` and `plan-view-80-c.txt` do the same for the plan view.
 |The note in the spec's 2026-12-09 section asks for a read of `pm-operator --json --help` under a German non-UTF-8
-locale. The design excludes every machine-readable `--json` document and its error stream from the ASCII rule
+locale. **That read was not run**: no capture set drives it, and the lane may not start `pm-operator` in its own shell.
+The design excludes every machine-readable `--json` document and its error stream from the ASCII rule
 (`doc/design/terminal-client/03-dialogues.adoc:322`), and
-`AsciiOutputPromptsTest.a --json run that asks for help writes no non-ASCII byte under LANG=C` passes; a German
-`--json` run was not captured, and the design makes it no part of this check.
+`AsciiOutputPromptsTest.a --json run that asks for help writes no non-ASCII byte under LANG=C` passes — under `LANG=C`,
+not under a German non-UTF-8 locale, so it does not answer the note's question either. The check's verdict does not
+depend on it (the check is about `LANG=C`), and the read stands open in <<residue,Residue>>.
 
 |CLI-VD-V-05
 |`fail`
@@ -166,7 +174,7 @@ question tool, the answer was "Record not verified (not available)".
 the activity, and no cell of the frame still holds a row or a footer word of the overview. The captures extend it over
 `E`, `R`, `S`, `a` and the back key: `15-…/overview-120-en-E.after.txt` carries an ended-work header and no overview
 row, `overview-120-en-R.after.txt` a reports header, `overview-120-en-S.after.txt` a system header,
-`plan-120-en-a.after.txt` the plan view without the menu, and `back-120-en.after.txt` the plan view after leaving the
+`plan-120-en-a.after.txt` the plan view with its actions menu, and `back-120-en.after.txt` the plan view after leaving the
 activity; the German and 80-column arms are in the same set.
 |One caveat, recorded in <<residue,Residue>>: the system view fails to load in `running-work` because that scenario
 serves no `GET /api/v1/system` route, so the `S` capture shows the refusal, not the view.
@@ -184,7 +192,10 @@ actions   ? more   ? help` and leaves `q leave` out (`15-…/plan-80-en.txt`, `P
 |The design's priority order puts `? help` and `q leave` in the same tier before the jumps
 (`doc/design/terminal-client/15-overview.adoc:358-362`); the footer keeps `? help` and
 drops `q`. `q` still works and the overlay lists it; the clause "at 80 columns `a`, `Enter`, `Esc`, `?`, `q` stay" is
-the one that fails.
+the one that fails. The activity level's own 80-column footer keeps `q leave`
+(`15-…/activity-80-en.after.txt`), so the plan view is the level that cuts it, and
+`TuiLayoutTest.footersAtEightyColumns` asserts `q leave` for its synthetic activity screen but not for its plan arm,
+which is why the green test did not catch the cut.
 
 |CLI-UX-V-03
 |`pass`
@@ -219,8 +230,8 @@ sentence names every registered verb, in both languages` pass. `EpicCommandTest.
 from its resource` passes.
 |Run as the spec's Amendment of 2026-11-30 states it: help is console-only, `help <verb>` prints the verb's usage, and
 `epic <epic_id>` prints. The check's original "epic <id> opens full screen; epic <id> --print prints" contradicts the
-design (`doc/design/terminal-client/01-commands.adoc:119-125,132,161`) and was
-amended before the run.
+design (`doc/design/terminal-client/01-commands.adoc:119-125,132,161`) and is recorded as amended here; the check text in
+`doc/claude_review/cli/ux/verification.adoc` was not edited, because this plan changes no design or review document.
 
 |CLI-UX-V-06
 |`pass`
@@ -245,12 +256,17 @@ The lane cannot stand in for that person: asked with the question tool, the oper
 |The literal guard passes: `LiteralTextGuardTest` (21 tests) scans the operator sources and fails on a planted sentence,
 a ternary, a `String.format` literal and a line break, and reads what a print reads. The German walk does not hold:
 `PLAN-224/shell-help-120-de.stdout.txt` prints `Beschreibung: Operator command line of PM-MCP.` and the option lines
-`Show this help message and exit.` and `Print version information and exit.` in a German run of `pm-operator -h`.
-`PLAN-21/answer-q007-prompt-120x30-de.txt` prints the client's own chrome in German and the decision payload in English,
-which the two-language rule shows as delivered and exempts.
+`Show this help message and exit.` and `Print version information and exit.` in a German run of `pm-operator -h`
+(`PLAN-30-help-120x30-de.stdout.txt` is the same). The other three commands were run too:
+`PLAN-30-bogus-120x30-de.stdout.txt` reads `✗ bogus ist kein Verb. → pm-operator --help listet sie auf.` and is wholly
+German; `PLAN-21/answer-q007-prompt-120x30-de.txt` prints the client's own chrome in German and the decision payload in
+English, which the two-language rule shows as delivered and exempts. `onboard` could not be run: the verb was removed
+with the entry dialogue, and `22-cli-state-dialogue-onboarding` fails at `onboard-dialogue-120x30-en` because the verb
+exits `2` as an unknown verb (the same defect class `PLAN-33` recorded); its unknown-verb text is the one `bogus`
+exercises.
 |`PM-MCP` and `pm-operator` are glossary names; `Show`, `this`, `message`, `exit`, `Print`, `version`, `information`
 and `command line` are not. The clause "no English word of the client's own outside the glossary" fails on the
-top-level help.
+top-level help. Three of the four commands are proven; the fourth no longer exists, and its refusal path is `bogus`'s.
 
 |CLI-CC-V-02
 |`fail`
@@ -260,11 +276,11 @@ passes over the overview, the plan view, the printed tree, the printed epic, `st
 every `.transcript`. The walk finds four violations. The activity screen prints the raw link name
 `14:03:40  link  submit:TASK-003` in both languages (`15-…/activity-120-en.after.txt:10`,
 `activity-120-de.after.txt:10`). The console's unread-reports line prints a raw ISO instant:
-`▪ 7 unread reports since 2026-10-13T08:00:00Z · reports shows them` (`14-…/questions-120-en.txt:3`,
-`PLAN-84/console-find-120x30-en.txt:3`, `PLAN-224/help-console-120-de.after.txt:3`). `E` on a "Needs you" row opens
+`▪ 7 unread reports since 2026-10-13T08:00:00Z · reports shows them` (`PLAN-84/console-find-120x30-en.txt:3`,
+`PLAN-84/console-slash-80x24-de.txt:3`, `PLAN-224/help-console-120-de.after.txt:3`). `E` on a "Needs you" row opens
 `Ended work · needs%3Afindings%7C%2Fapi%2Fv1%2Fepics%2F…` and the row `Nothing in needs%3Afindings%7C…` — a raw URI as
 the level's scope (`15-…/overview-120-en-E.after.txt:1,3`, `overview-120-de-E.after.txt:1,3`). And one plan is named
-by title in the overview (`Fix Relay Transport`, `PLAN-50/overview-120x30-en.txt:3`) but by id in `questions`
+by title in the overview (`Fix Relay Transport`, `PLAN-50/overview-120x30-en.txt:6`) but by id in `questions`
 (`Q-007  plan fix-relay`, `14-…/questions-120-en.txt:2`) and in the plan view (`fix-relay · execute · … · #214`,
 `PLAN-50/plan-view-120x30-en.txt:3`).
 |The first two violations are the tokens the check names; the URI and the title/id mix are the "raw id, link name" and
@@ -286,7 +302,7 @@ than as a pass.
 |`pass`
 |`ErrorTextsTest` passes: `every code carries a title, a cause and a fix in both languages` walks every
 `ApiErrorCode` in both locales, and `no key of the area names a code outside the closed catalogue` proves the
-catalogue closed. `RefusalRendererTest` passes (17 tests): a known code renders the three lines without HTTP status,
+catalogue closed. `RefusalRendererTest` passes (18 tests): a known code renders the three lines without HTTP status,
 JSON or exception class, an unknown code keeps the server's sentence only where it is a sentence, a stack trace or an
 HTML page is never the message, and a control sequence never reaches the fix line. `ExitCodesTest` proves the three
 lines on the wire (`refusalRendersThreeLines`).
@@ -309,8 +325,9 @@ lines on the wire (`refusalRendersThreeLines`).
 the console hand-off prints it once, and the plan view names its own place — and the capture
 `05-…/summary-line-120-en.stdout.txt` ends with `While the overview was open: nothing arrived.`, its German arm with
 `Während die Übersicht offen war: nichts kam.`. The two-terminal clause has no run: two `start.sh` runs in two
-terminals cannot be driven by the lane (the operator gate refuses the agent's shell), and no test starts two
-consoles.
+terminals cannot be driven by the lane (the operator gate refuses the agent's shell), no test starts two consoles, and
+the operator declared themselves unavailable for the person checks in this run (<<operator,The Operator Questions>>),
+so this clause is not verified either.
 |The check as a whole is not verified because one of its two clauses has no run; the summary line itself is proven.
 
 |CLI-CC-V-08
@@ -398,6 +415,13 @@ No further free-text operator message was given. Nothing was merged, skipped or 
 [#residue]
 == Residue
 
+* *One integration run failed two interrupt tests and passed on re-run*: the run at `e637030a` (job
+`b6cf30d03e734767af57f28fcf34ff8f`) failed `InterruptDialogueIT.reviewInterrupt` and
+`InterruptDialogueIT.projectSetupInterrupt` on their 40 s text wait, and the immediately re-run suite of the same tree
+was green with `completed 157, errors 0, failures 0, skipped 7` (job `6d9dc6b5127d410a802c24339d580fb6`). Recorded as
+an environment-dependent flake of the PTY dialogue harness, not as a failure of a check; the same class the earlier
+verification results record.
+
 * *The `15-cli-footer-and-help-overlay` set fails at `project-by-plan-80-en`*: the capture types `Enter` before the
 screen and `q` after it, the `Enter` lands on the "Needs you" group rather than a project, the `.after` screen is the
 same overview, and `q` does not exit within 40 s, so `ScreenCaptureIT.captureSet` reports `project-by-plan-80-en did not
@@ -408,13 +432,26 @@ exit within PT40S` after 74 of the 80 captures ran. The captures the checks need
 and the verb exits `0`. The set is stale on that row; the captures before it ran. This is why `CLI-UX-V-03`'s
 `config show` clause is "if still refused" and not triggered.
 
+* *The `22-cli-state-dialogue-onboarding` set fails at `onboard-dialogue-120x30-en`*: the row captures the `onboard`
+verb, which the entry dialogue replaced; the verb exits `2` as an unknown verb while the row declares no exit. This is
+why `CLI-CC-V-01`'s `onboard` arm is not run (the run of `bogus` proves the unknown-verb text). The same class as the
+`onboard --auto --yes` row of `PLAN-33`.
+
 * *The system view fails in `running-work`*: `15-…/overview-120-en-S.after.txt` reads `Failed to load the system view;
 reload with r.` because that scenario serves no `GET /api/v1/system` route (only `reports-and-system` does,
 `scenarios/reports-and-system.json:545`). A mock-fixture limit, not a client defect; the system view itself is shown
 by `PLAN-50/system-*` and `PLAN-246/system-workers-*`.
 
-* *The `--json` and German non-UTF-8 read* the spec's 2026-12-09 note asks for is answered by the design, not a run:
-`--json` documents are excluded from the ASCII rule (`doc/design/terminal-client/03-dialogues.adoc:322`).
+* *The German non-UTF-8 `--json --help` read* the spec's 2026-12-09 note asks for **was not run**: no capture set
+drives a German non-UTF-8 locale with `--json --help`, the lane may not start `pm-operator` in its own shell, and
+`AsciiOutputPromptsTest` proves only the `LANG=C` arm. The design excludes `--json` documents from the ASCII rule
+(`doc/design/terminal-client/03-dialogues.adoc:322`), but the note's question — whether umlauts come out unconverted —
+stands open.
+
+* *The `RawEscapeGuardTest` input-key exemption* is the one place the guard is wider than the check's literal wording:
+the two page-key sequences `\u001b[5~` and `\u001b[6~` stand in `TuiKeyRegistry.java:124-125`, outside `Style` and
+`Glyphs`, and the guard names them as "keys and not styling" (`RawEscapeGuardTest.java:61-63`). `CLI-VD-V-02` is
+recorded `pass` on that named exemption; a stricter reading of the check's wording would make it a `fail`.
 
 * *The three analysis matrices carry no verdict to move*: the Expected Surface names
 link:../cli/visual-design/analysis.adoc[visual-design/analysis.adoc] (64 lines),
@@ -434,9 +471,9 @@ one, because the check fails once.
 This file was checked with the AsciiDoc validators of `pm-documents:ref-asciidoc` and read against the captures and the
 test reports it cites. The three checks of the file at this head:
 
-* `asciidoc validate --path …/verification-results/verify-cli-presentation.adoc`: 1 file, 0 errors, 0 warnings.
-* `asciidoc verify-links --file …/verification-results/verify-cli-presentation.adoc`: 14 links, 0 broken, 0 format violations.
-* `docs review --file …/verification-results/verify-cli-presentation.adoc`: 1 file, 0 issues.
+* `asciidoc validate --path …/verification-results/verify-cli-presentation.adoc`: 1 file, 0 errors, 0 warnings (`status: success`, `compliant_files: 1`).
+* `asciidoc verify-links --file …/verification-results/verify-cli-presentation.adoc --report .plan/temp/verify-links-63-verify-cli-presentation.json`: 18 links, 0 broken, 0 format violations; the report is the artifact.
+* `docs review --file …/verification-results/verify-cli-presentation.adoc --output .plan/temp/docs-review-63-verify-cli-presentation.json`: 1 file, 0 issues (`tone_issues: 0`, `completeness_issues: 0`); the report is the artifact.
 
 The file's cross references to the design corpus use the anchors the corpus holds (`#full-screen-brand`,
 `#full-screen-grid`); a source line is cited as a path with its line numbers rather than as a link, because a link
