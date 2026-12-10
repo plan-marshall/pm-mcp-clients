@@ -36,6 +36,7 @@ import org.jline.reader.UserInterruptException;
 import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.PmVersion;
+import de.planmarshall.api.display.Display;
 import de.planmarshall.api.http.HttpRequest;
 import de.planmarshall.api.json.JsonNumber;
 import de.planmarshall.api.json.JsonTree;
@@ -443,7 +444,10 @@ public final class EntryFlow {
             if (response.status() == 200) {
                 var page = ReportsPage.fromJson(response.bodyText());
                 if (page.unreadCount() > 0) {
-                    var since = page.oldestUnreadTime() != null ? page.oldestUnreadTime() : "";
+                    // The line names the age the display layer renders, never the wire's ISO instant
+                    // (doc/design/terminal-client/04-console.adoc#pushed): an absent time stays empty.
+                    var since = Display.time(context.clientEnvironment().locale(), page.oldestUnreadTime(),
+                                        context.clock());
                     var arrivalLine = MessageCatalogue.format(context.clientEnvironment().locale(),
                                         "report.arrival.line",
                                         Map.of("count", page.unreadCount(), "time", since));
