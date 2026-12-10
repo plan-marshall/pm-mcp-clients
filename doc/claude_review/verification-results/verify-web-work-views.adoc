@@ -177,20 +177,24 @@ differs (`uc-v-08-overview-by-epic-en-light-1440.png`). The epic Intent tab is f
 review with met/not-met done-when and evidence, non-goals, "Not yet specified", per-plan done-when
 (`uc-v-08-epic-intent-en-light-1440.png`). The findings review opens on the first open item, F-0004 "Reconnect loses
 the last event" (`uc-v-08-findings-review-en-light-1440.png`).
-*Re-read on 2026-12-10 (PLAN-253) from the code and the fixture, not from the screenshot*: the epic head's "running"
-figure is the number of plans the view draws for the epic (`OverviewView.svelte:1065-1070`, drawn at `:1584`), so the
-head and the rows agree inside the view. The epic resource's own count differs: `running-work.json` gives
-`relay-hardening` `running_plans_count` 1, while two plans carry its id — `fix-relay` (`running`) and `relay-metrics`
-(`paused`, `epic_id: relay-hardening`) — so the view counts the paused `relay-metrics` as running. `drop-legacy-api`
-carries no `epic_id` and falls under "without epic". The earlier "five named plans against three drawn" compared
-`staged_plans_count` with rows, which is a reading error, not a mock-fixture oddity.
+*Re-read on 2026-12-10 (PLAN-253) from the code and the fixture*: the epic head's "running" figure is the number of
+plans the view draws for the epic (`OverviewView.svelte:1065-1070`, drawn at `:1584`; the label is
+`overview.epic.plans={running} running · {staged} staged`), so the head matches the rows it draws. The number itself is
+wrong: `running-work.json` gives `relay-hardening` `running_plans_count` 1 and the design counts a paused plan as paused,
+never as running (`../shared/epic-view.adoc`: "1 shipped · 1 running · 1 paused · 1 staged"), while two plans carry the
+epic's id — `fix-relay` (`running`) and `relay-metrics` (`paused`, `epic_id: relay-hardening`) — so the web app reads
+"2 running" where the epic resource and the terminal's overview both read 1 (`../terminal-client/15-overview.adoc:143`).
+That is a *code defect* of the count, reported in this plan's landing message and not fixed here (documents only).
+`drop-legacy-api` carries no `epic_id` and falls under "without epic"; the earlier "five named plans against three
+drawn" compared `staged_plans_count` with rows, which is a reading error. The clause "Epic counts match the rows"
+therefore holds for the rows drawn and not for the truth of the number.
 |The read-only chat clause is `not verified`: no scenario declares an ended plan's or an ended epic's detail route, so
 `/plans/fix-relay-v1` and `/epics/relay-hardening-v1` answer "This entry does not exist"
 (`uc-v-08-ended-plan-chat-en-light-1440.png`, `uc-v-08-ended-epic-en-light-1440.png`). PLAN-239 landed as #782 on
 `main`, so the ended-epic dock is fixed; only the mock's missing detail route keeps the clause unverified. The two
 clauses only a screenshot can decide ("Intent filled", "findings opens on F-0004") are `not verified` beyond the two
 captures named above. Under the counting rule the check is therefore `not verified`, not `pass`: the three clauses no
-run could read would have to be verified for a `pass`. The plans, the groupings, the waits and the counts match hold.
+run could read would have to be verified for a `pass`. The plans, the groupings and the waits hold.
 
 |link:../use-cases/verification.adoc[UC-V-10]
 |`not verified`
@@ -212,19 +216,18 @@ items (`CleanupView.svelte:191-494`, `selectedFreedBytes`), the system banner's 
 `freed_bytes` (`reports-and-system.json:678,697`, both 1997956704) — a selection against a total. Both views call the
 figure "frees" and neither says "selected" or "total" (`system.en.properties`, the summary and banner keys), and
 neither states "showing n of m", so for a reader the two numbers still disagree, which is what `CC-V-08` asks about.
-*The cleanup's counts are `not verified`, not a second disagreement*: the screenshot read shows the summary's "12
-plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project" beside a detail list of 3 plans and 1 epic
-(`cc-v-08-cleanup-en-light-1440.png`), but no run measures two figures for one set. `FixtureConsistencyTest` shows the
-summary is the sum of the project items (`summaryIsTheSumOfTheProjectItems`, `assertCleanupAgrees`: plans 12 is the
-sum of the projects' `plans_count`), so the 3 rows are projects and the 12 is plans across them; only the screenshot's
-reading put the two side by side. The overview's epic counts are re-read on `UC-V-08`: the head's figure is the rows
-the view draws, so head and rows agree, and the epic resource's own `running_plans_count` is a separate number. The
-roles agree ("31 roles assigned" against the settings' "31 roles"), and the epic's Landings tab agrees with itself ("1
-landing" over its one row) (`cc-v-08-onboarding-completed-en-light-1440.png`,
+*The cleanup's counts do* disagree as well, and the fixture shows it: the summary says "12 plans · 2 epics · 40 logs ·
+5 read reports · 1 unenrolled project" while its own detail list holds three plan items of two projects
+(`cc-v-08-cleanup-en-light-1440.png`; `reports-and-system.json` gives `pm-mcp-clients` `plans_count` 2 with two items and
+`pm-mcp-core` `plans_count` 10 with one, and the summary `projects_count` 1 over those two). `FixtureConsistencyTest`'s
+`assertCleanupAgrees` adds the projects' `plans_count` and never compares them with their items, so the fixture passes
+there while a reader sees 12 over 3. The overview's epic counts are re-read on `UC-V-08`: the head's figure is the rows
+the view draws, and it counts the paused `relay-metrics` as running — a code defect that is reported, not a pair of
+numbers. The roles agree ("31 roles assigned" against the settings' "31 roles"), and the epic's Landings tab agrees with
+itself ("1 landing" over its one row) (`cc-v-08-onboarding-completed-en-light-1440.png`,
 `ux-v-12-settings-machine-en-light-1440.png`, `cc-v-08-epic-landings-en-light-1440.png`).
-|The freed-size pair keeps the fail: it is read from the code and the fixture, not from a screenshot, and the two
-figures are 1.3 GB and 1.9 GB under one word. The cleanup's counts are `not verified`, because the only evidence for a
-disagreement is the screenshot read and the fixture is consistent. The draining banner does not fail, on re-reading the
+|The freed-size pair and the cleanup's counts keep the fail: both are read from the code and the fixture, not from a
+screenshot alone, and the read shows two figures for one set. The draining banner does not fail, on re-reading the
 scenario.
 The banner renders the latest `runtime.draining` event: the fixture sends two remaining items at 800 ms and one at 1800
 ms (`reports-and-system.json:2780-2813`), and `runtime.ts:1417-1437` replaces the banner's `drainInfo` from that event's
@@ -376,10 +379,10 @@ the wait.
 
 |`UC-V-08`
 |"Waits show since" → rendered; "Ended work offers a read-only chat" → `not verified` (no ended detail route in the
-mock; PLAN-239 landed as #782). "The epic's counts disagree with its rows" → contradicted: the head's figure is the
-rows the view draws (`OverviewView.svelte:1065-1070`), so head and rows agree; the epic resource's own
-`running_plans_count` is 1 while two plans carry its id, one of them paused, which the row records as a note. Under the
-counting rule the check is `not verified`, not `pass`.
+mock; PLAN-239 landed as #782). "The epic's counts disagree with its rows" → the head's figure is the rows the view draws
+(`OverviewView.svelte:1065-1070`), so it matches the rows, and the figure itself is wrong: it counts the paused
+`relay-metrics` as running where the epic resource and the terminal read 1 — a code defect, reported. Under the counting
+rule the check is `not verified`, not `pass`.
 
 |`UC-V-06`
 |Six phases are drawn against the design's seven. The check therefore fails by design and is filed as a finding.
@@ -392,22 +395,22 @@ assertion exists; `not verified`, and none was written.
 [#matrix]
 == The Verdict Matrices
 
-Four rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] moved to `conforms` on this record's evidence
-when it was taken: `UC-PLN-2`, `UC-PLN-5`, `UC-PRJ-1`, and `UC-PLN-4` on the corrected `UC-V-08`. Two rows an earlier
-draft of this record moved to `conforms` (UC-CTL-1 on `UC-V-04`, UC-CTL-3 on `UC-V-08`) moved back to `partial`, because
-each lacks evidence for `conforms`. `UC-SYS-1` stays `conforms`: the later `runtime.draining` event it renders carries
-one remaining item, so the earlier "one of two" reading was wrong.
+Four rows of link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] moved to `conforms` when this record's walk
+was taken: `UC-PLN-2`, `UC-PLN-5`, `UC-PRJ-1`, and `UC-PLN-4` on the corrected `UC-V-08`. Two rows an earlier draft of
+this record moved to `conforms` (UC-CTL-1 on `UC-V-04`, UC-CTL-3 on `UC-V-08`) moved back to `partial`, because each
+lacks evidence for `conforms`. `UC-SYS-1` stays `conforms`: the later `runtime.draining` event it renders carries one
+remaining item, so the earlier "one of two" reading was wrong.
 
 The rows were re-decided on 2026-12-10 (PLAN-253) under one counting rule for the matrix, the rule of the checks above:
 a row is `conforms` only when the evidence covers every clause the use case names; a row with a clause no run could
 read, and no contradicted clause, is `not verified` with the clauses the record did verify named beside it; a
 contradicted or absent behaviour keeps it `partial` or `missing`. The rule this record applied before — a clause the
-mock cannot feed does not hold a row open — is withdrawn: it let three rows read `conforms` on a clause no run had
-seen, which is the defect being corrected here. The table states what this record's evidence supports; the matrix in
-link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] carries the resulting verdicts.
+mock cannot feed does not hold a row open — is withdrawn: it let rows read `conforms` on a clause no run had seen, which
+is the defect being corrected here. The `After` column states the verdict this record's evidence supports now; the
+matrix in link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] carries the resulting verdicts.
 
 |===
-|Use case |Before |After |Why
+|Use case |Before |After (after the re-decision of 2026-12-10) |Why
 
 |UC-PLN-2 (Decide What a Plan Asks)
 |`partial` |`not verified` |`UC-V-07`: the recommendation names the option ("Recommended by implement: Rebase onto
@@ -459,7 +462,7 @@ Five checks fail and are routed to the epic inbox of `ui-improvements`: four as 
 
 . *`UC-V-06`* — the plan tree draws six phases (`init`, `refine`, `outline`, `plan`, `execute`, `finalize`) where the design names seven, including `sanity-check`. Plans concerned: `PLAN-55-web-plan-page` (the phase tree) and the owed seven-phases staging (doc-review of 2026-11-24, § 2).
 
-. *`CC-V-08`* — the cleanup's freed size reads "frees 1.3 GB" on its page (the selected items) and "frees 1.9 GB" in the system banner (the summary total), with neither labelled as selection or total and no "showing n of m". Plan concerned: `PLAN-54-web-reports-and-designer` (the cleanup). The cleanup's 12-versus-3 counts are `not verified`, not part of the finding: the fixture is consistent (`FixtureConsistencyTest`), and only the screenshot read put the summary's plan total beside the project rows. The draining banner is no longer part of the finding (see its row).
+. *`CC-V-08`* — the cleanup's freed size reads "frees 1.3 GB" on its page (the selected items) and "frees 1.9 GB" in the system banner (the summary total), with neither labelled as selection or total and no "showing n of m"; and its summary names 12 plans over a detail list of three plan items of two projects, the second project declaring 10 plans with one item (`reports-and-system.json`). Plan concerned: `PLAN-54-web-reports-and-designer` (the cleanup). The overview's epic counts are no pair of numbers but a count defect of their own (`UC-V-08`: a paused plan counted as running), reported in this plan's landing message. The draining banner is no longer part of the finding (see its row).
 
 The filing has one fact worth recording, because an earlier draft read it wrong: the inbox messages `-004` and `-005`
 both file `UC-V-06` (the same six-phase defect), and no message files `UC-V-08` because it is not a defect. The six

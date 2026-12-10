@@ -230,7 +230,7 @@ One counting rule, stated once here and applied to every row (PLAN-253): a row i
 covers every clause the use case names; a row with a clause no run could read, and no contradicted clause, is
 `not verified`, with the clauses the record did verify named beside it; a contradicted or absent behaviour keeps the
 row `partial`, and a use case with no view at all is `missing`. The rule this matrix used before — an unmeasured
-clause does not hold a row open — is withdrawn: it let five rows read `conforms` on a clause no run had seen.
+clause does not hold a row open — is withdrawn: it let six rows read `conforms` on a clause no run had seen.
 
 Eight rows were re-decided from their own evidence on 2026-12-10 (PLAN-253). With
 link:../verification-results/verify-web-onboarding.adoc[Verification Results, The Web Onboarding] (`UC-V-05`):

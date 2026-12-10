@@ -107,7 +107,7 @@ Resolves: CC-F-07.
 [#CC-P-08]
 == CC-P-08: One Source per Number
 
-Status:: `open` — `CC-V-08` `fail`: the cleanup page's "frees 1.3 GB" is the sum of the checked items, the system banner's "frees 1.9 GB" is the summary's total, both views call the figure "frees" and neither says which it is nor states "showing n of m" (`../verification-results/verify-web-work-views.adoc`). The cleanup's 12-versus-3 counts and the overview's epic counts are not part of it: the fixture is consistent (`FixtureConsistencyTest`) and the head's counts are the rows it draws.
+Status:: `open` — `CC-V-08` `fail`: the cleanup page's "frees 1.3 GB" is the sum of the checked items, the system banner's "frees 1.9 GB" is the summary's total, both views call the figure "frees" and neither says which it is nor states "showing n of m"; and the cleanup's summary names 12 plans over a detail list of three plan items of two projects, with no "showing n of m" bridging them (`../verification-results/verify-web-work-views.adoc`). The overview's epic counts are a separate code defect of the count, reported by `PLAN-253`'s landing, not a pair of numbers.
 
 Resolves: CC-F-09.
 

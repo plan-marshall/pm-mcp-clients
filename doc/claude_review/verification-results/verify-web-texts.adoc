@@ -124,7 +124,7 @@ Playwright; the run is `npm run test:theme` plus the `chromium` project, and the
 Protokolle, Gelesene Berichte, Ausgetragenes Projekt (`system-cleanup-de.txt`, `system-cleanup-de-1440.png`). The plan
 defaults read "Pull Request · Test first · key points" (`settings-de.txt`, `settings-de-1440.png`). The enumeration
 clause holds for the check's own scope, the six scenarios: `PhaseLabel.svelte:7-14` carries six phase keys (`init`,
-`refine`, `outline`, `plan`, `execute`, `finalize`) and `common.{de,en}.properties:427-432` six words, and every one of
+`refine`, `outline`, `plan`, `execute`, `finalize`) and `common.{de,en}.properties:430-435` six words, and every one of
 those values is carried by a scenario and has its key.
 |The check's own sample figures ("3 laufen") do not appear in `fully-onboarded`: the live counts are one running plan
 and four running tasks. The words are what the clause is about and they are plain; the figures are fixture data. The

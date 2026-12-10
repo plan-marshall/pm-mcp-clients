@@ -17,7 +17,9 @@ epic inbox (`rb-71-verify-web-onboarding-001` and `-002`). Nothing that was foun
 The counting rule, one verdict per check and applied to every row: a check is `pass` only when every clause it carries
 is verified; a check with any clause `not verified` and no contradicted clause is `not verified`, with its verified
 clauses named beside it; a contradicted clause makes the check `fail`. The rule was applied to the three checks on
-2026-12-10 (PLAN-253): the three screens that carried one `not verified` clause beside a `pass` are `not verified`.
+2026-12-10 (PLAN-253): the three screens that carried one `not verified` clause beside a `pass` are `not verified`. Of
+the three checks, one is `pass` and two `fail`; the variations table below carries eleven screens — seven `pass`, three
+`not verified` and one `fail`.
 
 The re-grounding of 2026-11-25 binds over the body of the plan where they differ. It retires `UC-V-03`'s
 settings-frame expectation: `entry.*` states have no web screen (operator decision 2026-11-10,
@@ -292,10 +294,11 @@ and the engine catalogue puts them there).
 **UC-ENT-1** stays `partial`: the web app shows no listener screen at all, by the operator's decision of 2026-11-10;
 it shows the fallback, and the matrix row still grades the web app's showing of the use case.
 
-Totals: 11 `conforms`, 12 `partial`, 2 `deviates`, 1 `missing`, and 13 `not verified` (39 use cases), against
-5, 20, 3, 1, and 10 before. Three of the nine rows this walk moved to `conforms` were re-decided to `not verified` on
-2026-12-10 (PLAN-253) under the one counting rule; the matrix in link:../use-cases/analysis.adoc#matrix[Use Cases,
-Analysis] carries the current state.
+Totals, after the re-decisions of 2026-12-10 (PLAN-253): 13 `conforms`, 7 `partial`, 1 `missing`, 18 `not verified`
+(39 use cases) — the figures link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] states. The walk moved nine
+rows to `conforms` when it ran (eight from `partial`, one from `deviates`), and three of them — UC-ONB-5, UC-ONB-9 and
+UC-ONB-10 — are `not verified` now that the one counting rule applies; before the walk the matrix read 5, 20, 3, 1 and
+10.
 
 [#results]
 == What the Checks Found
