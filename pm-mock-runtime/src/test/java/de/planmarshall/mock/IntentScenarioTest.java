@@ -302,7 +302,7 @@ class IntentScenarioTest {
     @DisplayName("every state of the consolidated scenario decodes as an operator state")
     void everyStateDecodes() throws Exception {
         var scenario = ScenarioLoader.load(StandardScenarios.RUNNING_WORK);
-        assertEquals(43, scenario.states().size());
+        assertEquals(44, scenario.states().size());
         for (var entry : scenario.states().entrySet()) {
             var representation = JsonTree.asObject(entry.getValue().representation());
             assertNotNull(representation, entry.getKey());
@@ -319,7 +319,7 @@ class IntentScenarioTest {
                 "intent.ready", "decisions.open", "decisions.answered-elsewhere", "decisions.withdrawn",
                 "control.ready", "control.pause", "control.holds", "control.settings", "control.epic",
                 "control.decomposition", "control.chat", "control.review", "control.tokens",
-                "explorer.long-id")));
+                "explorer.long-id", "work.long-list")));
     }
 
     @Test

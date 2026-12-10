@@ -4,7 +4,16 @@ import { createRawSnippet, tick } from 'svelte';
 import { get, type Writable } from 'svelte/store';
 import { messagesStore } from '../lib/i18n';
 import Layout from './+layout.svelte';
-import { apiClient, type ProcessTree, type ReportsPage, type StatusResponse } from '../lib/api/client';
+import AppRouter from '../lib/views/AppRouter.svelte';
+import {
+  apiClient,
+  type ProcessTree,
+  type ReportsPage,
+  type StatusResponse,
+  type EpicDecomposition,
+  type EpicProcess,
+  type EpicResource,
+} from '../lib/api/client';
 import { ClientError } from '../lib/api/errors';
 import {
   runtimeStore,
@@ -1339,5 +1348,90 @@ describe('the tab title', () => {
     attentionStore.update((state) => ({ ...state, total: 3 }));
 
     await waitFor(() => expect(document.title).toBe('(3) Drop the legacy API'));
+  });
+
+  it('names the epic on the decomposition route by its title', async () => {
+    const catalogue = loadMessages('en');
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(catalogue);
+    messagesStore.set(catalogue);
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      epic_id: 'relay-hardening',
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      state: 'running',
+    } as EpicResource);
+    vi.spyOn(apiClient, 'getEpicProcess').mockResolvedValue({
+      epic_id: 'relay-hardening',
+      project: 'pm-mcp-clients',
+      title: 'Relay hardening',
+      state: 'running',
+      running_plans: [],
+      staged_plans: [],
+      alongside_landings: [],
+      review_ready: false,
+    } as EpicProcess);
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue({
+      epic_id: 'relay-hardening',
+      status: 'review',
+      revision: 1,
+      workstreams: [],
+      findings: [],
+    } as EpicDecomposition);
+
+    window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
+    render(Layout);
+    render(AppRouter);
+    await screen.findByTestId('header-machine');
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'decomposition',
+      selectedEpicId: 'relay-hardening',
+    }));
+
+    // The title is the runtime's epic name, the same text in every locale; the locale is covered by
+    // the catalogue test, not by this data value.
+    await waitFor(() => expect(document.title).toBe('Relay hardening'));
+  });
+
+  it('keeps the open-decision count before the epic title on the decomposition route', async () => {
+    const catalogue = loadMessages('en');
+    vi.spyOn(apiClient, 'getMessages').mockResolvedValue(catalogue);
+    messagesStore.set(catalogue);
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      epic_id: 'relay-hardening',
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      state: 'running',
+    } as EpicResource);
+    vi.spyOn(apiClient, 'getEpicProcess').mockResolvedValue({
+      epic_id: 'relay-hardening',
+      project: 'pm-mcp-clients',
+      title: 'Relay hardening',
+      state: 'running',
+      running_plans: [],
+      staged_plans: [],
+      alongside_landings: [],
+      review_ready: false,
+    } as EpicProcess);
+    vi.spyOn(apiClient, 'getDecomposition').mockResolvedValue({
+      epic_id: 'relay-hardening',
+      status: 'review',
+      revision: 1,
+      workstreams: [],
+      findings: [],
+    } as EpicDecomposition);
+
+    window.history.replaceState({}, '', '/epics/relay-hardening/decomposition');
+    render(Layout);
+    render(AppRouter);
+    await screen.findByTestId('header-machine');
+    runtimeStore.update((state) => ({
+      ...state,
+      currentRoute: 'decomposition',
+      selectedEpicId: 'relay-hardening',
+    }));
+    attentionStore.update((state) => ({ ...state, total: 3 }));
+
+    await waitFor(() => expect(document.title).toBe('(3) Relay hardening'));
   });
 });
