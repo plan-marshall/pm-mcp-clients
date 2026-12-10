@@ -107,6 +107,42 @@ describe('WorkListColumn component', () => {
     Object.defineProperty(element, 'clientHeight', { configurable: true, value: height });
   }
 
+  /**
+   * Replaces the media-query API of the test environment with one a case can flip, so the narrow
+   * layout the component reads on a phone can be entered and left.
+   *
+   * @param initial whether the window starts narrow
+   * @returns a setter that fires the media query's change event
+   */
+  function installMatchMedia(initial: boolean): { set: (narrow: boolean) => void } {
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+    let matches = initial;
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return matches;
+      },
+      media: query,
+      onchange: null,
+      addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.add(listener);
+      },
+      removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.delete(listener);
+      },
+      addListener: (listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+      removeListener: (listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+      dispatchEvent: () => true,
+    })) as unknown as typeof window.matchMedia;
+    return {
+      set(narrow: boolean): void {
+        matches = narrow;
+        for (const listener of listeners) {
+          listener({ matches: narrow } as MediaQueryListEvent);
+        }
+      },
+    };
+  }
+
   it('keeps the place a reader scrolled to when a live refresh redraws the rows (D2, D-2)', async () => {
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
@@ -160,6 +196,35 @@ describe('WorkListColumn component', () => {
     await rerender({ projectId: 'second-project', currentPlanId: 'relay-hardening' });
     await waitFor(() => expect(screen.getByTestId('work-item-staged-plan')).toBeInTheDocument());
     await waitFor(() => expect(column.scrollTop).toBe(0));
+  });
+
+  it('brings the open row into the column when the window widens from phone width (D2, D-3)', async () => {
+    // The column is hidden below 1024 px; a window that widens past it must bring the open row in,
+    // because the scroll box had no usable geometry while the column was hidden.
+    const media = installMatchMedia(false);
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+
+    const column = screen.getByTestId('work-list-column');
+    giveColumnHeight(column, 100);
+    giveRowBox(screen.getByTestId('work-item-staged-plan'), 0);
+    giveRowBox(screen.getByTestId('work-item-fix-relay'), 40);
+    giveRowBox(screen.getByTestId('work-item-staged-epic'), 80);
+    giveRowBox(screen.getByTestId('work-item-relay-hardening'), 120);
+
+    column.scrollTop = 0;
+    media.set(true);
+    await tick();
+    // Hidden, the column cannot place the row: the position is untouched.
+    expect(column.scrollTop).toBe(0);
+
+    media.set(false);
+    await tick();
+    await tick();
+    // Shown again, the column puts the open row inside its window.
+    expect(column.scrollTop).toBe(60);
   });
 
   it('replaces the address when a sibling plan is clicked (D4)', async () => {

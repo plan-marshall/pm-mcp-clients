@@ -244,7 +244,9 @@
     // The explicit object the column was drawn for wins over a retained store selection: after an
     // epic opens, `selectedPlanId` can still name the plan the view left.
     const currentId = currentEpicId || currentPlanId || activeEpicId || activePlanId;
-    if (!currentId || !columnElement) return;
+    // Below 1024 px the column is hidden and has no usable row geometry; reading the narrow layout
+    // makes the effect run again when the window widens, so the row is placed in the box then.
+    if (!currentId || !columnElement || $narrowLayout) return;
     scrollCurrentIntoView(currentId);
   });
 
