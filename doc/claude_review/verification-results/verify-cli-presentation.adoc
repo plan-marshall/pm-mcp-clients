@@ -176,8 +176,8 @@ depend on it (the check is about `LANG=C`), and the read stands open in <<residu
 asserts that the `✓` of a phase row and of a task row stand at index 2, and `PLAN-50/plan-view-120x30-en.txt` shows
 `✓ done  phase init` and `✓ done  TASK-001` in one column. The no-repeat clause does not:
 `PLAN-50/overview-120x30-en.txt` carries `! credential credential … · credentials`, `! cleanup d… cleanup … ·
-cleanup` and `! new findi… Relay Hardening … · epic findings re…`, so the kind cell's fact stands twice on the same
-row: in the subject of a credential or a cleanup item, and in the act of a findings item
+cleanup` and `! new findi… Relay Hardening … · epic findings re…`, so the kind cell's fact stands again on the same
+row: in the subject of a credential or a cleanup item, whose act repeats it too, and in the act of a findings item
 (`OverviewFormatting.needsItemCommand`, `:577-579`, gives `epic findings <epic_id>`; `shortNeedsItemKind`, `:355-360`,
 gives the need cell). The findings row's subject is not the repeat — it is the place title
 (`OverviewFormatting.formatNeedsItemSubject`, `:485-497`) — but its act is, because the verb's own name is the kind's
