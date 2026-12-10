@@ -22,7 +22,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -36,6 +35,7 @@ import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
@@ -273,17 +273,25 @@ class AnswerChatTest {
         var environment = new HashMap<>(fixture.environment());
         environment.put("LANG", "en_US.UTF-8");
         var outcome = new AtomicReference<Integer>();
+        var failure = new AtomicReference<Throwable>();
 
         try (var terminal = VirtualScreenTerminal.create(120, 30)) {
             var context = new OperatorContext(environment, tempDir, true,
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
             terminal.type("h\n" + message + "\n\n");
-            var runner = Thread.ofPlatform().start(() -> outcome.set(PmOperator.execute(context, new PrintWriter(out),
-                                new PrintWriter(err), new String[]{"answer", "Q-007", "-i"})));
+            var runner = Thread.ofPlatform().start(() -> {
+                try {
+                    outcome.set(PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                                        new String[]{"answer", "Q-007", "-i"}));
+                } catch (Throwable failed) {
+                    failure.set(failed);
+                }
+            });
             awaitDrawn(terminal, "is answered; the chat has ended with it");
             terminal.endOfInput();
             runner.join(5_000);
             assertFalse(runner.isAlive(), "the decision did not leave after the notice: " + terminal.rawOutput());
+            rethrow(failure.get());
         }
 
         var code = outcome.get();
@@ -330,18 +338,20 @@ class AnswerChatTest {
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
             terminal.type(message + "\n\n");
+            var failure = new AtomicReference<Throwable>();
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     outcome.set(WorkChatDialogue.runOutcome(context, prompt, "plan-decision",
                                         planId + "/" + QUESTION, null));
-                } catch (IOException failed) {
-                    throw new UncheckedIOException(failed);
+                } catch (Throwable failed) {
+                    failure.set(failed);
                 }
             });
             awaitDrawn(terminal, "hold cleared");
             terminal.endOfInput();
             runner.join(5_000);
             assertFalse(runner.isAlive(), "the chat did not leave after the notice: " + terminal.rawOutput());
+            rethrow(failure.get());
             drawn = terminal.rawOutput();
         }
 
@@ -373,11 +383,12 @@ class AnswerChatTest {
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
             var subject = planId + "/" + QUESTION;
+            var failure = new AtomicReference<Throwable>();
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     outcome.set(WorkChatDialogue.runOutcome(context, prompt, "plan-decision", subject, null));
-                } catch (IOException failed) {
-                    throw new UncheckedIOException(failed);
+                } catch (Throwable failed) {
+                    failure.set(failed);
                 }
             });
             awaitDrawn(terminal, "you ");
@@ -391,6 +402,7 @@ class AnswerChatTest {
             }
             runner.join(5_000);
             assertFalse(runner.isAlive(), "the chat did not leave after Ctrl+C: " + terminal.rawOutput());
+            rethrow(failure.get());
             terminal.endOfInput();
         }
 
@@ -416,6 +428,21 @@ class AnswerChatTest {
         }
         throw new AssertionError(marker + " was never drawn: " + out + " / " + requests + " / "
                             + terminal.rawOutput());
+    }
+
+    /**
+     * Rethrows what a worker failed with, so a dialogue that threw after printing the awaited line
+     * still fails the test.
+     *
+     * @param failure what the worker captured, or {@code null}
+     */
+    private static void rethrow(@Nullable Throwable failure) {
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (failure != null) {
+            throw new AssertionError("the dialogue failed: " + failure, failure);
+        }
     }
 
     private String holdClearedNotice() {

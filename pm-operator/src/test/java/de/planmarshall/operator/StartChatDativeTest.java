@@ -19,7 +19,6 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,6 +27,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import org.jspecify.annotations.Nullable;
 
@@ -254,11 +254,12 @@ class StartChatDativeTest {
             var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
             var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
             terminal.type(message + "\n\n");
+            var failure = new AtomicReference<Throwable>();
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
-                } catch (IOException failed) {
-                    throw new UncheckedIOException(failed);
+                } catch (Throwable failed) {
+                    failure.set(failed);
                 }
             });
             var needle = "de".equals(locale) ? "4 \u00c4nderungen an" : "4 changes to";
@@ -266,6 +267,7 @@ class StartChatDativeTest {
             terminal.endOfInput();
             runner.join(5_000);
             assertFalse(runner.isAlive(), "the chat did not leave after the fold: " + terminal.rawOutput());
+            rethrow(failure.get());
             drawn = terminal.rawOutput();
         }
         return out.toString() + "\n" + drawn;
@@ -288,6 +290,21 @@ class StartChatDativeTest {
         }
         throw new AssertionError(needle + " was never drawn: " + requests + " / " + out + " / "
                             + terminal.rawOutput());
+    }
+
+    /**
+     * Rethrows what a worker failed with, so a dialogue that threw after printing the awaited line
+     * still fails the test.
+     *
+     * @param failure what the worker captured, or {@code null}
+     */
+    private static void rethrow(@Nullable Throwable failure) {
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (failure != null) {
+            throw new AssertionError("the dialogue failed: " + failure, failure);
+        }
     }
 
     /** One chat event the test sends once the turn is posted. */
@@ -377,17 +394,19 @@ class StartChatDativeTest {
             var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
             var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
             terminal.type(keys);
+            var failure = new AtomicReference<Throwable>();
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
-                } catch (IOException failed) {
-                    throw new UncheckedIOException(failed);
+                } catch (Throwable failed) {
+                    failure.set(failed);
                 }
             });
             awaitDrawn(terminal, out, requests, needle);
             terminal.endOfInput();
             runner.join(5_000);
             assertFalse(runner.isAlive(), "the chat did not leave after " + needle + ": " + terminal.rawOutput());
+            rethrow(failure.get());
             drawn = terminal.rawOutput();
         }
         return out.toString() + "\n" + drawn;
