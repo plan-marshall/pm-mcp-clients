@@ -1550,21 +1550,15 @@
                         </span>
                       </label>
                       {#if choices && choices.length > 0}
-                        <select
+                        <SelectField
                           id="setting-{value.aspect}"
-                          class="field-input"
+                          ariaLabel={value.aspect}
+                          options={choices.map((option) => ({ value: option, label: option }))}
                           value={settingsDrafts[value.aspect] ?? ''}
-                          onchange={(event) =>
-                            (settingsDrafts = {
-                              ...settingsDrafts,
-                              [value.aspect]: (event.currentTarget as HTMLSelectElement).value,
-                            })}
-                          data-testid="setting-input-{value.aspect}"
-                        >
-                          {#each choices as option}
-                            <option value={option}>{option}</option>
-                          {/each}
-                        </select>
+                          onchange={(next) =>
+                            (settingsDrafts = { ...settingsDrafts, [value.aspect]: next })}
+                          testid="setting-input-{value.aspect}"
+                        />
                       {:else}
                         <input
                           id="setting-{value.aspect}"
