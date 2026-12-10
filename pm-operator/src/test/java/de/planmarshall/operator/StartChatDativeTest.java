@@ -163,8 +163,9 @@ class StartChatDativeTest {
     @Test
     @DisplayName("a chat the operator ended elsewhere keeps the subject in the dative, in German and English")
     void endedElsewhereNamesTheSubject() throws Exception {
-        var german = dative("de", "", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
-        var english = dative("en", "", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
+        var message = "m-" + Generators.letterStrings(4, 8).next();
+        var german = dative("de", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
+        var english = dative("en", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
 
         assertAll(
                             () -> assertTrue(german.contains("Beendet in web (iPad); der fr\u00fchere Chat bleibt bei "
@@ -177,8 +178,9 @@ class StartChatDativeTest {
     @Test
     @DisplayName("a carried proposal keeps the subject in the dative, in German and in English")
     void carriedProposalNamesTheSubject() throws Exception {
-        var german = dative("de", "", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
-        var english = dative("en", "", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
+        var message = "m-" + Generators.letterStrings(4, 8).next();
+        var german = dative("de", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
+        var english = dative("en", message + "\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
 
         assertAll(
                             () -> assertTrue(german.contains("Der Vorschlag wurde \u00fcbernommen; der Chat ist beendet"
@@ -301,10 +303,19 @@ class StartChatDativeTest {
     private static void endElsewhere(FakeRuntimeServer.EventStream stream) throws IOException {
         stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"operator\","
                             + "\"channel\":\"web\",\"device\":\"iPad\"}");
+        completedReply(stream);
     }
 
     private static void carriedProposal(FakeRuntimeServer.EventStream stream) throws IOException {
         stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"proposal_carried\"}");
+        completedReply(stream);
+    }
+
+    /** A completed reply behind the end, so a dialogue that posted its turn takes the end while following. */
+    private static void completedReply(FakeRuntimeServer.EventStream stream) throws IOException {
+        stream.send("chat.turn.completed", "{\"chat_id\":\"C-1\",\"turn_id\":\"T-10\","
+                            + "\"kind\":\"message\",\"status\":\"complete\",\"untrusted\":false,"
+                            + "\"text\":\"answered\",\"refs\":[]}");
     }
 
     private static void fourNoticeLines(FakeRuntimeServer.EventStream stream) throws IOException {
@@ -334,11 +345,14 @@ class StartChatDativeTest {
         fixture.start((request, response) -> {
             var target = request.target();
             if (target.equals("/api/v1/plans/" + planId + "/events")) {
-                // Whatever the script sends is on the stream before the chat reads its first line, so
-                // the dialogue drains it at that prompt and no timer decides the path.
+                // The script's events are on the stream before the chat reads its first line, so a
+                // dialogue that looks for the end before it asks finds it; one that posts first
+                // takes the end while it follows, because the script releases the follow itself.
                 try (var stream = response.events(200)) {
                     script.play(stream);
                 }
+            } else if (target.equals("/api/v1/plans/" + planId + "/chat/turns")) {
+                response.json(202, "{\"turn_id\":\"T-9\"}");
             } else if (target.endsWith("/chat/end")) {
                 response.json(200, chat);
             } else if (target.endsWith("/chat")) {

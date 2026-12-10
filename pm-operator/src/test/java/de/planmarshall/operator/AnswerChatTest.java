@@ -259,6 +259,7 @@ class AnswerChatTest {
                     var end = "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}";
                     stream.send("chat.ended", end);
                     stream.send("chat.ended", end);
+                    stream.send("chat.turn.completed", completedReply("T-10"));
                 }
             } else if (target.equals(chatPath() + "/turns")) {
                 response.json(202, "{\"turn_id\":\"T-9\"}");
