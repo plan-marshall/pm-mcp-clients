@@ -47,6 +47,7 @@ import de.planmarshall.api.runtime.RuntimeClient;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.dialogue.OnboardingSource;
+import de.planmarshall.operator.tui.Glyphs;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -251,6 +252,54 @@ class EntryFlowTest {
                                                     "an ISO instant reached the line: " + arrival),
                                 () -> assertFalse(Pattern.compile("\\dZ").matcher(arrival).find(),
                                                     "an ISO instant reached the line: " + arrival),
+                                () -> assertFalse(arrival.contains("{time}"), arrival)
+            );
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8"})
+        @DisplayName("an arrival notice without a time prints no dangling since")
+        void reportsArrivalNoticeWithoutATimeHasNoDanglingSince(String lang) throws Exception {
+            fixture.start((request, response) -> {
+                if ("/api/v1/status".equals(request.target())) {
+                    response.json(200, """
+                                        {"status":"ready","onboarded":true,"version":"0.9.0","web":{"enabled":true,"port":7420}}
+                                        """);
+                } else if ("/api/v1/web/devices".equals(request.target())) {
+                    response.json(200, "[]");
+                } else if ("/api/v1/reports".equals(request.target())) {
+                    response.json(200, """
+                                        {"items":[],"unread_count":2,
+                                         "has_older":false,"older_count":0}
+                                        """);
+                } else {
+                    response.send(404, null, "");
+                }
+            });
+            PmOperatorTest.writeLiveRecord(fixture);
+
+            var environment = new HashMap<>(fixture.environment());
+            environment.put("LANG", lang);
+            var clientEnvironment = ClientEnvironment.capture(environment);
+            var clock = Clock.fixed(Instant.parse("2026-10-14T10:20:00Z"), ZoneOffset.UTC);
+            var context = new OperatorContext(environment, tempDir, true, clientEnvironment, null, null, clock);
+            var writer = new StringWriter();
+
+            new EntryFlow(context).run(new PrintWriter(writer), createReader(""));
+
+            var text = writer.toString();
+            var arrival = text.lines()
+                                .filter(line -> line.startsWith(Glyphs.SQUARE + " "))
+                                .findFirst()
+                                .orElse("");
+            assertAll(
+                                () -> assertFalse(arrival.isBlank(), "the arrival notice is printed: " + text),
+                                () -> assertTrue(arrival.contains("2 "),
+                                                    "the line keeps the unread count: " + arrival),
+                                () -> assertFalse(arrival.contains("since"),
+                                                    "no dangling since: " + arrival),
+                                () -> assertFalse(arrival.contains("seit"),
+                                                    "no dangling seit: " + arrival),
                                 () -> assertFalse(arrival.contains("{time}"), arrival)
             );
         }
