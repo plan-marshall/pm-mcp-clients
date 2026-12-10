@@ -19,9 +19,11 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.operator.epicview.EpicViewLevel;
 import de.planmarshall.operator.system.SystemLevel;
 
@@ -252,7 +254,9 @@ class TuiKeyRegistryTest {
         var body = more || help ? parts.subList(0, parts.size() - 1) : parts;
         var leftOut = new ArrayList<>(all);
         leftOut.removeAll(body);
-        var leave = all.stream().filter(cell -> cell.startsWith("q ")).findFirst().orElseThrow();
+        var leaveKey = kind == TuiLevel.Kind.PROJECTS ? "operator.projects.keys.leave"
+                            : "operator.overview.keys.leave";
+        var leave = "q " + MessageCatalogue.format(locale, leaveKey, Map.of());
 
         assertAll(
                             () -> assertTrue(TuiLayout.displayWidth(footer) <= width,
