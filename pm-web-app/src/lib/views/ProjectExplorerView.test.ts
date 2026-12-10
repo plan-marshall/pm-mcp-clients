@@ -694,6 +694,23 @@ describe('the one project page', () => {
     expect(screen.getByTestId('setup-unenrol-btn')).toBeInTheDocument();
   });
 
+  it('gives the aspect select the accessible name the row label carries, origin included', async () => {
+    runtimeStore.set(
+      state({
+        currentRoute: 'project',
+        selectedProjectId: 'pm-mcp-clients',
+        objectTab: 'setup',
+      }),
+    );
+
+    render(ProjectExplorerView);
+
+    // The visible label names the aspect and where its value came from; a `aria-label` of the bare
+    // aspect would replace that name and drop the origin (`components-fields.adoc`).
+    const select = await screen.findByRole('combobox', { name: 'landing from team' });
+    expect(select).toHaveValue('landing.main');
+  });
+
   it('saves one value against the revision the tab was opened at', async () => {
     runtimeStore.set(
       state({
