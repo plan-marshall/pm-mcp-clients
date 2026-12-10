@@ -27,9 +27,10 @@ link:../README.adoc[CLI Review] » link:README.adoc[Visual Design] » Verificati
 
 |CLI-VD-V-02
 |CLI-VD-S-02
-|No single string or character literal carries a raw `ESC[` styling sequence outside `Style`, and none carries a glyph
-literal outside `Glyphs`; the guard reads each literal on its own, so a sequence split across two literals is not
-caught. The guard's one exemption is
+|No single string or character literal carries a raw `ESC[` styling sequence outside `Style` — the spellings the guard
+reads are `\u001b[` (either case of the `b`), `\033[`, `\33[` and a literal escape character — and none carries a glyph
+literal outside `Glyphs`; the guard reads each literal on its own, so a sequence split across two literals, or one
+written as another escape (`\x1b[`), is not caught. The guard's one exemption is
 the two input-key constants of the key registry, `\u001b[5~` and `\u001b[6~` (page up and page down,
 `TuiKeyRegistry.java:124-125`), which are keys and not styling.
 

@@ -143,10 +143,10 @@ screen, marks step 1 on `language.choose`, step 4 on `roles.review`, and on `onb
 no step current (`.plan/temp/screens/stepbar-<state>-en-dark-1440.png`). After "Use Deutsch for both" the next screen
 is German (`document.documentElement.lang` `en` → `de`;
 `.plan/temp/screens/lang2-before-nochoice-en-dark-1440.png` and
-`lang2-after-nochoice-en-dark-1440.png`). Of the eleven screens of `UC-P-03`, every one shows the change its row asks
-for; see <<variations,The Variations>>. The `harness.none` clause holds too: the row puts the per-harness failure facts
-under `harness.blocked`, and the screen shows the hints, *Check again* and *Add a harness that is not listed* that the
-row asks of that state.
+`lang2-after-nochoice-en-dark-1440.png`). Of the eleven screens of `UC-P-03`, the eight the mock fed show the change
+their row asks for and three could not be measured; see <<variations,The Variations>>. The `harness.none` clause holds
+too: the row puts the per-harness failure facts under `harness.blocked`, and the screen shows the hints, *Check again*
+and *Add a harness that is not listed* that the row asks of that state.
 |The header and language clauses pass in every arm. The `harness.none` clause passes against the row it verifies (see
 <<variations,The Variations>>); three clauses cannot be seen in the mock (the catalogue advice, the settings conflict,
 the unavailable-provider variant) and are `not verified` with their reason, so under the counting rule the check is
