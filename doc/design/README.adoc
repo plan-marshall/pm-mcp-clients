@@ -11,6 +11,7 @@ The design shows how the use cases (link:../../../plan-marshall-documentation/do
 
 Seeing what needs the operator and going to work by name are use cases link:../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-7[UC-PLN-7] and link:../../../plan-marshall-documentation/doc/use-cases/03-plans.adoc#UC-PLN-8[UC-PLN-8]: two views, each with one job. What both clients already show of them is in link:shared/plan-overview.adoc[Plan Overview], which counts what needs the operator per project, plan, and epic, and holds the work a name leads to; the two views are designed by the package link:../plans/needs-and-find.adoc[`needs-and-find`].
 
+[#conventions]
 == Conventions
 
 * *One folder per client, one folder for what they share*: `terminal-client/`, `web-app/`, `shared/`; each folder's `README.adoc` is its entry point and lists its parts.
