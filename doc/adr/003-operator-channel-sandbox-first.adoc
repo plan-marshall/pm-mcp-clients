@@ -82,8 +82,11 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
   config that still sets it makes Codex use the legacy sandbox instead of `default_permissions`. The permissions page
   also states the enforcement per platform — Seatbelt on macOS, `bubblewrap` with `seccomp` on Linux and WSL, MXC on
   Windows — and that a profile extending `:workspace` keeps `.git`, `.agents`, `.codex` and `.aws` read-only inside a
-  workspace root; the agent-approvals page repeats the protected paths and names the legacy `workspace-write` mode's
-  behaviour — edits inside the workspace, an approval before an edit outside it or a command that needs the network.
+  workspace root; the agent-approvals page repeats the protected paths and names the legacy
+  `workspace-write` mode's behaviour: it permits reads and keeps edits inside the workspace, and it asks before an edit
+  outside the workspace or a command that needs the network only under the Auto preset (`workspace-write` with
+  `approval_policy = "on-request"`), because `--ask-for-approval never` works with every sandbox mode; network access is
+  off by default there and `[sandbox_workspace_write] network_access = true` turns it on.
   What the pages do not say: the older `sandbox_mode = "workspace-write"` *path list* this ADR earlier attributed to
   them is on none of the three, so that wording is dropped rather than carried. The pointer the
   `openai/codex` repository's `docs/sandbox.md` carries, `developers.openai.com/codex/security`, now answers with a 308
@@ -209,8 +212,8 @@ Harness documentation read for this ADR:
 Not read: the primary pages of Cursor and Antigravity; the trusted-folder and policy-engine behaviour of Gemini CLI;
 and whether a Unix socket is reachable from a sandboxed command by default on macOS, which the Claude Code page does not
 state. The Codex page the `openai/codex` repository's `docs/sandbox.md` points at (`developers.openai.com/codex/security`)
-now redirects to a page that only points elsewhere; the Codex pages read for this ADR are the config reference and the
-permissions page.
+now redirects to a page that only points elsewhere; the Codex pages read for this ADR are the config reference, the
+permissions page and the agent-approvals page.
 
 == What This Plan Does Not Do
 

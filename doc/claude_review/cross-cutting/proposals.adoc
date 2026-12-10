@@ -40,7 +40,7 @@ and remove terminal key hints from texts the web uses. Loading texts get keys pe
 [#CC-P-03]
 == CC-P-03: Titles with Their Arguments
 
-Status:: `done` — `CC-V-04` recorded `fail` at `b818009e` (the plan and epic tab titles read the ids `fix-relay` and `relay-hardening`); PLAN-249 (#794) fixed it at head, `routes.ts:257-261,272-276` take the title from the loaded tree and keep the loading text otherwise, and the check's other clauses (the reload, the theme, *This browser*) pass (`../verification-results/verify-web-texts.adoc`).
+Status:: `done` — `CC-V-04` recorded `fail` at `b818009e` (the plan and epic tab titles read the ids `fix-relay` and `relay-hardening`); PLAN-249 (#794) fixed it at head, `routes.ts:257-261,272-276` take the title from the loaded tree and keep the loading text otherwise, and the check's other clauses (the reload, the theme, *This browser*) pass (`../verification-results/verify-web-texts.adoc`). The project route keeps the lens's own name (`project.explorer.title`, `routes.ts:312-314`) rather than the project's title, which is the design's rule for the lens's object column (link:../../design/web-app/navigation.adoc#lenses[Navigation, Lenses]); the clause "the project route passes its title" is superseded there.
 
 Resolves: CC-F-03.
 

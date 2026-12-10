@@ -144,7 +144,7 @@ from the ended-work resource on demand.
 [#UX-P-03]
 == UX-P-03: Four Page Templates
 
-Status:: `done` — the four templates are `PLAN-43`'s (`pm-web-app/src/lib/templates/`) and `PLAN-249` moved the last three views onto them and appended their page roots to the page-width guard's list (`pageWidth.test.ts:33-37`, complete for every view that imports a template). `UX-V-04`'s recorded `fail` is a fact of the verified commit `b818009e` that the head no longer shows (`../verification-results/verify-web-work-views.adoc`).
+Status:: `open` — the four templates are `PLAN-43`'s (`pm-web-app/src/lib/templates/`) and most views sit on them, but not every view does: `OverviewView.svelte` (Running work) and `OnboardingView.svelte` (Machine onboarding) are still plain views and import no template, so the proposal's "every view moves onto one template" is open. `PLAN-249` moved the settings, the cleanup and the projects lens onto them and appended their page roots to the page-width guard's list (`pageWidth.test.ts:33-37`); `UX-V-04`'s recorded `fail` is a fact of the verified commit `b818009e` that the head no longer shows for those three (`../verification-results/verify-web-work-views.adoc`).
 
 Resolves: UX-F-10, UX-F-11, UX-F-12 (part).
 
