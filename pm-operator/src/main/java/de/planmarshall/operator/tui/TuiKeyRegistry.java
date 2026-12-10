@@ -343,13 +343,18 @@ public final class TuiKeyRegistry {
     /**
      * Fills a footer of already rendered cells into the width the terminal offers. All cells fit
      * when their line does. Otherwise the cells are kept in their order until the next one would
-     * not fit whole beside the overflow cell and the help cell, the line ends with the cells that
-     * were left out ({@code ? more}) and the help cell is always kept: the key that opens the help
-     * is never the key the width takes away. A key is never cut in the middle.
+     * not fit whole beside the overflow cell, and the line ends with the cells that were left out
+     * ({@code ? more}) or, while every cell still fits, with the help cell as before. A key is never
+     * cut in the middle.
      *
-     * <p>A line too narrow even for one cell beside the two trailing cells carries them alone when
-     * they fit, the help cell alone when only it fits, and is empty when even it does not: the line
-     * never ends in a cut key.
+     * <p>The {@code ?} key is drawn once: when a cell is left out the line ends with {@code ? more},
+     * which stands for that key, and no second {@code ? help} cell takes the room the next cell needs
+     * ({@code doc/design/terminal-client/15-overview.adoc#full-screen-footer} keeps {@code ? help} and
+     * {@code q leave} in one tier). A level whose footer fits without {@code ? more} keeps
+     * {@code ? help}.
+     *
+     * <p>A line too narrow even for the trailing cell carries it alone when it fits, the help cell
+     * alone when only it fits, and is empty when even it does not: the line never ends in a cut key.
      *
      * @param cells  the cells, in the order they are kept
      * @param width  the columns the footer may use
@@ -363,35 +368,45 @@ public final class TuiKeyRegistry {
         }
         var help = helpCell(locale);
         var more = moreCell(locale);
+        var bodySize = cells.stream().filter(cell -> !help.equals(cell)).count();
+        var keptHelp = keepCells(cells, width, help, help);
+        if (keptHelp.size() == bodySize) {
+            return tail(keptHelp, help);
+        }
         var kept = keepCells(cells, width, help, more);
-        var dropped = kept.size() < cells.stream().filter(cell -> !help.equals(cell)).count();
-        var tailParts = new ArrayList<String>();
-        if (dropped) {
-            tailParts.add(more);
+        // A body that fits beside the narrower ? more may still not fit beside ? help; then one cell
+        // fewer is kept so the line still names what it left out, never dropping a cell silently.
+        var strict = kept.size() == bodySize && !kept.isEmpty()
+                            ? kept.subList(0, kept.size() - 1) : kept;
+        if (strict.size() < bodySize && displayWidth(tail(strict, more)) <= width) {
+            return tail(strict, more);
         }
-        tailParts.add(help);
-        var tail = String.join(FOOTER_SEPARATOR, tailParts);
-        var line = kept.isEmpty() ? tail : String.join(FOOTER_SEPARATOR, kept) + FOOTER_SEPARATOR + tail;
-        if (displayWidth(line) <= width) {
-            return line;
-        }
-        if (displayWidth(tail) <= width) {
-            return tail;
+        if (displayWidth(tail(keptHelp, help)) <= width) {
+            return tail(keptHelp, help);
         }
         return displayWidth(help) <= width ? help : "";
     }
 
     /**
+     * @param kept the cells kept, in their order
+     * @param cell the trailing cell that names the help or the keys left out
+     * @return the line of the kept cells and the trailing cell, without a leading or trailing
+     *         separator
+     */
+    private static String tail(List<String> kept, String cell) {
+        return kept.isEmpty() ? cell : String.join(FOOTER_SEPARATOR, kept) + FOOTER_SEPARATOR + cell;
+    }
+
+    /**
      * @param cells the cells, in the order they are kept
      * @param width the columns the footer may use
-     * @param help  the help cell, which is always kept and never counted as a kept cell here
-     * @param more  the cell that stands for the keys left out, whose width is reserved beside the
-     *              help cell
-     * @return the cells that fit before the help cell, in their order
+     * @param help  the help cell, which is never counted as a kept cell here
+     * @param tail  the trailing cell, whose width is reserved beside the kept cells
+     * @return the cells that fit before the trailing cell, in their order
      */
-    private static List<String> keepCells(List<String> cells, int width, String help, String more) {
+    private static List<String> keepCells(List<String> cells, int width, String help, String tail) {
         var kept = new ArrayList<String>();
-        var reserved = displayWidth(FOOTER_SEPARATOR + more + FOOTER_SEPARATOR + help);
+        var reserved = displayWidth(FOOTER_SEPARATOR + tail);
         for (var cell : cells) {
             if (help.equals(cell)) {
                 continue;

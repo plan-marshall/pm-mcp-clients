@@ -31,16 +31,20 @@ public final class ChatRevisionText {
     }
 
     /**
-     * @param locale   the interface locale
-     * @param revision the revision accepted in a chat
-     * @param planId   the plan it belongs to
+     * @param locale      the interface locale
+     * @param revision    the revision accepted in a chat
+     * @param planId      the plan it belongs to
+     * @param planPaused  whether the plan is paused, so the revision applies when it starts again
+     *                    whatever point the runtime named ({@code doc/design/shared/plan-view.adoc#chat-revision})
      * @return the line, with {@code h) chat} or the origin of the chat that proposed it
      */
-    public static String line(String locale, QueuedRevision revision, String planId) {
+    public static String line(String locale, QueuedRevision revision, String planId, boolean planPaused) {
         var args = new LinkedHashMap<String, Object>();
         revision.applies().args().forEach((name, value) -> args.put(name,
                             value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
-        var onStart = revision.applies().key().endsWith(ON_START);
+        // A paused plan applies the revision when it starts again, never at a task boundary it will
+        // not reach while paused.
+        var onStart = planPaused || revision.applies().key().endsWith(ON_START);
         args.put("applies", onStart ? ON_START : AFTER_TASK);
         args.put("plan", OutputSafety.stripControlSequences(planId));
         var unscheduled = args.get("task_id") == null && !onStart;

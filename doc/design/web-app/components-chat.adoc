@@ -55,7 +55,7 @@ _New._ The change a role proposes, in the transcript at the turn that proposed i
 * *Folded*: once decided, the card folds into its notice line; a replaced card folds with `The earlier proposal was replaced.`, a `lapsed` one with its line, and a plan's revision accepted while a task runs stays folded as `accepted: applies after the current task` until its applied line.
 * *Announced* once when it arrives, through the transcript's log.
 
-Source and surface: `pm-web-app/src/lib/components/ProposalCard.svelte` (new), tests in `ProposalCard.test.ts`; the props are `proposal` (kind, summary, before, after, applies, state) and `onaccept`, `onreject`; the diff tokens already stand in `tokens.css` (PLAN-164).
+Source and surface: `pm-web-app/src/lib/components/ProposalCard.svelte` (new), tests in `ProposalCard.test.ts`; the props are `proposal` (kind, summary, before, after, applies, state) and `onaccept`, `onreject`; the diff tokens already stand in `tokens.css`.
 
 [#status-card]
 == ChatStatusCard

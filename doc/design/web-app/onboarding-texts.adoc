@@ -9,7 +9,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:../../../../pm-mcp-core/doc/specification/state-catalogue/14-machine-onboarding.adoc[State Catalogue, Machine Onboarding], link:../../../../pm-mcp-core/doc/specification/state-catalogue/19-onboarding-aspects-models-providers.adoc[Onboarding Aspects, Part 2], link:../../../../pm-mcp-core/doc/specification/store-schemas/12-machine-stores.adoc#consent[Store Schemas, Consent Before Acting], link:../../specification/cli-and-security/01-cli-and-installer.adoc#two-channels[CLI, Coordination & Security, Operator Choices in the Web App and the Terminal], link:../../specification/cli-and-security/03-web-app.adoc#web-app[CLI, Coordination & Security Specification, Web App]_
 
-Status: `FINAL`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here.
+Status: `AGREED`. A part of link:onboarding.adoc[Onboarding]; its introduction applies here. `AGREED` because the speech role its texts describe is not built: the pack carries no `onboard.roles.speech.*` or `common.transcribe.*` key, and the D4 voice package that would add them is not built.
 
 [#texts]
 == Texts
