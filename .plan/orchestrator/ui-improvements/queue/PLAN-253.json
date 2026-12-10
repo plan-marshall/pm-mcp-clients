@@ -4,8 +4,8 @@
   "workstream": "WS-05",
   "status": "running",
   "lane": "runbook",
-  "plan_marshall_plan_id": "",
-  "pr": "",
+  "plan_marshall_plan_id": "rb-253-documents-reconciled-after-three-landings",
+  "pr": "#807",
   "landing": "",
   "seq": 253
 }

@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-254",
-  "slug": "terminal-client-verification-defects",
+  "id": "PLAN-257",
+  "slug": "terminal-client-residue-two",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "launched",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 254
+  "seq": 257
 }
