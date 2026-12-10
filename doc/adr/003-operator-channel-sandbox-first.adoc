@@ -12,8 +12,10 @@ Accepted
 == Context
 
 Operator acts are unreachable from every MCP tool: the runtime's operator endpoints answer the terminal client
-`pm-operator` and a paired web device, and the model holds neither. What stands between a model-driven shell and those
-endpoints today is two things:
+`pm-operator` and a paired web device, and the model holds neither. This decision is about the operator's coding-agent
+harness. The worker shells the runtime launches are confined separately, by `pm-exec`, whose read set excludes
+`<PM_MCP_BASE>` (requirement `PM-SEC-5`; `pm-mcp-core` `job-runtime/02-confinement-and-environment.adoc`). What stands
+between a model-driven shell of that harness and those endpoints today is two things:
 
 . The permission rules a bundle installs on a harness with permission rules: the `Read`/`Edit` deny rules of
   `<PM_MCP_BASE>/**` and one deny rule for the whole binary `pm-operator` (`Bash(pm-operator:*)`), the relay
@@ -44,11 +46,17 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
   unless `sandbox.filesystem.denyRead` denies a path; network egress goes through a proxy with an allowlist that starts
   empty; Unix-socket access follows the `network.allowUnixSockets` settings, and blocking a socket on Linux needs the
   optional seccomp filter; `sandbox.failIfUnavailable` makes startup fail instead of running unsandboxed, and
-  `sandbox.allowUnsandboxedCommands: false` removes the model's request to retry a failed command outside the sandbox,
-  which otherwise is a human-answered prompt.
+  `sandbox.allowUnsandboxedCommands: false` removes the model's request to retry a failed command outside the sandbox.
+  The retry is otherwise answered by the permission mode, not by a human in every case: `bypassPermissions` runs it
+  with no prompt, manual and `acceptEdits` show a permission prompt, auto mode has a classifier judge it, and `dontAsk`
+  denies it
+  (link:https://code.claude.com/docs/en/sandboxing#the-unsandboxed-retry-escape-hatch[Claude Code, The unsandboxed retry escape hatch]).
   What the sandbox does *not* cover: the built-in file tools and WebFetch/WebSearch, which follow permission rules
   instead ("a `denyRead` entry doesn't stop the Read tool"), hooks, MCP servers, LSP servers and other helper processes
-  Claude Code starts, and — on native Windows — every command, because there the sandbox does not run at all.
+  Claude Code starts, and — on native Windows — every command, because there the sandbox does not run at all. With the
+  retry switched off, commands that match `sandbox.excludedCommands` still run unsandboxed, with no filesystem
+  restriction and no network proxy
+  (link:https://code.claude.com/docs/en/sandboxing#run-commands-outside-the-sandbox-with-excludedcommands[Claude Code, Run commands outside the sandbox with excludedCommands]).
 * *Gemini CLI*: sandboxing is opt-in (`-s`, `GEMINI_SANDBOX`, or the `tools.sandbox` setting) and per platform: macOS
   Seatbelt through `sandbox-exec`, with profiles from `permissive-open` (the default, which confines writes to the
   project directory while allowing broad reads and network access) to `strict-open` and `strict-proxied`, which restrict
@@ -61,20 +69,37 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
   as the research found (link:https://opencode.ai/docs/permissions/[OpenCode, Permissions]). Its own documentation says
   the `shell` action "runs with the host user's filesystem, process, and network authority" and that directory inference
   from the command text is best effort.
-* *Codex*: the repository's `docs/sandbox.md` sends the reader to
-  link:https://developers.openai.com/codex/security[developers.openai.com/codex/security], which this run did not open.
-  The 2026-12-09 research records Seatbelt, `bwrap` and `seccomp`, with `.git`, `.codex`, `.agents` and `.aws` read-only
-  in the `workspace-write` mode; that is the research's finding, not a page this ADR read. Read-only there means writes
-  are denied: the mode restricts writes and permits reads, so it does not by itself deny reads of `<PM_MCP_BASE>`, and no
-  Codex setting that does is recorded here.
+* *Codex*: the config reference documents beta permission profiles,
+  `permissions.<name>.filesystem.<path-or-glob>` with `"read"`, `"write"` or `"deny"`, where `deny` denies both reads and
+  writes; a more specific entry overrides a broader one, and `deny` wins over `read` and `write` only where the entries
+  are equally specific — a narrower `read` or `write` entry reopens a subtree inside a broader `deny`
+  (link:https://learn.chatgpt.com/docs/config-file/config-reference[Codex, Configuration Reference] and
+  link:https://learn.chatgpt.com/docs/permissions[Codex, Permissions]). A Codex setting that denies reads of
+  `<PM_MCP_BASE>` therefore exists: a `deny` filesystem entry for that path that is the broadest rule for the tree and
+  has no narrower entry inside it. An exact path is stronger than a glob there: on Linux, WSL and native Windows a
+  deny-read glob is enumerated when each sandboxed process starts, so a matching path created after that point is not
+  denied to that process. The profile also applies only while no loaded configuration sets the older `sandbox_mode`; a
+  config that still sets it makes Codex use the legacy sandbox instead of `default_permissions`. The permissions page
+  also states the enforcement per platform — Seatbelt on macOS, `bubblewrap` with `seccomp` on Linux and WSL, MXC on
+  Windows — and that a profile extending `:workspace` keeps `.git`, `.agents`, `.codex` and `.aws` read-only inside a
+  workspace root. What the pages do not say: the older `sandbox_mode = "workspace-write"` path list this ADR earlier
+  attributed to them is not on either page, so that wording is dropped rather than carried. The pointer the
+  `openai/codex` repository's `docs/sandbox.md` carries, `developers.openai.com/codex/security`, now answers with a 308
+  redirect to the Codex Security product page (`learn.chatgpt.com/codex/security`), which only points elsewhere for
+  permissions and sandbox controls; the pages read for this ADR are the config reference and the permissions page.
 * *Cursor and Antigravity*: primary pages not read.
 
 None of the harnesses studied asks its user for a passphrase or a presence proof. They confine the model instead.
 
-The step-up literature for agents (vendor blogs of WorkOS and MojoAuth) puts an approval on a channel the agent cannot
-originate or render, with a fresh credential bound to the exact act, single-use and short-lived, for one risk tier; it
-names prompt-bombing and approval fatigue as the failure modes. That maps onto a paired web device, not onto the
-terminal.
+The step-up literature for agents puts an approval on a channel the agent cannot originate or render, with a fresh
+credential bound to the exact act, single-use and short-lived, for one risk tier; it names prompt-bombing and approval
+fatigue as the failure modes. The two vendor posts were re-read for this ADR on 2026-12-09:
+link:https://workos.com/blog/step-up-authentication-ai-agents[WorkOS, Step-up authentication for AI agents] (an
+out-of-band browser approval, bound to a hash of the arguments, single-use, with a five-minute TTL) and
+link:https://mojoauth.com/blog/human-in-the-loop-authorization-patterns-for-autonomous-agents[MojoAuth,
+Human-in-the-Loop Authorization Patterns for Autonomous Agents] (the four properties — out of band, bound to the
+action, enforced elsewhere, attributable — and the cross-device prompt-bombing risk). That maps onto a paired web
+device, not onto the terminal.
 
 == Decision
 
@@ -87,8 +112,9 @@ Sandbox first:
   specifications or in the installer's output.
 * What the product states about a harness sandbox is limited to what it can verify, and a gap is stated as a gap: the
   Claude Code sandbox is off by default, native Windows runs commands unsandboxed, blocking a Unix socket on Linux needs
-  the optional seccomp filter, hooks and MCP servers run outside it, and the model can ask for an unsandboxed retry
-  (a human answers, or the setting is off); OpenCode has permission rules only. Where a harness has no sandbox and no
+  the optional seccomp filter, hooks and MCP servers run outside it, the model can ask for an unsandboxed retry that the
+  permission mode answers, and `excludedCommands` run unsandboxed when the retry is off; OpenCode has permission rules
+  only, as far as its permissions page states. Where a harness has no sandbox and no
   configuration covers the machine root, the residual risk of the first iteration stands as `PM-SEC-3` states it.
 * No local proof of presence: the product adds no operator passphrase, no operator session, and no OS user-presence
   prompt (Touch ID, polkit). No verifier file, no session token and no per-act proof is introduced.
@@ -123,6 +149,10 @@ The specifications state a boundary the harness enforces where it is on, and the
 sandbox claim is limited to what was verified, and every gap is listed with it. The permission rules keep their
 purpose — they stop accidental invocation — and lose the role of a boundary they never had.
 
+An idle lock is not a proof of presence. `doc/design/terminal-client/README.adoc` closes its idle-lock open point on this
+decision; an unlock a coding agent cannot produce would be a local proof of presence, which this decision excludes, so
+the bystander risk of an unattended terminal stays accepted rather than being closed by such a lock.
+
 What a later change has to respect:
 
 * A local proof of presence is not reintroduced silently. A passphrase, an operator session, an OS presence prompt or a
@@ -139,15 +169,20 @@ the residual-risk sentence of the harness gate
 (link:../specification/cli-and-security/01-cli-and-installer.adoc#harness-operator-gate[Operator Gate for
 Security-Weakening Changes]), and the recommended-permission-rules paragraph
 (link:../specification/harness-integration/02-bundle-manifest.adoc#recommended-permission-rules[Recommended permission
-rules]). `PM-SEC-3` and `L-1` in `plan-marshall-documentation` state the same boundary; that change is
-deliverable 4 of the plan this ADR belongs to.
+rules]). `PM-SEC-3`, `L-1` and the sibling texts that still say a user proof is deferred (`Requirements.adoc`,
+`roadmap.adoc`, the runtime-model page, the web-server page and `pm-mcp-core`'s confinement page) do not state this
+boundary yet. The sibling repositories' own change brings them into line; this ADR does not claim they already match it.
 
 == Source
 
 Operator decision of 2026-12-09 (recorded in the staged spec `PLAN-24` of the epic `ui-improvements`,
-`.plan/orchestrator/ui-improvements/plans/PLAN-24-cli-proof-of-presence-decision.md`), with the review that posed the
-question: link:../claude_review/cli/cross-cutting/plan.adoc#CLI-CC-S-06[CLI-CC-S-06 The Proof of Presence] and
-link:../claude_review/cli/cross-cutting/proposals.adoc#CLI-CC-P-05[CLI-CC-P-05 The Operator Gate].
+`.plan/orchestrator/ui-improvements/plans/PLAN-24-cli-proof-of-presence-decision.md`), merged in pull request
+link:https://github.com/plan-marshall/pm-mcp-clients/pull/791[#791] (merge commit `0f39fc63`), with the review that
+posed the question: link:../claude_review/cli/cross-cutting/plan.adoc#CLI-CC-S-06[CLI-CC-S-06 The Operator Boundary:
+Sandbox First, No Local Proof of Presence] and
+link:../claude_review/cli/cross-cutting/proposals.adoc#CLI-CC-P-05[CLI-CC-P-05 The Operator Gate]. No work package below
+`doc/plans/` carries the decision (link:../plans/README.adoc[the work-package index] lists none for the operator
+channel); the plan that carries it is the staged spec above.
 
 Specification sections the decision rests on:
 link:../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[Operator Channel Isolation],
@@ -160,13 +195,16 @@ Harness documentation read for this ADR:
 
 * link:https://code.claude.com/docs/en/sandboxing[Claude Code, Configure the sandboxed Bash tool]
 * link:https://code.claude.com/docs/en/permissions[Claude Code, Configure permissions]
+* link:https://learn.chatgpt.com/docs/config-file/config-reference[Codex, Configuration Reference]
+* link:https://learn.chatgpt.com/docs/permissions[Codex, Permissions]
 * link:https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md[Gemini CLI, Sandboxing in Gemini CLI]
 * link:https://opencode.ai/docs/permissions/[OpenCode, Permissions]
 
-Not read: the primary page of Codex (`developers.openai.com/codex/security`, to which the repository's
-`docs/sandbox.md` points), Cursor, and Antigravity; the trusted-folder and policy-engine behaviour of Gemini CLI; and
-whether a Unix socket is reachable from a sandboxed command by default on macOS, which the Claude Code page does not
-state.
+Not read: the primary pages of Cursor and Antigravity; the trusted-folder and policy-engine behaviour of Gemini CLI;
+and whether a Unix socket is reachable from a sandboxed command by default on macOS, which the Claude Code page does not
+state. The Codex page the `openai/codex` repository's `docs/sandbox.md` points at (`developers.openai.com/codex/security`)
+now redirects to a page that only points elsewhere; the Codex pages read for this ADR are the config reference and the
+permissions page.
 
 == What This Plan Does Not Do
 

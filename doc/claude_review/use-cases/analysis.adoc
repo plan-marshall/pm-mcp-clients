@@ -1,6 +1,9 @@
 = Use Cases: Analysis
 :toc: left
-:toclevels: 2
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
 :nofooter:
 :uc: ../../../../plan-marshall-documentation/doc/use-cases
 
@@ -15,10 +18,12 @@ decision, start a plan from a description, and clean up. Three points remain, sm
   steward, the field for a harness that cannot list its models, the two protection lines, the fix action, the phase
   grouping and the meaning of each plan default. The advice's recommendation on `catalogue.select` and the machine
   settings' conflict notice are drawn but not fed by the mock, so the walk leaves those two clauses `not verified`.
+
 . *Raw data is mostly gone.* The onboarding's generic card with the state id is gone: every onboarding state has a
   screen, and `entry.*` lands on the fallback that names `pm-operator`. The refused request shows its code only under
   "Details". What remains is the projects' not-found card, which is a muted line rather than the error pattern
   (UX-V-06).
+
 . *Actions follow the state now.* While the runtime drains, the view offers "Withdraw the stop" and "Stop now" only,
   and a running plan offers no completion report (UC-V-04). What stays open is the decision's keyboard (UX-V-08).
 
@@ -122,9 +127,11 @@ the tree draws six phases where the design names seven (UC-V-06).
 
 |link:{uc}/03-plans.adoc#UC-PLN-4[UC-PLN-4]
 |See What Runs, Across Projects
-|`partial`
+|`conforms`
 |Projects, by plan, by epic and ended work are present, and both groupings hold the same plans; the overview's epic
-counts disagree with its rows, and the ended work's read-only chat is not visible in the mock (UC-V-08).
+counts are a mock-fixture oddity, not a disagreement — the counts are the drawn plans' and a staged count that has no
+rows (UC-V-08). The ended work's read-only chat is `not verified` because no scenario declares the ended detail route,
+a mock limit that does not hold the row open.
 
 |link:{uc}/03-plans.adoc#UC-PLN-5[UC-PLN-5]
 |Follow an Epic
@@ -171,9 +178,10 @@ not the identity's (`ProjectOnboardingView.svelte:801-828`; UC-V-10).
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-1[UC-CTL-1]
 |Control a Plan
-|`conforms`
+|`partial`
 |A running plan offers no completion report; a waiting plan's attention strip and "Open the decision" open its
-decision; pause with "where it holds" (UC-V-04).
+decision (UC-V-04). Whether the pause confirm buttons are styled was named by the old reason and not measured by this
+walk, so the row stays `partial` on that unmeasured clause.
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-2[UC-CTL-2]
 |Control an Epic
@@ -182,8 +190,9 @@ decision; pause with "where it holds" (UC-V-04).
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-3[UC-CTL-3]
 |Review an Epic's Findings or Watches
-|`conforms`
-|The review opens on the first open item, and its counts agree with the epic's card (UC-V-08).
+|`partial`
+|The review opens on the first open item (F-0004) and its own counts agree (UC-V-08); that its counts agree with the
+epic's card is not evidenced by this walk, so the row stays `partial`.
 
 |link:{uc}/06-controlling-work.adoc#UC-CTL-4[UC-CTL-4]
 |Resolve What Holds a Plan
@@ -198,8 +207,8 @@ decision; pause with "where it holds" (UC-V-04).
 |link:{uc}/07-system.adoc#UC-SYS-1[UC-SYS-1]
 |Manage the Runtime
 |`conforms`
-|While draining the view offers "Withdraw the stop" and "Stop now" only, lists what still runs, and counts it down
-(UC-V-04).
+|While draining the view offers "Withdraw the stop" and "Stop now" only and counts down; the banner renders the latest
+runtime event's remaining items, so "1 left" matches the state at capture (UC-V-04).
 
 |link:{uc}/07-system.adoc#UC-SYS-2[UC-SYS-2]
 |See What the Runtime Is Doing
@@ -212,12 +221,14 @@ decision; pause with "where it holds" (UC-V-04).
 |Summary, details, selection, three answers present; raw kinds and duplicated words (UC-F-41).
 |===
 
-Totals: 20 `conforms`, 8 `partial`, 1 `missing`, 10 `not verified`.
+Totals: 19 `conforms`, 9 `partial`, 1 `missing`, 10 `not verified` (39 use cases in 32 rows).
 
-Six rows moved with link:../verification-results/verify-web-work-views.adoc[Verification Results, The Web Work Views]
-(`UC-V-04`, `UC-V-07`, `UC-V-08`, `UC-V-10`): UC-PLN-2, UC-PLN-5, UC-CTL-1, UC-CTL-3 and UC-SYS-1 from `partial` or
-`deviates`, and UC-PRJ-1 from `deviates`. UC-PLN-1 stays `partial` on the six-phases-against-seven defect (`UC-V-06`),
-and UC-PLN-4 stays `partial` on the overview's epic counts and the read-only chat the mock cannot show (`UC-V-08`).
+Four rows moved with link:../verification-results/verify-web-work-views.adoc[Verification Results, The Web Work Views]
+(`UC-V-04`, `UC-V-07`, `UC-V-08`, `UC-V-10`): UC-PLN-2, UC-PLN-5 and UC-PRJ-1, and UC-PLN-4 on the corrected `UC-V-08`.
+UC-PLN-1 stays `partial` on the six-phases-against-seven defect (`UC-V-06`). UC-CTL-1 and UC-CTL-3 move back to
+`partial`: this walk did not measure the pause confirm buttons' styling, and did not evidence that the findings counts
+agree with the epic's card. UC-SYS-1 stays `conforms`: the draining banner renders the latest runtime event, whose one
+remaining item matches the countdown.
 
 Nine rows moved with link:../verification-results/verify-web-onboarding.adoc[Verification Results, The Web
 Onboarding] (`UC-V-05`): the eight `partial` rows of UC-ONB-1, UC-ONB-2, UC-ONB-3, UC-ONB-5, UC-ONB-6, UC-ONB-7,
@@ -234,13 +245,17 @@ open. UC-F-03 is retired by this walk.
 . *The generic state card.* The onboarding no longer falls back to it: every state has a screen and `entry.*` shows the
   terminal fallback (`UC-V-02`). The English state summary that still heads some cards on a German screen is the
   runtime's text, shown as delivered — a mock/engine observation, not the app's (`UC-V-05`).
+
 . *Actions not derived from the state.* The use cases say "actions by state" (principle `actions-by-state` of
   `06-controlling-work.adoc`). The app has fixed button sets per view (link:proposals.adoc#UC-P-02[UC-P-02]).
+
 . *The variations of the onboarding.* Most are visible now (`UC-V-05`): the change link, the steward, the model-id
   field, the protection lines, the fix action, the phase grouping. What the mock does not feed, and the walk leaves
   `not verified`, is the advice's recommendation and the machine settings' conflict notice.
+
 . *The plan's phases.* UC-PLN-1 drills from a phase to its workflow, taken and not taken — the app now does that too
   (`UC-V-06`). What stays open is the phase list: six phases where the design names seven.
+
 . *Feedback after an act.* UC-PLN-2's answer names the option and its channel (`UC-V-07`). What stays open is the
   decision's keyboard: `1` and `2` decide nothing (`UX-V-08`).
 
@@ -251,6 +266,7 @@ The mock is good enough for the main flows. For conformance work it has two limi
 
 * Most views read domain data from the engine, not from the state of the scenario. A jump to `control.holds` or
   `process.pruned-lane` does not change the plan view. The e2e specs work around this with their own fixtures.
+
 * The README of `pm-mock-runtime` lists scenarios that no longer exist, and the scenario descriptions name use cases
   that do not exist (`UC-CTL-6`, `UC-CTL-7`, `UC-DEC-1` to `UC-DEC-3`).
 
