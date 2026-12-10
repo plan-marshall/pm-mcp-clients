@@ -1,11 +1,11 @@
 {
-  "id": "PLAN-63",
-  "slug": "verify-cli-presentation",
+  "id": "PLAN-255",
+  "slug": "cli-verification-record-corrected",
   "workstream": "WS-05",
-  "status": "running",
+  "status": "launched",
   "lane": "runbook",
   "plan_marshall_plan_id": "",
   "pr": "",
   "landing": "",
-  "seq": 63
+  "seq": 255
 }
