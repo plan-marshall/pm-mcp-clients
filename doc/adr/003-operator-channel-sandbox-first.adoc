@@ -74,7 +74,7 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
   writes; a more specific entry overrides a broader one, and `deny` wins over `read` and `write` only where the entries
   are equally specific — a narrower `read` or `write` entry reopens a subtree inside a broader `deny`
   (link:https://learn.chatgpt.com/docs/config-file/config-reference[Codex, Configuration Reference] and
-  link:https://learn.chatgpt.com/docs/permissions[Codex, Permissions]). A Codex setting that denies reads of
+  link:https://learn.chatgpt.com/docs/permissions[Codex, Permissions], both read on 2026-12-10). A Codex setting that denies reads of
   `<PM_MCP_BASE>` therefore exists: a `deny` filesystem entry for that path that is the broadest rule for the tree and
   has no narrower entry inside it. An exact path is stronger than a glob there: on Linux, WSL and native Windows a
   deny-read glob is enumerated when each sandboxed process starts, so a matching path created after that point is not
@@ -82,18 +82,21 @@ The research of 2026-12-09 read the harness documentation (the sources are liste
   config that still sets it makes Codex use the legacy sandbox instead of `default_permissions`. The permissions page
   also states the enforcement per platform — Seatbelt on macOS, `bubblewrap` with `seccomp` on Linux and WSL, MXC on
   Windows — and that a profile extending `:workspace` keeps `.git`, `.agents`, `.codex` and `.aws` read-only inside a
-  workspace root. What the pages do not say: the older `sandbox_mode = "workspace-write"` path list this ADR earlier
-  attributed to them is not on either page, so that wording is dropped rather than carried. The pointer the
+  workspace root; the agent-approvals page repeats the protected paths and names the legacy `workspace-write` mode's
+  behaviour — edits inside the workspace, an approval before an edit outside it or a command that needs the network.
+  What the pages do not say: the older `sandbox_mode = "workspace-write"` *path list* this ADR earlier attributed to
+  them is on none of the three, so that wording is dropped rather than carried. The pointer the
   `openai/codex` repository's `docs/sandbox.md` carries, `developers.openai.com/codex/security`, now answers with a 308
   redirect to the Codex Security product page (`learn.chatgpt.com/codex/security`), which only points elsewhere for
-  permissions and sandbox controls; the pages read for this ADR are the config reference and the permissions page.
+  permissions and sandbox controls; the pages read for this ADR are the config reference, the permissions page and the
+  agent-approvals page, all read on 2026-12-10.
 * *Cursor and Antigravity*: primary pages not read.
 
 None of the harnesses studied asks its user for a passphrase or a presence proof. They confine the model instead.
 
 The step-up literature for agents puts an approval on a channel the agent cannot originate or render, with a fresh
 credential bound to the exact act, single-use and short-lived, for one risk tier; it names prompt-bombing and approval
-fatigue as the failure modes. The two vendor posts were re-read for this ADR on 2026-12-09:
+fatigue as the failure modes. The two vendor posts were read for this ADR on 2026-12-10:
 link:https://workos.com/blog/step-up-authentication-ai-agents[WorkOS, Step-up authentication for AI agents] (an
 out-of-band browser approval, bound to a hash of the arguments, single-use, with a five-minute TTL) and
 link:https://mojoauth.com/blog/human-in-the-loop-authorization-patterns-for-autonomous-agents[MojoAuth,
@@ -193,12 +196,15 @@ rules] for the bundles' rules.
 
 Harness documentation read for this ADR:
 
-* link:https://code.claude.com/docs/en/sandboxing[Claude Code, Configure the sandboxed Bash tool]
-* link:https://code.claude.com/docs/en/permissions[Claude Code, Configure permissions]
-* link:https://learn.chatgpt.com/docs/config-file/config-reference[Codex, Configuration Reference]
-* link:https://learn.chatgpt.com/docs/permissions[Codex, Permissions]
-* link:https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md[Gemini CLI, Sandboxing in Gemini CLI]
-* link:https://opencode.ai/docs/permissions/[OpenCode, Permissions]
+* link:https://code.claude.com/docs/en/sandboxing[Claude Code, Configure the sandboxed Bash tool] — read 2026-12-09
+* link:https://code.claude.com/docs/en/permissions[Claude Code, Configure permissions] — read 2026-12-09
+* link:https://learn.chatgpt.com/docs/config-file/config-reference[Codex, Configuration Reference] — read 2026-12-10
+* link:https://learn.chatgpt.com/docs/permissions[Codex, Permissions] — read 2026-12-10
+* link:https://learn.chatgpt.com/docs/agent-approvals-security[Codex, Agent approvals & security] — read 2026-12-10
+* link:https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/sandbox.md[Gemini CLI, Sandboxing in Gemini CLI] — read 2026-12-09
+* link:https://opencode.ai/docs/permissions/[OpenCode, Permissions] — read 2026-12-09
+* link:https://workos.com/blog/step-up-authentication-ai-agents[WorkOS, Step-up authentication for AI agents] — read 2026-12-10
+* link:https://mojoauth.com/blog/human-in-the-loop-authorization-patterns-for-autonomous-agents[MojoAuth, Human-in-the-Loop Authorization Patterns for Autonomous Agents] — read 2026-12-10
 
 Not read: the primary pages of Cursor and Antigravity; the trusted-folder and policy-engine behaviour of Gemini CLI;
 and whether a Unix socket is reachable from a sandboxed command by default on macOS, which the Claude Code page does not
