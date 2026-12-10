@@ -1,0 +1,26 @@
+# Screen captures for PLAN-254: the terminal client's verification defects
+# name | scenario | states | command | keys | columnsxrows | locale | environment | before-keys | broadcast | expected-exit
+#
+# One capture per line. The overview's "Needs you" group carries the machine's credential and cleanup
+# rows in both languages at both documented sizes (D1: no row repeats its kind); the console's first
+# screen carries the reports arrival line (D3: an age, never an ISO instant); E on a needs row opens
+# the ended work of that row's project (D4: the project's name, never needs%3A...); the plan view's
+# 80-column footer keeps q leave (D5: D5 also regenerates PLAN-50's plan-view-80x24-en).
+
+overview-needs-120-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | -
+overview-needs-120-de | running-work | - | plans | q | 120x30 | de_DE.UTF-8 | - | -
+overview-needs-80-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | -
+overview-needs-80-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | -
+
+overview-ended-120-en | running-work | - | plans | q | 120x30 | en_US.UTF-8 | - | E
+overview-ended-120-de | running-work | - | plans | q | 120x30 | de_DE.UTF-8 | - | E
+
+# The plan view's own footer at 80 columns (D5).
+plan-80-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | - | -
+
+# The console's first screen: the reports arrival line (D3), and `find relay` (the console capture
+# that carried the instant before this plan).
+console-arrival-120-en | running-work | - |  | exit\n | 120x30 | en_US.UTF-8 | - | -
+console-arrival-120-de | running-work | - |  | exit\n | 120x30 | de_DE.UTF-8 | - | -
+console-find-120x30-en | running-work | - |  | q\nexit\n | 120x30 | en_US.UTF-8 | - | find relay\n
+console-find-120x30-de | running-work | - |  | q\nexit\n | 120x30 | de_DE.UTF-8 | - | find relay\n

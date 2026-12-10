@@ -132,12 +132,38 @@ class TuiKeyRegistryTest {
                             () -> assertTrue(cells.contains("Esc back"), footer),
                             () -> assertTrue(cells.contains("a actions"), footer),
                             () -> assertTrue(cells.contains("q leave"), footer),
-                            () -> assertTrue(footer.contains(TuiKeyRegistry.moreCell("en")), footer),
-                            () -> assertTrue(footer.endsWith(TuiKeyRegistry.helpCell("en")),
-                                                "the help key is kept, never the one the width takes away: " + footer),
+                            () -> assertTrue(footer.endsWith(TuiKeyRegistry.moreCell("en")),
+                                                "? more stands for the ? key when a cell is left out: " + footer),
+                            () -> assertFalse(footer.contains(TuiKeyRegistry.helpCell("en")),
+                                                "no second ? help cell takes the room of a key: " + footer),
                             () -> assertFalse(footer.contains("\u2026"), footer),
                             () -> assertTrue(footer.indexOf("q leave") < footer.indexOf("? more"), footer)
         );
+    }
+
+    @Test
+    @DisplayName("a German footer never drops a cell without naming the left-out keys")
+    void germanFooterNamesEveryOmission() {
+        var kind = TuiLevel.Kind.OVERVIEW;
+        var complete = TuiKeyRegistry.footer(kind, "de", 7);
+        var widest = TuiLayout.displayWidth(complete);
+        var failures = new ArrayList<String>();
+        for (var width = 20; width <= widest + 2; width++) {
+            var footer = TuiKeyRegistry.footer(kind, "de", 7, width);
+            var all = TuiKeyRegistry.footerEntries(kind).stream()
+                                .filter(entry -> entry.action() != TuiKeyAction.REPORTS)
+                                .map(entry -> entry.display() + " "
+                                                    + TuiKeyRegistry.label(entry.action(), kind, "de", 7))
+                                .allMatch(footer::contains);
+            if (!all && !footer.contains(TuiKeyRegistry.moreCell("de"))) {
+                failures.add(width + ": " + footer);
+            }
+            if (footer.contains(TuiKeyRegistry.moreCell("de"))
+                                && footer.contains(TuiKeyRegistry.helpCell("de"))) {
+                failures.add(width + ": both tails: " + footer);
+            }
+        }
+        assertTrue(failures.isEmpty(), String.join("\n", failures));
     }
 
     @Test
@@ -145,7 +171,7 @@ class TuiKeyRegistryTest {
     void widerFooterShowsMoreKeysInPriorityOrder() {
         var narrow = cells(TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, "en", 0, 79));
         var wide = cells(TuiKeyRegistry.footer(TuiLevel.Kind.PLAN, "en", 0, 118));
-        var narrowKeys = narrow.subList(0, narrow.size() - 2);
+        var narrowKeys = narrow.subList(0, narrow.size() - 1);
         var wideWithoutTail = wide.stream()
                             .filter(cell -> !cell.equals(TuiKeyRegistry.helpCell("en"))
                                                 && !cell.equals(TuiKeyRegistry.moreCell("en")))
@@ -154,9 +180,8 @@ class TuiKeyRegistryTest {
         assertAll(
                             () -> assertTrue(wide.size() > narrow.size(), wide.toString()),
                             () -> assertEquals(narrowKeys, wideWithoutTail.subList(0, narrowKeys.size())),
-                            () -> assertEquals(TuiKeyRegistry.moreCell("en"), narrow.get(narrow.size() - 2),
-                                                narrow.toString()),
-                            () -> assertEquals(TuiKeyRegistry.helpCell("en"), narrow.getLast(), narrow.toString())
+                            () -> assertEquals(TuiKeyRegistry.moreCell("en"), narrow.getLast(),
+                                                "a narrowed footer ends with ? more alone: " + narrow)
         );
     }
 

@@ -41,7 +41,6 @@ import picocli.CommandLine.Option;
  * verbs.
  */
 @Command(name = "pm-operator", mixinStandardHelpOptions = true, versionProvider = PmOperator.Version.class,
-                    description = "Operator command line of PM-MCP.",
                     subcommands = {
                                         StatusCommand.class,
                                         PlansCommand.class,
@@ -77,8 +76,7 @@ public final class PmOperator implements Callable<Integer> {
     private final @Nullable OperatorContext context;
 
     /** Launches the full-screen overview instead of the console. */
-    @Option(names = {"--tui"}, descriptionKey = "pm-operator.option.tui",
-                        description = "Launch the full-screen overview TUI directly")
+    @Option(names = {"--tui"}, descriptionKey = "pm-operator.option.tui")
     boolean tui;
 
     /** Supplies the release version to {@code --version}. */
@@ -175,10 +173,13 @@ public final class PmOperator implements Callable<Integer> {
     public static int execute(OperatorContext context, PrintWriter out, PrintWriter err, String... args) {
         var environment = context.clientEnvironment().buildEnvironment();
         // A machine-readable document is never glyph-substituted: its escapes carry meaning. Its
-        // error stream is exempt as well, because in the console both streams are one writer.
+        // error stream is exempt as well, because in the console both streams are one writer. A
+        // usage or version help is human text even beside --json, so it stays converted
+        // (Open Defect 24 D-2): its umlauts must reach a non-UTF-8 terminal as the ASCII table.
         var machineReadable = machineReadable(args);
-        var stdout = AsciiOutput.of(out, environment, machineReadable);
-        var stderr = AsciiOutput.of(err, environment, machineReadable);
+        var humanHelp = helpOrVersionRequested(args);
+        var stdout = AsciiOutput.of(out, environment, machineReadable && !humanHelp);
+        var stderr = AsciiOutput.of(err, environment, machineReadable && !humanHelp);
         var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
         if (!selection.proceed()) {
             return selection.exitCode();
@@ -216,6 +217,24 @@ public final class PmOperator implements Callable<Integer> {
             }
         }
         return machineReadable;
+    }
+
+    /**
+     * @param args the command line as typed
+     * @return whether the run asks for the human usage or version help, whose text is never a
+     *         machine-readable document, even when the run also carries {@code --json}
+     */
+    static boolean helpOrVersionRequested(String... args) {
+        for (var arg : args) {
+            if ("--".equals(arg)) {
+                // Everything after a lone -- is data, never an option.
+                break;
+            }
+            if ("-h".equals(arg) || "--help".equals(arg) || "-V".equals(arg) || "--version".equals(arg)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
