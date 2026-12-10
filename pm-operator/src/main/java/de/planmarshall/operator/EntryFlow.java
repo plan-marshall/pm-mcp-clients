@@ -446,14 +446,20 @@ public final class EntryFlow {
                 if (page.unreadCount() > 0) {
                     // The line names the moment in the display layer's short style, the design's
                     // `since yesterday 18:40`, never the wire's ISO instant, and never a relative age
-                    // that `seit` cannot take (doc/design/terminal-client/24-reports.adoc#arrival).
-                    var since = Display.time(context.clientEnvironment().locale(), page.oldestUnreadTime(),
-                                        Display.TimeStyle.SHORT, context.clock());
-                    var arrivalLine = MessageCatalogue.format(context.clientEnvironment().locale(),
-                                        "report.arrival.line",
-                                        Map.of("count", page.unreadCount(), "time", since));
-                    var hint = MessageCatalogue.get(context.clientEnvironment().locale(),
-                                        "operator.reports.arrival_hint");
+                    // that `seit` cannot take (doc/design/terminal-client/24-reports.adoc#arrival). A
+                    // read that names no time has no moment to name: the catalogue's count-only line,
+                    // so no dangling `since` stands where the time would be.
+                    var locale = context.clientEnvironment().locale();
+                    var arrivalLine = page.oldestUnreadTime() == null
+                                        ? MessageCatalogue.format(locale, "report.arrival.line_now",
+                                                            Map.of("count", page.unreadCount()))
+                                        : MessageCatalogue.format(locale, "report.arrival.line",
+                                                            Map.of("count", page.unreadCount(), "time",
+                                                                                Display.time(locale,
+                                                                                                    page.oldestUnreadTime(),
+                                                                                                    Display.TimeStyle.SHORT,
+                                                                                                    context.clock())));
+                    var hint = MessageCatalogue.get(locale, "operator.reports.arrival_hint");
                     out.println(Glyphs.SQUARE + " " + arrivalLine + Glyphs.SEP + hint);
                 }
             }
