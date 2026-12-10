@@ -1552,7 +1552,6 @@
                       {#if choices && choices.length > 0}
                         <SelectField
                           id="setting-{value.aspect}"
-                          ariaLabel={value.aspect}
                           options={choices.map((option) => ({ value: option, label: option }))}
                           value={settingsDrafts[value.aspect] ?? ''}
                           onchange={(next) =>

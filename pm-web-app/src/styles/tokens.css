@@ -54,6 +54,10 @@
   --radius-lg: 12px;
   --radius-full: 9999px;
 
+  /* The band a view fills below the fixed top bar (4rem). Declared once: the object pages set their
+     minimum height from it and the work-list column sets its maximum scroll height from it. */
+  --view-band-block-size: calc(100vh - 4rem);
+
   /* Control tokens (PLAN-150, components-fields.adoc, README.adoc § #control-tokens) */
   --control-height: 34px;
   --control-radius: var(--radius-md);

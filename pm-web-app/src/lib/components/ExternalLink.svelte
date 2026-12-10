@@ -61,9 +61,11 @@
     label: string;
     /** Draws the chip look of a pull request instead of the text look. */
     chip?: boolean;
+    /** The element's test hook, so a view keeps the selector its end-to-end specs use. */
+    testid?: string;
   }
 
-  let { href, label, chip = false }: Props = $props();
+  let { href, label, chip = false, testid }: Props = $props();
 
   /** The address that was checked and is rendered: the one without the white space around it. */
   const address = $derived(href.trim());
@@ -78,13 +80,14 @@
     class="link external-link"
     class:link--text={!chip}
     class:link--chip={chip}
+    data-testid={testid}
   >
     <span class="external-link__label">{label}</span>
     <Icon name="act.external" size={16} />
     <span class="sr-only">({$t('common.link.new_tab')})</span>
   </a>
 {:else}
-  <span class="external-link__text" class:link--chip={chip}>{label}</span>
+  <span class="external-link__text" class:link--chip={chip} data-testid={testid}>{label}</span>
 {/if}
 
 <style>
