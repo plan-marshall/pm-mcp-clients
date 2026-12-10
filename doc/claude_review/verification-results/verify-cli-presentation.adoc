@@ -18,14 +18,15 @@ code: the checks whose *Where* names a test cite that test's green run in the re
 that need a screen cite the files `ScreenCaptureIT` of the `cli-pty-dialogue-harness` wrote on a real pseudo-terminal.
 Nothing that was found was fixed.
 
-The evidence this record cites has four kinds, and only the capture sets themselves are in the repository. The
+The evidence this record cites has five kinds, and only the capture sets themselves are in the repository. The
 *capture sets* are committed as `pm-operator/src/test/resources/screen-captures/{set}.txt`, one capture per line; their
 *outputs* are written below `pm-operator/target/screens/{set}/` and are not committed, so a reader regenerates rather
 than reads them: `./mvnw -pl pm-operator verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens={set}` runs
 one set, and `-Dpm.screens.out` moves the output, as `doc/design/terminal-client/27-tui-testing.adoc:152-166` states.
 The *test reports* below `pm-operator/target/surefire-reports/` and `pm-operator/target/failsafe-reports/` are not
-committed either; the run that writes them is the build `CLAUDE.md` names, `./mvnw verify -Pintegration-tests` for the
-integration tests and `./mvnw package` for the module tests. The *validator reports* of `verify-links` and
+committed either; the runs that write them are the build's own module-test run, `./mvnw package`, and the
+integration-test run of the profile `CLAUDE.md` names, `./mvnw verify -Pintegration-tests`. The *validator reports* of
+`verify-links` and
 `docs review` are not committed: they live under the main checkout's `.plan/temp/`, and the same validators write them
 again with their `--report` and `--output` paths (<<doc-review,The Review of This File>> names this record's three).
 The *job logs* of the builds are not committed either — the build server keeps them under
@@ -174,15 +175,19 @@ depend on it (the check is about `LANG=C`), and the read stands open in <<residu
 |The one-state-column clause passes: `PlanViewFullScreenTest.statesStartInOneColumn` (160, 120, 100 and 80 columns)
 asserts that the `✓` of a phase row and of a task row stand at index 2, and `PLAN-50/plan-view-120x30-en.txt` shows
 `✓ done  phase init` and `✓ done  TASK-001` in one column. The no-repeat clause does not:
-`PLAN-50/overview-120x30-en.txt` carries `! credential credential … · credentials` and `! cleanup d… cleanup … ·
-cleanup`, so a kind cell and the subject of the same row say the same fact twice. The findings row does not repeat a
-fact: its subject is the place title, not a second kind (`OverviewFormatting.formatNeedsItemSubject`, `:485-499`,
-returns the title of the item's plan, epic or project; the kind text is the subject only for a credential or a cleanup
-item that belongs to no place).
+`PLAN-50/overview-120x30-en.txt` carries `! credential credential … · credentials`, `! cleanup d… cleanup … ·
+cleanup` and `! new findi… Relay Hardening … · epic findings re…`, so the kind cell's fact stands twice on the same
+row: in the subject of a credential or a cleanup item, and in the act of a findings item
+(`OverviewFormatting.needsItemCommand`, `:577-579`, gives `epic findings <epic_id>`; `shortNeedsItemKind`, `:355-360`,
+gives the need cell). The findings row's subject is not the repeat — it is the place title
+(`OverviewFormatting.formatNeedsItemSubject`, `:485-497`) — but its act is, because the verb's own name is the kind's
+word.
 |`PlanViewLevelTest.noRowRepeatsAFact` covers the plan view only, and `landings/PLAN-50.md` records that its first
 assertion could not fail; `landings/PLAN-246.md` records one tautology left in `RowLayoutRolesTest`. The repeat is in
-the overview's needs rows, whose need cell and subject column are the subject of PLAN-50 and its repair PLAN-246. The
-verdict stands on the credential and cleanup rows; the findings row was struck on 2026-12-10 after the code was read.
+the overview's needs rows, which `ProjectsOverviewLevel.addNeedsYouRows` (`:223-257`) lays out: `shortNeedsItemKind`
+fills the need cell, `formatNeedsItemSubject` the subject and `needsItemCommand` the act. All three rows stand: the
+subject repeats the kind on the credential and cleanup rows, the act on the findings row, and the check forbids a
+repeated fact of the row, its act included.
 
 |CLI-VD-V-06
 |`pass`
@@ -275,18 +280,19 @@ runtime's order and marks ended work` covers the ended part.
 and one verb's own usage` passes, and the capture `PLAN-224/help-console-120-en.after.txt` (row `help-console-120-en`)
 shows the two groups ("in the console and as direct verbs", "in the console only") and every verb in them. `help plan`
 shows the plan verbs — verified: the capture `help-plan-120-en.after.txt` (row `help-plan-120-en`) shows the plan
-verb's own usage. `epic <id> --print` prints — verified in the amended form: `EpicCommandTest.epic <id> prints the epic
-as a tree from its resource` passes, and the design gives `epic <epic_id>` a printed tree with no `--print` option
-(`doc/design/terminal-client/01-commands.adoc:125,161`; the verb takes `--all`, `--tokens` and `--json`,
-`EpicCommand.java:86-92`). `plan --help` shows the plan verbs — **not verified**: no capture set drives `plan --help`
+verb's own usage. `epic <id> --print` prints — verified, read as the amendment states it: `EpicCommandTest.epic <id>
+prints the epic as a tree from its resource` passes, and the design gives `epic <epic_id>` a printed tree with no
+`--print` option (`doc/design/terminal-client/01-commands.adoc:125` lists none; the verb takes `--all`, `--tokens` and
+`--json`, `EpicCommand.java:86-92`). `plan --help` shows the plan verbs — **not verified**: no capture set drives
+`plan --help`
 (`pm-operator/src/test/resources/screen-captures/` holds `help`, `help plan` and the program's `--help` only) and no
 test names it (`grep -rn "plan --help" pm-operator/src/test` finds none); `plan --help` would answer with the plan
 verb's own options, not the plan verbs. `epic <id>` opens full screen in a terminal — not verified as written: the
 design and the code print it (`01-commands.adoc:125,161`). `PmOperatorTest.--help lists every registered verb and none
 of the folded ones` and `OperatorVerbsTest.the help sentence names every registered verb, in both languages` pass.
-|Run as the record's Amendment of 2026-11-30 states it, and read as amended here: help is console-only, `help <verb>`
+|Run as the spec's Amendment of 2026-11-30 states it, and read as amended here: help is console-only, `help <verb>`
 prints the verb's usage, and `epic <epic_id>` prints. The check's original "epic <id> opens full screen; epic <id>
---print prints" contradicts the design (`doc/design/terminal-client/01-commands.adoc:119-125,132,161`);
+--print prints" contradicts the design (`doc/design/terminal-client/01-commands.adoc:119-125,136-141,161`);
 `doc/claude_review/cli/ux/verification.adoc` now carries a dated note of 2026-12-10 on the `CLI-UX-S-05` row that
 records the amended run, with the original text kept. The check is `not verified` because `plan --help` has no proof;
 the other clauses stand.
@@ -424,9 +430,9 @@ anchor
 (PLAN-38 is superseded and must not be emitted); the two constants belong to PLAN-15's key registry
 
 |`CLI-VD-V-05`
-|The overview's needs rows repeat a fact: `credential credential … · credentials` and `cleanup d… cleanup … ·
-cleanup` — the kind cell and the subject say the same. The findings row is not a repeat: its subject is the place
-title. The one-state-column clause passes.
+|The overview's needs rows repeat a fact: `credential credential … · credentials`, `cleanup d… cleanup … · cleanup`
+and `new findi… Relay Hardening … · epic findings re…` — the kind cell and the subject say the same on the first two,
+the kind cell and the act on the findings row. The one-state-column clause passes.
 |PLAN-246 (`cli-column-grid-repair`), with PLAN-50 (`cli-column-grid`) as the origin
 
 |`CLI-UX-V-02`
@@ -552,7 +558,7 @@ test reports it cites. The three checks of the file at this head, with the two r
 under the main checkout's `.plan/temp/`, the store the executor writes to):
 
 * `asciidoc validate --path …/verification-results/verify-cli-presentation.adoc`: 1 file, 0 errors, 0 warnings (`status: success`, `compliant_files: 1`). The validator has no report option — `asciidoc validate --help` lists only `--path`, `--format` and `--ignore` — so the printed output above is its whole artifact.
-* `asciidoc verify-links --file …/verification-results/verify-cli-presentation.adoc --report .plan/temp/verify-links-63-verify-cli-presentation.json`: 19 links, 0 broken, 0 format violations; the report is the artifact.
+* `asciidoc verify-links --file …/verification-results/verify-cli-presentation.adoc --report .plan/temp/verify-links-63-verify-cli-presentation.json`: 21 links, 0 broken, 0 format violations, read again at the head of PLAN-255 on 2026-12-10 after it added its cross references; the report named here is PLAN-63's run of 19 links, and a new run rewrites it with the same `--report` path.
 * `docs review --file …/verification-results/verify-cli-presentation.adoc --output .plan/temp/docs-review-63-verify-cli-presentation.json`: 1 file, 0 issues (`tone_issues: 0`, `completeness_issues: 0`); the report is the artifact.
 
 The file's cross references to the design corpus use the anchors the corpus holds (`#full-screen-brand`,
