@@ -412,7 +412,7 @@ class TuiLayoutTest {
                             () -> assertFalse(activity.contains("? more"),
                                                 "the activity's footer fits, so it keeps ? help: " + activity),
                             () -> assertTrue(activity.contains("q leave"), activity),
-                            () -> assertTrue(plan.contains("Enter"), plan),
+                            () -> assertTrue(plan.contains("Enter open"), plan),
                             () -> assertTrue(plan.contains("Esc back"), plan),
                             () -> assertTrue(plan.contains("a actions"), plan),
                             () -> assertTrue(plan.contains("q leave"),

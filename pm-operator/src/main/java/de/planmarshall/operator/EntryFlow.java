@@ -445,7 +445,7 @@ public final class EntryFlow {
                 var page = ReportsPage.fromJson(response.bodyText());
                 if (page.unreadCount() > 0) {
                     // The line names the age the display layer renders, never the wire's ISO instant
-                    // (doc/design/terminal-client/04-console.adoc#pushed): an absent time stays empty.
+                    // (doc/design/terminal-client/24-reports.adoc#arrival): an absent time stays empty.
                     var since = Display.time(context.clientEnvironment().locale(), page.oldestUnreadTime(),
                                         context.clock());
                     var arrivalLine = MessageCatalogue.format(context.clientEnvironment().locale(),

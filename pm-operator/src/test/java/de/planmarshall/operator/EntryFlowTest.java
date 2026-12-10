@@ -235,15 +235,22 @@ class EntryFlowTest {
 
             var text = writer.toString();
             var age = Display.time(clientEnvironment.locale(), Instant.parse("2026-10-14T10:00:00Z"), clock);
+            // The arrival notice is one line: the display layer's age, the count, and no instant.
+            var arrival = text.lines()
+                                .filter(line -> line.contains(age))
+                                .findFirst()
+                                .orElse("");
             assertAll(
                                 () -> assertFalse(age.isBlank(), "the display layer names the age"),
-                                () -> assertTrue(text.contains(age),
+                                () -> assertFalse(arrival.isBlank(),
                                                     "the line carries the display layer's age: " + text),
-                                () -> assertFalse(Pattern.compile("\\dT\\d").matcher(text).find(),
-                                                    "an ISO instant reached the line: " + text),
-                                () -> assertFalse(Pattern.compile("\\dZ").matcher(text).find(),
-                                                    "an ISO instant reached the line: " + text),
-                                () -> assertFalse(text.contains("{time}"), text)
+                                () -> assertTrue(arrival.contains("2"),
+                                                    "the line keeps the unread count: " + arrival),
+                                () -> assertFalse(Pattern.compile("\\dT\\d").matcher(arrival).find(),
+                                                    "an ISO instant reached the line: " + arrival),
+                                () -> assertFalse(Pattern.compile("\\dZ").matcher(arrival).find(),
+                                                    "an ISO instant reached the line: " + arrival),
+                                () -> assertFalse(arrival.contains("{time}"), arrival)
             );
         }
 
