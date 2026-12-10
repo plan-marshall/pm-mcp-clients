@@ -241,6 +241,18 @@ class TuiKeyRegistryTest {
         };
     }
 
+    /**
+     * The cells each level leaves out at 80 columns in English, as
+     * {@code doc/design/terminal-client/15-overview.adoc#full-screen-footer} states them; the proof
+     * pins them, so a page and a footer cannot drift apart silently.
+     */
+    private static final Map<TuiLevel.Kind, List<String>> EIGHTY_COLUMN_OMISSIONS = Map.of(
+                        TuiLevel.Kind.REPORTS, List.of("m read", "M read all shown"),
+                        TuiLevel.Kind.SYSTEM, List.of("p per project"),
+                        TuiLevel.Kind.EPIC, List.of(Glyphs.ARROW_LEFT + " close"),
+                        TuiLevel.Kind.PROJECTS, List.of("+ add"),
+                        TuiLevel.Kind.ENDED, List.of());
+
     @ParameterizedTest(name = "{0} {1} at {2} columns")
     @MethodSource("fiveLevelFooterArms")
     @DisplayName("each of the five levels keeps q leave and names a left-out key with ? more alone")
@@ -252,11 +264,13 @@ class TuiKeyRegistryTest {
         var more = TuiKeyRegistry.moreCell(locale).equals(tail);
         var help = TuiKeyRegistry.helpCell(locale).equals(tail);
         var body = more || help ? parts.subList(0, parts.size() - 1) : parts;
-        var leftOut = new ArrayList<>(all);
+        var bodyCells = all.stream().filter(cell -> !TuiKeyRegistry.helpCell(locale).equals(cell)).toList();
+        var leftOut = new ArrayList<>(bodyCells);
         leftOut.removeAll(body);
         var leaveKey = kind == TuiLevel.Kind.PROJECTS ? "operator.projects.keys.leave"
                             : "operator.overview.keys.leave";
         var leave = "q " + MessageCatalogue.format(locale, leaveKey, Map.of());
+        var pinsTheOmissions = "en".equals(locale) && width == 80;
 
         assertAll(
                             () -> assertTrue(TuiLayout.displayWidth(footer) <= width,
@@ -270,7 +284,10 @@ class TuiKeyRegistryTest {
                             () -> assertFalse(more && footer.contains(TuiKeyRegistry.helpCell(locale)),
                                                 "? more stands for the ? key, never beside ? help: " + footer),
                             () -> assertFalse(help && footer.contains(TuiKeyRegistry.moreCell(locale)),
-                                                "? help is drawn only when nothing is left out: " + footer)
+                                                "? help is drawn only when nothing is left out: " + footer),
+                            () -> assertTrue(!pinsTheOmissions
+                                                || EIGHTY_COLUMN_OMISSIONS.get(kind).equals(leftOut),
+                                                "the design page's omissions are the footer's: " + leftOut)
         );
     }
 

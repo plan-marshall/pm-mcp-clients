@@ -10,6 +10,7 @@
 package de.planmarshall.operator;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
@@ -45,12 +46,13 @@ public final class ChatRevisionText {
         var args = new LinkedHashMap<String, Object>();
         revision.applies().args().forEach((name, value) -> args.put(name,
                             value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
-        // A paused plan applies the revision when it starts again, never at a task boundary it will
-        // not reach while paused (doc/design/shared/plan-view.adoc#chat-revision). The other states
-        // the runtime sends keep the revision's own point: `running` and `pausing` reach the task
-        // boundary ahead, `waiting` reaches it once the answer comes, and `held` reaches it when the
-        // hold is released (control.hold.released, `goes on`) — none of them "starts again".
-        var paused = PAUSED.equals(phaseState);
+        // A paused plan shows the revision applying when it starts again, never at a task boundary it
+        // does not reach while paused (doc/design/shared/plan-view.adoc#chat-revision). The other
+        // states keep the point the revision itself names, because the client cannot know when such a
+        // plan reaches the boundary: `pausing` reaches it before the pause, `waiting` once the answer
+        // comes, `held` once the hold is released, and `running` has it ahead.
+        var state = phaseState == null ? null : phaseState.trim().toLowerCase(Locale.ROOT);
+        var paused = PAUSED.equals(state);
         var onStart = paused || revision.applies().key().endsWith(ON_START);
         args.put("applies", onStart ? ON_START : AFTER_TASK);
         args.put("plan", OutputSafety.stripControlSequences(planId));

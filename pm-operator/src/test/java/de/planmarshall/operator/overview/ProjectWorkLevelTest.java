@@ -31,6 +31,7 @@ import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.ProjectDetailResponse;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
 
 import org.junit.jupiter.api.DisplayName;
@@ -141,23 +142,23 @@ class ProjectWorkLevelTest {
         var without = new ActivePlanSummary(planId, "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
                             2, 5, null, null, null, null, null, null, null, null, null);
-        var level = new ProjectWorkLevel(
-                            new ProjectDetailResponse("proj-a", "Project Alpha", List.of(withRevision), List.of(),
-                                                List.of()),
-                            false);
-        var before = level.rows("en", clock, false).getFirst().details();
+        var before = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha",
+                            List.of(withRevision), List.of(), List.of()), false)
+                            .rows("en", clock, false).getFirst().details();
 
-        // The reload the level handles: the runtime answered a detail whose revision was refused or
-        // lapsed, so the line that was there goes with the reload.
-        level.update(new ProjectDetailResponse("proj-a", "Project Alpha", List.of(without), List.of(),
-                            List.of()));
-        var after = level.rows("en", clock, false).getFirst().details();
+        // The reload the overview performs: the runtime answered a detail whose revision was refused
+        // or lapsed, so the level of that read shows a row with nothing to detail.
+        var after = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha",
+                            List.of(without), List.of(), List.of()), false)
+                            .rows("en", clock, false).getFirst().details();
 
         assertAll(
                             () -> assertTrue(before != null && before.contains("Revision from the chat"),
                                                 String.valueOf(before)),
-                            () -> assertTrue(after == null || !after.contains("Revision from the chat"),
-                                                String.valueOf(after)));
+                            () -> assertNotNull(after, "the row still carries its own details"),
+                            () -> assertFalse(after.contains("Revision from the chat"), after),
+                            () -> assertFalse(after.startsWith(Glyphs.SEP + " "),
+                                                "the omitted revision leaves no empty part: " + after));
     }
 
     private String details(String planId, QueuedRevision revision) {

@@ -1,11 +1,24 @@
 # Screen captures for PLAN-257: the five levels whose 80-column footer PLAN-254 did not check (D-4,
-# D-6). The reports, the system, the epic, the explorer and ended work open in both languages at the
-# documented 80x24 size, so the footer line of each capture is the durable evidence of the proof: it
-# keeps `q leave`, ends with `? more` only where a key was left out, and never carries `? help` beside
-# it (TuiKeyRegistryTest proves the same rule at 80 and 120 columns).
+# D-6). The renders below are the 80-column footer line of each level, captured through
+# ScreenCaptureIT on a real PTY (`-Dpm.screens=PLAN-257`); the capture of a level reached by a key
+# writes it as the `.after` screen, as 27-tui-testing.adoc documents.
+#
+# Rendered 80x24 footers (TuiKeyRegistryTest proves the same rule at 80 and 120 columns):
+#   reports   en  ↑↓ move   Enter details   Esc back   q leave   e epic   p project   ? more
+#   reports   de  ↑↓ bewege   Enter Details   Esc zurück   q verlasse   e Epic   ? mehr
+#   system    en  ↑↓ move   Enter open   a actions   q leave   w window   b by role   ? more
+#   system    de  ↑↓ bewege   Enter öffne   a Aktionen   q verlasse   w Zeitraum   ? mehr
+#   epic      en  ↑↓ move   Enter/→ open   Esc back   a actions   q leave   p project   ? more
+#   epic      de  ↑↓ bewege   Enter/→ öffne   Esc zurück   a Aktionen   q verlasse   ? mehr
+#   explorer  en  ↑↓ move   Enter actions   q leave   * favourite   s sort   / filter   ? more
+#   explorer  de  ↑↓ bewege   Enter Aktionen   q verlasse   * Favorit   s sortiere   ? mehr
+#   ended     en  ↑↓ move   Enter open   Esc back   a actions   ? help   q leave   / filter
+#   ended     de  ↑↓ bewege   Enter öffne   Esc zurück   a Aktionen   q verlasse   ? mehr
 #
 # One capture per line, pipe separated:
 #   name | scenario | states | command | keys | columns x rows | locale | environment | keys before the capture
+# The reports, the system, the epic and ended work open from the overview (`R`, `S`, `e`, `E`), so
+# their footer is the `.after` screen of the named capture; the explorer is the capture itself.
 
 reports-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | R
 reports-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | R

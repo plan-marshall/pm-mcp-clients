@@ -216,8 +216,8 @@ class PlanViewLevelTest {
         var level = new PlanViewLevel(ProcessTree.fromJson(queued));
         var before = ids(level).contains(PlanViewLevel.REVISION_ROW_ID);
 
-        // The reload the level handles: the runtime answered a tree whose revision was refused or
-        // lapsed, so the row that was there goes with the reload.
+        // The reload the level handles (OverviewFullScreenApp refreshes the plan view this way): the
+        // runtime answered a tree whose revision was refused or lapsed, so the row goes with it.
         level.update(ProcessTree.fromJson(TREE));
 
         assertAll(

@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
 import org.jline.terminal.Terminal;
@@ -306,18 +307,31 @@ class AnswerChatTest {
     @Test
     @DisplayName("Ctrl+C leaves the chat and sends nothing")
     void ctrlCLeavesWithNothingSent() throws Exception {
-        serve(planEnvelope(), openChat());
+        fixture.start((request, response) -> {
+            var target = request.target();
+            requests.add(request.method() + " " + target);
+            if (target.equals(chatPath())) {
+                response.json(200, openChat());
+            } else {
+                response.send(404, null, "");
+            }
+        });
         var environment = new HashMap<>(fixture.environment());
         environment.put("LANG", "en_US.UTF-8");
-        var code = new AtomicInteger(-1);
+        var outcome = new AtomicReference<WorkChatDialogue.Outcome>();
 
         try (var terminal = VirtualScreenTerminal.create(120, 30)) {
             var context = new OperatorContext(environment, tempDir, true,
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
-            var runner = Thread.ofPlatform().start(() -> code.set(PmOperator.execute(context, new PrintWriter(out),
-                                new PrintWriter(err), "answer", "Q-007", "-i")));
-            awaitDrawn(terminal, "h) chat");
-            terminal.type("h\n");
+            var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
+            var subject = planId + "/" + QUESTION;
+            var runner = Thread.ofPlatform().start(() -> {
+                try {
+                    outcome.set(WorkChatDialogue.runOutcome(context, prompt, "plan-decision", subject, null));
+                } catch (IOException failed) {
+                    throw new UncheckedIOException(failed);
+                }
+            });
             awaitDrawn(terminal, "you ");
             // The operator's Ctrl+C arrives while the chat waits for a line: the signal the terminal
             // forwards, raised again until the reader that reads it has installed its handler.
@@ -332,12 +346,9 @@ class AnswerChatTest {
             terminal.endOfInput();
         }
 
+        var code = outcome.get();
         assertAll(
-                            // Ctrl+C leaves the chat back to the answer dialogue (0) or ends the verb
-                            // with the operator's interrupt (its own code), and sends nothing either way.
-                            () -> assertTrue(code.get() == 0 || code.get() == StartPrompt.EXIT_INTERRUPTED,
-                                                "Ctrl+C left the verb as " + code.get() + ": " + requests + " / "
-                                                                    + err),
+                            () -> assertEquals(0, code == null ? -1 : code.exitCode(), "Ctrl+C leaves the chat: " + requests),
                             () -> assertFalse(requests.contains("POST " + chatPath() + "/turns"),
                                                 requests.toString()));
     }

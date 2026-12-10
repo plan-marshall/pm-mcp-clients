@@ -57,7 +57,7 @@ public final class ProjectWorkLevel {
     private static final String RUNNING = "running";
     private static final String KEY_DURATION = "duration";
 
-    private ProjectDetailResponse detail;
+    private final ProjectDetailResponse detail;
     private final boolean byEpic;
     private final boolean setupNeedsOperator;
 
@@ -83,16 +83,6 @@ public final class ProjectWorkLevel {
     /** @return the underlying project detail */
     public ProjectDetailResponse detail() {
         return detail;
-    }
-
-    /**
-     * Replaces the project's detail after a live update, so a line the runtime no longer sends, a
-     * queued revision refused or lapsed among them, goes with the reload.
-     *
-     * @param fresh the fresh project detail
-     */
-    public void update(ProjectDetailResponse fresh) {
-        this.detail = Objects.requireNonNull(fresh, "fresh");
     }
 
     /** @return {@code true} if displaying by epic */
