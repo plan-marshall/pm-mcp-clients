@@ -55,8 +55,8 @@ pm-mock-runtime 1100, pm-operator 3312; job `daca4bafa08540e4848f4ba01da0748a`).
 pm-operator -am`: `BUILD SUCCESS`; `pm-operator/target/failsafe-reports/failsafe-summary.xml` reads `completed 157,
 errors 0, failures 0, skipped 7` — the seven skipped being the six native tests and `ScreenCaptureIT` of a run without
 `-Dpm.screens` — with 27 `TEST-*.xml` class reports and `TuiCapabilityIT` 28 tests green (job
-`6d9dc6b5127d410a802c24339d580fb6`). One earlier run of the same suite failed two `InterruptDialogueIT` cases on a
-40 s text wait and was green on re-run; see <<residue,Residue>>.
+`6d9dc6b5127d410a802c24339d580fb6`). One earlier run of the same suite failed two `InterruptDialogueIT` cases on
+their exit-code assertion and was green on re-run; see <<residue,Residue>>.
 
 |Capture sets
 |`05-cli-summary-line-and-start-script`, `15-cli-footer-and-help-overlay`, `44-cli-colour-roles-and-brand`,
@@ -359,7 +359,8 @@ all stated.
 |`CLI-VD-V-02`
 |Two raw `ESC[` sequences (`\u001b[5~`, `\u001b[6~`) stand outside `Style` and `Glyphs` in
 `TuiKeyRegistry.java:124-125`; the guard exempts them as input keys, which is wider than the check's wording.
-|PLAN-38 (`cli-style-and-glyphs`), which owns the `Style` and `Glyphs` classes and their literal guard
+|PLAN-44 (`cli-colour-roles-and-brand`), which shipped the `Style` and `Glyphs` classes and their literal guard as 44a
+(PLAN-38 is superseded and must not be emitted); the two constants belong to PLAN-15's key registry
 
 |`CLI-VD-V-05`
 |The overview's needs rows repeat a fact: `credential credential … · credentials`, `cleanup d… cleanup … · cleanup`,
@@ -390,9 +391,10 @@ event links and PLAN-104 (`cli-console-third-residue`) for the console line
 |PLAN-24 (`cli-proof-of-presence-decision`)
 |===
 
-No check was fixed. Each finding names its check, the evidence above, and the plan. The seven messages are
-`rb-63-verify-cli-presentation-001.md` to `-007.md`, in the table's order, queued for the epic drain (`-007` is
-`CLI-VD-V-02`, filed after the table's row was added).
+No check was fixed. Each finding names its check, the evidence above, and the plan. Seven findings were filed:
+`rb-63-verify-cli-presentation-001.md` … `-006.md` for the first six in filing order (`CLI-VD-V-01`, `CLI-VD-V-05`,
+`CLI-UX-V-02`, `CLI-CC-V-01`, `CLI-CC-V-02`, `CLI-CC-V-08`, now in the inbox archive), and `-007.md` for `CLI-VD-V-02`
+(queued). `-007` is the second row of the table above but the last message filed.
 
 [#operator]
 == The Operator Questions
@@ -424,8 +426,9 @@ No further free-text operator message was given. Nothing was merged, skipped or 
 
 * *One integration run failed two interrupt tests and passed on re-run*: the run at `e637030a` (job
 `b6cf30d03e734767af57f28fcf34ff8f`, whose log is `.plan/local/marshalld/job-logs/b6cf30d03e734767af57f28fcf34ff8f.log`
-in the worktree) failed `InterruptDialogueIT.reviewInterrupt` and `InterruptDialogueIT.projectSetupInterrupt` on their
-40 s text wait, and the immediately re-run suite of the same tree was green with `completed 157, errors 0, failures 0,
+in the worktree) failed `InterruptDialogueIT.reviewInterrupt` and `InterruptDialogueIT.projectSetupInterrupt` on the
+exit-code assertion at `InterruptDialogueIT.java:120,157` (`expected: <130> but was: <-1>`; the cases took 5.0 s and
+4.5 s), and the immediately re-run suite of the same tree was green with `completed 157, errors 0, failures 0,
 skipped 7` (job `6d9dc6b5127d410a802c24339d580fb6`). Recorded as an environment-dependent flake of the PTY dialogue
 harness, not as a failure of a check; the same class the earlier verification results record.
 
@@ -479,7 +482,7 @@ This file was checked with the AsciiDoc validators of `pm-documents:ref-asciidoc
 test reports it cites. The three checks of the file at this head, with the two report files an operator can open (both
 under the main checkout's `.plan/temp/`, the store the executor writes to):
 
-* `asciidoc validate --path …/verification-results/verify-cli-presentation.adoc`: 1 file, 0 errors, 0 warnings (`status: success`, `compliant_files: 1`). The validator prints its verdict and has no report option; the line above is its whole output.
+* `asciidoc validate --path …/verification-results/verify-cli-presentation.adoc`: 1 file, 0 errors, 0 warnings (`status: success`, `compliant_files: 1`). The validator has no report option — `asciidoc validate --help` lists only `--path`, `--format` and `--ignore` — so the printed output above is its whole artifact.
 * `asciidoc verify-links --file …/verification-results/verify-cli-presentation.adoc --report .plan/temp/verify-links-63-verify-cli-presentation.json`: 19 links, 0 broken, 0 format violations; the report is the artifact.
 * `docs review --file …/verification-results/verify-cli-presentation.adoc --output .plan/temp/docs-review-63-verify-cli-presentation.json`: 1 file, 0 issues (`tone_issues: 0`, `completeness_issues: 0`); the report is the artifact.
 
