@@ -15,13 +15,21 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
+
+import de.planmarshall.operator.epicview.EpicViewLevel;
+import de.planmarshall.operator.system.SystemLevel;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 @DisplayName("TuiKeyRegistry")
 class TuiKeyRegistryTest {
@@ -195,6 +203,70 @@ class TuiKeyRegistryTest {
                             () -> assertTrue(footer.contains(TuiKeyRegistry.helpCell("en")), footer),
                             () -> assertTrue(footer.contains("q leave"), footer),
                             () -> assertFalse(footer.contains(TuiKeyRegistry.moreCell("en")), footer)
+        );
+    }
+
+    /**
+     * The five levels whose 80-column footer PLAN-254 did not check: the reports, the system, the
+     * epic, the explorer and ended work ({@code 24-reports.adoc:105}, {@code 25-system.adoc:114}).
+     */
+    private static final List<TuiLevel.Kind> FIVE_LEVELS = List.of(TuiLevel.Kind.REPORTS,
+            TuiLevel.Kind.SYSTEM, TuiLevel.Kind.EPIC, TuiLevel.Kind.PROJECTS, TuiLevel.Kind.ENDED);
+
+    static Stream<Arguments> fiveLevelFooterArms() {
+        var arms = new ArrayList<Arguments>();
+        for (var kind : FIVE_LEVELS) {
+            for (var locale : List.of("en", "de")) {
+                for (var width : List.of(80, 120)) {
+                    arms.add(Arguments.of(kind, locale, width));
+                }
+            }
+        }
+        return arms.stream();
+    }
+
+    /**
+     * The footer line a level hands the frame before it is fitted: the registry's for the reports,
+     * the explorer and ended work, the view's own for the system and the epic
+     * ({@code OverviewFullScreenApp.levelFooter}).
+     */
+    private static String levelFooter(TuiLevel.Kind kind, String locale) {
+        return switch (kind) {
+            case SYSTEM -> new SystemLevel(null, null, null, null).footer(locale);
+            case EPIC -> EpicViewLevel.ended(Clock.systemUTC(), "relay-docs", "pm-mcp-clients",
+                                "relay-docs", new EpicViewLevel.EndedNote("completed", null, null)).footer(locale);
+            default -> TuiKeyRegistry.footer(kind, locale, 0);
+        };
+    }
+
+    @ParameterizedTest(name = "{0} {1} at {2} columns")
+    @MethodSource("fiveLevelFooterArms")
+    @DisplayName("each of the five levels keeps q leave and names a left-out key with ? more alone")
+    void fiveLevelFootersAtEightyAndOneTwentyColumns(TuiLevel.Kind kind, String locale, int width) {
+        var all = List.of(levelFooter(kind, locale).split(TuiKeyRegistry.SEPARATOR));
+        var footer = TuiKeyRegistry.fit(all, width, locale);
+        var parts = List.of(footer.split(TuiKeyRegistry.SEPARATOR, -1));
+        var tail = parts.getLast();
+        var more = TuiKeyRegistry.moreCell(locale).equals(tail);
+        var help = TuiKeyRegistry.helpCell(locale).equals(tail);
+        var body = more || help ? parts.subList(0, parts.size() - 1) : parts;
+        var leftOut = new ArrayList<>(all);
+        leftOut.removeAll(body);
+        var leave = all.stream().filter(cell -> cell.startsWith("q ")).findFirst().orElseThrow();
+
+        assertAll(
+                            () -> assertTrue(TuiLayout.displayWidth(footer) <= width,
+                                                width + " columns overflow: " + footer),
+                            () -> assertFalse(footer.contains("\u2026"), "no key is cut in the middle: " + footer),
+                            () -> assertTrue(body.contains(leave), "q leave is kept: " + footer),
+                            () -> assertEquals(all.stream().filter(body::contains).toList(), body,
+                                                "the kept cells are the line's own order, cut at the tail: " + footer),
+                            () -> assertEquals(!leftOut.isEmpty(), more,
+                                                "? more ends the line exactly when a key was left out: " + footer),
+                            () -> assertFalse(more && footer.contains(TuiKeyRegistry.helpCell(locale)),
+                                                "? more stands for the ? key, never beside ? help: " + footer),
+                            () -> assertFalse(help && footer.contains(TuiKeyRegistry.moreCell(locale)),
+                                                "? help is drawn only when nothing is left out: " + footer)
         );
     }
 

@@ -1,0 +1,23 @@
+# Screen captures for PLAN-257: the five levels whose 80-column footer PLAN-254 did not check (D-4,
+# D-6). The reports, the system, the epic, the explorer and ended work open in both languages at the
+# documented 80x24 size, so the footer line of each capture is the durable evidence of the proof: it
+# keeps `q leave`, ends with `? more` only where a key was left out, and never carries `? help` beside
+# it (TuiKeyRegistryTest proves the same rule at 80 and 120 columns).
+#
+# One capture per line, pipe separated:
+#   name | scenario | states | command | keys | columns x rows | locale | environment | keys before the capture
+
+reports-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | R
+reports-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | R
+
+system-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | S
+system-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | S
+
+epic-80x24-en | running-work | - | plan fix-relay | q | 80x24 | en_US.UTF-8 | - | e
+epic-80x24-de | running-work | - | plan fix-relay | q | 80x24 | de_DE.UTF-8 | - | e
+
+explorer-80x24-en | running-work | - | projects | q | 80x24 | en_US.UTF-8 | - | -
+explorer-80x24-de | running-work | - | projects | q | 80x24 | de_DE.UTF-8 | - | -
+
+ended-80x24-en | running-work | - | plans | q | 80x24 | en_US.UTF-8 | - | E
+ended-80x24-de | running-work | - | plans | q | 80x24 | de_DE.UTF-8 | - | E
