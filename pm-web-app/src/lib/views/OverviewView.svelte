@@ -85,6 +85,8 @@
   let detailRefreshError: string | null = null;
   /** Whether a refresh the notice started is still running. */
   let refreshing = false;
+  /** How many refreshes are in flight, so the spinner ends only when the last one does. */
+  let refreshesInFlight = 0;
   let refreshError: string | null = null;
   $: refreshError = listError ?? detailRefreshError;
   /** The code of a failed read of the ended-work page, or `null`. */
@@ -479,6 +481,7 @@
   }
 
   async function refreshAll() {
+    refreshesInFlight += 1;
     refreshing = true;
     try {
       const previousProjects = projects;
@@ -509,7 +512,8 @@
       // The rows the view already shows stay: the notice beside them says the read failed.
       listError = errorCodeOf(err);
     } finally {
-      refreshing = false;
+      refreshesInFlight -= 1;
+      refreshing = refreshesInFlight > 0;
     }
   }
 
@@ -785,6 +789,8 @@
     showEnded = false;
     endedPage = null;
     endedError = null;
+    // The notice belongs to the project it described: the next project's first read starts clean.
+    detailRefreshError = null;
     currentEndedPage = 1;
     writeRememberedPlace({
       ...readRememberedPlace(),

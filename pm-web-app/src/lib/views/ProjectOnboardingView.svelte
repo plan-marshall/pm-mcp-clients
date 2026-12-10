@@ -717,14 +717,13 @@
           <h2 class="state-card__title">{$t('project.checkout.title')}</h2>
           <p class="state-card__summary">{$t('project.adding.path_hint')}</p>
         </div>
-        <label class="field" for="project-checkout-path">{$t('project.checkout.path')}</label>
-        <input
+        <TextField
           id="project-checkout-path"
-          type="text"
-          class="field-input mono"
+          label={$t('project.checkout.path')}
           placeholder={$t('project.adding.path_placeholder')}
+          mono
           bind:value={checkoutDraft}
-          data-testid="project-checkout-path"
+          testid="project-checkout-path"
         />
         {#if error}
           <p class="error-text" role="alert">{error}</p>
@@ -1215,24 +1214,6 @@
     margin-top: var(--space-5);
     border-top: 1px solid var(--color-border);
     padding-top: var(--space-4);
-  }
-
-  .field {
-    display: block;
-    margin-bottom: var(--space-1);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--color-text-secondary);
-  }
-
-  .field-input {
-    width: 100%;
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--control-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-app);
-    color: var(--color-text-primary);
-    font-size: var(--text-sm);
   }
 
   .build-env {
