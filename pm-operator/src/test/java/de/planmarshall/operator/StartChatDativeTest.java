@@ -19,11 +19,17 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import de.planmarshall.api.message.MessageCatalogue;
+import de.planmarshall.api.testsupport.FakeRuntimeServer;
 import de.planmarshall.api.testsupport.RuntimeFixture;
 import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
@@ -47,6 +53,12 @@ import org.junit.jupiter.api.io.TempDir;
 class StartChatDativeTest {
 
     private static final String PROJECT = "pm-mcp-clients";
+
+    /** The subject as the chat's head and the nominative messages name it. */
+    private static final String DISPLAY_EN = "a new plan in " + PROJECT;
+    private static final String DISPLAY_DE = "ein neuer Plan in " + PROJECT;
+    /** The subject in the German dative the carrier messages need. */
+    private static final String DATIVE_DE = "einem neuen Plan in " + PROJECT;
 
     @TempDir
     Path tempDir;
@@ -83,12 +95,7 @@ class StartChatDativeTest {
         var subject = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
         fixture.start((request, response) -> {
             if (("/api/v1/plans/" + subject + "/chat").equals(request.target())) {
-                response.json(200, """
-                                    {"id":"C-1","subject":{"kind":"plan","id":"%s"},
-                                     "role":{"name":"replan","model":"sonnet"},"scope":"plan",
-                                     "state":"chat.turn","context":{"knows":[],"as_of":"2026-10-19T10:00:00Z"},
-                                     "turns":[]}
-                                    """.formatted(subject));
+                response.json(200, planChat("C-1", ""));
             } else {
                 response.send(404, null, "");
             }
@@ -101,17 +108,270 @@ class StartChatDativeTest {
                                 ClientEnvironment.capture(environment), terminal::terminal, null);
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
             terminal.type("v\n");
-            terminal.endOfInput();
 
-            WorkChatDialogue.runOutcome(context, prompt, "plan", subject,
-                                "ein neuer Plan in " + PROJECT, "einem neuen Plan in " + PROJECT);
+            WorkChatDialogue.runOutcome(context, prompt, "plan", subject, DISPLAY_DE, DATIVE_DE);
         }
 
         var text = out.toString();
         assertAll(
-                            () -> assertTrue(text.contains("Chat verlassen; er bleibt bei einem neuen Plan in "
-                                                + PROJECT + "."), text),
-                            () -> assertFalse(text.contains("er bleibt bei ein neuer Plan"), text));
+                            () -> assertTrue(text.contains("Chat verlassen; er bleibt bei " + DATIVE_DE + "."), text),
+                            () -> assertFalse(text.contains("er bleibt bei " + DISPLAY_DE), text));
+    }
+
+    @Test
+    @DisplayName("a new chat says the earlier one stays with the subject, in German and in English")
+    void newChatNamesTheEarlierOne() throws Exception {
+        var german = dative("de", "neu\nj\nv\n", planChat("C-1", ""), (posted, stream) -> {
+        });
+        var english = dative("en", "new\ny\nq\n", planChat("C-1", ""), (posted, stream) -> {
+        });
+
+        assertAll(
+                            () -> assertTrue(german.contains("Der fr\u00fchere Chat bleibt bei " + DATIVE_DE
+                                                + " gespeichert."), german),
+                            () -> assertFalse(german.contains("bei " + DISPLAY_DE), german),
+                            () -> assertTrue(english.contains("The earlier chat is kept with " + DISPLAY_EN + "."),
+                                                english));
+    }
+
+    @Test
+    @DisplayName("a new chat beside an open proposal names the subject in the body, in German and English")
+    void newChatBesideAProposalNamesTheSubject() throws Exception {
+        var proposal = """
+                            "proposal": {"turn_id": "T-9", "reply_turn_id": "T-8", "kind": "revision",
+                              "summary": "a change", "applies": {"key": "chat.applies.after_task",
+                              "args": {"task_id": "TASK-4"}}, "state": "open"},""";
+        var german = dative("de", "neu\nn\nv\n", planChat("C-1", proposal), (posted, stream) -> {
+        });
+        var english = dative("en", "new\nn\nq\n", planChat("C-1", proposal), (posted, stream) -> {
+        });
+
+        assertAll(
+                            () -> assertTrue(german.contains("Der offene Vorschlag (\u00c4nderung des Plans) wird"
+                                                + " verworfen; der fr\u00fchere Chat bleibt bei " + DATIVE_DE + "."),
+                                                german),
+                            () -> assertFalse(german.contains("bei " + DISPLAY_DE), german),
+                            () -> assertTrue(english.contains("The open proposal (Change to the plan) is dropped;"
+                                                + " the earlier chat is kept with " + DISPLAY_EN + "."), english));
+    }
+
+    @Test
+    @DisplayName("a chat the operator ended elsewhere keeps the subject in the dative, in German and English")
+    void endedElsewhereNamesTheSubject() throws Exception {
+        var german = dative("de", "hello\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
+        var english = dative("en", "hello\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
+
+        assertAll(
+                            () -> assertTrue(german.contains("Beendet in web (iPad); der fr\u00fchere Chat bleibt bei "
+                                                + DATIVE_DE + " gespeichert."), german),
+                            () -> assertFalse(german.contains("bei " + DISPLAY_DE), german),
+                            () -> assertTrue(english.contains("Ended in web (iPad); the earlier chat is kept with "
+                                                + DISPLAY_EN + "."), english));
+    }
+
+    @Test
+    @DisplayName("a carried proposal keeps the subject in the dative, in German and in English")
+    void carriedProposalNamesTheSubject() throws Exception {
+        var german = dative("de", "hello\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
+        var english = dative("en", "hello\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
+
+        assertAll(
+                            () -> assertTrue(german.contains("Der Vorschlag wurde \u00fcbernommen; der Chat ist beendet"
+                                                + " und bleibt bei " + DATIVE_DE + " gespeichert."), german),
+                            () -> assertFalse(german.contains("bei " + DISPLAY_DE), german),
+                            () -> assertTrue(english.contains("The proposal was carried out; the chat has ended and"
+                                                + " is kept with " + DISPLAY_EN + "."), english));
+    }
+
+    @Test
+    @DisplayName("a folded notice keeps the subject in the dative, in German and in English")
+    void foldedNoticeNamesTheSubject() throws Exception {
+        var german = folded("de");
+        var english = folded("en");
+
+        assertAll(
+                            () -> assertTrue(german.contains("4 \u00c4nderungen an " + DATIVE_DE
+                                                + " \u00b7 \u00e4nderungen zeigt sie"), german),
+                            () -> assertFalse(german.contains("an " + DISPLAY_DE), german),
+                            () -> assertTrue(english.contains("4 changes to " + DISPLAY_EN + " \u00b7 changes shows"
+                                                + " them"), english));
+    }
+
+    /**
+     * Runs one chat whose stream folds a four-line notice, so the fold's carrier subject is printed,
+     * and returns the dialogue's output and the screen. The keys leave only after the fold is drawn,
+     * because the writing prompt reads the keys while a reply is followed.
+     *
+     * @param locale the interface language ({@code de} or {@code en})
+     * @return the dialogue's output
+     */
+    private String folded(String locale) throws Exception {
+        var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var turnPosted = new CountDownLatch(1);
+        var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        fixture.start((request, response) -> {
+            var target = request.target();
+            requests.add(request.method() + " " + target);
+            if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                try (var stream = response.events(200)) {
+                    fourNoticeLines(turnPosted, stream);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            } else if (target.equals("/api/v1/plans/" + planId + "/chat/turns")) {
+                response.json(202, "{\"turn_id\":\"T-9\"}");
+                turnPosted.countDown();
+            } else if (target.endsWith("/chat")) {
+                response.json(200, planChat("C-1", ""));
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
+        var out = new StringWriter();
+        String drawn;
+        try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), terminal::terminal, null);
+            var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
+            var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
+            var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
+            terminal.type("hello\n\n");
+            var runner = Thread.ofPlatform().start(() -> {
+                try {
+                    WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
+                } catch (IOException failed) {
+                    throw new UncheckedIOException(failed);
+                }
+            });
+            var needle = "de".equals(locale) ? "4 \u00c4nderungen an" : "4 changes to";
+            awaitDrawn(terminal, out, requests, needle);
+            terminal.endOfInput();
+            runner.join(5_000);
+            assertFalse(runner.isAlive(), "the chat did not leave after the fold: " + terminal.rawOutput());
+            drawn = terminal.rawOutput();
+        }
+        return out.toString() + "\n" + drawn;
+    }
+
+    /**
+     * @param terminal the terminal the dialogue draws on
+     * @param out      the dialogue's output
+     * @param needle   the text the fold prints
+     */
+    private static void awaitDrawn(VirtualScreenTerminal terminal, StringWriter out, List<String> requests,
+                        String needle) {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            if (out.toString().contains(needle)
+                                || String.join("\n", terminal.screen().lines()).contains(needle)) {
+                return;
+            }
+            java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+        }
+        throw new AssertionError(needle + " was never drawn: " + requests + " / " + out + " / "
+                            + terminal.rawOutput());
+    }
+
+    /** One chat event the test sends at a named point. */
+    @FunctionalInterface
+    private interface StreamScript {
+
+        /**
+         * @param posted the latch the turn's POST releases
+         * @param stream the chat's event stream
+         * @throws IOException          on a stream failure
+         * @throws InterruptedException when the wait for the POST is interrupted
+         */
+        void play(CountDownLatch posted, FakeRuntimeServer.EventStream stream) throws IOException, InterruptedException;
+    }
+
+    private static void endElsewhere(CountDownLatch posted, FakeRuntimeServer.EventStream stream)
+                        throws IOException, InterruptedException {
+        posted.await(5, TimeUnit.SECONDS);
+        stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"operator\","
+                            + "\"channel\":\"web\",\"device\":\"iPad\"}");
+    }
+
+    private static void carriedProposal(CountDownLatch posted, FakeRuntimeServer.EventStream stream)
+                        throws IOException, InterruptedException {
+        posted.await(5, TimeUnit.SECONDS);
+        stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"proposal_carried\"}");
+    }
+
+    private static void fourNoticeLines(CountDownLatch posted, FakeRuntimeServer.EventStream stream)
+                        throws IOException, InterruptedException {
+        posted.await(5, TimeUnit.SECONDS);
+        var lines = new ArrayList<String>();
+        for (var task : List.of("TASK-1", "TASK-2", "TASK-3", "TASK-4")) {
+            lines.add("{\"key\":\"chat.line.task_ended\",\"args\":{\"task_id\":\"" + task
+                                + "\",\"outcome\":\"done\"},\"refs\":[],\"at\":\"2026-10-19T10:00:20Z\"}");
+        }
+        stream.send("chat.turn.completed", "{\"chat_id\":\"C-1\",\"turn_id\":\"T-8\",\"kind\":\"notice\","
+                            + "\"status\":\"complete\",\"untrusted\":false,\"text\":\"\",\"refs\":[],\"lines\":["
+                            + String.join(",", lines) + "]}");
+        stream.send("chat.turn.completed", "{\"chat_id\":\"C-1\",\"turn_id\":\"T-10\",\"kind\":\"message\","
+                            + "\"status\":\"complete\",\"untrusted\":false,\"text\":\"answered\",\"refs\":[]}");
+    }
+
+    /**
+     * Runs one plan chat whose fixture answers the chat, its turns and its stream, and returns the
+     * dialogue's output.
+     *
+     * @param locale the interface language ({@code de} or {@code en})
+     * @param keys   the keys typed into the chat
+     * @param chat   the chat's JSON, with the proposal when one is open
+     * @param script what the stream sends once the turn is posted
+     * @return the dialogue's output
+     */
+    private String dative(String locale, String keys, String chat, StreamScript script) throws Exception {
+        var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
+        var turnPosted = new CountDownLatch(1);
+        fixture.start((request, response) -> {
+            var target = request.target();
+            if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                try (var stream = response.events(200)) {
+                    script.play(turnPosted, stream);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            } else if (target.equals("/api/v1/plans/" + planId + "/chat/turns")) {
+                response.json(202, "{\"turn_id\":\"T-9\"}");
+                turnPosted.countDown();
+            } else if (target.endsWith("/chat/end")) {
+                response.json(200, chat);
+            } else if (target.endsWith("/chat")) {
+                response.json(200, chat);
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "de".equals(locale) ? "de_DE.UTF-8" : "en_US.UTF-8");
+        var out = new StringWriter();
+        String drawn;
+        try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), terminal::terminal, null);
+            var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
+            terminal.type(keys);
+            var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
+            var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
+            WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
+            drawn = terminal.rawOutput();
+        }
+        return out.toString() + "\n" + drawn;
+    }
+
+    private static String planChat(String chatId, String proposal) {
+        return """
+                            {"id":"%1$s","subject":{"kind":"plan","id":"fix-relay"},
+                             "role":{"name":"replan","model":"sonnet"},"scope":"plan",
+                             "state":"chat.turn","context":{"knows":[],"as_of":"2026-10-19T10:00:00Z"},
+                             %2$s
+                             "turns":[]}
+                            """.formatted(chatId, proposal);
     }
 
     private static void assertSix(String kind, String dative) {
