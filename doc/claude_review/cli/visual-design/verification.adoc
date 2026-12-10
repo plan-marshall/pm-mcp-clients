@@ -27,12 +27,12 @@ link:../README.adoc[CLI Review] » link:README.adoc[Visual Design] » Verificati
 
 |CLI-VD-V-02
 |CLI-VD-S-02
-|No single string or character literal carries a raw `ESC[` styling sequence outside `Style` — the spellings the guard
-reads are `\u001b[` (either case of the `b`), `\033[`, `\33[` and a literal escape character — and none carries a glyph
-literal outside `Glyphs`; the guard reads each literal on its own, so a sequence split across two literals, or one
-written as another escape (`\x1b[`), is not caught. The guard's one exemption is
-the two input-key constants of the key registry, `\u001b[5~` and `\u001b[6~` (page up and page down,
-`TuiKeyRegistry.java:124-125`), which are keys and not styling.
+|No single string or character literal carries a raw `ESC[` styling sequence outside `Style`, and none carries a glyph
+literal outside `Glyphs`. The guard reads each literal on its own and matches the spellings `\u001b[` (one `u`),
+`\033[`, `\33[` and a literal escape character; a sequence split across two literals, a `[` written as an escape
+(`\033\13331m`), or a character written with several `u`s (`\uuu001b[`, `\uuu2713`) is not caught. Its exemptions are
+`Glyphs.java` for the glyph rule, `Style.java` for the CSI rule, and the two input-key values `\u001b[5~` and `\u001b[6~`,
+which are exempt by value in any source file — keys, not styling.
 
 _Note of 2026-12-10 (PLAN-253):_ the check was worded "No raw `ESC[` and no glyph literal outside `Style` and
 `Glyphs`", which the guard never proved: `RawEscapeGuardTest` exempts `INPUT_KEY_CSI`, and its Javadoc gives the
