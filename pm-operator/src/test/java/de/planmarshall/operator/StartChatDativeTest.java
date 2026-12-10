@@ -26,7 +26,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 
@@ -123,9 +122,9 @@ class StartChatDativeTest {
     @Test
     @DisplayName("a new chat says the earlier one stays with the subject, in German and in English")
     void newChatNamesTheEarlierOne() throws Exception {
-        var german = dative("de", "neu\nj\nv\n", planChat("C-1", ""), (posted, stream) -> {
+        var german = dative("de", "neu\nj\nv\n", planChat("C-1", ""), stream -> {
         });
-        var english = dative("en", "new\ny\nq\n", planChat("C-1", ""), (posted, stream) -> {
+        var english = dative("en", "new\ny\nq\n", planChat("C-1", ""), stream -> {
         });
 
         assertAll(
@@ -139,13 +138,14 @@ class StartChatDativeTest {
     @Test
     @DisplayName("a new chat beside an open proposal names the subject in the body, in German and English")
     void newChatBesideAProposalNamesTheSubject() throws Exception {
+        var change = "c-" + Generators.letterStrings(4, 8).next();
         var proposal = """
                             "proposal": {"turn_id": "T-9", "reply_turn_id": "T-8", "kind": "revision",
-                              "summary": "a change", "applies": {"key": "chat.applies.after_task",
-                              "args": {"task_id": "TASK-4"}}, "state": "open"},""";
-        var german = dative("de", "neu\nn\nv\n", planChat("C-1", proposal), (posted, stream) -> {
+                              "summary": "%s", "applies": {"key": "chat.applies.after_task",
+                              "args": {"task_id": "TASK-4"}}, "state": "open"},""".formatted(change);
+        var german = dative("de", "neu\nn\nv\n", planChat("C-1", proposal), stream -> {
         });
-        var english = dative("en", "new\nn\nq\n", planChat("C-1", proposal), (posted, stream) -> {
+        var english = dative("en", "new\nn\nq\n", planChat("C-1", proposal), stream -> {
         });
 
         assertAll(
@@ -160,8 +160,8 @@ class StartChatDativeTest {
     @Test
     @DisplayName("a chat the operator ended elsewhere keeps the subject in the dative, in German and English")
     void endedElsewhereNamesTheSubject() throws Exception {
-        var german = dative("de", "hello\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
-        var english = dative("en", "hello\n\n", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
+        var german = dative("de", "", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
+        var english = dative("en", "", planChat("C-1", ""), StartChatDativeTest::endElsewhere);
 
         assertAll(
                             () -> assertTrue(german.contains("Beendet in web (iPad); der fr\u00fchere Chat bleibt bei "
@@ -174,8 +174,8 @@ class StartChatDativeTest {
     @Test
     @DisplayName("a carried proposal keeps the subject in the dative, in German and in English")
     void carriedProposalNamesTheSubject() throws Exception {
-        var german = dative("de", "hello\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
-        var english = dative("en", "hello\n\n", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
+        var german = dative("de", "", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
+        var english = dative("en", "", planChat("C-1", ""), StartChatDativeTest::carriedProposal);
 
         assertAll(
                             () -> assertTrue(german.contains("Der Vorschlag wurde \u00fcbernommen; der Chat ist beendet"
@@ -209,20 +209,17 @@ class StartChatDativeTest {
      */
     private String folded(String locale) throws Exception {
         var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
-        var turnPosted = new CountDownLatch(1);
         var requests = new CopyOnWriteArrayList<String>();
+        fixture.stop();
         fixture.start((request, response) -> {
             var target = request.target();
             requests.add(request.method() + " " + target);
             if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                // The notice is on the stream before the chat reads its first line: the dialogue
+                // prints it at that prompt, and the fold is the line this test reads.
                 try (var stream = response.events(200)) {
-                    fourNoticeLines(turnPosted, stream);
-                } catch (InterruptedException _) {
-                    Thread.currentThread().interrupt();
+                    fourNoticeLines(stream);
                 }
-            } else if (target.equals("/api/v1/plans/" + planId + "/chat/turns")) {
-                response.json(202, "{\"turn_id\":\"T-9\"}");
-                turnPosted.countDown();
             } else if (target.endsWith("/chat")) {
                 response.json(200, planChat("C-1", ""));
             } else {
@@ -239,7 +236,6 @@ class StartChatDativeTest {
             var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
             var display = "de".equals(locale) ? DISPLAY_DE : DISPLAY_EN;
             var carrier = "de".equals(locale) ? DATIVE_DE : DISPLAY_EN;
-            terminal.type("hello\n\n");
             var runner = Thread.ofPlatform().start(() -> {
                 try {
                     WorkChatDialogue.runOutcome(context, prompt, "plan", planId, display, carrier);
@@ -276,35 +272,27 @@ class StartChatDativeTest {
                             + terminal.rawOutput());
     }
 
-    /** One chat event the test sends at a named point. */
+    /** One chat event the test sends once the turn is posted. */
     @FunctionalInterface
     private interface StreamScript {
 
         /**
-         * @param posted the latch the turn's POST releases
          * @param stream the chat's event stream
-         * @throws IOException          on a stream failure
-         * @throws InterruptedException when the wait for the POST is interrupted
+         * @throws IOException on a stream failure
          */
-        void play(CountDownLatch posted, FakeRuntimeServer.EventStream stream) throws IOException, InterruptedException;
+        void play(FakeRuntimeServer.EventStream stream) throws IOException;
     }
 
-    private static void endElsewhere(CountDownLatch posted, FakeRuntimeServer.EventStream stream)
-                        throws IOException, InterruptedException {
-        posted.await(5, TimeUnit.SECONDS);
+    private static void endElsewhere(FakeRuntimeServer.EventStream stream) throws IOException {
         stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"operator\","
                             + "\"channel\":\"web\",\"device\":\"iPad\"}");
     }
 
-    private static void carriedProposal(CountDownLatch posted, FakeRuntimeServer.EventStream stream)
-                        throws IOException, InterruptedException {
-        posted.await(5, TimeUnit.SECONDS);
+    private static void carriedProposal(FakeRuntimeServer.EventStream stream) throws IOException {
         stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"proposal_carried\"}");
     }
 
-    private static void fourNoticeLines(CountDownLatch posted, FakeRuntimeServer.EventStream stream)
-                        throws IOException, InterruptedException {
-        posted.await(5, TimeUnit.SECONDS);
+    private static void fourNoticeLines(FakeRuntimeServer.EventStream stream) throws IOException {
         var lines = new ArrayList<String>();
         for (var task : List.of("TASK-1", "TASK-2", "TASK-3", "TASK-4")) {
             lines.add("{\"key\":\"chat.line.task_ended\",\"args\":{\"task_id\":\"" + task
@@ -313,8 +301,6 @@ class StartChatDativeTest {
         stream.send("chat.turn.completed", "{\"chat_id\":\"C-1\",\"turn_id\":\"T-8\",\"kind\":\"notice\","
                             + "\"status\":\"complete\",\"untrusted\":false,\"text\":\"\",\"refs\":[],\"lines\":["
                             + String.join(",", lines) + "]}");
-        stream.send("chat.turn.completed", "{\"chat_id\":\"C-1\",\"turn_id\":\"T-10\",\"kind\":\"message\","
-                            + "\"status\":\"complete\",\"untrusted\":false,\"text\":\"answered\",\"refs\":[]}");
     }
 
     /**
@@ -329,18 +315,15 @@ class StartChatDativeTest {
      */
     private String dative(String locale, String keys, String chat, StreamScript script) throws Exception {
         var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
-        var turnPosted = new CountDownLatch(1);
+        fixture.stop();
         fixture.start((request, response) -> {
             var target = request.target();
             if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                // Whatever the script sends is on the stream before the chat reads its first line, so
+                // the dialogue drains it at that prompt and no timer decides the path.
                 try (var stream = response.events(200)) {
-                    script.play(turnPosted, stream);
-                } catch (InterruptedException _) {
-                    Thread.currentThread().interrupt();
+                    script.play(stream);
                 }
-            } else if (target.equals("/api/v1/plans/" + planId + "/chat/turns")) {
-                response.json(202, "{\"turn_id\":\"T-9\"}");
-                turnPosted.countDown();
             } else if (target.endsWith("/chat/end")) {
                 response.json(200, chat);
             } else if (target.endsWith("/chat")) {

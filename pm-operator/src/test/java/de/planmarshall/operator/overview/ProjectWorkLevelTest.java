@@ -136,9 +136,12 @@ class ProjectWorkLevelTest {
         var withRevision = new ActivePlanSummary(planId, "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
                             2, 5, null, null, null, null, null, null, null, null,
-                            new QueuedRevision("chat-1", "turn-3", new ChatSubject(ChatSubjectKind.PLAN, planId),
+                            new QueuedRevision("chat-" + Generators.integers(1, 99).next(),
+                                                "T-" + Generators.integers(1, 99).next(),
+                                                new ChatSubject(ChatSubjectKind.PLAN, planId),
                                                 true, new MessageText("chat.applies.after_task",
-                                                                    Map.of("task_id", "TASK-4"))));
+                                                                    Map.of("task_id", "TASK-"
+                                                                                        + Generators.integers(1, 99).next()))));
         var without = new ActivePlanSummary(planId, "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
                             2, 5, null, null, null, null, null, null, null, null, null);

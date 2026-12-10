@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.cuioss.test.generator.Generators;
+import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -33,6 +35,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+@EnableGeneratorController
 @DisplayName("TuiKeyRegistry")
 class TuiKeyRegistryTest {
 
@@ -235,8 +238,10 @@ class TuiKeyRegistryTest {
     private static String levelFooter(TuiLevel.Kind kind, String locale) {
         return switch (kind) {
             case SYSTEM -> new SystemLevel(null, null, null, null).footer(locale);
-            case EPIC -> EpicViewLevel.ended(Clock.systemUTC(), "relay-docs", "pm-mcp-clients",
-                                "relay-docs", new EpicViewLevel.EndedNote("completed", null, null)).footer(locale);
+            case EPIC -> EpicViewLevel.ended(Clock.systemUTC(), "epic-" + Generators.letterStrings(4, 8).next(),
+                                "prj-" + Generators.letterStrings(4, 8).next(),
+                                "d-" + Generators.letterStrings(4, 8).next(),
+                                new EpicViewLevel.EndedNote("completed", null, null)).footer(locale);
             default -> TuiKeyRegistry.footer(kind, locale, 0);
         };
     }
@@ -256,7 +261,10 @@ class TuiKeyRegistryTest {
     @ParameterizedTest(name = "{0} {1} at {2} columns")
     @MethodSource("fiveLevelFooterArms")
     @DisplayName("each of the five levels keeps q leave and names a left-out key with ? more alone")
-    void fiveLevelFootersAtEightyAndOneTwentyColumns(TuiLevel.Kind kind, String locale, int width) {
+    void fiveLevelFootersAtEightyAndOneTwentyColumns(TuiLevel.Kind kind, String locale, int columns) {
+        // The frame reserves the terminal's last column before it fits the footer, so an 80-column
+        // terminal hands the line 79 cells (TuiLayout.render).
+        var width = columns - 1;
         var all = List.of(levelFooter(kind, locale).split(TuiKeyRegistry.SEPARATOR));
         var footer = TuiKeyRegistry.fit(all, width, locale);
         var parts = List.of(footer.split(TuiKeyRegistry.SEPARATOR, -1));
@@ -270,11 +278,11 @@ class TuiKeyRegistryTest {
         var leaveKey = kind == TuiLevel.Kind.PROJECTS ? "operator.projects.keys.leave"
                             : "operator.overview.keys.leave";
         var leave = "q " + MessageCatalogue.format(locale, leaveKey, Map.of());
-        var pinsTheOmissions = "en".equals(locale) && width == 80;
+        var pinsTheOmissions = "en".equals(locale) && columns == 80;
 
         assertAll(
                             () -> assertTrue(TuiLayout.displayWidth(footer) <= width,
-                                                width + " columns overflow: " + footer),
+                                                columns + " columns overflow: " + footer),
                             () -> assertFalse(footer.contains("\u2026"), "no key is cut in the middle: " + footer),
                             () -> assertTrue(body.contains(leave), "q leave is kept: " + footer),
                             () -> assertEquals(all.stream().filter(body::contains).toList(), body,

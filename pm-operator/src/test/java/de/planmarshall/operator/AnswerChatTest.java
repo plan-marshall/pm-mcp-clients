@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
@@ -243,20 +242,17 @@ class AnswerChatTest {
     @Test
     @DisplayName("the answered-elsewhere notice names the decision when the chat ends with it")
     void answeredElsewherePrintsItsNotice() throws Exception {
-        var turnPosted = new CountDownLatch(1);
         fixture.start((request, response) -> {
             var target = request.target();
             requests.add(request.method() + " " + target);
             if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
                 response.json(200, planEnvelope());
             } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
-                awaitPosted(turnPosted);
+                // The end is on the stream before the chat reads its first line: the dialogue drains
+                // it at that prompt, so no timer and no second request decides the path.
                 try (var stream = response.events(200)) {
                     stream.send("chat.ended", "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}");
                 }
-            } else if (target.equals(chatPath() + "/turns")) {
-                response.json(202, "{\"turn_id\":\"T-9\"}");
-                turnPosted.countDown();
             } else if (target.equals(chatPath())) {
                 response.json(200, openChat());
             } else {
@@ -264,31 +260,27 @@ class AnswerChatTest {
             }
         });
 
-        var code = run("en", "h\nhello\n\n", "answer", "Q-007", "-i");
+        var code = run("en", "h\n", "answer", "Q-007", "-i");
 
         assertAll(
                             () -> assertEquals(0, code, requests + " / " + err),
                             () -> assertTrue(out.toString().contains("Q-007 is answered; the chat has ended with it."),
-                                                out.toString()));
+                                                requests + " / " + out));
     }
 
     @Test
     @DisplayName("a hold the chat sees cleared prints its line at the next prompt")
     void holdReleasePrintsItsNotice() throws Exception {
-        var turnPosted = new CountDownLatch(1);
         fixture.start((request, response) -> {
             var target = request.target();
             if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
                 response.json(200, planEnvelope());
             } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
-                awaitPosted(turnPosted);
+                // The notice is on the stream before the chat reads its first line: the dialogue
+                // prints it at that prompt, so no timer decides it.
                 try (var stream = response.events(200)) {
                     stream.send("chat.turn.completed", holdClearedNotice());
-                    stream.send("chat.turn.completed", completedReply("T-10"));
                 }
-            } else if (target.equals(chatPath() + "/turns")) {
-                response.json(202, "{\"turn_id\":\"T-9\"}");
-                turnPosted.countDown();
             } else if (target.equals(chatPath())) {
                 response.json(200, openChat());
             } else {
@@ -296,12 +288,12 @@ class AnswerChatTest {
             }
         });
 
-        var code = run("en", "h\nhello\n\n", "answer", "Q-007", "-i");
+        var code = run("en", "h\nq\n", "answer", "Q-007", "-i");
 
+        var text = out + "\n" + terminalText;
         assertAll(
                             () -> assertEquals(0, code, requests + " / " + err),
-                            () -> assertTrue(out.toString().contains("hold cleared: the branch is free"),
-                                                out.toString()));
+                            () -> assertTrue(text.contains("hold cleared: the branch is free"), text));
     }
 
     @Test
@@ -368,14 +360,6 @@ class AnswerChatTest {
         }
         throw new AssertionError(marker + " was never drawn: " + out + " / " + requests + " / "
                             + terminal.rawOutput());
-    }
-
-    private static void awaitPosted(CountDownLatch turnPosted) {
-        try {
-            turnPosted.await(5, TimeUnit.SECONDS);
-        } catch (InterruptedException _) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     private String holdClearedNotice() {

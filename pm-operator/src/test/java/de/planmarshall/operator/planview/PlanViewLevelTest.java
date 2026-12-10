@@ -207,11 +207,13 @@ class PlanViewLevelTest {
     @DisplayName("a queued revision refused or lapsed at the runtime leaves no row")
     void queuedRevisionRemoved() throws Exception {
         var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.integers(1, 99).next();
+        var taskId = "TASK-" + Generators.integers(1, 99).next();
         var queued = TREE.replace("\"current_position_path\"",
-                            "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \"turn-3\","
+                            "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \"" + turnId + "\","
                                                 + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
                                                 + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
-                                                + " \"args\": {\"task_id\": \"TASK-4\"}}},\n"
+                                                + " \"args\": {\"task_id\": \"" + taskId + "\"}}},\n"
                                                 + "  \"current_position_path\"");
         var level = new PlanViewLevel(ProcessTree.fromJson(queued));
         var before = ids(level).contains(PlanViewLevel.REVISION_ROW_ID);

@@ -260,6 +260,7 @@ class EntryFlowTest {
         @ValueSource(strings = {"en_US.UTF-8", "de_DE.UTF-8"})
         @DisplayName("an arrival notice without a time prints no dangling since")
         void reportsArrivalNoticeWithoutATimeHasNoDanglingSince(String lang) throws Exception {
+            var count = Generators.integers(3, 9).next();
             fixture.start((request, response) -> {
                 if ("/api/v1/status".equals(request.target())) {
                     response.json(200, """
@@ -269,9 +270,9 @@ class EntryFlowTest {
                     response.json(200, "[]");
                 } else if ("/api/v1/reports".equals(request.target())) {
                     response.json(200, """
-                                        {"items":[],"unread_count":2,
+                                        {"items":[],"unread_count":%d,
                                          "has_older":false,"older_count":0}
-                                        """);
+                                        """.formatted(count));
                 } else {
                     response.send(404, null, "");
                 }
@@ -294,8 +295,8 @@ class EntryFlowTest {
                                 .orElse("");
             assertAll(
                                 () -> assertFalse(arrival.isBlank(), "the arrival notice is printed: " + text),
-                                () -> assertTrue(arrival.contains("2 "),
-                                                    "the line keeps the unread count: " + arrival),
+                                () -> assertTrue(arrival.contains(count + " "),
+                                                    "the line keeps the unread count " + count + ": " + arrival),
                                 () -> assertFalse(arrival.contains("since"),
                                                     "no dangling since: " + arrival),
                                 () -> assertFalse(arrival.contains("seit"),
