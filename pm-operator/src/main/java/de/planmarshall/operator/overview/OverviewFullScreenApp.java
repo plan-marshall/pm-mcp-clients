@@ -3264,7 +3264,15 @@ public final class OverviewFullScreenApp {
             String targetProjectId = null;
             if (kind == TuiLevel.Kind.OVERVIEW) {
                 var sel = stack.selected();
-                targetProjectId = sel != null ? sel.id() : null;
+                var overview = currentOverviewLevel.get();
+                var needsItem = sel != null && overview != null ? overview.needsItemOf(sel.id()) : null;
+                if (needsItem != null) {
+                    // A needs row's id names the item, never a project: its scope is the project the
+                    // item belongs to, and a machine item that belongs to none opens nothing.
+                    targetProjectId = needsItem.project() != null ? needsItem.project().id() : null;
+                } else {
+                    targetProjectId = sel != null ? sel.id() : null;
+                }
             } else if (kind == TuiLevel.Kind.PROJECT_BY_PLAN || kind == TuiLevel.Kind.PROJECT_BY_EPIC) {
                 targetProjectId = lvl.id();
             }
