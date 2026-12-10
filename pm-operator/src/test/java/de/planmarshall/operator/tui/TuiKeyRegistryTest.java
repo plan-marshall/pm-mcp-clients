@@ -213,7 +213,7 @@ class TuiKeyRegistryTest {
      * epic, the explorer and ended work ({@code 24-reports.adoc:105}, {@code 25-system.adoc:114}).
      */
     private static final List<TuiLevel.Kind> FIVE_LEVELS = List.of(TuiLevel.Kind.REPORTS,
-            TuiLevel.Kind.SYSTEM, TuiLevel.Kind.EPIC, TuiLevel.Kind.PROJECTS, TuiLevel.Kind.ENDED);
+                        TuiLevel.Kind.SYSTEM, TuiLevel.Kind.EPIC, TuiLevel.Kind.PROJECTS, TuiLevel.Kind.ENDED);
 
     static Stream<Arguments> fiveLevelFooterArms() {
         var arms = new ArrayList<Arguments>();

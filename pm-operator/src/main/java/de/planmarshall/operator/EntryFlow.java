@@ -452,13 +452,13 @@ public final class EntryFlow {
                     var locale = context.clientEnvironment().locale();
                     var arrivalLine = page.oldestUnreadTime() == null
                                         ? MessageCatalogue.format(locale, "report.arrival.line_now",
-                                                            Map.of("count", page.unreadCount()))
+                                        Map.of("count", page.unreadCount()))
                                         : MessageCatalogue.format(locale, "report.arrival.line",
-                                                            Map.of("count", page.unreadCount(), "time",
-                                                                                Display.time(locale,
-                                                                                                    page.oldestUnreadTime(),
-                                                                                                    Display.TimeStyle.SHORT,
-                                                                                                    context.clock())));
+                                        Map.of("count", page.unreadCount(), "time",
+                                                            Display.time(locale,
+                                                                                page.oldestUnreadTime(),
+                                                                                Display.TimeStyle.SHORT,
+                                                                                context.clock())));
                     var hint = MessageCatalogue.get(locale, "operator.reports.arrival_hint");
                     out.println(Glyphs.SQUARE + " " + arrivalLine + Glyphs.SEP + hint);
                 }

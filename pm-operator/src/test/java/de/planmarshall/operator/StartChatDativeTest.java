@@ -25,8 +25,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import de.planmarshall.api.message.MessageCatalogue;
 import de.planmarshall.api.testsupport.FakeRuntimeServer;
@@ -148,7 +150,7 @@ class StartChatDativeTest {
 
         assertAll(
                             () -> assertTrue(german.contains("Der offene Vorschlag (\u00c4nderung des Plans) wird"
-                                                + " verworfen; der fr\u00fchere Chat bleibt bei " + DATIVE_DE + "."),
+                                                                    + " verworfen; der fr\u00fchere Chat bleibt bei " + DATIVE_DE + "."),
                                                 german),
                             () -> assertFalse(german.contains("bei " + DISPLAY_DE), german),
                             () -> assertTrue(english.contains("The open proposal (Change to the plan) is dropped;"
@@ -208,7 +210,7 @@ class StartChatDativeTest {
     private String folded(String locale) throws Exception {
         var planId = "plan-" + Generators.letterStrings(4, 8).next().toLowerCase();
         var turnPosted = new CountDownLatch(1);
-        var requests = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var requests = new CopyOnWriteArrayList<String>();
         fixture.start((request, response) -> {
             var target = request.target();
             requests.add(request.method() + " " + target);
@@ -268,7 +270,7 @@ class StartChatDativeTest {
                                 || String.join("\n", terminal.screen().lines()).contains(needle)) {
                 return;
             }
-            java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
         }
         throw new AssertionError(needle + " was never drawn: " + requests + " / " + out + " / "
                             + terminal.rawOutput());
