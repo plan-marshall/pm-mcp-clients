@@ -1790,6 +1790,7 @@
    */
   .settings-section :global(.field),
   .settings-section :global(.radio-group),
+  .settings-section :global(.credential-entry),
   .settings-section .field-row,
   .settings-section .form-footer {
     max-width: 480px;

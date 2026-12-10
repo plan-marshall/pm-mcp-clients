@@ -208,7 +208,9 @@
    */
   function scrollCurrentIntoView(): void {
     if (!columnElement) return;
-    const currentId = activePlanId || activeEpicId;
+    // The explicit object the column was drawn for wins over a retained store selection: after an
+    // epic opens, `selectedPlanId` can still name the plan the view left.
+    const currentId = currentEpicId || currentPlanId || activeEpicId || activePlanId;
     if (!currentId) return;
     const row = columnElement.querySelector<HTMLElement>(
       `[data-testid="work-item-${CSS.escape(currentId)}"]`,
