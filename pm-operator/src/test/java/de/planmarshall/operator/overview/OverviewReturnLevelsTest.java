@@ -9,6 +9,7 @@
  */
 package de.planmarshall.operator.overview;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -282,6 +283,52 @@ class OverviewReturnLevelsTest {
 
         assertEquals(TuiLevel.Kind.PROJECT_BY_PLAN, app.stack().level().kind());
         assertEquals(first + "-plan", app.stack().selected().id());
+    }
+
+    @Test
+    @DisplayName("E on a needs row opens the ended work of the item's project, never the row's encoded id")
+    void endedLevelOfANeedsRowUsesTheItemsProject() throws Exception {
+        bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
+        bodyOf.put("/api/v1/machine/needs-operator", "{\"page\":1,\"total_pages\":1,\"has_newer\":false,"
+                            + "\"has_older\":false,\"total\":1,\"items\":[{\"kind\":\"decision\","
+                            + "\"link\":\"/api/v1/decisions/Q-042\",\"project\":{\"id\":\"" + first
+                            + "\",\"title\":\"" + first + "\"},\"plan\":{\"id\":\"" + first + "-plan\",\"title\":\""
+                            + first + " plan\"},\"since\":\"2026-10-20T11:00:00Z\",\"blocks\":\"plan\"}]}");
+        bodyOf.put("/api/v1/projects/" + first + "/ended?page=1", endedPage(first, 1, false, first + "-old"));
+        open(OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var needsRow = rowIds().stream().filter(id -> id.startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX))
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("no needs row: " + rowIds()));
+        app.stack().select(needsRow);
+
+        keys.handle(TuiKeyAction.ENDED);
+
+        var title = app.stack().level().title();
+        assertAll(
+                            () -> assertEquals(TuiLevel.Kind.ENDED, app.stack().level().kind()),
+                            () -> assertFalse(title.contains("%3A"), "the encoded row id became the scope: " + title),
+                            () -> assertTrue(title.contains(first), "the ended work names the item's project: " + title),
+                            () -> assertTrue(rowIds().contains(first + "-old"), rowIds().toString()));
+    }
+
+    @Test
+    @DisplayName("E on a needs row that belongs to no project opens nothing")
+    void endedLevelOfAPlacelessNeedsRowOpensNothing() throws Exception {
+        bodyOf.put("/api/v1/projects", "{\"projects\":[" + summary(first) + "]}");
+        bodyOf.put("/api/v1/machine/needs-operator", "{\"page\":1,\"total_pages\":1,\"has_newer\":false,"
+                            + "\"has_older\":false,\"total\":1,\"items\":[{\"kind\":\"credential\","
+                            + "\"link\":\"/api/v1/credentials/github\",\"since\":\"2026-10-20T09:00:00Z\","
+                            + "\"blocks\":\"nothing\"}]}");
+        open(OverviewFullScreenApp.InitialSelection.DEFAULT);
+        var needsRow = rowIds().stream().filter(id -> id.startsWith(ProjectsOverviewLevel.NEEDS_ITEM_PREFIX))
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("no needs row: " + rowIds()));
+        app.stack().select(needsRow);
+
+        keys.handle(TuiKeyAction.ENDED);
+
+        assertEquals(TuiLevel.Kind.OVERVIEW, app.stack().level().kind(),
+                            "a row that names no project opens no scope: " + app.stack().level().title());
     }
 
     @Test
