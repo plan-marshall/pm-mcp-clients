@@ -18,6 +18,20 @@ code: the checks whose *Where* names a test cite that test's green run in the re
 that need a screen cite the files `ScreenCaptureIT` of the `cli-pty-dialogue-harness` wrote on a real pseudo-terminal.
 Nothing that was found was fixed.
 
+The evidence this record cites has four kinds, and only the capture sets themselves are in the repository. The
+*capture sets* are committed as `pm-operator/src/test/resources/screen-captures/{set}.txt`, one capture per line; their
+*outputs* are written below `pm-operator/target/screens/{set}/` and are not committed, so a reader regenerates rather
+than reads them: `./mvnw -pl pm-operator verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens={set}` runs
+one set, and `-Dpm.screens.out` moves the output, as `doc/design/terminal-client/27-tui-testing.adoc:152-166` states.
+The *test reports* below `pm-operator/target/surefire-reports/` and `pm-operator/target/failsafe-reports/` are not
+committed either; the run that writes them is the build `CLAUDE.md` names, `./mvnw verify -Pintegration-tests` for the
+integration tests and `./mvnw package` for the module tests. The *validator reports* of `verify-links` and
+`docs review` are not committed: they live under the main checkout's `.plan/temp/`, and the same validators write them
+again with their `--report` and `--output` paths (<<doc-review,The Review of This File>> names this record's three).
+The *job logs* of the builds are not committed either — the build server keeps them under
+`.plan/local/marshalld/job-logs/` in the worktree and no other run reproduces them, so a reader who cannot reach them
+reads the test reports instead. Nothing under `target/` or `.plan/` belongs to the pull request.
+
 Totals: of 21 checks, 7 `pass`, 8 `fail`, and 6 `not verified`. Each `fail` is routed as one `finding` message to the
 epic inbox of `ui-improvements`, except `CLI-UX-V-03`, which fails against its own wording and is corrected in this
 record.
@@ -521,10 +535,10 @@ exemption is sound engineering and the finding points at whichever of the two sh
 * *The three analysis matrices carry no verdict to move*: the Expected Surface names
 link:../cli/visual-design/analysis.adoc[visual-design/analysis.adoc] (64 lines),
 link:../cli/cross-cutting/analysis.adoc[cross-cutting/analysis.adoc] (48 lines) and
-link:../cli/ux/analysis.adoc[ux/analysis.adoc] (125 lines); none holds a verdict column or a `conforms`/`partial`
-matrix at this head. The only verdict matrix is link:../cli/use-cases/analysis.adoc[use-cases/analysis.adoc], which the
-Expected Surface does not name and whose rows these checks do not move. Nothing was moved, and nothing was written
-into those three files.
+link:../cli/ux/analysis.adoc[ux/analysis.adoc] (125 lines); read again at the head of this plan (2026-12-10,
+`45435bac`), none holds a verdict column or a `conforms`/`partial` matrix. The only verdict matrix is
+link:../cli/use-cases/analysis.adoc[use-cases/analysis.adoc], which the Expected Surface does not name and whose rows
+these checks do not move. Nothing was moved, and nothing was written into those three files.
 
 * *`CLI-CC-V-02`'s `E` case also exposes an empty level*: the ended-work level opened from a "Needs you" row shows
 `Nothing in <uri>` rather than refusing the scope. It is reported inside the `CLI-CC-V-02` finding, not as a separate
