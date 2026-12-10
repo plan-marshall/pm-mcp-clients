@@ -180,6 +180,38 @@ class PlanViewLevelTest {
                             () -> assertFalse(line.contains("null"), line));
     }
 
+    @Test
+    @DisplayName("a paused plan's queued revision applies when the plan starts again")
+    void queuedRevisionOfAPausedPlan() throws Exception {
+        var paused = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"paused\"")
+                            .replace("\"current_position_path\"",
+                                                "\"queued_revision\": {\"chat_id\": \"chat-1\", \"turn_id\": \"turn-3\","
+                                                                    + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
+                                                                    + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
+                                                                    + " \"args\": {\"task_id\": \"TASK-4\"}}},\n"
+                                                                    + "  \"current_position_path\"");
+        var line = new PlanViewLevel(ProcessTree.fromJson(paused)).rows("en").stream()
+                            .filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+
+        assertAll(
+                            () -> assertTrue(line.contains("applies when fix-relay starts again"), line),
+                            () -> assertTrue(line.contains("h) chat"), line),
+                            () -> assertFalse(line.contains("after TASK-4"), line));
+    }
+
+    @Test
+    @DisplayName("a queued revision refused or lapsed at the runtime leaves no row")
+    void queuedRevisionRemoved() throws Exception {
+        var view = view();
+
+        assertAll(
+                            () -> assertFalse(ids(view).contains(PlanViewLevel.REVISION_ROW_ID), ids(view).toString()),
+                            () -> assertFalse(view.rows("en").stream().map(TuiRow::line)
+                                                .anyMatch(line -> line.contains("Revision from the chat")),
+                                                view.rows("en").toString()));
+    }
+
     private static String revisionLine(String revisionJson) throws Exception {
         var queued = TREE.replace("\"current_position_path\"",
                             "\"queued_revision\": " + revisionJson + ",\n  \"current_position_path\"");

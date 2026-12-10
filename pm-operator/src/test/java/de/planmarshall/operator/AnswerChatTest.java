@@ -215,6 +215,20 @@ class AnswerChatTest {
                             () -> assertTrue(out.toString().contains("with enrich"), out.toString()));
     }
 
+    @Test
+    @DisplayName("r) reject drops the open proposal and the chat goes on")
+    void rejectDropsTheProposal() throws Exception {
+        serve(planEnvelope(), answerProposal("merge main into the branch"));
+        var code = run("en", "h\nr\nq\nl\n", "answer", "Q-007", "-i");
+
+        assertAll(
+                            () -> assertEquals(0, code, err.toString()),
+                            () -> assertTrue(requests.contains("POST " + chatPath() + "/proposal/reject"),
+                                                requests.toString()),
+                            () -> assertFalse(requests.contains("POST " + chatPath() + "/proposal/accept"),
+                                                requests.toString()));
+    }
+
     private String setupEnvelopeWithRole(String question) {
         return """
                             {
