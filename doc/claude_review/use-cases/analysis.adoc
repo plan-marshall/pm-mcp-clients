@@ -131,9 +131,9 @@ words", so that clause of the use case is unmeasured.
 |See What Runs, Across Projects
 |`not verified`
 |Projects, by plan, by epic and ended work are present, and both groupings hold the same plans; the epic head's
-counts are computed from the rows it draws, and the epic resource's own `running_plans_count` is a separate number
-(UC-V-08). The ended work's read-only chat is `not verified` because no scenario declares the ended detail route, so
-that clause of the use case is unmeasured.
+counts are computed from the rows it draws, and the count itself is a code defect — it counts a paused plan as running
+— reported by `PLAN-253`'s landing (UC-V-08). The ended work's read-only chat is `not verified` because no scenario
+declares the ended detail route, so that clause of the use case is unmeasured.
 
 |link:{uc}/03-plans.adoc#UC-PLN-5[UC-PLN-5]
 |Follow an Epic

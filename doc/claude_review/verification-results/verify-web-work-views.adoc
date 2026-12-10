@@ -181,9 +181,10 @@ the last event" (`uc-v-08-findings-review-en-light-1440.png`).
 plans the view draws for the epic (`OverviewView.svelte:1065-1070`, drawn at `:1584`; the label is
 `overview.epic.plans={running} running · {staged} staged`), so the head matches the rows it draws. The number itself is
 wrong: `running-work.json` gives `relay-hardening` `running_plans_count` 1 and the design counts a paused plan as paused,
-never as running (`../shared/epic-view.adoc`: "1 shipped · 1 running · 1 paused · 1 staged"), while two plans carry the
-epic's id — `fix-relay` (`running`) and `relay-metrics` (`paused`, `epic_id: relay-hardening`) — so the web app reads
-"2 running" where the epic resource and the terminal's overview both read 1 (`../terminal-client/15-overview.adoc:143`).
+never as running (`../../design/shared/epic-view.adoc`: "1 shipped · 1 running · 1 paused · 1 staged"), while two plans
+carry the epic's id — `fix-relay` (`running`) and `relay-metrics` (`paused`, `epic_id: relay-hardening`) — so the web app
+reads "2 running" where the epic resource and the terminal's overview both read 1
+(`../../design/terminal-client/15-overview.adoc:143`).
 That is a *code defect* of the count, reported in this plan's landing message and not fixed here (documents only).
 `drop-legacy-api` carries no `epic_id` and falls under "without epic"; the earlier "five named plans against three
 drawn" compared `staged_plans_count` with rows, which is a reading error. The clause "Epic counts match the rows"
@@ -445,14 +446,15 @@ One row stays open as a defect: **UC-PLN-1** (`partial`, the plan tree draws six
 there, with the clauses the record did verify named beside it. A contradicted or absent behaviour is what keeps a row
 `partial` or `missing`.
 
-The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the one disagreeing pair it keeps (the
-freed size) is in the finding below.
+The cross-cutting analysis carries no verdict matrix; `CC-V-08` moves no row, and the two disagreeing pairs it keeps
+(the freed size and the cleanup's counts) are in the finding below.
 
 [#results]
 == What the Checks Found
 
 Five checks fail and are routed to the epic inbox of `ui-improvements`: four as one `finding` message each, and
-`UC-V-06` twice (the filing fact below). `UC-V-08` is `not verified`, not a defect and not a `pass`: see its row.
+`UC-V-06` twice (the filing fact below). `UC-V-08` is `not verified`, not a `pass`, and its row reports the count defect
+it met.
 
 . *`UX-V-04`* — three views set their own page width, outside the test's reach: `SettingsView.svelte:1739`, `CleanupView.svelte:704`, `ProjectExplorerView.svelte:1698`. Plans concerned: the settings place (PLAN-60), the cleanup view (PLAN-54) and the projects lens (PLAN-59).
 
@@ -465,8 +467,9 @@ Five checks fail and are routed to the epic inbox of `ui-improvements`: four as 
 . *`CC-V-08`* — the cleanup's freed size reads "frees 1.3 GB" on its page (the selected items) and "frees 1.9 GB" in the system banner (the summary total), with neither labelled as selection or total and no "showing n of m"; and its summary names 12 plans over a detail list of three plan items of two projects, the second project declaring 10 plans with one item (`reports-and-system.json`). Plan concerned: `PLAN-54-web-reports-and-designer` (the cleanup). The overview's epic counts are no pair of numbers but a count defect of their own (`UC-V-08`: a paused plan counted as running), reported in this plan's landing message. The draining banner is no longer part of the finding (see its row).
 
 The filing has one fact worth recording, because an earlier draft read it wrong: the inbox messages `-004` and `-005`
-both file `UC-V-06` (the same six-phase defect), and no message files `UC-V-08` because it is not a defect. The six
-messages of `rb-65-verify-web-work-views` therefore cover five checks, not six, and no `-005` is a `UC-V-08` finding.
+both file `UC-V-06` (the same six-phase defect), and no message files `UC-V-08`, because the walk judged it no app
+defect; the count defect found afterwards is reported by this plan's landing. The six messages of
+`rb-65-verify-web-work-views` therefore cover five checks, not six, and no `-005` is a `UC-V-08` finding.
 
 [#residue]
 == Residue
