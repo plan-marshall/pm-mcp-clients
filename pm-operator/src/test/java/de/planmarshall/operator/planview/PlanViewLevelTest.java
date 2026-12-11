@@ -181,8 +181,31 @@ class PlanViewLevelTest {
     }
 
     @Test
-    @DisplayName("a paused plan's queued revision applies when the plan starts again")
+    @DisplayName("a paused plan's queued revision prints the point the runtime names")
     void queuedRevisionOfAPausedPlan() throws Exception {
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.letterStrings(4, 8).next();
+        var paused = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"paused\"")
+                            .replace("\"current_position_path\"",
+                                                "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \""
+                                                                    + turnId + "\","
+                                                                    + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
+                                                                    + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.on_start\","
+                                                                    + " \"args\": {}}},\n"
+                                                                    + "  \"current_position_path\"");
+        var line = new PlanViewLevel(ProcessTree.fromJson(paused)).rows("en").stream()
+                            .filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+
+        assertAll(
+                            () -> assertTrue(line.contains("applies when fix-relay starts again"), line),
+                            () -> assertTrue(line.contains("h) chat"), line),
+                            () -> assertFalse(line.contains("after TASK-4"), line));
+    }
+
+    @Test
+    @DisplayName("a paused plan's revision that names a task boundary keeps it")
+    void queuedRevisionOfAPausedPlanKeepsItsTaskBoundary() throws Exception {
         var chatId = "chat-" + Generators.letterStrings(4, 8).next();
         var turnId = "T-" + Generators.letterStrings(4, 8).next();
         var paused = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"paused\"")
@@ -197,10 +220,10 @@ class PlanViewLevelTest {
                             .filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
                             .map(TuiRow::line).findFirst().orElse("");
 
+        // The runtime's point decides, not the plan's state (the old override would print on_start).
         assertAll(
-                            () -> assertTrue(line.contains("applies when fix-relay starts again"), line),
-                            () -> assertTrue(line.contains("h) chat"), line),
-                            () -> assertFalse(line.contains("after TASK-4"), line));
+                            () -> assertTrue(line.contains("applies after TASK-4"), line),
+                            () -> assertFalse(line.contains("starts again"), line));
     }
 
     @Test

@@ -61,7 +61,7 @@
     label: string;
     /** Draws the chip look of a pull request instead of the text look. */
     chip?: boolean;
-    /** The element's test hook, so a view keeps the selector its end-to-end specs use. */
+    /** The element's test hook, so a test keeps a stable selector for the link. */
     testid?: string;
   }
 

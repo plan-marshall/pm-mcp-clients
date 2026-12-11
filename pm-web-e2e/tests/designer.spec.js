@@ -280,6 +280,34 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
     await expect(page.getByTestId('unit-remove-landing.pull-request')).toHaveCount(0);
   });
 
+  test('keeps the page inside the viewport at tablet and desktop widths (VD-V-08)', async ({
+    page,
+  }) => {
+    // The intake shows from 768 px up, and at 768 the shell rail leaves too little room for the
+    // segmented control's unwrapped options: the last option's right edge reached 769.28 px on a
+    // 768 px window before PLAN-258 (the verification's 16 px is `scrollWidth - clientWidth`, the
+    // vertical scrollbar included). The offender's edge is what this case pins.
+    for (const width of [768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByTestId('intake-mode-control')).toBeVisible();
+
+      const measured = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const options = Array.from(doc.querySelectorAll('.segmented-control__option'));
+        return {
+          overflow: doc.scrollWidth - doc.clientWidth,
+          clientWidth: doc.clientWidth,
+          rightEdge: Math.max(...options.map((option) => option.getBoundingClientRect().right)),
+        };
+      });
+      expect(measured.overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(1);
+      // The offender the verification named: an option whose right edge sits past the client width.
+      expect(measured.rightEdge, `segmented control right edge at ${width}px`).toBeLessThanOrEqual(
+        measured.clientWidth + 1,
+      );
+    }
+  });
+
   test('is read only at phone width with Validate kept', async ({ page }) => {
     await page.setViewportSize({ width: 600, height: 900 });
 

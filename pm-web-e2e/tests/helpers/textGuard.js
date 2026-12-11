@@ -11,7 +11,8 @@
  * `data-dsl-token` (where the workflow editor names exact unit/block/icon identifiers), and in chips
  * whose class token starts with `badge`, `chip` or `tag` (`badge--danger`, `badge-subject`); a
  * prefixed tag such as `entry-kind-tag` or `status-tag` is read, because there the raw identifier
- * is the defect. The other four rules (`placeholder`, `iso-time`, `emoji`, `foreign-word`) report
+ * is the defect. Each of these skips silences the whole subtree below the element, not only the
+ * element's own text. The other four rules (`placeholder`, `iso-time`, `emoji`, `foreign-word`) report
  * everywhere outside model-written content, including inside chips/badges and `aria-label`/`title`
  * attributes.
  *
@@ -32,7 +33,7 @@
  * Evidence for the review `doc/claude_review/cross-cutting/proposals.adoc#CC-P-09`.
  */
 
-/** Rule names, the vocabulary a report and the baseline use. */
+/** Rule names, the vocabulary a report uses. */
 export const TEXT_GUARD_RULES = Object.freeze([
   'raw-enum',
   'state-id',
@@ -64,7 +65,7 @@ const FOREIGN_INTERFACE_WORDS = Object.freeze({
 /**
  * The word the guard records for an ISO timestamp.
  *
- * The timestamps a runtime reports are generated per run, so the baseline compares the rule
+ * The timestamps a runtime reports are generated per run, so a report compares the rule
  * that fired, not the instant that happened to be rendered.
  */
 const ISO_TIME_PLACEHOLDER = '<iso-time>';
@@ -83,7 +84,7 @@ const SETTLE_QUIET_WINDOWS = 3;
  *
  * @param {{ foreignWords: Array<string>, isoPlaceholder: string }} options
  * @returns {Array<{ rule: string, word: string, context: string }>} the violations, sorted by
- *   rule and then word, so a baseline entry has one stable position
+ *   rule and then word, so a report entry has one stable position
  */
 function collectInPage({ foreignWords, isoPlaceholder }) {
   const SKIPPED_SUBTREES = '[data-model-text], script, style, noscript, template, svg, head';

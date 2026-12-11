@@ -83,7 +83,7 @@ The gate canonical (`quality-gate`, `verify -Ppre-commit`) ran through the build
 worktree at `a323da75`, routed to the build daemon (`mechanism=daemon_longpoll`): `status: success`, `exit_code: 0`, log
 `.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-11-123901.log`. The seam's build result reports 6178
 tests executed and 219 s; the Maven log it names reports `BUILD SUCCESS`, `Test Files 206 passed (206)` and `Tests 4271
-passed (4271)`, with `src/styles/stylelint.test.ts (33 tests)` among them. The PR body names the run at the final head.
+passed (4271)`, with `src/styles/stylelint.test.ts (33 tests)` among them. The gate run this record cites is at `a323da75`; the merge head (`be4fc460`) was not itself gated — the delta since the gated head is documents only.
 
 [#dependencies]
 == Verify-First: The Dependency Plans
@@ -138,8 +138,9 @@ the spec and a baseline, so it stays `not verified` and the by-eye captures are 
 `document.documentElement.scrollWidth - clientWidth`; 69 are `0`. `/designer` at 768 px overflows by 16 px
 (`scrollWidth` 769, `clientWidth` 753); the offender is `button.segmented-control__option`, whose right edge is at
 769 px. Screenshot: `vd-v-08-designer-en-light-768.png`.
-|`mobile.spec.js` covers 320 and 375 px only; the 768 px case is not in it, and the Standing Constraints forbid
-extending tests, so the sweep was measured in the browser.
+|`mobile.spec.js` measures 320 and 375 px as phones and sweeps 12 routes at 390 px; it measures none at 768, 1280 or
+1920, and the Standing Constraints forbid extending tests here, so the sweep was measured in the browser. Since
+PLAN-258 `designer.spec.js` carries the 768, 1280 and 1920 px case.
 
 |link:../visual-design/verification.adoc[VD-V-09]
 |`pass`
@@ -172,7 +173,9 @@ four answers are recorded and the check stays `not verified`, never `pass`.
 `UX-P-07`, `UX-P-08`, `UX-P-10`. An `open` proposal is neither done nor dropped. The `doc-review` clause is
 `not verified`: the tool lives in the sibling repository, and the replacement validator
 (`pm-documents:ref-asciidoc:asciidoc validate`) over `doc/design/web-app` reports 68 errors in 19 of 26 files; all 68
-are the validator's page-header rules, which the design documents do not carry by their own convention.
+are the validator's page-header rules, which the design documents do not carry by a single convention: nine of the 26
+files of `doc/design/web-app` carry the full header (`:toc-title:`, `:sectnums:`, `:source-highlighter:`) and 17 carry the
+short one. The choice of one convention is open.
 |The 2026-12-09 landing of PLAN-74 predicted this verdict: the open proposals fail it, and that is a correct verdict.
 
 |link:../ux/verification.adoc#targets[UX targets T1-T5]
@@ -190,7 +193,7 @@ The three analysis documents the Expected Surface names — link:../visual-desig
 link:../cross-cutting/analysis.adoc[Cross-Cutting, Analysis] and link:../ux/analysis.adoc[UX, Analysis] — carry no
 verdict-per-check matrix. Two claims they do carry were moved where a check proves a change:
 
-. *Cross-cutting, the text guard.* The analysis said the e2e guard "checks contrast, not words"; since PLAN-73 it reads the rendered text of every declared view in `de` and `en` and fails on any violation it reports (raw enums and state ids inside a chip or badge are skipped by design, and `text-guard.spec.js` tests that exclusion), which `CC-V-01`'s failing mode verified, and the cause is rewritten as a fact of the review that is now resolved.
+. *Cross-cutting, the text guard.* The analysis said the e2e guard "checks contrast, not words"; since PLAN-73 it reads the rendered text of every declared view in `de` and `en` and fails on any violation it reports (raw enums and state ids are skipped inside a `badge`, `chip` or `tag` class, a `code`, `pre`, `kbd` or `samp` element, and a `data-dsl-token` subtree — each skip silences the whole subtree, and a class that merely contains `tag`, such as `entry-kind-tag`, is read; `text-guard.spec.js` tests both sides), which `CC-V-01`'s failing mode verified, and the cause is rewritten as a fact of the review that is now resolved.
 
 . *Visual design, the danger at rest.* The "Build Against Its Own Design" table names filled red buttons at rest (`VD-F-06`); the 2026-12-11 walk measured no danger background at rest on the thirteen views it reached, and the same walk's remaining findings are recorded in a dated paragraph beside the table.
 
@@ -231,8 +234,9 @@ Four checks fail and are routed to the epic inbox of `ui-improvements` as one `f
 * *A second person was not available.* `VD-V-10` was answered by the operator alone and without reasons, so it is
   `not verified` with the four answers recorded; T1-T5 is `not verified` too, and no task was re-measured.
 
-* *The AsciiDoc validator is not `doc-review`.* Its page-header rules do not match the design documents' convention and
-  the 68 errors are not a statement about the design text; the `doc-review` clause of `UX-V-13` stays `not verified`.
+* *The AsciiDoc validator is not `doc-review`.* Its page-header rules do not match a single design convention: nine of
+  the 26 files of `doc/design/web-app` carry the full header and 17 the short one. The 68 errors are not a statement about
+  the design text; the `doc-review` clause of `UX-V-13` stays `not verified`, and the choice of one convention is open.
 
 [#cited]
 == The Cited Evidence, Summarised

@@ -128,6 +128,36 @@ class ChatRevisionQueueTest {
         }
 
         @Test
+        @DisplayName("queues it for the start of a paused plan, as the runtime's specification names it")
+        void pausedPlanAppliesOnStart() throws Exception {
+            var routes = ChatRoutes.plan(PLAN);
+            try (var runtime = ordered(CHAT_STATE)) {
+                broadcast(runtime, "plan.paused", Map.of(PLAN_ID, PLAN, "state", "paused", "channel", "cli"));
+                open(runtime, routes);
+                var proposal = propose(runtime, routes);
+                // The stream is read as the accept's events flow, as in the running-plan case.
+                try (var stream = openStream(runtime, "/api/v1/plans/" + PLAN + "/events")) {
+                    answer(runtime, routes.accept(), proposal);
+
+                    var queued = queuedRevision(runtime);
+                    assertAll("the paused plan's queued revision",
+                            () -> assertNotNull(queued, "the plan carries its queued revision"),
+                            () -> assertEquals("chat.applies.on_start", queued.applies().key()),
+                            () -> assertTrue(queued.applies().args().isEmpty(),
+                                    "the start waits for no task id"));
+                    // Read the stream: the announcement must carry the same on_start point.
+                    var announced = planRevisionQueued(stream.events(), proposal.turnId());
+                    assertAll("the announced revision",
+                            () -> assertEquals("chat.applies.on_start",
+                                    Objects.requireNonNull(announced.queuedRevision()).applies().key()),
+                            () -> assertTrue(
+                                    Objects.requireNonNull(announced.queuedRevision()).applies().args().isEmpty()));
+                    assertActivityChanged(stream.events());
+                }
+            }
+        }
+
+        @Test
         @DisplayName("refuses it at the boundary where the plan moved on meanwhile")
         void refusesAtTheBoundary() throws Exception {
             var routes = ChatRoutes.plan(PLAN);

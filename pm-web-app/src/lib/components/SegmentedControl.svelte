@@ -96,6 +96,7 @@
 <style>
   .segmented-control {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     padding: 2px;
     border: 1px solid var(--color-border);

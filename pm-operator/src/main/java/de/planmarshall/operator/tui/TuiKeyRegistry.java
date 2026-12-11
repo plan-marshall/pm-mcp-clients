@@ -342,16 +342,17 @@ public final class TuiKeyRegistry {
 
     /**
      * Fills a footer of already rendered cells into the width the terminal offers. All cells fit
-     * when their line does. Otherwise the cells are kept in their order until the next one would
-     * not fit whole beside the overflow cell, and the line ends with the cells that were left out
-     * ({@code ? more}) or, while every cell still fits, with the help cell as before. A key is never
-     * cut in the middle.
+     * when their line does. Otherwise the cells are kept in their order, every cell that fits beside
+     * the overflow cell, and the line ends with the cells that were left out (`? more`) or, while
+     * every cell still fits, with the help cell as before. A key is never cut in the middle.
      *
      * <p>The {@code ?} key is drawn once: when a cell is left out the line ends with {@code ? more},
      * which stands for that key, and no second {@code ? help} cell takes the room the next cell needs
      * ({@code doc/design/terminal-client/15-overview.adoc#full-screen-footer} keeps {@code ? help} and
-     * {@code q leave} in one tier). A level whose footer fits without {@code ? more} keeps
-     * {@code ? help}.
+     * {@code q leave} in one tier). A line that fits with {@code ? help} keeps it; where the wider
+     * {@code ? Hilfe} does not fit but the narrower {@code ? mehr} does, every body cell that fits is
+     * kept and the line ends with {@code ? more}, even where that leaves no key out (the window
+     * between the two tails).
      *
      * <p>A line too narrow even for the trailing cell carries it alone when it fits, the help cell
      * alone when only it fits, and is empty when even it does not: the line never ends in a cut key.
@@ -374,12 +375,10 @@ public final class TuiKeyRegistry {
             return tail(keptHelp, help);
         }
         var kept = keepCells(cells, width, help, more);
-        // A body that fits beside the narrower ? more may still not fit beside ? help; then one cell
-        // fewer is kept so the line still names what it left out, never dropping a cell silently.
-        var strict = kept.size() == bodySize && !kept.isEmpty()
-                            ? kept.subList(0, kept.size() - 1) : kept;
-        if (strict.size() < bodySize && displayWidth(tail(strict, more)) <= width) {
-            return tail(strict, more);
+        // Every cell that fits beside the narrower `? more` is kept: a cell is never dropped for
+        // the tail alone (`doc/design/terminal-client/15-overview.adoc#full-screen-footer`).
+        if (displayWidth(tail(kept, more)) <= width) {
+            return tail(kept, more);
         }
         if (displayWidth(tail(keptHelp, help)) <= width) {
             return tail(keptHelp, help);

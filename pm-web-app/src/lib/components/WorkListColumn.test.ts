@@ -1,7 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import path from 'node:path';
 import WorkListColumn from './WorkListColumn.svelte';
+import { styleOf } from '../../test/templateStyle';
 import {
   apiClient,
   type ActiveEpicSummary,
@@ -55,6 +57,14 @@ describe('WorkListColumn component', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  // `installMatchMedia` assigns `window.matchMedia` directly, which `vi.restoreAllMocks` does not
+  // undo; the function the environment had (jsdom's own, which may be absent) is put back after
+  // every case, so a stub never leaks into the next one.
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
   });
 
   it('renders loading skeleton while fetching project detail', () => {
@@ -144,9 +154,12 @@ describe('WorkListColumn component', () => {
   }
 
   it('keeps the place a reader scrolled to when a live refresh redraws the rows (D2, D-2)', async () => {
-    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    const detailMock = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
-    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
+    const { rerender } = render(WorkListColumn, {
+      projectId: 'pm-mcp-clients',
+      currentPlanId: 'relay-hardening',
+    });
     await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
 
     const column = screen.getByTestId('work-list-column');
@@ -159,19 +172,26 @@ describe('WorkListColumn component', () => {
     // The reader scrolled away from the open row, the last one, which sits below the 100 px window.
     column.scrollTop = 20;
 
-    // A live refresh redraws one row's text. The row list is the same, so the column keeps the
+    // A live refresh arrives: the detail is read again and the mock answers a new object with the
+    // same row ids, one row's text changed. The rows are the same list, so the column keeps the
     // place the reader chose instead of pulling them back to the open row.
-    screen.getByTestId('work-item-staged-plan').textContent = 'Staged Plan, refreshed';
-    // The observer this replaces answered a mutation on the next microtask; give that answer its
-    // turn before the position is read, so a re-scroll cannot hide behind the await.
-    await tick();
-    await tick();
+    const refreshed: ProjectDetailResponse = {
+      ...mockDetail,
+      plans: mockDetail.plans.map((plan) =>
+        plan.plan_id === 'staged-plan' ? { ...plan, title: 'Staged Plan, refreshed' } : plan,
+      ),
+    };
+    detailMock.mockResolvedValue(refreshed);
+    await rerender({ projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
+    await waitFor(() =>
+      expect(screen.getByTestId('work-item-staged-plan')).toHaveTextContent('Staged Plan, refreshed'),
+    );
 
     expect(column.scrollTop).toBe(20);
   });
 
   it('brings the open row into the column when the open row or the rows change (D2, D-3)', async () => {
-    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    const detailMock = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
     const { rerender } = render(WorkListColumn, {
       projectId: 'pm-mcp-clients',
@@ -190,11 +210,35 @@ describe('WorkListColumn component', () => {
     await rerender({ projectId: 'pm-mcp-clients', currentPlanId: 'relay-hardening' });
     await waitFor(() => expect(column.scrollTop).toBe(60));
 
-    // The rows change — another project's list arrives — and the open row is at the top of the
-    // new list: the column moves there too.
+    // The rows change — another project's list arrives with different ids — and the open row is at
+    // the top of the new list: the column moves there too.
     column.scrollTop = 20;
+    const secondProject: ProjectDetailResponse = {
+      project_id: 'second-project',
+      display_name: 'second-project',
+      plans: [
+        {
+          plan_id: 'second-plan',
+          title: 'Second Plan',
+          current_phase: 'execute',
+          phase_state: 'running',
+        },
+      ],
+      epics: [
+        {
+          epic_id: 'relay-hardening',
+          title: 'Relay Hardening',
+          running_plans_count: 1,
+          staged_plans_count: 1,
+          plans: [],
+        },
+      ],
+      alongside_landings: [],
+    };
+    detailMock.mockResolvedValue(secondProject);
     await rerender({ projectId: 'second-project', currentPlanId: 'relay-hardening' });
-    await waitFor(() => expect(screen.getByTestId('work-item-staged-plan')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('work-item-second-plan')).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('work-item-staged-plan')).toBeNull());
     await waitFor(() => expect(column.scrollTop).toBe(0));
   });
 
@@ -225,6 +269,13 @@ describe('WorkListColumn component', () => {
     await tick();
     // Shown again, the column puts the open row inside its window.
     expect(column.scrollTop).toBe(60);
+  });
+
+  it('restores the matchMedia the environment had after a case that replaced it (D3)', () => {
+    // The case above runs before this one and replaces `window.matchMedia`; the afterEach hook puts
+    // back the function the environment had (jsdom's own, absent here), so the next case starts from
+    // the unchanged environment.
+    expect(window.matchMedia).toBe(originalMatchMedia);
   });
 
   it('replaces the address when a sibling plan is clicked (D4)', async () => {
@@ -505,5 +556,27 @@ describe('WorkListColumn component', () => {
     const upLink = screen.getByTestId('up-link');
     expect(upLink).not.toHaveTextContent('Staged Epic');
     expect(upLink).toHaveAttribute('href', '/overview?project=pm-mcp-clients');
+  });
+
+  it('draws the work-list title without an uppercase transformation (VD-V-06)', async () => {
+    // jsdom does not process a component's `<style>` by itself: the sheet is injected, so the
+    // computed `text-transform` is read off the same rule the browser applies.
+    const style = document.createElement('style');
+    style.appendChild(
+      document.createTextNode(styleOf(path.resolve(__dirname, './WorkListColumn.svelte'))),
+    );
+    document.head.appendChild(style);
+    try {
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+
+      render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+      await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+      const title = document.querySelector('.work-list-column__title') as HTMLElement;
+      expect(title).toBeInTheDocument();
+      expect(getComputedStyle(title).textTransform).not.toBe('uppercase');
+    } finally {
+      style.remove();
+    }
   });
 });

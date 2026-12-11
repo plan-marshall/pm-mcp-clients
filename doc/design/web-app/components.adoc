@@ -191,7 +191,7 @@ The WAI-ARIA menu button pattern, one implementation for `RowMenu` and the `Acti
 * Activating an entry closes the menu, returns the focus to the trigger and runs the act; a destructive entry opens its `ConfirmDialog`.
 * Every entry has a visible focus ring with at least 3:1 against its surface in both themes, and the 44 px target on a phone.
 
-So a `RowMenu` entry is `id`, `label`, `destructive`, `disabled`, `disabledReason` and `advisory`: `RowMenu` hands its items unchanged to the same `ActMenu` the `ActionBar`'s overflow opens (`RowMenu.svelte`, `ActMenu.svelte`), so a disabled entry stays in the menu and its reason is drawn beside it, and a view passes a reason with every disabled entry it offers. One place does not yet: `StartView.svelte` disables _Abandon_ while a Sources request is pending with no `disabledReason`, so the entry shows no reason — open.
+So a `RowMenu` entry is `id`, `label`, `destructive`, `disabled`, `disabledReason` and `advisory`: `RowMenu` hands its items unchanged to the same `ActMenu` the `ActionBar`'s overflow opens (`RowMenu.svelte`, `ActMenu.svelte`), so a disabled entry stays in the menu and its reason is drawn beside it, and a view passes a reason with every disabled entry it offers. One place does not yet: `StartView.svelte` disables _Abandon_ whenever any act is busy (`disabled: busy`, true for a Sources request and for every other busy act) with no `disabledReason`, so the entry shows no reason — open.
 
 [#row-menu-placement]
 ==== Where the Menu Opens

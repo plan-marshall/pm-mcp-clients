@@ -102,8 +102,12 @@ pm › config roles --pro
   pm-mcp-core
     ▪ project              Onboarded                       yesterday 18:40
  ─────────────────────────────────────────────────────────────────────────────
- ↑↓ move   Enter details   Esc back   ? help   q leave   e epic   p project   m read   M read all shown
+ ↑↓ move   Enter details   Esc back   q leave   e epic   p project   ? more
 ----
+
+The footer line above is the printed line at 80 columns; at 120 columns it is
+`↑↓ move   Enter details   Esc back   ? help   q leave   e epic   p project   m read   M read all shown`
+(`TuiKeyRegistry`, English; the five-level proof pins this level).
 
 [cols="1,3",options="header"]
 |===
