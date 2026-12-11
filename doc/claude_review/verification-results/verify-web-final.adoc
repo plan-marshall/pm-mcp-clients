@@ -1,0 +1,247 @@
+= Verification Results: Verify the Web App as a Product
+:toc: left
+:toclevels: 3
+:toc-title: Table of Contents
+:sectnums:
+:source-highlighter: highlight.js
+:nofooter:
+
+link:../README.adoc[Review] » Verification Results » Verify the Web App as a Product
+
+This document records the eight closing checks of the web review: the text guard in failing mode, the visual-design
+clauses, the visual regression, the width guard, the token lint, the eye review, the UX proposals and the key tasks.
+The checks come from link:../cross-cutting/verification.adoc[Cross-Cutting, Verification] (`CC-V-01`),
+link:../visual-design/verification.adoc[Visual Design, Verification] (`VD-V-06` to `VD-V-10`) and
+link:../ux/verification.adoc[UX, Verification] (`UX-V-13` and the targets of `#targets`). Each check ran against the
+mock runtime in the Playwright browser that stands in for Chrome.
+
+The table carries eight checks: **two `pass`** (`VD-V-09`, `VD-V-10`), **four `fail`** (`CC-V-01`, `VD-V-06`,
+`VD-V-08`, `UX-V-13`) and **two `not verified`** (`VD-V-07`, `UX targets T1-T5`). The counting rule, one verdict per
+row and applied to every row: a check is `pass` only when every clause it carries is verified; a check with any clause
+`not verified` and no contradicted clause is `not verified`, with its verified clauses named beside it; a contradicted
+clause makes the check `fail`.
+
+Nothing that was found was fixed: this plan verifies and routes, it does not repair.
+
+[#subject]
+== What Was Verified
+
+[cols="1,3",options="header"]
+|===
+|Item |Value
+
+|Commit
+|`d22ce1524e1eb580ba1bcf3d18d473efd265f80e`, `main` of `pm-mcp-clients` (the branch of this plan adds this file and the
+two matrix notes)
+
+|Date
+|2026-12-11
+
+|Machine
+|macOS, `aarch64`, locale `de_DE`, UTF-8
+
+|Mock
+|`pm-mock-runtime/start.sh --scenario fully-onboarded --web-port 20750`, then `POST /mock/scenario` for
+`running-work` (the walk and the eye review) and `web-pairing` (the pairing screen). States were reached with the
+scenario switch and a reload. The paired device survived every restart because the mock keeps its device secret in one
+machine-wide file.
+
+|App
+|`PM_MOCK_WEB_PORT=20750 ./pm-web-app/start.sh -p 20751`, Vite dev server on `http://localhost:20751`. Ports `20750` and
+`20751` are this plan's block (`AGENTS.md` § Ports, made passable by PLAN-76); no process of another plan was stopped or
+reused.
+
+|Browser
+|The Playwright MCP browser (`opencode.json`, `--isolated`), paired per session with the single-use code the mock
+prints. The walk ran in `en`, light and dark, at 1440 × 900 and 390 × 900; the scroll sweep resized to 320, 390, 768,
+1280 and 1920 px. The pairing screen is `de` (the scenario's own default). Screenshots:
+`.plan/temp/screens/verified/<check>-<view>-<locale>-<theme>-<width>.png`.
+
+|Builds
+|The `theme-readability` Playwright project (the text guard, the contrast matrix and the axe audit) and the gate
+canonical: see <<builds,The Builds>>.
+|===
+
+[#builds]
+=== The Builds
+
+The `theme-readability` project ran through the module's own Maven seam in the worktree:
+`PM_MOCK_WEB_PORT=20750 PM_WEB_PORT=20751 ./mvnw verify -Pe2e -Dplaywright.project=theme-readability -pl pm-web-e2e -am`.
+It started its own mock (on `20750`) and its own Vite dev server (on `20751`) and tore both down. Result: **197 tests
+passed** (5.0 min), `BUILD SUCCESS`, log `.plan/temp/e2e-theme-readability.log`. The text guard printed one line per
+declared view and locale — 24 views × `de` and `en` — each `0 - none`:
+
+[source,text]
+----
+[text-guard] OverviewView (de): 0 - none
+…
+[text-guard] EpicDecompositionView (en): 0 - none
+----
+
+The gate canonical (`quality-gate`, `verify -Ppre-commit`) ran through the build seam from the main checkout against the
+worktree, routed to the build daemon (`mechanism=daemon_longpoll`, 205 s): `status: success`, `exit_code: 0`, **6178
+tests executed** over the reactor, log `.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-11-121025.log`.
+The Maven log reports `BUILD SUCCESS`, `Test Files 206 passed (206)` and `Tests 4271 passed (4271)`, with
+`src/styles/stylelint.test.ts (33 tests)` among them.
+
+[#dependencies]
+== Verify-First: The Dependency Plans
+
+The plan depends on PLAN-73, PLAN-72, PLAN-74, PLAN-76 and PLAN-226. All five have landed, each with a landing record:
+PLAN-72 (`web-token-cleanup-lint`, #759), PLAN-73 (`web-text-guard-failing`, #757), PLAN-74
+(`web-design-docs-closure`, #797), PLAN-76 (`shared-port-assignment`) and PLAN-226 (`web-stylelint`, #764). Verdict:
+`pass` for the gate.
+
+[#checks]
+== The Checks
+
+[cols="1,1,4,2",options="header"]
+|===
+|Check |Verdict |Evidence |Note
+
+|link:../cross-cutting/verification.adoc[CC-V-01]
+|`fail`
+|Failing mode: the baseline file is absent — `pm-web-e2e` carries no `text-guard-baseline.json` since PLAN-73 deleted
+it, and `textGuard.js` holds no baseline comparison — and the suite passes: the `theme-readability` project's text guard
+read all 24 declared views in `de` and `en` with `0 - none` each, 197 tests green. Report mode: the guard's rule set is
+`raw-enum`, `state-id`, `placeholder`, `iso-time`, `emoji`, `foreign-word`; the unit spec
+`pm-web-e2e/tests/text-guard.spec.js` proves each rule fires on a synthetic page. No rule targets `CC-F-05` (broken and
+repeated strings), so report mode does not list it.
+|The failing-mode clause is met and the report-mode clause is contradicted, so the check fails as written. The open
+proposal `CC-P-01` records the same gap (`../cross-cutting/proposals.adoc`).
+
+|link:../visual-design/verification.adoc[VD-V-06]
+|`fail`
+|The walk reached 13 of the 24 declared views in `en`-light at 1440 px. Danger background at rest: none on any of the
+thirteen views. `text-transform: uppercase`: `h2.work-list-column__title` on the plan and the epic page. `button` without
+`btn`/`icon-btn`: the shell's `nav-rail__brand`, `nav-rail__foot-control` and `bottom-bar__item` on every view, plus
+`segmented-control__option`, `chip`, `tabs__tab`, `node-info`, `toggle-btn`, `toggle`, `designer__unit-open`,
+`palette__name` and `gutter-line` on several views. Primary buttons: `/system` draws two visible `.btn--primary`
+("Upgrade…", "Review…"). Screenshots: `vd-v-07-plan-en-light-1440.png`, `vd-v-07-inbox-en-light-1440.png`,
+`vd-v-06-system-en-light-1440.png`.
+|The check's `How` column names an "e2e guard over all declared views"; no such guard exists. Three clauses are
+contradicted on the measured population, which decides the verdict whatever the other eleven views would add.
+
+|link:../visual-design/verification.adoc[VD-V-07]
+|`not verified`
+|`pm-web-e2e/tests/visual.spec.js` is absent, and no baseline of the per-view screenshots exists; the plan's Standing
+Constraints forbid a change to tests. By-eye captures were taken instead for the four screens of `VD-V-10` (inbox,
+overview, plan, decisions at 1440 and 390 px, light and dark, plus the pairing page) and are the evidence of that check.
+|The cleanup of 2026-12-03 allowed reducing this check to "by eye"; the mechanical 0.5 % comparison cannot run without
+the spec and a baseline, so it stays `not verified` and the by-eye arm is `VD-V-10`.
+
+|link:../visual-design/verification.adoc[VD-V-08]
+|`fail`
+|14 routes × 5 widths (320, 390, 768, 1280, 1920 px) = 70 measurements of
+`document.documentElement.scrollWidth - clientWidth`; 69 are `0`. `/designer` at 768 px overflows by 16 px
+(`scrollWidth` 769, `clientWidth` 753); the offender is `button.segmented-control__option`, whose right edge is at
+769 px. Screenshot: `vd-v-08-designer-en-light-768.png`.
+|`mobile.spec.js` covers 320 and 375 px only; the 768 px case is not in it, and the Standing Constraints forbid
+extending tests, so the sweep was measured in the browser.
+
+|link:../visual-design/verification.adoc[VD-V-09]
+|`pass`
+|`pm-web-app/src/styles/stylelint.test.ts` (33 tests, green in the gate) asserts a raw hex in a *component style block*
+(`fixture.svelte`, rule `color-no-hex`, line 5) and a v1 token name (`declaration-property-value-disallowed-list`). The
+same rule set covers every stylesheet and every `<style>` block (the `postcss-html` override), so an old token in a
+`.svelte` file is refused by the same rule the fixture proves. Log: the gate log named above.
+|The old-token fixture is a `.css` file; the `.svelte` fixture carries the hex. Both rules are file-agnostic in
+`stylelint.config.js`.
+
+|link:../visual-design/verification.adoc[VD-V-10]
+|`pass`
+|The operator reviewed the four screens one at a time — the What-waits page in `running-work` (18 items), the plan page
+(`/plans/fix-relay`), the decisions page and the pairing page — against the new captures in
+`.plan/temp/screens/verified/` and the old review captures (`cc-overview-light-en.jpg`, `ux-plan-view-showroom.jpg`,
+`cc-decision-answered-banner.jpg`; no old pairing capture exists). The answer to "Would you pay for this tool?" was
+"Yes — I would pay" for each of the four screens.
+|The operator decision of 2026-12-05 makes the operator the runner of this check; the second person it names was not
+available, and is required by the task test only.
+
+|link:../ux/verification.adoc[UX-V-13]
+|`fail`
+|`doc/claude_review/ux/proposals.adoc` holds 12 proposals, 6 `done` and 6 `open`: `UX-P-03`, `UX-P-04`, `UX-P-06`,
+`UX-P-07`, `UX-P-08`, `UX-P-10`. An `open` proposal is neither done nor dropped. The `doc-review` clause is
+`not verified`: the tool lives in the sibling repository, and the replacement validator
+(`pm-documents:ref-asciidoc:asciidoc validate`) over `doc/design/web-app` reports 68 errors in 19 of 26 files, nearly all
+of them the validator's page-header rules, which the design documents do not carry by their own convention.
+|The 2026-12-09 landing of PLAN-74 predicted this verdict: the open proposals fail it, and that is a correct verdict.
+
+|link:../ux/verification.adoc#targets[UX targets T1-T5]
+|`not verified`
+|The task test needs a second person who has not seen the app; none was available on 2026-12-11, and the operator said
+so. The review's own task measurements (`../ux/analysis.adoc#tasks`) stand unchanged; no task was re-measured.
+|The operator decision of 2026-12-05 names the second person for this check. `not verified` is the honest verdict, never
+`pass`.
+|===
+
+[#matrix]
+== The Verdict Matrices
+
+The three analysis documents the Expected Surface names — link:../visual-design/analysis.adoc[Visual Design, Analysis],
+link:../cross-cutting/analysis.adoc[Cross-Cutting, Analysis] and link:../ux/analysis.adoc[UX, Analysis] — carry no
+verdict-per-check matrix. Two claims they do carry were moved where a check proves a change:
+
+. *Cross-cutting, the text guard.* The analysis said the e2e guard "checks contrast, not words"; since PLAN-73 it reads the rendered text of every declared view in `de` and `en` and fails on any violation, which `CC-V-01`'s failing mode verified, and the cause is rewritten as a fact of the review that is now resolved.
+
+. *Visual design, the danger at rest.* The "Build Against Its Own Design" table names filled red buttons at rest (`VD-F-06`); the 2026-12-11 walk measured no danger background at rest on the thirteen views it reached, and the same walk's remaining findings are recorded in a dated paragraph beside the table.
+
+The UX analysis moves no verdict: `UX-V-13` confirms the proposals remain open, which the analysis already links, and
+the task figures stand because T1-T5 could not run. No use-case row moves: none of the eight checks covers a use-case
+clause.
+
+[#results]
+== What the Checks Found
+
+Four checks fail and are routed to the epic inbox of `ui-improvements` as one `finding` message each.
+
+. *`CC-V-01`* — the guard has no rule for `CC-F-05` ("Broken and repeated strings"): its six rules cover the raw enum, the state id, the placeholder, the ISO time, the emoji and the foreign word, so report mode cannot list `CC-F-05`; the failing mode itself is sound (no baseline absorbs a violation, the suite is green). Plan concerned: PLAN-73 (`web-text-guard-failing`), whose D1(b) asked for this rule or the record that the guard cannot see it.
+
+. *`VD-V-06`* — three clauses are contradicted: the shell and several views draw `button` elements outside `Button`/`IconButton`; the plan and epic pages style the work-list column title uppercase; `/system` draws two primary buttons ("Upgrade…" and "Review…"). The danger background at rest is gone on the measured views. Plans concerned: the shell (PLAN-39, PLAN-209), the shared control language (PLAN-25, PLAN-31), the work-list column (PLAN-256) with the uppercase clause of `CC-P-01` (PLAN-37), and the one-primary rule (PLAN-47).
+
+. *`VD-V-08`* — `/designer` scrolls the page 16 px sideways at 768 px: `button.segmented-control__option` reaches
+  769 px on a 753 px client width. The other 69 route/width measurements are clean. Plan concerned: PLAN-210
+   (`web-designer-at-tablet-width`).
+
+. *`UX-V-13`* — six UX proposals are neither done nor dropped: `UX-P-03` (PLAN-43), `UX-P-04` (PLAN-47), `UX-P-06` (the decisions lens, no plan of its own), `UX-P-07` (PLAN-53), `UX-P-08` (PLAN-45) and `UX-P-10` (PLAN-58, PLAN-59, PLAN-54, PLAN-88); the proposal-status closure belonged to PLAN-74, which landed with these open.
+
+[#residue]
+== Residue
+
+* *`VD-V-06` reached 13 of 24 declared views.* The route walk covered the direct routes; the completion report, the
+  recipe-ready step, the decomposition review, the revoked and listener-off states and the unreachable state need
+  journeys. The three contradicted clauses are drawn by the shell and by views the walk did reach, so the verdict does
+  not depend on the eleven; a later plan that writes the e2e guard the check names would cover all 24.
+
+* *`VD-V-07` has no mechanical arm.* `visual.spec.js` does not exist and the Standing Constraints forbid writing it;
+  the by-eye captures of `VD-V-10` are the substitute the cleanup of 2026-12-03 allowed.
+
+* *The pairing screen is `de`.* The `web-pairing` scenario serves the German pair card; the old review holds no pairing
+  capture, so the screen was judged on the new captures alone.
+
+* *A second person was not available.* `VD-V-10` was answered by the operator alone; T1-T5 is `not verified`, and no
+  task was re-measured.
+
+* *The AsciiDoc validator is not `doc-review`.* Its page-header rules do not match the design documents' convention and
+  the 68 errors are not a statement about the design text; the `doc-review` clause of `UX-V-13` stays `not verified`.
+
+[#cited]
+== The Cited Evidence, Summarised
+
+Every raw artifact this file cites sits under the gitignored `.plan/temp/` and `.plan/local/`; none of it is kept in the
+repository.
+
+* *The `theme-readability` Playwright project*: 197 tests passed, 5.0 min, `BUILD SUCCESS`, log
+  `.plan/temp/e2e-theme-readability.log`; the text guard printed 24 views × 2 locales, each `0 - none`.
+
+* *The gate canonical* (`quality-gate`): `status: success`, `exit_code: 0`, 6178 tests, 205 s, routed
+  (`daemon_longpoll`), log `.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-11-121025.log`; the Maven log
+  reports `Test Files 206 passed (206)`, `Tests 4271 passed (4271)` and `src/styles/stylelint.test.ts (33 tests)`.
+
+* *The walk*: 13 declared views measured for `VD-V-06`; 70 page-width measurements for `VD-V-08` (14 routes × 5
+  widths, one overflow); 20 screenshots of the four `VD-V-10` screens plus the pairing page, in
+  `.plan/temp/screens/verified/`.
+
+* *The AsciiDoc validator*: `pm-documents:ref-asciidoc:asciidoc validate --path doc/design/web-app` → 26 files, 19
+  non-compliant, 68 errors, 4 warnings (essentially the `:toclevels:`/`:toc-title:`/`:sectnums:`/`:source-highlighter:`
+  page-header rules).

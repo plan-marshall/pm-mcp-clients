@@ -36,7 +36,8 @@ this analysis (it is now: a full load re-applies the stored choice, `VD-V-03`).
   (`pm_i18n_messages_<locale>`); some summaries come from a stale cache or from server text in the other language.
 . *Theme state in memory only.* At review time, `toggleTheme()` set the attribute and nothing else; the stored choice
   is re-applied on a full load now (`VD-V-03`).
-. *No test that looks at the rendered text.* The e2e guard `theme-readability.spec.js` checks contrast, not words.
+. *No test that looked at the rendered text at review time.* The e2e guard `theme-readability.spec.js` checked contrast, not words. Since `PLAN-73` it reads the rendered text of every declared view in `de` and `en` and fails on any violation, with no baseline to absorb one (`CC-V-01` `pass`,
+   link:../verification-results/verify-web-final.adoc[Verification Results: Verify Web Final]).
 
 [#direction]
 == Direction
