@@ -41,7 +41,7 @@ public final class ChatRevisionText {
         revision.applies().args().forEach((name, value) -> args.put(name,
                             value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
         // The runtime names the point the revision applies at
-        // (doc/specification/state-catalogue.adoc#chat, `chat.applies.after_task` or
+        // (pm-mcp-core/doc/specification/state-catalogue.adoc#chat, `chat.applies.after_task` or
         // `chat.applies.on_start` while the plan is paused); the client prints that word and adds
         // no rule of its own.
         var onStart = revision.applies().key().endsWith(ON_START);

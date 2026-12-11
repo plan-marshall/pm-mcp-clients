@@ -64,10 +64,12 @@ Re-read on 2026-12-11 (`PLAN-75`, link:../verification-results/verify-web-final.
 Final]): the danger background at rest that this table's first row names is gone on the views and tabs the walk reached
 (thirteen of the 24 declared views). The Settings `access` tab, where the devices list sits, was not among them, so the
 claim is bounded to what the walk saw. Three clauses of `VD-V-06` still failed there: the work-list column titles of the
-plan and epic pages were styled uppercase (`text-transform`, `WorkListColumn.svelte`), and the shell and several views
-draw `button` elements outside `Button`/`IconButton` (the rail's brand and preference controls, the bottom bar's item, a
-segmented control, a chip, a tab). The system view drew two primary buttons at once. PLAN-258 fixed the uppercase and the
-second primary.
+plan and epic pages were styled uppercase (`text-transform`, `WorkListColumn.svelte`), and the shell and views
+draw raw `button` elements outside `src/lib/components` (the rail's brand and preference controls, the bottom bar's
+item, the plan and designer views' own controls). The segmented control, the chip and the tabs are vocabulary
+components under `src/lib/components`, so the criterion as reworded in PLAN-258 does not count their internal buttons.
+The system view drew two primary buttons at once. PLAN-258 fixed the uppercase and the second primary, and VD-V-06 now
+reads "no raw `<button>` outside `src/lib/components`".
 
 [#design-limits]
 == Limits of the Design Itself
