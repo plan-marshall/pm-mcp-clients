@@ -61,11 +61,11 @@ Themes])
 |===
 
 Re-read on 2026-12-11 (`PLAN-75`, link:../verification-results/verify-web-final.adoc[Verification Results: Verify Web
-Final]): the danger background at rest that this table's first row names is gone on the thirteen declared views the walk
-reached. Two clauses of `VD-V-06` still fail there: the work-list column titles of the plan and epic pages are styled
-uppercase (`text-transform`, `WorkListColumn.svelte`), and the shell and several views draw `button` elements outside
-`Button`/`IconButton` (the rail's brand and preference controls, the bottom bar's item, a segmented control, a chip, a
-tab). The system view draws two primary buttons at once.
+Final]): the danger background at rest that this table's first row names is gone on the thirteen of the 24 declared views
+the walk reached. Three clauses of `VD-V-06` still fail there: the work-list column titles of the plan and epic pages are
+styled uppercase (`text-transform`, `WorkListColumn.svelte`), and the shell and several views draw `button` elements
+outside `Button`/`IconButton` (the rail's brand and preference controls, the bottom bar's item, a segmented control, a
+chip, a tab). The system view draws two primary buttons at once.
 
 [#design-limits]
 == Limits of the Design Itself
