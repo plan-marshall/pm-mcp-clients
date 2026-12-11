@@ -2,10 +2,10 @@
   "id": "PLAN-256",
   "slug": "web-residue-three",
   "workstream": "WS-03",
-  "status": "running",
+  "status": "shipped",
   "lane": "runbook",
   "plan_marshall_plan_id": "rb-256-web-residue-three",
-  "pr": "#811",
-  "landing": "",
+  "pr": "#816",
+  "landing": "landings/PLAN-256.md",
   "seq": 256
 }
