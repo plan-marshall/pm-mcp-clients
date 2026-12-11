@@ -79,11 +79,10 @@ declared view and locale — 24 views × `de` and `en` — each `0 - none`:
 ----
 
 The gate canonical (`quality-gate`, `verify -Ppre-commit`) ran through the build seam from the main checkout against the
-worktree, routed to the build daemon (`mechanism=daemon_longpoll`): `status: success`, `exit_code: 0`, log
-`.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-11-121025.log`. The seam's build result reports 6178
-tests executed and 205 s; the Maven log it names reports `BUILD SUCCESS`, `Test Files 206 passed (206)` and `Tests 4271
-passed (4271)`, with `src/styles/stylelint.test.ts (33 tests)` among them. The gate is re-run at the head this record is
-committed with, and the PR body names that run.
+worktree at `a323da75`, routed to the build daemon (`mechanism=daemon_longpoll`): `status: success`, `exit_code: 0`, log
+`.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-11-123901.log`. The seam's build result reports 6178
+tests executed and 219 s; the Maven log it names reports `BUILD SUCCESS`, `Test Files 206 passed (206)` and `Tests 4271
+passed (4271)`, with `src/styles/stylelint.test.ts (33 tests)` among them. The PR body names the run at the final head.
 
 [#dependencies]
 == Verify-First: The Dependency Plans
@@ -241,8 +240,8 @@ repository.
   `.plan/temp/e2e-theme-readability.log`; the text guard printed 24 views × 2 locales, each `0 - none`.
 
 * *The gate canonical* (`quality-gate`): `status: success`, `exit_code: 0`, routed (`daemon_longpoll`), log
-  `.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-11-121025.log`; the build result reports 6178 tests and
-  205 s, the Maven log `Test Files 206 passed (206)`, `Tests 4271 passed (4271)` and `src/styles/stylelint.test.ts (33
+  `.plan/local/plans/NO_PLAN/build-results/default/maven-2026-12-11-123901.log`; the build result reports 6178 tests and
+  219 s, the Maven log `Test Files 206 passed (206)`, `Tests 4271 passed (4271)` and `src/styles/stylelint.test.ts (33
   tests)`.
 
 * *The walk*: 13 declared views measured for `VD-V-06`; 70 page-width measurements for `VD-V-08` (14 routes × 5
