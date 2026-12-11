@@ -145,8 +145,9 @@ extending tests, so the sweep was measured in the browser.
 |`pass`
 |`pm-web-app/src/styles/stylelint.test.ts` (33 tests, green in the gate) asserts a raw hex in a *component style block*
 (`fixture.svelte`, rule `color-no-hex`, line 5) and a v1 token name (`declaration-property-value-disallowed-list`). The
-same rule set covers every stylesheet and every `<style>` block (the `postcss-html` override), so an old token in a
-`.svelte` file is refused by the same rule the fixture proves. Log: the gate log named above.
+same rule set applies to every stylesheet and every `<style>` block (the `postcss-html` override), with one ignore:
+`src/styles/tokens.css`, the single file that defines the colour literals (`stylelint.config.js:40`). An old token in a
+`.svelte` file is therefore refused by the same rule the fixture proves. Log: the gate log named above.
 |The old-token fixture is a `.css` file; the `.svelte` fixture carries the hex. Both rules are file-agnostic in
 `stylelint.config.js`.
 
@@ -189,7 +190,7 @@ The three analysis documents the Expected Surface names — link:../visual-desig
 link:../cross-cutting/analysis.adoc[Cross-Cutting, Analysis] and link:../ux/analysis.adoc[UX, Analysis] — carry no
 verdict-per-check matrix. Two claims they do carry were moved where a check proves a change:
 
-. *Cross-cutting, the text guard.* The analysis said the e2e guard "checks contrast, not words"; since PLAN-73 it reads the rendered text of every declared view in `de` and `en` and fails on any violation, which `CC-V-01`'s failing mode verified, and the cause is rewritten as a fact of the review that is now resolved.
+. *Cross-cutting, the text guard.* The analysis said the e2e guard "checks contrast, not words"; since PLAN-73 it reads the rendered text of every declared view in `de` and `en` and fails on any violation it reports (raw enums and state ids inside a chip or badge are skipped by design, and `text-guard.spec.js` tests that exclusion), which `CC-V-01`'s failing mode verified, and the cause is rewritten as a fact of the review that is now resolved.
 
 . *Visual design, the danger at rest.* The "Build Against Its Own Design" table names filled red buttons at rest (`VD-F-06`); the 2026-12-11 walk measured no danger background at rest on the thirteen views it reached, and the same walk's remaining findings are recorded in a dated paragraph beside the table.
 
