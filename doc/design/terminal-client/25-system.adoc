@@ -111,8 +111,12 @@ plan-marshall  System · pm-mcpd 0.9.1                                          
   Cleanup   due: 12 plans · 2 epics · 40 logs · 5 read reports · 1 unenrolled project · frees 1.9 GB
           4 kept for good · last sweep today 03:00
 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-↑↓ move   Enter open   a actions   ? help   q leave   w window   b by role   p per project
+↑↓ move   Enter open   a actions   ? help   q leave   w window   b by model   p per project
 ----
+
+The footer line above is the printed line at 120 columns; at 80 columns it is
+`↑↓ move   Enter open   a actions   q leave   w window   b by model   ? more`
+(`TuiKeyRegistry`, English; the five-level proof pins this level).
 
 * *The worker rows* take the shared grid's label column (the role), its sub-label column (the harness), then the model, the state and the plan (`planner  claude  opus-4.5  busy  fix-relay`); the figures' labels take the same label column, so a figure and its workers line up.
 * *The grid's cells* are those of xref:15-overview.adoc#full-screen-grid[The Overview, One Column Grid for Rows]: the label and sub-label columns here, a state cell, and the facts; a cell the system view does not carry stays blank rather than becoming a column.

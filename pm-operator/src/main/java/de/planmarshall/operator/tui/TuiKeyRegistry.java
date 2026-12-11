@@ -374,12 +374,11 @@ public final class TuiKeyRegistry {
             return tail(keptHelp, help);
         }
         var kept = keepCells(cells, width, help, more);
-        // A body that fits beside the narrower ? more may still not fit beside ? help; then one cell
-        // fewer is kept so the line still names what it left out, never dropping a cell silently.
-        var strict = kept.size() == bodySize && !kept.isEmpty()
-                            ? kept.subList(0, kept.size() - 1) : kept;
-        if (strict.size() < bodySize && displayWidth(tail(strict, more)) <= width) {
-            return tail(strict, more);
+        // Every cell that fits beside the narrower `? more` is kept: a cell is never dropped for
+        // the tail alone, and the line ends with `? more` only where the width really left a key
+        // out (`doc/design/terminal-client/15-overview.adoc#full-screen-footer`).
+        if (displayWidth(tail(kept, more)) <= width) {
+            return tail(kept, more);
         }
         if (displayWidth(tail(keptHelp, help)) <= width) {
             return tail(keptHelp, help);

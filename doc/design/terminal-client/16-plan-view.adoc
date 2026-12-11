@@ -39,8 +39,12 @@ What the plan view shows, level by level, is link:../shared/plan-view.adoc[Plan 
   ○ planned        envelope-close
   ○ planned     phase finalize
  ─────────────────────────────────────────────────────────────────────────────
- ↑↓ move   Enter details   → open   Esc back   a actions   ? help   q leave   e epic   p project   ← close   . where it is
+ ↑↓ move   Enter open   → open   Esc back   a actions   q leave   ? more
 ----
+
+The footer line above is the printed line at 80 columns; at 120 columns it is
+`↑↓ move   Enter open   → open   Esc back   a actions   q leave   e epic   c completion report   p project   ? more`
+(`TuiKeyRegistry`, English; the five-level proof pins the other levels).
 
 * The plan view is a tree: `▸` a closed node, `▾` an open one; `→` (`l`) opens the selected node one level, `←` (`h`) closes it or moves to its parent.
 * It opens with the path to the plan's current position open and the selection on the running leaf; `.` jumps there again from anywhere.

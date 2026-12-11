@@ -10,7 +10,6 @@
 package de.planmarshall.operator;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -52,7 +51,7 @@ class ChatRevisionTextTest {
     @DisplayName("an open chat gives the way to it")
     void openChatGivesTheWay(String locale, String line, String way) {
         var text = ChatRevisionText.line(locale, revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK),
-                            "fix-relay", "running");
+                            "fix-relay");
         assertAll(
                             () -> assertTrue(text.contains(line), text),
                             () -> assertTrue(text.contains(way), text));
@@ -65,7 +64,7 @@ class ChatRevisionTextTest {
         var text = ChatRevisionText.line("en",
                             new QueuedRevision("chat-1", "turn-3",
                                                 new ChatSubject(ChatSubjectKind.PLAN, "fix-relay"), true, applies),
-                            "fix-relay", "running");
+                            "fix-relay");
         assertAll(
                             () -> assertTrue(text.contains("Revision from the chat queued"), text),
                             () -> assertFalse(text.contains("applies after"), text),
@@ -83,7 +82,7 @@ class ChatRevisionTextTest {
                                                 "T-" + Generators.integers(1, 99).next(),
                                                 new ChatSubject(ChatSubjectKind.PLAN, planId), true,
                                                 new MessageText(AFTER_TASK, args)),
-                            planId, "running");
+                            planId);
         assertAll(
                             () -> assertTrue(text.contains("Revision from the chat queued"), text),
                             () -> assertFalse(text.contains("applies after"), text),
@@ -91,55 +90,27 @@ class ChatRevisionTextTest {
     }
 
     @Test
-    @DisplayName("a revision the chat queued for the start keeps that point on a running plan")
-    void queuedForTheStart() {
+    @DisplayName("the revision's own key names the point, whatever the plan's state")
+    void theKeyNamesThePoint() {
+        var afterTask = ChatRevisionText.line("en",
+                            revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK), "fix-relay");
         var onStart = ChatRevisionText.line("en",
-                            revision(ChatSubjectKind.PLAN, "fix-relay", true, ON_START), "fix-relay", "running");
+                            revision(ChatSubjectKind.PLAN, "fix-relay", true, ON_START), "fix-relay");
         assertAll(
+                            () -> assertTrue(afterTask.contains("applies after TASK-4"), afterTask),
+                            () -> assertFalse(afterTask.contains("starts again"), afterTask),
                             () -> assertTrue(onStart.contains("applies when fix-relay starts again"), onStart),
                             () -> assertFalse(onStart.contains("after TASK-4"), onStart));
     }
 
-    @ParameterizedTest(name = "{0} -> on start: {1}")
-    @CsvSource({
-                        "running, false",
-                        "pausing, false",
-                        "paused, true",
-                        "waiting, false",
-                        "waiting_for_you, false",
-                        "held, false"})
-    @DisplayName("every plan state the runtime sends names when a task-bound revision applies")
-    void appliesForEveryPlanState(String phaseState, boolean onStart) {
-        var text = ChatRevisionText.line("en",
-                            revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK), "fix-relay", phaseState);
-
-        assertAll(
-                            () -> assertEquals(onStart, text.contains("applies when fix-relay starts again"), text),
-                            () -> assertEquals(!onStart, text.contains("applies after TASK-4"), text));
-    }
-
     @Test
-    @DisplayName("a plan whose state was not read keeps the revision's own point")
-    void unreadStateKeepsThePoint() {
-        var text = ChatRevisionText.line("en",
-                            revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK), "fix-relay", null);
-
+    @DisplayName("a revision the chat queued for the start keeps that point")
+    void queuedForTheStart() {
+        var onStart = ChatRevisionText.line("en",
+                            revision(ChatSubjectKind.PLAN, "fix-relay", true, ON_START), "fix-relay");
         assertAll(
-                            () -> assertTrue(text.contains("applies after TASK-4"), text),
-                            () -> assertFalse(text.contains("starts again"), text));
-    }
-
-    @Test
-    @DisplayName("a state the runtime spells with other case is the state it names")
-    void stateIsCaseInsensitive() {
-        var paused = ChatRevisionText.line("en",
-                            revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK), "fix-relay", "Paused");
-        var spaced = ChatRevisionText.line("en",
-                            revision(ChatSubjectKind.PLAN, "fix-relay", true, AFTER_TASK), "fix-relay", " paused ");
-
-        assertAll(
-                            () -> assertTrue(paused.contains("applies when fix-relay starts again"), paused),
-                            () -> assertTrue(spaced.contains("applies when fix-relay starts again"), spaced));
+                            () -> assertTrue(onStart.contains("applies when fix-relay starts again"), onStart),
+                            () -> assertFalse(onStart.contains("after TASK-4"), onStart));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -148,7 +119,7 @@ class ChatRevisionTextTest {
     void decisionOrigin(String locale, String origin) {
         var text = ChatRevisionText.line(locale,
                             revision(ChatSubjectKind.DECISION, "plans/fix-relay/decisions/Q-007", false, AFTER_TASK),
-                            "fix-relay", "running");
+                            "fix-relay");
         assertAll(
                             () -> assertTrue(text.contains(origin), text),
                             () -> assertFalse(text.contains("h) chat"), text));
@@ -159,7 +130,7 @@ class ChatRevisionTextTest {
     @DisplayName("the plan's own chat that ended says it is from an earlier chat")
     void earlierChatOrigin(String locale, String origin) {
         var text = ChatRevisionText.line(locale, revision(ChatSubjectKind.PLAN, "fix-relay", false, AFTER_TASK),
-                            "fix-relay", "running");
+                            "fix-relay");
         assertAll(
                             () -> assertTrue(text.contains(origin), text),
                             () -> assertFalse(text.contains("h) chat"), text));

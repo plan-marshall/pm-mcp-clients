@@ -241,6 +241,8 @@ final class ChatRegistry {
     private static final String ACTIVITY_PAUSED = "paused";
     private static final String ACTIVITY_RUNNING = "running";
     private static final String STATE_ENDED = "ended";
+    /** The point a revision of a paused plan waits for (`state-catalogue.adoc#chat`). */
+    private static final String APPLIES_ON_START = "chat.applies.on_start";
     /** A member the registry marks its own announcements with, which never reaches the wire. */
     private static final String INTERNAL_KEY = "$internal";
 
@@ -1616,6 +1618,21 @@ final class ChatRegistry {
         return revision.applies().key().endsWith("on_start");
     }
 
+    /**
+     * The runtime names the point a queued revision waits for: a paused plan applies it when it is
+     * started again, never at a task boundary it does not reach
+     * ({@code state-catalogue.adoc#chat}, {@code chat.applies.on_start}).
+     *
+     * @param planId  the plan the revision belongs to
+     * @param applies the point the chat's proposal named
+     * @return the point the runtime serves
+     */
+    private MessageText appliesPoint(String planId, MessageText applies) {
+        return ACTIVITY_PAUSED.equals(facts.activity(planId))
+                ? new MessageText(APPLIES_ON_START, Map.of())
+                : applies;
+    }
+
     private void endWork(ChatSubjectKind kind, @Nullable String id, @Nullable String outcome) {
         if (id == null) {
             return;
@@ -1941,7 +1958,7 @@ final class ChatRegistry {
         var planId = Objects.requireNonNull(chat.planId);
         var proposal = Objects.requireNonNull(chat.proposal);
         var revision = new QueuedRevision(chat.id, proposal.turnId(), chat.subject, true,
-                Objects.requireNonNull(proposal.applies()));
+                appliesPoint(planId, Objects.requireNonNull(proposal.applies())));
         facts.queueRevision(planId, revision);
         var base = Objects.requireNonNullElse(chat.proposalPlanVersion, facts.instanceVersion(planId));
         queuedBaseVersions.put(planId, base);
@@ -2101,7 +2118,8 @@ final class ChatRegistry {
             if (applies == null) {
                 return refused(ApiErrorCode.INVALID_ARGUMENTS, "The revision names no point it applies at");
             }
-            var revision = new QueuedRevision(chat.id, chat.proposal.turnId(), chat.subject, true, applies);
+            var revision = new QueuedRevision(chat.id, chat.proposal.turnId(), chat.subject, true,
+                    appliesPoint(planId, applies));
             facts.queueRevision(planId, revision);
             queuedBaseVersions.put(planId,
                     Objects.requireNonNullElse(chat.proposalPlanVersion, facts.instanceVersion(planId)));
