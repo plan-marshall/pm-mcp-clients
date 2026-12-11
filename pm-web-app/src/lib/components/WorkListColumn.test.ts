@@ -273,7 +273,8 @@ describe('WorkListColumn component', () => {
 
   it('restores the matchMedia the environment had after a case that replaced it (D3)', () => {
     // The case above runs before this one and replaces `window.matchMedia`; the afterEach hook puts
-    // the real function back, so the next case starts from the unchanged environment.
+    // back the function the environment had (jsdom's own, absent here), so the next case starts from
+    // the unchanged environment.
     expect(window.matchMedia).toBe(originalMatchMedia);
   });
 

@@ -204,6 +204,29 @@ class PlanViewLevelTest {
     }
 
     @Test
+    @DisplayName("a paused plan's revision that names a task boundary keeps it")
+    void queuedRevisionOfAPausedPlanKeepsItsTaskBoundary() throws Exception {
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.letterStrings(4, 8).next();
+        var paused = TREE.replace("\"phase_state\": \"running\"", "\"phase_state\": \"paused\"")
+                            .replace("\"current_position_path\"",
+                                                "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \""
+                                                                    + turnId + "\","
+                                                                    + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
+                                                                    + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
+                                                                    + " \"args\": {\"task_id\": \"TASK-4\"}}},\n"
+                                                                    + "  \"current_position_path\"");
+        var line = new PlanViewLevel(ProcessTree.fromJson(paused)).rows("en").stream()
+                            .filter(row -> PlanViewLevel.REVISION_ROW_ID.equals(row.id()))
+                            .map(TuiRow::line).findFirst().orElse("");
+
+        // The runtime's point decides, not the plan's state (the old override would print on_start).
+        assertAll(
+                            () -> assertTrue(line.contains("applies after TASK-4"), line),
+                            () -> assertFalse(line.contains("starts again"), line));
+    }
+
+    @Test
     @DisplayName("a queued revision refused or lapsed at the runtime leaves no row")
     void queuedRevisionRemoved() throws Exception {
         var chatId = "chat-" + Generators.letterStrings(4, 8).next();

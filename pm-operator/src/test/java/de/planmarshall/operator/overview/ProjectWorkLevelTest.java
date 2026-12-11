@@ -130,6 +130,28 @@ class ProjectWorkLevelTest {
     }
 
     @Test
+    @DisplayName("a paused plan's revision that names a task boundary keeps it")
+    void queuedRevisionOfAPausedPlanKeepsItsTaskBoundary() {
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.letterStrings(4, 8).next();
+        var summary = new ActivePlanSummary(planId, "Plan One", "execute", "paused",
+                            null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
+                            2, 5, null, null, null, null, null, null, null, null,
+                            new QueuedRevision(chatId, turnId,
+                                                new ChatSubject(ChatSubjectKind.PLAN, planId), true,
+                                                new MessageText("chat.applies.after_task", Map.of("task_id", "TASK-4"))));
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
+        var details = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
+
+        // The plan's state is not the client's rule: the runtime's point decides, so a paused plan
+        // whose revision names the task boundary prints it (the old override would print on_start).
+        assertAll(
+                            () -> assertTrue(details.contains("applies after TASK-4"), details),
+                            () -> assertFalse(details.contains("starts again"), details));
+    }
+
+    @Test
     @DisplayName("a queued revision refused or lapsed at the runtime leaves no line")
     void queuedRevisionRemoved() {
         var planId = "pln-" + Generators.letterStrings(4, 8).next();
