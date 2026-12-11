@@ -382,10 +382,11 @@ the wait.
 
 |`UC-V-08`
 |"Waits show since" → rendered; "Ended work offers a read-only chat" → `not verified` (no ended detail route in the
-mock; PLAN-239 landed as #782). "The epic's counts disagree with its rows" → the head's figure is the rows the view draws
-(`OverviewView.svelte:1071-1079`), so it matches the rows, and the figure itself was wrong: it counted the paused
-`relay-metrics` as running where the epic resource and the terminal read 1 — a code defect, reported here and fixed by
-PLAN-258 (D2). Under the counting rule the check is `not verified`, not `pass`.
+mock; PLAN-239 landed as #782). "The epic's counts disagree with its rows" → the head's figure is the drawn rows with the
+paused ones left out (`OverviewView.svelte:1071-1079`), the rule the server's `running_plans_count` states, so it matches
+the counted rows; the figure itself was wrong: it counted the paused `relay-metrics` as running where the epic resource
+and the terminal read 1 — a code defect, reported here and fixed by PLAN-258 (D2). Under the counting rule the check is
+`not verified`, not `pass`.
 
 |`UC-V-06`
 |Six phases are drawn against the design's seven. The check therefore fails by design and is filed as a finding.

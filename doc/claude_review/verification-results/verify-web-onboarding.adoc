@@ -287,28 +287,26 @@ and the row with it
 |===
 
 One row stays `partial`: `UC-ENT-1`, below, the use case the client answers in another client by the operator's
-decision. `UC-ONB-4` is `not verified`, also below. The rule that separates both from the six `conforms` rows above is the
-one this walk applied and PLAN-253 kept: a clause the mock cannot feed is `not verified` and holds its row at
-`not verified`, never at `conforms`; a use case the client answers in another client by the operator's decision keeps its
-row open here. `harness.none` is `pass` in the table above: the earlier `fail` graded the screen against the engine
-catalogue's split rather than against the row it verifies, and the table's row carries the corrected verdict.
+decision; the rule that keeps it open is that one. `UC-ONB-4` is `conforms`, below, on every clause of the check it
+cites. `harness.none` is `pass` in the table above: the earlier `fail` graded the screen against the engine catalogue's
+split rather than against the row it verifies, and the table's row carries the corrected verdict.
 
 `UC-F-03` is retired by this walk: the recorded interface language is adopted, and a browser's own choice overrides it.
 
-**UC-ONB-4** is `not verified`: the monogram and the token line are fixed and the state id is gone, and the
-per-harness failure facts UC-F-05 asks for live in `harness.blocked`/`harness.probe-failed`, where the `UC-P-03` row
-puts them and where the screen shows them (name, cause, fix). Three clauses of the check the row cites stay unmeasured
-(the advice's recommendation, the settings conflict and the unavailable-provider variant), so the row is `not verified`,
-not `partial` and not `conforms`.
+**UC-ONB-4** is `conforms`: the monogram and the token line are fixed and the state id is gone, and the per-harness
+failure facts UC-F-05 asks for live in `harness.blocked`/`harness.probe-failed`, where the `UC-P-03` row puts them and
+where the screen shows them (name, cause, fix); every clause of `UC-V-05`, the check the row cites, was verified. The
+earlier verdict held the row `not verified` on three clauses that belong to UC-ONB-5, UC-ONB-9 and UC-ONB-10; that
+attribution was wrong and is corrected here (PLAN-258, PR #821).
 
 **UC-ENT-1** stays `partial`: the web app shows no listener screen at all, by the operator's decision of 2026-11-10;
 it shows the fallback, and the matrix row still grades the web app's showing of the use case.
 
-Totals, after the re-decisions of 2026-12-10 (PLAN-253): 13 `conforms`, 7 `partial`, 1 `missing`, 18 `not verified`
-(39 use cases) — the figures link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] states. The walk moved nine
-rows to `conforms` when it ran (eight from `partial`, one from `deviates`), and three of them — UC-ONB-5, UC-ONB-9 and
-UC-ONB-10 — are `not verified` now that the one counting rule applies; before the walk the matrix read 5, 20, 3, 1 and
-10.
+Totals, after the re-decisions of 2026-12-10 (PLAN-253) and the UC-ONB-4 correction of PLAN-258: 14 `conforms`, 7
+`partial`, 1 `missing`, 17 `not verified` (39 use cases) — the figures
+link:../use-cases/analysis.adoc#matrix[Use Cases, Analysis] states. The walk moved nine rows to `conforms` when it ran
+(eight from `partial`, one from `deviates`), and three of them — UC-ONB-5, UC-ONB-9 and UC-ONB-10 — are `not verified`
+now that the one counting rule applies; before the walk the matrix read 5, 20, 3, 1 and 10.
 
 [#results]
 == What the Checks Found

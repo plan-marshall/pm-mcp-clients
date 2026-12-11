@@ -188,7 +188,10 @@ class TuiKeyRegistryTest {
             var help = TuiKeyRegistry.helpCell("de");
             var more = TuiKeyRegistry.moreCell("de");
             var layout = new TuiLayout("de");
-            var screen = new TuiScreen("Ebene", kind, List.of(TuiRow.leaf("a", "alpha")), 0, "", false, true,
+            var title = Generators.letterStrings(4, 8).next();
+            var rowId = "row-" + Generators.letterStrings(4, 8).next();
+            var rowLabel = Generators.letterStrings(4, 8).next();
+            var screen = new TuiScreen(title, kind, List.of(TuiRow.leaf(rowId, rowLabel)), 0, "", false, true,
                                 0);
             for (var columns = 20; columns <= 120; columns++) {
                 // The frame reserves the terminal's last column before it fits the footer.

@@ -145,7 +145,14 @@ class ChatRevisionQueueTest {
                             () -> assertEquals("chat.applies.on_start", queued.applies().key()),
                             () -> assertTrue(queued.applies().args().isEmpty(),
                                     "the start waits for no task id"));
-                    assertNotNull(stream.events(), "the accept's events are drained");
+                    // Read the stream: the announcement must carry the same on_start point.
+                    var announced = planRevisionQueued(stream.events(), proposal.turnId());
+                    assertAll("the announced revision",
+                            () -> assertEquals("chat.applies.on_start",
+                                    Objects.requireNonNull(announced.queuedRevision()).applies().key()),
+                            () -> assertTrue(
+                                    Objects.requireNonNull(announced.queuedRevision()).applies().args().isEmpty()));
+                    assertActivityChanged(stream.events());
                 }
             }
         }

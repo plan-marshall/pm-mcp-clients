@@ -247,7 +247,11 @@
   $effect(() => {
     // Reading the signature is what keys the effect on the row list; the id keys it on the open row.
     const signature = rowSignature;
-    if (signature === '') return;
+    if (signature === '') {
+      // The rows are gone (a project whose read failed): a later rebuild must place again.
+      lastScrollKey = null;
+      return;
+    }
     // The explicit object the column was drawn for wins over a retained store selection: after an
     // epic opens, `selectedPlanId` can still name the plan the view left.
     const currentId = currentEpicId || currentPlanId || activeEpicId || activePlanId;

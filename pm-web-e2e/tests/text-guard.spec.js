@@ -168,7 +168,7 @@ state landing.open</textarea>
 <html lang="de">
   <head><title>Start</title></head>
   <body>
-    <span class="chip">chip_enum</span>
+    <span class="chip"><span>chip_enum</span></span>
   </body>
 </html>`);
 
@@ -182,7 +182,7 @@ state landing.open</textarea>
 <html lang="de">
   <head><title>Start</title></head>
   <body>
-    <span class="tag">tag_enum</span>
+    <span class="tag"><span>tag_enum</span></span>
   </body>
 </html>`);
 
@@ -196,7 +196,7 @@ state landing.open</textarea>
 <html lang="de">
   <head><title>Start</title></head>
   <body>
-    <span class="entry-kind-tag">entry_kind_tag_enum</span>
+    <span class="entry-kind-tag"><span>entry_kind_tag_enum</span></span>
   </body>
 </html>`);
 
