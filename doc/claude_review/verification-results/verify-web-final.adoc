@@ -12,8 +12,9 @@ This document records the eight closing checks of the web review: the text guard
 clauses, the visual regression, the width guard, the token lint, the eye review, the UX proposals and the key tasks.
 The checks come from link:../cross-cutting/verification.adoc[Cross-Cutting, Verification] (`CC-V-01`),
 link:../visual-design/verification.adoc[Visual Design, Verification] (`VD-V-06` to `VD-V-10`) and
-link:../ux/verification.adoc[UX, Verification] (`UX-V-13` and the targets of `#targets`). Each check ran against the
-mock runtime in the Playwright browser that stands in for Chrome.
+link:../ux/verification.adoc[UX, Verification] (`UX-V-13` and the targets of `#targets`). Every check that ran in the
+browser used the mock runtime and the Playwright browser that stands in for Chrome; the task test did not run, and
+`VD-V-07`'s mechanical arm has no spec to run.
 
 The table carries eight checks: **one `pass`** (`VD-V-09`), **four `fail`** (`CC-V-01`, `VD-V-06`, `VD-V-08`,
 `UX-V-13`) and **three `not verified`** (`VD-V-07`, `VD-V-10`, `UX targets T1-T5`). The counting rule, one verdict per
@@ -108,7 +109,7 @@ read all 24 declared views in `de` and `en` with `0 - none` each, 197 tests gree
 `pm-web-e2e/tests/text-guard.spec.js` proves each rule fires on a synthetic page. No rule targets `CC-F-05` (broken and
 repeated strings), so report mode does not list it.
 |The failing-mode clause is met and the report-mode clause is contradicted, so the check fails as written. The open
-proposal `CC-P-01` records the same gap (`../cross-cutting/proposals.adoc`).
+proposal `CC-P-09` records the same gap (`../cross-cutting/proposals.adoc`).
 
 |link:../visual-design/verification.adoc[VD-V-06]
 |`fail`
@@ -125,9 +126,9 @@ contradicted on the measured population, which decides the verdict whatever the 
 |link:../visual-design/verification.adoc[VD-V-07]
 |`not verified`
 |`pm-web-e2e/tests/visual.spec.js` is absent, and no baseline of the per-view screenshots exists; the plan's Standing
-Constraints forbid a change to tests. By-eye captures were taken instead for the four screens of `VD-V-10` (inbox,
-overview, plan, decisions at 1440 and 390 px, light and dark, plus the pairing page) and were the screens the operator
-reviewed there.
+Constraints forbid a change to tests. By-eye captures were taken instead for the four screens `VD-V-10` names (the
+inbox or What-waits page, the plan page, the decisions page and the pairing page, at 1440 and 390 px, light and dark),
+plus the overview for context, and they were the screens the operator reviewed there.
 |The cleanup of 2026-12-03 allowed reducing this check to "by eye"; the mechanical 0.5 % comparison cannot run without
 the spec and a baseline, so it stays `not verified` and the by-eye captures are the substitute.
 
@@ -154,12 +155,14 @@ same rule set covers every stylesheet and every `<style>` block (the `postcss-ht
 |The operator reviewed the four screens one at a time — the What-waits page in `running-work` (18 items), the plan page
 (`/plans/fix-relay`), the decisions page and the pairing page — against the new captures in
 `.plan/temp/screens/verified/` (`vd-v-07-<view>-en-<theme>-<width>.png` for the four, the pairing captures under `-de-`)
-and the old review captures (`cc-overview-light-en.jpg`, `ux-plan-view-showroom.jpg`,
-`cc-decision-answered-banner.jpg`; no old pairing capture exists). The answer to "Would you pay for this tool?" was
-"Yes — I would pay" for each of the four screens, selected without further reasons.
+and the old review captures (`cc-overview-light-en.jpg`, the review's overview capture, stands for the old inbox, because
+the old app had no inbox page; `ux-plan-view-showroom.jpg` and `cc-decision-answered-banner.jpg`; no old pairing capture
+exists). The answer to "Would you pay for this tool?" was "Yes — I would pay" for each of the four screens, selected
+without further reasons.
 |Two clauses are not verified. The check names "the operator and one person who has not seen the app"; only the
 operator answered (the decision of 2026-12-05 makes the operator the runner, and no second person was available). The
-check also asks for the answers "with reasons"; the operator selected the answer and gave no reasons. The operator's
+check also asks for the answers "with reasons"; the operator selected the answer and gave no reasons. The old/new
+comparison is partial: the old set has no inbox capture (the overview stands in) and no pairing capture. The operator's
 four answers are recorded and the check stays `not verified`, never `pass`.
 
 |link:../ux/verification.adoc[UX-V-13]
@@ -201,13 +204,13 @@ Four checks fail and are routed to the epic inbox of `ui-improvements` as one `f
 
 . *`CC-V-01`* — the guard has no rule for `CC-F-05` ("Broken and repeated strings"): its six rules cover the raw enum, the state id, the placeholder, the ISO time, the emoji and the foreign word, so report mode cannot list `CC-F-05`; the failing mode itself is sound (no baseline absorbs a violation, the suite is green). Plan concerned: PLAN-73 (`web-text-guard-failing`), whose D1(b) asked for this rule or the record that the guard cannot see it.
 
-. *`VD-V-06`* — three clauses are contradicted: the shell and several views draw `button` elements outside `Button`/`IconButton`; the plan and epic pages style the work-list column title uppercase; `/system` draws two primary buttons ("Upgrade…" and "Review…"). The danger background at rest is gone on the measured views. Plans concerned: the shell (PLAN-39, PLAN-209), the shared control language (PLAN-25, PLAN-31), the work-list column (PLAN-256) with the uppercase clause of `CC-P-01` (PLAN-37), and the one-primary rule (PLAN-47).
+. *`VD-V-06`* — three clauses are contradicted: the shell and several views draw `button` elements outside `Button`/`IconButton`; the plan and epic pages style the work-list column title uppercase; `/system` draws two primary buttons ("Upgrade…" and "Review…"). The danger background at rest is gone on the measured views. Plans concerned: the shell (PLAN-39, PLAN-209), the shared control language (PLAN-25, PLAN-31), the work-list column (PLAN-256) with the uppercase clause of `CC-P-07` (PLAN-37), and the one-primary rule (PLAN-47).
 
 . *`VD-V-08`* — `/designer` scrolls the page 16 px sideways at 768 px: `button.segmented-control__option` reaches
   769 px on a 753 px client width. The other 69 route/width measurements are clean. Plan concerned: PLAN-210
    (`web-designer-at-tablet-width`).
 
-. *`UX-V-13`* — six UX proposals are neither done nor dropped: `UX-P-03` (PLAN-43), `UX-P-04` (PLAN-47), `UX-P-06` (the decisions lens, no plan of its own), `UX-P-07` (PLAN-53), `UX-P-08` (PLAN-45) and `UX-P-10` (PLAN-58, PLAN-59, PLAN-54, PLAN-88); the proposal-status closure belonged to PLAN-74, which landed with these open.
+. *`UX-V-13`* — six UX proposals are neither done nor dropped: `UX-P-03` (PLAN-43), `UX-P-04` (PLAN-47), `UX-P-06` (the decisions lens, no plan of its own), `UX-P-07` (PLAN-53), `UX-P-08` (PLAN-45) and `UX-P-10` (PLAN-58, PLAN-59, PLAN-54, PLAN-88). PLAN-74 landed with two of these open (`UX-P-06`, `UX-P-08`); #807 opened the other four (`UX-P-03`, `UX-P-04`, `UX-P-07`, `UX-P-10`) when it reconciled the proposal statuses with the verification records.
 
 [#residue]
 == Residue
@@ -233,8 +236,8 @@ Four checks fail and are routed to the epic inbox of `ui-improvements` as one `f
 [#cited]
 == The Cited Evidence, Summarised
 
-Every raw artifact this file cites sits under the gitignored `.plan/temp/` and `.plan/local/`; none of it is kept in the
-repository.
+Every raw artifact this file cites sits under the gitignored `.plan/temp/` and `.plan/local/` and is not kept in the
+repository, except the three old review captures under `doc/claude_review/resources/screenshots/`, which are tracked.
 
 * *The `theme-readability` Playwright project*: 197 tests passed, 5.0 min, `BUILD SUCCESS`, log
   `.plan/temp/e2e-theme-readability.log`; the text guard printed 24 views × 2 locales, each `0 - none`.
@@ -245,10 +248,11 @@ repository.
   tests)`.
 
 * *The walk*: 13 declared views measured for `VD-V-06`; 70 page-width measurements for `VD-V-08` (14 routes × 5
-  widths, one overflow); 20 screenshots in `.plan/temp/screens/verified/` — the four screens the eye review names
-  (inbox, plan, decisions, pairing) plus the overview, at 1440 and 390 px in light and dark. The files carry the
-  capture-set prefix `vd-v-07-`; the pairing captures are `-de-`, the scenario's own locale.
+  widths, one overflow); 22 screenshots in `.plan/temp/screens/verified/` — the 20 by-eye captures (the four screens the
+  eye review names, plus the overview, at 1440 and 390 px in light and dark) and the two single captures (`VD-V-06`'s
+  system view, `VD-V-08`'s designer). The by-eye files carry the capture-set prefix `vd-v-07-`; the pairing captures are
+  `-de-`, the scenario's own locale.
 
 * *The AsciiDoc validator*: `pm-documents:ref-asciidoc:asciidoc validate --path doc/design/web-app` → 26 files, 19
-  non-compliant, 68 errors, 4 warnings (essentially the `:toclevels:`/`:toc-title:`/`:sectnums:`/`:source-highlighter:`
-  page-header rules).
+  non-compliant: 68 errors, all four page-header rules (`:toclevels:`, `:toc-title:`, `:sectnums:`,
+  `:source-highlighter:`) on 17 files, and 4 warnings (three `deprecated_xref`, one `list_formatting`).
