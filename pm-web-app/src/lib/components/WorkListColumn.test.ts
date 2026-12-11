@@ -60,7 +60,8 @@ describe('WorkListColumn component', () => {
   });
 
   // `installMatchMedia` assigns `window.matchMedia` directly, which `vi.restoreAllMocks` does not
-  // undo; the real function is put back after every case, so a stub never leaks into the next one.
+  // undo; the function the environment had (jsdom's own, which may be absent) is put back after
+  // every case, so a stub never leaks into the next one.
   const originalMatchMedia = window.matchMedia;
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
@@ -270,7 +271,7 @@ describe('WorkListColumn component', () => {
     expect(column.scrollTop).toBe(60);
   });
 
-  it('restores the real matchMedia after a case that replaced it (D3)', () => {
+  it('restores the matchMedia the environment had after a case that replaced it (D3)', () => {
     // The case above runs before this one and replaces `window.matchMedia`; the afterEach hook puts
     // the real function back, so the next case starts from the unchanged environment.
     expect(window.matchMedia).toBe(originalMatchMedia);

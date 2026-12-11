@@ -110,6 +110,26 @@ class ProjectWorkLevelTest {
     }
 
     @Test
+    @DisplayName("a paused plan's queued revision prints the point the runtime names")
+    void queuedRevisionOfAPausedPlan() {
+        var planId = "pln-" + Generators.letterStrings(4, 8).next();
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.letterStrings(4, 8).next();
+        var summary = new ActivePlanSummary(planId, "Plan One", "execute", "paused",
+                            null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
+                            2, 5, null, null, null, null, null, null, null, null,
+                            new QueuedRevision(chatId, turnId,
+                                                new ChatSubject(ChatSubjectKind.PLAN, planId), true,
+                                                new MessageText("chat.applies.on_start", Map.of())));
+        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
+        var details = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
+
+        assertAll(
+                            () -> assertTrue(details.contains("applies when " + planId + " starts again"), details),
+                            () -> assertFalse(details.contains("after TASK-4"), details));
+    }
+
+    @Test
     @DisplayName("a queued revision refused or lapsed at the runtime leaves no line")
     void queuedRevisionRemoved() {
         var planId = "pln-" + Generators.letterStrings(4, 8).next();

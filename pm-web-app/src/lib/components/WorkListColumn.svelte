@@ -209,13 +209,14 @@
    * while a list is re-rendering.
    *
    * @param currentId the row the view opened
+   * @returns whether the row was found and placed, so a call that found none is tried again
    */
-  function scrollCurrentIntoView(currentId: string): void {
-    if (!columnElement) return;
+  function scrollCurrentIntoView(currentId: string): boolean {
+    if (!columnElement) return false;
     const row = columnElement.querySelector<HTMLElement>(
       `[data-testid="work-item-${CSS.escape(currentId)}"]`,
     );
-    if (row === null) return;
+    if (row === null) return false;
     const padBottom = Number.parseFloat(getComputedStyle(columnElement).paddingBottom) || 0;
     const rowBottom = row.offsetTop + row.offsetHeight;
     const visibleBottom = columnElement.scrollTop + columnElement.clientHeight - padBottom;
@@ -224,6 +225,7 @@
     } else if (rowBottom > visibleBottom) {
       columnElement.scrollTop = rowBottom - columnElement.clientHeight + padBottom;
     }
+    return true;
   }
 
   /**
@@ -257,8 +259,9 @@
     }
     const key = `${signature}|${currentId}`;
     if (key === lastScrollKey) return;
-    lastScrollKey = key;
-    scrollCurrentIntoView(currentId);
+    if (scrollCurrentIntoView(currentId)) {
+      lastScrollKey = key;
+    }
   });
 
   function onRowClick(event: MouseEvent, item: WorkRowItem): void {

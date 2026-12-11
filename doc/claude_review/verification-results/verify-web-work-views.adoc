@@ -178,7 +178,7 @@ review with met/not-met done-when and evidence, non-goals, "Not yet specified", 
 (`uc-v-08-epic-intent-en-light-1440.png`). The findings review opens on the first open item, F-0004 "Reconnect loses
 the last event" (`uc-v-08-findings-review-en-light-1440.png`).
 *Re-read on 2026-12-10 (PLAN-253) from the code and the fixture*: the epic head's "running" figure is the number of
-plans the view draws for the epic (`OverviewView.svelte:1071-1076`, drawn at `:1590`; the label is
+plans the view draws for the epic (`OverviewView.svelte:1071-1079`, drawn at `:1590`; the label is
 `overview.epic.plans={running} running · {staged} staged`), so the head matches the rows it draws. The number itself is
 wrong: `running-work.json` gives `relay-hardening` `running_plans_count` 1 and the design counts a paused plan as paused,
 never as running (`../../design/shared/epic-view.adoc`: "1 shipped · 1 running · 1 paused · 1 staged"), while two plans
@@ -383,7 +383,7 @@ the wait.
 |`UC-V-08`
 |"Waits show since" → rendered; "Ended work offers a read-only chat" → `not verified` (no ended detail route in the
 mock; PLAN-239 landed as #782). "The epic's counts disagree with its rows" → the head's figure is the rows the view draws
-(`OverviewView.svelte:1071-1076`), so it matches the rows, and the figure itself was wrong: it counted the paused
+(`OverviewView.svelte:1071-1079`), so it matches the rows, and the figure itself was wrong: it counted the paused
 `relay-metrics` as running where the epic resource and the terminal read 1 — a code defect, reported here and fixed by
 PLAN-258 (D2). Under the counting rule the check is `not verified`, not `pass`.
 

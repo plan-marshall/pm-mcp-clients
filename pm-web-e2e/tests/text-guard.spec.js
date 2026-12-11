@@ -163,23 +163,47 @@ state landing.open</textarea>
     ]);
   });
 
-  test('skips a chip and a tag subtree while reading a class that merely contains the word', async ({
-    page,
-  }) => {
+  test('skips a chip subtree', async ({ page }) => {
     await page.setContent(`<!doctype html>
 <html lang="de">
   <head><title>Start</title></head>
   <body>
     <span class="chip">chip_enum</span>
+  </body>
+</html>`);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'de' });
+
+    expect(violations).toEqual([]);
+  });
+
+  test('skips a tag subtree', async ({ page }) => {
+    await page.setContent(`<!doctype html>
+<html lang="de">
+  <head><title>Start</title></head>
+  <body>
     <span class="tag">tag_enum</span>
+  </body>
+</html>`);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'de' });
+
+    expect(violations).toEqual([]);
+  });
+
+  test('reads a class that merely contains the word tag', async ({ page }) => {
+    await page.setContent(`<!doctype html>
+<html lang="de">
+  <head><title>Start</title></head>
+  <body>
     <span class="entry-kind-tag">entry_kind_tag_enum</span>
   </body>
 </html>`);
 
     const violations = await collectTextGuardViolations(page, { locale: 'de' });
 
-    // `chip` and `tag` prefixes silence their subtree; a class that merely contains the word
-    // (`entry-kind-tag`) is read, because there the raw identifier is the defect.
+    // A class that merely contains the word (`entry-kind-tag`) is read, because there the raw
+    // identifier is the defect; only a `badge`, `chip` or `tag` prefixed class silences its subtree.
     expect(violations.map((violation) => `${violation.rule}:${violation.word}`)).toEqual([
       'raw-enum:entry_kind_tag_enum',
     ]);

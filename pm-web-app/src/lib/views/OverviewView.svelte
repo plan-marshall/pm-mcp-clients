@@ -1072,9 +1072,10 @@
     e: ActiveEpicSummary,
     plans: ActivePlanSummary[] = filteredPlans,
   ): number {
-    // A paused plan is paused, never running: the head count is the server's
-    // `running_plans_count` (`ActiveEpicSummary`), which counts actively running plans only, so
-    // the rows whose state is `paused` are left out of the drawn rows' count.
+    // A paused plan is paused, never running: the head count is derived from the drawn rows, and
+    // the rows whose state is `paused` are left out, so it equals the server's
+    // `running_plans_count` (`ActiveEpicSummary`, actively running plans only) whenever no filter
+    // narrows the rows.
     return getEpicPlans(e, plans).filter((p) => getPlanState(p) !== 'paused').length;
   }
 

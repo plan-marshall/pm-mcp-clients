@@ -284,7 +284,9 @@ test.describe('Process Designer: intake, draft, frontmatter, and phone width (UC
     page,
   }) => {
     // The intake shows from 768 px up, and at 768 the shell rail leaves too little room for the
-    // segmented control's unwrapped options: the page scrolled 16 px sideways before PLAN-258.
+    // segmented control's unwrapped options: the last option's right edge reached 769.28 px on a
+    // 768 px window before PLAN-258 (the verification's 16 px is `scrollWidth - clientWidth`, the
+    // vertical scrollbar included). The offender's edge is what this case pins.
     for (const width of [768, 1280, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(page.getByTestId('intake-mode-control')).toBeVisible();
