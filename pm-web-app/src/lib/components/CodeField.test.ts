@@ -40,6 +40,24 @@ describe('CodeField', () => {
     expect(input).toHaveAttribute('aria-describedby', 'code-input-hint code-input-reason');
   });
 
+  it('draws no uppercase transformation of the input (VD-V-06)', () => {
+    // jsdom does not process a component's `<style>` by itself: the sheet is injected, so the
+    // computed `text-transform` is read off the same rule the browser applies. The code the
+    // operator types is still normalised to upper case by the input handling, not by CSS.
+    const style = document.createElement('style');
+    style.textContent = styleOf(path.resolve(__dirname, './CodeField.svelte'));
+    document.head.appendChild(style);
+    try {
+      const { container } = render(CodeField, {
+        props: { label: 'Pairing code', id: 'code-input' },
+      });
+      const input = container.querySelector('input') as HTMLInputElement;
+      expect(getComputedStyle(input).textTransform).not.toBe('uppercase');
+    } finally {
+      style.remove();
+    }
+  });
+
   it.each([
     ['lowercase with dash', 'kxqb-mrtn'],
     ['lowercase without dash', 'kxqbmrtn'],

@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
+import path from 'node:path';
 import WorkListColumn from './WorkListColumn.svelte';
+import { styleOf } from '../../test/templateStyle';
 import {
   apiClient,
   type ActiveEpicSummary,
@@ -505,5 +507,25 @@ describe('WorkListColumn component', () => {
     const upLink = screen.getByTestId('up-link');
     expect(upLink).not.toHaveTextContent('Staged Epic');
     expect(upLink).toHaveAttribute('href', '/overview?project=pm-mcp-clients');
+  });
+
+  it('draws the work-list title without an uppercase transformation (VD-V-06)', async () => {
+    // jsdom does not process a component's `<style>` by itself: the sheet is injected, so the
+    // computed `text-transform` is read off the same rule the browser applies.
+    const style = document.createElement('style');
+    style.textContent = styleOf(path.resolve(__dirname, './WorkListColumn.svelte'));
+    document.head.appendChild(style);
+    try {
+      vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+
+      render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+      await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+      const title = document.querySelector('.work-list-column__title') as HTMLElement;
+      expect(title).toBeInTheDocument();
+      expect(getComputedStyle(title).textTransform).not.toBe('uppercase');
+    } finally {
+      style.remove();
+    }
   });
 });
