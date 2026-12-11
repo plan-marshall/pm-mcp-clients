@@ -31,6 +31,7 @@ import de.planmarshall.api.overview.ActiveEpicSummary;
 import de.planmarshall.api.overview.ActivePlanSummary;
 import de.planmarshall.api.overview.AlongsideLanding;
 import de.planmarshall.api.overview.ProjectDetailResponse;
+import de.planmarshall.operator.tui.Glyphs;
 import de.planmarshall.operator.tui.TuiLevel;
 
 import org.junit.jupiter.api.DisplayName;
@@ -132,13 +133,35 @@ class ProjectWorkLevelTest {
     @DisplayName("a queued revision refused or lapsed at the runtime leaves no line")
     void queuedRevisionRemoved() {
         var planId = "pln-" + Generators.letterStrings(4, 8).next();
-        var summary = new ActivePlanSummary(planId, "Plan One", "execute", "running",
+        var withRevision = new ActivePlanSummary(planId, "Plan One", "execute", "running",
+                            null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
+                            2, 5, null, null, null, null, null, null, null, null,
+                            new QueuedRevision("chat-" + Generators.integers(1, 99).next(),
+                                                "T-" + Generators.integers(1, 99).next(),
+                                                new ChatSubject(ChatSubjectKind.PLAN, planId),
+                                                true, new MessageText("chat.applies.after_task",
+                                                                    Map.of("task_id", "TASK-"
+                                                                                        + Generators.integers(1, 99).next()))));
+        var without = new ActivePlanSummary(planId, "Plan One", "execute", "running",
                             null, baseInstant.minusSeconds(300), baseInstant.minusSeconds(1200),
                             2, 5, null, null, null, null, null, null, null, null, null);
-        var detail = new ProjectDetailResponse("proj-a", "Project Alpha", List.of(summary), List.of(), List.of());
-        var details = new ProjectWorkLevel(detail, false).rows("en", clock, false).getFirst().details();
+        var before = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha",
+                            List.of(withRevision), List.of(), List.of()), false)
+                            .rows("en", clock, false).getFirst().details();
 
-        assertTrue(details == null || !details.contains("Revision from the chat"), String.valueOf(details));
+        // The reload the overview performs: the runtime answered a detail whose revision was refused
+        // or lapsed, so the level of that read shows a row with nothing to detail.
+        var after = new ProjectWorkLevel(new ProjectDetailResponse("proj-a", "Project Alpha",
+                            List.of(without), List.of(), List.of()), false)
+                            .rows("en", clock, false).getFirst().details();
+
+        assertAll(
+                            () -> assertTrue(before != null && before.contains("Revision from the chat"),
+                                                String.valueOf(before)),
+                            () -> assertNotNull(after, "the row still carries its own details"),
+                            () -> assertFalse(after.contains("Revision from the chat"), after),
+                            () -> assertFalse(after.startsWith(Glyphs.SEP),
+                                                "the omitted revision leaves no empty part: " + after));
     }
 
     private String details(String planId, QueuedRevision revision) {

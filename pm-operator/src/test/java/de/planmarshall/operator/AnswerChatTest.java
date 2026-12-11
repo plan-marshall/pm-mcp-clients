@@ -28,16 +28,24 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
+import org.jline.terminal.Terminal;
 import org.jline.terminal.impl.DumbTerminal;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.json.JsonTree;
 import de.planmarshall.api.testsupport.RuntimeFixture;
+import de.planmarshall.operator.tui.VirtualScreenTerminal;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -48,6 +56,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @DisplayName("AnswerCommand offers the decision's chat")
 @EnableGeneratorController
+@Timeout(60)
 class AnswerChatTest {
 
     private static final String QUESTION = "Q-007";
@@ -231,6 +240,231 @@ class AnswerChatTest {
                                                 requests.toString()),
                             () -> assertEquals(1, asked,
                                                 "the rejected proposal is not asked a second time: " + out));
+    }
+
+    @Test
+    @DisplayName("the answered-elsewhere notice names the decision when the chat ends with it")
+    void answeredElsewherePrintsItsNotice() throws Exception {
+        fixture.start((request, response) -> {
+            var target = request.target();
+            requests.add(request.method() + " " + target);
+            if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
+                response.json(200, planEnvelope());
+            } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                // The end is on the stream before the chat reads its first line, and again right
+                // after it: whichever the dialogue reaches first, the end is taken at once and the
+                // notice needs no timer. The duplicate is one chat's end, deduplicated by the
+                // follower.
+                try (var stream = response.events(200)) {
+                    var end = "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}";
+                    stream.send("chat.ended", end);
+                    stream.send("chat.ended", end);
+                }
+            } else if (target.equals(chatPath() + "/turns")) {
+                response.json(202, "{\"turn_id\":\"T-9\"}");
+            } else if (target.equals(chatPath())) {
+                response.json(200, openChat());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+
+        var message = "m-" + Generators.letterStrings(4, 8).next();
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "en_US.UTF-8");
+        var outcome = new AtomicReference<Integer>();
+        var failure = new AtomicReference<Throwable>();
+
+        try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), terminal::terminal, null);
+            terminal.type("h\n" + message + "\n\n");
+            var runner = Thread.ofPlatform().start(() -> {
+                try {
+                    outcome.set(PmOperator.execute(context, new PrintWriter(out), new PrintWriter(err),
+                                        new String[]{"answer", "Q-007", "-i"}));
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (RuntimeException failed) {
+                    failure.set(failed);
+                }
+            });
+            awaitDrawn(terminal, "is answered; the chat has ended with it");
+            terminal.endOfInput();
+            runner.join(5_000);
+            assertFalse(runner.isAlive(), "the decision did not leave after the notice: " + terminal.rawOutput());
+            rethrow(failure.get());
+        }
+
+        var code = outcome.get();
+        assertAll(
+                            () -> assertEquals(0, code == null ? -1 : code, requests + " / " + err),
+                            () -> assertTrue(out.toString().contains("Q-007 is answered; the chat has ended with it."),
+                                                requests + " / " + out));
+    }
+
+    @Test
+    @DisplayName("a hold the chat sees cleared prints its line at the next prompt")
+    void holdReleasePrintsItsNotice() throws Exception {
+        var turnPosted = new CountDownLatch(1);
+        fixture.start((request, response) -> {
+            var target = request.target();
+            requests.add(request.method() + " " + target);
+            if (target.equals("/api/v1/plans/" + planId + "/events")) {
+                // The notice and the reply are on the stream once the chat posted its turn: the
+                // dialogue prints the notice at the next prompt.
+                try (var stream = response.events(200)) {
+                    assertTrue(turnPosted.await(5, TimeUnit.SECONDS), "the turn was posted before the notice");
+                    stream.send("chat.turn.completed", holdClearedNotice());
+                    stream.send("chat.turn.completed", completedReply("T-10"));
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                }
+            } else if (target.equals(chatPath() + "/turns")) {
+                response.json(202, "{\"turn_id\":\"T-9\"}");
+                turnPosted.countDown();
+            } else if (target.equals(chatPath())) {
+                response.json(200, openChat());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "en_US.UTF-8");
+        var message = "m-" + Generators.letterStrings(4, 8).next();
+        var outcome = new AtomicReference<WorkChatDialogue.Outcome>();
+        String drawn;
+
+        try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), terminal::terminal, null);
+            var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
+            terminal.type(message + "\n\n");
+            var failure = new AtomicReference<Throwable>();
+            var runner = Thread.ofPlatform().start(() -> {
+                try {
+                    outcome.set(WorkChatDialogue.runOutcome(context, prompt, "plan-decision",
+                                        planId + "/" + QUESTION, null));
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (IOException | RuntimeException failed) {
+                    failure.set(failed);
+                }
+            });
+            awaitDrawn(terminal, "hold cleared");
+            terminal.endOfInput();
+            runner.join(5_000);
+            assertFalse(runner.isAlive(), "the chat did not leave after the notice: " + terminal.rawOutput());
+            rethrow(failure.get());
+            drawn = terminal.rawOutput();
+        }
+
+        var code = outcome.get();
+        var text = out + "\n" + drawn;
+        assertAll(
+                            () -> assertEquals(0, code == null ? -1 : code.exitCode(), requests + " / " + err),
+                            () -> assertTrue(text.contains("hold cleared: the branch is free"), text));
+    }
+
+    @Test
+    @DisplayName("Ctrl+C leaves the chat and sends nothing")
+    void ctrlCLeavesWithNothingSent() throws Exception {
+        fixture.start((request, response) -> {
+            var target = request.target();
+            requests.add(request.method() + " " + target);
+            if (target.equals(chatPath())) {
+                response.json(200, openChat());
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var environment = new HashMap<>(fixture.environment());
+        environment.put("LANG", "en_US.UTF-8");
+        var outcome = new AtomicReference<WorkChatDialogue.Outcome>();
+
+        try (var terminal = VirtualScreenTerminal.create(120, 30)) {
+            var context = new OperatorContext(environment, tempDir, true,
+                                ClientEnvironment.capture(environment), terminal::terminal, null);
+            var prompt = new StartPrompt(context, new PrintWriter(out), context.clientEnvironment().locale(), false);
+            var subject = planId + "/" + QUESTION;
+            var failure = new AtomicReference<Throwable>();
+            var runner = Thread.ofPlatform().start(() -> {
+                try {
+                    outcome.set(WorkChatDialogue.runOutcome(context, prompt, "plan-decision", subject, null));
+                }
+                // cui-rewrite:disable InvalidExceptionUsageRecipe
+                catch (IOException | RuntimeException failed) {
+                    failure.set(failed);
+                }
+            });
+            awaitDrawn(terminal, "you ");
+            // The operator's Ctrl+C arrives while the chat waits for a line: the signal the terminal
+            // forwards, raised again until the reader that reads it has installed its handler.
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (runner.isAlive() && System.nanoTime() < deadline) {
+                terminal.terminal().raise(Terminal.Signal.INT);
+                terminal.type("\u0003");
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+            }
+            runner.join(5_000);
+            assertFalse(runner.isAlive(), "the chat did not leave after Ctrl+C: " + terminal.rawOutput());
+            rethrow(failure.get());
+            terminal.endOfInput();
+        }
+
+        var code = outcome.get();
+        assertAll(
+                            () -> assertEquals(0, code == null ? -1 : code.exitCode(), "Ctrl+C leaves the chat: " + requests),
+                            () -> assertFalse(requests.contains("POST " + chatPath() + "/turns"),
+                                                requests.toString()));
+    }
+
+    /**
+     * @param terminal the terminal a verb draws on
+     * @param marker   the text the verb prints when it asks
+     */
+    private void awaitDrawn(VirtualScreenTerminal terminal, String marker) {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            if (out.toString().contains(marker)
+                                || String.join("\n", terminal.screen().lines()).contains(marker)) {
+                return;
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
+        }
+        throw new AssertionError(marker + " was never drawn: " + out + " / " + requests + " / "
+                            + terminal.rawOutput());
+    }
+
+    /**
+     * Rethrows what a worker failed with, so a dialogue that threw after printing the awaited line
+     * still fails the test.
+     *
+     * @param failure what the worker captured, or {@code null}
+     */
+    private static void rethrow(@Nullable Throwable failure) {
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (failure != null) {
+            throw new AssertionError("the dialogue failed: " + failure, failure);
+        }
+    }
+
+    private String holdClearedNotice() {
+        return """
+                            {"chat_id":"C-1","turn_id":"T-8","kind":"notice","status":"complete",
+                             "untrusted":false,"text":"","refs":[],
+                             "lines":[{"key":"chat.line.hold_cleared","args":{"reason":"the branch is free"},
+                                       "refs":[],"at":"2026-10-19T10:00:20Z"}]}
+                            """;
+    }
+
+    private static String completedReply(String turnId) {
+        return """
+                            {"chat_id":"C-1","turn_id":"%s","kind":"message","status":"complete",
+                             "untrusted":false,"text":"answered","refs":[]}
+                            """.formatted(turnId);
     }
 
     private String setupEnvelopeWithRole(String question) {

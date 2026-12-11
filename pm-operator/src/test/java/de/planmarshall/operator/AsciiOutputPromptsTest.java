@@ -724,6 +724,27 @@ class AsciiOutputPromptsTest {
     }
 
     @Test
+    @DisplayName("a --json run whose option value is -h keeps the machine-readable document")
+    void jsonRunWithAnOptionValueOfHelpKeepsTheDocument() throws Exception {
+        fixture.start((request, response) -> {
+            if (request.target().startsWith("/api/v1/system")) {
+                response.json(200, "{\"status\":\"ready\",\"machine\":\"" + NON_ASCII_TEXT + "\"}");
+            } else {
+                response.send(404, null, "");
+            }
+        });
+        var env = langCEnv();
+
+        var document = oneShot(env, "system", "--json", "--by", "-h");
+
+        assertAll(
+                            () -> assertTrue(document.contains(NON_ASCII_TEXT),
+                                                "an option value of -h is data, not a help request: " + document),
+                            () -> assertTrue(document.strip().startsWith("{"),
+                                                "the machine-readable document is printed: " + document));
+    }
+
+    @Test
     @DisplayName("WebCommand devices revoke help keeps every byte ASCII under LANG=C and the interface locale de")
     void webDevicesRevokeHelpConvertsUnderLangCAndGerman() throws Exception {
         var now = Instant.now().toString();

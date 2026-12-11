@@ -206,13 +206,28 @@ class PlanViewLevelTest {
     @Test
     @DisplayName("a queued revision refused or lapsed at the runtime leaves no row")
     void queuedRevisionRemoved() throws Exception {
-        var view = view();
+        var chatId = "chat-" + Generators.letterStrings(4, 8).next();
+        var turnId = "T-" + Generators.integers(1, 99).next();
+        var taskId = "TASK-" + Generators.integers(1, 99).next();
+        var queued = TREE.replace("\"current_position_path\"",
+                            "\"queued_revision\": {\"chat_id\": \"" + chatId + "\", \"turn_id\": \"" + turnId + "\","
+                                                + " \"subject\": {\"kind\": \"plan\", \"id\": \"fix-relay\"},"
+                                                + " \"chat_open\": true, \"applies\": {\"key\": \"chat.applies.after_task\","
+                                                + " \"args\": {\"task_id\": \"" + taskId + "\"}}},\n"
+                                                + "  \"current_position_path\"");
+        var level = new PlanViewLevel(ProcessTree.fromJson(queued));
+        var before = ids(level).contains(PlanViewLevel.REVISION_ROW_ID);
+
+        // The reload the level handles (OverviewFullScreenApp refreshes the plan view this way): the
+        // runtime answered a tree whose revision was refused or lapsed, so the row goes with it.
+        level.update(ProcessTree.fromJson(TREE));
 
         assertAll(
-                            () -> assertFalse(ids(view).contains(PlanViewLevel.REVISION_ROW_ID), ids(view).toString()),
-                            () -> assertFalse(view.rows("en").stream().map(TuiRow::line)
+                            () -> assertTrue(before, "the revision row is there before the reload"),
+                            () -> assertFalse(ids(level).contains(PlanViewLevel.REVISION_ROW_ID), ids(level).toString()),
+                            () -> assertFalse(level.rows("en").stream().map(TuiRow::line)
                                                                     .anyMatch(line -> line.contains("Revision from the chat")),
-                                                view.rows("en").toString()));
+                                                level.rows("en").toString()));
     }
 
     private static String revisionLine(String revisionJson) throws Exception {
