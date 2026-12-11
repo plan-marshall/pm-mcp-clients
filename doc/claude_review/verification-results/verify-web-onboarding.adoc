@@ -286,11 +286,12 @@ with the current value, "Your value", keep, and "Apply yours again" (`SettingsVi
 and the row with it
 |===
 
-Two rows stay `partial`, and the rule that separates them from the six above is the one this walk applied and PLAN-253
-kept: a clause the mock cannot feed is `not verified` and holds its row at `not verified`, never at `conforms`; a
-screen whose content contradicts the check's row keeps the row open as a defect — this is `harness.none`, where the
-engine catalogue and the proposal disagree; a use case the client answers in another client by the operator's decision
-keeps its row open here — this is `UC-ENT-1`.
+One row stays `partial`: `UC-ENT-1`, below, the use case the client answers in another client by the operator's
+decision. `UC-ONB-4` is `not verified`, also below. The rule that separates both from the six `conforms` rows above is the
+one this walk applied and PLAN-253 kept: a clause the mock cannot feed is `not verified` and holds its row at
+`not verified`, never at `conforms`; a use case the client answers in another client by the operator's decision keeps its
+row open here. `harness.none` is `pass` in the table above: the earlier `fail` graded the screen against the engine
+catalogue's split rather than against the row it verifies, and the table's row carries the corrected verdict.
 
 `UC-F-03` is retired by this walk: the recorded interface language is adopted, and a browser's own choice overrides it.
 
@@ -312,7 +313,8 @@ UC-ONB-10 — are `not verified` now that the one counting rule applies; before 
 [#results]
 == What the Checks Found
 
-One check fails and is routed, as one `finding` message to the epic inbox of `ui-improvements`:
+`UC-V-02` fails and is routed, as one `finding` message to the epic inbox of `ui-improvements`; `UC-V-05` was routed as
+a second message, which this record reads as `not verified`, not a defect (see below).
 
 . *`UC-V-02`* — three visible texts match the check's regex outside a `<code>` element: the two install-hint hostnames
 on `harness.none` in a `<span class="…mono">`, and the `e.g` of the example `e.g. anthropic/claude-sonnet-4-6` in the
