@@ -177,7 +177,7 @@ public final class PmOperator implements Callable<Integer> {
         // usage or version help is human text even beside --json, so it stays converted
         // (Open Defect 24 D-2): its umlauts must reach a non-UTF-8 terminal as the ASCII table.
         var machineReadable = machineReadable(args);
-        var humanHelp = helpOrVersionRequested(args);
+        var humanHelp = helpOrVersionRequested(context, args);
         var stdout = AsciiOutput.of(out, environment, machineReadable && !humanHelp);
         var stderr = AsciiOutput.of(err, environment, machineReadable && !humanHelp);
         var selection = ProjectSelector.rewrite(context, stdout, stderr, args);
@@ -220,11 +220,49 @@ public final class PmOperator implements Callable<Integer> {
     }
 
     /**
-     * @param args the command line as typed
+     * @param context the process context
+     * @param args    the command line as typed
      * @return whether the run asks for the human usage or version help, whose text is never a
      *         machine-readable document, even when the run also carries {@code --json}
      */
-    static boolean helpOrVersionRequested(String... args) {
+    static boolean helpOrVersionRequested(OperatorContext context, String... args) {
+        return requestedHelp(parsedHelp(context, args), args);
+    }
+
+    /**
+     * Reads the help request from picocli's own parse, so an option's value is never read as one:
+     * {@code --by -h} gives {@code -h} to {@code --by}, and the run is a machine-readable document
+     * with the value it was given. A line picocli refuses is read by the token scan instead, so a
+     * usage error beside {@code --help} still prints human help.
+     *
+     * @param context the process context
+     * @param args    the command line as typed
+     * @return what the parse answered, or {@code null} when it refused the line
+     */
+    private static @Nullable Boolean parsedHelp(OperatorContext context, String[] args) {
+        try {
+            var probe = new CommandLine(new PmOperator(context), new Factory(context));
+            var parsed = probe.parseArgs(args);
+            return parsed.isUsageHelpRequested() || parsed.isVersionHelpRequested();
+        } catch (CommandLine.ParameterException _) {
+            return null;
+        }
+    }
+
+    /**
+     * @param parsed what the parse answered, or {@code null} when it refused the line
+     * @param args   the command line as typed
+     * @return the help request: the parse's own answer, or the token scan of a refused line
+     */
+    private static boolean requestedHelp(@Nullable Boolean parsed, String... args) {
+        return parsed != null ? parsed : namesAHelpToken(args);
+    }
+
+    /**
+     * @param args the command line as typed
+     * @return whether one token is a help or version option, in every spelling picocli accepts
+     */
+    private static boolean namesAHelpToken(String... args) {
         for (var arg : args) {
             if ("--".equals(arg)) {
                 // Everything after a lone -- is data, never an option.

@@ -39,9 +39,9 @@ What the overview of running work shows and in which order is link:../shared/pla
 
 * *Header*: the full-screen header starts with the product name in bold (`plan-marshall`), then the place (`projects`, or the project and its view), and the connection to the runtime (<<full-screen-brand>>).
 * *List*: one row per project, plan, or epic, the selected one marked `▶` and drawn inverted; it scrolls when it is longer than the screen, with `↑ 3 more` and `↓ 5 more` at its edges. Rows follow a single column grid (<<full-screen-grid>>).
-* *Footer*: the keys that apply here, filled by priority: `? help` and `q leave` are kept before the
-  level's remaining keys, and the line ends with `? more` when it has to leave cells out
-  (<<full-screen-footer>>).
+* *Footer*: the keys that apply here, filled by priority: `q leave` is kept at the documented widths,
+  `? help` is drawn while every cell fits, and otherwise the line ends with `? more`, the same `?` key
+  that opens the overlay with the cells the width left out (<<full-screen-footer>>).
 
 * The view opens on the terminal's alternate screen, so the scrollback and the prompt are as they were when it is left.
 
@@ -359,11 +359,21 @@ level.
   order — move first, then open, back, the level's own act on its row, `? help` and `q leave`, then
   the level's own row and view jumps (epic, completion report, project), and finally the remaining
   keys in the order the level declares them — so a narrow terminal drops the tail of the line and
-  never a key that matters more.
+  never a key that matters more. At the documented full-screen widths (80 and 120 columns) `q leave`
+  is among the cells that stay.
 
-* *Fill*: the footer fills the terminal's width and never cuts a key in the middle. When the next
-  cell does not fit whole, the line stops there and ends with `? more`, the same key that opens the
-  overlay which shows every binding the width left out.
+* *Fill*: the footer fills the terminal's width and never cuts a key in the middle. While every cell
+  fits, the line names the help key (`? help`).
+  As soon as one has to be left out, the line keeps the cells that still fit whole and ends with the
+  overflow key (`? more`), which opens the overlay listing every binding the width left out.
+  The two never share a line: both carry the `?` key, and the line shows that key once.
+  The proof of the five levels this page's footer rule was not checked on before (`TuiKeyRegistryTest`
+  covers the reports, the system, the epic, the explorer and ended work) keeps `q leave` at 80 and at
+  120 columns and pins the cells a level leaves out at 80 columns: the reports keep their cells up to
+  `p project` (`m read` and `M read all shown` left out), the system up to `b` (`p per project` left
+  out), the epic up to `p project` (`← close` left out), the explorer up to `/ filter` (`+ add`
+  left out); ended work's footer fits at 80 columns and keeps the help key. The German labels are
+  longer, so a level leaves out at least as much there, under the same rule.
 
 * *The overlay*: `?` draws a box over the view with the level's bindings, grouped as move, open,
   actions, views and leave, and the details of the selected row; a narrow box wraps a group's keys

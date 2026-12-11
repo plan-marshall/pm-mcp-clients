@@ -12,7 +12,6 @@ package de.planmarshall.operator.overview;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.cuioss.test.generator.Generators;
@@ -111,7 +110,6 @@ class NeedColumnsTest {
             var drawn = layout.compose(columns - 2, true).stream().map(TuiSegment::text).reduce("", String::concat);
             assertAll(
                                 () -> assertFalse(kindCell.isBlank(), "the kind cell names the reason"),
-                                () -> assertNotEquals(subjectCell, kindCell.substring("! ".length()), "the subject cell repeats the kind word in " + locale),
                                 () -> assertTrue(subjectCell.isBlank(),
                                                     "a placeless machine row shows no title, as the design draws "
                                                                         + "the reason alone: " + subjectCell),

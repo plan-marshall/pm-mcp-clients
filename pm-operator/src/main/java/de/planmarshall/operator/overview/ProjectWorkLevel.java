@@ -274,8 +274,7 @@ public final class ProjectWorkLevel {
         }
         var queuedRevision = plan.queuedRevision();
         if (queuedRevision != null) {
-            detailParts.add(ChatRevisionText.line(locale, queuedRevision, plan.planId(),
-                                "paused".equals(plan.phaseState())));
+            detailParts.add(ChatRevisionText.line(locale, queuedRevision, plan.planId(), plan.phaseState()));
         }
         appendPrDetails(detailParts, plan, locale, helpVisible);
         return detailParts;

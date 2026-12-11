@@ -10,7 +10,9 @@
 package de.planmarshall.operator;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 import de.planmarshall.api.chat.ChatSubjectKind;
 import de.planmarshall.api.chat.QueuedRevision;
@@ -26,25 +28,32 @@ public final class ChatRevisionText {
 
     private static final String ON_START = "on_start";
     private static final String AFTER_TASK = "after_task";
+    private static final String PAUSED = "paused";
 
     private ChatRevisionText() {
     }
 
     /**
-     * @param locale      the interface locale
-     * @param revision    the revision accepted in a chat
-     * @param planId      the plan it belongs to
-     * @param planPaused  whether the plan is paused, so the revision applies when it starts again
-     *                    whatever point the runtime named ({@code doc/design/shared/plan-view.adoc#chat-revision})
+     * @param locale     the interface locale
+     * @param revision   the revision accepted in a chat
+     * @param planId     the plan it belongs to
+     * @param phaseState the plan's phase state as the runtime sends it ({@code running}, {@code pausing},
+     *                   {@code paused}, {@code waiting}/{@code waiting_for_you}, {@code held}), matched
+     *                   without regard to case, or {@code null} for a plan whose state was not read
      * @return the line, with {@code h) chat} or the origin of the chat that proposed it
      */
-    public static String line(String locale, QueuedRevision revision, String planId, boolean planPaused) {
+    public static String line(String locale, QueuedRevision revision, String planId, @Nullable String phaseState) {
         var args = new LinkedHashMap<String, Object>();
         revision.applies().args().forEach((name, value) -> args.put(name,
                             value instanceof String text ? OutputSafety.stripControlSequences(text) : value));
-        // A paused plan applies the revision when it starts again, never at a task boundary it will
-        // not reach while paused.
-        var onStart = planPaused || revision.applies().key().endsWith(ON_START);
+        // A paused plan shows the revision applying when it starts again, never at a task boundary it
+        // does not reach while paused (doc/design/shared/plan-view.adoc#chat-revision). Every other
+        // state keeps the point the revision itself names, because the client cannot know when such a
+        // plan reaches that boundary; the spec's state list is the client's own
+        // (16-plan-view.adoc#full-screen, "The state").
+        var state = phaseState == null ? null : phaseState.trim().toLowerCase(Locale.ROOT);
+        var paused = PAUSED.equals(state);
+        var onStart = paused || revision.applies().key().endsWith(ON_START);
         args.put("applies", onStart ? ON_START : AFTER_TASK);
         args.put("plan", OutputSafety.stripControlSequences(planId));
         var unscheduled = args.get("task_id") == null && !onStart;

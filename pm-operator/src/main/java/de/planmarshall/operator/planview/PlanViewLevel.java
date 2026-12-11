@@ -513,8 +513,7 @@ public final class PlanViewLevel {
     private TuiRow revisionRow(String locale) {
         var revision = tree.queuedRevision();
         return TuiRow.leaf(REVISION_ROW_ID, revision == null ? ""
-                            : ChatRevisionText.line(locale, revision, tree.planId(),
-                            "paused".equals(tree.phaseState())));
+                            : ChatRevisionText.line(locale, revision, tree.planId(), tree.phaseState()));
     }
 
     private TuiRow tokensRow(String locale) {

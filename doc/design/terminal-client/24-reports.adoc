@@ -67,7 +67,7 @@ When the console opens and there are unread reports, it prints one line after th
 pm ›
 ----
 
-* The line is the console's form of link:../shared/reports.adoc#arrival[Reports, On Entering a Client]: the count and the oldest time from the runtime (`report.arrival.line`), and the command that shows them (`operator.reports.arrival_hint`).
+* The line is the console's form of link:../shared/reports.adoc#arrival[Reports, On Entering a Client]: the count and the oldest time from the runtime (`report.arrival.line`), and the command that shows them (`operator.reports.arrival_hint`). A read that names no oldest time prints the count alone (`report.arrival.line_now`).
 * No unread report, no line. The prompt carries no badge for reports: its badges are what waits for the operator (xref:04-console.adoc#prompt[The Prompt]).
 * After a reconnect the line `✓ Reconnected …` names the unread reports too where there are any (`operator.reports.reconnected`).
 
