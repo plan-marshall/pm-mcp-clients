@@ -45,7 +45,9 @@ describe('CodeField', () => {
     // computed `text-transform` is read off the same rule the browser applies. The code the
     // operator types is still normalised to upper case by the input handling, not by CSS.
     const style = document.createElement('style');
-    style.textContent = styleOf(path.resolve(__dirname, './CodeField.svelte'));
+    style.appendChild(
+      document.createTextNode(styleOf(path.resolve(__dirname, './CodeField.svelte'))),
+    );
     document.head.appendChild(style);
     try {
       const { container } = render(CodeField, {

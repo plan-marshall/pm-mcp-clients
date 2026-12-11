@@ -235,18 +235,29 @@
     items.map((item) => `${item.id}${item.isCurrent ? '*' : ''}`).join(','),
   );
 
+  // The row-list/open-row pair the effect placed last. A parent re-render that redraws the same
+  // rows and the same open row must keep a reader's place, so the same pair is not placed again.
+  let lastScrollKey: string | null = null;
+
   // The rows arrive after an async read, and the open row can change while the list stays: this
-  // effect — run after the DOM is painted — brings the row the view opened into the scroll box for
+  // effect — run after the DOM update — brings the row the view opened into the scroll box for
   // exactly those two changes, and for nothing a redraw does inside one row.
   $effect(() => {
     // Reading the signature is what keys the effect on the row list; the id keys it on the open row.
-    if (rowSignature === '') return;
+    const signature = rowSignature;
+    if (signature === '') return;
     // The explicit object the column was drawn for wins over a retained store selection: after an
     // epic opens, `selectedPlanId` can still name the plan the view left.
     const currentId = currentEpicId || currentPlanId || activeEpicId || activePlanId;
     // Below 1024 px the column is hidden and has no usable row geometry; reading the narrow layout
     // makes the effect run again when the window widens, so the row is placed in the box then.
-    if (!currentId || !columnElement || $narrowLayout) return;
+    if (!currentId || !columnElement || $narrowLayout) {
+      lastScrollKey = null;
+      return;
+    }
+    const key = `${signature}|${currentId}`;
+    if (key === lastScrollKey) return;
+    lastScrollKey = key;
     scrollCurrentIntoView(currentId);
   });
 

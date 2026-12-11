@@ -162,4 +162,26 @@ state landing.open</textarea>
       'raw-enum:title_attr_enum',
     ]);
   });
+
+  test('skips a chip and a tag subtree while reading a class that merely contains the word', async ({
+    page,
+  }) => {
+    await page.setContent(`<!doctype html>
+<html lang="de">
+  <head><title>Start</title></head>
+  <body>
+    <span class="chip">chip_enum</span>
+    <span class="tag">tag_enum</span>
+    <span class="entry-kind-tag">entry_kind_tag_enum</span>
+  </body>
+</html>`);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'de' });
+
+    // `chip` and `tag` prefixes silence their subtree; a class that merely contains the word
+    // (`entry-kind-tag`) is read, because there the raw identifier is the defect.
+    expect(violations.map((violation) => `${violation.rule}:${violation.word}`)).toEqual([
+      'raw-enum:entry_kind_tag_enum',
+    ]);
+  });
 });
