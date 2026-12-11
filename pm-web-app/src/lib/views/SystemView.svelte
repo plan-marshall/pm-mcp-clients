@@ -945,7 +945,7 @@
               })}
             </span>
           </div>
-          <Button variant="primary" onclick={() => navigateTo('cleanup')}>
+          <Button variant="secondary" onclick={() => navigateTo('cleanup')}>
             {$t('system.cleanup.review')}
           </Button>
         </div>

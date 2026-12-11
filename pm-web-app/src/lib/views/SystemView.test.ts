@@ -450,6 +450,19 @@ describe('SystemView component', () => {
     expect(alert).not.toHaveTextContent(/^timeout$/);
   });
 
+  it('shows exactly one primary act when an upgrade is offered and cleanup is due', async () => {
+    vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
+
+    const { container } = render(SystemView);
+
+    const upgrade = await screen.findByRole('button', { name: /Upgrade/i });
+    const cleanup = await screen.findByRole('button', { name: /Review/i });
+    expect(upgrade).toHaveClass('btn--primary');
+    // The cleanup banner is not the object shown, so its Review is secondary: one primary at most.
+    expect(cleanup).toHaveClass('btn--secondary');
+    expect(container.querySelectorAll('.btn--primary')).toHaveLength(1);
+  });
+
   it('navigates to cleanup route when review button is clicked', async () => {
     vi.spyOn(apiClient, 'getSystemSnapshot').mockResolvedValue(mockSnapshot);
 

@@ -656,6 +656,59 @@ describe('OverviewView component', () => {
     );
   });
 
+  it('counts a paused plan as paused, not running, in the epic head (Open Defect 32)', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue({
+      ...mockDetailClients,
+      plans: [
+        {
+          plan_id: 'pln-running',
+          title: 'Running plan',
+          current_phase: 'execute',
+          phase_state: 'running',
+          epic_id: 'epc-client-work',
+          epic_title: 'client work',
+        },
+        {
+          plan_id: 'pln-paused',
+          title: 'Paused plan',
+          current_phase: 'execute',
+          phase_state: 'paused',
+          epic_id: 'epc-client-work',
+          epic_title: 'client work',
+        },
+      ],
+      epics: [
+        {
+          epic_id: 'epc-client-work',
+          title: 'client work',
+          running_plans_count: 1,
+          staged_plans_count: 3,
+          plans_done: 0,
+          plans_total: 5,
+          plans: [],
+        },
+      ],
+    });
+
+    render(OverviewView);
+
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(2));
+    await fireEvent.click(screen.getByRole('radio', { name: 'by epic' }));
+
+    const epicCard = await screen.findByTestId('epic-card');
+    const counts = () =>
+      epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim() ?? '';
+    // The epic draws both rows, but only the running one is running: the head is derived from the
+    // drawn rows with the paused ones left out — the rule `ActiveEpicSummary.running_plans_count`
+    // states — so the paused row does not count.
+    expect(epicCard.querySelectorAll('[data-testid="plan-card"]')).toHaveLength(2);
+    expect(counts()).toBe('1 running · 3 staged');
+
+    // The count is still derived from the filtered rows: hiding the running plan leaves none.
+    await typeFilter('Paused plan');
+    await waitFor(() => expect(counts()).toBe('0 running · 3 staged'));
+  });
+
   it('puts a phase icon in every phase badge', async () => {
     const { container } = render(OverviewView);
 

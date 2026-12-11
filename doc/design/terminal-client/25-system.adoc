@@ -114,6 +114,10 @@ plan-marshall  System · pm-mcpd 0.9.1                                          
 ↑↓ move   Enter open   a actions   ? help   q leave   w window   b by role   p per project
 ----
 
+The footer line above is the live system view's fitted line at 120 columns (`SystemLevel.footer`, English); at 80
+columns it is `↑↓ move   Enter open   a actions   q leave   w window   b by role   ? more`. The `b` cell names the
+grouping the key leads to (role here, model when the role grouping is shown), and `p` names all projects once one is shown.
+
 * *The worker rows* take the shared grid's label column (the role), its sub-label column (the harness), then the model, the state and the plan (`planner  claude  opus-4.5  busy  fix-relay`); the figures' labels take the same label column, so a figure and its workers line up.
 * *The grid's cells* are those of xref:15-overview.adoc#full-screen-grid[The Overview, One Column Grid for Rows]: the label and sub-label columns here, a state cell, and the facts; a cell the system view does not carry stays blank rather than becoming a column.
 

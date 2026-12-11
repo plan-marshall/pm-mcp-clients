@@ -176,7 +176,6 @@
     font-weight: var(--weight-semibold);
     letter-spacing: 0.15em;
     text-align: center;
-    text-transform: uppercase;
     color: var(--color-text-primary);
     background-color: var(--control-bg);
     border: 1px solid var(--control-border);

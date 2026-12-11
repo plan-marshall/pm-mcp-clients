@@ -1072,7 +1072,11 @@
     e: ActiveEpicSummary,
     plans: ActivePlanSummary[] = filteredPlans,
   ): number {
-    return getEpicPlans(e, plans).length;
+    // A paused plan is paused, never running: the head count is derived from the drawn rows, with
+    // the rows whose state is `paused` left out — the same rule `ActiveEpicSummary.running_plans_count`
+    // states. The view reads the rows, not the field, so a fixture whose server count disagrees with
+    // its own plans still shows what its rows say.
+    return getEpicPlans(e, plans).filter((p) => getPlanState(p) !== 'paused').length;
   }
 
   function getEpicStagedCount(e: ActiveEpicSummary): number {

@@ -3656,6 +3656,43 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     expect(screen.queryByTestId('plan-intent-changed')).toBeNull();
   });
 
+  it('does not carry a change announcement out of a read that ended with no intent record (D3, L2-4)', async () => {
+    const listeners: Array<(event: string, data?: unknown) => void> = [];
+    vi.spyOn(apiClient, 'subscribeEvents').mockImplementation((callback) => {
+      listeners.push(callback as (event: string, data?: unknown) => void);
+      return () => {};
+    });
+    const intentRead = vi.spyOn(apiClient, 'getPlanIntent').mockResolvedValue(intentRecord);
+    const outlineRead = vi.spyOn(apiClient, 'getPlanOutline').mockResolvedValue(outlineRecord);
+    runtimeStore.update((state) => ({ ...state, objectTab: 'intent' }));
+    window.history.replaceState({}, '', '/plans/fix-relay?tab=intent');
+
+    render(PlanView);
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('outline-panel')).toBeInTheDocument();
+
+    // A runtime event asks for a change to be said; the read of plan A ends with no intent record.
+    intentRead.mockResolvedValue(null);
+    for (const listener of listeners) {
+      listener('phase.changed', { plan_id: 'fix-relay' });
+    }
+    expect(await screen.findByTestId('plan-intent-none')).toBeInTheDocument();
+
+    // A revisit of the tab reads again without claiming a runtime change. The announcement the
+    // earlier read never said belongs to that read and must not be made here. (A switch to another
+    // plan reads afresh — its `intentSettled` is false — so the carried flag could not be observed
+    // there.)
+    intentRead.mockResolvedValue(intent({ revision: 4 }));
+    outlineRead.mockResolvedValue(outline({ revision: 5 }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Process' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Intent' }));
+
+    expect(await screen.findByTestId('plan-intent-panel')).toBeInTheDocument();
+    await waitFor(() => expect(outlineRead).toHaveBeenCalledTimes(2));
+    await tick();
+    await tick();
+    expect(screen.queryByTestId('plan-intent-changed')).toBeNull();
+  });
 
   it('names the intent tab’s wait by its full phrase, not the bare noun', async () => {
     let answer: ((value: PlanIntentRecord | null) => void) | undefined;

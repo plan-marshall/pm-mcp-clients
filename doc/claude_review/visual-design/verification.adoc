@@ -46,8 +46,9 @@ emoji and monogram clauses, which the record's evidence already covered.
 
 |VD-V-06
 |VD-S-06
-|On every view: no element with the danger background at rest; no `button` without the `Button` or `IconButton` class;
-no element styled uppercase by `text-transform`; at most one primary button visible.
+|On every view: no element with the danger background at rest; no raw `button` outside `src/lib/components` (the
+vocabulary components carry their own internal buttons there); no element styled uppercase by `text-transform`; at most
+one primary button visible.
 |e2e guard over all declared views
 
 |VD-V-07

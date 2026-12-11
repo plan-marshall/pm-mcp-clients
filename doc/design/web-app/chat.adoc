@@ -356,7 +356,7 @@ The dictation choice of this browser belongs to a package this design does not b
 |the D4 voice package
 |<<voice>>, the speech role in the onboarding and the machine settings, the per-browser choice, and the terminal's part
 
-|the views that adopt the chat in their own place (decisions, running work, the start, the plan, the epic, the projects and the reports)
+|the views that adopt the chat in their own place (the decisions view, the epic view, the plan view and the start view)
 |<<placement>> and the web chat package
 
 |the D5 contract and mock package, the D5 web chat and the D5 terminal chat
