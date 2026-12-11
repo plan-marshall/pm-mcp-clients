@@ -698,8 +698,9 @@ describe('OverviewView component', () => {
     const epicCard = await screen.findByTestId('epic-card');
     const counts = () =>
       epicCard.querySelector('[data-testid^="epic-counts-"]')?.textContent?.trim() ?? '';
-    // The epic draws both rows, but only the running one is running: the head is the server's
-    // `running_plans_count` (ActiveEpicSummary), not the drawn row count.
+    // The epic draws both rows, but only the running one is running: the head is derived from the
+    // drawn rows with the paused ones left out — the rule `ActiveEpicSummary.running_plans_count`
+    // states — so the paused row does not count.
     expect(epicCard.querySelectorAll('[data-testid="plan-card"]')).toHaveLength(2);
     expect(counts()).toBe('1 running · 3 staged');
 
