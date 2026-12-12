@@ -265,13 +265,20 @@
   }
 
   /**
+   * Remembers the control that opened the next thing, so the focus can return to it.
+   */
+  function rememberOpener(): void {
+    const active = document.activeElement;
+    opener = active instanceof HTMLElement ? active : null;
+  }
+
+  /**
    * Opens a dialog, remembering the control the focus goes back to when it closes.
    *
    * @param next the dialog to show
    */
   function openDialog(next: Exclude<ControlDialog, null>): void {
-    const active = document.activeElement;
-    opener = active instanceof HTMLElement ? active : null;
+    rememberOpener();
     dialog = next;
   }
 
@@ -333,6 +340,7 @@
     if (ended) {
       // The ended panel draws the chat alone; no act of the table is posted from here.
       if (id === 'chat' || id === 'follow_up') {
+        rememberOpener();
         void openChat();
       }
       return;
@@ -1237,6 +1245,7 @@
       proposalAcceptLabel={$t('start.chat.start_follow_up')}
       proposalRejectLabel={$t('start.decomposition.discard')}
       onfollowupopened={onChanged}
+      opener={opener}
       onhide={closeChat}
     />
   {:else}

@@ -654,7 +654,7 @@
     {#if knowsSummary}
       <p class="chat__knows">{knowsSummary}</p>
     {/if}
-    {#if !archive && chatState.chat && chatState.streamState === 'offline'}
+    {#if chatState.chat && chatState.streamState === 'offline'}
       <div class="chat__stream-offline" role="status">
         <span>{$t('web.frame.live.offline')}</span>
         <Button variant="ghost" size="sm" onclick={() => activeStore.retryStream()}>

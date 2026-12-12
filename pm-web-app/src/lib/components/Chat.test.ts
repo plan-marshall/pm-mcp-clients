@@ -277,8 +277,25 @@ describe('Chat', () => {
     expect(req).not.toHaveBeenCalledWith('POST', '/api/v1/plans/fix-relay/chat');
   });
 
-  it('asks for confirmation before New chat when a proposal is open on a live chat', async () => {
-    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+  it('offers the stream retry on the archive chat, whose replies arrive over that stream too', async () => {
+    let emitState: ((state: 'connecting' | 'connected' | 'reconnecting' | 'offline') => void) | undefined;
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(
+      (_path, _onEvent, _signal, onState) => {
+        emitState = onState;
+        return () => {};
+      },
+    );
+    vi.spyOn(apiClient, 'request').mockResolvedValue(makeChat({ scope: 'archive' }));
+
+    render(Chat, { props: { subject, scope: 'archive', archive: true } });
+
+    await screen.findByText('read only: the archive stays as it is');
+    emitState?.('offline');
+    // The ended chat acts on the runtime, so a stopped stream is recoverable here as on any chat.
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('asks for confirmation before New chat when a proposal is open on a live chat', async () => {    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     const req = vi.spyOn(apiClient, 'request').mockImplementation(async (method) => {
       if (method === 'GET') {
         return makeChat({

@@ -1430,6 +1430,35 @@ describe('WorkControlPanel component', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).not.toBeDisabled();
   });
 
+  it('returns the focus to the chat act when the ended chat is hidden with Escape', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
+      if (method === 'GET' && String(path) === '/api/v1/plans/codeberg-issues/chat') {
+        return Promise.resolve(endedPlanChat()) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+
+    render(WorkControlPanel, {
+      props: {
+        subjectId: 'codeberg-issues',
+        subjectKind: 'plan',
+        projectId: 'pm-mcp-clients',
+        ended: true,
+      },
+    });
+
+    const act = await screen.findByTestId('action-chat');
+    act.focus();
+    await fireEvent.click(act);
+    const chat = await screen.findByTestId('chat');
+
+    await fireEvent.keyDown(chat, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByTestId('chat')).toBeNull());
+    expect(document.activeElement).toBe(act);
+  });
+
   it('tells the view once, never again, of a follow-up applied before the chat opened', async () => {
     const onChanged = vi.fn();
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
