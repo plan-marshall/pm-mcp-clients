@@ -151,7 +151,7 @@ image::../../resources/diagrams/web-component-button.svg[The four Button variant
 
 Four variants — `primary` (brand fill), `secondary` (border-strong outline), `ghost` (text with a hover surface) and `danger` (filled) — and three sizes: `sm` 28 px, `md` 34 px, `lg` 40 px, with `44 px` on a phone. Which variant an act takes is <<hierarchy>>. An optional icon stands left of the label; an act that shows only its icon (the chat's send) is a `Button` with `icon` and a visually hidden label, not an `IconButton`. A disabled button says why: the reason becomes its advisory and its `aria-describedby` (link:interaction-affordances.adoc[Interaction Affordances]), and a button disabled with a reason stays in the tab order (`aria-disabled`, not the native `disabled`), so the keyboard reaches it and its reason; activating it does nothing. A disabled act of an `ActionBar` — an epic's _Next plan_ that cannot start — is reached the same way. While its act runs it shows `loading` — a spinner in place of the icon, the label kept, a second click ignored — never a changed label.
 
-Source and surface: `pm-web-app/src/lib/components/Button.svelte`, tests in `Button.test.ts`; the props are `variant`, `size` (`sm`, `md` or `lg`), `icon`, `disabled`, `disabledReason` and `loading`, plus the native button attributes the view passes through. The legacy size `small` goes.
+Source and surface: `pm-web-app/src/lib/components/Button.svelte`, tests in `Button.test.ts`; the props are `variant`, `size` (`sm`, `md` or `lg`), `icon`, `disabled`, `disabledReason`, `loading` and `look` (`boxed` by default, `bare` for a control the view draws, <<bare-look>>), plus the native button attributes the view passes through. The legacy size `small` goes.
 
 [#icon-button]
 === IconButton
@@ -160,7 +160,7 @@ image::../../resources/diagrams/web-component-icon-button.svg[IconButton in its 
 
 Square and ghost: one icon and no visible label, at every width; the hover advisory from the view's `X.title` key. Used for a row menu (`⋯`), copy and clear. The accessible name is always a label of its own, because an icon does not name an act. A button that shows a word beside its icon is a `Button` with `icon`; `IconButton` never shows its label — the component draws its icon alone at every width and names the control with `aria-label` (`IconButton.svelte`).
 
-Source and surface: `pm-web-app/src/lib/components/IconButton.svelte`, tests in `IconButton.test.ts`; the props are `icon`, `label`, `advisory`, `size` (`sm` 28 px, `md` 34 px, `lg` 40 px), `disabled` and `disabledReason`.
+Source and surface: `pm-web-app/src/lib/components/IconButton.svelte`, tests in `IconButton.test.ts`; the props are `icon`, `label`, `advisory`, `size` (`sm` 28 px, `md` 34 px, `lg` 40 px), `disabled`, `disabledReason` and `look` (`boxed` by default, `bare` for a control the view draws, <<bare-look>>).
 
 [#action-bar]
 === ActionBar
@@ -239,7 +239,7 @@ image::../../resources/diagrams/web-component-link.svg[An in-app link, a link in
 
 An `<a href>` to a place of the app; every place has a URL. A link names its destination as a noun (_Completion report_, _Settings_, _Process designer_). It has three looks and stays a link in each. The `text` look, the default, is underlined in a sentence in the colour of the text around it; standing alone (a head link) it has no underline at rest and gains it on hover. The `button` look is the secondary `Button` look, as the chat's _Open it_ draws it; the `chip` look is that of the chat's reference chips. A link is never brand-coloured in any look, and every look keeps the focus ring. Only a path of the app (it starts with `/` and stays on the app's own origin) becomes an anchor; an address with another scheme, such as `javascript:`, or another host is drawn as its label without an anchor, and a place outside the app is an <<external-link,`ExternalLink`>>.
 
-Source and surface: `pm-web-app/src/lib/components/Link.svelte`, tests beside it; the props are `href`, `label` and `look` (`text`, `button` or `chip`), plus the `icon` snippet before the label.
+Source and surface: `pm-web-app/src/lib/components/Link.svelte`, tests beside it; the props are `href`, `label` and `look` (`text`, `button` or `chip`, or `bare` for a link the view draws, <<bare-look>>), plus the `icon` snippet before the label and the `children` snippet that replaces it with composite content.
 
 [#external-link]
 === ExternalLink
@@ -256,6 +256,15 @@ image::../../resources/diagrams/web-component-row-link.svg[A row whose title lin
 A row or a card that opens the object it stands for: its title is the link, and the link's target is stretched over the whole row, so the whole row takes the hover, the pointer and the focus ring, and a click anywhere on it opens the object. The controls inside the row — its `RowMenu`, a favourite `Toggle`, a copy `Chip` — lie above the link as separate targets and never open it. The selected row of a list carries `aria-current="true"` and the brand-subtle ground.
 
 Source and surface: `pm-web-app/src/lib/components/RowLink.svelte` (new), tests beside it; the props are `href`, `title`, `current`, `compact` and the slots of the row (`kind`, `tags`, `acts`).
+
+[#bare-look]
+=== A Control the View Draws: the Bare Look
+
+A frame or a list sometimes draws a control whose whole look belongs to its place — the rail's brand and language acts, the phone bar's _More_, the gap strip's marks and steps, the plan tree's toggle and node row, the designer's unit, gutter and structure rows, the explorer's ended row, the task row. The component still owns the element, its role, its disabled state and its keyboard, but draws no box of its own: `look="bare"` on `Button`, `IconButton` and `Link` emits no variant, size or look class, so the class the view passes is the whole look. The bare look is the exception a shell or a list layout uses; an act on a page takes the boxed `Button`.
+
+A `Link` also takes composite content: its `children` snippet replaces the label with the row's own nodes (an id, a role, a state badge), in the anchor and in the text form a link without a known address becomes. The destination still names itself in `label`, which is the accessible name when no visible destination word is drawn.
+
+The same opt-in shape carries the fields: `TextField` and `TextArea` take `inline` (no `Field` chrome, for a control whose label the view draws elsewhere), `look="bare"`, a bindable `element` for a caller that must focus or scroll it, and pass `role`, `aria-*` and `data-*` through to the control; `TextField` takes `accept` for its file form, which reports the chosen file through `onchange` and binds no value. `TextArea` takes `onclick` and `onscroll` for an editor's cursor and gutter sync. `RadioGroup` takes `legendHidden` where the view asks the question itself. Each default leaves every existing caller unchanged (link:components-fields.adoc[Fields and Forms]).
 
 [#segmented-control]
 === SegmentedControl

@@ -42,8 +42,6 @@ describe('AppShell', () => {
 
     render(AppShell, {
       props: {
-        themeChoice: 'system',
-        onChooseTheme: () => {},
         content,
       },
     });
@@ -57,8 +55,6 @@ describe('AppShell', () => {
 
     render(AppShell, {
       props: {
-        themeChoice: 'system',
-        onChooseTheme: () => {},
         content,
       },
     });
@@ -83,7 +79,7 @@ describe('AppShell', () => {
       const column = render(SideColumn, { props: { side: chat, width: 480, takesSpace: true } });
 
       render(AppShell, {
-        props: { themeChoice: 'system', onChooseTheme: () => {}, content },
+        props: { content },
       });
 
       await vi.waitFor(() => {
@@ -113,7 +109,7 @@ describe('AppShell', () => {
       runtimeStore.update((state) => ({ ...state, chatOpen: true }));
 
       render(AppShell, {
-        props: { themeChoice: 'system', onChooseTheme: () => {}, content },
+        props: { content },
       });
 
       expect(screen.getByTestId('top-bar')).not.toHaveAttribute('inert');
@@ -138,7 +134,7 @@ describe('AppShell', () => {
       runtimeStore.update((state) => ({ ...state, chatOpen: false }));
 
       render(AppShell, {
-        props: { themeChoice: 'system', onChooseTheme: () => {}, content },
+        props: { content },
       });
 
       expect(screen.getByTestId('top-bar')).not.toHaveAttribute('inert');

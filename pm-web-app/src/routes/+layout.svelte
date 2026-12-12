@@ -19,7 +19,7 @@
   import { ROUTE_TITLES, parseAddress, replaceLegacyAddress, type AppRoute } from '../lib/routes';
   import { writeAddress } from '../lib/navigation/history';
   import { applyTheme, watchSystemTheme } from '../lib/theme';
-  import { themeChoiceStore, chooseTheme, currentThemeChoice } from '../lib/shell/preferences';
+  import { currentThemeChoice } from '../lib/shell/preferences';
   import { installAdvisoryTitles } from '../lib/utils/advisoryTitle';
   import { applyFavicon } from '../lib/favicon';
   import Spinner from '../lib/components/Spinner.svelte';
@@ -311,7 +311,7 @@
     <Spinner size="3rem" label={$t('web.frame.initializing')} />
   </div>
 {:else}
-  <AppShell themeChoice={$themeChoiceStore} onChooseTheme={chooseTheme}>
+  <AppShell>
     {#snippet notices()}
       {#if $runtimeStore.isDraining}
         <div class="draining-banner" role="status" data-testid="draining-banner">

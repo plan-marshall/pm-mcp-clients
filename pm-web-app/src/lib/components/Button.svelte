@@ -33,6 +33,11 @@
   export let disabledReason: string | null | undefined = undefined;
   export let loading = false;
   export let buttonElement: HTMLButtonElement | null = null;
+  /**
+   * The look: the design button (four variants, three sizes), or `bare`, which draws no box of its
+   * own so a view's own control class is the whole look. Opt-in; the boxed look is the default.
+   */
+  export let look: 'boxed' | 'bare' = 'boxed';
 
   /** The id of the element that carries the reason, for `aria-describedby`. */
   const reasonId = uniqueId('btn-reason');
@@ -45,6 +50,12 @@
     [reason ? reasonId : null, $$restProps['aria-describedby']].filter(Boolean).join(' ') ||
     undefined;
   $: iconSize = BUTTON_ICON_SIZES[size];
+  $: boxClass =
+    look === 'bare'
+      ? ($$restProps['class'] as string | undefined)
+      : ['btn', `btn--${variant}`, `btn--${size}`, $$restProps['class'] as string | undefined]
+          .filter(Boolean)
+          .join(' ');
 
   function handleClick(event: MouseEvent): void {
     if (disabled || loading) {
@@ -59,25 +70,32 @@
 <button
   bind:this={buttonElement}
   {type}
-  class="btn btn--{variant} btn--{size}"
-  class:btn--loading={loading}
-  class:btn--disabled={disabled}
+  class:btn--loading={look !== 'bare' && loading}
+  class:btn--disabled={look !== 'bare' && disabled}
   disabled={isNativeDisabled || loading ? true : undefined}
   aria-disabled={isAriaDisabled ? 'true' : undefined}
   aria-busy={loading ? 'true' : undefined}
   {...$$restProps}
+  class={boxClass}
   title={reason || $$restProps['title']}
   aria-describedby={describedBy}
   use:advisory
   on:click={handleClick}
   on:click
 >
-  {#if loading}
-    <span class="btn__spinner" aria-hidden="true"></span>
-  {:else if icon}
-    <Icon name={icon} size={iconSize} />
+  {#if look === 'bare'}
+    {#if loading}
+      <span class="btn__spinner" aria-hidden="true"></span>
+    {/if}
+    <slot />
+  {:else}
+    {#if loading}
+      <span class="btn__spinner" aria-hidden="true"></span>
+    {:else if icon}
+      <Icon name={icon} size={iconSize} />
+    {/if}
+    <span class="btn__content"><slot /></span>
   {/if}
-  <span class="btn__content"><slot /></span>
 </button>
 
 {#if reason}

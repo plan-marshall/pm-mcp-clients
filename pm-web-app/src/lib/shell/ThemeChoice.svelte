@@ -18,9 +18,11 @@
     idPrefix?: string;
     /** The visible legend; the rail's compact form keeps the catalogue's own label. */
     legend?: string;
+    /** Whether the legend is for the screen reader alone, where the view asks the question. */
+    legendHidden?: boolean;
   }
 
-  let { idPrefix = '', legend }: Props = $props();
+  let { idPrefix = '', legend, legendHidden = false }: Props = $props();
 
   const prefix = $derived(idPrefix ? `${idPrefix}-` : '');
   const options = $derived(
@@ -35,5 +37,6 @@
   {options}
   testid={`${prefix}theme-choice`}
   optionTestIdPrefix={`${prefix}theme`}
+  {legendHidden}
   onchange={(value) => chooseTheme(value as ThemeChoiceValue)}
 />

@@ -200,3 +200,59 @@ describe('Link', () => {
     expect(rule).toContain('border-radius: var(--radius-sm)');
   });
 });
+
+describe('Link composite content and bare look', () => {
+  /** A composite row body, the way a task row carries id, role and state. */
+  const TASK = createRawSnippet(() => ({
+    render: () =>
+      '<span><span data-testid="task-id">TASK-1</span><span data-testid="task-role">impl</span></span>',
+  }));
+
+  /** @param element the rendered anchor @returns its classes without the component's own scope hash */
+  function viewClasses(element: Element): string[] {
+    return [...element.classList].filter((name) => !name.startsWith('svelte-'));
+  }
+
+  it('renders composite children as the whole link text instead of the label', () => {
+    render(Link, {
+      props: { href: '/plans/p1/report/task-1', label: 'TASK-1', children: TASK },
+    });
+    const link = screen.getByRole('link');
+
+    expect(link.querySelector('[data-testid="task-id"]')).not.toBeNull();
+    expect(link.querySelector('[data-testid="task-role"]')).not.toBeNull();
+    expect(link.querySelector('.link__label')).toBeNull();
+  });
+
+  it('keeps the composite children when the address is no path of the app', () => {
+    const { container } = render(Link, { props: { href: '', label: 'TASK-1', children: TASK } });
+
+    expect(container.querySelector('a')).toBeNull();
+    expect(container.querySelector('[data-testid="task-id"]')).not.toBeNull();
+  });
+
+  it('draws no look of its own in the bare look: the caller class is the whole class of the anchor', () => {
+    render(Link, {
+      props: { href: '/plans/p1/report/task-1', label: 'TASK-1', look: 'bare', class: 'task-row' },
+    });
+
+    expect(viewClasses(screen.getByRole('link'))).toEqual(['task-row']);
+  });
+
+  it('forwards the attributes a view passes in the bare look', () => {
+    render(Link, {
+      props: {
+        href: '/plans/p1/report/task-1',
+        label: 'TASK-1',
+        look: 'bare',
+        class: 'task-row',
+        'aria-current': 'page',
+        'data-advisory': 'Opens the task',
+      },
+    });
+    const link = screen.getByRole('link');
+
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(link).toHaveAttribute('data-advisory', 'Opens the task');
+  });
+});

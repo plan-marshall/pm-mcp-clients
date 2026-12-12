@@ -331,7 +331,9 @@ class OverviewFullScreenTest {
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {
-        var deadline = System.nanoTime() + 5_000_000_000L;
+        // A shared runner under load draws a frame slower than a workstation: the bound is generous
+        // so that a redraw is waited out rather than read as a lost keystroke.
+        var deadline = System.nanoTime() + 15_000_000_000L;
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > deadline) {
                 fail("the view did not reach the expected state in time");
@@ -450,7 +452,8 @@ class OverviewFullScreenTest {
             await(() -> virtual.alternateScreenActive()
                                 && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-clients")));
 
-            // Type / then "core\r"
+            // Type / then "core\r": the filter is one line of the prompt, read to the Enter, so the
+            // whole line is written at once and the filtered state awaited with the class's bound.
             virtual.type("/core\r");
             await(() -> virtual.alternateScreenActive()
                                 && virtual.screen().lines().stream().anyMatch(l -> l.contains("pm-mcp-core"))

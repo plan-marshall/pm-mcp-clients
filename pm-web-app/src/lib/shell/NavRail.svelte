@@ -2,11 +2,13 @@
   import { runtimeStore, openStartPage } from '../stores/runtime';
   import { attentionStore } from '../stores/attention';
   import { currentLocale, setLocale, t } from '../i18n';
-  import { THEME_CHOICES, type ThemeChoice } from '../theme';
   import { RAIL_GROUPS, activeNavRoute, type ShellNavItem } from './nav';
   import BrandMark from '../components/BrandMark.svelte';
+  import Button from '../components/Button.svelte';
   import CountBadge from '../components/CountBadge.svelte';
+  import IconButton from '../components/IconButton.svelte';
   import NavLink from '../components/NavLink.svelte';
+  import ThemeChoice from './ThemeChoice.svelte';
   import { navItemHref, activateNavItem } from './navActions';
   import Icon from '../components/Icon.svelte';
   import { mascotFiguresOnScreen } from '../components/MascotFigure.svelte';
@@ -16,13 +18,9 @@
     collapsed: boolean;
     /** Reports the collapse the rail asks for. */
     onToggle: () => void;
-    /** The theme this browser chose. */
-    themeChoice: ThemeChoice;
-    /** Applies a theme the person picked. */
-    onChooseTheme: (choice: ThemeChoice) => void;
   }
 
-  let { collapsed, onToggle, themeChoice, onChooseTheme }: Props = $props();
+  let { collapsed, onToggle }: Props = $props();
 
   /**
    * The brand is inert while the app has no usable page to open.
@@ -108,8 +106,8 @@
 >
   <div class="nav-rail__head">
     {#if canGoHome}
-      <button
-        type="button"
+      <Button
+        look="bare"
         class="nav-rail__brand"
         aria-label={`${$t('web.frame.brand')} — ${$t('web.frame.home')}`}
         data-advisory={$t('web.frame.home.title')}
@@ -118,7 +116,7 @@
       >
         <BrandMark size={28} />
         <span class="nav-rail__title">{$t('web.frame.brand')}</span>
-      </button>
+      </Button>
     {:else}
       <!-- Collapsed, the mark stands alone and carries the wordmark as its name; expanded, the
            visible wordmark beside it names the brand and the mark stays decorative. -->
@@ -174,8 +172,8 @@
   </div>
 
   <div class="nav-rail__foot">
-    <button
-      type="button"
+    <Button
+      look="bare"
       class="nav-rail__foot-control"
       data-testid="language-toggle"
       onclick={() => setLocale($currentLocale === 'en' ? 'de' : 'en')}
@@ -183,37 +181,20 @@
       data-advisory={$t('web.frame.toggle_language.title')}
     >
       {$currentLocale === 'en' ? 'DE' : 'EN'}
-    </button>
+    </Button>
 
-    <fieldset class="theme-choice">
-      <legend class="sr-only">{$t('web.frame.theme.label')}</legend>
-      {#each THEME_CHOICES as choice (choice)}
-        <input
-          class="theme-choice__input"
-          type="radio"
-          name="pm-theme"
-          id={`theme-${choice}`}
-          value={choice}
-          checked={themeChoice === choice}
-          onchange={() => onChooseTheme(choice)}
-        />
-        <label class="theme-choice__option" for={`theme-${choice}`} data-testid={`theme-${choice}`}>
-          {$t(`web.frame.theme.${choice}`)}
-        </label>
-      {/each}
-    </fieldset>
+    <div class="nav-rail__theme" data-testid="rail-theme">
+      <ThemeChoice legendHidden />
+    </div>
 
-    <button
-      type="button"
+    <IconButton
+      look="bare"
       class="nav-rail__foot-control nav-rail__toggle"
       data-testid="rail-toggle"
-      aria-label={$t(collapsed ? 'web.frame.rail.expand' : 'web.frame.rail.collapse')}
+      icon="act.back"
+      label={$t(collapsed ? 'web.frame.rail.expand' : 'web.frame.rail.collapse')}
       onclick={onToggle}
-    >
-      <span class="nav-rail__toggle-icon" class:nav-rail__toggle-icon--collapsed={collapsed}>
-        <Icon name="act.back" size={16} />
-      </span>
-    </button>
+    />
   </div>
 </nav>
 
@@ -256,7 +237,18 @@
     text-align: start;
   }
 
-  .nav-rail__brand:hover .nav-rail__title {
+  :global(.nav-rail__brand) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    padding: var(--space-1) 0;
+    color: var(--color-text-primary);
+    border-radius: var(--radius-sm);
+    text-align: start;
+  }
+
+  :global(.nav-rail__brand):hover .nav-rail__title {
     text-decoration: underline;
   }
 
@@ -431,7 +423,7 @@
     padding-inline: 0;
   }
 
-  .nav-rail__foot-control {
+  :global(.nav-rail__foot-control) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -445,74 +437,25 @@
     color: var(--color-text-secondary);
   }
 
-  .nav-rail__foot-control:hover {
+  :global(.nav-rail__foot-control):hover {
     background-color: var(--color-bg-subtle);
     color: var(--color-text-primary);
   }
 
-  .nav-rail__toggle-icon {
-    display: inline-flex;
+  /* The rail toggle turns its glyph to say which way the rail goes; the control's box is symmetric. */
+  :global(.nav-rail__toggle) {
     transition: transform var(--duration-fast) var(--ease-standard);
   }
 
-  .nav-rail__toggle-icon--collapsed {
+  .nav-rail--collapsed :global(.nav-rail__toggle) {
     transform: rotate(180deg);
   }
 
-  /* The theme choices are one control: a radio group, so the frame says they belong together. */
-  .theme-choice {
-    display: inline-flex;
-    align-items: center;
-    gap: 1px;
-    margin: 0;
-    padding: 1px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-  }
-
-  .nav-rail--collapsed .theme-choice {
-    flex-direction: column;
+  /* The theme choices are one setting: a radio group, so the frame says they belong together. */
+  .nav-rail__theme {
+    display: flex;
     inline-size: 100%;
-  }
-
-  /* The radio itself stays reachable for the keyboard and the screen reader. */
-  .theme-choice__input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  .theme-choice__option {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--space-1) var(--space-2);
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    border-radius: calc(var(--radius-sm) - 1px);
-    cursor: pointer;
-  }
-
-  .theme-choice__option:hover {
-    background-color: var(--color-bg-subtle);
-    color: var(--color-text-primary);
-  }
-
-  .theme-choice__input:checked + .theme-choice__option {
-    background-color: var(--color-brand-subtle);
-    color: var(--color-brand);
-    font-weight: 600;
-  }
-
-  .theme-choice__input:focus-visible + .theme-choice__option {
-    outline: 2px solid transparent;
-    box-shadow: var(--focus-ring);
+    min-inline-size: 0;
   }
 
   @media (max-width: 767px) {
@@ -523,7 +466,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .nav-rail__toggle-icon {
+    :global(.nav-rail__toggle) {
       transition: none;
     }
   }

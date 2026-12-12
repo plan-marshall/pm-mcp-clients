@@ -4077,7 +4077,7 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
 
     it('sizes the toggle to its minimum and the phone control height', () => {
       expect(ruleOf(stylesheet, '.node-row')).toMatch(/--toggle-size:\s*24px;/);
-      const toggle = ruleOf(stylesheet, '.toggle-btn');
+      const toggle = ruleOf(stylesheet, ':global(.toggle-btn)');
       expect(toggle).toMatch(/min-inline-size:\s*var\(--toggle-size\)/);
       expect(toggle).toMatch(/min-block-size:\s*var\(--control-height\)/);
     });
@@ -4091,10 +4091,10 @@ describe('PlanView tab set and column layout (PLAN-55 D2)', () => {
     });
 
     it('hovers the node selection with the subtle ground, never the raised one', () => {
-      expect(ruleOf(stylesheet, '.node-select:hover')).toMatch(
+      expect(ruleOf(stylesheet, ':global(.node-select):hover')).toMatch(
         /background-color:\s*var\(--color-bg-subtle\);/,
       );
-      expect(ruleOf(stylesheet, '.node-select:hover')).not.toContain('--color-bg-subtle-hover');
+      expect(ruleOf(stylesheet, ':global(.node-select):hover')).not.toContain('--color-bg-subtle-hover');
     });
 
     it('keeps a task’s id whole', () => {

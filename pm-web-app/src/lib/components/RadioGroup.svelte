@@ -34,6 +34,8 @@
     testid?: string;
     /** When set, each option's label carries `${optionTestIdPrefix}-${value}` as its test id. */
     optionTestIdPrefix?: string;
+    /** Whether the legend is drawn for the screen reader alone, when the view asks the question. */
+    legendHidden?: boolean;
     /** Event handler for value change. */
     onchange?: (value: string) => void;
   }
@@ -47,6 +49,7 @@
     disabled = false,
     testid,
     optionTestIdPrefix,
+    legendHidden = false,
     onchange,
   }: Props = $props();
 
@@ -112,7 +115,7 @@
 </script>
 
 <fieldset class="radio-group radio-group--{variant}" data-testid={testid} bind:this={root}>
-  <legend class="radio-group__legend">{legend}</legend>
+  <legend class="radio-group__legend" class:sr-only={legendHidden}>{legend}</legend>
 
   <div class="radio-group__options">
     {#each options as opt, i (opt.value)}
@@ -241,6 +244,14 @@
     margin: 0;
     accent-color: var(--color-brand);
     cursor: pointer;
+  }
+
+  /* The mark on the option's own label: the radio itself is 16 px and clips its ring on some
+     platforms, and a forced-colours user needs the transparent outline beside the ring. */
+  .radio-option__input:focus-visible + .radio-option__label {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
+    border-radius: var(--radius-sm);
   }
 
   .radio-option--disabled .radio-option__input {

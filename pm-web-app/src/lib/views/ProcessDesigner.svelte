@@ -17,6 +17,7 @@
   import SelectField, { type SelectOption } from '../components/SelectField.svelte';
   import TextField from '../components/TextField.svelte';
   import TextArea from '../components/TextArea.svelte';
+  import RadioGroup from '../components/RadioGroup.svelte';
   import {
     apiClient,
     type BuildingBlock,
@@ -154,6 +155,23 @@
   let unitsHeading = $state<HTMLElement | null>(null);
   /** Whether the comparison's own request runs, so its button shows it. */
   let isComparing = $state(false);
+  /**
+   * The place target's choices: this machine, then every enrolled project. A comparison in flight
+   * disables each one, as the radios were disabled before (PLAN-259).
+   */
+  const placeTargetOptions = $derived([
+    {
+      value: '',
+      label: $t('designer.place.machine'),
+      description: $t('designer.place.machine_hint'),
+      disabled: isComparing,
+    },
+    ...projects.map((project) => ({
+      value: project.project_id,
+      label: $t('designer.place.project', { project: project.display_name }),
+      disabled: isComparing,
+    })),
+  ]);
   /** The comparison the open dialogue belongs to; a dismissal retires the answer in flight. */
   let placeCompareToken = 0;
   /** The target the shown difference was computed for; the placing uses that one. */
@@ -1165,21 +1183,17 @@
 
       {#if intakeMode === 'upload'}
         <div class="intake-panel">
-          <Field
+          <TextField
             id="designer-file"
             label={$t('designer.input.upload')}
             hint={$t('designer.input.upload_hint', { limit: $t('designer.input.limit') })}
-          >
-            <input
-              id="designer-file"
-              class="intake-file"
-              type="file"
-              accept=".pmwf,.txt,text/plain"
-              aria-describedby="designer-file-hint"
-              onchange={handleFile}
-              data-testid="designer-file-input"
-            />
-          </Field>
+            type="file"
+            accept=".pmwf,.txt,text/plain"
+            look="bare"
+            class="intake-file"
+            onchange={handleFile}
+            testid="designer-file-input"
+          />
         </div>
       {:else if intakeMode === 'paste'}
         <div class="intake-panel">
@@ -1231,8 +1245,8 @@
               <span class="designer__unit-icon" data-testid={`unit-icon-${unit.name}`}>
                 <WorkflowIcon id={unit.frontmatter?.icon || 'workflow.default'} size={16} />
               </span>
-              <button
-                type="button"
+              <Button
+                look="bare"
                 class="designer__unit-open"
                 onclick={() => guardDraft(() => openUnit(unit))}
                 aria-current={unit.name === unitName ? 'true' : undefined}
@@ -1244,7 +1258,7 @@
                 {:else}
                   <code class="designer__unit-id">{unit.name}</code>
                 {/if}
-              </button>
+              </Button>
               <span class="designer__unit-level">
                 {$t(`designer.level.${unit.level_in_force}`)}
               </span>
@@ -1290,32 +1304,36 @@
           data-testid="designer-gutter"
         >
           {#each lines as _, index}
-            <button
-              type="button"
-              class="gutter-line"
-              class:gutter-line--active={cursorLine === index + 1}
-              class:gutter-line--finding={Boolean(findingLines[index + 1])}
+            <Button
+              look="bare"
+              class="gutter-line {cursorLine === index + 1 ? 'gutter-line--active' : ''} {findingLines[
+                index + 1
+              ]
+                ? 'gutter-line--finding'
+                : ''}"
               tabindex="-1"
               onclick={() => selectLine(index + 1)}
             >
               {#if findingLines[index + 1]}<Icon name="state.error" size={16} />{/if}{index + 1}
-            </button>
+            </Button>
           {/each}
         </div>
-        <textarea
+        <TextArea
+          inline
+          look="bare"
           class="designer__editor"
-          bind:this={textareaElement}
+          bind:element={textareaElement}
           bind:value={text}
           oninput={onTextEdited}
           onclick={updateCursorFromTextarea}
           onkeyup={updateCursorFromTextarea}
           onscroll={syncGutterScroll}
           readonly={isPhone || isCompiledOnly}
-          spellcheck="false"
+          spellcheck={false}
           data-code-editor="true"
-          data-testid="workflow-text"
+          testid="workflow-text"
           aria-label={$t('designer.pane.text')}
-        ></textarea>
+        />
       </div>
     </section>
 
@@ -1373,14 +1391,16 @@
           <Field id="designer-icon" label={$t('designer.frontmatter.icon')}>
             <div class="frontmatter__icon">
               <WorkflowIcon id={currentIcon} size={20} />
-              <input
-                id="designer-icon"
+              <TextField
+                inline
+                look="bare"
                 class="frontmatter__input"
+                id="designer-icon"
                 value={frontmatter.icon}
                 readonly={isPhone || isCompiledOnly}
                 oninput={(event) => setField('icon', event.currentTarget.value)}
                 data-dsl-token="true"
-                data-testid="frontmatter-icon"
+                testid="frontmatter-icon"
               />
             </div>
           </Field>
@@ -1456,8 +1476,8 @@
               )}
               data-testid={`structure-state-${state.id}`}
             >
-              <button
-                type="button"
+              <Button
+                look="bare"
                 class="designer__structure-open"
                 onclick={() => selectState(state.id)}
               >
@@ -1468,7 +1488,7 @@
                 {#each state.outcomes as outcome}
                   <span class="designer__structure-outcome">{outcome}</span>
                 {/each}
-              </button>
+              </Button>
             </li>
           {/each}
         </ul>
@@ -1549,40 +1569,18 @@
   footer={placeStage !== 'progress'}
 >
   {#if placeStage === 'target'}
-    <fieldset class="designer__targets">
-      <legend class="sr-only">{$t('designer.place.question', { unit: unitName })}</legend>
-      <label class="designer__target">
-        <input
-          type="radio"
-          name="placeTarget"
-          checked={placeTargetProject === null}
-          disabled={isComparing}
-          onchange={() => {
-            placeTargetProject = null;
-          }}
-        />
-        <span>
-          <strong>{$t('designer.place.machine')}</strong>
-          <span class="text-muted text-sm">{$t('designer.place.machine_hint')}</span>
-        </span>
-      </label>
-      {#each projects as project (project.project_id)}
-        <label class="designer__target">
-          <input
-            type="radio"
-            name="placeTarget"
-            checked={placeTargetProject === project.project_id}
-            disabled={isComparing}
-            onchange={() => {
-              placeTargetProject = project.project_id;
-            }}
-          />
-          <span>
-            <strong>{$t('designer.place.project', { project: project.display_name })}</strong>
-          </span>
-        </label>
-      {/each}
-    </fieldset>
+    <RadioGroup
+      legend={$t('designer.place.question', { unit: unitName })}
+      legendHidden
+      name="placeTarget"
+      variant="card"
+      value={placeTargetProject ?? ''}
+      options={placeTargetOptions}
+      testid="place-targets"
+      onchange={(value) => {
+        placeTargetProject = value === '' ? null : value;
+      }}
+    />
     <p class="text-muted text-sm">{$t('designer.place.order')}</p>
   {:else if placeStage === 'diff' && placeDiff}
     <p class="text-muted text-sm">
@@ -1883,7 +1881,7 @@
     background-color: var(--color-brand-subtle);
   }
 
-  .designer__unit-open {
+  :global(.designer__unit-open) {
     flex: 1;
     display: flex;
     align-items: baseline;
@@ -1945,7 +1943,7 @@
     user-select: none;
   }
 
-  .gutter-line {
+  :global(.gutter-line) {
     background: none;
     border: none;
     padding: 0 var(--space-1);
@@ -1955,16 +1953,16 @@
     white-space: pre;
   }
 
-  .gutter-line--active {
+  :global(.gutter-line--active) {
     color: var(--color-text-primary);
     font-weight: 700;
   }
 
-  .gutter-line--finding {
+  :global(.gutter-line--finding) {
     color: var(--color-danger);
   }
 
-  .designer__editor {
+  :global(.designer__editor) {
     width: 100%;
     height: 100%;
     padding: var(--space-3);
@@ -1979,7 +1977,7 @@
 
   /* The wrapper clips every mark outside the box, so the focus is drawn inside the textarea: an
      outline at a negative offset, whose colour forced colours repaint in the system colour. */
-  .designer__editor:focus-visible {
+  :global(.designer__editor):focus-visible {
     outline: 2px solid var(--color-brand);
     outline-offset: -2px;
   }
@@ -2038,7 +2036,7 @@
     border-left-color: var(--color-danger);
   }
 
-  .designer__structure-open {
+  :global(.designer__structure-open) {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -2085,7 +2083,7 @@
     min-width: 0;
   }
 
-  .frontmatter__input {
+  :global(.frontmatter__input) {
     width: 100%;
     padding: var(--space-1);
     font-size: var(--text-xs);
@@ -2158,24 +2156,6 @@
   .designer__preview-node-kind,
   .designer__preview-node-state {
     color: var(--color-text-muted);
-  }
-
-  .designer__targets {
-    border: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .designer__target {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-2);
-    padding: var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
   }
 
   .designer__diff {

@@ -6,6 +6,7 @@
   import { RAIL_GROUPS, BOTTOM_ITEMS, activeNavRoute, type ShellNavItem } from './nav';
   import { navItemHref, activateNavItem } from './navActions';
   import Dialog from '../components/Dialog.svelte';
+  import Button from '../components/Button.svelte';
   import CountBadge from '../components/CountBadge.svelte';
   import Icon from '../components/Icon.svelte';
   import NavLink from '../components/NavLink.svelte';
@@ -133,10 +134,9 @@
       </NavLink>
     {/each}
 
-    <button
-      type="button"
-      class="bottom-bar__item"
-      class:bottom-bar__item--active={moreActive}
+    <Button
+      look="bare"
+      class="bottom-bar__item {moreActive ? 'bottom-bar__item--active' : ''}"
       data-testid="bottom-more"
       aria-haspopup="dialog"
       aria-expanded={sheetOpen}
@@ -153,7 +153,7 @@
           />
         </span>
       {/if}
-    </button>
+    </Button>
   </nav>
 
   <Dialog open={sheetOpen} title={$t('web.frame.bottom.title')} onClose={() => (sheetOpen = false)}>

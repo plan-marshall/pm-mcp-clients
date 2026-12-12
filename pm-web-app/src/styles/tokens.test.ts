@@ -1047,11 +1047,11 @@ describe('tokens.css: static scans over the source tree', () => {
 
     // The population is derived from the source, and the floor is every ring rule the tree carries
     // today: the spec's 17 (base.css and the 16 component/view rules), the six fields that already
-    // set the outline, and the rail's theme-choice rule. The More sheet's rule left with the phone
-    // bar's theme and language controls (PLAN-85), so the floor is one lower. PLAN-252 moved the
-    // plan view's change-size link onto `Button`, whose `.btn:focus-visible` ring is the one that
-    // now draws it, so that view's own rule left too. A deleted rule cannot shrink the population
-    // below it.
+    // set the outline, and the radio option's label ring (the rail's theme choice, PLAN-259). The
+    // More sheet's rule left with the phone bar's theme and language controls (PLAN-85), so the floor
+    // is one lower. PLAN-252 moved the plan view's change-size link onto `Button`, whose
+    // `.btn:focus-visible` ring is the one that now draws it, so that view's own rule left too. A
+    // deleted rule cannot shrink the population below it.
     expect(rules.length).toBeGreaterThanOrEqual(23);
     for (const rule of rules) {
       expect(
@@ -1215,7 +1215,10 @@ describe('tokens.css: static scans over the source tree', () => {
     const EXCLUDED_INPUT_TYPES = new Set(['checkbox', 'radio', 'hidden', 'range']);
     const classes = new Set<string>();
     const tags = new Set<string>();
-    const tagStart = /<(input|select|textarea)(?=[\s/>])/gi;
+    // The field components render the control themselves, so a class a view hands one of them
+    // (`<TextField class="field-input">`) belongs to the scan exactly like a native tag's.
+    const tagStart =
+      /<(input|select|textarea|TextField|TextArea|SelectField|NumberField|CodeField|SecretField|FilterInput)(?=[\s/>])/gi;
     let m: RegExpExecArray | null;
     while ((m = tagStart.exec(template)) !== null) {
       const tagName = m[1].toLowerCase();
@@ -1277,7 +1280,12 @@ describe('tokens.css: static scans over the source tree', () => {
     ];
     return selector.split(',').some((rawPart) => {
       const part = rawPart.trim();
-      const positivePart = part.replace(/:not\([^)]*\)/gi, '').trim();
+      // `:global(.field-input)` names the same class as `.field-input`: the bare controls draw
+      // their border from the view's rule, and the scan must still read it (PLAN-259).
+      const positivePart = part
+        .replace(/:global\(([^)]*)\)/g, '$1')
+        .replace(/:not\([^)]*\)/gi, '')
+        .trim();
       if (!positivePart || STATE_MARKERS.some((marker) => positivePart.includes(marker))) {
         return false;
       }
@@ -1392,6 +1400,9 @@ describe('tokens.css: static scans over the source tree', () => {
       }
     }
 
+    // A control whose class the view hands to a field component is read from that component's tag
+    // (the scan takes `TextField` and its siblings as controls), so the floor is the full migrated
+    // population: the fourteen rules the tree carries, three of them handed to a shared field.
     expect(inspected.length).toBeGreaterThanOrEqual(14);
     expect(violations).toEqual([]);
   });
@@ -1458,7 +1469,7 @@ describe('forced colours: the focus mark survives', () => {
   const component = (relPath: string): string => stylesheetOf(path.resolve(__dirname, '..', relPath));
 
   it.each([
-    ['lib/shell/NavRail.svelte', '.theme-choice__input:focus-visible + .theme-choice__option'],
+    ['lib/components/RadioGroup.svelte', '.radio-option__input:focus-visible + .radio-option__label'],
   ])('rings %s’s theme choice on its label, with the transparent outline', (file, selector) => {
     // The radio itself is clipped to a pixel, so the mark is drawn on its visible label; the
     // transparent outline is what a forced-colours user sees in place of the dropped ring.
@@ -1473,8 +1484,8 @@ describe('forced colours: the focus mark survives', () => {
 
     // The wrapper clips every reach outside the box, so the editor must not remove its outline; its
     // mark is an outline at a negative offset, which forced colours repaint in the system colour.
-    expect(ruleOf(css, '.designer__editor')).not.toMatch(REMOVED_OUTLINE);
-    const focus = ruleOf(css, '.designer__editor:focus-visible');
+    expect(ruleOf(css, ':global(.designer__editor)')).not.toMatch(REMOVED_OUTLINE);
+    const focus = ruleOf(css, ':global(.designer__editor):focus-visible');
     expect(focus).not.toMatch(REMOVED_OUTLINE);
     expect(focus).toContain('outline:');
     const offset = /outline-offset:\s*(-?\d+(?:\.\d+)?)px/.exec(focus);

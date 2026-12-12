@@ -1770,22 +1770,6 @@
   }
 
   /**
-   * Opens a task from its row, taking over only the plain left click the app itself serves: a
-   * modified click keeps the browser's own opening of the address, as `UpLink` does
-   * (`plan-view-interaction.adoc#addresses`).
-   *
-   * @param event the click on the row's link
-   * @param taskId the task the row opens
-   */
-  function activateTask(event: MouseEvent, taskId: string): void {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    selectTask(taskId);
-  }
-
-  /**
    * Inspects a part of the tree and writes it into the address as `node=`; from the task level the
    * selection also closes the task, so the plan is the object column again with that part selected
    * (`plan-view-interaction.adoc#addresses`).
@@ -1875,8 +1859,8 @@
         <div class="node-row {isNodeSelected(node.node_id) ? 'node-row--selected' : ''}">
           <!-- Only a node with something to open has a toggle; a leaf keeps the place free. -->
           {#if hasChildren(node)}
-            <button
-              type="button"
+            <Button
+              look="bare"
               class="toggle-btn"
               onclick={() => toggleNode(node.node_id)}
               aria-label={level === 'root'
@@ -1891,7 +1875,7 @@
               <span class="toggle-icon" aria-hidden="true"
                 >{expandedNodes[node.node_id] ? '▾' : '▸'}</span
               >
-            </button>
+            </Button>
           {:else}
             <span class="toggle-spacer" aria-hidden="true"></span>
           {/if}
@@ -1899,8 +1883,8 @@
             ><Icon name={getNodeStateIcon(node.state)} size={16} /></span
           >
 
-          <button
-            type="button"
+          <Button
+            look="bare"
             class="node-info node-select"
             onclick={() => selectNode(node.node_id)}
             aria-pressed={isNodeSelected(node.node_id)}
@@ -1923,7 +1907,7 @@
               >
             {/if}
             <span class="sr-only">{$t('plan.node.select')}</span>
-          </button>
+          </Button>
         </div>
 
         <!-- Children (sub-nodes at every depth, then this node's leaf tasks) -->
@@ -1938,12 +1922,14 @@
               <div class="tasks-list">
                 {#each node.leaf_tasks as task (task.task_id)}
                   {@const taskHref = taskAddress(task.task_id)}
-                  <a
+                  <Link
+                    look="bare"
                     class="task-row {taskLevelTaskId === task.task_id ? 'task-row--selected' : ''}"
-                    href={taskHref ?? undefined}
-                    onclick={(event) => activateTask(event, task.task_id)}
+                    href={taskHref ?? ''}
+                    label={task.task_id}
+                    onactivate={() => selectTask(task.task_id)}
                     aria-current={taskLevelTaskId === task.task_id ? 'page' : undefined}
-                    data-testid="task-{task.task_id}"
+                    testid="task-{task.task_id}"
                     data-advisory={$t('plan.view.select_task.title')}
                   >
                     <span class="task-glyph"
@@ -1965,7 +1951,7 @@
                         })}
                       </span>
                     {/if}
-                  </a>
+                  </Link>
                 {/each}
               </div>
             {/if}
@@ -2913,7 +2899,7 @@
     background-color: var(--color-brand-subtle);
   }
 
-  .node-select {
+  :global(.node-select) {
     padding: var(--space-1);
     margin: calc(var(--space-1) * -1) 0;
     border: none;
@@ -2925,11 +2911,11 @@
     cursor: pointer;
   }
 
-  .node-select:hover {
+  :global(.node-select):hover {
     background-color: var(--color-bg-subtle);
   }
 
-  .toggle-btn {
+  :global(.toggle-btn) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2970,7 +2956,7 @@
     color: var(--color-text-muted);
   }
 
-  .node-info {
+  :global(.node-info) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -3019,7 +3005,7 @@
     padding: 4px 0 4px var(--space-4);
   }
 
-  .task-row {
+  :global(.task-row) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -3038,11 +3024,11 @@
     overflow-wrap: anywhere;
   }
 
-  .task-row:hover {
+  :global(.task-row):hover {
     background-color: var(--color-bg-raised);
   }
 
-  .task-row--selected {
+  :global(.task-row--selected) {
     background-color: var(--color-brand-subtle);
     border-color: var(--color-brand);
   }
