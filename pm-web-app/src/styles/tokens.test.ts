@@ -1394,8 +1394,9 @@ describe('tokens.css: static scans over the source tree', () => {
 
     // A control whose class the view hands to a component (`class="field-input"` on a bare
     // `TextField`) no longer sits on an `<input>` tag, so the scan cannot derive it from the
-    // template and the floor is the population it still reads (PLAN-259 moved two such fields).
-    expect(inspected.length).toBeGreaterThanOrEqual(12);
+    // template and the floor is the population it still reads (PLAN-259 moved three such fields:
+    // the explorer's setting, the settings rename and the designer's file).
+    expect(inspected.length).toBeGreaterThanOrEqual(11);
     expect(violations).toEqual([]);
   });
 
@@ -1476,8 +1477,8 @@ describe('forced colours: the focus mark survives', () => {
 
     // The wrapper clips every reach outside the box, so the editor must not remove its outline; its
     // mark is an outline at a negative offset, which forced colours repaint in the system colour.
-    expect(ruleOf(css, '.designer__editor')).not.toMatch(REMOVED_OUTLINE);
-    const focus = ruleOf(css, '.designer__editor:focus-visible');
+    expect(ruleOf(css, ':global(.designer__editor)')).not.toMatch(REMOVED_OUTLINE);
+    const focus = ruleOf(css, ':global(.designer__editor):focus-visible');
     expect(focus).not.toMatch(REMOVED_OUTLINE);
     expect(focus).toContain('outline:');
     const offset = /outline-offset:\s*(-?\d+(?:\.\d+)?)px/.exec(focus);

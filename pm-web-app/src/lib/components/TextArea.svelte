@@ -68,6 +68,8 @@
     onfocus?: (e: FocusEvent & { currentTarget: HTMLTextAreaElement }) => void;
     /** Event handler for keydown. */
     onkeydown?: (e: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) => void;
+    /** Event handler for keyup, the editor's cursor tracking. */
+    onkeyup?: (e: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) => void;
     /** Event handler for click, the editor's cursor tracking. */
     onclick?: (e: MouseEvent & { currentTarget: HTMLTextAreaElement }) => void;
     /** Event handler for scroll, the editor's gutter sync. */
@@ -100,6 +102,7 @@
     onblur,
     onfocus,
     onkeydown,
+    onkeyup,
     onclick,
     onscroll,
     class: className,
@@ -152,6 +155,7 @@
     {onblur}
     {onfocus}
     {onkeydown}
+    {onkeyup}
     {onclick}
     {onscroll}
   ></textarea>
