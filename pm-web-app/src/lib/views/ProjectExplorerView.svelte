@@ -1916,7 +1916,7 @@
     gap: var(--space-2);
   }
 
-  :global(.ended-row) {
+  .project-explorer :global(.ended-row) {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1931,7 +1931,7 @@
     cursor: pointer;
   }
 
-  :global(.ended-row):hover {
+  .project-explorer :global(.ended-row):hover {
     background-color: var(--color-bg-subtle);
   }
 

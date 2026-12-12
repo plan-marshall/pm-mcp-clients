@@ -458,10 +458,6 @@
     min-inline-size: 0;
   }
 
-  .nav-rail--collapsed .nav-rail__theme :global(.radio-group__legend) {
-    display: none;
-  }
-
   @media (max-width: 767px) {
     /* The phone has no rail: the bottom bar carries the destinations. */
     .nav-rail {
