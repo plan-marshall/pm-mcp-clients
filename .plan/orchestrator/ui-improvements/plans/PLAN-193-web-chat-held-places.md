@@ -61,6 +61,7 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
  - Skills: pm-dev-java:java-core, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
  - Done when: tests assert the item scope is sent, the mark appears and goes on commit, and the chat ends on the server with the review (evidence order: `test-first`).
 3. **Ended work and the follow-up plan** (blocked: the chat contract Open Item)
+ - **Split 2026-12-12 (the operator: "stage D3's client half as its own plan"): the CLIENT HALF is `PLAN-260-ended-work-chat-composer-works.md`** (the shared `Chat` for ended work, the composer that works, the archive that never changes, the follow-up accept with the notice as today). What stays HERE and stays parked is only the entry result of the accepted follow-up (the new entry's id, the event it announces itself with, the listing a client reads to find it), which needs the engine's and the daemon's contract (`briefs/engine-chat-contract-work-package.md` Part A item 3). When PLAN-260 has shipped, this deliverable reads as that entry result alone.
  - What: the ended plan's and epic's chat (`replan`, `decompose`): the composer works (the archive never changes); the one proposal is the
    follow-up plan; accepting opens the start of a new plan in the same project with the description stored and the chat goes on
    (`control.chat.follow_up.opened`, PLAN-136); the transcript is kept beside the archive entry. The row act "Chat about it" stays PLAN-52's.
