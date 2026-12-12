@@ -692,7 +692,12 @@
           "land",
           "land.push"
         ],
-        "duration_seconds": 180
+        "duration_seconds": 180,
+        "ended": {
+          "outcome": "cancelled",
+          "reason": "replaced by relay-v2",
+          "ended_at": "2026-10-14T10:00:00Z"
+        }
       }
     },
     "GET /api/v1/plans/fix-relay/tasks/TASK-003/activity": {
@@ -2261,6 +2266,69 @@
                     "completion_review_first": true,
                     "passed": false
                   }
+                },
+                {
+                  "epic_id": "relay-legacy-epic",
+                  "state": "ended",
+                  "auto_start": false,
+                  "scope": 0,
+                  "running": 0,
+                  "overlap_max_files": 0,
+                  "resource": {
+                    "epic_id": "relay-legacy-epic",
+                    "project_id": "pm-mcp-clients",
+                    "display_name": "pm-mcp-clients",
+                    "state": "ended",
+                    "terminal_reason": "completed",
+                    "auto_start": false,
+                    "overlap_max_files": 0,
+                    "scope": 0,
+                    "running": 0,
+                    "workstreams": [],
+                    "sources": [
+                      "2 documents"
+                    ],
+                    "landings": 2,
+                    "findings": {
+                      "new": 0,
+                      "open": 0,
+                      "kept": 0
+                    },
+                    "watches": {
+                      "new": 0,
+                      "open": 0,
+                      "kept": 0
+                    },
+                    "tokens": {
+                      "total": {
+                        "total": 0,
+                        "input": 0,
+                        "output": 0,
+                        "measured": false,
+                        "floor": false,
+                        "measured_tasks": 0,
+                        "not_measured_tasks": 0
+                      },
+                      "own": {
+                        "total": 0,
+                        "input": 0,
+                        "output": 0,
+                        "measured": false,
+                        "floor": false,
+                        "measured_tasks": 0,
+                        "not_measured_tasks": 0
+                      },
+                      "plans": [],
+                      "not_measured": true,
+                      "not_measured_count": 0
+                    },
+                    "events": [
+                      {
+                        "at": "2026-10-16T12:30:00Z",
+                        "text": "the epic ended"
+                      }
+                    ]
+                  }
                 }
               ],
               "holds": [
@@ -2604,6 +2672,64 @@
                       ],
                       "refs": [],
                       "at": "2026-10-14T10:00:00Z"
+                    }
+                  ]
+                },
+                {
+                  "id": "C-0007",
+                  "subject": {
+                    "kind": "epic",
+                    "id": "relay-legacy-epic"
+                  },
+                  "role": {
+                    "name": "decompose",
+                    "model": "sonnet"
+                  },
+                  "scope": "archive",
+                  "state": "chat.turn",
+                  "context": {
+                    "knows": [
+                      {
+                        "key": "chat.knows.other",
+                        "args": {
+                          "outcome": "completed"
+                        }
+                      }
+                    ],
+                    "as_of": "2026-10-16T12:30:00Z"
+                  },
+                  "turns": [
+                    {
+                      "turn_id": "T-0106",
+                      "kind": "message",
+                      "author": "operator",
+                      "status": "complete",
+                      "format": "plain",
+                      "untrusted": false,
+                      "text": "What would a new attempt need?",
+                      "steps": [],
+                      "refs": [],
+                      "at": "2026-10-16T12:30:00Z"
+                    },
+                    {
+                      "turn_id": "T-0107",
+                      "kind": "message",
+                      "author": "decompose",
+                      "status": "complete",
+                      "format": "markdown",
+                      "untrusted": false,
+                      "model": "sonnet",
+                      "text": "Start from the two documents it landed, and keep the plan small.",
+                      "steps": [
+                        {
+                          "key": "chat.step.read",
+                          "args": {
+                            "target": "the epic's rows"
+                          }
+                        }
+                      ],
+                      "refs": [],
+                      "at": "2026-10-16T12:31:00Z"
                     }
                   ]
                 },
@@ -3625,6 +3751,12 @@
                   "subject_id": "docs-typo",
                   "subject_kind": "plan",
                   "outcome": "cancelled"
+                },
+                {
+                  "subject_id": "relay-legacy-epic",
+                  "subject_kind": "epic",
+                  "outcome": "completed",
+                  "description": "Carry the relay's legacy documents over. follows relay-legacy-epic, completed"
                 }
               ]
             },
