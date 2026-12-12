@@ -88,6 +88,16 @@ or handed to its owner with a recorded reason.
   show plan and epic ids, `routes.ts:280-288`), OD 19.
 - The terminal client: `RowLayout.cut` pinned by explorer tests only (if PLAN-261 did not take it), PLAN-233 L3-1 (`CleanupCommand.java:1098-1105`
   pads and wraps nothing), PLAN-101 two LOW defects, PLAN-191 one German word, OD 12 and 24.
+- **PLAN-259 residue (landed 2026-12-12, `eeff0250`, #823; record `landings/PLAN-259.md` of the old epic, in `history.md` after its close).**
+  Seven converted elements with no test that fails when the conversion is mutated, and the evidence the spec named and the lane did not produce:
+  `NavRail.svelte:175` language toggle `onclick`, `:186` rail theme choice and `ThemeChoice` `legendHidden`, `:190` rail toggle `onclick`,
+  `ProcessDesigner.svelte:1307` gutter line (`tabindex=-1`, click, classes), `:1394` `data-dsl-token` on the icon field,
+  `ProjectExplorerView.svelte:1433` ended-row click, `SettingsView.svelte:1278` rename `aria-label`; plus the `TextArea` `onkeyup` prop with no test.
+  Design record: `components.adoc` omits the operator's RadioGroup-row decision for the rail theme choice, `TextArea` `onkeyup`, `Link` `class`
+  pass-through and `ThemeChoice` `legendHidden`. Two props leak to existing callers: the `RadioGroup` label focus ring (`RadioGroup.svelte:251`)
+  and the `Button` boxed class merge (`Button.svelte:53`). Layer-3 minors L3-1 to L3-9 of that record (duplicate brand rule, `Link` rest-prop order,
+  `TextField` dropped class, bare `Button` ignoring `icon`, unscoped `:global` field rules, `look="bare"` satisfying the lint nominally, the
+  `OverviewFullScreenTest` 15 s deadline and the `AnswerChatTest` silent 10 s latch timeout).
 
 **C. Checks a mock cannot show (a mock or corpus decision first).**
 
@@ -97,6 +107,10 @@ or handed to its owner with a recorded reason.
 - The paused-plan line of the terminal client against the real daemon: PLAN-258 removed the client's override on the runtime's specification;
   the mock now models the claim, so this repository's tests cannot detect a divergence. Closes when `pm-e2e` in `plan-marshall-mcp` shows the
   line or when core's PLAN-CL-77 lands (Watch of 2026-12-12).
+- PLAN-259's rendered checks (none was produced by the lane): the rail, the bottom bar, the palette, the strip, the plan tree, the explorer's ended
+  list and setting field, the device rename and the designer at 320, 768 and 1280 px, `en` and `de`, light and dark; the collapsed 64 px rail with
+  three labelled theme rows; the rail toggle glyph (16 px to 20 px); the place dialog's card grid; the designer gutter's cost with several hundred
+  `Button` instances per keystroke.
 
 **D. Deferred audit plans (named, never staged).** N10 chat residue (with PLAN-194's mock chat minors), N12 accessible names, N14 conformance,
 `web-dialog-native`, the Svelte 5 migration, the dates plan, OD 11. Raw `<button>`, `<input>` residue after PLAN-259 is read by the
@@ -106,7 +120,10 @@ or handed to its owner with a recorded reason.
 `style` attribute false negative; PLAN-136 L3-3/L3-9, L3-5/L3-6, L3-7/L3-10; PLAN-200 C7; `chrome.spec.js:31` and a valid `-Pe2e` run on fresh
 state; `EpicViewFullScreenTest` flakes on `main` CI), OD 13, OD 5 (PLAN-225, 220, 133, 134, 138, 219 residues), the "held live" lists of
 both sections, and the nine retire proposals and 22 text corrections the cleanup of 2026-12-12 left to the next cleanup (its decision log
-line and § Decisions 2026-12-12 in the old epic).
+line and § Decisions 2026-12-12 in the old epic). From PLAN-259: `vocabularyLint.test.ts:677` ratchets over the real tree against an empty
+baseline and so no longer proves the scanner saw files, and `npm run lint` runs the vocabulary lint without `--error` (`package.json:25`), so only the
+vitest ratchet fails on a raw element; deliverable 2 of PLAN-259 named e2e specs `shell`, `theme` and `command-palette` that do not exist (the
+drivers are in `chrome.spec.js`).
 
 **F. Owned outside this repository (leads, never staged here).** OD 1 (the harness gap: `total_tokens` and `plugin_version` unknown on opencode and
 antigravity; recurred on PLAN-258), OD 3 (plan-marshall's runbook lane, review gate and lessons), OD 4 (the engine, the documentation and the
