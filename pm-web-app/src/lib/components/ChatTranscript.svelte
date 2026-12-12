@@ -32,6 +32,11 @@
     onlostretry?: (turnId: string) => void;
     onacceptproposal?: (turnId: string) => void;
     onrejectproposal?: (turnId: string) => void;
+    /** The mount's own words for the proposal's acts, where it names them. */
+    acceptLabel?: string | null;
+    rejectLabel?: string | null;
+    /** The project a follow-up proposal opens its start in, where the mount knows it. */
+    followUpProject?: string | null;
   }
 
   let {
@@ -57,6 +62,9 @@
     onlostretry,
     onacceptproposal,
     onrejectproposal,
+    acceptLabel = null,
+    rejectLabel = null,
+    followUpProject = null,
   }: ChatTranscriptProps = $props();
 
   let logEl: HTMLElement | undefined = $state();
@@ -344,6 +352,9 @@
             {plan}
             appliedVersion={proposalVersion}
             busy={proposalBusy}
+            acceptLabel={acceptLabel}
+            rejectLabel={rejectLabel}
+            followUpProject={followUpProject}
             onaccept={onacceptproposal}
             onreject={onrejectproposal}
           />

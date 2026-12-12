@@ -28,6 +28,81 @@ async function openPlanChat(page) {
   await expect(page.locator(CHAT)).toBeVisible();
 }
 
+test.describe('the chat about ended work', () => {
+  test.beforeEach(async ({ page, request }) => {
+    await switchScenario(request, 'fully-onboarded');
+    await pair(page, request);
+  });
+
+  test.afterAll(async ({ request }) => {
+    try {
+      await switchScenario(request, 'web-pairing');
+    } catch {
+      // Best-effort cleanup: the next suite's own switch is the authority.
+    }
+  });
+
+  /**
+   * Opens the ended subject's chat from its acts, writes to the role, reads the reply, accepts the
+   * follow-up proposal and sees the notice with the chat still open (`chat.adoc#everywhere`).
+   *
+   * @param page the Playwright page
+   * @param path the ended plan's or epic's address
+   * @param seededReply the reply the archived chat already holds
+   */
+  async function talkToEndedWork(page, path, seededReply) {
+    await page.goto(path);
+    await page.getByTestId('action-chat').click();
+
+    const chat = page.getByTestId('chat');
+    await expect(chat).toBeVisible();
+    await expect(chat).toContainText(seededReply);
+
+    const composer = page.getByRole('textbox', { name: 'Your message' });
+    await composer.fill('What would a new attempt need?');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(chat).toContainText('What would a new attempt need?');
+    await expect(chat).toContainText('Here is what I would change.', { timeout: 15000 });
+
+    // The role's one proposal is the follow-up plan; accepting it opens the start.
+    const accept = chat.getByRole('button', { name: 'Start a plan with it' });
+    await expect(accept).toBeVisible({ timeout: 15000 });
+    // The ended work's own word for the other act of the card.
+    await expect(chat.getByRole('button', { name: 'Discard' })).toBeVisible();
+    await accept.click();
+
+    await expect(chat).toContainText(
+      'A new plan is being started in pm-mcp-clients with this description',
+      { timeout: 15000 },
+    );
+    // The chat goes on: it is not ended by the accept, and the composer stays usable.
+    await expect(chat.getByRole('textbox', { name: 'Your message' })).toBeEnabled();
+    await expect(chat).toContainText(seededReply);
+  }
+
+  test('opens the ended plan’s chat, answers a message and starts the follow-up plan', async ({
+    page,
+  }) => {
+    await talkToEndedWork(
+      page,
+      '/plans/docs-typo',
+      'You cancelled it: replaced by relay-v2.',
+    );
+  });
+
+  test('opens the ended epic’s chat, answers a message and starts the follow-up plan', async ({
+    page,
+  }) => {
+    await page.goto('/epics/relay-legacy-epic');
+    await expect(page.getByTestId('epic-state')).toHaveText('ended', { timeout: 15000 });
+    await talkToEndedWork(
+      page,
+      '/epics/relay-legacy-epic',
+      'Start from the two documents it landed, and keep the plan small.',
+    );
+  });
+});
+
 test.describe("the plan's chat in the side column", () => {
   test.beforeEach(async ({ page, request }) => {
     await switchScenario(request, 'running-work');

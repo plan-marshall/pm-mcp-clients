@@ -29,7 +29,7 @@ _New._ The whole side column of one chat: its head, the transcript, the pinned p
 * *Pinned proposal*: one line above the composer while a proposal is open, its act scrolling to the card.
 * *Keys*: `Escape` hides and returns the focus to the opener; the focus is in the field on open.
 
-Source and surface: `pm-web-app/src/lib/components/Chat.svelte` (new), tests in `Chat.test.ts`; the props are `subject` (kind, id, title), `scope`, `archive` (ended work), `opener` (the element the focus returns to), `store` (the page's own store for the subject), `hideAct` (whether the chat draws _Hide the chat_; the side column's template owns it) and `onhide`, `onnew`, with `data-testid="chat"`. It replaces `ChatPanel` and the chat drawer of the project onboarding.
+Source and surface: `pm-web-app/src/lib/components/Chat.svelte` (new), tests in `Chat.test.ts`; the props are `subject` (kind, id, title), `scope`, `archive` (the chat is about ended work's archived record: the record is read-only, the chat acts), `followUpProject` (the project a follow-up proposal opens its start in), `proposalAcceptLabel` and `proposalRejectLabel` (the words of a proposal's acts where the mount names its own), `onfollowupopened` (told once when a follow-up proposal is applied), `opener` (the element the focus returns to), `store` (the page's own store for the subject), `hideAct` (whether the chat draws _Hide the chat_; the side column's template owns it) and `onhide`, `onnew`, with `data-testid="chat"`. It replaces `ChatPanel` and the chat drawer of the project onboarding.
 
 [#chat-turn]
 == ChatTurn

@@ -8,12 +8,12 @@
   import HoldResolutionModal from './HoldResolutionModal.svelte';
   import PlanSettingsModal from './PlanSettingsModal.svelte';
   import ChatPanel from './ChatPanel.svelte';
+  import Chat from './Chat.svelte';
   import Icon from './Icon.svelte';
   import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import {
     apiClient,
     type ArchiveCheck,
-    type ChatProposal,
     type ChatReadBack,
     type HoldRecord,
     type HoldResolutionResult,
@@ -63,8 +63,7 @@
     hideBar?: boolean;
     /**
      * Whether the address asks for the ended work's chat (`?chat=open` on an ended plan or epic):
-     * the panel then opens its own ended card, the follow-up, as the completion report's Chat act
-     * states.
+     * the panel then opens its own chat, the shared one, as the completion report's Chat act states.
      */
     endedChatOpen?: boolean;
     /** Clears the address's chat when the panel closes it, so the open does not replay. */
@@ -120,8 +119,6 @@
   let chatNotice = $state('');
   /** Whether the notice reports a success (a follow-up start being prepared) rather than a refusal. */
   let chatNoticeIsInfo = $state(false);
-  let endedProposal = $state<ChatProposal | null>(null);
-  let endedRole = $state('');
 
   let chatSubject = $derived(subjectKind === 'epic' ? `epic:${subjectId}` : subjectId);
   let loadedSubject = $state('');
@@ -268,13 +265,20 @@
   }
 
   /**
+   * Remembers the control that opened the next thing, so the focus can return to it.
+   */
+  function rememberOpener(): void {
+    const active = document.activeElement;
+    opener = active instanceof HTMLElement ? active : null;
+  }
+
+  /**
    * Opens a dialog, remembering the control the focus goes back to when it closes.
    *
    * @param next the dialog to show
    */
   function openDialog(next: Exclude<ControlDialog, null>): void {
-    const active = document.activeElement;
-    opener = active instanceof HTMLElement ? active : null;
+    rememberOpener();
     dialog = next;
   }
 
@@ -336,6 +340,7 @@
     if (ended) {
       // The ended panel draws the chat alone; no act of the table is posted from here.
       if (id === 'chat' || id === 'follow_up') {
+        rememberOpener();
         void openChat();
       }
       return;
@@ -513,7 +518,6 @@
     settingsNotice = '';
     chatOpen = false;
     chat = null;
-    endedProposal = null;
     dialog = null;
     epicCancelOpen = false;
     cancelWithPlans = true;
@@ -773,13 +777,8 @@
     chatNotice = '';
     chatNoticeIsInfo = false;
     chatOpen = true;
+    // Ended work's chat is the shared `Chat`, which reads its own transcript: no local read here.
     if (ended) {
-      const proposal = await apiClient.getEndedChat(subjectKind, subjectId).catch(() => null);
-      endedProposal = proposal?.proposal ?? null;
-      endedRole = proposal?.role ?? (subjectKind === 'epic' ? 'decompose' : 'replan');
-      if (!proposal) {
-        chatNotice = $t('decision.chat.closed');
-      }
       return;
     }
     try {
@@ -824,23 +823,20 @@
   function closeChat(): void {
     chatOpen = false;
     chat = null;
-    endedProposal = null;
     onChatClosed();
   }
 
-  // The completion report's Chat act opens the ended work with `?chat=open`: on an ended plan or
-  // epic that asks for the ended card, which the address alone cannot reach otherwise
-  // (`completion-report.adoc:59`). A browser Back that clears the flag closes the card the address
-  // opened, so it never stands in a state the address no longer names.
+  /**
+   * Whether the panel draws a chat: its own opened one, or the address's chat about ended work. The
+   * completion report's Chat act asks for the ended work with `?chat=open`, which the address alone
+   * cannot reach otherwise (`completion-report.adoc:59`); a browser Back that clears the flag closes
+   * the chat the address opened (see the effect below), so it never stands in a state the address no
+   * longer names.
+   */
+  let chatShown = $derived(chatOpen || (ended && endedChatOpen));
   let wasEndedChatOpen = false;
   $effect(() => {
-    if (!ended) {
-      wasEndedChatOpen = endedChatOpen;
-      return;
-    }
-    if (endedChatOpen && !chatOpen) {
-      void openChat();
-    } else if (!endedChatOpen && wasEndedChatOpen && chatOpen) {
+    if (wasEndedChatOpen && !endedChatOpen && chatOpen) {
       closeChat();
     }
     wasEndedChatOpen = endedChatOpen;
@@ -849,39 +845,10 @@
   async function endTheChat(): Promise<void> {
     chatBusy = true;
     try {
-      if (!ended) {
-        await apiClient.endChat(chatSubject);
-      }
+      await apiClient.endChat(chatSubject);
       chatOpen = false;
       chat = null;
-      endedProposal = null;
       onChatClosed();
-    } catch (err: unknown) {
-      chatNoticeIsInfo = false;
-      chatNotice = $t('control.action.failed', { reason: reasonOf(err) });
-    } finally {
-      chatBusy = false;
-    }
-  }
-
-  /** Accepts the follow-up plan the ended work's chat proposed. */
-  async function startFollowUp(): Promise<void> {
-    // Accept names the proposal the operator saw; a proposal read without its turn cannot be named.
-    const turnId = endedProposal?.turn_id;
-    if (!turnId) {
-      return;
-    }
-    chatBusy = true;
-    try {
-      // The answer is the chat with the answered proposal: accepting clears the card here, since the
-      // runtime keeps the answered proposal in the resource (PLAN-161, D2).
-      await apiClient.acceptFollowUp(subjectKind, subjectId, turnId);
-      endedProposal = null;
-      // No B1 surface names the entry it opened: the operator is told that the plan is being started
-      // and goes on from the project's starts.
-      chatNoticeIsInfo = true;
-      chatNotice = $t('control.chat.follow_up.opened', { project: projectId });
-      onChanged();
     } catch (err: unknown) {
       chatNoticeIsInfo = false;
       chatNotice = $t('control.action.failed', { reason: reasonOf(err) });
@@ -1265,24 +1232,21 @@
   onClose={closeHold}
 />
 
-{#if chatOpen && (ended || onChat === null)}
+{#if chatShown && (ended || onChat === null)}
   {#if ended}
-    <ChatPanel
-      open={true}
-      role={endedRole}
-      subject={subjectId}
-      turns={[]}
-      proposal={endedProposal}
-      available={true}
-      busy={chatBusy}
-      onSend={() => {}}
-      onEnd={endTheChat}
-      onAccept={startFollowUp}
-      onReject={endTheChat}
-      onToggle={() => {}}
-      onClose={closeChat}
-      acceptLabel={$t('start.chat.start_follow_up')}
-      rejectLabel={$t('start.decomposition.discard')}
+    <!-- Ended work's chat is the shared `Chat`: the archived record is read-only, the chat acts,
+         and its one proposal is the follow-up plan (`chat.adoc#everywhere`, `#composer`). Its acts
+         name the start in the words the ended work uses, and the start it opens names the project. -->
+    <Chat
+      subject={{ kind: subjectKind, id: subjectId, title: subjectId }}
+      scope="archive"
+      archive={true}
+      followUpProject={projectId}
+      proposalAcceptLabel={$t('start.chat.start_follow_up')}
+      proposalRejectLabel={$t('start.decomposition.discard')}
+      onfollowupopened={onChanged}
+      opener={opener}
+      onhide={closeChat}
     />
   {:else}
     <ChatPanel

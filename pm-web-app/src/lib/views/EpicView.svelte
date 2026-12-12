@@ -155,9 +155,9 @@
 
   $effect(() => {
     chatStore?.setVisible(chatShown);
-    // An epic that ends releases the live chat the page held: the ended card replaces the live
-    // panel, and the stream the running epic opened no longer serves a visible purpose
-    // (`chat.adoc#placement`). A running epic keeps its store while its chat is hidden.
+    // An epic that ends releases the live chat the page held: the control panel's ended chat
+    // replaces the live panel, and the stream the running epic opened no longer serves a visible
+    // purpose (`chat.adoc#placement`). A running epic keeps its store while its chat is hidden.
     if (!chatShown && ended && chatStore !== null) {
       // The registry's release disconnects the store itself, so a second disconnect here would
       // close the same stream twice.
@@ -227,8 +227,8 @@
 
   /**
    * Whether the epic has ended: its tabs stand, none of them opens an act, and its chat act opens
-   * the ended follow-up card instead of docking the live chat. The resource read decides while it
-   * has answered; a failed resource read leaves the fresh process state to decide, so a stale
+   * the ended work's chat in the control panel instead of docking the live chat. The resource read
+   * decides while it has answered; a failed resource read leaves the fresh process state to decide, so a stale
    * running resource never masks an ended process.
    */
   const ended = $derived(
@@ -238,7 +238,7 @@
   /**
    * Whether the epic's live chat docks beside the page. The page owns the chat only where its side
    * column is drawn: in a list column `ObjectPage` draws none, so no store connects there, and an
-   * ended epic docks no live chat either — the control panel draws its own ended card
+   * ended epic docks no live chat either — the control panel draws the ended work's chat
    * (`chat.adoc#placement`).
    */
   const chatShown = $derived(chatOpen && !listColumn && !ended);
