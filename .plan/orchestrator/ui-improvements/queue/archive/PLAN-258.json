@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-258",
+  "slug": "residue-after-the-verification",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "rb-258-residue-after-the-verification",
+  "pr": "#821",
+  "landing": "landings/PLAN-258.md",
+  "seq": 258
+}
