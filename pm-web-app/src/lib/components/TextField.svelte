@@ -8,8 +8,21 @@
    *
    * Draws `--control-height` (34 px desktop, 44 px phone), `--control-radius`, `--control-bg`
    * and `--control-border`. Supports a monospace variant for paths, ids and references.
+   *
+   * `inline` drops the `Field` chrome for a control a view names itself (a combobox, a row's value
+   * field); `look="bare"` draws no class of its own, so the view's class is the whole look. Both are
+   * opt-in: without them the field is exactly the field of components-fields.adoc.
    */
-  interface Props {
+  type PassThrough = {
+    /** The class the view draws the control with in the bare look. */
+    class?: string;
+    /** The role a composite control owns, such as `combobox`. */
+    role?: string;
+    [key: `aria-${string}`]: unknown;
+    [key: `data-${string}`]: unknown;
+  };
+
+  interface Props extends PassThrough {
     /** The control value (bindable). */
     value?: string;
     /** The element id. Auto-generated when omitted. */
@@ -30,8 +43,10 @@
     mono?: boolean;
     /** Placeholder example value. Never the label or hint. */
     placeholder?: string;
-    /** Input type (e.g. text, password, url). */
+    /** Input type (e.g. text, password, url, file). */
     type?: string;
+    /** Accept list of a file input. */
+    accept?: string;
     /** Input name attribute. */
     name?: string;
     /** Autocomplete attribute. */
@@ -54,6 +69,12 @@
     pattern?: string;
     /** Test id. */
     testid?: string;
+    /** Whether the control stands without the `Field` chrome (bindable). */
+    inline?: boolean;
+    /** The look: the design field, or the bare control the view draws. */
+    look?: 'boxed' | 'bare';
+    /** The input element itself, for a caller that must focus it (bindable). */
+    element?: HTMLInputElement | null;
     /** Event handlers. */
     oninput?: (e: Event & { currentTarget: HTMLInputElement }) => void;
     /** Event handler for input commit. */
@@ -78,6 +99,7 @@
     mono = false,
     placeholder,
     type = 'text',
+    accept,
     name,
     autocomplete,
     spellcheck,
@@ -89,11 +111,16 @@
     minlength,
     pattern,
     testid,
+    inline = false,
+    look = 'boxed',
+    element = $bindable(null),
     oninput,
     onchange,
     onblur,
     onfocus,
     onkeydown,
+    class: className,
+    ...rest
   }: Props = $props();
 
   const generatedId = uniqueId('tf');
@@ -116,48 +143,83 @@
   });
 </script>
 
-<Field
-  id={effectiveId}
-  {label}
-  {optional}
-  {hint}
-  {error}
-  {disabled}
-  {disabledReason}
-  {hintId}
-  {errorId}
-  {reasonId}
->
-  <!-- svelte-ignore a11y_autofocus -->
-  <input
+{#snippet control()}
+  {#if type === 'file'}
+    <!-- A file input is read-only: it takes the choice through `onchange`, never a bound value. -->
+    <input
+      id={effectiveId}
+      class={look === 'bare' ? className : 'text-field__input'}
+      class:text-field__input--mono={mono && look !== 'bare'}
+      class:text-field__input--invalid={Boolean(error) && look !== 'bare'}
+      type="file"
+      {name}
+      {accept}
+      {placeholder}
+      {disabled}
+      {autofocus}
+      {readonly}
+      data-testid={testid}
+      aria-invalid={error ? 'true' : undefined}
+      aria-describedby={describedBy}
+      bind:this={element}
+      {...rest}
+      {onchange}
+      {onblur}
+      {onfocus}
+    />
+  {:else}
+    <!-- svelte-ignore a11y_autofocus -->
+    <input
+      id={effectiveId}
+      class={look === 'bare' ? className : 'text-field__input'}
+      class:text-field__input--mono={mono && look !== 'bare'}
+      class:text-field__input--invalid={Boolean(error) && look !== 'bare'}
+      {type}
+      {name}
+      bind:value
+      {placeholder}
+      {disabled}
+      {readonly}
+      {autocomplete}
+      {spellcheck}
+      {autocapitalize}
+      {autofocus}
+      {inputmode}
+      {maxlength}
+      {minlength}
+      {pattern}
+      data-testid={testid}
+      aria-invalid={error ? 'true' : undefined}
+      aria-describedby={describedBy}
+      bind:this={element}
+      {...rest}
+      {oninput}
+      {onchange}
+      {onblur}
+      {onfocus}
+      {onkeydown}
+    />
+  {/if}
+{/snippet}
+
+{#if inline}
+  {@render control()}
+{:else}
+  <Field
     id={effectiveId}
-    class="text-field__input"
-    class:text-field__input--mono={mono}
-    class:text-field__input--invalid={Boolean(error)}
-    {type}
-    {name}
-    bind:value
-    {placeholder}
+    {label}
+    {optional}
+    {hint}
+    {error}
     {disabled}
-    {readonly}
-    {autocomplete}
-    {spellcheck}
-    {autocapitalize}
-    {autofocus}
-    {inputmode}
-    {maxlength}
-    {minlength}
-    {pattern}
-    data-testid={testid}
-    aria-invalid={error ? 'true' : undefined}
-    aria-describedby={describedBy}
-    {oninput}
-    {onchange}
-    {onblur}
-    {onfocus}
-    {onkeydown}
-  />
-</Field>
+    {disabledReason}
+    {hintId}
+    {errorId}
+    {reasonId}
+  >
+    {@render control()}
+  </Field>
+{/if}
 
 <style>
   .text-field__input {

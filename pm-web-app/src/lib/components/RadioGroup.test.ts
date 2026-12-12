@@ -20,6 +20,30 @@ describe('RadioGroup', () => {
     expect(legend?.textContent).toContain('Choose mode');
   });
 
+  it('keeps the legend for the screen reader alone when the question is drawn elsewhere', () => {
+    const { container } = render(RadioGroup, {
+      props: {
+        legend: 'Where should the unit go?',
+        options,
+        value: 'opt1',
+        name: 'placeTarget',
+        legendHidden: true,
+      },
+    });
+    const legend = container.querySelector('legend');
+
+    expect(legend?.textContent).toContain('Where should the unit go?');
+    expect(legend?.className).toContain('sr-only');
+  });
+
+  it('keeps the legend visible when the group is not told it is drawn elsewhere', () => {
+    const { container } = render(RadioGroup, {
+      props: { legend: 'Choose mode', options, value: 'opt1', name: 'mode' },
+    });
+
+    expect(container.querySelector('legend')?.className).not.toContain('sr-only');
+  });
+
   it('renders card form where the whole card is the target', async () => {
     const onchange = vi.fn();
     const { container } = render(RadioGroup, {

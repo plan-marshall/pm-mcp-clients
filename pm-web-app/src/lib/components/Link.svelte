@@ -52,9 +52,11 @@
     /** The destination, named as a noun. */
     label: string;
     /** The look; `text` by default. */
-    look?: LinkLook;
+    look?: LinkLook | 'bare';
     /** An icon before the label. */
     icon?: Snippet;
+    /** Composite content in place of the label, for a row whose body is several nodes. */
+    children?: Snippet;
     /** The test id of the rendered element, where a view's test names it. */
     testid?: string;
     /** The hover explanation, already localized; the label alone does not explain the action. */
@@ -67,9 +69,24 @@
      * address change is the app's own (an object opened in place beside its caller).
      */
     onactivate?: () => void;
+    /** The class the view draws the link with in the bare look. */
+    class?: string;
+    [key: `aria-${string}`]: unknown;
+    [key: `data-${string}`]: unknown;
   }
 
-  let { href, label, look = 'text', icon, testid, advisory, onactivate }: Props = $props();
+  let {
+    href,
+    label,
+    look = 'text',
+    icon,
+    children,
+    testid,
+    advisory,
+    onactivate,
+    class: className,
+    ...rest
+  }: Props = $props();
 
   /** The address that was checked and is rendered: the one without the white space around it. */
   const address = $derived(href.trim());
@@ -125,16 +142,27 @@
 {#if known || fragment}
   <a
     href={address}
-    class="link link--{look}"
+    class={look === 'bare' ? className : `link link--${look}`}
     data-testid={testid}
     title={advisory}
     onclick={onclick}
+    {...rest}
   >
     {#if icon}<span class="link__icon">{@render icon()}</span>{/if}
-    <span class="link__label">{label}</span>
+    {#if children}
+      {@render children()}
+    {:else}
+      <span class="link__label">{label}</span>
+    {/if}
   </a>
 {:else}
-  <span class="link-text" data-testid={testid}>{label}</span>
+  <span class={look === 'bare' ? className : 'link-text'} data-testid={testid} {...rest}>
+    {#if children}
+      {@render children()}
+    {:else}
+      {label}
+    {/if}
+  </span>
 {/if}
 
 <style>

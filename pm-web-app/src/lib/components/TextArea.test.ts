@@ -1,7 +1,8 @@
 import path from 'node:path';
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/svelte';
 import TextArea from './TextArea.svelte';
+import TextAreaEditorFixture from '../../test/fixtures/TextAreaEditorFixture.svelte';
 import { ruleOf, styleOf } from '../../test/templateStyle';
 import {
   REMOVED_OUTLINE,
@@ -62,6 +63,30 @@ describe('TextArea', () => {
     });
     const textarea = container.querySelector('textarea');
     expect(textarea).toHaveClass('text-area__input--mono');
+  });
+
+  describe('the inline bare editor (PLAN-259)', () => {
+    it('draws the bare editor alone, under the class the view gives it, with its element and handlers', async () => {
+      const onclick = vi.fn();
+      const onscroll = vi.fn();
+      const { container } = render(TextAreaEditorFixture, {
+        props: { onclick, onscroll, label: 'Process text' },
+      });
+      const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+
+      expect(container.querySelector('.field')).toBeNull();
+      expect([...textarea.classList].filter((name) => !name.startsWith('svelte-'))).toEqual([
+        'designer__editor',
+      ]);
+      expect(textarea).toHaveAttribute('data-code-editor', 'true');
+      expect(textarea).toHaveAttribute('aria-label', 'Process text');
+      expect(screen.getByTestId('bound-element').textContent).toBe('TEXTAREA');
+
+      await fireEvent.click(textarea);
+      await fireEvent.scroll(textarea);
+      expect(onclick).toHaveBeenCalledOnce();
+      expect(onscroll).toHaveBeenCalledOnce();
+    });
   });
 
   describe('focus in forced-colors mode and generated ids', () => {
