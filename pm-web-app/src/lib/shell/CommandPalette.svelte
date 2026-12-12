@@ -23,6 +23,7 @@
   import { stripControlSequences } from '../utils/outputSafety';
   import { uniqueId } from '../utils/uniqueId';
   import Button from '../components/Button.svelte';
+  import TextField from '../components/TextField.svelte';
 
   /**
    * The command palette (UX-P-02, UC-PLN-8): the search button of the top bar and `Ctrl+K`/`⌘K` or
@@ -389,7 +390,9 @@
         </Button>
       </div>
 
-      <input
+      <TextField
+        inline
+        look="bare"
         class="command-palette__field"
         type="search"
         role="combobox"
@@ -398,11 +401,11 @@
         aria-controls="command-palette-rows"
         aria-activedescendant={selectedOptionId}
         autocomplete="off"
-        spellcheck="false"
+        spellcheck={false}
         placeholder={$t('overview.find.hint')}
         aria-label={$t('overview.find.hint')}
-        data-testid="command-palette-field"
-        bind:this={field}
+        testid="command-palette-field"
+        bind:element={field}
         bind:value={text}
         oninput={() => {
           notice = '';
@@ -546,7 +549,7 @@
     gap: var(--space-2);
   }
 
-  .command-palette__field {
+  :global(.command-palette__field) {
     inline-size: 100%;
     min-block-size: 40px;
     padding: var(--space-2) var(--space-3);

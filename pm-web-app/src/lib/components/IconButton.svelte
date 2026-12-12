@@ -23,6 +23,11 @@
   export let disabledReason: string | null | undefined = undefined;
   /** The button element itself, for a caller that must move the focus to it. */
   export let buttonElement: HTMLButtonElement | null = null;
+  /**
+   * The look: the square ghost control, or `bare`, which draws no box of its own so a view's own
+   * control class is the whole look. Opt-in; the boxed look is the default.
+   */
+  export let look: 'boxed' | 'bare' = 'boxed';
 
   /** The id of the element that carries the reason, for `aria-describedby`. */
   const reasonId = uniqueId('icon-btn-reason');
@@ -37,6 +42,12 @@
     [reason ? reasonId : null, $$restProps['aria-describedby']].filter(Boolean).join(' ') ||
     undefined;
   $: iconSize = ICON_SIZES[size];
+  $: boxClass =
+    look === 'bare'
+      ? ($$restProps['class'] as string | undefined)
+      : ['icon-btn', `icon-btn--${size}`, $$restProps['class'] as string | undefined]
+          .filter(Boolean)
+          .join(' ');
 
   function handleClick(event: MouseEvent): void {
     if (disabled) {
@@ -50,12 +61,12 @@
 <button
   bind:this={buttonElement}
   {type}
-  class="icon-btn icon-btn--{size}"
-  class:icon-btn--disabled={disabled}
+  class:icon-btn--disabled={look !== 'bare' && disabled}
   aria-label={label}
   disabled={disabled && !disabledReason ? true : undefined}
   aria-disabled={hasReason ? 'true' : undefined}
   {...$$restProps}
+  class={boxClass}
   title={tooltip}
   aria-describedby={describedBy}
   use:applyAdvisory

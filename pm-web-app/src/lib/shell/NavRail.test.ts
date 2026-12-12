@@ -30,7 +30,7 @@ function useCatalogue(locale: 'de' | 'en'): void {
  */
 function renderRail(collapsed: boolean): HTMLElement {
   render(NavRail, {
-    props: { collapsed, onToggle: () => {}, themeChoice: 'system', onChooseTheme: () => {} },
+    props: { collapsed, onToggle: () => {} },
   });
   return screen.getByTestId('nav-rail');
 }
@@ -97,8 +97,6 @@ describe('NavRail component', () => {
       props: {
         collapsed: false,
         onToggle: () => {},
-        themeChoice: 'system',
-        onChooseTheme: () => {},
       },
     });
 
@@ -110,8 +108,6 @@ describe('NavRail component', () => {
       props: {
         collapsed: false,
         onToggle: () => {},
-        themeChoice: 'system',
-        onChooseTheme: () => {},
       },
     });
 
