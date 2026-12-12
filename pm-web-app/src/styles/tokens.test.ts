@@ -1392,7 +1392,10 @@ describe('tokens.css: static scans over the source tree', () => {
       }
     }
 
-    expect(inspected.length).toBeGreaterThanOrEqual(14);
+    // A control whose class the view hands to a component (`class="field-input"` on a bare
+    // `TextField`) no longer sits on an `<input>` tag, so the scan cannot derive it from the
+    // template and the floor is the population it still reads (PLAN-259 moved two such fields).
+    expect(inspected.length).toBeGreaterThanOrEqual(12);
     expect(violations).toEqual([]);
   });
 
