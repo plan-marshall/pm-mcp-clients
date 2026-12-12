@@ -1445,43 +1445,137 @@ describe('EpicView component', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
   });
 
-  it('opens the ended card, and docks no live chat, for an ended epic opened with chat=open', async () => {
+  /**
+   * @param overrides fields the test names
+   * @returns the ended epic's chat as the mock serves it: scope `archive`, its transcript kept
+   */
+  function endedEpicChat(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'C-0031',
+      subject: { kind: 'epic', id: 'relay-hardening' },
+      role: { name: 'decompose', model: 'sonnet' },
+      scope: 'archive',
+      state: 'chat.turn',
+      context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
+      proposal: null,
+      turns: [
+        {
+          turn_id: 'T-0206',
+          kind: 'message',
+          author: 'operator',
+          status: 'complete',
+          format: 'plain',
+          untrusted: false,
+          model: null,
+          text: 'Why was it cancelled?',
+          steps: [],
+          refs: [],
+          at: '2026-10-14T10:00:00Z',
+          reason: null,
+          lines: [],
+        },
+        {
+          turn_id: 'T-0207',
+          kind: 'message',
+          author: 'decompose',
+          status: 'complete',
+          format: 'markdown',
+          untrusted: false,
+          model: 'sonnet',
+          text: 'You cancelled it: replaced by relay-v2.',
+          steps: [],
+          refs: [],
+          at: '2026-10-14T10:00:00Z',
+          reason: null,
+          lines: [],
+        },
+      ],
+      before: null,
+      ...overrides,
+    };
+  }
+
+  it('opens the shared chat, and docks no live chat column, for an ended epic opened with chat=open', async () => {
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
       ...mockResource,
       state: 'ended',
       terminal_reason: 'completed',
     });
-    const endedChat = vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue({
-      subject_id: 'relay-hardening',
-      subject_kind: 'epic',
-      role: 'decompose',
-      scope: 'epic',
-      available: true,
-      proposal: {
-        turn_id: 'T-1',
-        summary: 'Start a follow-up plan',
-        after: 'a follow-up plan',
-      },
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      if (String(path) === '/api/v1/epics/relay-hardening/chat') {
+        return Promise.resolve(endedEpicChat()) as never;
+      }
+      return Promise.resolve({}) as never;
     });
-    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents');
     runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
 
     render(EpicView);
 
-    // The address's chat opens the ended card the panel draws for an ended epic.
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
-    expect(endedChat).toHaveBeenCalledWith('epic', 'relay-hardening');
-    expect(screen.getByTestId('chat-accept')).toHaveTextContent('Start a plan with it');
-    // No live chat is docked and no live chat store is connected: no side column, no live chat,
-    // and the chat store — the only path-event subscriber — never opened a stream.
+    // The address's chat opens the shared chat the panel draws for an ended epic: the store reads
+    // the epic's archived chat, and the transcript stands in it.
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('GET', '/api/v1/epics/relay-hardening/chat');
+    expect(await screen.findByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
+    // No live chat column is docked beside an ended epic.
     expect(screen.queryByTestId('side-column')).toBeNull();
-    expect(screen.queryByTestId('chat')).toBeNull();
-    expect(pathEvents).not.toHaveBeenCalled();
+  });
+
+  it('answers a message in an ended epic’s chat and shows the reply', async () => {
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      ...mockResource,
+      state: 'ended',
+      terminal_reason: 'completed',
+    });
+    let emit: (event: string, data: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+      emit = onEvent as (event: string, data: unknown) => void;
+      return () => {};
+    });
+    const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target === '/api/v1/epics/relay-hardening/chat') {
+        return Promise.resolve(endedEpicChat()) as never;
+      }
+      if (target === '/api/v1/epics/relay-hardening/chat/turns') {
+        return Promise.resolve({ turn_id: 'T-0209' }) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+    runtimeStore.update((state) => ({ ...state, chatOpen: true, chatTurn: null }));
+
+    render(EpicView);
+
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    expect(await screen.findByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
+
+    const composer = screen.getByRole('textbox', { name: 'Your message' });
+    await fireEvent.input(composer, { target: { value: 'What would a new attempt need?' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        'POST',
+        '/api/v1/epics/relay-hardening/chat/turns',
+        expect.objectContaining({ text: 'What would a new attempt need?' }),
+      ),
+    );
+
+    // The role's reply arrives through the epic's stream and stands in the transcript.
+    emit('chat.turn.completed', {
+      chat_id: 'C-0031',
+      turn_id: 'T-0210',
+      kind: 'message',
+      status: 'complete',
+      untrusted: false,
+      text: 'A regression test for the reconnect.',
+      refs: [],
+      lines: [],
+    });
+    expect(await screen.findByText('A regression test for the reconnect.')).toBeInTheDocument();
   });
 
   it('still docks the live chat for a not-ended epic opened with chat=open', async () => {
     vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue(mockResource);
-    const endedChat = vi.spyOn(apiClient, 'getEndedChat');
     vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
       const target = String(path);
@@ -1506,7 +1600,6 @@ describe('EpicView component', () => {
 
     expect(await screen.findByTestId('chat')).toBeInTheDocument();
     expect(screen.getByTestId('side-column')).toBeInTheDocument();
-    expect(endedChat).not.toHaveBeenCalled();
   });
 
   it('opens the running B’s chat only after B’s own read, releasing A’s stream once', async () => {
@@ -1559,7 +1652,7 @@ describe('EpicView component', () => {
     expect(String(pathEvents.mock.calls[1]?.[0])).toContain('/epics/relay-v2/events');
   });
 
-  it('connects no live chat stream when the open chat follows the view to an ended epic', async () => {
+  it('releases the running chat and draws the ended one when the open chat follows the view to an ended epic', async () => {
     const endedEpic: EpicProcess = {
       ...mockEpic,
       epic_id: 'relay-v2',
@@ -1578,13 +1671,17 @@ describe('EpicView component', () => {
     vi.spyOn(apiClient, 'getEpicResource').mockImplementation(async (id: string) =>
       id === 'relay-v2' ? endedResource : mockResource,
     );
-    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue(null);
     const released = vi.fn();
     const pathEvents = vi
       .spyOn(apiClient, 'subscribePathEvents')
       .mockReturnValue(released);
     vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
       const target = String(path);
+      if (target === '/api/v1/epics/relay-v2/chat') {
+        return Promise.resolve(
+          endedEpicChat({ subject: { kind: 'epic', id: 'relay-v2' } }),
+        ) as never;
+      }
       if (target.endsWith('/chat')) {
         return Promise.resolve({
           id: 'C-0002',
@@ -1616,12 +1713,17 @@ describe('EpicView component', () => {
 
     // B's own read has answered before anything is claimed about it.
     await waitFor(() => expect(get(runtimeStore).currentEpicResource?.epic_id).toBe('relay-v2'));
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
 
-    // A's stream is released once, and the open chat follows the view to B without a live stream:
-    // B is ended, so the view never subscribes to B's events.
+    // A's stream is released once, and the ended card's own chat replaces the live column: the
+    // view itself subscribes to no live chat for B.
     await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
-    expect(pathEvents).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('side-column')).toBeNull();
+    expect(
+      pathEvents.mock.calls.some(([path]) =>
+        String(path).includes('/epics/relay-v2/chat'),
+      ),
+    ).toBe(false);
   });
 
   it('opens no live chat stream for an epic whose first read fails', async () => {
@@ -1645,7 +1747,6 @@ describe('EpicView component', () => {
     vi.spyOn(apiClient, 'getEpicResource')
       .mockResolvedValueOnce(mockResource)
       .mockRejectedValue(new ClientError('network_offline'));
-    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue(null);
     vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
       const target = String(path);
@@ -1678,8 +1779,9 @@ describe('EpicView component', () => {
     // decides, not the running resource the failed read left on screen.
     deliver!('scope.ended');
 
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
+    // The ended card replaces the live chat, and the page never docks a column for it.
+    await waitFor(() => expect(screen.getByTestId('chat')).toBeInTheDocument());
+    expect(screen.queryByTestId('side-column')).toBeNull();
   });
 
   it('releases the live chat store when a running epic ends while its chat is open', async () => {
@@ -1689,7 +1791,6 @@ describe('EpicView component', () => {
     vi.spyOn(apiClient, 'getEpicResource')
       .mockResolvedValueOnce(mockResource)
       .mockResolvedValue({ ...mockResource, state: 'ended', terminal_reason: 'completed' });
-    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue(null);
     const released = vi.fn();
     const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(released);
     vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
@@ -1725,7 +1826,7 @@ describe('EpicView component', () => {
 
     // The ended card replaces the live panel, and the page releases its store: the stream the
     // running epic opened no longer serves a visible purpose, and it is closed once.
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('chat')).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
     await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
   });

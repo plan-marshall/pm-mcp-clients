@@ -18,6 +18,11 @@
     plan?: string;
     /** The plan's version after an applied revision, where the chat read it. */
     appliedVersion?: number | null;
+    /** The mount's own words for the proposal's acts, where it names them. */
+    acceptLabel?: string | null;
+    rejectLabel?: string | null;
+    /** The project a follow-up proposal opens its start in, where the mount knows it. */
+    followUpProject?: string | null;
     busy?: boolean;
     onaccept?: (turnId: string) => void;
     onreject?: (turnId: string) => void;
@@ -29,6 +34,9 @@
     subjectLabel = '',
     plan,
     appliedVersion = null,
+    acceptLabel: ownAcceptLabel = null,
+    rejectLabel: ownRejectLabel = null,
+    followUpProject = null,
     busy = false,
     onaccept,
     onreject,
@@ -69,10 +77,12 @@
   );
 
   let acceptLabel = $derived.by(() => {
+    if (ownAcceptLabel) return ownAcceptLabel;
     if (proposal.kind === 'answer') return $t('decision.chat.use_words');
     if (proposal.kind === 'follow_up') return $t('control.chat.follow_up.start');
     return $t('control.chat.accept');
   });
+  let rejectLabel = $derived(ownRejectLabel ?? $t('control.chat.reject'));
 
   let taskIdOf = $derived.by(() => {
     const args = proposal.applies?.args;
@@ -111,7 +121,9 @@
 
   let acceptedRevision = $derived(proposal.state === 'accepted' && proposal.kind !== 'follow_up');
   let acceptedFollowUp = $derived(proposal.state === 'applied' && proposal.kind === 'follow_up');
-  let followUpOpened = $derived($t('control.chat.follow_up.opened', { project: planId }));
+  let followUpOpened = $derived(
+    $t('control.chat.follow_up.opened', { project: followUpProject ?? planId }),
+  );
 
   /**
    * The line a decided proposal folds into, or `null` while its card stays open.
@@ -246,7 +258,7 @@
         loading={busy}
         onclick={reject}
       >
-        {$t('control.chat.reject')}
+        {rejectLabel}
       </Button>
       <Button
         variant="primary"

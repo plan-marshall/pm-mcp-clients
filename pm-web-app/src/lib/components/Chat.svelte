@@ -27,6 +27,14 @@
     localDevice?: string | null;
     /** Optional reference candidates known for the subject (tasks, files, decisions, plans). */
     references?: TurnRef[];
+    /** The project a follow-up proposal opens its start in, where the mount knows it. */
+    followUpProject?: string | null;
+    /** The words of a proposal's accept act, where the mount names its own. */
+    proposalAcceptLabel?: string | null;
+    /** The words of a proposal's reject act, where the mount names its own. */
+    proposalRejectLabel?: string | null;
+    /** Told once when the chat's follow-up proposal is applied, so the view refreshes what it lists. */
+    onfollowupopened?: () => void;
     onhide?: () => void;
     onnew?: () => void;
     microphone?: Snippet;
@@ -44,6 +52,10 @@
     opener = null,
     localDevice = null,
     references = [],
+    followUpProject = null,
+    proposalAcceptLabel = null,
+    proposalRejectLabel = null,
+    onfollowupopened,
     onhide,
     onnew,
     microphone,
@@ -137,6 +149,8 @@
   /** The last proposal turn announced, seeded from the first snapshot so an open one is silent. */
   let announcedProposalId: string | null = null;
   let proposalSeeded = false;
+  /** The follow-up proposal whose start opening the view was told about, so it is told once. */
+  let toldFollowUp = '';
 
   /**
    * Writes an announcement into the polite region. A live region announces only a change, so the same
@@ -556,6 +570,22 @@
     focusComposer();
   });
 
+  $effect(() => {
+    // Accepting a follow-up opens the start of a new plan: the view that mounts the chat refreshes
+    // what it lists, once per applied proposal.
+    const chat = chatState.chat;
+    const proposal = chat?.proposal;
+    if (!chat || !proposal || proposal.kind !== 'follow_up' || proposal.state !== 'applied') {
+      return;
+    }
+    const identity = `${chat.id}:${proposal.turn_id}`;
+    if (toldFollowUp === identity) {
+      return;
+    }
+    toldFollowUp = identity;
+    onfollowupopened?.();
+  });
+
   onDestroy(() => {
     if (announcementFrame !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(announcementFrame);
@@ -691,6 +721,9 @@
         onlostretry={retryLostReply}
         onacceptproposal={(proposalTurnId) => void activeStore.acceptProposal(proposalTurnId)}
         onrejectproposal={(proposalTurnId) => void activeStore.rejectProposal(proposalTurnId)}
+        acceptLabel={proposalAcceptLabel}
+        rejectLabel={proposalRejectLabel}
+        followUpProject={followUpProject}
       />
     {/if}
   </div>

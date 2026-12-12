@@ -1232,29 +1232,109 @@ describe('WorkControlPanel component', () => {
     });
   });
 
-  it('offers a chat about ended work and tells that its follow-up start is being prepared', async () => {
-    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue({
-      subject_id: 'codeberg-issues',
-      subject_kind: 'plan',
-      role: 'replan',
-      scope: 'archive',
-      available: true,
-      proposal: {
-        turn_id: 'T-0207',
-        summary: 'A follow-up plan',
-        after: 'Add the Codeberg issue provider on top of relay-v2.',
-        applies: 'a new plan',
+  /**
+   * @param overrides fields the test names
+   * @returns the ended plan's chat as the mock serves it: scope `archive`, its transcript kept
+   */
+  function endedPlanChat(overrides: Record<string, unknown> = {}) {
+    const proposal = (overrides.proposal ?? null) as { turn_id?: string; summary?: string } | null;
+    const turns: Array<Record<string, unknown>> = [
+      {
+        turn_id: 'T-0206',
+        kind: 'message',
+        author: 'operator',
+        status: 'complete',
+        format: 'plain',
+        untrusted: false,
+        model: null,
+        text: 'Why was it cancelled?',
+        steps: [],
+        refs: [],
+        at: '2026-10-14T10:00:00Z',
+        reason: null,
+        lines: [],
       },
-    });
-    const accept = vi.spyOn(apiClient, 'acceptFollowUp').mockResolvedValue({
-      chat_id: 'C-0002',
-      subject_id: 'codeberg-issues',
-      subject_kind: 'plan',
-      role: 'replan',
+      {
+        turn_id: 'T-0207',
+        kind: 'message',
+        author: 'replan',
+        status: 'complete',
+        format: 'markdown',
+        untrusted: false,
+        model: 'sonnet',
+        text: 'You cancelled it: replaced by relay-v2.',
+        steps: [],
+        refs: [],
+        at: '2026-10-14T10:00:00Z',
+        reason: null,
+        lines: [],
+      },
+    ];
+    if (proposal?.turn_id) {
+      turns.push({
+        turn_id: proposal.turn_id,
+        kind: 'proposal',
+        author: 'replan',
+        status: 'complete',
+        format: 'plain',
+        untrusted: false,
+        model: 'sonnet',
+        text: proposal.summary ?? '',
+        steps: [],
+        refs: [],
+        at: '2026-10-14T10:00:00Z',
+        reason: null,
+        lines: [],
+      });
+    }
+    return {
+      id: 'C-0003',
+      subject: { kind: 'plan', id: 'codeberg-issues' },
+      role: { name: 'replan', model: 'sonnet' },
       scope: 'archive',
       state: 'chat.turn',
-      turns: [],
+      context: { knows: [], as_of: '2026-10-14T10:00:00Z' },
       proposal: null,
+      turns,
+      before: null,
+      ...overrides,
+    };
+  }
+
+  /**
+   * @param overrides fields the test names
+   * @returns the open follow-up proposal an ended work's chat carries
+   */
+  function followUpProposal(overrides: Record<string, unknown> = {}) {
+    return {
+      turn_id: 'T-0208',
+      reply_turn_id: 'T-0207',
+      kind: 'follow_up',
+      summary: 'A follow-up plan',
+      applies: null,
+      before: null,
+      after: 'Add the Codeberg issue provider on top of relay-v2.',
+      state: 'open',
+      finding: null,
+      ...overrides,
+    };
+  }
+
+  it('draws the shared chat of ended work, and answers a message in it', async () => {
+    let emit: (event: string, data: unknown) => void = () => {};
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation((_path, onEvent) => {
+      emit = onEvent as (event: string, data: unknown) => void;
+      return () => {};
+    });
+    const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      const target = String(path);
+      if (target === '/api/v1/plans/codeberg-issues/chat') {
+        return Promise.resolve(endedPlanChat()) as never;
+      }
+      if (target === '/api/v1/plans/codeberg-issues/chat/turns') {
+        return Promise.resolve({ turn_id: 'T-0209' }) as never;
+      }
+      return Promise.resolve({}) as never;
     });
 
     render(WorkControlPanel, {
@@ -1267,42 +1347,103 @@ describe('WorkControlPanel component', () => {
     });
 
     await fireEvent.click(await screen.findByTestId('action-chat'));
-    expect(await screen.findByTestId('chat-proposal-after')).toHaveTextContent(
-      'Add the Codeberg issue provider',
+
+    // The transcript the archive keeps stands in the shared chat, not an empty one-card dialogue.
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    expect(await screen.findByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
+
+    const composer = screen.getByRole('textbox', { name: 'Your message' });
+    await fireEvent.input(composer, { target: { value: 'What would a new attempt need?' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        'POST',
+        '/api/v1/plans/codeberg-issues/chat/turns',
+        expect.objectContaining({ text: 'What would a new attempt need?' }),
+      ),
     );
 
-    await fireEvent.click(screen.getByTestId('chat-accept'));
-
-    await waitFor(() => {
-      expect(accept).toHaveBeenCalledWith('plan', 'codeberg-issues', 'T-0207');
+    // The reply arrives through the subject's stream and stands in the transcript.
+    emit('chat.turn.completed', {
+      chat_id: 'C-0003',
+      turn_id: 'T-0210',
+      kind: 'message',
+      status: 'complete',
+      untrusted: false,
+      text: 'A regression test for the Codeberg provider.',
+      refs: [],
+      lines: [],
     });
-    expect(apiClient.getEndedChat).toHaveBeenCalledWith('plan', 'codeberg-issues');
-    // No B1 surface names the entry the accept opened, so the operator is told a start is prepared.
-    const notice = await screen.findByTestId('chat-notice');
-    expect(notice).toHaveTextContent(
+    expect(
+      await screen.findByText('A regression test for the Codeberg provider.'),
+    ).toBeInTheDocument();
+  });
+
+  it('accepts the follow-up, names the project and keeps the chat going', async () => {
+    const onChanged = vi.fn();
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
+    const request = vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
+      const target = String(path);
+      if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
+        return Promise.resolve(
+          endedPlanChat({ proposal: followUpProposal() }),
+        ) as never;
+      }
+      if (method === 'POST' && target === '/api/v1/plans/codeberg-issues/chat/proposal/accept') {
+        return Promise.resolve(
+          endedPlanChat({ proposal: followUpProposal({ state: 'applied' }) }),
+        ) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+
+    render(WorkControlPanel, {
+      props: {
+        subjectId: 'codeberg-issues',
+        subjectKind: 'plan',
+        projectId: 'pm-mcp-clients',
+        ended: true,
+        onChanged,
+      },
+    });
+
+    await fireEvent.click(await screen.findByTestId('action-chat'));
+    const accept = await screen.findByRole('button', { name: 'Start a plan with it' });
+    // The ended work's own words for the two acts of the follow-up card.
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
+    await fireEvent.click(accept);
+
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        'POST',
+        '/api/v1/plans/codeberg-issues/chat/proposal/accept',
+        { turn_id: 'T-0208' },
+      ),
+    );
+    // The card folds into the notice, naming the project the start opens in.
+    expect(await screen.findByTestId('proposal-folded')).toHaveTextContent(
       'A new plan is being started in pm-mcp-clients with this description',
     );
-    // The answered proposal is gone, and the success is a status rather than a refusal.
-    expect(screen.queryByTestId('chat-proposal')).not.toBeInTheDocument();
-    expect(notice).toHaveAttribute('role', 'status');
-    expect(notice.className).toContain('work-control__notice');
+    expect(onChanged).toHaveBeenCalled();
+    // The chat does not end: the transcript stays and the composer stays enabled.
+    expect(screen.getByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your message' })).not.toBeDisabled();
   });
 
-  it('reports a refused follow-up as an alert', async () => {
-    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue({
-      subject_id: 'codeberg-issues',
-      subject_kind: 'plan',
-      role: 'replan',
-      scope: 'archive',
-      available: true,
-      proposal: {
-        turn_id: 'T-0207',
-        summary: 'A follow-up plan',
-        after: 'Add the Codeberg issue provider on top of relay-v2.',
-        applies: 'a new plan',
-      },
+  it('shows a refused follow-up and keeps the proposal open', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
+      const target = String(path);
+      if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
+        return Promise.resolve(
+          endedPlanChat({ proposal: followUpProposal() }),
+        ) as never;
+      }
+      if (method === 'POST' && target === '/api/v1/plans/codeberg-issues/chat/proposal/accept') {
+        return Promise.reject(new Error('conflict')) as never;
+      }
+      return Promise.resolve({}) as never;
     });
-    vi.spyOn(apiClient, 'acceptFollowUp').mockRejectedValue(new Error('conflict'));
 
     render(WorkControlPanel, {
       props: {
@@ -1314,47 +1455,28 @@ describe('WorkControlPanel component', () => {
     });
 
     await fireEvent.click(await screen.findByTestId('action-chat'));
-    await fireEvent.click(await screen.findByTestId('chat-accept'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Start a plan with it' }));
 
-    const notice = await screen.findByTestId('chat-notice');
-    expect(notice).toHaveAttribute('role', 'alert');
-    expect(notice.className).toContain('work-control__failure');
-  });
-
-  it('accepts no follow-up whose proposal was read without its turn', async () => {
-    vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue({
-      subject_id: 'relay-hardening',
-      subject_kind: 'epic',
-      role: 'decompose',
-      scope: 'archive',
-      available: true,
-      proposal: {
-        summary: 'A follow-up plan',
-        after: 'Add the reconnect test the ended work left out.',
-      },
-    });
-    const accept = vi.spyOn(apiClient, 'acceptFollowUp');
-
-    render(WorkControlPanel, {
-      props: {
-        subjectId: 'relay-hardening',
-        subjectKind: 'epic',
-        projectId: 'pm-mcp-clients',
-        ended: true,
-      },
-    });
-
-    await fireEvent.click(await screen.findByTestId('action-chat'));
-    expect(await screen.findByTestId('chat-proposal-after')).toHaveTextContent(
-      'Add the reconnect test',
+    // The shared chat's own failure line states the refusal, and the card stays open.
+    expect(await screen.findByTestId('chat-act-failure')).toHaveTextContent(
+      'Could not accept the proposal.',
     );
-    await fireEvent.click(screen.getByTestId('chat-accept'));
-
-    expect(accept).not.toHaveBeenCalled();
+    expect(screen.getByTestId('proposal-card')).toBeInTheDocument();
   });
 
   it('reads the chat of an ended epic by the epic, not by its project', async () => {
-    const ended = vi.spyOn(apiClient, 'getEndedChat').mockResolvedValue(null);
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const request = vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      if (String(path) === '/api/v1/epics/relay-hardening/chat') {
+        return Promise.resolve(
+          endedPlanChat({
+            subject: { kind: 'epic', id: 'relay-hardening' },
+            role: { name: 'decompose', model: 'sonnet' },
+          }),
+        ) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
 
     render(WorkControlPanel, {
       props: {
@@ -1367,9 +1489,9 @@ describe('WorkControlPanel component', () => {
 
     await fireEvent.click(await screen.findByTestId('action-chat'));
 
-    await waitFor(() => {
-      expect(ended).toHaveBeenCalledWith('epic', 'relay-hardening');
-    });
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('GET', '/api/v1/epics/relay-hardening/chat'),
+    );
   });
 
   it('reloads the actions when the subject changes', async () => {
