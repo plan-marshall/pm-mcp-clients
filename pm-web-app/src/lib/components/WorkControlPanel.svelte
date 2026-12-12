@@ -818,11 +818,13 @@
     onChatClosed();
   }
 
-  // The completion report's Chat act opens the ended work with `?chat=open`: on an ended plan or
-  // epic that asks for the ended work's chat, which the address alone cannot reach otherwise
-  // (`completion-report.adoc:59`). A browser Back that clears the flag closes the chat the address
-  // opened, so it never stands in a state the address no longer names.
-  /** Whether the panel draws a chat: its own opened one, or the address's chat about ended work. */
+  /**
+   * Whether the panel draws a chat: its own opened one, or the address's chat about ended work. The
+   * completion report's Chat act asks for the ended work with `?chat=open`, which the address alone
+   * cannot reach otherwise (`completion-report.adoc:59`); a browser Back that clears the flag closes
+   * the chat the address opened (see the effect below), so it never stands in a state the address no
+   * longer names.
+   */
   let chatShown = $derived(chatOpen || (ended && endedChatOpen));
   let wasEndedChatOpen = false;
   $effect(() => {

@@ -1715,8 +1715,8 @@ describe('EpicView component', () => {
     await waitFor(() => expect(get(runtimeStore).currentEpicResource?.epic_id).toBe('relay-v2'));
     expect(await screen.findByTestId('chat')).toBeInTheDocument();
 
-    // A's stream is released once, and the ended card's own chat replaces the live column: the
-    // view itself subscribes to no live chat for B.
+    // A's stream is released once, and the ended chat replaces the live column: the view itself
+    // subscribes to no live chat for B.
     await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('side-column')).toBeNull();
     // The ended chat's own store follows B's stream, exactly once: the view opened no live one.
@@ -1741,7 +1741,7 @@ describe('EpicView component', () => {
     expect(pathEvents).not.toHaveBeenCalled();
   });
 
-  it('opens the ended card when a refresh reports the epic ended and its resource read fails', async () => {
+  it('opens the ended epic’s chat when a refresh reports the epic ended and its resource read fails', async () => {
     vi.spyOn(apiClient, 'getEpicProcess')
       .mockResolvedValueOnce(mockEpic)
       .mockResolvedValue({ ...mockEpic, state: 'ended' });
@@ -1780,7 +1780,7 @@ describe('EpicView component', () => {
     // decides, not the running resource the failed read left on screen.
     deliver!('scope.ended');
 
-    // The ended card replaces the live chat, and the page never docks a column for it.
+    // The ended chat replaces the live one, and the page never docks a column for it.
     await waitFor(() => expect(screen.getByTestId('chat')).toBeInTheDocument());
     expect(screen.queryByTestId('side-column')).toBeNull();
   });
@@ -1825,7 +1825,7 @@ describe('EpicView component', () => {
 
     deliver!('scope.ended');
 
-    // The ended card replaces the live panel, and the page releases its store: the stream the
+    // The ended chat replaces the live panel, and the page releases its store: the stream the
     // running epic opened no longer serves a visible purpose, and it is closed once.
     await waitFor(() => expect(screen.getByTestId('chat')).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());

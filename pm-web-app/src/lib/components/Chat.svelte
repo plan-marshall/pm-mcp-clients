@@ -119,6 +119,9 @@
       return;
     }
     subscribedStore = store;
+    // A store swap is another subject: the follow-up guard belongs to the chat, not the component.
+    followUpSeeded = false;
+    toldFollowUp = '';
     return store.subscribe((value) => {
       chatState = value;
     });

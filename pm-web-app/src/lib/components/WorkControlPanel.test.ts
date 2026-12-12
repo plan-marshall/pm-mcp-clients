@@ -1424,7 +1424,7 @@ describe('WorkControlPanel component', () => {
     expect(await screen.findByTestId('proposal-folded')).toHaveTextContent(
       'A new plan is being started in pm-mcp-clients with this description',
     );
-    expect(onChanged).toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(1);
     // The chat does not end: the transcript stays and the composer stays enabled.
     expect(screen.getByText('You cancelled it: replaced by relay-v2.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Your message' })).not.toBeDisabled();
@@ -1461,7 +1461,8 @@ describe('WorkControlPanel component', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  it('shows a refused follow-up and keeps the proposal open', async () => {    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
+  it('shows a refused follow-up and keeps the proposal open', async () => {
+    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
     vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
       const target = String(path);
       if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
