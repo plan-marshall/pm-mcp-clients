@@ -151,6 +151,8 @@
   let proposalSeeded = false;
   /** The follow-up proposal whose start opening the view was told about, so it is told once. */
   let toldFollowUp = '';
+  /** Whether the chat's first snapshot seeded the follow-up guard, so an old start is not told again. */
+  let followUpSeeded = false;
 
   /**
    * Writes an announcement into the polite region. A live region announces only a change, so the same
@@ -572,14 +574,19 @@
 
   $effect(() => {
     // Accepting a follow-up opens the start of a new plan: the view that mounts the chat refreshes
-    // what it lists, once per applied proposal.
+    // what it lists, once per applied proposal. The first snapshot of a chat seeds the guard, so a
+    // follow-up already applied when the chat opens is not told again.
     const chat = chatState.chat;
-    const proposal = chat?.proposal;
-    if (!chat || !proposal || proposal.kind !== 'follow_up' || proposal.state !== 'applied') {
+    if (!chat) return;
+    const proposal = chat.proposal;
+    const applied = proposal?.kind === 'follow_up' && proposal.state === 'applied';
+    const identity = applied ? `${chat.id}:${proposal.turn_id}` : '';
+    if (!followUpSeeded) {
+      followUpSeeded = true;
+      toldFollowUp = identity;
       return;
     }
-    const identity = `${chat.id}:${proposal.turn_id}`;
-    if (toldFollowUp === identity) {
+    if (!applied || toldFollowUp === identity) {
       return;
     }
     toldFollowUp = identity;

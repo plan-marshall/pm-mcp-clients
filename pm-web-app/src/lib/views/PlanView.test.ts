@@ -5041,7 +5041,7 @@ describe('PlanView chat side column', () => {
   });
 
   it('docks no live chat column for an ended plan the address opens with its chat', async () => {
-    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
       plan_id: 'fix-relay',
       title: 'Fix Relay Transport',
@@ -5078,6 +5078,10 @@ describe('PlanView chat side column', () => {
     expect(screen.queryByTestId('side-column')).toBeNull();
     expect(await screen.findByTestId('chat')).toBeInTheDocument();
     expect(screen.queryByTestId('side-column')).toBeNull();
+    // The ended plan's chat is the only subscriber of the plan's stream: the page docked no live one.
+    expect(
+      pathEvents.mock.calls.filter(([path]) => String(path) === '/api/v1/plans/fix-relay/events'),
+    ).toHaveLength(1);
   });
 
   it('shows the side chat alone, with no chat panel beside it on the plan page', async () => {

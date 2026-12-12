@@ -1430,8 +1430,38 @@ describe('WorkControlPanel component', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).not.toBeDisabled();
   });
 
-  it('shows a refused follow-up and keeps the proposal open', async () => {
+  it('tells the view once, never again, of a follow-up applied before the chat opened', async () => {
+    const onChanged = vi.fn();
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
+      const target = String(path);
+      if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {
+        return Promise.resolve(
+          endedPlanChat({ proposal: followUpProposal({ state: 'applied' }) }),
+        ) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
+
+    render(WorkControlPanel, {
+      props: {
+        subjectId: 'codeberg-issues',
+        subjectKind: 'plan',
+        projectId: 'pm-mcp-clients',
+        ended: true,
+        onChanged,
+      },
+    });
+
+    await fireEvent.click(await screen.findByTestId('action-chat'));
+    expect(await screen.findByTestId('proposal-folded')).toHaveTextContent(
+      'A new plan is being started in pm-mcp-clients with this description',
+    );
+    // The start was opened before this chat opened: the view is not refreshed again for it.
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('shows a refused follow-up and keeps the proposal open', async () => {    vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
     vi.spyOn(apiClient, 'request').mockImplementation((method, path) => {
       const target = String(path);
       if (method === 'GET' && target === '/api/v1/plans/codeberg-issues/chat') {

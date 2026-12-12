@@ -63,8 +63,7 @@
     hideBar?: boolean;
     /**
      * Whether the address asks for the ended work's chat (`?chat=open` on an ended plan or epic):
-     * the panel then opens its own ended card, the follow-up, as the completion report's Chat act
-     * states.
+     * the panel then opens its own chat, the shared one, as the completion report's Chat act states.
      */
     endedChatOpen?: boolean;
     /** Clears the address's chat when the panel closes it, so the open does not replay. */
@@ -820,8 +819,8 @@
   }
 
   // The completion report's Chat act opens the ended work with `?chat=open`: on an ended plan or
-  // epic that asks for the ended card, which the address alone cannot reach otherwise
-  // (`completion-report.adoc:59`). A browser Back that clears the flag closes the card the address
+  // epic that asks for the ended work's chat, which the address alone cannot reach otherwise
+  // (`completion-report.adoc:59`). A browser Back that clears the flag closes the chat the address
   // opened, so it never stands in a state the address no longer names.
   /** Whether the panel draws a chat: its own opened one, or the address's chat about ended work. */
   let chatShown = $derived(chatOpen || (ended && endedChatOpen));

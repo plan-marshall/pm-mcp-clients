@@ -591,7 +591,7 @@
           "link": "/api/v1/projects/pm-mcp-clients"
         },
         "current_phase": "execute",
-        "phase_state": "running",
+        "phase_state": "ended",
         "activity": "execute \u00b7 land",
         "needs_operator": false,
         "instance_version": 1,
@@ -621,7 +621,7 @@
             "node_id": "execute",
             "title": "phase execute",
             "kind": "phase",
-            "state": "running",
+            "state": "done",
             "run_count": 1,
             "current_run": 1,
             "duration_seconds": 120,
@@ -630,7 +630,7 @@
                 "node_id": "land",
                 "title": "sub-workflow land",
                 "kind": "sub_workflow",
-                "state": "running",
+                "state": "done",
                 "run_count": 1,
                 "current_run": 1,
                 "duration_seconds": 80,
@@ -650,7 +650,7 @@
                     "node_id": "land.push",
                     "title": "land.push",
                     "kind": "state",
-                    "state": "running",
+                    "state": "done",
                     "run_count": 1,
                     "current_run": 1,
                     "duration_seconds": 50,
@@ -687,11 +687,7 @@
             "prune_reason": "lane_choice"
           }
         ],
-        "current_position_path": [
-          "execute",
-          "land",
-          "land.push"
-        ],
+        "current_position_path": [],
         "duration_seconds": 180,
         "ended": {
           "outcome": "cancelled",

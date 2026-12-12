@@ -2267,7 +2267,8 @@ describe('chat store and follow lifecycle', () => {
     expect(req).toHaveBeenCalledTimes(1);
   });
 
-  it('opens one new chat when New chat is pressed twice while the first open is in flight', async () => {    const posted: string[] = [];
+  it('opens one new chat when New chat is pressed twice while the first open is in flight', async () => {
+    const posted: string[] = [];
     let resolveOpen!: (value: ChatResource) => void;
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
     vi.spyOn(apiClient, 'request').mockImplementation((method, requestPath) => {
@@ -2458,7 +2459,8 @@ describe('chat store and follow lifecycle', () => {
     });
   });
 
-  it('keeps ChatSubjectKind, ChatScopeKind, and ChatStatus aligned with pm-api Java enums', () => {    const javaDir = path.resolve(__dirname, '../../../../pm-api/src/main/java/de/planmarshall/api/chat');
+  it('keeps ChatSubjectKind, ChatScopeKind, and ChatStatus aligned with pm-api Java enums', () => {
+    const javaDir = path.resolve(__dirname, '../../../../pm-api/src/main/java/de/planmarshall/api/chat');
     const extractWireValues = (file: string): string[] => {
       const src = fs.readFileSync(path.join(javaDir, file), 'utf-8');
       return Array.from(src.matchAll(/^[ \t]+[A-Z][A-Z0-9_]*\("([^"]+)"\)/gm), (m) => m[1]);

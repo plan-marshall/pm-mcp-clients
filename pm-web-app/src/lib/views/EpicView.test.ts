@@ -1719,11 +1719,12 @@ describe('EpicView component', () => {
     // view itself subscribes to no live chat for B.
     await waitFor(() => expect(released).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('side-column')).toBeNull();
+    // The ended chat's own store follows B's stream, exactly once: the view opened no live one.
     expect(
-      pathEvents.mock.calls.some(([path]) =>
-        String(path).includes('/epics/relay-v2/chat'),
+      pathEvents.mock.calls.filter(([path]) =>
+        String(path).includes('/epics/relay-v2/events'),
       ),
-    ).toBe(false);
+    ).toHaveLength(1);
   });
 
   it('opens no live chat stream for an epic whose first read fails', async () => {
