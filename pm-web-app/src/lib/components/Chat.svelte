@@ -27,6 +27,14 @@
     localDevice?: string | null;
     /** Optional reference candidates known for the subject (tasks, files, decisions, plans). */
     references?: TurnRef[];
+    /** The project a follow-up proposal opens its start in, where the mount knows it. */
+    followUpProject?: string | null;
+    /** The words of a proposal's accept act, where the mount names its own. */
+    proposalAcceptLabel?: string | null;
+    /** The words of a proposal's reject act, where the mount names its own. */
+    proposalRejectLabel?: string | null;
+    /** Told once when the chat's follow-up proposal is applied, so the view refreshes what it lists. */
+    onfollowupopened?: () => void;
     onhide?: () => void;
     onnew?: () => void;
     microphone?: Snippet;
@@ -44,6 +52,10 @@
     opener = null,
     localDevice = null,
     references = [],
+    followUpProject = null,
+    proposalAcceptLabel = null,
+    proposalRejectLabel = null,
+    onfollowupopened,
     onhide,
     onnew,
     microphone,
@@ -107,6 +119,9 @@
       return;
     }
     subscribedStore = store;
+    // A store swap is another subject: the follow-up guard belongs to the chat, not the component.
+    followUpSeeded = false;
+    toldFollowUp = '';
     return store.subscribe((value) => {
       chatState = value;
     });
@@ -137,6 +152,10 @@
   /** The last proposal turn announced, seeded from the first snapshot so an open one is silent. */
   let announcedProposalId: string | null = null;
   let proposalSeeded = false;
+  /** The follow-up proposal whose start opening the view was told about, so it is told once. */
+  let toldFollowUp = '';
+  /** Whether the chat's first snapshot seeded the follow-up guard, so an old start is not told again. */
+  let followUpSeeded = false;
 
   /**
    * Writes an announcement into the polite region. A live region announces only a change, so the same
@@ -556,6 +575,27 @@
     focusComposer();
   });
 
+  $effect(() => {
+    // Accepting a follow-up opens the start of a new plan: the view that mounts the chat refreshes
+    // what it lists, once per applied proposal. The first snapshot of a chat seeds the guard, so a
+    // follow-up already applied when the chat opens is not told again.
+    const chat = chatState.chat;
+    if (!chat) return;
+    const proposal = chat.proposal;
+    const applied = proposal?.kind === 'follow_up' && proposal.state === 'applied';
+    const identity = applied ? `${chat.id}:${proposal.turn_id}` : '';
+    if (!followUpSeeded) {
+      followUpSeeded = true;
+      toldFollowUp = identity;
+      return;
+    }
+    if (!applied || toldFollowUp === identity) {
+      return;
+    }
+    toldFollowUp = identity;
+    onfollowupopened?.();
+  });
+
   onDestroy(() => {
     if (announcementFrame !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(announcementFrame);
@@ -614,7 +654,7 @@
     {#if knowsSummary}
       <p class="chat__knows">{knowsSummary}</p>
     {/if}
-    {#if !archive && chatState.chat && chatState.streamState === 'offline'}
+    {#if chatState.chat && chatState.streamState === 'offline'}
       <div class="chat__stream-offline" role="status">
         <span>{$t('web.frame.live.offline')}</span>
         <Button variant="ghost" size="sm" onclick={() => activeStore.retryStream()}>
@@ -691,6 +731,9 @@
         onlostretry={retryLostReply}
         onacceptproposal={(proposalTurnId) => void activeStore.acceptProposal(proposalTurnId)}
         onrejectproposal={(proposalTurnId) => void activeStore.rejectProposal(proposalTurnId)}
+        acceptLabel={proposalAcceptLabel}
+        rejectLabel={proposalRejectLabel}
+        followUpProject={followUpProject}
       />
     {/if}
   </div>

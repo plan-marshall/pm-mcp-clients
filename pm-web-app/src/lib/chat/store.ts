@@ -44,6 +44,7 @@ export interface ChatActFailure {
 
 export interface ChatStoreState {
   target: ChatTarget;
+  /** Whether the chat is about ended work's archived record: the record is read-only, the chat acts. */
   archive: boolean;
   chat: ChatResource | null;
   turns: LocalChatTurn[];
@@ -294,14 +295,19 @@ function nextStateAfterProposalUpdate(
  * buffers events until the initial snapshot settles, filters events by `chat_id`, preserves newer
  * stream updates against slower snapshots, and re-reads when the stream emits `reset`.
  *
+ * A store created for ended work (`{ archive }`) is about the archived record: the record never
+ * changes, while the chat about it acts as any chat does - only New chat is withheld, because an
+ * ended subject has one chat.
+ *
  * @param target chat subject
- * @param options `{ archive }` when inspecting ended work read-only
+ * @param options `{ archive }` when the chat is about ended work's archived record
  * @returns reactive store with actions
  */
 export function createChatStore(
   target: ChatTarget,
   options: { archive?: boolean } = {},
 ): ChatStore {
+  /** Whether the chat is about ended work's archived record: the record is read-only, the chat is not. */
   const archive = Boolean(options.archive);
   const draftKey = storageKeyForDraft(target);
   let pendingStoredDraft: StoredDraft | null = readStoredDraft(draftKey);
@@ -919,7 +925,8 @@ export function createChatStore(
         resource = await readChat(target);
       } catch (error) {
         if (seq !== readSeq) return;
-        if (!archive && isMissingChatError(error)) {
+        if (isMissingChatError(error)) {
+          // Ended work without a chat yet opens one about its archived record, like any subject.
           resource = await openChat(target);
         } else {
           throw error;
@@ -998,7 +1005,7 @@ export function createChatStore(
   }
 
   async function retryByClientTurnId(clientTurnId: string): Promise<void> {
-    if (archive || state.sending) return;
+    if (state.sending) return;
     const targetTurn = state.turns.find((turn) => turn.client_turn_id === clientTurnId);
     // Only a turn whose POST failed is retried: a delivered turn is not re-posted.
     if (targetTurn?.delivery !== 'not_sent') return;
@@ -1258,6 +1265,7 @@ export function createChatStore(
     },
 
     async openNew(): Promise<ChatResource | null> {
+      // An ended subject has one chat: the card offers no New chat, and none is opened.
       if (archive) return null;
       // A second New chat while the first open is in flight reuses it: two opens would end and open
       // the chat twice and the slower snapshot would overwrite the newer one.
@@ -1351,7 +1359,7 @@ export function createChatStore(
     },
 
     async send(overrideText?: string): Promise<void> {
-      if (archive || state.sending) return;
+      if (state.sending) return;
       const text = overrideText ?? state.draft;
       if (!text.trim()) return;
       const notSentTurn = [...state.turns]
@@ -1404,7 +1412,6 @@ export function createChatStore(
     },
 
     editFailedTurn(clientTurnId: string): void {
-      if (archive) return;
       const targetTurn = state.turns.find((turn) => turn.client_turn_id === clientTurnId);
       if (!targetTurn) return;
       draftTouched = true;
@@ -1418,7 +1425,6 @@ export function createChatStore(
     },
 
     async stopReply(turnId?: string): Promise<void> {
-      if (archive) return;
       const active =
         turnId ??
         [...state.turns]
@@ -1435,7 +1441,7 @@ export function createChatStore(
     },
 
     async acceptProposal(turnId: string): Promise<void> {
-      if (archive || state.proposalBusy) return;
+      if (state.proposalBusy) return;
       const baseline = streamSeq;
       patch({ proposalBusy: true, error: null, failure: null });
       let attemptBase: number | null = null;
@@ -1453,7 +1459,7 @@ export function createChatStore(
     },
 
     async rejectProposal(turnId: string): Promise<void> {
-      if (archive || state.proposalBusy) return;
+      if (state.proposalBusy) return;
       const baseline = streamSeq;
       patch({ proposalBusy: true, error: null, failure: null });
       try {
@@ -1467,7 +1473,6 @@ export function createChatStore(
     },
 
     async end(): Promise<void> {
-      if (archive) return;
       const baseline = streamSeq;
       try {
         const closed = await endChat(target);

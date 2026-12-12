@@ -4991,7 +4991,7 @@ describe('PlanView chat side column', () => {
     expect(screen.getByRole('textbox', { name: 'Your message' })).toHaveValue('half a thought');
   });
 
-  it('docks no live chat on an ended plan, and the address opens its ended follow-up', async () => {
+  it('opens the ended plan’s shared chat in the panel, and never the live side column', async () => {
     runtimeStore.update((s) => ({
       ...s,
       chatOpen: true,
@@ -5003,34 +5003,45 @@ describe('PlanView chat side column', () => {
         ended_at: '2026-10-16T11:20:00Z',
       },
     }));
+    vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
+    vi.spyOn(apiClient, 'request').mockImplementation((_method, path) => {
+      if (String(path) === '/api/v1/plans/fix-relay/chat') {
+        return Promise.resolve({
+          id: 'C-0003',
+          subject: { kind: 'plan', id: 'fix-relay' },
+          role: { name: 'replan', model: 'sonnet' },
+          scope: 'archive',
+          state: 'chat.turn',
+          context: { knows: [], as_of: '2026-10-16T11:20:00Z' },
+          proposal: null,
+          turns: [],
+          before: null,
+        }) as never;
+      }
+      return Promise.resolve({}) as never;
+    });
 
     render(PlanView);
     await screen.findByTestId('plan-title');
 
+    // The address opens the ended plan's chat inside the panel, and no live chat column docks.
     await waitFor(() => expect(screen.queryByTestId('side-column')).toBeNull());
-    expect(screen.queryByTestId('chat')).toBeNull();
-
-    // The address (the completion report's Chat act opens `plan … chat: true`) opens the ended
-    // card, the follow-up, never the live chat.
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
 
     // A browser Back clears the flag: the card the address opened closes with it.
     runtimeStore.update((s) => ({ ...s, chatOpen: false }));
-    await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('chat')).toBeNull());
 
     // The address opens it again, and closing the card clears the address, so it does not replay.
     runtimeStore.update((s) => ({ ...s, chatOpen: true }));
-    expect(await screen.findByTestId('chat-panel')).toBeInTheDocument();
-    await fireEvent.click(screen.getByTestId('chat-end'));
-    await waitFor(() => expect(screen.queryByTestId('chat-panel')).toBeNull());
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole('button', { name: 'Hide the chat' }));
+    await waitFor(() => expect(screen.queryByTestId('chat')).toBeNull());
     expect(get(runtimeStore).chatOpen).toBe(false);
   });
 
-  it('opens no path stream for an ended plan the address opens with its chat', async () => {
-    const pathEvents = vi
-      .spyOn(apiClient, 'subscribePathEvents')
-      .mockReturnValue(() => {})
-      .mockClear();
+  it('docks no live chat column for an ended plan the address opens with its chat', async () => {
+    const pathEvents = vi.spyOn(apiClient, 'subscribePathEvents').mockReturnValue(() => {});
     vi.spyOn(apiClient, 'getPlanProcess').mockResolvedValue({
       plan_id: 'fix-relay',
       title: 'Fix Relay Transport',
@@ -5062,10 +5073,15 @@ describe('PlanView chat side column', () => {
     await tick();
     await tick();
 
-    // The plan ended before the page read it: no live chat ever docks, so no stream opens — not
-    // even for the moment between the address and the read.
+    // The plan ended before the page read it: the chat stands in the panel, never as a live side
+    // column beside the object.
     expect(screen.queryByTestId('side-column')).toBeNull();
-    expect(pathEvents).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('chat')).toBeInTheDocument();
+    expect(screen.queryByTestId('side-column')).toBeNull();
+    // The ended plan's chat is the only subscriber of the plan's stream: the page docked no live one.
+    expect(
+      pathEvents.mock.calls.filter(([path]) => String(path) === '/api/v1/plans/fix-relay/events'),
+    ).toHaveLength(1);
   });
 
   it('shows the side chat alone, with no chat panel beside it on the plan page', async () => {
