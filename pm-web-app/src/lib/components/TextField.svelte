@@ -113,7 +113,7 @@
     testid,
     inline = false,
     look = 'boxed',
-    element = $bindable(null),
+    element = $bindable(),
     oninput,
     onchange,
     onblur,

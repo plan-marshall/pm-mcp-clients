@@ -1,14 +1,4 @@
 {
-  "src/lib/shell/BottomBar.svelte": {
-    "button": 1
-  },
-  "src/lib/shell/CommandPalette.svelte": {
-    "input": 1
-  },
-  "src/lib/shell/NavRail.svelte": {
-    "button": 3,
-    "input": 1
-  },
   "src/lib/templates/GapStrip.svelte": {
     "button": 2
   },

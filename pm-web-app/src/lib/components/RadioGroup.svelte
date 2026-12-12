@@ -246,6 +246,14 @@
     cursor: pointer;
   }
 
+  /* The mark on the option's own label: the radio itself is 16 px and clips its ring on some
+     platforms, and a forced-colours user needs the transparent outline beside the ring. */
+  .radio-option__input:focus-visible + .radio-option__label {
+    outline: 2px solid transparent;
+    box-shadow: var(--focus-ring);
+    border-radius: var(--radius-sm);
+  }
+
   .radio-option--disabled .radio-option__input {
     cursor: not-allowed;
   }

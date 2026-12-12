@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import type { ThemeChoice } from '../theme';
   import { runtimeStore } from '../stores/runtime';
   import { sideColumnStore } from '../stores/sideColumn';
   import NavRail from './NavRail.svelte';
@@ -10,17 +9,13 @@
   import { readRailCollapsed, writeRailCollapsed } from './nav';
 
   interface Props {
-    /** The theme this browser chose, for the rail's foot. */
-    themeChoice: ThemeChoice;
-    /** Applies a theme the person picked. */
-    onChooseTheme: (choice: ThemeChoice) => void;
     /** The notices above the view (a drain, a stop), when the frame has one. */
     notices?: Snippet;
     /** The view the route shows. */
     content: Snippet;
   }
 
-  let { themeChoice, onChooseTheme, notices, content }: Props = $props();
+  let { notices, content }: Props = $props();
 
   /** Whether the rail shows icons only; this browser keeps the choice. */
   let collapsed = $state(readRailCollapsed());
@@ -73,7 +68,7 @@
 </script>
 
 <div class="app-shell" bind:this={shell}>
-  <NavRail {collapsed} onToggle={toggle} {themeChoice} {onChooseTheme} />
+  <NavRail {collapsed} onToggle={toggle} />
 
   <div class="app-shell__main">
     <TopBar />
