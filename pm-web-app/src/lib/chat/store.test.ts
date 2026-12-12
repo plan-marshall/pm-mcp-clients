@@ -1545,10 +1545,13 @@ describe('chat store and follow lifecycle', () => {
       .mockResolvedValueOnce(makeChat({ before: 't-prev' }))
       .mockRejectedValue(boom);
 
-    const archiveStore = createChatStore(planTarget, { archive: true });
-    await archiveStore.connect();
-    expect(get(archiveStore).error).toBeTruthy();
-    await archiveStore.send('ignored in archive');
+    const endedStore = createChatStore(planTarget, { archive: true });
+    await endedStore.connect();
+    // Ended work without a chat opens one about its archived record; the 404 is not an error there.
+    expect(get(endedStore).error).toBeNull();
+    expect(get(endedStore).chat?.before).toBe('t-prev');
+    await endedStore.send('a message about the archive');
+    expect(get(endedStore).error).toBeTruthy();
 
     const store = createChatStore(planTarget);
     await store.connect();
@@ -1955,17 +1958,11 @@ describe('chat store and follow lifecycle', () => {
     expect(get(store).turns.find((t) => t.turn_id === 't-stream')?.text).toBe('Part 1 Part 2');
     expect(get(store).turns.find((t) => t.turn_id === 't-stream')?.status).toBe('stopped');
 
-    // Archive store blocks mutating actions cleanly without firing requests.
-    const callsBeforeArchive = req.mock.calls.length;
-    const archiveStore = createChatStore(planTarget, { archive: true });
-    expect(await archiveStore.openNew()).toBeNull();
-    await archiveStore.stopReply('t-stream');
-    await archiveStore.acceptProposal('t-prop');
-    await archiveStore.rejectProposal('t-prop');
-    await archiveStore.end();
-    await archiveStore.retryTurn('missing');
-    archiveStore.editFailedTurn('missing');
-    expect(req.mock.calls).toHaveLength(callsBeforeArchive);
+    // Ended work withholds New chat: an ended subject has one chat, so no request is issued.
+    const callsBeforeNewChat = req.mock.calls.length;
+    const endedStore = createChatStore(planTarget, { archive: true });
+    expect(await endedStore.openNew()).toBeNull();
+    expect(req.mock.calls).toHaveLength(callsBeforeNewChat);
   });
 
   it('reuses shared /api/v1/events connection and wires retry when subscribePathEvents targets /api/v1/events', () => {
@@ -2270,8 +2267,7 @@ describe('chat store and follow lifecycle', () => {
     expect(req).toHaveBeenCalledTimes(1);
   });
 
-  it('opens one new chat when New chat is pressed twice while the first open is in flight', async () => {
-    const posted: string[] = [];
+  it('opens one new chat when New chat is pressed twice while the first open is in flight', async () => {    const posted: string[] = [];
     let resolveOpen!: (value: ChatResource) => void;
     vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
     vi.spyOn(apiClient, 'request').mockImplementation((method, requestPath) => {
@@ -2299,8 +2295,170 @@ describe('chat store and follow lifecycle', () => {
     expect(get(store).chat?.id).toBe('chat-2');
   });
 
-  it('keeps ChatSubjectKind, ChatScopeKind, and ChatStatus aligned with pm-api Java enums', () => {
-    const javaDir = path.resolve(__dirname, '../../../../pm-api/src/main/java/de/planmarshall/api/chat');
+  describe("an ended work's chat", () => {
+    const endedTarget: ChatTarget = { kind: 'plan', id: 'docs-typo' };
+
+    /**
+     * @param overrides fields the test's own resource names
+     * @returns the archived record's chat, as the mock serves it (`scope: archive`, two turns)
+     */
+    function endedChat(overrides: Partial<ChatResource> = {}): ChatResource {
+      return makeChat({
+        id: 'C-0003',
+        subject: { kind: 'plan', id: 'docs-typo' },
+        scope: 'archive',
+        state: 'chat.turn',
+        turns: [
+          {
+            turn_id: 'T-0006',
+            kind: 'message',
+            author: 'operator',
+            status: 'complete',
+            format: 'plain',
+            untrusted: false,
+            model: null,
+            text: 'Why was it cancelled?',
+            steps: [],
+            refs: [],
+            at: '2026-10-14T10:00:00Z',
+            reason: null,
+            lines: [],
+          },
+          {
+            turn_id: 'T-0007',
+            kind: 'message',
+            author: 'replan',
+            status: 'complete',
+            format: 'markdown',
+            untrusted: false,
+            model: 'sonnet',
+            text: 'You cancelled it: replaced by relay-v2.',
+            steps: [],
+            refs: [],
+            at: '2026-10-14T10:00:00Z',
+            reason: null,
+            lines: [],
+          },
+        ],
+        ...overrides,
+      });
+    }
+
+    type RequestCall = [method: string, path: string, body: unknown];
+
+    /**
+     * @param responses what each method answers, the chat's read first
+     * @returns the store of the ended plan's chat and the requests it issued
+     */
+    async function openEnded(
+      responses: Partial<Record<'GET' | 'POST', unknown>> = {},
+    ): Promise<{ store: ReturnType<typeof createChatStore>; calls: RequestCall[] }> {
+      const calls: RequestCall[] = [];
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
+      vi.spyOn(apiClient, 'request').mockImplementation((method, requestPath, body) => {
+        calls.push([method, requestPath, body]);
+        if (method === 'GET') {
+          return Promise.resolve(endedChat()) as Promise<never>;
+        }
+        return Promise.resolve(responses.POST ?? endedChat()) as Promise<never>;
+      });
+      const store = createChatStore(endedTarget, { archive: true });
+      await store.connect();
+      return { store, calls };
+    }
+
+    it('sends a message (the act the read-only archive refused)', async () => {
+      const accepted = { POST: { turn_id: 'T-0208' } };
+      const { store, calls } = await openEnded(accepted);
+
+      await store.send('Why was it cancelled?');
+
+      expect(calls).toContainEqual([
+        'POST',
+        '/api/v1/plans/docs-typo/chat/turns',
+        expect.objectContaining({ text: 'Why was it cancelled?' }),
+      ]);
+    });
+
+    it('stops a reply (the act the read-only archive refused)', async () => {
+      const { store, calls } = await openEnded();
+
+      await store.stopReply('T-0007');
+
+      expect(calls).toContainEqual(['POST', '/api/v1/plans/docs-typo/chat/turns/T-0007/stop', {}]);
+    });
+
+    it('accepts the open proposal (the act the read-only archive refused)', async () => {
+      const { store, calls } = await openEnded();
+
+      await store.acceptProposal('T-0208');
+
+      expect(calls).toContainEqual([
+        'POST',
+        '/api/v1/plans/docs-typo/chat/proposal/accept',
+        { turn_id: 'T-0208' },
+      ]);
+    });
+
+    it('rejects the open proposal (the act the read-only archive refused)', async () => {
+      const { store, calls } = await openEnded();
+
+      await store.rejectProposal('T-0208');
+
+      expect(calls).toContainEqual([
+        'POST',
+        '/api/v1/plans/docs-typo/chat/proposal/reject',
+        { turn_id: 'T-0208' },
+      ]);
+    });
+
+    it('ends the chat (the act the read-only archive refused)', async () => {
+      const { store, calls } = await openEnded();
+
+      await store.end();
+
+      expect(calls).toContainEqual(['POST', '/api/v1/plans/docs-typo/chat/end', {}]);
+    });
+
+    it('posts every act to the chat routes of the ended subject, and nowhere else', async () => {
+      const { store, calls } = await openEnded();
+
+      await store.send('Why was it cancelled?');
+      await store.stopReply('T-0007');
+      await store.acceptProposal('T-0208');
+      await store.rejectProposal('T-0208');
+      await store.end();
+
+      const posts = calls.filter(([method]) => method === 'POST').map(([, path]) => path);
+      expect(posts).toHaveLength(5);
+      for (const path of posts) {
+        expect(path.startsWith('/api/v1/plans/docs-typo/chat')).toBe(true);
+      }
+    });
+
+    it('withholds New chat: an ended subject has one chat', async () => {
+      const { store } = await openEnded();
+
+      expect(await store.openNew()).toBeNull();
+    });
+
+    it('opens the archived record\'s chat when the runtime holds none yet', async () => {
+      vi.spyOn(apiClient, 'subscribePathEvents').mockImplementation(() => () => {});
+      const request = vi
+        .spyOn(apiClient, 'request')
+        .mockRejectedValueOnce(Object.assign(new Error('target_not_found'), { status: 404 }))
+        .mockResolvedValueOnce(endedChat());
+
+      const store = createChatStore(endedTarget, { archive: true });
+      await store.connect();
+
+      expect(request).toHaveBeenCalledWith('POST', '/api/v1/plans/docs-typo/chat');
+      expect(get(store).error).toBeNull();
+      expect(get(store).chat?.id).toBe('C-0003');
+    });
+  });
+
+  it('keeps ChatSubjectKind, ChatScopeKind, and ChatStatus aligned with pm-api Java enums', () => {    const javaDir = path.resolve(__dirname, '../../../../pm-api/src/main/java/de/planmarshall/api/chat');
     const extractWireValues = (file: string): string[] => {
       const src = fs.readFileSync(path.join(javaDir, file), 'utf-8');
       return Array.from(src.matchAll(/^[ \t]+[A-Z][A-Z0-9_]*\("([^"]+)"\)/gm), (m) => m[1]);
