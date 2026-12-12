@@ -5,6 +5,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import Button, { BUTTON_VARIANTS, BUTTON_SIZES } from './Button.svelte';
 import IconButton from './IconButton.svelte';
 import ButtonOnClickFixture from '../../test/fixtures/ButtonOnClickFixture.svelte';
+import ButtonContentFixture from '../../test/fixtures/ButtonContentFixture.svelte';
 import { styleOf, ruleOf } from '../../test/templateStyle';
 import { contrastRatio } from '../../test/colourMetrics';
 import { parseThemes, tokenOf } from '../test/stylesheet';
@@ -23,6 +24,52 @@ function buttonIn(container: HTMLElement): HTMLButtonElement {
   }
   return button;
 }
+
+describe('Button look', () => {
+  /** @param element the rendered control @returns its classes without the component's own scope hash */
+  function viewClasses(element: Element): string[] {
+    return [...element.classList].filter((name) => !name.startsWith('svelte-'));
+  }
+
+  it('draws no box of its own in the bare look: the caller class is the whole class of the button', () => {
+    const { container } = render(ButtonContentFixture, {
+      props: { look: 'bare', className: 'bottom-bar__item', text: 'More' },
+    });
+    const button = buttonIn(container);
+
+    expect(viewClasses(button)).toEqual(['bottom-bar__item']);
+  });
+
+  it('reaches the button unwrapped in the bare look, so a flex control keeps its own children', () => {
+    render(ButtonContentFixture, {
+      props: { look: 'bare', className: 'bottom-bar__item', text: 'More' },
+    });
+    const content = screen.getByTestId('bare-content');
+    const button = screen.getByRole('button');
+
+    expect(button).toContainElement(content);
+    expect(button.querySelector('.btn__content')).toBeNull();
+    expect(content.parentElement).toBe(button);
+  });
+
+  it('keeps the boxed look and the label wrapper when no look is asked for', () => {
+    const { container } = render(ButtonContentFixture, {
+      props: { className: 'bottom-bar__item', text: 'More' },
+    });
+    const button = buttonIn(container);
+
+    expect(button.className).toContain('btn--secondary');
+    expect(button.querySelector('.btn__content')).not.toBeNull();
+  });
+
+  it('keeps the attributes the bare look passes through', () => {
+    render(ButtonContentFixture, {
+      props: { look: 'bare', className: 'bottom-bar__item', text: 'More' },
+    });
+
+    expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+  });
+});
 
 describe('Button', () => {
   it.each(['primary', 'secondary', 'ghost', 'danger'] as const)(
@@ -361,5 +408,20 @@ describe('IconButton', () => {
     await fireEvent.click(screen.getByRole('button'));
 
     expect(clicked).toHaveBeenCalledOnce();
+  });
+
+  it('draws no box of its own in the bare look: the caller class is the whole class of the button', () => {
+    const { container } = render(IconButton, {
+      props: {
+        icon: 'act.back',
+        label: 'Collapse the rail',
+        look: 'bare',
+        class: 'nav-rail__foot-control',
+      },
+    });
+
+    expect([...buttonIn(container).classList].filter((name) => !name.startsWith('svelte-'))).toEqual([
+      'nav-rail__foot-control',
+    ]);
   });
 });

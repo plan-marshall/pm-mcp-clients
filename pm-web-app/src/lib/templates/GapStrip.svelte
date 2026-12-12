@@ -1,6 +1,7 @@
 <script lang="ts">
   import KindMark, { KIND_WORD_KEYS, type Kind } from '../components/KindMark.svelte';
   import IconButton from '../components/IconButton.svelte';
+  import Button from '../components/Button.svelte';
   import { t } from '../i18n';
   import { uniqueId } from '../utils/uniqueId';
 
@@ -150,10 +151,9 @@
     {#each hidden as entry (entry.index)}
       <!-- The mark names its level beside the kind mark, so it is a text-bearing control and not
            the icon-only `IconButton` (components.adoc#icon-button). -->
-      <button
-        type="button"
-        class="gap-strip__mark"
-        class:gap-strip__mark--names={names}
+      <Button
+        look="bare"
+        class="gap-strip__mark {names ? 'gap-strip__mark--names' : ''}"
         aria-label={`${$t(KIND_WORD_KEYS[entry.level.kind])}, ${entry.level.title}`}
         title={names ? undefined : $t('web.nav.strip.mark.title')}
         onclick={() => peek(entry.index)}
@@ -162,7 +162,7 @@
         {#if names}
           <span class="gap-strip__name">{entry.level.title}</span>
         {/if}
-      </button>
+      </Button>
     {/each}
 
     {#if !names}
@@ -184,15 +184,15 @@
         >
           {#each hidden as entry (entry.index)}
             <!-- The step names its level beside the kind mark: a text-bearing control. -->
-            <button
-              type="button"
+            <Button
+              look="bare"
               class="gap-strip__step"
               aria-label={entry.level.title}
               onclick={() => peek(entry.index)}
             >
               <KindMark kind={entry.level.kind} wordHidden />
               <span>{entry.level.title}</span>
-            </button>
+            </Button>
           {/each}
         </div>
       {/if}
@@ -219,8 +219,8 @@
     align-self: flex-start;
   }
 
-  .gap-strip__mark,
-  .gap-strip__step {
+  :global(.gap-strip__mark),
+  :global(.gap-strip__step) {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -235,20 +235,20 @@
     cursor: pointer;
   }
 
-  .gap-strip__mark:hover,
-  .gap-strip__step:hover {
+  :global(.gap-strip__mark):hover,
+  :global(.gap-strip__step):hover {
     background-color: var(--color-bg-subtle);
     color: var(--color-text-primary);
   }
 
-  .gap-strip__mark:focus-visible,
-  .gap-strip__step:focus-visible {
+  :global(.gap-strip__mark):focus-visible,
+  :global(.gap-strip__step):focus-visible {
     outline: 2px solid transparent;
     box-shadow: var(--focus-ring);
   }
 
   /* Marks only: the name is out of sight, and the mark stays the whole control. */
-  .gap-strip__mark:not(.gap-strip__mark--names) {
+  :global(.gap-strip__mark):not(.gap-strip__mark--names) {
     justify-content: center;
     inline-size: 34px;
     padding: var(--space-1);
@@ -283,8 +283,8 @@
   }
 
   @media (max-width: 767px) {
-    .gap-strip__mark,
-    .gap-strip__step {
+    :global(.gap-strip__mark),
+    :global(.gap-strip__step) {
       min-block-size: 44px;
       min-inline-size: 44px;
     }

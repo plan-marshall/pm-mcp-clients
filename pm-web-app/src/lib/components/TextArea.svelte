@@ -6,8 +6,18 @@
    * Multi-line text input owning Field and `<textarea>` (components-fields.adoc, One Field System).
    *
    * Draws `--control-radius`, `--control-bg` and `--control-border`. Supports a monospace variant.
+   *
+   * `inline` drops the `Field` chrome for a control a view names itself (an editor); `look="bare"`
+   * draws no class of its own, so the view's class is the whole look. Both are opt-in.
    */
-  interface Props {
+  type PassThrough = {
+    /** The class the view draws the control with in the bare look. */
+    class?: string;
+    [key: `aria-${string}`]: unknown;
+    [key: `data-${string}`]: unknown;
+  };
+
+  interface Props extends PassThrough {
     /** The control value (bindable). */
     value?: string;
     /** The element id. Auto-generated when omitted. */
@@ -42,6 +52,12 @@
     maxlength?: number;
     /** Test id. */
     testid?: string;
+    /** Whether the control stands without the `Field` chrome. */
+    inline?: boolean;
+    /** The look: the design field, or the bare control the view draws. */
+    look?: 'boxed' | 'bare';
+    /** The textarea element itself, for a caller that reads or scrolls it (bindable). */
+    element?: HTMLTextAreaElement | null;
     /** Event handlers. */
     oninput?: (e: Event & { currentTarget: HTMLTextAreaElement }) => void;
     /** Event handler for change. */
@@ -52,6 +68,12 @@
     onfocus?: (e: FocusEvent & { currentTarget: HTMLTextAreaElement }) => void;
     /** Event handler for keydown. */
     onkeydown?: (e: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) => void;
+    /** Event handler for keyup, the editor's cursor tracking. */
+    onkeyup?: (e: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) => void;
+    /** Event handler for click, the editor's cursor tracking. */
+    onclick?: (e: MouseEvent & { currentTarget: HTMLTextAreaElement }) => void;
+    /** Event handler for scroll, the editor's gutter sync. */
+    onscroll?: (e: Event & { currentTarget: HTMLTextAreaElement }) => void;
   }
 
   let {
@@ -72,11 +94,19 @@
     readonly,
     maxlength,
     testid,
+    inline = false,
+    look = 'boxed',
+    element = $bindable(),
     oninput,
     onchange,
     onblur,
     onfocus,
     onkeydown,
+    onkeyup,
+    onclick,
+    onscroll,
+    class: className,
+    ...rest
   }: Props = $props();
 
   const generatedId = uniqueId('ta');
@@ -99,24 +129,13 @@
   });
 </script>
 
-<Field
-  id={effectiveId}
-  {label}
-  {optional}
-  {hint}
-  {error}
-  {disabled}
-  {disabledReason}
-  {hintId}
-  {errorId}
-  {reasonId}
->
+{#snippet control()}
   <!-- svelte-ignore a11y_autofocus -->
   <textarea
     id={effectiveId}
-    class="text-area__input"
-    class:text-area__input--mono={mono}
-    class:text-area__input--invalid={Boolean(error)}
+    class={look === 'bare' ? className : 'text-area__input'}
+    class:text-area__input--mono={mono && look !== 'bare'}
+    class:text-area__input--invalid={Boolean(error) && look !== 'bare'}
     {name}
     bind:value
     {rows}
@@ -129,13 +148,37 @@
     data-testid={testid}
     aria-invalid={error ? 'true' : undefined}
     aria-describedby={describedBy}
+    bind:this={element}
+    {...rest}
     {oninput}
     {onchange}
     {onblur}
     {onfocus}
     {onkeydown}
+    {onkeyup}
+    {onclick}
+    {onscroll}
   ></textarea>
-</Field>
+{/snippet}
+
+{#if inline}
+  {@render control()}
+{:else}
+  <Field
+    id={effectiveId}
+    {label}
+    {optional}
+    {hint}
+    {error}
+    {disabled}
+    {disabledReason}
+    {hintId}
+    {errorId}
+    {reasonId}
+  >
+    {@render control()}
+  </Field>
+{/if}
 
 <style>
   .text-area__input {

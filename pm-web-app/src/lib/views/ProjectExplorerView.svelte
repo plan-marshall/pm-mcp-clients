@@ -16,6 +16,7 @@
   } from '../stores/runtime';
   import { openStartWork } from '../stores/start';
   import Button from '../components/Button.svelte';
+  import TextField from '../components/TextField.svelte';
   import Icon from '../components/Icon.svelte';
   import KindMark from '../components/KindMark.svelte';
   import RowLink from '../components/RowLink.svelte';
@@ -1429,8 +1430,8 @@
                     <ul class="project-rows" data-testid="project-ended-rows">
                       {#each endedWork.items as item (item.id ?? item.item_id)}
                         <li>
-                          <button
-                            type="button"
+                          <Button
+                            look="bare"
                             class="ended-row"
                             onclick={() => openEndedItem(item)}
                             data-testid="project-ended-{item.id ?? item.item_id}"
@@ -1450,7 +1451,7 @@
                               {/if}
                               <span class="text-xs text-muted">{formatRelative(item.ended_at)}</span>
                             </span>
-                          </button>
+                          </Button>
                         </li>
                       {/each}
                     </ul>
@@ -1559,17 +1560,18 @@
                           testid="setting-input-{value.aspect}"
                         />
                       {:else}
-                        <input
-                          id="setting-{value.aspect}"
-                          type="text"
+                        <TextField
+                          inline
+                          look="bare"
                           class="field-input"
+                          id="setting-{value.aspect}"
                           value={settingsDrafts[value.aspect] ?? ''}
                           oninput={(event) =>
                             (settingsDrafts = {
                               ...settingsDrafts,
                               [value.aspect]: (event.currentTarget as HTMLInputElement).value,
                             })}
-                          data-testid="setting-input-{value.aspect}"
+                          testid="setting-input-{value.aspect}"
                         />
                       {/if}
                       <Button
@@ -1914,7 +1916,7 @@
     gap: var(--space-2);
   }
 
-  .ended-row {
+  .project-explorer :global(.ended-row) {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1929,7 +1931,7 @@
     cursor: pointer;
   }
 
-  .ended-row:hover {
+  .project-explorer :global(.ended-row):hover {
     background-color: var(--color-bg-subtle);
   }
 
@@ -1939,7 +1941,7 @@
     gap: var(--space-2);
   }
 
-  .field-input {
+  :global(.field-input) {
     width: 100%;
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--control-border);

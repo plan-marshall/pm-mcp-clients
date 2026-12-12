@@ -1275,11 +1275,12 @@
                     <td>
                       {#if renamingId === device.device_id}
                         <div class="rename-inline">
-                          <input
-                            type="text"
-                            bind:value={renameValue}
+                          <TextField
+                            inline
+                            look="bare"
                             class="rename-input"
-                            data-testid={`rename-input-${device.device_id}`}
+                            bind:value={renameValue}
+                            testid={`rename-input-${device.device_id}`}
                             aria-label={$t('web.settings.devices.new_label')}
                           />
                           <Button
@@ -1908,7 +1909,7 @@
     gap: var(--space-2);
   }
 
-  .rename-input {
+  :global(.rename-input) {
     padding: var(--space-1) var(--space-2);
     font-size: var(--text-sm);
     border: 1px solid var(--control-border);

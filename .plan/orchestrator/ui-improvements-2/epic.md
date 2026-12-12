@@ -1,0 +1,141 @@
+# Epic: UI improvements, second iteration: the held chat places and the carried open issues
+
+slug: ui-improvements-2
+
+> Hand-written narrative for one epic under `.plan/orchestrator/ui-improvements-2/`. The layout and
+> authority contract live in the central standard — see
+> `persona-plan-orchestrator/standards/orchestration-model.md`. The ledger JSON files
+> (`status.json`, the `queue/{PLAN-ID}.json` rows) and `resume_anchor.md` are the machine
+> authority; any statement here that conflicts with them is stale prose.
+>
+> START HERE and the Ordered Queue are not in this file. They live in the generated,
+> git-tracked `queue-view.md` next to it (see the Persist / Stop-Resume Contract in that
+> standard). `queue-view.md` is never hand-edited. A merge conflict in it is never merged by
+> hand: merge the source files, run
+> `python3 .plan/execute-script.py plan-marshall:plan-orchestrator:orchestrator regenerate-view --slug ui-improvements-2`
+> on the merged tree, and `git add` the result.
+
+## Vision
+
+This epic continues `ui-improvements` (2026-10-25 to 2026-12-12, closed; its tree and its `history.md` are the audit record and stay readable
+at `.plan/orchestrator/ui-improvements/`). That epic ran about 260 plans and ended in a cleanup: what the clients' review and verification
+found is built, and what is small and local was closed by its last plan. What it could not close is carried here, in two parts.
+
+First, the chat's held places (WS-01, PLAN-193): the project setup run, the decomposition and review chats and the follow-up of ended work
+still have no shared chat, or no contract to build one against. Three questions to the engine are filed in core; the answers, not this
+epic, unblock them. Second, the carried open issues (WS-02): decisions that are the operator's, product work, checks a mock cannot show,
+deferred audit plans, and leads owned outside this repository. They are a register below, not a backlog: a group becomes a plan only on the
+operator's word, one plan per request, re-read at HEAD first.
+
+"Done" for this epic is: the four places of PLAN-193 draw the shared `Chat` and `ChatPanel` is gone, and every register item is closed, staged
+or handed to its owner with a recorded reason.
+
+## Queue annotations
+
+- PLAN-193 — transferred 2026-12-12 from `ui-improvements`, parked per deliverable and unparked only on the operator's word. D1 (no chat subject
+  for the setup run), D2 (no wire address for the draft and review chats) and D3's entry result (the accepted follow-up returns no entry) wait
+  for answers from core and the daemon; D4 waits for the operator's design decision (the overview row-menu chat and the compact plan chat).
+  D3's client half is PLAN-260 of the earlier epic (running at the transfer): re-ground D3 against its merge before unparking it. The three
+  questions are core's inbox item `ui-improvements-orchestrator-001` (landed in core 2026-12-12, #874); the daemon's owner
+  (`plan-marshall-mcp`, with `plan-marshall-documentation`) has not been written to yet. **Dependency admission:** the spec's `Depends on:`
+  names PLAN-135, 136, 137, 192 and 194, all shipped in the old epic and archived there; this epic's queue has no such rows, so
+  `corpus dependencies` reads `indeterminate` (a declared dependency with no row fails closed). Rewrite the declaration to "none, all landed in
+  `ui-improvements`" when the first deliverable is unparked; it is not a block today because the plan is parked.
+
+## Decisions
+
+- 2026-12-12 — The epic `ui-improvements` is finalized, not continued. On the operator's word: one more cleanup plan there (PLAN-261, small
+  and local residues only), then close; a new epic for the next iteration holds PLAN-193 and the open issues no plan covers. Alternatives
+  weighed: keep one epic (its `epic.md` is 330 KB and its open-defect section 135 entries at the last condense, so every start of a session
+  reads history first), or archive without a cleanup plan (loses the small residues, which would then sit in the register for no reason).
+  Scope and plan profile are carried over unchanged: `parallelization_scope` 4 and `plan_profile` `default`, as in the old epic.
+- 2026-12-12 — PLAN-193 keeps its id in this epic, so its landing record, the cleanup verdicts stamped on its claims and the references in
+  the old epic's history still resolve. The old row is `transferred` (a terminal status), its spec archived there. New plans here take
+  ids from PLAN-262 on, because the old epic's ids run to 261.
+
+## Open Defects
+
+> **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
+> full at `.plan/orchestrator/ui-improvements/history.md` (the section "Close 2026-12-12"); the numbers below are that epic's Open Defect
+> numbers. The register was classified by reading, not re-read at HEAD item by item: **re-ground an item before staging it**. Items closed
+> by PLAN-261, the last plan of the old epic, are not listed (see its landing record `landings/PLAN-261.md` there).
+
+**A. The operator's decisions (a design or a convention to choose; no plan can start before it).**
+
+- F5a (the activity link event) and F5d (title or id) of the terminal client's verification, OD 26.
+- The page-header convention of the design AsciiDoc (68 validator errors in 17 of 26 files under `doc/design/web-app`; the finding's reason that the
+  documents "do not carry them by their own convention" is wrong either way), OD 38.
+- The three terminal client record items that wait for a person (`CLI-VD-V-07`, `CLI-UX-V-07`, `CLI-CC-V-07`), `CLI-CC-V-03` (a same-age run),
+  the three stale capture sets (row 69 unproven), OD 28 and 31.
+- The priority and the split of L3-12: about 380 literals whose German subcommand option texts are English, OD 30.
+- The held-place design of the terminal client's `StartChatDative` (PLAN-140 L3-6) and the mock chat whose proposal is an `answer`
+  (PLAN-140 L3-4, a mock change), OD 22.
+- `VD-V-07`, `VD-V-10`, `T1-T5` (a second person and a `visual.spec.js` spec exception), OD 39.
+- PLAN-24 D4 and D5: the sibling checkouts' lane runs from `briefs/PLAN-24-d4-plan-marshall-documentation.md` and
+  `briefs/PLAN-24-d5-pm-mcp-core.md` of the old epic, and the ADR 003 sources still unnamed (Codex narrower-entry reopen, deny-read glob
+  snapshot, legacy `sandbox_mode`, seccomp/MXC and protected paths, the manifest's `workspace-write` clause), OD 21.
+- Filing the request for the lane's skill-load probe to plan-marshall (the operator's act), OD 2.
+
+**B. Product work in the web app (a plan after the operator picks it).**
+
+- `UX-P-06` (a digit shortcut in `DecisionView`), `UX-P-08` (`project_not_found` for a project in the address), `UX-P-03` (`OverviewView` and
+  `OnboardingView` import no template), OD 38; `UX-V-08` and `UC-V-06`, OD 20.
+- The two majors of PLAN-226 (a false "only exception path" claim; a z-index allowlist that leaves tests unable to fail): no owner, the wait
+  for PLAN-74 is over, OD 9.
+- PLAN-243's D6: the browser clause is not met (the `running-work` fixture has no scroll, the column is `display: none` at 390 px) and the guards
+  are thin; PLAN-239's L3-1 and the residue of PLAN-249 (X1, Settings `max-width`; D3 and D4 browser clauses unevidenced), OD 16, 18, 23.
+- `CC-V-02` (six phases drawn in `PhaseLabel.svelte:7-14`, the design names seven with `phase.name.sanity-check`) and `CC-V-04` (tab titles
+  show plan and epic ids, `routes.ts:280-288`), OD 19.
+- The terminal client: `RowLayout.cut` pinned by explorer tests only (if PLAN-261 did not take it), PLAN-233 L3-1 (`CleanupCommand.java:1098-1105`
+  pads and wraps nothing), PLAN-101 two LOW defects, PLAN-191 one German word, OD 12 and 24.
+- **PLAN-259 residue (landed 2026-12-12, `eeff0250`, #823; record `landings/PLAN-259.md` of the old epic, in `history.md` after its close).**
+  Seven converted elements with no test that fails when the conversion is mutated, and the evidence the spec named and the lane did not produce:
+  `NavRail.svelte:175` language toggle `onclick`, `:186` rail theme choice and `ThemeChoice` `legendHidden`, `:190` rail toggle `onclick`,
+  `ProcessDesigner.svelte:1307` gutter line (`tabindex=-1`, click, classes), `:1394` `data-dsl-token` on the icon field,
+  `ProjectExplorerView.svelte:1433` ended-row click, `SettingsView.svelte:1278` rename `aria-label`; plus the `TextArea` `onkeyup` prop with no test.
+  Design record: `components.adoc` omits the operator's RadioGroup-row decision for the rail theme choice, `TextArea` `onkeyup`, `Link` `class`
+  pass-through and `ThemeChoice` `legendHidden`. Two props leak to existing callers: the `RadioGroup` label focus ring (`RadioGroup.svelte:251`)
+  and the `Button` boxed class merge (`Button.svelte:53`). Layer-3 minors L3-1 to L3-9 of that record (duplicate brand rule, `Link` rest-prop order,
+  `TextField` dropped class, bare `Button` ignoring `icon`, unscoped `:global` field rules, `look="bare"` satisfying the lint nominally, the
+  `OverviewFullScreenTest` 15 s deadline and the `AnswerChatTest` silent 10 s latch timeout).
+
+**C. Checks a mock cannot show (a mock or corpus decision first).**
+
+- `UX-P-04`, `UX-P-07`, `UX-P-10` (open because a check is `not verified` against the mock), OD 38.
+- The running-work mock has no `GET /system` (PLAN-26 follow-up), `StandardScenariosTest` pins six scenarios (the mock corpus is the operator's
+  decision), OD 23 and the watches.
+- The paused-plan line of the terminal client against the real daemon: PLAN-258 removed the client's override on the runtime's specification;
+  the mock now models the claim, so this repository's tests cannot detect a divergence. Closes when `pm-e2e` in `plan-marshall-mcp` shows the
+  line or when core's PLAN-CL-77 lands (Watch of 2026-12-12).
+- PLAN-259's rendered checks (none was produced by the lane): the rail, the bottom bar, the palette, the strip, the plan tree, the explorer's ended
+  list and setting field, the device rename and the designer at 320, 768 and 1280 px, `en` and `de`, light and dark; the collapsed 64 px rail with
+  three labelled theme rows; the rail toggle glyph (16 px to 20 px); the place dialog's card grid; the designer gutter's cost with several hundred
+  `Button` instances per keystroke.
+
+**D. Deferred audit plans (named, never staged).** N10 chat residue (with PLAN-194's mock chat minors), N12 accessible names, N14 conformance,
+`web-dialog-native`, the Svelte 5 migration, the dates plan, OD 11. Raw `<button>`, `<input>` residue after PLAN-259 is read by the
+`VD-V-06` rewording if that was not done by PLAN-261.
+
+**E. Small items with no owner, left as they are until a plan touches them (re-read at the next cleanup of this epic).** OD 12 (PLAN-227 mixed
+`style` attribute false negative; PLAN-136 L3-3/L3-9, L3-5/L3-6, L3-7/L3-10; PLAN-200 C7; `chrome.spec.js:31` and a valid `-Pe2e` run on fresh
+state; `EpicViewFullScreenTest` flakes on `main` CI), OD 13, OD 5 (PLAN-225, 220, 133, 134, 138, 219 residues), the "held live" lists of
+both sections, and the nine retire proposals and 22 text corrections the cleanup of 2026-12-12 left to the next cleanup (its decision log
+line and § Decisions 2026-12-12 in the old epic). From PLAN-259: `vocabularyLint.test.ts:677` ratchets over the real tree against an empty
+baseline and so no longer proves the scanner saw files, and `npm run lint` runs the vocabulary lint without `--error` (`package.json:25`), so only the
+vitest ratchet fails on a raw element; deliverable 2 of PLAN-259 named e2e specs `shell`, `theme` and `command-palette` that do not exist (the
+drivers are in `chrome.spec.js`).
+
+**F. Owned outside this repository (leads, never staged here).** OD 1 (the harness gap: `total_tokens` and `plugin_version` unknown on opencode and
+antigravity; recurred on PLAN-258), OD 3 (plan-marshall's runbook lane, review gate and lessons), OD 4 (the engine, the documentation and the
+daemon: `pm-mcpd` items 1 to 7, the chat contract gaps of brief Part A and Part B, the epic resource's running count), OD 10 (PLAN-71, a gate
+that blocks emission on a corroborated HOLD), the build-server hang in the `pm-mock-runtime` surefire fork (PLAN-75).
+
+## Watches
+
+- The `pm-mcpd` answer to the three chat questions of WS-01 — trigger: core's inbox drain of `ui-improvements-orchestrator-001`, or a message from
+  the daemon's owner. Re-check at every `analyze`.
+- Core's chat engine plans (`pm-mcp-core-closure` PLAN-CL-75 to CL-79: engine, subjects and transcripts, plan revision, reply stream, context)
+  — trigger: any landing of them; CL-76 deliverable 5 owns the `follow_up` outcome of `start.open`.
+- The watches carried from the old epic stay in its record (`history.md`, "Close 2026-12-12"): `executor-skew` answers `could_not_check` on
+  opencode, the build-server bare-`mvn` note, the Sonar credential that cannot transition an issue, `PM_OPERATOR_DEV_ALLOW_AGENT` and the
+  proof-of-presence parts (owner PLAN-24), the opencode token and version gap. All are owned outside this repository.

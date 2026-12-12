@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-259",
+  "slug": "web-raw-elements-onto-the-vocabulary",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "259-web-raw-elements-onto-the-vocabulary",
+  "pr": "823",
+  "landing": "landings/PLAN-259.md",
+  "seq": 259
+}
