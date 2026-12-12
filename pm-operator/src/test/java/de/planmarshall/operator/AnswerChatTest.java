@@ -245,23 +245,30 @@ class AnswerChatTest {
     @Test
     @DisplayName("the answered-elsewhere notice names the decision when the chat ends with it")
     void answeredElsewherePrintsItsNotice() throws Exception {
+        var turnPosted = new CountDownLatch(1);
         fixture.start((request, response) -> {
             var target = request.target();
             requests.add(request.method() + " " + target);
             if ("GET".equals(request.method()) && target.startsWith("/api/v1/decisions/")) {
                 response.json(200, planEnvelope());
             } else if (target.equals("/api/v1/plans/" + planId + "/events")) {
-                // The end is on the stream before the chat reads its first line, and again right
-                // after it: whichever the dialogue reaches first, the end is taken at once and the
-                // notice needs no timer. The duplicate is one chat's end, deduplicated by the
-                // follower.
+                // The end is written once the chat posted its turn: by then the chat exists and the
+                // follower is reading for it, which is the state an event needs to be taken. An end
+                // written earlier is lost, and that is the race a loaded runner loses. The duplicate
+                // is one chat's end, deduplicated by the follower.
                 try (var stream = response.events(200)) {
+                    if (!turnPosted.await(10, TimeUnit.SECONDS)) {
+                        return;
+                    }
                     var end = "{\"chat_id\":\"C-1\",\"ended_by\":\"answered_elsewhere\"}";
                     stream.send("chat.ended", end);
                     stream.send("chat.ended", end);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
                 }
             } else if (target.equals(chatPath() + "/turns")) {
                 response.json(202, "{\"turn_id\":\"T-9\"}");
+                turnPosted.countDown();
             } else if (target.equals(chatPath())) {
                 response.json(200, openChat());
             } else {
