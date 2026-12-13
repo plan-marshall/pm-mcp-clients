@@ -75,6 +75,10 @@ or handed to its owner with a recorded reason.
   `briefs/PLAN-24-d5-pm-mcp-core.md` of the old epic, and the ADR 003 sources still unnamed (Codex narrower-entry reopen, deny-read glob
   snapshot, legacy `sandbox_mode`, seccomp/MXC and protected paths, the manifest's `workspace-write` clause), OD 21.
 - Filing the request for the lane's skill-load probe to plan-marshall (the operator's act), OD 2.
+- **The ended chat's placement (PLAN-260, landed 2026-12-12, `9bdd56e9`, #824).** The ended work's chat is mounted inline in the object's panel
+  (`WorkControlPanel.svelte`), while `doc/design/web-app/chat.adoc:38-41` says a chat is a side column and "never a panel above or inside" the object.
+  Decide: amend the design to allow the ended chat inside the panel, or move it into the column. PLAN-193 D4 (the two new places and the end of
+  `ChatPanel`) is held by the same decision.
 
 **B. Product work in the web app (a plan after the operator picks it).**
 
@@ -98,6 +102,15 @@ or handed to its owner with a recorded reason.
   and the `Button` boxed class merge (`Button.svelte:53`). Layer-3 minors L3-1 to L3-9 of that record (duplicate brand rule, `Link` rest-prop order,
   `TextField` dropped class, bare `Button` ignoring `icon`, unscoped `:global` field rules, `look="bare"` satisfying the lint nominally, the
   `OverviewFullScreenTest` 15 s deadline and the `AnswerChatTest` silent 10 s latch timeout).
+- **PLAN-260 residue (landed 2026-12-12, `9bdd56e9`, #824; record `landings/PLAN-260.md` of the old epic).** Two tests that cannot fail for the change:
+  `WorkControlPanel.test.ts:1527` (the base's `getEndedChat` issued the same GET) and `EpicView.test.ts:1784,1830` (the live chat already carries
+  `testid="chat"`); the accept test has no "card gone" assertion. Dead: the `chatNoticeIsInfo` branch (`WorkControlPanel.svelte:121,1270-1273`);
+  `getEndedChat`, `acceptFollowUp`, `endedChatPath`, `normaliseFollowUp` in `api/client.ts` until PLAN-193 D4. Design record and wording:
+  `components-chat.adoc:58` omits `acceptLabel`, `rejectLabel`, `followUpProject` of `ProposalCard`/`ChatTranscript`; the discard of a follow-up is worded
+  `start.decomposition.discard` against the design's _Reject_ (`chat.adoc:148`) and now POSTs `proposal/reject`; focus does not return after a chat opened by
+  `?chat=open` (`Chat.svelte:484`); the stale "follow-up card" comments at `PlanView.svelte:206,349`; `Chat.test.ts:298` (one collapsed line), the doubled
+  `archive` JSDoc (`store.ts:47,310`); the redundant `proposalAcceptLabel` prop. Spec lessons: D3's literal "`acceptFollowUp` was called" cannot hold under D2,
+  and D1's "name the option for what it means" contradicts its own red-at-base Done-when.
 
 **C. Checks a mock cannot show (a mock or corpus decision first).**
 
@@ -111,6 +124,9 @@ or handed to its owner with a recorded reason.
   list and setting field, the device rename and the designer at 320, 768 and 1280 px, `en` and `de`, light and dark; the collapsed 64 px rail with
   three labelled theme rows; the rail toggle glyph (16 px to 20 px); the place dialog's card grid; the designer gutter's cost with several hundred
   `Button` instances per keystroke.
+- PLAN-260: whether the real runtime takes a turn on an ended subject's chat and opens `POST …/chat` for it (the lane read the mock only), and whether
+  a chat in state `ended` plus a send opens a second chat (`store.ts:814,929`). Closes with a `pm-e2e` check or the engine's answer (core inbox item
+  `ui-improvements-orchestrator-001`, item 1).
 
 **D. Deferred audit plans (named, never staged).** N10 chat residue (with PLAN-194's mock chat minors), N12 accessible names, N14 conformance,
 `web-dialog-native`, the Svelte 5 migration, the dates plan, OD 11. Raw `<button>`, `<input>` residue after PLAN-259 is read by the
