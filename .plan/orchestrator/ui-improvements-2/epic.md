@@ -72,6 +72,11 @@ or handed to its owner with a recorded reason.
   `next` never emits it and the operator starts it in its own worktree (`12-designer-redesign-review`) and says when it is running. Changes no source; its surface is one
   new document and a README row, so it overlaps with nothing and runs beside any emitted plan. Six deliverables: the walk plan, the analysis, the alternatives as boards,
   the rounds with the operator, the document with the Agreed Design, the messages that stage the building plans and the pull request. Boards stay local (nothing leaves the machine).
+  **Direction added the same day (the operator):** the text representation may stay; the focus is the graphical interaction, possibly two views of one unit with a switch; the
+  flow of a unit or of a selected plan must be drawn if it is not, and navigable. Checked against the code: it is not drawn anywhere. The designer's structure is a list of
+  buttons, one per state (`ProcessDesigner.svelte:1469-1496`), the plan view's process an indented tree with toggles (`PlanView.svelte:1854-1882`), and the structure the runtime
+  returns carries outcome words but no target state (`WorkflowStructureState`, `client.ts:1540`), so a drawn graph with edges needs a field from core: the spec records it as a
+  HYPOTHESIS to verify and as the operator's decision to price; an alternative without edges (the call hierarchy, the order of the states) is the one that can be built first.
 
 ## Decisions
 
