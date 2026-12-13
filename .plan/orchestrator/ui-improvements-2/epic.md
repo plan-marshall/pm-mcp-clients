@@ -44,7 +44,7 @@ or handed to its owner with a recorded reason.
 
 - PLAN-1 — Claude Code only (decision 2026-12-13): the row's `lane` is not meaningful. It was `parked` so `next` would not pick it; **unparked and
   emitted the same day on the operator's word** ("emit the command for plan-01 (unpark therefore)"): the row was `launched`, and is `running` since the operator's confirmation the same day. Worktree `.plan/local/worktrees/1-ui-visual-assessment`, branch `feature/1-ui-visual-assessment` from `origin/main`
-  `1d1e0295`, with `.plan/execute-script.py` copied in. Transition to `shipped` through `analyze` when its landing message arrives.
+  `1d1e0295`, with `.plan/execute-script.py` copied in. **Shipped 2026-12-13**: PR #829 merged as `7741bacd`, landing record `landings/PLAN-1.md`, pair archived.
 - PLAN-2, PLAN-4, PLAN-5 — staged 2026-12-13, lane `runbook`. PLAN-2 holds four operator decisions as defaults (see its spec) and is not to be
   emitted before the operator has seen them. PLAN-2 and PLAN-4 both edit `doc/design/web-app/README.adoc`; PLAN-2 and PLAN-5 both touch
   `DecisionView.svelte` and `SettingsView.svelte`; PLAN-5 and parked PLAN-3 share five view files (`EpicView`, `EpicDecompositionView`,
@@ -133,6 +133,12 @@ or handed to its owner with a recorded reason.
   leftover plan, since no staged plan works on those files' concern; 003 and 004 (minors and infos, leads) → register section E, none a deliverable under the standing rule.
   Per-finding VA numbers are not repeated in the specs where the sentence-to-number map was not read; the assessment document holds it. PLAN-6 was staged by the
   operator's other session during this time (it was in the working tree uncommitted; the epic's annotations and workstream charters of that session are committed with this change).
+- 2026-12-13 — **PLAN-1 shipped (PR #829, `7741bacd`); landing record `landings/PLAN-1.md`.** The operator: "plan 01 landed. verify, archive the plan and emit". One
+  read-only leaf read the merged document on three layers (by reading; the orchestrator re-read the key points at their lines): 56 ids contiguous and unique, severities
+  0/18/33/5 and the cluster map hold, all 24 design citations are verbatim, 610 screenshots exist, the diff is the two named files. Leftover rule applied, and each item's place:
+  the false proposed fix of VA-24 (`fixed` is already passed in the three lists) and the test it would produce (passes today) → **PLAN-10 Deliverable 1** (rewritten: find the
+  cause by measuring, a test that fails first; no surface added); VA-08 and the second half of VA-11 (not settled by reading) → PLAN-8 Claim Labels as HYPOTHESIS; VA-49's
+  stretched design basis → PLAN-2 Claim Labels. Six minors of the walk list's bookkeeping and the infos stay in the landing record. No blocker, no new plan.
 
 ## Open Defects
 

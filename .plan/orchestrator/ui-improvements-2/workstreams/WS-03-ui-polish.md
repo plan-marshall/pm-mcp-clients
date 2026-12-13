@@ -35,7 +35,7 @@ and are never committed or published.
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-1 | running | The visual assessment. Claude Code only: a direct session, never emitted as a lane; emitted 2026-12-13. Delivered as PR #829 (`doc/claude_review/ux/visual-assessment-2026-12.adoc`, VA-01 to 56), not merged; its ten finding messages `claude-ui-visual-assessment-001` to `-010` are in this epic's inbox for `analyze`. Its follow-up on telling projects and epics apart became PLAN-6. |
+| PLAN-1 | shipped | The visual assessment. Claude Code only: a direct session, never emitted as a lane. Delivered as PR #829 (`doc/claude_review/ux/visual-assessment-2026-12.adoc`, VA-01 to 56), merged 2026-12-13 as `7741bacd`; landing record `landings/PLAN-1.md`; its ten finding messages were drained into PLAN-2, PLAN-5 and PLAN-8 to PLAN-11. Its follow-up on telling projects and epics apart became PLAN-6. |
 | PLAN-2 | staged | Keyboard shortcuts: one registry, one help, the existing keys moved in. |
 | PLAN-4 | staged | The live/connection badge is removed. |
 | PLAN-5 | staged | Every list type separates its elements; inventory first. Shares five code files with PLAN-6: not at the same time. |
