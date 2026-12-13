@@ -6038,3 +6038,71 @@ plan spec names the plan, proposal and finding documents it comes from.
 ## Open Defect 37: PLAN-75 VD-V-08 /designer overflow at 768 px (closed by PLAN-258 D1)
 
 37. 2026-12-11 PLAN-75 finding `VD-V-08` `fail` (message `-003`): `/designer` at 768 px overflows the page by 16 px (`scrollWidth` 769, `clientWidth` 753; `button.segmented-control__option`), 69 of 70 measurements were 0 (14 routes x 320/390/768/1280/1920). Plausible by reading (`ProcessDesigner.svelte:1122,1152,1802-1809`: the intake shows from 768 px, the rail takes 232 px, `SegmentedControl.svelte:96-117` is `inline-flex` with `nowrap` options and no wrap rule); the figure and the offender are not shown by reading. PLAN-210's units-row residue is not in the repository. The note in the record that `mobile.spec.js` covers "320 and 375 px only" is imprecise: it also sweeps every route at 390 px (`mobile.spec.js:129-132,178-181`); 768, 1280 and 1920 are uncovered.
+
+
+---
+
+# CLOSE: ui-improvements, frozen 2026-12-13
+
+The epic was finalized on the operator's word (2026-12-12: "finalize this orchestrator, one more cleanup plan, then close it, and open a new orchestrator for the next iteration"). Its last plan, PLAN-261 (#827, merged `41ae8ba3`), shipped and was analysed and reconciled on 2026-12-13; nothing was in flight at the close. The successor is the epic `ui-improvements-2`.
+
+## Vision as pursued
+
+Bring the two clients (the web app and the terminal) to the state their design describes: the shared component vocabulary, the plan, epic and project views, the chat, the verification of both clients by reading and by a browser, and the records that say what is verified. The epic ran from plan 1 to PLAN-261 over many waves; the full narrative is in this file above (the condensed snapshots) and in `epic.md`, which stays on disk as it stood.
+
+## Queue outcome (read from `resume-summary` and from `queue/archive/`, one snapshot)
+
+Live queue at the close: empty. Archived: 261 rows, 261 specs, 7 workstream charters.
+
+- **Shipped:** 245 (every row at `shipped`). The last three, in this window: PLAN-259 (#823, `eeff0250`, the last raw elements onto the vocabulary), PLAN-260 (#824, `9bdd56e9`, ended work's chat as the shared Chat), PLAN-261 (#827, `41ae8ba3`, the last small residues).
+- **Closed unshipped:** 16. 15 `superseded`, and 1 `transferred`: PLAN-193 (the web chat's held places), transferred to `ui-improvements-2` as `parked` per deliverable.
+- **Parked at the close:** none.
+- **Other statuses:** none.
+
+Rendered terminal blocks (from `resume-summary`, verbatim):
+
+```
+**Phase**: orchestrating
+**Plan profile**: default
+**Inbox (derived)**: 0 queued, 451 archived
+**Archived**: 261 rows in queue/archive/, 261 files in plans/archive/ and 7 charters in workstreams/archive/
+**Queue** (staged, in order):
+- (empty)
+
+| # | Plan | Workstream | Status | Surface (expected) | Lane |
+|---|------|------------|--------|--------------------|------|
+| — | (empty) | — | — | — | — |
+```
+
+## Decisions of the final window (2026-12-12 and 2026-12-13)
+
+- PLAN-259 vocabulary decision, then its emit; PLAN-260 staged as the client half of PLAN-193's D3, with an inbox item for core; PLAN-261 staged as the one cleanup plan (five deliverables).
+- Finalization: PLAN-193 transferred, the epic `ui-improvements-2` created with the register of carried open issues (groups A to F).
+- The clients ledger landed in this window as #825 and #826 (the closing reconciliation lands after the close); the daemon's chat questions were filed as `doc/input_from_clients.adoc` in `plan-marshall-mcp` (#135) and `plan-marshall-documentation` (#239) on the operator's word.
+- All residue after PLAN-261 went to `ui-improvements-2` as inbox findings (`ui-improvements-orchestrator-001` to `-003`), on the operator's word that nothing for the new orchestrator is edited directly.
+
+## Unresolved defects and watches, carried forward as leads
+
+Not dropped: `epic.md` keeps its `## Open Defects` and `## Watches` as they stand, and each live item has an owner:
+
+- **Carried to `ui-improvements-2`** (its register and its inbox): the ended chat's placement against `chat.adoc:38-41` (operator decision, group A); PLAN-193 D1 to D4 (parked on core and the daemon's answers to three chat questions and on that decision); the residue of PLAN-259, PLAN-260 and PLAN-261 (the epic head count's rule, test strength, record leftovers); the rendered checks the lanes could not make (group C).
+- **Owned by the engine or the daemon:** the paused-plan revision claim (`pm-mcp-core-closure` PLAN-CL-77, "closes when `pm-e2e` shows the paused-plan line"); the three chat questions (`pm-mcp-core` item `ui-improvements-orchestrator-001`, and the two `input_from_clients.adoc` files).
+- **Harness:** Open Defect 1 (the opencode lane's landing messages carry `total_tokens` and `plugin_version` as `unknown`, so `landing-check` says `complete: false`) stays open in `epic.md`.
+
+## Closing rationale
+
+The epic's plan stream is finished and its cleanup plan has landed. What is left is not plan-shaped in this epic: it waits on the engine, the daemon and two operator decisions, and the successor epic holds it with its own inbox. `archive` is a separate step and waits for the operator's word.
+
+
+## Open Defect 14: PLAN-193 D1 (setup chat) stopped at its own gate (settled here, 2026-12-13)
+
+Relocated 2026-12-13 by cleanup, verbatim from `epic.md` § Open Defects (entry 14).
+
+14. 2026-12-08 PLAN-193 D1 (setup chat) stopped at its own gate, parked again (landings/PLAN-193.md): the setup run carries no question id (`client.ts:216-242`) and `ChatRoutes` has no chat subject for a setup run (`ChatRoutes.java:116-124`), so D1 needs a decision before another emit: (a) read the setup question from the decisions list (`getDecisions`, client-only, a design departure) or (b) a contract change (a question id on the run's state, or a chat subject for the setup run; daemon and `pm-mcp-core`, another repository). DECIDED 2026-12-09 on the operator's word: (b), a contract change; PLAN-193 stays parked until the question id or the setup chat subject exists on the runtime, and no plan for it is staged here (the owner is in the daemon / `pm-mcp-core`; the operator words any staging). Whether D2 and D3 meet the same gap is not read yet. Owner: the contract change, outside this repository; the request now stands in `briefs/engine-chat-contract-work-package.md` Part D (added 2026-12-09, Q6). The landing message was `complete: false` (six keys `unknown` because no PR existed); a run with no PR cannot carry them, so no manual paste is owed.
+
+
+## Open Defect 10: parked plans PLAN-24, PLAN-223, PLAN-206, PLAN-71 (settled here, 2026-12-13)
+
+Relocated 2026-12-13 by cleanup after handle-open, verbatim from `epic.md` § Open Defects (entry 10).
+
+10. Parked plans: PLAN-24 (SHIPPED 3 of 6 on 2026-12-09, Open Defect 21; no longer parked as a row: D4 and D5 are the two sibling briefs) was REWRITTEN 2026-12-09 on the operator's decision "sandbox first, no local proof of presence" (ADR 003 plus the documents of three repositories; staged and admissible; see Decisions; it no longer waits for the L-1 milestone); follow-up for plan-marshall: a gate that blocks emission on a corroborated HOLD (history.md:5454-5455); PLAN-223 long-chat scroll, left with PLAN-193 D1 (history.md:5131-5132); PLAN-206 browser walk, 8 of about 40 states, owner PLAN-75 (history.md:5134-5138); PLAN-71 partly retired, the rest open (history.md:5559-5563).
