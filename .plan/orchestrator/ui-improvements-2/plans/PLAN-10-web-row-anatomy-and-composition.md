@@ -20,10 +20,10 @@ title and subtitle without space; Setup numbers its aspects 1–4, 7; the plan s
 ## Deliverables
 
 1. **The menu in the last slot, and a fixed state slot**
-   - What: the row menu "⋯" is the row's last element at every container width (`components-tags.adoc:292`), in `RowLink` and the views that draw their own rows; the state dots of Running work, Projects and the epic's workstreams stand in one column through `StatusLabel` `fixed` (`components-tags.adoc:102`). PLAN-5 Deliverable 3 changes `RowLink`: run after it.
+   - What: the row menu "⋯" is the row's last element at every container width (`components-tags.adoc:292`), in `RowLink` and the views that draw their own rows; the state dots of Running work, Projects and the epic's workstreams stand in one column (`components-tags.adoc:102`). **The assessment's proposed fix ("pass `fixed` to `StatusLabel`") is already in the code**: the workstream state label (`EpicView.svelte:1279`), the project row (`ProjectExplorerView.svelte:956`) and the plan row (`OverviewView.svelte:1478-1480`) pass `fixed` at `1d1e0295` and at HEAD, so the cause of the unaligned dots is NOT known. Find it first: measure the dots' left edge per row in the browser (the mock's showroom or scenario), and check the rows that do NOT pass `fixed` (the project panel's plan rows, the ended rows and the landing rows in those three views) and the slot width (`--state-slot-width`, `8.5rem`) against a longer German state word. Then fix the cause found. PLAN-5 Deliverable 3 changes `RowLink`: run after it.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `RowLink` or view test asserts "⋯" is the row's last element at every container width; tests assert `StatusLabel` `fixed` in the three lists (evidence order: `test-first`).
+   - Done when: a `RowLink` or view test asserts "⋯" is the row's last element at every container width; a test measures that the state dots of the rows of each of the three lists share one left edge, in `en` and `de`, and fails before the fix; a test that only asserts the `fixed` prop passes today and is not evidence (evidence order: `test-first`).
 2. **The inbox's right slot, the decisions' facts and the cleanup heads**
    - What: with 18 waits the inbox repeats each row's own title at the right and names decisions by a bare id ("decision Q-009"), so three rows "Drop the legacy endpoints" look identical: the right slot names the act the row asks for and a decision row carries its title. The decisions list cuts its triage facts with "…": the facts wrap. Cleanup repeats a group's name in its head and cuts its primary's label: the group names itself once and the primary's label is whole.
    - Persona: plan-marshall:persona-implementer
@@ -63,6 +63,7 @@ title and subtitle without space; Setup numbers its aspects 1–4, 7; the plan s
 ## Claim Labels
 
 - HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-5, findings VA-24 to VA-28 (VA-25 and VA-26 are major: row anatomy); cluster CL-6, findings VA-29 to VA-37 (VA-29 is major, VA-35 is polish: composition); which VA number belongs to which sentence is in the assessment document
+- OBSERVED: `StatusLabel` already gets `fixed` in the three named lists at `1d1e0295` and at HEAD (`EpicView.svelte:1279`, `ProjectExplorerView.svelte:956`, `OverviewView.svelte:1478-1480`), so VA-24's proposed fix is a no-op (PLAN-1's three-layer landing analysis, re-read at those lines on 2026-12-13); its cause stays open
 - OBSERVED: the assessment document is in PLAN-1's pull request #829; the screenshot names are in inbox messages `claude-ui-visual-assessment-005` and `-006`
 - HYPOTHESIS: the `Setup` aspects and the projects hint are drawn in `SettingsView.svelte` and `ProjectExplorerView.svelte` (verify-at-outline)
 
