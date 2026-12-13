@@ -4,12 +4,11 @@
 
 ## START HERE
 
-**Resume anchor**: 2026-12-13: PLAN-1 SHIPPED (PR #829, 7741bacd; landings/PLAN-1.md; pair archived). Leftovers placed (PLAN-10 D1, PLAN-8 and PLAN-2 claim labels). Housekeeping done: assessment files in .plan/temp/1_review/, references adapted (document sentence via PR #833, open, merge on the operator's word), all worktrees but the ledger removed. EMITTED, awaiting the operator's confirmed launch (runbook lane): PLAN-4, PLAN-5, PLAN-7 (D1 asks the operator the counting sentence at its outline). HELD: PLAN-2 until the operator answers its four decisions. SEQUENCED behind PLAN-5: PLAN-6, 8, 9, 10, 11; PLAN-3 parked. NEW: PLAN-12 staged PARKED (Claude Code only: the process designer analysed with the design skills, a re-design as boards in rounds, decided with the operator; changes no source; runs beside any plan); the operator starts it in its own worktree and says when it is running. NEXT: operator lands the ledger (3 commits ahead of main), confirms launched/running plans, answers PLAN-2's decisions; run analyze at each landing; re-check the three chat answers and apply the leftover rule at every analyze.
+**Resume anchor**: 2026-12-13: PLAN-1 SHIPPED and archived (PR #829). Ledger landed (PR 834, af35a3a0). EMITTED, awaiting the operator's confirmed launch: PLAN-4, PLAN-5, PLAN-7 (runbook lane; PLAN-7 D1 asks the operator the counting sentence at its outline) and PLAN-12 (Claude Code only, unparked parked to launched: the process designer analysed with the design skills, a re-design as boards in rounds, text and graph views, a drawn navigable flow; own ports 21940/21941; changes no source). HELD: PLAN-2 until the operator answers its four decisions. SEQUENCED behind PLAN-5: PLAN-6, 8, 9, 10, 11; PLAN-3 parked. PR 833 (document's screenshot sentence) open, merge on the operator's word. NEXT: operator launches and says which plans run; run analyze at each landing (PLAN-12: when its pull request is merged and its messages are drained); re-check the three chat answers and apply the leftover rule at every analyze.
 **Phase**: orchestrating
 **Archived**: 1 rows in queue/archive/, 1 files in plans/archive/ and 0 charters in workstreams/archive/
 **Parked**:
 - PLAN-3 (WS-01) — landing=landings/PLAN-3.md
-- PLAN-12 (WS-03)
 **Queue** (staged, in order):
 1. PLAN-2 (WS-03)
 2. PLAN-4 (WS-03)
@@ -20,6 +19,7 @@
 7. PLAN-9 (WS-03)
 8. PLAN-10 (WS-03)
 9. PLAN-11 (WS-03)
+- PLAN-12 (WS-03) — status: launched
 
 ## Ordered Queue
 
@@ -35,4 +35,4 @@
 | 8 | PLAN-9 | WS-03 | staged | pm-web-app/src/lib/components/CredentialEntry.svelte; pm-web-app/src/lib/components/NodeNarrative.svelte; pm-web-app/src/lib/views/CompletionReportView.svelte; pm-web-app/src/lib/views/EpicView.svelte; pm-web-app/src/lib/views/OverviewView.svelte; pm-web-app/src/lib/views/PairingView.svelte; pm-web-app/src/lib/views/PlanView.svelte; pm-web-app/src/lib/views/ProcessDesigner.svelte; pm-web-app/src/lib/views/ProjectExplorerView.svelte; pm-web-app/src/lib/views/ReportsView.svelte; pm-web-app/src/lib/views/SettingsView.svelte | runbook |
 | 9 | PLAN-10 | WS-03 | staged | pm-web-app/src/lib/components/PlanSettingsModal.svelte; pm-web-app/src/lib/components/RowLink.svelte; pm-web-app/src/lib/components/StepBar.svelte; pm-web-app/src/lib/templates/TriagePage.svelte; pm-web-app/src/lib/views/CleanupView.svelte; pm-web-app/src/lib/views/DecisionView.svelte; pm-web-app/src/lib/views/EpicView.svelte; pm-web-app/src/lib/views/InboxView.svelte; pm-web-app/src/lib/views/OverviewView.svelte; pm-web-app/src/lib/views/ProjectExplorerView.svelte; pm-web-app/src/lib/views/ProjectOnboardingView.svelte; pm-web-app/src/lib/views/SettingsView.svelte; pm-web-app/src/lib/views/StartView.svelte; pm-web-app/src/lib/views/SystemView.svelte | runbook |
 | 10 | PLAN-11 | WS-03 | staged | pm-api/src/main/resources/messages/common.de.properties; pm-api/src/main/resources/messages/entry.de.properties; pm-api/src/main/resources/messages/overview.de.properties; pm-api/src/main/resources/messages/overview.en.properties; pm-api/src/main/resources/messages/projects.de.properties; pm-api/src/main/resources/messages/projects.en.properties; pm-api/src/main/resources/messages/reports.de.properties; pm-api/src/main/resources/messages/settings.de.properties; pm-api/src/main/resources/messages/settings.en.properties; pm-api/src/main/resources/messages/start.de.properties; pm-api/src/main/resources/messages/start.en.properties; pm-api/src/main/resources/messages/system.de.properties; pm-web-app/src/lib/components/CredentialEntry.svelte; pm-web-app/src/lib/components/LocalChangesDiffPreview.svelte; pm-web-app/src/lib/components/NodeNarrative.svelte; pm-web-app/src/lib/components/SourceList.svelte; pm-web-app/src/lib/shell/BottomBar.svelte; pm-web-app/src/lib/views/CompletionReportView.svelte; pm-web-app/src/lib/views/DecisionView.svelte; pm-web-app/src/lib/views/EpicDecompositionView.svelte; pm-web-app/src/lib/views/PlanView.svelte; pm-web-app/src/lib/views/ReportsView.svelte; pm-web-app/src/lib/views/SettingsView.svelte; pm-web-app/src/lib/views/SystemView.svelte | runbook |
-| 11 | PLAN-12 | WS-03 | parked | doc/claude_review/ux/README.adoc; doc/claude_review/ux/designer-redesign-2026-12.adoc | plan-marshall |
+| 11 | PLAN-12 | WS-03 | launched | doc/claude_review/ux/README.adoc; doc/claude_review/ux/designer-redesign-2026-12.adoc | plan-marshall |
