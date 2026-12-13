@@ -1,10 +1,11 @@
 /**
  * Text guard of CC-P-09.
  *
- * It collects the visible text of a page and reports the six classes of defect the interface
+ * It collects the visible text of a page and reports the seven classes of defect the interface
  * review found so the suite fails on any regression: raw enums, state ids and placeholders that reach the operator
  * as catalogue keys instead of words, ISO timestamps beside the localised times, emoji as
- * interface iconography, and interface words of the other language inside a localised page.
+ * interface iconography, interface words of the other language inside a localised page, and a word,
+ * phrase or key hint that a broken string repeats or leaves dangling.
  *
  * The guard only reads the DOM. Content the model writes carries `data-model-text` and is
  * skipped. Raw enums and state ids are also skipped in code, in DSL token elements carrying
@@ -12,9 +13,18 @@
  * whose class token starts with `badge`, `chip` or `tag` (`badge--danger`, `badge-subject`); a
  * prefixed tag such as `entry-kind-tag` or `status-tag` is read, because there the raw identifier
  * is the defect. Each of these skips silences the whole subtree below the element, not only the
- * element's own text. The other four rules (`placeholder`, `iso-time`, `emoji`, `foreign-word`) report
- * everywhere outside model-written content, including inside chips/badges and `aria-label`/`title`
- * attributes.
+ * element's own text. The other five rules (`placeholder`, `iso-time`, `emoji`, `foreign-word`,
+ * `repeated-text`) report everywhere outside model-written content, including inside chips/badges and
+ * `aria-label`/`title` attributes.
+ *
+ * `repeated-text` covers CC-F-05 ("Broken and repeated strings") in the shape one text can show it:
+ * a word repeated immediately (`ended ended`), a phrase or sentence of two to eight words repeated
+ * immediately inside one text, and a terminal key hint that a web page shows instead of the action's
+ * words (`r) entfernen`). A single letter before `)` is read as a key hint unless it is one of the
+ * first list enumerators (`a)`, `b)`, `c)`), which the product's own prose uses and which stay
+ * silent; the guard cannot tell a list's fourth item from a key hint and does not claim to. The rule
+ * also does not see CC-F-05's other shape: a title repeated as the body beneath it is two elements,
+ * and each of them reads clean on its own, which a per-text rule cannot report.
  *
  * Host-shaped / coordinate dotted tokens inside a structural URL or coordinate context (`://`,
  * `@`, `/path`, `groupId:artifactId`, or `host:port`) are excluded from `state-id` structurally with
@@ -41,6 +51,7 @@ export const TEXT_GUARD_RULES = Object.freeze([
   'iso-time',
   'emoji',
   'foreign-word',
+  'repeated-text',
 ]);
 
 /**
@@ -196,6 +207,14 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     { rule: 'placeholder', pattern: /\{[a-z_]+\}/g, skipInChip: false },
     { rule: 'iso-time', pattern: /\d{4}-\d{2}-\d{2}T\d{2}:/g, skipInChip: false },
     { rule: 'emoji', pattern: /\p{Extended_Pictographic}/gu, skipInChip: false },
+    {
+      // A repeated word, a repeated phrase (two to eight words, with the punctuation a sentence
+      // carries), or a terminal key hint: a single letter before `)` that is not a list enumerator.
+      rule: 'repeated-text',
+      pattern:
+        /(?<![\p{L}\p{N}])(?<word>[\p{L}]{2,})\s+\k<word>(?![\p{L}\p{N}])|(?<phrase>[\p{L}\p{N}][\p{L}\p{N}]*(?:[ .,;:'’!?-]+[\p{L}\p{N}][\p{L}\p{N}]*){1,7})[.!?]?\s+\k<phrase>|(?<=^|[\s·|(])(?<hint>[d-zD-Z])\)(?=\s|$)/gu,
+      skipInChip: false,
+    },
   ];
 
   function scan(text, { context, inChip }) {

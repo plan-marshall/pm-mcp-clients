@@ -3,7 +3,9 @@ import { collectTextGuardViolations, TEXT_GUARD_RULES } from './helpers/textGuar
 
 /**
  * One violation per rule of CC-P-09 on a synthetic page: a raw enum, a state id, a
- * placeholder, an ISO time, an emoji and an English word inside the German interface.
+ * placeholder, an ISO time, an emoji, an English word inside the German interface and the three
+ * shapes of CC-F-05 a single text can show — a repeated word and a repeated sentence — plus one
+ * dangling terminal key hint.
  */
 const ONE_VIOLATION_PER_RULE = `<!doctype html>
 <html lang="de">
@@ -15,6 +17,24 @@ const ONE_VIOLATION_PER_RULE = `<!doctype html>
     <p>2026-10-16T11:25:00Z</p>
     <p>🧹</p>
     <p>running</p>
+    <p>ended ended 12 Sep</p>
+    <p>Du kannst jederzeit aufhören. Du kannst jederzeit aufhören.</p>
+    <p>r) entfernen</p>
+  </body>
+</html>`;
+
+/**
+ * Strings that look close to a repeat but are not one: a list marker, a heading followed by a
+ * different body, and a count of one — none of them is a defect.
+ */
+const LEGITIMATE_NON_REPEATS = `<!doctype html>
+<html lang="de">
+  <head><title>Start</title></head>
+  <body>
+    <p>a) first</p>
+    <h2>Laufende Arbeit</h2>
+    <p>Ein anderer Text darunter</p>
+    <p>1 of 1</p>
   </body>
 </html>`;
 
@@ -53,8 +73,33 @@ test.describe('Text guard rules', () => {
         '<iso-time>',
         '🧹',
         'running',
+        'ended ended',
+        'r)',
       ]),
     );
+  });
+
+  test('reports each of the three shapes of a repeated or dangling text', async ({ page }) => {
+    await page.setContent(ONE_VIOLATION_PER_RULE);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'de' });
+    const words = violations
+      .filter((violation) => violation.rule === 'repeated-text')
+      .map((violation) => violation.word);
+
+    expect(words).toContain('ended ended');
+    expect(words).toContain('r)');
+    expect(words).toContain('Du kannst jederzeit aufhören. Du kannst jederzeit aufhören');
+  });
+
+  test('reads a list marker, a heading with its body and a count of one as no repeat', async ({
+    page,
+  }) => {
+    await page.setContent(LEGITIMATE_NON_REPEATS);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'de' });
+
+    expect(violations).toEqual([]);
   });
 
   test('skips model-written content, chips, code and unrendered text', async ({ page }) => {
