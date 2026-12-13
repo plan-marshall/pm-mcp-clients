@@ -4,7 +4,7 @@
 
 ## START HERE
 
-**Resume anchor**: INIT 2026-12-12. Holds PLAN-193 (parked per deliverable; transferred from ui-improvements) and the register of carried open issues (epic.md Open Defects A to F, no plan staged). Nothing is emittable: D1, D2 and D3's entry result wait for core and the daemon, D4 for the operator's design decision. NEXT: the operator words (1) writing the three chat questions to the daemon's owner, (2) which register group becomes the first plan, (3) unparking a PLAN-193 deliverable. The epic ui-improvements must close first (its PLAN-259, PLAN-260, PLAN-261 land).
+**Resume anchor**: INIT 2026-12-12. Holds PLAN-193 (parked per deliverable; transferred from ui-improvements) and the register of carried open issues (epic.md Open Defects A to F, no plan staged). The three chat questions are FILED 2026-12-13 as doc/input_from_clients.adoc in plan-marshall-mcp (#135) and plan-marshall-documentation (#239); the engine's twin is the core inbox item ui-improvements-orchestrator-001. Nothing is emittable: D1, D2 and D3's entry result wait for core and the daemon, D4 for the operator's design decision. NEXT: the operator words (1) which register group becomes the first plan, (2) unparking a PLAN-193 deliverable; re-check the three answers at every analyze. The epic ui-improvements must close first (PLAN-261 is running).
 **Phase**: orchestrating
 **Archived**: 0 rows in queue/archive/, 0 files in plans/archive/ and 0 charters in workstreams/archive/
 **Parked**:

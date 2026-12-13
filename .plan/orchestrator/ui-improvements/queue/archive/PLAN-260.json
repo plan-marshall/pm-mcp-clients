@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-260",
+  "slug": "ended-work-chat-composer-works",
+  "workstream": "WS-07",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "260-ended-work-chat-composer-works",
+  "pr": "824",
+  "landing": "landings/PLAN-260.md",
+  "seq": 260
+}
