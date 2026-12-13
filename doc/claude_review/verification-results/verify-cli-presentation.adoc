@@ -34,9 +34,14 @@ The *job logs* of the builds are not committed either — the build server keeps
 `.plan/local/marshalld/job-logs/` in the worktree and no other run reproduces them, so a reader who cannot reach them
 reads the test reports instead. Nothing under `target/` or `.plan/` belongs to the pull request.
 
-Totals: of 21 checks, 7 `pass`, 8 `fail`, and 6 `not verified`. Each `fail` is routed as one `finding` message to the
-epic inbox of `ui-improvements`, except `CLI-UX-V-03`, which fails against its own wording and is corrected in this
-record.
+Totals: of 21 checks, 5 `pass`, 8 `fail`, and 8 `not verified` (the two grades of 2026-12-13 below included). Each
+`fail` is routed as one `finding` message to the epic inbox of `ui-improvements`, except `CLI-UX-V-03`, which fails
+against its own wording and is corrected in this record.
+
+Two further grades changed on 2026-12-13 (PLAN-261), by the same strict rule: `CLI-VD-V-04` and `CLI-UX-V-01` move from
+`pass` to `not verified`, each on the one clause its own row records as unmeasured — the German non-UTF-8 `--json --help`
+read that was not run, and the `S` capture that shows the system view's refusal in `running-work` rather than the view.
+No check was re-run; the tally above moves with them (7 `pass` and 6 `not verified` before).
 
 Three grades of the first run changed, by the epic's strict rule of 2026-12-10 (a check is `pass` only when every clause
 it names is verified; a clause with no proof and none broken makes it `not verified` and lists the verified clauses;
@@ -160,7 +165,7 @@ strict rule makes this check `not verified`, not `pass`. The dim-details role it
 clause is broken.
 
 |CLI-VD-V-04
-|`pass`
+|`not verified`
 |`TuiCapabilityIT.langCRendersAscii`, `langCRendersAsciiRunningWorkAndSystem` and `langCRendersAsciiStartAndStateDialogues`
 pass: with `LANG=C` every view, printed command, prompt, console notice, chat, review, action dialogue, start dialogue
 and state dialogue writes no code point above `0x7F` (`assertNoHighByte`). The captures show the ASCII forms:
@@ -171,8 +176,10 @@ locale. **That read was not run**: no capture set drives it, and the lane may no
 The design excludes every machine-readable `--json` document and its error stream from the ASCII rule
 (`doc/design/terminal-client/03-dialogues.adoc:322`), and
 `AsciiOutputPromptsTest.a --json run that asks for help writes no non-ASCII byte under LANG=C` passes — under `LANG=C`,
-not under a German non-UTF-8 locale, so it does not answer the note's question either. The check's verdict does not
-depend on it (the check is about `LANG=C`), and the read stands open in <<residue,Residue>>.
+not under a German non-UTF-8 locale, so it does not answer the note's question either. The read stands open in
+<<residue,Residue>>; the strict rule of 2026-12-10 (a check is `pass` only when every clause it names is verified) makes
+that open clause a `not verified` for the whole check, so it is re-graded from `pass` on 2026-12-13 (PLAN-261), and the
+`LANG=C` clauses it verifies are listed here as verified.
 
 |CLI-VD-V-05
 |`fail`
@@ -214,7 +221,7 @@ question tool, the answer was "Record not verified (not available)".
 |Recorded as answered; no agreement is claimed.
 
 |CLI-UX-V-01
-|`pass`
+|`not verified`
 |`TuiScreenTest.levelChangeLeavesNoResidue` passes: the real driver on an in-memory terminal moves from the overview to
 the activity, and no cell of the frame still holds a row or a footer word of the overview. The captures extend it over
 `E`, `R`, `S`, `a` and the back key: `15-…/overview-120-en-E.after.txt` carries an ended-work header and no overview
@@ -222,7 +229,9 @@ row, `overview-120-en-R.after.txt` a reports header, `overview-120-en-S.after.tx
 `plan-120-en-a.after.txt` the plan view with its actions menu, and `back-120-en.after.txt` the plan view after leaving the
 activity; the German and 80-column arms are in the same set.
 |One caveat, recorded in <<residue,Residue>>: the system view fails to load in `running-work` because that scenario
-serves no `GET /api/v1/system` route, so the `S` capture shows the refusal, not the view.
+serves no `GET /api/v1/system` route, so the `S` capture shows the refusal, not the view. The clause that arm was read
+for is therefore not verified, and by the strict rule of 2026-12-10 the check is `not verified`, not `pass`; it is
+re-graded on 2026-12-13 (PLAN-261), and the `E`, `R`, `a` and back arms it verifies stay listed above as verified.
 
 |CLI-UX-V-02
 |`fail`
@@ -532,13 +541,14 @@ why `CLI-CC-V-01`'s `onboard` arm is not run (the run of `bogus` proves the unkn
 * *The system view fails in `running-work`*: `15-…/overview-120-en-S.after.txt` reads `Failed to load the system view;
 reload with r.` because that scenario serves no `GET /api/v1/system` route (only `reports-and-system` does,
 `scenarios/reports-and-system.json:545`). A mock-fixture limit, not a client defect; the system view itself is shown
-by `PLAN-50/system-*` and `PLAN-246/system-workers-*`.
+by `PLAN-50/system-*` and `PLAN-246/system-workers-*`. Since 2026-12-13 (PLAN-261) this open clause is what grades
+`CLI-UX-V-01` `not verified` instead of `pass`.
 
 * *The German non-UTF-8 `--json --help` read* the spec's 2026-12-09 note asks for **was not run**: no capture set
 drives a German non-UTF-8 locale with `--json --help`, the lane may not start `pm-operator` in its own shell, and
 `AsciiOutputPromptsTest` proves only the `LANG=C` arm. The design excludes `--json` documents from the ASCII rule
 (`doc/design/terminal-client/03-dialogues.adoc:322`), but the note's question — whether umlauts come out unconverted —
-stands open.
+stands open. Since 2026-12-13 (PLAN-261) this open clause is what grades `CLI-VD-V-04` `not verified` instead of `pass`.
 
 * *The `RawEscapeGuardTest` input-key exemption* is why the check fails: the two page-key sequences `\u001b[5~` and
 `\u001b[6~` stand in `TuiKeyRegistry.java:124-125`, outside `Style` and `Glyphs`, and the guard names them as "keys and
