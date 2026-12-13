@@ -32,6 +32,11 @@ view, with wireframes.
 |link:visual-assessment-2026-12.adoc[Visual Assessment, December 2026]
 |The running web app looked at in the browser at three widths, both languages and both themes: findings `VA-01` to
 `VA-56`, the top bar without the live badge, list separation, the keyboard, and the clusters sent to the epic.
+
+|link:designer-redesign-2026-12.adoc[The Process Designer, December 2026]
+|The process designer and the plan view's _Process_ tab analysed (findings `DE-01` to `DE-33`, the task paths, the
+design read against the code, the skills' results), four alternatives, the operator's decisions, and the agreed
+design: the flow drawn as a rail beside the text with an outline as its text equivalent.
 |===
 
 Wireframes (SVG, beside the proposals):
