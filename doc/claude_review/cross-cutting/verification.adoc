@@ -12,7 +12,8 @@ link:../README.adoc[Review] » link:README.adoc[Cross-Cutting] » Verification
 |[[CC-V-01]]CC-V-01
 |CC-S-01, CC-S-07
 |The text guard runs for every declared view in `de` and `en`. In report mode it lists at least the findings
-CC-F-01 to CC-F-05 (proof that it sees them). In failing mode the baseline is empty and the suite passes.
+CC-F-01 to CC-F-05 (proof that it sees them). In failing mode every declared view reports no violation and the suite
+passes.
 |`./mvnw -pl pm-web-e2e verify -Pintegration-tests`
 
 |CC-V-02

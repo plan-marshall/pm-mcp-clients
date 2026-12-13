@@ -199,6 +199,20 @@ class FixtureConsistencyTest {
                 assertEquals(epic.running(), listed, "running_plans_count");
             }
         }
+
+        @Test
+        @DisplayName("the fully-onboarded fixture draws one running and one paused plan and counts one")
+        void fullyOnboardedListAgreesWithItsRows() throws Exception {
+            try (var engine = engine(StandardScenarios.FULLY_ONBOARDED)) {
+                var epic = epic(engine);
+                var listed = JsonTree.integer(epicListItem(engine, epic.epicId()), "running_plans_count");
+                assertEquals(1, rowsWithStatus(epic, "running"),
+                        "the fixture must draw one running plan");
+                assertEquals(rowsWithStatus(epic, "running"), epic.running(),
+                        "the epic resource's own running count");
+                assertEquals(epic.running(), listed, "running_plans_count");
+            }
+        }
     }
 
     @Nested

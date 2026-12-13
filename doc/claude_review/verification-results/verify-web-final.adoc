@@ -122,6 +122,14 @@ thirteen views. `text-transform: uppercase`: `h2.work-list-column__title` on the
 `vd-v-06-system-en-light-1440.png`.
 |The check's `How` column names an "e2e guard over all declared views"; no such guard exists. Three clauses are
 contradicted on the measured population, which decides the verdict whatever the other eleven views would add.
+_Note of 2026-12-13 (PLAN-261):_ the criterion this row measured was "no raw `button` outside `src/lib/components`, the
+vocabulary components carry their own internal buttons there". It now reads "no raw `button` outside the vocabulary
+components (the components `../../design/web-app/components.adoc` names)": the directory holds more files than the
+vocabulary, so the directory was never the rule. Four of the internal buttons this row listed are vocabulary
+components and are not findings under the tightened check — `segmented-control__option` (`SegmentedControl.svelte`),
+`chip` (`Chip.svelte`), `tabs__tab` (`Tabs.svelte`) and `toggle` (`Toggle.svelte`). `palette__name`
+(`BlockPalette.svelte`) stays a finding: `BlockPalette` is not in the design's vocabulary table. The row's other
+observations stand as written, and its verdict is not re-decided here.
 
 |link:../visual-design/verification.adoc[VD-V-07]
 |`not verified`
@@ -207,8 +215,10 @@ clause.
 Four checks fail and are routed to the epic inbox of `ui-improvements` as one `finding` message each.
 
 . *`CC-V-01`* — the guard has no rule for `CC-F-05` ("Broken and repeated strings"): its six rules cover the raw enum, the state id, the placeholder, the ISO time, the emoji and the foreign word, so report mode cannot list `CC-F-05`; the failing mode itself is sound (no baseline absorbs a violation, the suite is green). Plan concerned: PLAN-73 (`web-text-guard-failing`), whose D1(b) asked for this rule or the record that the guard cannot see it.
+_Note of 2026-12-13 (PLAN-261):_ the guard's seventh rule (`repeated-text`) closes this finding for the shapes one text shows; `verify-web-texts.adoc` carries the same dated note and this bullet's verdict stands as the run of its date.
 
 . *`VD-V-06`* — three clauses are contradicted: the shell and several views draw `button` elements outside `Button`/`IconButton`; the plan and epic pages style the work-list column title uppercase; `/system` draws two primary buttons ("Upgrade…" and "Review…"). The danger background at rest is gone on the measured views. Plans concerned: the shell (PLAN-39, PLAN-209), the shared control language (PLAN-25, PLAN-31), the work-list column (PLAN-256) with the uppercase clause of `CC-P-07` (PLAN-37), and the one-primary rule (PLAN-47).
+_Note of 2026-12-13 (PLAN-261):_ the criterion is now "no raw `button` outside the vocabulary components (the components `../../design/web-app/components.adoc` names)", so four of the internal buttons this bullet counted among the outside-`Button` elements — `segmented-control__option`, `chip`, `tabs__tab` and `toggle` — are not findings under it; `palette__name` (`BlockPalette`) stays one, because that component is outside the vocabulary table. The row's verdict above stays as written.
 
 . *`VD-V-08`* — `/designer` scrolls the page 16 px sideways at 768 px: `button.segmented-control__option` reaches
   769 px on a 753 px client width. The other 69 route/width measurements are clean. Plan concerned: PLAN-210

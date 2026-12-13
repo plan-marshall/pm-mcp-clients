@@ -104,6 +104,24 @@ class RowLayoutTest {
     }
 
     @Test
+    @DisplayName("a fact wider than its reserved columns is cut, and the row keeps the width")
+    void reservedFactWiderThanTheReserveIsCut() {
+        // One fact, wider than the columns the row reserves for the facts: the reserved prefix can
+        // keep nothing, so the facts are cut from their start rather than drawn whole past the row.
+        var facts = Generators.letterStrings(40, 50).next();
+        var drawn = text(RowLayout.builder()
+                            .title(word())
+                            .facts(facts)
+                            .factsReserve(4)
+                            .build()
+                            .compose(80, true));
+        assertAll(
+                            () -> assertTrue(TuiLayout.displayWidth(drawn) <= 80, drawn),
+                            () -> assertTrue(drawn.contains("\u2026"), "the facts are cut: " + drawn),
+                            () -> assertFalse(drawn.contains(facts), drawn));
+    }
+
+    @Test
     @DisplayName("an empty need cell keeps its column")
     void emptyNeedKeepsItsColumn() {
         var title = word() + " " + word();

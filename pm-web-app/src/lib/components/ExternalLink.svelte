@@ -22,8 +22,9 @@
    *   written with exactly the two slashes right after the scheme. `https:host`, `https:/host`,
    *   `https:///host` and `https:\\host` are refused although a URL parser reads each of them as
    *   the host `host`: their visible text and their destination would disagree. A C0 control
-   *   character is refused wherever it stands, a leading tab or line feed included; only trailing
-   *   white space is tolerated, because it is invisible and changes no address.
+   *   character is refused wherever it stands — a leading tab or line feed included — except at the
+   *   end of the address, where it is trailing white space: `trimEnd` removes it before the address
+   *   is read, because an invisible tail changes no address.
    */
   export function isWebAddress(href: string): boolean {
     if (CONTROL_CHARACTER.test(href.trimEnd())) {
@@ -91,7 +92,10 @@
 {/if}
 
 <style>
-  /* Every look is a target of at least 24 px, in both directions (components.adoc, States). */
+  /*
+   * Every look but the text look in running text is a target of at least 24 px, in both directions
+   * (components.adoc, States); the running-text exemption is stated with the rule below.
+   */
   .link {
     display: inline-flex;
     align-items: center;
