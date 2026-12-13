@@ -23,7 +23,7 @@ of ended work shipped as PLAN-260 there.
   `.../chat` routes (`plan-marshall-mcp`).
 - Blocks, all four standing at `8db5a475`: D1 no chat subject for the setup run; D2 no wire address for the draft and review chats; D3
   the follow-up accept returns no entry; D4 an operator design decision. The questions are filed in core as inbox item
-  `ui-improvements-orchestrator-001` (landed 2026-12-12, #874); the daemon's twin is written as `briefs/daemon-chat-questions.md` (2026-12-13; neither `plan-marshall-mcp` nor `plan-marshall-documentation` has an orchestrator inbox, so the operator hands it over).
+  `ui-improvements-orchestrator-001` (landed 2026-12-12, #874); the daemon's twin is written as `briefs/daemon-chat-questions.md` (2026-12-13; neither `plan-marshall-mcp` nor `plan-marshall-documentation` has an orchestrator inbox, so it is filed as `doc/input_from_clients.adoc` in each: `plan-marshall-mcp` #135 and `plan-marshall-documentation` #239, both merged 2026-12-13).
 
 ## Plans
 
