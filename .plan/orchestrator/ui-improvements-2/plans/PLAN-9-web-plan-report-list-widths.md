@@ -1,0 +1,100 @@
+# PLAN-9: Plan, report and list columns at every width, and the phone
+
+epic: ui-improvements-2
+workstream: WS-03
+
+> Staged plan spec, one shippable unit. Staged 2026-12-13 from PLAN-1's visual assessment (`doc/claude_review/ux/visual-assessment-2026-12.adoc`, PR #829),
+> inbox messages `claude-ui-visual-assessment-003` (cluster CL-3, plan and report at every width) and `-004` (cluster CL-4, squeezed list columns and the phone),
+> kind `finding`, drained the same day. The operator chose "merge by area, keep everything": the eleven deliverables of the two clusters are combined into six.
+> This spec is SELF-SUFFICIENT. **It adds no dependency.** Six deliverables, the cap. Findings are PLAN-1's reading at `1d1e0295`; each binds here only after the same fact is read at HEAD.
+
+## Objective
+
+Several places break at a width the operator uses. "Tasks in this part" packs nine values into one row: at 1440 px units break from their numbers ("4 / min", "25 / k"),
+at 390 px the row runs past the edge and its values are cut; the plan's id and PR chips grow into 60 px boxes and the act bar breaks into three rows. On a completion report the list
+head "3 unread reports" runs into the report's path, the token tables cut values at the card edge at 1024 px, and a report's path wraps per segment at 390 px; the task page's tree column is
+too narrow. On a project page the projects list is squeezed to about 320 px and its rows grow to five lines; at 390 px the running work list cuts its third project row mid-row; in the
+designer the units column is about 300 px; epic rows repeat the title as an id chip; Settings wraps its tabs to two rows at 390 px and the pairing page opens with theme and language
+controls. Fix them with a test that fails first for each.
+
+## Deliverables
+
+1. **Child tasks as rows, and the plan head at 390 px**
+   - What: "Tasks in this part" (`NodeNarrative`) is one row of nine values: row slots whose facts wrap to a second line in a narrow container, no unit separated from its number (`view-layouts.adoc:66`). At 390 px the plan's id and PR chips stay one line and the act bar is the primary plus an overflow.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `NodeNarrative` test asserts the row slots and that the facts wrap to a second line in a narrow container with no unit separated from its number; a `PlanView` test asserts one-line chips and an act bar of primary plus overflow at the phone width (evidence order: `test-first`).
+2. **The report's two heads, its token tables and the path; the task page's tree column**
+   - What: on a completion report the list head and the object head stand in separate columns (today "3 unread reportspm-mcp-clients ›" runs together); the token tables wrap by cell and cut no value at 1024 px; a report's path wraps as text at 390 px, not per segment; the task page's tree column is wide enough for a node on one line at 1440 px. PLAN-5 Deliverable 4 changes the separators of `ReportsView` and `CompletionReportView`: read its merge first, or take both as hunks. The task page's file is found at the outline (`NodeNarrative` and `PlanView` are named by the assessment).
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: component tests assert the two heads in separate columns, the table cells wrapping, the path as wrapped text and the tree column's width class (evidence order: `test-first`).
+3. **The explorer's list column and the epic rows**
+   - What: on a project page the projects list is squeezed to about 320 px, its rows grow to five lines and the page to 1500 px: the column is bounded (`navigation.adoc:113`) and its rows keep one line at 1440 px. Epic rows repeat the title as an id chip and stack to four lines at 390 px, page 3110 px: the id chip shows only where it differs from the title and a row keeps two lines at 390 px.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a component test asserts the bound of the explorer's column and one-line rows at 1440 px; a test asserts the id chip only where it differs from the title and two lines per epic row at 390 px (evidence order: `test-first`).
+4. **Running work at 390 px, and the designer's units**
+   - What: at 390 px the running work list cuts its third project row mid-row and a side job at the right edge ("lande CI-Fehler · fehlgeschlage"): the bounded list ends at a row edge and a side job's line wraps; read register B, PLAN-243 D6 (column `display: none` at 390 px) first. In the designer the units column is about 300 px: "this machine's copy" wraps to three lines, "Remove…" is cut and "Remove…"/"Insert" read as text: one line per unit with its state and the acts in an overflow, the acts are buttons.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: an `OverviewView` or `WorkListColumn` test asserts the list ends at a row edge and a side job's line wraps at 390 px; a `ProcessDesigner` test asserts one line per unit and that the acts are buttons (evidence order: `test-first`).
+5. **Settings tabs and the pairing page at 390 px**
+   - What: Settings at 390 px wraps its tabs to two rows and puts each credential's act somewhere else: the tab strip scrolls on one line and the credential act has one place. The pairing page on a phone opens with theme and language controls and its task starts about 300 px down: the pairing task comes before the theme and language controls.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: tests assert the tab strip on one scrolling line, one place for the credential act, and the pairing task before the theme and language controls at the phone width (evidence order: `test-first`).
+6. **Browser check**
+   - What: plan, task, completion report, reports, the project page, running work, the designer, an epic row, Settings and the pairing page at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the longest title and the longest German string the mock offers; one before/after pair of the plan head and of the project page in the landing report.
+   - Persona: plan-marshall:persona-integration-tester
+   - Skills: pm-dev-frontend:javascript
+   - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
+
+## Standing Constraints
+
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
+- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21930 PM_WEB_PORT=21931 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21930`, app `21931`.
+- **No new dependency or plugin, and no new component** (a new component is the operator's decision: stop and report). Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. No raw `button`/`input` where the component vocabulary has the piece (`vocabularyLint`). Pre-1.0: no shim.
+- ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start.
+
+## Claim Labels
+
+- HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-3, findings VA-13, VA-14, VA-16, VA-17 (major), VA-19, VA-22 (plan and report widths); cluster CL-4, findings VA-15, VA-18, VA-20 (major), VA-21, VA-23, VA-56 (squeezed columns and the phone); which VA number belongs to which sentence is in the assessment document
+- OBSERVED: the assessment document is in PLAN-1's pull request #829; the screenshot names are in inbox messages `claude-ui-visual-assessment-003` and `-004`
+- HYPOTHESIS: the task page is drawn by `NodeNarrative` and `PlanView` or by a file the outline finds; `PairingView.svelte` and `CredentialEntry.svelte` carry the pairing and the credential acts (verify-at-outline)
+
+## Expected Surface
+
+- OBSERVED: `pm-web-app/src/lib/components/NodeNarrative.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ReportsView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/CompletionReportView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProcessDesigner.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/SettingsView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/CredentialEntry.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/PairingView.svelte`
+
+## Dependencies and Sequencing
+
+- Depends on: none
+- Run after PLAN-5 Deliverable 4, which changes the separators of `ReportsView` and `CompletionReportView`; PLAN-5, PLAN-6 and PLAN-7 share `OverviewView`, `ProjectExplorerView` and `EpicView` (measured with `corpus cross-check` after staging); sequence them, or take the hunks as two.
+- Adjacent to: register B PLAN-243 D6 and register C's PLAN-259 rendered checks, which name the designer and the explorer.
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-9-web-plan-report-list-widths.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than
+its own `inbox/{sender}-{seq}` message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox
+message. The inbox exception's qualifiers and the sole sanctioned write mechanism are stated in
+`persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.

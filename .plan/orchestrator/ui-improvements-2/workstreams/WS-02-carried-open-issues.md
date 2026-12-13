@@ -24,4 +24,4 @@ deferred audit plan, or a lead owned outside this repository. This workstream ho
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| — | — | none staged; the register in `epic.md` names the candidate groups |
+| PLAN-7 | staged | The epic's one shared leftover plan (standing rule of 2026-12-13): the PLAN-261 residues first (the epic head's counting rule, one row source, the tests that cannot fail); later leftovers are appended while it is staged. |
