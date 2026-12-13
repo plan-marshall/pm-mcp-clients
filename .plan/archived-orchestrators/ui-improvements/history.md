@@ -6106,3 +6106,34 @@ Relocated 2026-12-13 by cleanup, verbatim from `epic.md` § Open Defects (entry 
 Relocated 2026-12-13 by cleanup after handle-open, verbatim from `epic.md` § Open Defects (entry 10).
 
 10. Parked plans: PLAN-24 (SHIPPED 3 of 6 on 2026-12-09, Open Defect 21; no longer parked as a row: D4 and D5 are the two sibling briefs) was REWRITTEN 2026-12-09 on the operator's decision "sandbox first, no local proof of presence" (ADR 003 plus the documents of three repositories; staged and admissible; see Decisions; it no longer waits for the L-1 milestone); follow-up for plan-marshall: a gate that blocks emission on a corroborated HOLD (history.md:5454-5455); PLAN-223 long-chat scroll, left with PLAN-193 D1 (history.md:5131-5132); PLAN-206 browser walk, 8 of about 40 states, owner PLAN-75 (history.md:5134-5138); PLAN-71 partly retired, the rest open (history.md:5559-5563).
+
+
+---
+
+# CLOSE (second freeze, final): ui-improvements, 2026-12-13
+
+The first freeze above (same day) ran ahead of the operator's order to clean up and run `handle-open` first; the epic was reopened for exactly that and is frozen again here. Between the two freezes: `cleanup` found the corpus empty (0 rows, 0 specs), relocated Open Defects 10 and 14 verbatim to this file (the two sections just above, "Open Defect 14: PLAN-193 D1 (setup chat) stopped at its own gate" and "Open Defect 10: parked plans PLAN-24, PLAN-223, PLAN-206, PLAN-71"), and left compaction clean (0 relocation candidates, 0 unclassified, 27 pointers reachable); `handle-open` walked 37 items (34 open defects, 3 watches) at threshold 69, decided all 37 (none presented), closed items 23, 26, 28, 29 and 30 and transferred the rest to `ui-improvements-2`, marking each in place in `epic.md` and recording the act in `epic.md` § Decisions ("HANDLE-OPEN over the epic before its final close"). Four items the successor's register did not carry went to its inbox as `ui-improvements-orchestrator-004`; PLAN-261's residue went there as `-001` to `-003`. The ledger landed as #830 (`eafa3a81`) before this freeze.
+
+## Queue outcome (unchanged since the first freeze; one snapshot, live queue empty)
+
+Archived: 261 rows, 261 specs, 7 workstream charters. **Shipped** 245; **closed unshipped** 16 (15 `superseded`, 1 `transferred`: PLAN-193 to `ui-improvements-2`); **parked** none; **other** none.
+
+Rendered terminal blocks (from `resume-summary`, verbatim):
+
+```
+**Archived**: 261 rows in queue/archive/, 261 files in plans/archive/ and 7 charters in workstreams/archive/
+**Queue** (staged, in order):
+- (empty)
+
+| # | Plan | Workstream | Status | Surface (expected) | Lane |
+|---|------|------------|--------|--------------------|------|
+| — | (empty) | — | — | — | — |
+```
+
+## Unresolved items, carried forward as leads
+
+None is dropped. `epic.md` keeps every entry with its in-place `[handle-open 2026-12-13, item N …]` marker naming where it now lives: the `ui-improvements-2` register (sections A to F and the watches in its `epic.md`), its inbox messages `ui-improvements-orchestrator-001` to `-004`, the three chat questions filed as `doc/input_from_clients.adoc` in `plan-marshall-mcp` (#135) and `plan-marshall-documentation` (#239) and as the core item `ui-improvements-orchestrator-001` of `pm-mcp-core-closure`, and the owners outside this repository (plan-marshall: the harness token gap, the runbook lane, the review gate; the engine: PLAN-CL-77, the paused-plan revision claim).
+
+## Closing rationale
+
+The plan stream is finished, the cleanup plan landed, the ledger is clean, and every open item has a live owner in the successor epic or outside. The tree is archived right after this freeze on the operator's word ("close, archive and land").
