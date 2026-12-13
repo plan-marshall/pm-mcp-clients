@@ -29,16 +29,20 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
      reviews).
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
-   - Done when: the document lists at least every file named in the Claim Labels plus every further one the walk finds, each with the separation it has today; a count of list types is stated with how it was measured (evidence order: `none`).
+   - Done when: the document lists at least every file named in the Claim Labels plus every further one the walk finds, each with the separation it has today; a count of list types is stated with how it was measured; the measured inventory of PLAN-1 (`lists-dark.json` and `lists-light.json`, 118 lists per theme, in `.plan/temp/ui-visual-assessment/` of PLAN-1's session worktree, a local git-ignored folder that may be gone) seeds the walk when it is still there, and the Audit Notary observation of VA-53 (below) is already made and need not be repeated (evidence order: `none`).
 2. **One separation rule in the design**
    - What: from the inventory, state the rule in `doc/design/web-app/components.adoc` (a section "Lists and rows") and name the tokens it uses: the
      separator between elements of a flat list (a `1px` rule in `--color-border` or a tint step), the card list (gap and card edge), the grouped list
      (group head and its elements), the table (row rule, header), and the selected/hover state that must not erase the separation. The rule takes
      no new colour: `theme-readability.adoc` lists the tokens, and a separator must stay readable in both themes at the contrast the document
-     requires for a divider. Link it from `README.adoc` and name the operator's reference as the motivation.
+     requires for a divider — but it sets NONE for `--color-border` (`theme-readability.adoc:42`; only `--control-border` at 3:1, `:72`), so state the contrast basis
+     explicitly and cite no figure the design does not hold. State the separation as STRUCTURE: a rule under every element including the last, one title at a
+     common left edge, one fixed row rhythm (title, then an act row), no hover tint that erases it. PLAN-1 measured (VA-53, at `1d1e0295`): the app's rule is
+     1.2:1 light on the app ground and 1.29:1 on the surface, 1.45:1 and 1.33:1 dark, a card's tint 1.07:1 to 1.12:1; the Audit Notary reference rule is 1.38:1
+     and still separates, by that structure. Link it from `README.adoc` and name the operator's reference as the motivation.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
-   - Done when: the section names one rule per list family of Deliverable 1 and no family is left without one; `theme-readability` still passes (evidence order: `none`).
+   - Done when: the section names one rule per list family of Deliverable 1 and no family is left without one; `theme-readability` still passes; the section names its contrast basis explicitly: either a divider contrast is set in `theme-readability.adoc` or the section says none is required (evidence order: `none`).
 3. **The shared pieces carry the rule**
    - What: put the rule into the pieces that already exist rather than into every view: `DataTable`, `KeyValueList`, `WorkListColumn`, `RowLink`,
      `RowMenu`, `SourceList`, `Card` (for a card list), and one shared style for a plain list row where none exists (a `Card`-like piece is
@@ -52,11 +56,11 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
    - What: replace the hand-drawn separation of the views the inventory marks as "own list": `ReportsView` (`.items-list` at `:1657`, `.report-card`
      at `:1664`; the nested `padding-left` of the epic and project groups must not hide the separator at 390 px), `InboxView`, `SystemView`,
      `SettingsView`, `CleanupView`, `CompletionReportView`, `EpicView`, `EpicDecompositionView`, `DecompositionReviewView`, `ProjectExplorerView`,
-     `StartView`, `DecisionView` and the onboarding screens that carry a list, as the inventory confirms; leave a view alone when its list
+     `StartView`, `DecisionView`, `OverviewView` (the running work rows and side jobs: three plans read as one block at 1024 px), `PlanView` and `NodeNarrative` (the child tasks and the plan tree), `ProcessDesigner` (the units and the block palette, today an alternating tint only), `PlanSettingsModal` with the findings and hold dialogs, `StepBar`, the palette's results in `CommandPalette` and the chat transcript, and the onboarding screens that carry a list, as the inventory confirms; leave a view alone when its list
      already satisfies the rule and say so in the landing report.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: the vocabulary lint and the component tests pass; `reports.spec.js` and `work-list.spec.js` pass; the landing report lists each view changed or left, with the reason (evidence order: `test-first`).
+   - Done when: the vocabulary lint and the component tests pass; `reports.spec.js` and `work-list.spec.js` pass; the landing report lists each view changed or left, with the reason, the views added from VA-52 included (evidence order: `test-first`).
 5. **Browser check**
    - What: every view of Deliverable 4 at 1440, 1024 and 390 px, `en` and `de`, light and dark, with at least five elements in each list and the
      longest title the mock offers; one `theme-readability` run for the separator colour; one before/after pair of the reports view in the landing report.
@@ -81,6 +85,7 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 - OBSERVED: about 50 `.svelte` files under `pm-web-app/src` carry `<ul>`, `<ol>`, `<li>`, `role="list"` or `role="listbox"` (the grep `grep -rlE "<ul|<ol|<li|role=\"list\"|role=\"listbox\"" --include=*.svelte pm-web-app/src` at `1d1e0295`); the components that are lists by name include `DataTable`, `KeyValueList`, `WorkListColumn`, `SourceList`, `RowLink`, `RowMenu`, `StepBar`, `Breadcrumb`
 - OBSERVED: `doc/design/web-app/components.adoc` names no list-separation rule (`grep -n "separator\|divider" doc/design/web-app/*.adoc` finds the border token and the nested-card divider only) — read at `1d1e0295`
 - HYPOTHESIS: the Audit Notary reference page separates its elements by a rule or a tint rather than by gap alone — confirm or refute by looking at the page in the browser (verify-at-outline); the reference is another project's app and may have moved: if it is not reachable, say so in the inventory and take the operator's description as the reference
+- HYPOTHESIS (Provenance, folded in 2026-12-13 from inbox message `claude-ui-visual-assessment-010`, PLAN-1's walk of every route at 1440/1024/390 px in both themes at `1d1e0295`; read by that session, not yet re-read here — verify-at-outline): VA-52 the lists named in Deliverable 4's added views are separated by space alone or not at all; VA-53 `theme-readability.adoc` sets no contrast for `--color-border`, so Deliverable 2's "the contrast the document requires for a divider" has no figure to point at.
 - Verify-first clause: before Deliverable 3, re-read `theme-readability.adoc` for the divider contrast; a separator colour that fails it is a defect of the rule, not a licence to add a colour.
 
 ## Expected Surface
@@ -104,6 +109,14 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 - OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
 - HYPOTHESIS: `pm-web-app/src/lib/views/EpicView.svelte`, `EpicDecompositionView.svelte`, `DecompositionReviewView.svelte`, `StartView.svelte` and the onboarding screens under `pm-web-app/src/lib/views/onboarding/` — they carry list markup (the grep) but whether their lists fail the rule is the inventory's finding (verify-at-outline)
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProcessDesigner.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/NodeNarrative.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/PlanSettingsModal.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/StepBar.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/CommandPalette.svelte`
+- OBSERVED: `doc/design/web-app/theme-readability.adoc`
 - OBSERVED: `pm-web-e2e/tests/reports.spec.js`
 - OBSERVED: `pm-web-e2e/tests/work-list.spec.js`
 - OBSERVED: `pm-web-e2e/tests/data-table.spec.js`

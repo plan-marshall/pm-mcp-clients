@@ -1,0 +1,103 @@
+# PLAN-10: Row anatomy, step bars, cards and page heads: slots, repeats and the menu
+
+epic: ui-improvements-2
+workstream: WS-03
+
+> Staged plan spec, one shippable unit. Staged 2026-12-13 from PLAN-1's visual assessment (`doc/claude_review/ux/visual-assessment-2026-12.adoc`, PR #829),
+> inbox messages `claude-ui-visual-assessment-005` (cluster CL-5, row anatomy) and `-006` (cluster CL-6, composition), kind `finding`, drained the same day. The operator chose
+> "merge by area, keep everything": the eleven deliverables of the two clusters are combined into six. This spec is SELF-SUFFICIENT. **It adds no dependency.**
+> Six deliverables, the cap. PLAN-5 owns the SEPARATION of lists (named, never repeated here); this plan is the rows' anatomy and the pages' composition.
+> Findings are PLAN-1's reading at `1d1e0295`; each binds here only after the same fact is read at HEAD.
+
+## Objective
+
+The rows and pages of the web app repeat, misplace and cut things. At 1024 px the running work rows reflow to three or four lines and the row menu "⋯" lands in a different place on
+each row; the inbox repeats each row's own title at the right, names decisions by a bare id and shows three rows "Drop the legacy endpoints" that look identical; the state dots of Running work,
+Projects and the epic's workstreams do not stand in one column; the decisions list cuts its triage facts with "…"; Cleanup repeats a group's name in its head and cuts its primary's label. Project
+onboarding's ten-step bar runs off the right edge even at 1440 px with every step saying "waiting"; start, the onboarding run and reports put a card in a card; System and Cleanup stack overline,
+title and subtitle without space; Setup numbers its aspects 1–4, 7; the plan settings dialog has three select widths. Fix them with a test that fails first for each.
+
+## Deliverables
+
+1. **The menu in the last slot, and a fixed state slot**
+   - What: the row menu "⋯" is the row's last element at every container width (`components-tags.adoc:292`), in `RowLink` and the views that draw their own rows; the state dots of Running work, Projects and the epic's workstreams stand in one column through `StatusLabel` `fixed` (`components-tags.adoc:102`). PLAN-5 Deliverable 3 changes `RowLink`: run after it.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `RowLink` or view test asserts "⋯" is the row's last element at every container width; tests assert `StatusLabel` `fixed` in the three lists (evidence order: `test-first`).
+2. **The inbox's right slot, the decisions' facts and the cleanup heads**
+   - What: with 18 waits the inbox repeats each row's own title at the right and names decisions by a bare id ("decision Q-009"), so three rows "Drop the legacy endpoints" look identical: the right slot names the act the row asks for and a decision row carries its title. The decisions list cuts its triage facts with "…": the facts wrap. Cleanup repeats a group's name in its head and cuts its primary's label: the group names itself once and the primary's label is whole.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: an `InboxView` test asserts the right slot names the act and a decision row carries its title; tests assert the facts wrap with no ellipsis, a group head names its group once and the primary's label is whole (evidence order: `test-first`).
+3. **The onboarding step bar and the start's step bar**
+   - What: project onboarding's ten-step bar runs off the right edge at 1440 px with no scroll cue, every step says "waiting", and title, bar and card start at three left edges: the bar fits or wraps, each step's state is stated once, one left edge. The start's step bar names only its first step, a lone "⋯" floats outside the card and "Chat" is a bare word: every step is named, the overflow stays in its act row, "Chat" is a button. PLAN-6 and PLAN-3 (parked) share `ProjectOnboardingView` or `StartView`: read the merge first.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `StepBar` or view test asserts the bar fits or wraps, each step's state once and one left edge; a test asserts every step named, the overflow inside its act row and "Chat" as a button (evidence order: `test-first`).
+4. **No card in a card, one act row**
+   - What: plan start and the onboarding run put a card in a card and the onboarding run has two act rows: a divider instead of a nested surface, one act row per step (`components.adoc:402`). The reports' nested card stays with PLAN-5 Deliverable 4.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: tests assert a divider instead of a nested surface in the start and the onboarding run, and one act row per step (evidence order: `test-first`).
+5. **Page heads of System and Cleanup, and the settings and dialog alignment**
+   - What: System and Cleanup stack overline, title and subtitle without space and the Runtime card mixes two key-value layouts: one head with its spacing, one key-value layout per card, the Models table at card width. Setup numbers its aspects 1–4, 7 (5–6 on Credentials), the plan settings dialog has three select widths, the projects hint is set at heading size and "All projects(by name)" lacks a space, Retention's buttons stand at different edges and "This browser" repeats each heading in its legend: aspect numbering per tab or none, one field width per dialog column, aligned act rows, no heading repeated in a legend, the projects hint in hint style with its space.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: tests assert one head with its spacing and one key-value layout per card on System and Cleanup; tests assert per-tab or no aspect numbering, one field width per dialog column, aligned act rows, no repeated heading in a legend and the hint's style and space (evidence order: `test-first`).
+6. **Browser check**
+   - What: the five row views (running work, inbox, projects, epic, decisions, cleanup), the onboarding screens, start, System, Cleanup, Settings and the plan settings dialog at 1440, 1024 and 390 px, `en` and `de`, light and dark; one before/after pair of the inbox and of the onboarding bar in the landing report.
+   - Persona: plan-marshall:persona-integration-tester
+   - Skills: pm-dev-frontend:javascript
+   - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
+
+## Standing Constraints
+
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
+- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21930 PM_WEB_PORT=21931 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21930`, app `21931`.
+- **No new dependency or plugin, and no new component** (a new component is the operator's decision: stop and report). Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. No raw `button`/`input` where the component vocabulary has the piece (`vocabularyLint`). Pre-1.0: no shim.
+- ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start.
+
+## Claim Labels
+
+- HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-5, findings VA-24 to VA-28 (VA-25 and VA-26 are major: row anatomy); cluster CL-6, findings VA-29 to VA-37 (VA-29 is major, VA-35 is polish: composition); which VA number belongs to which sentence is in the assessment document
+- OBSERVED: the assessment document is in PLAN-1's pull request #829; the screenshot names are in inbox messages `claude-ui-visual-assessment-005` and `-006`
+- HYPOTHESIS: the `Setup` aspects and the projects hint are drawn in `SettingsView.svelte` and `ProjectExplorerView.svelte` (verify-at-outline)
+
+## Expected Surface
+
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/RowLink.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/InboxView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte`
+- OBSERVED: `pm-web-app/src/lib/templates/TriagePage.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/CleanupView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/StepBar.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/StartView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/SystemView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/SettingsView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/PlanSettingsModal.svelte`
+
+## Dependencies and Sequencing
+
+- Depends on: none
+- Run after PLAN-5 Deliverable 3 (it changes `RowLink`); PLAN-5, PLAN-6, PLAN-7 and PLAN-9 share view files (measured with `corpus cross-check` after staging): sequence them, or take the hunks as two. PLAN-2 touches `DecisionView.svelte` and `SettingsView.svelte` for key handling.
+- Adjacent to: PLAN-5 owns the separators of the same lists.
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-10-web-row-anatomy-and-composition.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than
+its own `inbox/{sender}-{seq}` message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox
+message. The inbox exception's qualifiers and the sole sanctioned write mechanism are stated in
+`persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.

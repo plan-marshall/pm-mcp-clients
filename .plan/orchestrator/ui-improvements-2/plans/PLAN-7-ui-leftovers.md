@@ -1,0 +1,105 @@
+# PLAN-7: The leftovers of the closed epic: one epic head count and the tests that prove less than they say
+
+epic: ui-improvements-2
+workstream: WS-02
+
+> Staged plan spec, one shippable unit. Staged 2026-12-13 as the epic's ONE specialised leftover plan (standing rule of 2026-12-13): it takes the
+> landing-analysis findings of PLAN-261 of the closed epic `ui-improvements` (inbox messages `ui-improvements-orchestrator-001` and `-002`, kind `finding`,
+> drained the same day) and it is the place later leftovers of this epic go when no other staged plan works on a similar location. While it is `staged`
+> it may grow to 8 deliverables by `corpus append-deliverable`; once emitted it keeps its size. This spec is SELF-SUFFICIENT. **It adds no dependency.**
+> Five deliverables. Each finding below is a major, a false claim or a test that cannot fail; the minors and infos of those messages stay in the epic's
+> register (`epic.md`, section E) and in the closed epic's landing record.
+
+## Objective
+
+The closed epic's last cleanup plan (PLAN-261, #827, `41ae8ba3`) made the three places that name an epic's running plans share one helper,
+`runningPlanCount` (`pm-web-app/src/lib/display/projectCounts.ts`). Its landing analysis left two groups with no owner. First, the rule is not decided: the
+overview's epic head counts `pausing`, `waiting_for_you` and `held` as running, while the epic page's own breakdown counts `running` strictly, so one epic
+reads "2 running" on the overview and "1 running · 1 pausing" on its page, the helper's comment cites a design line that only lists states, and its test is
+titled "every state of the plan vocabulary" while it covers seven. Second, three tests prove less than their names say (the fixture test never reads the
+figure the web reads, the `matchMedia` restore is checked by nothing, `lastScrollKey` has no test that reddens without it). Decide the rule, put it in one
+place, make the three sites and the terminal agree, and make the tests able to fail.
+
+## Deliverables
+
+1. **The counting sentence is decided and stated once**
+   - What: the plan's OUTLINE asks the operator which states count as running in an epic's head: (a) `running` strictly, the others named as the epic page does; (b) every state that is not idle, as the helper does today; (c) an allowlist the design names. The answer is written as ONE sentence in `doc/design/shared/plan-overview.adoc` beside lines 77, 78 and 101, and the helper's comment (`projectCounts.ts`) and the overview's comment ("the one rule all three epic rows share") are made to say what the design states and what the app decided, not that the rule is "taken from the design's words" while the cited line only lists the states. Until the operator answers, the lane's rule (everything but `paused`, `staged`, `ended` runs) stands.
+   - Persona: plan-marshall:persona-documenter
+   - Skills: pm-documents:ref-asciidoc
+   - Done when: `plan-overview.adoc` carries one sentence stating which states count as running in an epic's head; the two comments name that sentence; the operator's answer is recorded in the landing report (evidence order: `none`).
+2. **One row source, and a rule that is not a denylist on an open string**
+   - What: the overview counts the project's top-level `plans` matched by `epic_id` or title (`OverviewView.svelte`), while the project explorer and the work column count the nested `epic.plans` (`ProjectExplorerView.svelte`, `WorkListColumn.svelte`); where the nested list is absent but the served count is above 0 the explorer and the column show neutral or 0. Make the three sites (and `EpicView.svelte`'s `countsText`, as far as Deliverable 1's sentence reaches it) read one row source. `NOT_RUNNING_STATES` is three states against an open string (`phase_state`), so `waiting`, `stalled`, `failed`, `aborted`, `done`, `merged`, `completed`, `shipped`, `cancelled`, `abandoned`, `handed_back` and any unknown state count as running: turn the rule into the allowlist Deliverable 1 decided, or test it against the full state vocabulary the app knows. Whether the real daemon fills the nested `plans` completely is unverified: say so in the landing report, never assume it.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a test fails when the nested list is absent and the top-level rows exist; `projectCounts.test.ts` covers every state the app knows by name and its title says what it covers (evidence order: `test-first`).
+3. **The terminal reads the same number**
+   - What: the terminal reads the server's `runningPlansCount` (`ProjectWorkLevel.java`, `StatusCommand.java`) and the server's rule is unspecified, so the two clients can differ for a pausing, held or waiting plan; the `pm-api` Javadoc of `ActiveEpicSummary` now describes the web's behaviour, which is out of place there. Derive the terminal's epic running count by the same rule where the data are on hand, or, where only the served figure exists, state the divergence as a lead for the daemon's owner in the landing report (never written into the daemon's repository from here). Move the divergence note out of the `pm-api` Javadoc. `staged_plans_count` is still the served field, so the head mixes a derived and a served figure: record that, change nothing about it.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: the terminal's epic running count follows the rule of Deliverable 1, or a test pins the served figure and the landing report names the divergence as a lead; the Javadoc of `ActiveEpicSummary` no longer describes the web (evidence order: `test-first`).
+4. **The fixture test and the restore are checked by something**
+   - What: `FixtureConsistencyTest` checks the `/api/v1/epics` list item against the epic resource's rows but never the project detail's `running_plans_count` (`fully-onboarded.json:216`), which is what the web reads; its name says "one running and one paused plan" and it asserts only the running count. Make it read every place the fixture counts and name what it asserts. In `WorkListColumn.test.ts` the `installMatchMedia` helper has one caller, so its start-of-case `toBe(originalMatchMedia)` cannot fail and removing the `afterEach` restore turns no test red: add the case that fails without the restore, and start the stub-installing case from a function the test itself controls.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: `FixtureConsistencyTest` goes red when `fully-onboarded.json:216` says 3; a `WorkListColumn` test goes red when the `afterEach` restore is removed (evidence order: `mutation-after`).
+5. **The scroll key, the row layout's keep path and the text guard**
+   - What: `lastScrollKey` in `WorkListColumn.svelte` has no test that reddens when it is removed: the effect keys on `rowSignature`, the resolved open id and `$narrowLayout`, so only a change of those keys reaches it; write that case, or remove the guard and say why in the landing report. `RowLayoutTest.java:106-122` covers the `index == 0` fallback; add the case for the `index > 0` keep path (`RowLayout.java:538-542`) with several facts segments. The repeated-text rule's dangling-hint alternative in `pm-web-e2e/tests/helpers/textGuard.js:55-58` would flag a plural or optional suffix such as `plan(s) done` as a key hint: fix the lookbehind so it does not, while `a) b) c)` is still found, and document the narrower enumerator form in the header of the helper.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a test goes red when `lastScrollKey` is removed or the landing report states why it was removed; a `RowLayoutTest` case covers the keep path; `text-guard.spec.js` passes `plan(s) done` and fails `a) b) c)` (evidence order: `test-first`).
+
+## Standing Constraints
+
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
+- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21930 PM_WEB_PORT=21931 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21930`, app `21931`.
+- **No new dependency or plugin, and no new component** (a new component is the operator's decision: stop and report). Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. No raw `button`/`input` where the component vocabulary has the piece (`vocabularyLint`). Pre-1.0: no shim.
+- ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start.
+
+## Claim Labels
+
+- HYPOTHESIS (read by the closing epic's orchestrator at `41ae8ba3`, not yet re-read here — verify-at-outline): `runningPlanCount` counts every state except `paused`, `staged`, `ended` as running (`projectCounts.ts:9`); the epic page's `countsText` counts `running` strictly (`EpicView.svelte:655-664`); the overview's rows come from the top-level `plans` (`OverviewView.svelte:1055-1068`), the explorer's and the column's from `epic.plans` (`ProjectExplorerView.svelte:1368`, `WorkListColumn.svelte:148,168`)
+- HYPOTHESIS (same source): `FixtureConsistencyTest.java:203-214` never reads `running_plans_count` of the project detail (`fully-onboarded.json:216`); `WorkListColumn.test.ts:285-316` and `:70-72` check the `matchMedia` restore by nothing; `RowLayoutTest.java:106-122` covers the `index == 0` path only; `textGuard.js:55-58` matches `plan(s)` as a key hint
+- OBSERVED: the PLAN-261 landing record is `landings/PLAN-261.md` of the closed epic `ui-improvements` (archived with it); the inbox messages `ui-improvements-orchestrator-001` and `-002` carry its points
+- Verify-first clause: before Deliverable 2 re-read the three sites and the epic page at HEAD; a site the later plans of this epic changed is re-grounded, not assumed.
+
+## Expected Surface
+
+- OBSERVED: `pm-web-app/src/lib/display/projectCounts.ts`
+- OBSERVED: `pm-web-app/src/lib/display/projectCounts.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.test.ts`
+- OBSERVED: `doc/design/shared/plan-overview.adoc`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectWorkLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/overview/ActiveEpicSummary.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/FixtureConsistencyTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/fully-onboarded.json`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/RowLayoutTest.java`
+- OBSERVED: `pm-web-e2e/tests/helpers/textGuard.js`
+- OBSERVED: `pm-web-e2e/tests/text-guard.spec.js`
+
+## Dependencies and Sequencing
+
+- Depends on: none
+- Overlaps with: PLAN-5, PLAN-6 and the area plans of WS-03 on `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte` and `WorkListColumn.svelte` (measured with `corpus cross-check` after staging; the figure is in the epic's queue annotation). It changes how rows are counted, they change how rows look: run it between them, or take the hunks as two.
+- Deliverable 1 holds a decision of the operator's, asked at the plan's outline with the options already written there.
+- Adjacent to: the epic's register section E, which holds the minors and infos of the same messages and of `ui-improvements-orchestrator-003` and `-004`; a later leftover is added here with `corpus append-deliverable` while the plan is staged.
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-7-ui-leftovers.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than
+its own `inbox/{sender}-{seq}` message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox
+message. The inbox exception's qualifiers and the sole sanctioned write mechanism are stated in
+`persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.

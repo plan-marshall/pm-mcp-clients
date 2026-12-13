@@ -49,6 +49,23 @@ or handed to its owner with a recorded reason.
   emitted before the operator has seen them. PLAN-2 and PLAN-4 both edit `doc/design/web-app/README.adoc`; PLAN-2 and PLAN-5 both touch
   `DecisionView.svelte` and `SettingsView.svelte`; PLAN-5 and parked PLAN-3 share five view files (`EpicView`, `EpicDecompositionView`,
   `DecompositionReviewView`, `StartView`, `DecisionView`).
+- PLAN-6 — staged 2026-12-13, lane `runbook`, WS-03: the identity marks of projects and epics, on the operator's word after two rounds of
+  design boards. Six deliverables, D1 first: it files the mark's store-schema ask to core's `pm-mcp-core-closure` inbox and lands core's ledger
+  itself (an operator-granted write outside this tree, stated in its Write-Boundary). Shares five code files with PLAN-5 (`WorkListColumn`,
+  `EpicView`, `InboxView`, `ProjectExplorerView`, `ReportsView`), so the two never run together; five with parked PLAN-3; three with PLAN-4;
+  one with PLAN-2.
+- PLAN-7 — staged 2026-12-13, lane `runbook`, WS-02: the epic's ONE shared leftover plan (standing rule of 2026-12-13). Five deliverables from the
+  PLAN-261 landing analysis of the closed epic (counting rule decided and stated once, one row source and an allowlist, the terminal agrees, the
+  fixture test and the `matchMedia` restore, the scroll key, the row layout's keep path and the text guard). Deliverable 1 holds an operator decision,
+  asked at its outline. It may grow to 8 while it is staged. Overlaps with PLAN-5, PLAN-6 and the area plans on `OverviewView`, `ProjectExplorerView`,
+  `EpicView` and `WorkListColumn`.
+- PLAN-8, PLAN-9, PLAN-10, PLAN-11 — staged 2026-12-13, lane `runbook`, WS-03: the findings of PLAN-1's visual assessment, "merge by area, keep everything"
+  (the operator's pick of three offered shapes): PLAN-8 the shell and the missing, empty and stopped places (clusters CL-1 and CL-2), PLAN-9 plan, report and list
+  columns at every width and the phone (CL-3 and CL-4), PLAN-10 row anatomy and composition (CL-5 and CL-6), PLAN-11 colour and German (CL-7 and CL-8). Six deliverables
+  each, the cap. Clusters CL-9 and CL-10 were folded into the staged PLAN-2 and PLAN-5 (no new deliverable; their Done-whens, surface and a Provenance line extended).
+  Measured in-epic overlap (code files shared, 2026-12-13): nearly every pair of the WS-03 view plans shares three to eleven, PLAN-5 x PLAN-10 eleven and PLAN-5 x PLAN-9
+  nine, so they run one at a time. Suggested order: PLAN-4, PLAN-5, then PLAN-8, PLAN-9, PLAN-10, PLAN-11, with PLAN-7, PLAN-6 and PLAN-2 where the operator wants them;
+  PLAN-8 follows PLAN-4 (`TopBar`), PLAN-9 follows PLAN-5 D4, PLAN-10 follows PLAN-5 D3 (`RowLink`). The order is a suggestion; the operator owns every emit.
 
 ## Decisions
 
@@ -96,6 +113,26 @@ or handed to its owner with a recorded reason.
   already placed in the plan. Do not write the dependency-declaration words in spec prose outside the `- Depends on:` bullet: the parser reads
   them as a stray declaration and marks the spec unreadable. Today's candidates: PLAN-2, PLAN-4 and PLAN-5 are staged (PLAN-1 is running, PLAN-3
   is parked, and a parked row is not staged, so it takes no addition); the findings PLAN-1 files go through this rule at the `analyze` that drains them.
+
+- 2026-12-13 — **Identity marks for projects and epics → STAGED as PLAN-6** (`identity-marks`, WS-03), on the operator's word ("create a plan
+  … add task for schema changes at core as well (pull, inbox of pm-mcp-core-closure, land). Add as well a task for updating the style guides").
+  The scheme was decided the same day over two rounds of boards (round 1: letters always present and unique among the active ones, a glyph only by
+  explicit choice and then in place of the letters, stacked tiles for epics; round 2: an epic's colour defaults to a tone of its project's
+  colour — the operator's lean V2 — and may be changed at setup, and the six open points "all as proposed"). Alternatives weighed for the epic
+  colour: the project's colour only (V1, cannot tell many epics apart), an own colour with the project's behind (V3) or beside (V4), a joined
+  lockup (V5), the view deciding (V6). The spec writes the scheme out in full, because the boards are local, git-ignored files of the operator's
+  machine and are never published. Core's part is asked, not built here: D1 writes `ui-improvements-orchestrator-NNN` to core's inbox and lands it.
+- 2026-12-13 — **Inbox drain: 14 messages → PLAN-2, PLAN-5 extended; PLAN-7 to PLAN-11 staged.** The operator: "the command landed", PLAN-1 delivered its
+  assessment (PR #829, `doc/claude_review/ux/visual-assessment-2026-12.adoc`, VA-01 to VA-56; the PR is still open, so PLAN-1's row stays `running` until its merge and
+  the landing analysis). Ten `claude-ui-visual-assessment` messages: CL-9 (keyboard, VA-48 to VA-51) folded into PLAN-2 (`/` moved fixed in D3, the skip link and the
+  focus after a palette navigation in D1, D5 and D6, three surface files added); CL-10 (VA-52, VA-53) folded into PLAN-5 (D1 seed, D2 contrast basis and structure, D4 eight
+  more views, eight surface files added). PLAN-5's Deliverable 2 cited "the contrast the document requires for a divider" and `theme-readability.adoc` sets none for
+  `--color-border`: the false claim is corrected in the spec. CL-1 to CL-8 became four area plans after an operator choice among three shapes ("merge by area, keep
+  everything"; the others were majors only and one plan per cluster): the proposed deliverables of each pair are combined to the cap of six, and every finding is kept. The
+  four `ui-improvements-orchestrator` messages of the closing epic: 001 and 002 (a false claim, a rule not decided, three tests that cannot fail) → PLAN-7, the one shared
+  leftover plan, since no staged plan works on those files' concern; 003 and 004 (minors and infos, leads) → register section E, none a deliverable under the standing rule.
+  Per-finding VA numbers are not repeated in the specs where the sentence-to-number map was not read; the assessment document holds it. PLAN-6 was staged by the
+  operator's other session during this time (it was in the working tree uncommitted; the epic's annotations and workstream charters of that session are committed with this change).
 
 ## Open Defects
 
@@ -184,6 +221,19 @@ line and § Decisions 2026-12-12 in the old epic). From PLAN-259: `vocabularyLin
 baseline and so no longer proves the scanner saw files, and `npm run lint` runs the vocabulary lint without `--error` (`package.json:25`), so only the
 vitest ratchet fails on a raw element; deliverable 2 of PLAN-259 named e2e specs `shell`, `theme` and `command-palette` that do not exist (the
 drivers are in `chrome.spec.js`).
+From the closing epic's last landing and its handle-open (2026-12-13, inbox messages `ui-improvements-orchestrator-003` and `-004`, leads, not re-read here;
+none is a major, a false claim or a cannot-fail test, so none is a deliverable): (1) `doc/claude_review/cross-cutting/plan.adoc:17-20,53-55` still names
+`text-guard-baseline.json`, a file that does not exist — fold into the next documentation plan that touches `doc/claude_review/cross-cutting/`; (2) the
+plan level's footer is defined twice, `TuiKeyRegistry.java:660-669` and `PlanViewLevel.java:221`, documented in `15-overview.adoc:363-375` — fold into
+the next plan that changes the terminal's footer; (3) `pm-api` branch coverage is recorded below the gate (0.72 to 0.73 against 0.80, old OD 4 (c),
+PLAN-159), in THIS repository and not owed to the engine, not re-measured: re-measure with `./mvnw verify -Pcoverage -pl pm-api -am` before staging, and it belongs with the
+held `pm-api-test-residue` family; (4) the `|Key |English |German` tables are still in 34 files under `doc/design` (ADR 002 bounds the conversion),
+`needs-and-find` is not converted, and `VoiceInput` is documented in `doc/design/web-app` but built nowhere in `pm-web-app/src` (old OD 25, PLAN-63; documents
+only); (5) `pm-web-e2e/tests/brand-s12-screenshots.spec.js` is skipped unless `PM_E2E_BRAND_SHOTS=1` and fails 16 of 17 cases with it per
+`verify-web-design-system.adoc:168,276-281` (old OD 27 R-1, PLAN-253): repair or delete, not run at HEAD; (6) `Toast.svelte` has no caller in the app, only its test
+and `routes/dev/components/+page.svelte` (info, checked). Stale in section B: "`RowLayout.cut` pinned by explorer tests only" — PLAN-261 D4 took the
+`index == 0` path; the `index > 0` keep path is Deliverable 5 of PLAN-7. `CC-V-04` (tab titles show ids) may be out of date, `namedTitle` in `routes.ts:215-275` uses names:
+re-ground it before staging; PLAN-8 Deliverable 1 cross-references it.
 
 **F. Owned outside this repository (leads, never staged here).** OD 1 (the harness gap: `total_tokens` and `plugin_version` unknown on opencode and
 antigravity; recurred on PLAN-258), OD 3 (plan-marshall's runbook lane, review gate and lessons), OD 4 (the engine, the documentation and the
