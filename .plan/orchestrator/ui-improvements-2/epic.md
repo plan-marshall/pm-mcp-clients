@@ -42,8 +42,10 @@ or handed to its owner with a recorded reason.
   `corpus dependencies` reads `indeterminate` (a declared dependency with no row fails closed). Rewrite the declaration to "none, all landed in
   `ui-improvements`" when the first deliverable is unparked; it is not a block today because the plan is parked.
 
-- PLAN-1 — Claude Code only, `parked` by design (decision 2026-12-13): the row's `lane` is not meaningful. Started by the operator in a worktree
-  of its own; never emitted by `next`. Transition to `shipped` through `analyze` when its landing message arrives.
+- PLAN-1 — Claude Code only (decision 2026-12-13): the row's `lane` is not meaningful. It was `parked` so `next` would not pick it; **unparked and
+  emitted the same day on the operator's word** ("emit the command for plan-01 (unpark therefore)"): the row is `launched`, not `running` (the
+  operator confirms the start). Worktree `.plan/local/worktrees/1-ui-visual-assessment`, branch `feature/1-ui-visual-assessment` from `origin/main`
+  `1d1e0295`, with `.plan/execute-script.py` copied in. Transition to `shipped` through `analyze` when its landing message arrives.
 - PLAN-2, PLAN-4, PLAN-5 — staged 2026-12-13, lane `runbook`. PLAN-2 holds four operator decisions as defaults (see its spec) and is not to be
   emitted before the operator has seen them. PLAN-2 and PLAN-4 both edit `doc/design/web-app/README.adoc`; PLAN-2 and PLAN-5 both touch
   `DecisionView.svelte` and `SettingsView.svelte`; PLAN-5 and parked PLAN-3 share five view files (`EpicView`, `EpicDecompositionView`,

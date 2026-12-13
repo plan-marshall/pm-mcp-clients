@@ -26,7 +26,7 @@ plan `plan-12-keyboard-shortcuts`, drained from the inbox the same day).
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-1 | parked | The visual assessment. Claude Code only: a direct session, never emitted as a lane. Its findings are filed to this epic's inbox and staged as plans by `analyze`. |
+| PLAN-1 | launched | The visual assessment. Claude Code only: a direct session, never emitted as a lane; emitted 2026-12-13. Its findings are filed to this epic's inbox and staged as plans by `analyze`. |
 | PLAN-2 | staged | Keyboard shortcuts: one registry, one help, the existing keys moved in. |
 | PLAN-4 | staged | The live/connection badge is removed. |
 | PLAN-5 | staged | Every list type separates its elements; inventory first. |
