@@ -170,8 +170,9 @@ with the keyboard alone (key presses).
 |*Change one block and place it* |*about 12* |*7* |*about 45* |
 |===
 
-The agreed design brings the same task to about 8 acts with the mouse and about 18 keys (one key from the text to the
-flow, at most three arrows to any state, one key back).
+The agreed design brings the same task to about 8 acts with the mouse and about 18 keys: one key from the text to the
+flow, one arrow per state in the order of the text, one key back. The 18 keys assume the state to change is at most
+three states from the cursor's; further away, `/` and the state's name reach it in the name's length plus two keys.
 
 [#reading]
 == The Design Read Against the Code
@@ -236,7 +237,7 @@ pair, and the ratings.
 |Alternative |The idea |Rated
 
 |A · the repaired baseline |Today's three panes with every part repaired; the structure becomes an outline walked with the arrow keys, each transition a link to its target, each call opening the called unit. The flow is read row by row, not seen. |Task about 9 acts and 24 keys; one key to the outline; flow seen at a glance: no; phone good; cost and risk low (one new component, the outline tree).
-|B · the flow beside the text |The structure pane becomes a drawing aligned to the text: each state a node at the height of its first line, the order a spine, a jump or a loop an arc in a lane of its own with its outcome word and `↺`; text and drawing scroll as one, so they cannot drift; no layout algorithm. The units, the blocks and the frontmatter share a left panel with tabs. |Task about 8 acts and 18 keys; one key to the flow and at most three arrows to any node, one key back; flow seen: yes; phone good; cost and risk medium (one new component, the rail, no library; the arcs need core's targets and lines).
+|B · the flow beside the text |The structure pane becomes a drawing aligned to the text: each state a node at the height of its first line, the order a spine, a jump or a loop an arc in a lane of its own with its outcome word and `↺`; text and drawing scroll as one, so they cannot drift; no layout algorithm. The units, the blocks and the frontmatter share a left panel with tabs. |Task about 8 acts and 18 keys; one key to the flow, one arrow per state or `/` and the name, one key back; flow seen: yes; phone good; cost and risk medium (one new component, the rail, no library; the arcs need core's targets and lines).
 |C · two views of one unit |The work area shows the text or a free layered graph, one at a time, with a switch, an inspector, pan, zoom, fit and a minimap. |Task about 10 acts and 22 keys (two switches); spatial arrows; clearest picture of branches; text and flow never side by side; phone fair; cost and risk high (a layout dependency or own layout code; graph, minimap, inspector, switch).
 |D · flow first |A canvas that edits by writing the text: a block dropped on an edge, an outcome dragged to a node, a node renamed in place; the text in a drawer. |Task about 7 acts and 20 keys; a connect mode for the keyboard; phone weak (no canvas); cost and risk very high (drag and drop, source ranges from core, likely a canvas library).
 |===
@@ -335,13 +336,17 @@ drawing follows the runtime's parse (PDA `#editor` stays).
 * Every mark's hit target is larger than the mark: at least 24 × 24 px.
 
 *The first step, before core sends the targets and the lines.* The client must not parse the text, and the validate
-answer carries `outcomes` as display strings only. Until core sends each outcome's target and each state's line (DR-4),
+answer carries `outcomes` as display strings and `entries` as names only. Until core sends each outcome's target, each
+state's line and each entry's bound state and line (DR-4),
 the rail draws: the states in the order of the text, joined by a quiet line (1.5 px `border-strong`, no arrow heads, no
 words), because the order is not a transition; each node's call or job and a third row with its outcome words in
 `muted` (the targets stand on the same lines of the text beside); the entries and the exits as pills. Without the line
 the nodes stand evenly spaced, not at their lines, and the pane scrolls on its own. One line in the pane's head says
 so: _The transitions are drawn once the runtime sends them; they stand in the text beside._ Following a transition is
-not offered in the first step.
+not offered in the first step. The cursor's node, a finding's node (DE-09) and _Enter_ on a node keep today's lookup of
+each state's first line: the state ids come from the runtime, and the client finds the line that opens each of them
+(PD:221-237); it reads no outcome and no binding from the text. A finding is marked on the state whose range holds its
+line.
 
 *The whole rail (with core's field).* Each node stands at the height of its state's first line, the spine and the arcs
 are drawn, and an outcome can be followed.
@@ -384,7 +389,8 @@ then each state with its line, and inside it its call (the called unit's icon an
 job, and its outcomes (the outcome word, `→`, the target state as a link, or the exit icon and the exit's name). The
 keys are the tree pattern's: `↓` `↑` move, `→` opens a state's rows, `←` closes them, `Enter` on a link follows it,
 `Alt`+`←` goes back, `/` finds. A screen reader is given the outline; the drawing has the name _The flow of {unit}_ and
-points to it. A selected row has the ground and the 3 px bar.
+points to it. A selected row has the ground and the 3 px bar. In the first step an outcome shows its words without a
+link and an entry its name only; the links to the target and to the bound state come with core's field (DR-4).
 
 [#agreed-band]
 === The Validation Band
@@ -526,16 +532,18 @@ The agreed design implies these changes; this review makes none of them.
 == Findings and Parts to Clusters
 
 Each cluster went to the epic `ui-improvements-2` as one inbox message from `claude-designer-redesign`; each is sized
-for one plan of at most six deliverables.
+for one plan of at most six deliverables. The addendum `claude-designer-redesign-006` carries the review's corrections
+to DR-1 and DR-4: the first step keeps today's lookup of a state's first line, and the outline's links and the entry
+bindings move to DR-4.
 
 [cols="2,3,4,4",options="header"]
 |===
 |Cluster and message |Name |Findings |Parts of the Agreed Design
 
-|DR-1 (`claude-designer-redesign-001`) |The flow rail and the outline, first step, in the designer and the plan view |DE-01 (first step), DE-02 (first step), DE-05, DE-09, DE-18, DE-31 |<<agreed-flow>> without core's field, <<agreed-outline>>, <<agreed-plan>> (first step), the two icons, the selection rule, <<agreed-colours>>, the keys of <<agreed-texts>> for the flow and the plan view
+|DR-1 (`claude-designer-redesign-001`) |The flow rail and the outline, first step, in the designer and the plan view |DE-01 (first step), DE-02 (first step), DE-05, DE-09, DE-18, DE-31 |<<agreed-flow>> without core's field, <<agreed-outline>> without its links, <<agreed-plan>> (first step), the two icons, the selection rule, <<agreed-colours>>, the keys of <<agreed-texts>> for the flow and the plan view
 |DR-2 (`claude-designer-redesign-002`) |Ways in, the left panel and the head |DE-04, DE-12, DE-15, DE-16, DE-19, DE-20, DE-25, DE-26, DE-27, DE-28 |<<agreed-layout>>, <<agreed-panel>>, the route's `unit` and `level`
 |DR-3 (`claude-designer-redesign-003`) |The text, the validation, placing and the phone |DE-03, DE-06, DE-07, DE-08, DE-10, DE-11, DE-13, DE-14, DE-22, DE-23, DE-24, DE-29 |<<agreed-text>>, <<agreed-band>>, <<agreed-place>> (without the flow strip), <<agreed-phone>>
-|DR-4 (`claude-designer-redesign-004`) |The whole rail: the request to core and the client after it |DE-01 (arcs, follow, open a call), DE-02 (edges, loops, branches not taken) |the whole rail, opening a call with its path, the plan layout call, the flow strip of <<agreed-place>>
+|DR-4 (`claude-designer-redesign-004`) |The whole rail: the request to core and the client after it |DE-01 (arcs, follow, open a call), DE-02 (edges, loops, branches not taken) |the whole rail, the outline's links to targets and bound states, opening a call with its path, the plan layout call, the flow strip of <<agreed-place>>
 |Folds (`claude-designer-redesign-005`) |Into staged plans |DE-17 to PLAN-8; DE-30 to PLAN-9; DE-21 and DE-32 to PLAN-11; DE-33 to PLAN-7 |–
 |===
 
