@@ -117,8 +117,8 @@ under `CC-V-03`, not by the guard. The check's `How` also still says `-Pintegrat
 Playwright; the run is `npm run test:theme` plus the `chromium` project, and the `How` is stale.
 _Note of 2026-12-13 (PLAN-261):_ the guard now carries a seventh rule, `repeated-text`, for CC-F-05's shapes a single
 text can show — a repeated word or phrase and a dangling terminal key hint — proven on synthetic pages by
-`text-guard.spec.js` (one case per shape, plus a case that shows a list marker, a heading with its own body and a count
-of one stay silent). The row's verdict above is the run of 2026-12-10 and stands as history; a new run of the same
+`text-guard.spec.js` (one case that names all three shapes, plus a case that shows a list marker, a heading with its own
+body and a count of one stay silent). The row's verdict above is the run of 2026-12-10 and stands as history; a new run of the same
 assertion is green on every declared view in `de` and `en` (`0 - none` per view, `PLAN-261`'s progress record).
 
 |link:../cross-cutting/verification.adoc[CC-V-02]
