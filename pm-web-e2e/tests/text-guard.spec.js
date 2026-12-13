@@ -87,9 +87,10 @@ test.describe('Text guard rules', () => {
       .filter((violation) => violation.rule === 'repeated-text')
       .map((violation) => violation.word);
 
-    expect(words).toContain('ended ended');
-    expect(words).toContain('r)');
-    expect(words).toContain('Du kannst jederzeit aufhören. Du kannst jederzeit aufhören');
+    // Soft assertions: one run names every shape the rule misses, not only the first.
+    expect.soft(words).toContain('ended ended');
+    expect.soft(words).toContain('r)');
+    expect.soft(words).toContain('Du kannst jederzeit aufhören. Du kannst jederzeit aufhören');
   });
 
   test('reads a list marker, a heading with its body and a count of one as no repeat', async ({
