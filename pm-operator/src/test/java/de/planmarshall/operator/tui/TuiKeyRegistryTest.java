@@ -20,6 +20,7 @@ import de.cuioss.test.generator.junit.EnableGeneratorController;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -180,42 +181,56 @@ class TuiKeyRegistryTest {
     }
 
     @Test
-    @DisplayName("a German footer keeps every cell that fits beside the ? more tail, at the real width")
-    void germanFooterKeepsAFittingCellThroughTheLayout() {
+    @DisplayName("a footer keeps every cell that fits beside the ? more tail, at the real width, in both languages")
+    void footerKeepsAFittingCellThroughTheLayout() {
         var failures = new ArrayList<String>();
-        for (var kind : FIVE_LEVELS) {
-            var full = List.of(TuiKeyRegistry.footer(kind, "de", 0).split(TuiKeyRegistry.SEPARATOR));
-            var help = TuiKeyRegistry.helpCell("de");
-            var more = TuiKeyRegistry.moreCell("de");
-            var layout = new TuiLayout("de");
-            var title = Generators.letterStrings(4, 8).next();
-            var rowId = "row-" + Generators.letterStrings(4, 8).next();
-            var rowLabel = Generators.letterStrings(4, 8).next();
-            var screen = new TuiScreen(title, kind, List.of(TuiRow.leaf(rowId, rowLabel)), 0, "", false, true,
-                                0);
-            for (var columns = 20; columns <= 120; columns++) {
-                // The frame reserves the terminal's last column before it fits the footer.
-                var width = columns - 1;
-                var rendered = layout.render(screen, columns, 10).getLast().toString().stripTrailing();
-                var parts = List.of(rendered.split(TuiKeyRegistry.SEPARATOR, -1));
-                if (!more.equals(parts.getLast())) {
-                    continue;
-                }
-                var kept = parts.subList(0, parts.size() - 1);
-                var next = full.stream().filter(cell -> !help.equals(cell) && !kept.contains(cell)).findFirst()
-                                    .orElse(null);
-                if (next == null) {
-                    continue;
-                }
-                var withNext = new ArrayList<>(kept);
-                withNext.add(next);
-                var candidate = String.join(TuiKeyRegistry.SEPARATOR, withNext) + TuiKeyRegistry.SEPARATOR + more;
-                if (TuiLayout.displayWidth(candidate) <= width) {
-                    failures.add(kind + " at " + columns + " columns drops " + next + ": " + rendered);
+        // The widths that reach the check, per locale: a test that never reaches it would pass
+        // without exercising `fit` at all, so the count is asserted below.
+        var reaching = new LinkedHashMap<String, Integer>();
+        for (var locale : List.of("de", "en")) {
+            reaching.put(locale, 0);
+            var help = TuiKeyRegistry.helpCell(locale);
+            var more = TuiKeyRegistry.moreCell(locale);
+            var layout = new TuiLayout(locale);
+            for (var kind : FIVE_LEVELS) {
+                var full = List.of(TuiKeyRegistry.footer(kind, locale, 0).split(TuiKeyRegistry.SEPARATOR));
+                var title = Generators.letterStrings(4, 8).next();
+                var rowId = "row-" + Generators.letterStrings(4, 8).next();
+                var rowLabel = Generators.letterStrings(4, 8).next();
+                var screen = new TuiScreen(title, kind, List.of(TuiRow.leaf(rowId, rowLabel)), 0, "", false,
+                                    true, 0);
+                for (var columns = 20; columns <= 120; columns++) {
+                    // The frame reserves the terminal's last column before it fits the footer.
+                    var width = columns - 1;
+                    var rendered = layout.render(screen, columns, 10).getLast().toString().stripTrailing();
+                    var parts = List.of(rendered.split(TuiKeyRegistry.SEPARATOR, -1));
+                    if (!more.equals(parts.getLast())) {
+                        continue;
+                    }
+                    var kept = parts.subList(0, parts.size() - 1);
+                    var next = full.stream().filter(cell -> !help.equals(cell) && !kept.contains(cell))
+                                        .findFirst().orElse(null);
+                    if (next == null) {
+                        continue;
+                    }
+                    reaching.merge(locale, 1, Integer::sum);
+                    var withNext = new ArrayList<>(kept);
+                    withNext.add(next);
+                    var candidate = String.join(TuiKeyRegistry.SEPARATOR, withNext) + TuiKeyRegistry.SEPARATOR
+                                        + more;
+                    if (TuiLayout.displayWidth(candidate) <= width) {
+                        failures.add(kind + " at " + columns + " columns drops " + next + ": " + rendered);
+                    }
                 }
             }
         }
-        assertTrue(failures.isEmpty(), String.join("\n", failures));
+        assertAll(
+                            () -> assertTrue(failures.isEmpty(), String.join("\n", failures)),
+                            () -> assertTrue(reaching.get("de") > 0,
+                                                "no German width reached the check: " + reaching),
+                            () -> assertTrue(reaching.get("en") > 0,
+                                                "no English width reached the check: " + reaching)
+        );
     }
 
     @Test

@@ -1146,9 +1146,6 @@ public final class AnswerCommand implements Callable<Integer> {
     }
 
     private static @Nullable DecisionChatTarget chatTarget(DecisionEnvelope envelope) {
-        if (envelope.isWaiver()) {
-            return null;
-        }
         if (envelope.scope() == DecisionScope.PLAN && notBlank(envelope.plan())) {
             var planId = Objects.requireNonNull(envelope.plan(), PLAN_KEY);
             return new DecisionChatTarget("plan-decision", planId + "/" + envelope.id(), planId);
