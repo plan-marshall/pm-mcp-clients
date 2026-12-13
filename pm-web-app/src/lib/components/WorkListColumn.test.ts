@@ -13,6 +13,7 @@ import {
 } from '../api/client';
 import * as runtime from '../stores/runtime';
 import * as history from '../navigation/history';
+import { makeRuntimeState } from '../test/runtimeState';
 
 describe('WorkListColumn component', () => {
   const mockDetail: ProjectDetailResponse = {
@@ -57,14 +58,21 @@ describe('WorkListColumn component', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    // The runtime store lives in its module and survives a case: a case that names a task or an
+    // epic would otherwise hand that state to the next one, which then finds a second link to the
+    // same epic and fails on the order of the file. Every case starts from the shared state.
+    runtime.runtimeStore.set(makeRuntimeState());
   });
 
   // `installMatchMedia` assigns `window.matchMedia` directly, which `vi.restoreAllMocks` does not
   // undo; the function the environment had (jsdom's own, which may be absent) is put back after
-  // every case, so a stub never leaks into the next one.
+  // every case, so a stub never leaks into the next one. The assertion rides in the hook, not in a
+  // case of its own: a case that only compared the original with itself would pass in one order of
+  // the file and fail in another.
   const originalMatchMedia = window.matchMedia;
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
+    expect(window.matchMedia).toBe(originalMatchMedia);
   });
 
   it('renders loading skeleton while fetching project detail', () => {
@@ -104,6 +112,34 @@ describe('WorkListColumn component', () => {
 
     const otherLink = screen.getByRole('link', { name: /Staged Plan/i });
     expect(otherLink).not.toHaveAttribute('aria-current');
+  });
+
+  it('reads an epic as running from its own rows, never from the server count', async () => {
+    // The `fully-onboarded` shape: one running and one paused plan. The field a stale fixture
+    // serves says nothing runs; the rows say one does, and the rows are what the row shows.
+    const detail: ProjectDetailResponse = {
+      project_id: 'pm-mcp-clients',
+      display_name: 'pm-mcp-clients',
+      plans: [],
+      epics: [
+        {
+          epic_id: 'relay-hardening',
+          title: 'Relay Hardening',
+          running_plans_count: 0,
+          staged_plans_count: 1,
+          plans: [planRow('fix-relay', 'Fix Relay Transport'), pausedPlanRow()],
+        },
+      ],
+      alongside_landings: [],
+    };
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(detail);
+
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+
+    await waitFor(() => expect(screen.getByTestId('work-item-relay-hardening')).toBeInTheDocument());
+
+    const row = screen.getByTestId('work-item-relay-hardening');
+    expect(row.querySelector('.status-label--running')).not.toBeNull();
   });
 
   /** Gives a rendered row the box a browser would report, so a scroll can be measured in jsdom. */
@@ -153,7 +189,7 @@ describe('WorkListColumn component', () => {
     };
   }
 
-  it('keeps the place a reader scrolled to when a live refresh redraws the rows (D2, D-2)', async () => {
+  it('keeps the place a reader scrolled to when the rows are read again with the same ids (D2, D-2)', async () => {
     const detailMock = vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
     const { rerender } = render(WorkListColumn, {
@@ -173,8 +209,10 @@ describe('WorkListColumn component', () => {
     column.scrollTop = 20;
 
     // A live refresh arrives: the detail is read again and the mock answers a new object with the
-    // same row ids, one row's text changed. The rows are the same list, so the column keeps the
-    // place the reader chose instead of pulling them back to the open row.
+    // same row ids, one row's text changed. The case is re-rendered with equal props, which is what
+    // a parent passing equal values does: the component's effect keys on the row list and the open
+    // row, both unchanged, so it does not run again at all and the place the reader chose stands.
+    // What a changed row list or open row does is the next case's subject.
     const refreshed: ProjectDetailResponse = {
       ...mockDetail,
       plans: mockDetail.plans.map((plan) =>
@@ -269,13 +307,10 @@ describe('WorkListColumn component', () => {
     await tick();
     // Shown again, the column puts the open row inside its window.
     expect(column.scrollTop).toBe(60);
-  });
 
-  it('restores the matchMedia the environment had after a case that replaced it (D3)', () => {
-    // The case above runs before this one and replaces `window.matchMedia`; the afterEach hook puts
-    // back the function the environment had (jsdom's own, absent here), so the next case starts from
-    // the unchanged environment.
-    expect(window.matchMedia).toBe(originalMatchMedia);
+    // The case really replaced the environment's function, so the hook's restore and its assertion
+    // measure something: the check would be worthless if the stub had never been installed.
+    expect(window.matchMedia).not.toBe(originalMatchMedia);
   });
 
   it('replaces the address when a sibling plan is clicked (D4)', async () => {
@@ -349,6 +384,11 @@ describe('WorkListColumn component', () => {
       tasks_total: 3,
       ...(epicId ? { epic_id: epicId } : {}),
     };
+  }
+
+  /** @returns a plan row the runtime reports as paused */
+  function pausedPlanRow(): ActivePlanSummary {
+    return { ...planRow('relay-metrics', 'Relay metrics'), phase_state: 'paused' };
   }
 
   /**

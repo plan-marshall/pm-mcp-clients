@@ -1039,9 +1039,24 @@ describe('the one project page', () => {
         {
           epic_id: 'epic-1',
           title: 'Epic Title',
-          running_plans_count: 2,
+          // The server's count is not what the row shows: the rows count, and one running and one
+          // paused plan are one running plan (the `fully-onboarded` shape).
+          running_plans_count: 3,
           staged_plans_count: 0,
-          plans: [],
+          plans: [
+            {
+              plan_id: 'plan-running',
+              title: 'Running Plan',
+              current_phase: 'execute',
+              phase_state: 'running',
+            },
+            {
+              plan_id: 'plan-paused',
+              title: 'Paused Plan',
+              current_phase: 'execute',
+              phase_state: 'paused',
+            },
+          ],
         },
       ],
       alongside_landings: [],
@@ -1067,8 +1082,9 @@ describe('the one project page', () => {
     render(ProjectExplorerView);
 
     const workPanel = await screen.findByTestId('project-page-work');
-    // Epic row should say "2 plans", NOT "2 plans · 0 epics"
-    expect(within(workPanel).getByText('2 plans')).toBeVisible();
+    // Epic row says what its rows give — one running plan — NOT the server's 3, and NOT
+    // "1 plan · 0 epics"
+    expect(within(workPanel).getByText('1 plan')).toBeVisible();
     expect(within(workPanel).queryByText(/0 epics/)).toBeNull();
 
     // Plan row should carry needs marker

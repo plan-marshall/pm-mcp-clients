@@ -27,7 +27,9 @@ import de.planmarshall.api.json.JsonTree;
  * @param epicId             unique identifier of the epic
  * @param title              title of the epic
  * @param runningSince       timestamp when epic started running
- * @param runningPlansCount  number of actively running plans
+ * @param runningPlansCount  number of actively running plans, as the serving runtime counts them; a
+ *                           client that draws the epic's plans derives its figure from those rows
+ *                           and reads no count from this field
  * @param stagedPlansCount   number of staged/scheduled plans
  * @param plansDone          number of plans shipped/completed
  * @param plansTotal         total number of plans in the epic

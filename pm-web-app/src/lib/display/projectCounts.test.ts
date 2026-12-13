@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { projectCountsText } from './projectCounts';
+import { projectCountsText, runningPlanCount } from './projectCounts';
 import type { Translate } from './index';
-import type { ProjectSummary } from '../api/client';
+import type { ActivePlanSummary, ProjectSummary } from '../api/client';
 
 /** @returns the key with its parameters, so a test can read which sentence was chosen */
 const translate: Translate = (key, params) =>
@@ -63,5 +63,39 @@ describe('projectCountsText', () => {
     );
 
     expect(text).toBe('overview.project.epics_only {"epics":2}');
+  });
+});
+
+describe('runningPlanCount', () => {
+  /** @returns a plan row in the given state */
+  function plan(phaseState: string): ActivePlanSummary {
+    return {
+      plan_id: `pln-${phaseState}`,
+      title: `A ${phaseState} plan`,
+      current_phase: 'execute',
+      phase_state: phaseState,
+    };
+  }
+
+  it('counts every state of the plan vocabulary that is running work', () => {
+    const counted = ['running', 'pausing', 'waiting_for_you', 'held'].map(plan);
+
+    expect(runningPlanCount(counted)).toBe(4);
+  });
+
+  it('leaves out the paused, staged and ended plans', () => {
+    const notCounted = ['paused', 'staged', 'ended'].map(plan);
+
+    expect(runningPlanCount(notCounted)).toBe(0);
+  });
+
+  it('counts the fully-onboarded shape — one running and one paused plan — as one', () => {
+    expect(runningPlanCount([plan('running'), plan('paused')])).toBe(1);
+  });
+
+  it('reads no plans and no rows as none, never as an error', () => {
+    expect(runningPlanCount([])).toBe(0);
+    expect(runningPlanCount(null)).toBe(0);
+    expect(runningPlanCount(undefined)).toBe(0);
   });
 });
