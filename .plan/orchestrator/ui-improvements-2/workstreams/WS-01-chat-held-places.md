@@ -29,4 +29,4 @@ of ended work shipped as PLAN-260 there.
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-3-web-chat-held-places | parked | four deliverables, each unparked on the operator's word when its block is gone; D1 first, D4 last |
+| PLAN-3-web-chat-held-places | parked | four deliverables, each unparked on the operator's word when its block is gone; D1 first, D4 last. Shares five code files with WS-03's PLAN-6 (`MockRuntimeEngine.java`, `api/client.ts`, `EpicView`, `OverviewView`, `ProjectOnboardingView`, 2026-12-13): re-ground against PLAN-6's merge before unparking. |

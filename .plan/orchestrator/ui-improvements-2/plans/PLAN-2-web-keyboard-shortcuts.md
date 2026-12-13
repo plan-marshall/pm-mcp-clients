@@ -29,7 +29,7 @@ view) is still open. Build one registry that holds every binding with its scope,
      in the landing report, never write it here.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
-   - Done when: the table has a reason in every row and a binding or `none` in every row; the four decisions are recorded as taken (evidence order: `none`).
+   - Done when: the table has a reason in every row and a binding or `none` in every row; the four decisions are recorded as taken; the table starts from the key table of `doc/design/web-app/navigation.adoc:236-258` and records for each of its rows `bound` or `amended`, and it carries the skip link and the focus after a palette navigation as rows (folded in from VA-49 to VA-51, see Provenance) (evidence order: `none`).
 2. **The registry and its tests, before any component changes**
    - What: `pm-web-app/src/lib/components/shortcuts.ts` holds every binding with its scope (global, a lens, a sheet, a dialog), a label key and a handler, one
      listener per scope; it renders the visible hint (`⌘` on macOS, `Ctrl` elsewhere) and the `aria-keyshortcuts` string. The rules (copy these, they are the
@@ -44,7 +44,7 @@ view) is still open. Build one registry that holds every binding with its scope,
    - What: first an explicit sweep of every `.svelte` and `.ts` file for private key handling (`git grep -nE "onkeydown|on:keydown|svelte:window|addEventListener\(['\"]key" -- pm-web-app/src`, minus tests; a grep done earlier is not trusted: the Audit Notary plan found a fourth window-level listener its earlier spec missed), recorded as a list in the landing report with the disposition of each (`moved`, `element-level widget key, stays`, `removed`). Then move: the palette (`Ctrl/Cmd+K`, only without Alt or Shift), the filter `/`, the dialog save and Escape, the act menu, the template keys and the decision detail's keys. An element-level key of one control (arrows, Enter and Escape inside a combobox, radio group, number field) is the widget pattern and stays with its element. `ChatPanel.svelte:85` is left alone: PLAN-3 deletes the file. A component no longer tests `event.key` for a shortcut itself.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
-   - Done when: every existing component test of a moved key passes unchanged; each moved key has one registry test that runs its act; the sweep list is in the landing report (evidence order: `test-first`).
+   - Done when: every existing component test of a moved key passes unchanged; each moved key has one registry test that runs its act; the sweep list is in the landing report; the `/` key is moved FIXED, not unchanged: a registry test asserts that `/` focuses the filter on a view that has one and opens the palette elsewhere, as `navigation.adoc:250` and `view-density-and-filtering.adoc:62` say (VA-48; today the palette's capture-phase listener takes `/` first) (evidence order: `test-first`).
 4. **The help, the hint on the act, the palette, the setting**
    - What: a help dialog (`ShortcutHelp.svelte`, a `Dialog`, no new piece beyond it) listing every binding of the current place, grouped by scope, opened with the help key and from the command palette; the palette shows each command's binding beside it; a `shortcut` prop on `Button` and `Link` that sets the tooltip text and `aria-keyshortcuts` from the registry; ONE general setting in Settings ("Single-key shortcuts", default on) that switches the single-character bindings off (Deliverable 2's rule). All strings in `en` and `de` in the catalogue.
    - Persona: plan-marshall:persona-implementer
@@ -54,12 +54,12 @@ view) is still open. Build one registry that holds every binding with its scope,
    - What: from the table of Deliverable 1, through the registry only: create on the list columns, save on the sheets that save (only when the sheet holds changes, and never a status act such as submit for review or release), go-to-lens, the decision detail's digit choice (`UX-P-06`), next/previous where a pager exists. Each bound act carries `aria-keyshortcuts` and a tooltip that names the keys.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
-   - Done when: one test per binding asserts that it runs its act and that it does nothing in a text field without a modifier; the `UX-P-06` test asserts the digit picks the option the label names (evidence order: `test-first`).
+   - Done when: one test per binding asserts that it runs its act and that it does nothing in a text field without a modifier; the `UX-P-06` test asserts the digit picks the option the label names; a `CommandPalette` test asserts that after a result is opened the focus is on the opened object's heading (`navigation.adoc:261`, VA-49), and the skip link is the first focusable element of the shell (WCAG 2.4.1, VA-50) (evidence order: `test-first`).
 6. **The keyboard-only workday path, run early; and the Escape trap**
    - What: one Playwright spec `pm-web-e2e/tests/keyboard.spec.js` that drives search, go to a lens, create, save and close by keyboard only; write it in the same task as Deliverable 4 and RUN it then, not at the end (the Audit Notary spec failed at its first run and its later steps had never executed). Check the Escape interaction first: if any tooltip layer or hover advisory dismisses on Escape and cancels the key (WCAG 1.4.13), a dialog opened by keyboard with its Close button focused needs two presses; show the advisory only for `:focus-visible` focus, and accept two presses only on the operator's word.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
-   - Done when: `keyboard.spec.js` passes under `-Pe2e` on the final head and its first run is recorded in the landing report; the Escape check states what the app does today (evidence order: `none`).
+   - Done when: `keyboard.spec.js` passes under `-Pe2e` on the final head and its first run is recorded in the landing report; the Escape check states what the app does today; the spec also checks the skip link and the focus after a palette navigation (evidence order: `none`).
 
 ## Decisions taken from the Audit Notary plan (binding unless the operator answers otherwise at emit)
 
@@ -91,6 +91,7 @@ The four questions that changed that plan's design; the answers below are THAT p
 - OBSERVED: `doc/design/web-app/interaction-affordances.adoc:60` names "shortcut" as a word a hover advisory may carry, and nothing defines a binding — read at `1d1e0295`
 - HYPOTHESIS: the Audit Notary plan's reported behaviours (a tooltip that swallows Escape; a platform-dependent `aria-keyshortcuts` breaking unrelated tests; a non-Latin layout breaking `event.key` matching) also occur in this app — confirm or refute in `pm-web-app/src/lib/components/Dialog.svelte:228` and the advisory code of `interaction-affordances.adoc` (verify-at-outline); a behaviour that does not occur is recorded as such and its rule is kept as a guard only
 - HYPOTHESIS: the strings of Deliverable 4 go into a new catalogue file `pm-api/src/main/resources/messages/shortcuts.en.properties` and `shortcuts.de.properties`, the catalogue's one-file-per-area convention (`ls pm-api/src/main/resources/messages`) — confirm the naming rule in `pm-web-app/src/lib/i18n/catalogue.test.ts` (verify-at-outline)
+- HYPOTHESIS (Provenance, folded in 2026-12-13 from inbox message `claude-ui-visual-assessment-009`, PLAN-1's keyboard walk at 1024 px, `en`, dark, at `1d1e0295`; read by that session, not yet re-read here — verify-at-outline): VA-48 `CommandPalette.svelte:352` claims `/` in the capture phase, so `FilterInput.svelte:68` never fires on Decisions; VA-49 after a palette result opens with Enter the focus is on the body, against `navigation.adoc:261`; VA-50 no skip link, about fifteen Tab stops before the content; VA-51 the key table of `navigation.adoc:236-258` (`Ctrl+←/→`, `[`/`]`, `j`/`k`) is built only in `TriagePage.svelte:490`. The lens key of that message is Deliverable 5's go-to-lens and is not repeated.
 - Verify-first clause: before Deliverable 5, re-read the table of Deliverable 1; a binding whose reason is not written is not built.
 
 ## Expected Surface
@@ -117,13 +118,16 @@ The four questions that changed that plan's design; the answers below are THAT p
 - OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/DecisionView.test.ts`
 - OBSERVED: `pm-web-app/src/lib/views/SettingsView.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/TopBar.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/NavRail.svelte`
+- OBSERVED: `doc/design/web-app/navigation.adoc`
 - HYPOTHESIS: `pm-api/src/main/resources/messages/shortcuts.en.properties` and `pm-api/src/main/resources/messages/shortcuts.de.properties` (new; verify-at-outline, Claim Labels)
 - OBSERVED: `pm-web-e2e/tests/keyboard.spec.js` (new)
 
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Overlaps with: PLAN-5 (`DecisionView.svelte`, `SettingsView.svelte`: this plan their key handlers and one setting, PLAN-5 their list styles), PLAN-3 (`DecisionView.svelte`, parked)
+- Overlaps with: PLAN-5 (`DecisionView.svelte`, `SettingsView.svelte`: this plan their key handlers and one setting, PLAN-5 their list styles), PLAN-3 (`DecisionView.svelte`, parked), PLAN-4 (`TopBar.svelte`: it removes the live badge, this plan adds the skip link; two hunks)
 - Adjacent to: `ChatPanel.svelte` (PLAN-3 deletes it; its Escape handler is not touched here); the element-level keys of the form fields stay with their elements.
 - Held for the operator before emit: the four decisions above are defaults taken from another project; say "as proposed" or answer them.
 

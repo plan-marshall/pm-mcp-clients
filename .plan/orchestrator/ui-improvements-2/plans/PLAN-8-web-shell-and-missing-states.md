@@ -1,0 +1,106 @@
+# PLAN-8: Where am I: the trail, the top bar, the chip, and the places that are missing, empty or stopped
+
+epic: ui-improvements-2
+workstream: WS-03
+
+> Staged plan spec, one shippable unit. Staged 2026-12-13 from PLAN-1's visual assessment (`doc/claude_review/ux/visual-assessment-2026-12.adoc`, PR #829),
+> inbox messages `claude-ui-visual-assessment-001` (cluster CL-1, the shell) and `-002` (cluster CL-2, missing, empty and stopped places), kind `finding`,
+> drained the same day. The operator chose "merge by area, keep everything": the two clusters' eleven deliverables are combined into six, no finding is dropped.
+> This spec is SELF-SUFFICIENT. **It adds no dependency.** Six deliverables, the cap. Findings are PLAN-1's reading at `1d1e0295`: each binds here only
+> after the same fact is read in the tree at HEAD (verify-at-outline).
+
+## Objective
+
+A person who opens a page cannot tell where they are, and several places answer a missing or stopped state with a blank or a wrong act. The breadcrumb
+never names the open object (a project page reads "Work / Projects", an open decision "Work / Decisions", a completion report "Records / Reports"; one epic has two trails
+by place, and an onboarding run shows the id "Set up ent-cui"); at 390 px the top bar takes 91–117 px over a bottom bar of about 75 px; the machine chip is a span,
+not the copy button; the palette lists an epic twice with no kind marks. `/decomposition` without an epic is a blank body, a link to a decision that does not exist
+silently shows the list, `/overview?project=…` says "Nothing matches the filter." with no filter on screen, a plan that does not exist offers "Retry", `/start` with
+no project is drawn as an error, an empty Projects screen and a stopped System each carry two brand primaries. Fix them, with a test that fails first for each.
+
+## Deliverables
+
+1. **The trail names the object, and the palette lists an object once**
+   - What: `Breadcrumb` names lens › project › epic › object with titles for every object route (project, decision, report, epic, decomposition, onboarding run, plan, task); the epic and its decomposition give the same trail; an onboarding run shows the project's name, not `Set up {id}`. The command palette lists one entry per object, each with its `KindMark`. Register `CC-V-04` (tab titles show ids) is the sibling of the trail finding: cross-reference it, do not refile it; if the document title is the same fix, take it.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `Breadcrumb` test per object route asserts lens › project › epic › object with titles, and the epic and its decomposition give the same trail; a `CommandPalette` test asserts one entry per object with its `KindMark` (evidence order: `test-first`).
+2. **The top bar at 1024 and 390 px, and the machine chip**
+   - What: at 390 px the bar keeps one trail line with the actions on it (today it takes 91–117 px over a bottom bar of about 75 px); at 1024 px a long trail no longer wraps the header with the actions jumping left, a wrapped actions row keeps its right edge. The machine chip is a `Chip` that is a button named "Copy {machine}" and copies (design `components-tags.adoc:140,142`; today a span). PLAN-4 removes `LiveIndicator` from this file: read its merge first.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `TopBar` test finds a button named "Copy {machine}" that copies; a test asserts one trail line with the actions at the phone width and a kept right edge for a wrapped actions row (evidence order: `test-first`).
+3. **The list column fills its band, and the project filter of Running work says what it is**
+   - What: on long plan and task pages the list column's ground stops at the window height: on `/plans/fix-relay` at 1440 px the column's ground reaches the page's end or the page keeps the band height (`navigation.adoc:113`). `/overview?project=plan-marshall` says "Nothing matches the filter." with no filter on screen and offers "Start the plan" while the project's setup is open: it shows the project's own empty sentence and a disabled start while setup is open, as the Projects lens does.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `WorkListColumn` test asserts the bound; an `OverviewView` test asserts the project's own empty sentence and a disabled start while setup is open (evidence order: `test-first`).
+4. **The missing places: decomposition, decision, plan, start**
+   - What: `/decomposition` without an epic is a blank body: an empty state with a way to the epics, or a redirect. A link to `/decisions/Q-999` silently shows the list: the not-found block in the detail place (register `UX-P-08` `project_not_found` appears met in the browser; this asks the same of a decision). A plan that does not exist offers "Retry": a way on instead. `/start` with no project is drawn as an error with its act outside the card: a neutral empty state with its act inside (`components.adoc:461`).
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: component tests assert the empty state or redirect on `/decomposition`, the not-found block for an unknown decision, no retry on a `not_found` plan, and a neutral empty state with its act inside on `/start` (evidence order: `test-first`).
+5. **One primary per screen on an empty Projects and a stopped System**
+   - What: with no project, two brand-filled "Add a project" acts stand on one screen; with the runtime stopped, System shows two brand primaries and still offers the upgrade. One brand act each (`components.adoc:28`), the filter and the sort hidden on an empty list, and no upgrade offer while the runtime is stopped.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: tests assert one brand act on the empty Projects screen and on the stopped System, the filter and sort hidden on an empty list, and no upgrade offer while stopped (evidence order: `test-first`).
+6. **Browser check**
+   - What: the trail of each object route, the top bar, the list column, the filtered Running work, the missing and the empty places at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the longest title the mock offers; one before/after pair of the trail in the landing report.
+   - Persona: plan-marshall:persona-integration-tester
+   - Skills: pm-dev-frontend:javascript
+   - Done when: the landing report names each state checked and what was seen (evidence order: `none`).
+
+## Standing Constraints
+
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
+- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21930 PM_WEB_PORT=21931 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21930`, app `21931`.
+- **No new dependency or plugin, and no new component** (a new component is the operator's decision: stop and report). Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. No raw `button`/`input` where the component vocabulary has the piece (`vocabularyLint`). Pre-1.0: no shim.
+- ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start.
+
+## Claim Labels
+
+- HYPOTHESIS (read by PLAN-1's session at `1d1e0295` in the browser at 1440/1024/390 px, both themes, `en` and `de`; verify-at-outline): cluster CL-1, findings VA-01 to VA-06 (VA-01, the breadcrumb that never names the open object, is the major one): the trail, the top bar at 390 and 1024 px, the machine chip, the bounded list column, the palette; cluster CL-2, findings VA-07 to VA-12 and VA-54: the missing, empty and stopped places. Which VA number belongs to which sentence is in the assessment document, not claimed here
+- OBSERVED: the assessment document and its screenshots are in PLAN-1's pull request #829 and its session worktree's `.plan/temp/ui-visual-assessment/` (local, git-ignored); the screenshot names are in the two inbox messages
+- HYPOTHESIS: `AppRouter.svelte` carries the router for the missing decision and the empty `/decomposition`; `ErrorState.svelte` carries the retry act (verify-at-outline)
+
+## Expected Surface
+
+- OBSERVED: `pm-web-app/src/lib/components/Breadcrumb.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/TopBar.svelte`
+- OBSERVED: `pm-web-app/src/lib/routes.ts`
+- OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/CommandPalette.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/EpicDecompositionView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/AppRouter.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
+- OBSERVED: `pm-web-app/src/lib/templates/TriagePage.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/ErrorState.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/StartView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/SystemView.svelte`
+
+## Dependencies and Sequencing
+
+- Depends on: none
+- Run after PLAN-4 (it removes `LiveIndicator` from `TopBar.svelte`); PLAN-2 also touches `CommandPalette.svelte`, `TopBar.svelte` and `DecisionView.svelte` (key handling and the skip link: two hunks); PLAN-3 (parked) and PLAN-6 share view files (measured with `corpus cross-check` after staging).
+- Adjacent to: the register's `CC-V-04` and `UX-P-08`, cross-referenced, not refiled.
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-8-web-shell-and-missing-states.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than
+its own `inbox/{sender}-{seq}` message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox
+message. The inbox exception's qualifiers and the sole sanctioned write mechanism are stated in
+`persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.
