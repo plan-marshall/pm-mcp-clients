@@ -78,8 +78,11 @@ or handed to its owner with a recorded reason.
   returns carries outcome words but no target state (`WorkflowStructureState`, `client.ts:1540`), so a drawn graph with edges needs a field from core: the spec records it as a
   HYPOTHESIS to verify and as the operator's decision to price; an alternative without edges (the call hierarchy, the order of the states) is the one that can be built first.
   **Finished 2026-12-13 (the operator's rounds held in the session):** PR #836 (`doc/claude_review/ux/designer-redesign-2026-12.adoc` and a README row, two files, checks green),
-  33 findings DE-01..DE-33 (14 major, 19 minor), decisions OP-1..OP-7b, five inbox messages. Branch `docs/designer-redesign-review`; the row stays `running` until the operator merges
-  the pull request and says so, then `analyze` reconciles it. The inbox messages were drained the same day (see Decisions).
+  33 findings DE-01..DE-33 (14 major, 19 minor), decisions OP-1..OP-7b, five inbox messages. Branch `docs/designer-redesign-review`. The inbox messages were drained the same day (see Decisions).
+  **Landed 2026-12-13:** PR #836 merged as `f98fb91f` (the operator's word), reconciled by `analyze` the same day: row `shipped`, landing record `landings/PLAN-12.md`, then archived. The pull request review
+  caused a correction of the document and a sixth message (`claude-designer-redesign-006`, the first-line lookup needs no field of core, the links to a target state and to an entry's bound state
+  do), drained into PLAN-13 D2 and D3 and `requests/REQ-1-core-flow-fields.md`. Only minors and one hypothesis came out of the landing read (see Decisions). The session worktree
+  `12-designer-redesign-review` and its branch remain until the operator's word.
 - PLAN-13, PLAN-14, PLAN-15 — staged 2026-12-13, lane `runbook`, WS-03, from PLAN-12's clusters DR-1, DR-2 and DR-3 (the operator decided the design in the session; the two
   new components, the flow rail and the outline tree, and two new icons are approved). PLAN-13 the flow rail and the outline in the designer and the plan view; PLAN-14 the ways
   in, the left panel and the head (`Depends on: PLAN-9`, which makes the units one line each before PLAN-14 moves the acts into a menu); PLAN-15 the text, the validation, placing
@@ -179,6 +182,14 @@ or handed to its owner with a recorded reason.
   measurements and screenshots, the Tab counts, the keys `F6` and `Alt`+`←` in a browser. Dispositions: 001 to PLAN-13, 002 to PLAN-14, 003 to PLAN-15 (three plans because each is six deliverables, the cap, and
   the three share `ProcessDesigner.svelte`); 004 held: a request to core (drafted, the channel is the operator's) and no plan until core serves a field; 005 folded into PLAN-8, 9, 11 and 7.
   Told to the operator where each item went.
+
+- 2026-12-13 — PLAN-12 landed (PR #836, merge `f98fb91f`) and was reconciled; message `claude-designer-redesign-006` drained. Verified: a second read-only leaf read the merge commit's
+  delta against `main` (anchors, tables, whitespace, the code claims) and the orchestrator re-read the first-line lookup (`ProcessDesigner.svelte:221-237`), the first-line-only
+  marking (`:328-331`, `:1474-1476`) and the name-only entries. Result: every code claim holds; four minors in the document (no walk verdict column, no files column, `#agreed-keys`
+  in no cluster row, the range-marking sentence not labelled as the target) stay in `landings/PLAN-12.md` under the standing rule, none a major, a false claim or a cannot-fail test.
+  Disposition of 006: **fold** into PLAN-13 D2 (outcomes as words and entries by name, no link; `Enter` on a call's link only) and D3 (the first-line lookup kept, range marking
+  labelled as this deliverable's change), plus a HYPOTHESIS in PLAN-13's Claim Labels (the real runtime's outcome string may carry the target, the mock's does not); `REQ-1` item 1 gains
+  the entry's bound state and binding line. Same-act check: no new surface (`corpus surfaces` PLAN-13 stays at 25 entries, unresolved 0). The core request is still drafted, not filed.
 
 ## Open Defects
 

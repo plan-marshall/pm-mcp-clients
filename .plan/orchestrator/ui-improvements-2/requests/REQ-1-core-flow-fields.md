@@ -18,7 +18,7 @@ The designer and the plan view are to draw a unit's flow: the states, what leads
 ## The request (as PLAN-12's session worded it)
 
 1. In the structure of the validate answer, each state gets `line` (its first line in the text, from `SourceLocation`) and `transitions: [{outcome, target}]`, where `target` is a state id or an
-   exit (`{kind: "exit", name}`); each entry its bound state; each call its called unit id and entry. `outcomes` may stay for display.
+   exit (`{kind: "exit", name}`); each entry its bound state and the line of its binding (`entry start -> …`, from core's `entryBindings` and `SourceLocation`; the validate answer's `entries` are names only today, `pm-api/src/main/java/de/planmarshall/api/designer/WorkflowValidationResult.java`, the `Structure` record); each call its called unit id and entry. `outcomes` may stay for display. (Added after message `claude-designer-redesign-006`, the review's correction in PR #836: PLAN-13's first step shows outcomes as words and entries by name, without links; the links to a target state and to an entry's bound state wait on these fields.)
 2. The plan layout request `GET /plans/{id}/process/layout` served by the core adapter (PLAN-V2-292), with the edges, the loops marked back with their run count, and the branches not taken.
 
 ## What waits on it
