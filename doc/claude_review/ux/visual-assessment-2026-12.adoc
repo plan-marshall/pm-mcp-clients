@@ -76,14 +76,16 @@ the three widths, two languages and two themes (12 screenshots a row).
 |`st-reports-empty` |`/reports` |`reports-and-system`, `reports.empty` |Calm, "Nothing new"
 |`st-system-stopped` |`/system` |`reports-and-system`, `system.stopped` |VA-54; the badge question
 |`st-system-draining` |`/system` |`reports-and-system`, `system.draining` |VA-55
-|`st-designer-invalid` |`/designer` |`designer`, `designer.unit-invalid` |The designer as in the showroom (VA-20); the invalid unit shows only after "Validate", which the capture did not press
+|`st-designer-invalid` |`/designer` |`designer`, `designer.unit-invalid` |The designer as in the showroom (VA-20); the invalid unit shows only after "Validate" on a unit text that breaks a rule (the fixture's finding is a line that starts with `goto`); the loaded text has no such line and the capture entered none, so the invalid unit was not reached
 |`st-designer-empty` |`/designer` |`designer`, `designer.empty-catalogue` |Not told apart from the showroom in the screenshot; VA-20
 |`st-onboarding` |`/onboarding` |`onboarding`, `onboard.mode` |Calm overview of the seven steps; its numbers are those of VA-34
 |`st-pair` |`/pair` |showroom, unpaired browser |VA-56
 |`st-entry` |`/entry` |showroom, unpaired browser |The pairing page (an unpaired browser); as `st-pair`
 |===
 
-Every route of `pm-web-app/src/lib/routes.ts` was reached; none was unreachable. A bare `/` and `/overview` loaded from
+Every route of `pm-web-app/src/lib/routes.ts` that a URL opens was reached. Two routes are entered by the runtime's state alone, never by an
+address: `revoked` (this browser's device was revoked) and `listener-off` (the network listener is closed) (`routes.ts:51-52`,
+`views/AppRouter.svelte:30-32`). No capture put the runtime into either state, so neither was reached and neither is assessed. A bare `/` and `/overview` loaded from
 outside open the remembered place, by design (`doc/design/web-app/navigation.adoc:219`), so the walk names its rows by
 the route it opened.
 
