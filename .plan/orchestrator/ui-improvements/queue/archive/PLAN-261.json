@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-261",
+  "slug": "last-small-residues-of-the-epic",
+  "workstream": "WS-03",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "261-last-small-residues-of-the-epic",
+  "pr": "827",
+  "landing": "landings/PLAN-261.md",
+  "seq": 261
+}
