@@ -1,4 +1,4 @@
-# Landing Analysis: PLAN-193 — web-chat-held-places (stopped at the D1 gate, nothing shipped)
+# Landing Analysis: PLAN-3 (was PLAN-193 until 2026-12-13) — web-chat-held-places (stopped at the D1 gate, nothing shipped)
 
 epic: ui-improvements
 workstream: WS-07
@@ -87,10 +87,10 @@ recommendation of 2026-12-08).
 ## Reconciliation Actions
 
 - [x] row `status` `running` to `parked`, NOT `shipped`: the gate the spec itself set fired; the work is paused and resumes onto the surface it declared once D1 is re-grounded
-- [x] row `landing` stamped `landings/PLAN-193.md`; `pr` stays empty (no PR exists); `plan_marshall_plan_id` is not stamped (no plan directory)
+- [x] row `landing` stamped `landings/PLAN-3.md` (was `landings/PLAN-193.md`); `pr` stays empty (no PR exists); `plan_marshall_plan_id` is not stamped (no plan directory)
 - [x] row stays live, spec stays in `plans/`: nothing shipped, so `archive-plan` is not run
 - [x] inbox message archived
-- [x] spec `plans/PLAN-193-web-chat-held-places.md` carries a `Re-Grounding 2026-12-08` note: the emit scope of 2026-12-07 is spent, D1 is blocked by a contract gap
+- [x] spec `plans/PLAN-3-web-chat-held-places.md` (was `PLAN-193-…`) carries a `Re-Grounding 2026-12-08` note: the emit scope of 2026-12-07 is spent, D1 is blocked by a contract gap
 - [x] epic.md: the Open Defect for the D1 contract gap and the lane's incomplete facts, the narrative lines
 - [x] resume anchor updated; `queue-view.md` regenerated
 
