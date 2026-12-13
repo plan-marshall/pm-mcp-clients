@@ -1,7 +1,14 @@
-# PLAN-193: The Chat's Held Places: Project Setup, Decomposition and Review, Ended Work, and the End of `ChatPanel`
+# PLAN-3: The Chat's Held Places: Project Setup, Decomposition and Review, Ended Work, and the End of `ChatPanel`
 
 epic: ui-improvements-2
 workstream: WS-01
+
+> **Renumbered 2026-12-13: this plan was `PLAN-193` and is `PLAN-3`** (the operator, one-time hand rename: "rename / renumber it starting from 3"; the
+> ids of this epic restart at 1). The slug `web-chat-held-places` is unchanged. Everything below that says `PLAN-193` is the plan's own history
+> and means this plan; the files that were `queue/PLAN-193.json`, `plans/PLAN-193-web-chat-held-places.md` and `landings/PLAN-193.md` are now
+> `queue/PLAN-3.json`, `plans/PLAN-3-web-chat-held-places.md` and `landings/PLAN-3.md`. Text filed outside this tree before the rename (core's inbox item
+> `ui-improvements-orchestrator-001`, `doc/input_from_clients.adoc` in `plan-marshall-mcp` and `plan-marshall-documentation`, the two briefs of this
+> epic) still says PLAN-193 and is not rewritten.
 
 > **Transferred 2026-12-12 from the epic `ui-improvements` (closed that day; its row there is `transferred`).** Everything below this note was
 > written there and is carried verbatim: the dated notes, the claim verdicts (stamped `by ui-improvements/cleanup`, still valid for
@@ -216,7 +223,7 @@ Claims 0 to 2 corroborated at `8db5a475`, claim 3 procedural. **PARKED, no deliv
 Lane: `runbook`.
 
 ```text
-/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-193-web-chat-held-places.md
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-3-web-chat-held-places.md
 ```
 
 ## Write-Boundary

@@ -21,18 +21,18 @@ This epic continues `ui-improvements` (2026-10-25 to 2026-12-12, closed; its tre
 at `.plan/orchestrator/ui-improvements/`). That epic ran about 260 plans and ended in a cleanup: what the clients' review and verification
 found is built, and what is small and local was closed by its last plan. What it could not close is carried here, in two parts.
 
-First, the chat's held places (WS-01, PLAN-193): the project setup run, the decomposition and review chats and the follow-up of ended work
+First, the chat's held places (WS-01, PLAN-3, formerly PLAN-193): the project setup run, the decomposition and review chats and the follow-up of ended work
 still have no shared chat, or no contract to build one against. Three questions to the engine are filed in core; the answers, not this
 epic, unblock them. Second, the carried open issues (WS-02): decisions that are the operator's, product work, checks a mock cannot show,
 deferred audit plans, and leads owned outside this repository. They are a register below, not a backlog: a group becomes a plan only on the
 operator's word, one plan per request, re-read at HEAD first.
 
-"Done" for this epic is: the four places of PLAN-193 draw the shared `Chat` and `ChatPanel` is gone, and every register item is closed, staged
+"Done" for this epic is: the four places of PLAN-3 draw the shared `Chat` and `ChatPanel` is gone, and every register item is closed, staged
 or handed to its owner with a recorded reason.
 
 ## Queue annotations
 
-- PLAN-193 — transferred 2026-12-12 from `ui-improvements`, parked per deliverable and unparked only on the operator's word. D1 (no chat subject
+- PLAN-3 (was PLAN-193; renumbered 2026-12-13) — transferred 2026-12-12 from `ui-improvements`, parked per deliverable and unparked only on the operator's word. D1 (no chat subject
   for the setup run), D2 (no wire address for the draft and review chats) and D3's entry result (the accepted follow-up returns no entry) wait
   for answers from core and the daemon; D4 waits for the operator's design decision (the overview row-menu chat and the compact plan chat).
   D3's client half is PLAN-260 of the earlier epic (running at the transfer): re-ground D3 against its merge before unparking it. The three
@@ -41,6 +41,14 @@ or handed to its owner with a recorded reason.
   names PLAN-135, 136, 137, 192 and 194, all shipped in the old epic and archived there; this epic's queue has no such rows, so
   `corpus dependencies` reads `indeterminate` (a declared dependency with no row fails closed). Rewrite the declaration to "none, all landed in
   `ui-improvements`" when the first deliverable is unparked; it is not a block today because the plan is parked.
+
+- PLAN-1 — Claude Code only (decision 2026-12-13): the row's `lane` is not meaningful. It was `parked` so `next` would not pick it; **unparked and
+  emitted the same day on the operator's word** ("emit the command for plan-01 (unpark therefore)"): the row was `launched`, and is `running` since the operator's confirmation the same day. Worktree `.plan/local/worktrees/1-ui-visual-assessment`, branch `feature/1-ui-visual-assessment` from `origin/main`
+  `1d1e0295`, with `.plan/execute-script.py` copied in. Transition to `shipped` through `analyze` when its landing message arrives.
+- PLAN-2, PLAN-4, PLAN-5 — staged 2026-12-13, lane `runbook`. PLAN-2 holds four operator decisions as defaults (see its spec) and is not to be
+  emitted before the operator has seen them. PLAN-2 and PLAN-4 both edit `doc/design/web-app/README.adoc`; PLAN-2 and PLAN-5 both touch
+  `DecisionView.svelte` and `SettingsView.svelte`; PLAN-5 and parked PLAN-3 share five view files (`EpicView`, `EpicDecompositionView`,
+  `DecompositionReviewView`, `StartView`, `DecisionView`).
 
 ## Decisions
 
@@ -52,6 +60,26 @@ or handed to its owner with a recorded reason.
 - 2026-12-12 — PLAN-193 keeps its id in this epic, so its landing record, the cleanup verdicts stamped on its claims and the references in
   the old epic's history still resolve. The old row is `transferred` (a terminal status), its spec archived there. New plans here take
   ids from PLAN-262 on, because the old epic's ids run to 261.
+
+- 2026-12-13 — **A third workstream, WS-03 (the visual polish), and new plan ids from PLAN-1.** On the operator's word the epic is no longer only
+  a register: it carries the visual work on `pm-web-app`. The ids restart at 1 in this epic, which overrides "ids from PLAN-262 on" above (that
+  rule existed to avoid colliding with the old epic's ids; the old epic is closed and its ids stay in its own tree). PLAN-193 became
+  PLAN-3 the same day (the operator: "rename / renumber it starting from 3"; "PLAN-193 keeps its id" of 2026-12-12 above is overridden). The queue verb
+  has no rename form and a row id is the file name of its row, so the operator allowed ONE hand rename of the row file (the only hand edit of a
+  queue row; asked and answered 2026-12-13): `git mv` of `queue/PLAN-193.json`, `plans/PLAN-193-web-chat-held-places.md` and
+  `landings/PLAN-193.md` to `PLAN-3`, the row's `id` and `landing` set, the references of this tree rewritten (the briefs and text filed outside
+  this tree keep the old name; the spec's header says so).
+- 2026-12-13 — **PLAN-1 is a Claude-Code-only plan.** The operator: "neither plan-marshall nor runbook". It is staged `parked`, so `next` never emits
+  it; the queue's `lane` vocabulary has no value for the form and its `lane` field (`plan-marshall`, the default) carries no meaning for this row.
+  The operator opens a Claude Code session in its own worktree on the spec's path and says when it is running. Its outputs are one document and
+  one `finding` message per cluster of findings in this epic's inbox; `analyze` drains those and stages the plans. The three aspects the operator
+  named before the assessment were staged at once: PLAN-4 (the badge), PLAN-5 (the list types, the Audit Notary web app as the reference) and
+  PLAN-2 (the keyboard).
+- 2026-12-13 — **Inbox drain: `audit-notary-plan-12-keyboard-shortcuts-001` (finding, sender `audit-notary-plan-12-keyboard-shortcuts`) → STAGED as
+  PLAN-2** (`web-keyboard-shortcuts`), on the operator's word ("drain first and create a corresponding plan (#2)"). The message is a report of another
+  project's plan that had not landed; this app's own state was read first (no registry, no `aria-keyshortcuts`, about a dozen private handlers)
+  and the spec binds on that, not on the report. Six deliverables. The four decisions of the report (help key, the key-hint switch, go-to-lens,
+  closing the help) are adopted as defaults and listed in the spec for the operator to change at emit.
 
 ## Open Defects
 
@@ -77,7 +105,7 @@ or handed to its owner with a recorded reason.
 - Filing the request for the lane's skill-load probe to plan-marshall (the operator's act), OD 2.
 - **The ended chat's placement (PLAN-260, landed 2026-12-12, `9bdd56e9`, #824).** The ended work's chat is mounted inline in the object's panel
   (`WorkControlPanel.svelte`), while `doc/design/web-app/chat.adoc:38-41` says a chat is a side column and "never a panel above or inside" the object.
-  Decide: amend the design to allow the ended chat inside the panel, or move it into the column. PLAN-193 D4 (the two new places and the end of
+  Decide: amend the design to allow the ended chat inside the panel, or move it into the column. PLAN-3 D4 (the two new places and the end of
   `ChatPanel`) is held by the same decision.
 
 **B. Product work in the web app (a plan after the operator picks it).**
@@ -105,7 +133,7 @@ or handed to its owner with a recorded reason.
 - **PLAN-260 residue (landed 2026-12-12, `9bdd56e9`, #824; record `landings/PLAN-260.md` of the old epic).** Two tests that cannot fail for the change:
   `WorkControlPanel.test.ts:1527` (the base's `getEndedChat` issued the same GET) and `EpicView.test.ts:1784,1830` (the live chat already carries
   `testid="chat"`); the accept test has no "card gone" assertion. Dead: the `chatNoticeIsInfo` branch (`WorkControlPanel.svelte:121,1270-1273`);
-  `getEndedChat`, `acceptFollowUp`, `endedChatPath`, `normaliseFollowUp` in `api/client.ts` until PLAN-193 D4. Design record and wording:
+  `getEndedChat`, `acceptFollowUp`, `endedChatPath`, `normaliseFollowUp` in `api/client.ts` until PLAN-3 D4. Design record and wording:
   `components-chat.adoc:58` omits `acceptLabel`, `rejectLabel`, `followUpProject` of `ProposalCard`/`ChatTranscript`; the discard of a follow-up is worded
   `start.decomposition.discard` against the design's _Reject_ (`chat.adoc:148`) and now POSTs `proposal/reject`; focus does not return after a chat opened by
   `?chat=open` (`Chat.svelte:484`); the stale "follow-up card" comments at `PlanView.svelte:206,349`; `Chat.test.ts:298` (one collapsed line), the doubled
@@ -148,6 +176,9 @@ that blocks emission on a corroborated HOLD), the build-server hang in the `pm-m
 
 ## Watches
 
+- The inbox message of the Audit Notary plan `plan-12-keyboard-shortcuts` reported a plan that had not landed: when its landing reaches that
+  project's epic (`ui-extensibility`), re-read PLAN-2's four defaults against what shipped there. Trigger: any message from that sender, or the
+  operator's word.
 - The `pm-mcpd` answer to the three chat questions of WS-01 — trigger: core's inbox drain of `ui-improvements-orchestrator-001`, or a message from
   the daemon's owner. Re-check at every `analyze`.
 - Core's chat engine plans (`pm-mcp-core-closure` PLAN-CL-75 to CL-79: engine, subjects and transcripts, plan revision, reply stream, context)

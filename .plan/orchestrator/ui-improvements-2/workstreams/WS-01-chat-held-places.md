@@ -17,7 +17,7 @@ of ended work shipped as PLAN-260 there.
 
 ## Scope
 
-- In scope: PLAN-193 (D1 setup chat, D2 decomposition and review chats, D3 the entry result of the accepted follow-up, D4 the two new
+- In scope: PLAN-3 (was PLAN-193 until 2026-12-13; D1 setup chat, D2 decomposition and review chats, D3 the entry result of the accepted follow-up, D4 the two new
   places and the end of `ChatPanel`); the engine and daemon contracts they wait for; the mock-runtime steps that follow those contracts.
 - Out of scope: the carried open issues (WS-02); the engine itself (`pm-mcp-core-closure` PLAN-CL-75 to CL-79, owned there) and the daemon's
   `.../chat` routes (`plan-marshall-mcp`).
@@ -29,4 +29,4 @@ of ended work shipped as PLAN-260 there.
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-193-web-chat-held-places | parked | four deliverables, each unparked on the operator's word when its block is gone; D1 first, D4 last |
+| PLAN-3-web-chat-held-places | parked | four deliverables, each unparked on the operator's word when its block is gone; D1 first, D4 last |
