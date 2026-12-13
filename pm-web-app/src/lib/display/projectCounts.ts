@@ -13,10 +13,15 @@ const NOT_RUNNING_STATES = new Set(['paused', 'staged', 'ended']);
  *
  * One rule, three places: the overview's epic head, the project explorer's epic row and the work
  * column's epic row all name this figure, so it is counted here from the rows the client draws and
- * never from a second field. The rule is the design's: a paused plan is an active plan that is not
- * running work (`plan-overview.adoc`, Projects and A Plan, an Epic — the row's figure reads
- * `2 running · 3 staged`, and a paused plan is no item of what needs the operator), so every row
- * whose state is not `paused`, `staged` or `ended` counts.
+ * never from a second field.
+ *
+ * The rule is this app's, taken from the design's words rather than from a sentence that states a
+ * count: the epic row's figure reads `its plans: 2 running · 3 staged` (`plan-overview.adoc`, A Plan,
+ * an Epic), a paused plan is the one plan state the design calls the operator's own pause (`:101`),
+ * and `pausing`, `waiting_for_you` and `held` are states of a plan that is still running work
+ * (`:77`). `staged` and `ended` are not running work either. The epic view's `countsText` is a
+ * per-status breakdown (`1 shipped · 1 running · 1 paused · 1 staged`) and counts each state by its
+ * own name, which is a different figure, not this head count.
  *
  * @param plans the epic's plans, as its `plans` member carries them
  * @returns the number of its plans that count as running

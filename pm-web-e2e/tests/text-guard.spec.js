@@ -57,7 +57,7 @@ const SKIPPED_AND_READ = `<!doctype html>
 </html>`;
 
 test.describe('Text guard rules', () => {
-  test('reports one violation per rule, named by rule', async ({ page }) => {
+  test('reports a violation of every rule, named by rule', async ({ page }) => {
     await page.setContent(ONE_VIOLATION_PER_RULE);
 
     const violations = await collectTextGuardViolations(page, { locale: 'de' });

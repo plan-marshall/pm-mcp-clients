@@ -66,13 +66,12 @@ describe('WorkListColumn component', () => {
 
   // `installMatchMedia` assigns `window.matchMedia` directly, which `vi.restoreAllMocks` does not
   // undo; the function the environment had (jsdom's own, which may be absent) is put back after
-  // every case, so a stub never leaks into the next one. The assertion rides in the hook, not in a
-  // case of its own: a case that only compared the original with itself would pass in one order of
-  // the file and fail in another.
+  // every case, so a stub never leaks into the next one. The case that installs a stub also asserts
+  // that it starts from the environment's own function, so the check cannot pass by comparing the
+  // original with itself in whatever order the file runs.
   const originalMatchMedia = window.matchMedia;
   afterEach(() => {
     window.matchMedia = originalMatchMedia;
-    expect(window.matchMedia).toBe(originalMatchMedia);
   });
 
   it('renders loading skeleton while fetching project detail', () => {
@@ -283,6 +282,9 @@ describe('WorkListColumn component', () => {
   it('brings the open row into the column when the window widens from phone width (D2, D-3)', async () => {
     // The column is hidden below 1024 px; a window that widens past it must bring the open row in,
     // because the scroll box had no usable geometry while the column was hidden.
+    // The environment starts from its own function: a stub a previous case installed was restored by
+    // the hook, so this case never runs on another case's stub, in any order of the file.
+    expect(window.matchMedia).toBe(originalMatchMedia);
     const media = installMatchMedia(false);
     vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
 
@@ -308,8 +310,8 @@ describe('WorkListColumn component', () => {
     // Shown again, the column puts the open row inside its window.
     expect(column.scrollTop).toBe(60);
 
-    // The case really replaced the environment's function, so the hook's restore and its assertion
-    // measure something: the check would be worthless if the stub had never been installed.
+    // The case really replaced the environment's function, so the hook's restore measures something:
+    // the check would be worthless if the stub had never been installed.
     expect(window.matchMedia).not.toBe(originalMatchMedia);
   });
 
