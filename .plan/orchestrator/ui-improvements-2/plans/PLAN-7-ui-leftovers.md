@@ -47,6 +47,11 @@ place, make the three sites and the terminal agree, and make the tests able to f
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a test goes red when `lastScrollKey` is removed or the landing report states why it was removed; a `RowLayoutTest` case covers the keep path; `text-guard.spec.js` passes `plan(s) done` and fails `a) b) c)` (evidence order: `test-first`).
+6. The designer mock reaches its states with goto (DE-33, from PLAN-12)
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core
+   - Persona: plan-marshall:persona-implementer
+
+Done when: a mock test reaches each of `designer.empty-catalogue`, `designer.unit-invalid` and `designer.no-project` by `goto` on a running mock and asserts its facts; the registry is seeded only from the scenario's start state today (`DesignerRegistry.init` is called from the scenario switch and `reset`, not from `goToState`, so a reset also reseeds from the start state, never from the goto target) (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -83,6 +88,10 @@ place, make the three sites and the terminal agree, and make the tests able to f
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/RowLayoutTest.java`
 - OBSERVED: `pm-web-e2e/tests/helpers/textGuard.js`
 - OBSERVED: `pm-web-e2e/tests/text-guard.spec.js`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/DesignerRegistry.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/DesignerRegistryTest.java`
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/MockRuntimeEngineTest.java`
 
 ## Dependencies and Sequencing
 

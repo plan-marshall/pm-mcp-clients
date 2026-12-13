@@ -49,6 +49,11 @@ controls. Fix them with a test that fails first for each.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
+7. The plan head folds at the phone width (DE-30, from PLAN-12)
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: a `PlanView` test at the phone width asserts the folded plan head (the head, the tokens and the change line take about 450 px at 390 px today, so the _Process_ tab starts below the first screen); the landing report's 390 px pair shows the tab's first node on the first screen (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -79,6 +84,7 @@ controls. Fix them with a test that fails first for each.
 - OBSERVED: `pm-web-app/src/lib/views/SettingsView.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/CredentialEntry.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/PairingView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts`
 
 ## Dependencies and Sequencing
 

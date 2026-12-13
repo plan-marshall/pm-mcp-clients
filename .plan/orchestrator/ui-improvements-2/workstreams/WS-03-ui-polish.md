@@ -40,10 +40,13 @@ and are never committed or published.
 | PLAN-4 | staged | The live/connection badge is removed. |
 | PLAN-5 | staged | Every list type separates its elements; inventory first. Shares five code files with PLAN-6: not at the same time. |
 | PLAN-6 | staged | Identity marks for projects and epics (six deliverables): core asked through `pm-mcp-core-closure`'s inbox and landed, the style guides, the two mark components with tokens and glyphs, the wire/mock/terminal, the places, and choosing the mark. Lane `runbook`. |
-| PLAN-8 | staged | The shell and the missing, empty and stopped places (assessment clusters CL-1, CL-2). Six deliverables. |
-| PLAN-9 | staged | Plan, report and list columns at every width, and the phone (CL-3, CL-4). Six deliverables. |
+| PLAN-8 | staged | The shell and the missing, empty and stopped places (assessment clusters CL-1, CL-2). Seven deliverables (+ DE-17). |
+| PLAN-9 | staged | Plan, report and list columns at every width, and the phone (CL-3, CL-4). Seven deliverables (+ DE-30). |
 | PLAN-10 | staged | Row anatomy, step bars, cards and page heads (CL-5, CL-6). Six deliverables. |
-| PLAN-11 | staged | Colour and face at rest, and the German interface (CL-7, CL-8). Six deliverables. |
-| PLAN-12 | parked | The process designer, analysed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only, like PLAN-1: a direct session, never emitted as a lane; changes no source, writes one document and the messages that stage the plans that build the decided design. Six deliverables. |
+| PLAN-11 | staged | Colour and face at rest, and the German interface (CL-7, CL-8). Seven deliverables (+ DE-21, DE-32). |
+| PLAN-12 | running | The process designer, analysed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only, like PLAN-1: a direct session, never emitted as a lane; changes no source, writes one document and the messages that stage the plans that build the decided design. Six deliverables. |
+| PLAN-13 | staged | The flow drawn: the flow rail and the outline tree in the designer and the plan view, two icons (from PLAN-12, cluster DR-1). Six deliverables. |
+| PLAN-14 | staged | The designer's ways in, the left panel with three tabs and the head (DR-2). Six deliverables; depends on PLAN-9. |
+| PLAN-15 | staged | The designer's text, validation band, placing and the phone (DR-3). Six deliverables. |
 
 The assessment's keyboard cluster (CL-9) is folded into PLAN-2 and its list cluster (CL-10) into PLAN-5. The five view plans share three to eleven code files pairwise: one at a time, order suggested in `epic.md`'s queue annotations.

@@ -77,6 +77,25 @@ or handed to its owner with a recorded reason.
   buttons, one per state (`ProcessDesigner.svelte:1469-1496`), the plan view's process an indented tree with toggles (`PlanView.svelte:1854-1882`), and the structure the runtime
   returns carries outcome words but no target state (`WorkflowStructureState`, `client.ts:1540`), so a drawn graph with edges needs a field from core: the spec records it as a
   HYPOTHESIS to verify and as the operator's decision to price; an alternative without edges (the call hierarchy, the order of the states) is the one that can be built first.
+  **Finished 2026-12-13 (the operator's rounds held in the session):** PR #836 (`doc/claude_review/ux/designer-redesign-2026-12.adoc` and a README row, two files, checks green),
+  33 findings DE-01..DE-33 (14 major, 19 minor), decisions OP-1..OP-7b, five inbox messages. Branch `docs/designer-redesign-review`; the row stays `running` until the operator merges
+  the pull request and says so, then `analyze` reconciles it. The inbox messages were drained the same day (see Decisions).
+- PLAN-13, PLAN-14, PLAN-15 — staged 2026-12-13, lane `runbook`, WS-03, from PLAN-12's clusters DR-1, DR-2 and DR-3 (the operator decided the design in the session; the two
+  new components, the flow rail and the outline tree, and two new icons are approved). PLAN-13 the flow rail and the outline in the designer and the plan view; PLAN-14 the ways
+  in, the left panel and the head (`Depends on: PLAN-9`, which makes the units one line each before PLAN-14 moves the acts into a menu); PLAN-15 the text, the validation, placing
+  and the phone. Six deliverables each. They share `ProcessDesigner.svelte`, its test and the designer's message files (seven code files between 13 and 14, five between 13 and 15 and
+  between 14 and 15), so they run one at a time, in the order 13, 14, 15 unless the operator says otherwise. Measured against the other staged plans: PLAN-13 x PLAN-11 five code
+  files, PLAN-14 x PLAN-8 seven, x PLAN-5 five, x PLAN-9 five, x PLAN-11 five. A plan for cluster DR-4 (arcs, following a transition, opening a call one step down, the plan view's edges)
+  is NOT staged: it needs two fields from `pm-mcp-core` (`requests/REQ-1-core-flow-fields.md`, drafted, not filed). The verification of the messages (a read-only sub-agent plus the
+  orchestrator's re-reads at `9635b8dd`) corrected the specs in these places: the design's one-second pause for the structure is not built (`ProcessDesigner.svelte` has no timer), but
+  the result already carries an "outdated" mark; the left navigation rail has a `designer` entry the review did not name; the review's list of changed design sections omits `#what`
+  and `#input`, which the units menu contradicts (PLAN-14 changes them); DR-2's "below `45rem` text and flow as two tabs" and DR-3's four phone tabs disagree and the specs give the
+  phone to PLAN-15 (OP-6); four Done-whens named a ring, a bar, a wrap or a breakpoint that a component test cannot read, and the specs ask for the source read of `<style>` or the
+  browser check instead.
+- Folds from PLAN-12's message `claude-designer-redesign-005` (2026-12-13): PLAN-8 +1 (DE-17, the empty building-block catalogue; now seven deliverables), PLAN-9 +1 (DE-30, the plan
+  head at the phone width; seven), PLAN-11 +1 (DE-21 and DE-32, the restored-draft tone and the running node's token; seven; whichever of PLAN-11 and PLAN-13 lands first carries the
+  running-node rule), PLAN-7 +1 (DE-33, the designer mock reaches its states with `goto`; six). The verification found DE-33 wider than the message: `reset` also reseeds from the start
+  state, never from the goto target. The deliverable was appended after the browser check in each spec; the plan orders its work.
 
 ## Decisions
 
@@ -150,6 +169,16 @@ or handed to its owner with a recorded reason.
   the false proposed fix of VA-24 (`fixed` is already passed in the three lists) and the test it would produce (passes today) → **PLAN-10 Deliverable 1** (rewritten: find the
   cause by measuring, a test that fails first; no surface added); VA-08 and the second half of VA-11 (not settled by reading) → PLAN-8 Claim Labels as HYPOTHESIS; VA-49's
   stretched design basis → PLAN-2 Claim Labels. Six minors of the walk list's bookkeeping and the infos stay in the landing record. No blocker, no new plan.
+
+- 2026-12-13 — PLAN-12's five messages drained (`claude-designer-redesign-001` to `-005`). Verified before staging: a read-only sub-agent checked the design document
+  (PR #836, read from `origin/docs/designer-redesign-review`) against `main` `9635b8dd` in three layers, and the orchestrator re-read the load-bearing points (the structure
+  type without a target, no timer in `ProcessDesigner.svelte`, no tree roles in `PlanView.svelte`, the route's query, the running node's brand colour, where the mock seeds). Layer 1: DE-01..33 contiguous, counts 14/19
+  agree, every id is in one cluster, the clusters partition the 33; the decisions OP-1..7b are as the document words them. Layer 2: every claim about code holds; three nuances
+  (DE-03, the left rail's entry, DE-33's width). Layer 3: four Done-whens could not fail as named (an icon test that is only self-consistent, a toggle's `aria-expanded` that is asserted today, CSS-bound
+  assertions in a test environment without CSS), corrected in the specs; the design contradicts `process-designer.adoc` `#what` and `#input` without announcing it. Not shown by reading: the walk's
+  measurements and screenshots, the Tab counts, the keys `F6` and `Alt`+`←` in a browser. Dispositions: 001 to PLAN-13, 002 to PLAN-14, 003 to PLAN-15 (three plans because each is six deliverables, the cap, and
+  the three share `ProcessDesigner.svelte`); 004 held: a request to core (drafted, the channel is the operator's) and no plan until core serves a field; 005 folded into PLAN-8, 9, 11 and 7.
+  Told to the operator where each item went.
 
 ## Open Defects
 

@@ -50,6 +50,11 @@ no project is drawn as an error, an empty Projects screen and a stopped System e
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each state checked and what was seen (evidence order: `none`).
+7. An empty building-block catalogue says so (DE-17, from PLAN-12)
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: a `BlockPalette` test with an empty catalogue asserts an `EmptyState` with the sentence of the new key `designer.blocks.none` (en "No building blocks are installed.", de "Es sind keine Bausteine installiert.") and no search field, where today it reads `Nothing matches "".` under a search field as if a search had failed; the key is in `process-designer-texts.adoc` (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -87,6 +92,11 @@ no project is drawn as an error, an empty Projects screen and a stopped System e
 - OBSERVED: `pm-web-app/src/lib/views/StartView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/SystemView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/BlockPalette.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/BlockPalette.test.ts`
+- OBSERVED: `pm-api/src/main/resources/messages/designer.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/designer.de.properties`
+- OBSERVED: `doc/design/web-app/process-designer-texts.adoc`
 
 ## Dependencies and Sequencing
 
