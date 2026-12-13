@@ -1,0 +1,141 @@
+# PLAN-2: One registry for the web app's keyboard shortcuts, a help for them, and the core acts bound
+
+epic: ui-improvements-2
+workstream: WS-03
+
+> Staged plan spec, one shippable unit. Staged 2026-12-13 from the inbox message `audit-notary-plan-12-keyboard-shortcuts-001` (kind `finding`, sender
+> plan `plan-12-keyboard-shortcuts` of the Audit Notary project, drained the same day; archived under `inbox/archive/`). That plan had NOT landed
+> when it wrote the message: everything below taken from it is "reported by that plan's executors" and is re-checked against THIS app's code
+> before it binds. This spec is SELF-SUFFICIENT. **It adds no dependency** (no hotkey library). Six deliverables, in order.
+
+## Objective
+
+The web app handles the keyboard in about a dozen private places: the command palette's window listener (`CommandPalette.svelte:369`), the filter's `/`
+(`FilterInput.svelte:68`), the dialog's Escape (`Dialog.svelte:228`), the act menu (`ActMenu.svelte:186`), the page templates' `onKeydown`
+(`ObjectPage`, `WizardPage`, `TriagePage`, `GapStrip`), the decision detail (`DecisionView.svelte:1898`), the chat and the composer. No file lists them, no
+screen shows them, no element announces them (`aria-keyshortcuts` appears nowhere), and the register's `UX-P-06` (a digit shortcut in the decision
+view) is still open. Build one registry that holds every binding with its scope, move the existing keys into it unchanged in intent, show them
+(a help, the hint on the act, the palette), and bind the core acts — "do not overdo it": about a dozen bindings, each with a reason in a table.
+
+## Deliverables
+
+1. **Assess first, bind second: the keyboard design**
+   - What: a written assessment in a new `doc/design/web-app/keyboard.adoc` (linked from `README.adoc`): every lens and act (create, save, next/previous,
+     switch lens, open search, go to a lens, close/back, the acts of dialogs and of the decision detail) with how often it is used and whether a
+     shortcut is worth having, as ONE table: act, place, shortcut or none, why. Target: about a dozen new bindings plus the existing ones
+     (`Ctrl/Cmd+K`, `/`, `Escape`). The rules of the registry (Deliverable 2) are stated there, with their sources: WCAG 2.1 SC 2.1.4 *Character Key
+     Shortcuts*, the browser/OS reserved combinations list (`Cmd/Ctrl+N`, `+T`, `+W`, `+L`, `+R`, `+F` among them) with where it comes from, and the four
+     decisions below. The product requirement for the keyboard belongs to the documentation repository (`plan-marshall-documentation`); name it as a lead
+     in the landing report, never write it here.
+   - Persona: plan-marshall:persona-documenter
+   - Skills: pm-documents:ref-asciidoc
+   - Done when: the table has a reason in every row and a binding or `none` in every row; the four decisions are recorded as taken (evidence order: `none`).
+2. **The registry and its tests, before any component changes**
+   - What: `pm-web-app/src/lib/components/shortcuts.ts` holds every binding with its scope (global, a lens, a sheet, a dialog), a label key and a handler, one
+     listener per scope; it renders the visible hint (`⌘` on macOS, `Ctrl` elsewhere) and the `aria-keyshortcuts` string. The rules (copy these, they are the
+     part worth copying): a binding never fires while the focus is in a text field **unless it carries a modifier** (Cmd/Ctrl, Alt); a single-character
+     binding can be switched off, and with it off its hint and `aria-keyshortcuts` disappear too; no binding takes a reserved browser/OS combination;
+     a sequence ("go to a lens") only under the 2.1.4 rule; a disabled act's binding only moves the focus to it (and its reason); a modified letter
+     key matches by the physical key (`event.code`), not `event.key`, so a non-Latin layout works. No hotkey dependency.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Done when: `shortcuts.test.ts` fails at `1d1e0295` (the file does not exist) and passes with the change; it covers scope, no firing in a text field without a modifier, no reserved combination, the platform hint, the switch-off and `event.code` matching (evidence order: `test-first`).
+3. **Move the existing keys into the registry, behaviour unchanged**
+   - What: first an explicit sweep of every `.svelte` and `.ts` file for private key handling (`git grep -nE "onkeydown|on:keydown|svelte:window|addEventListener\(['\"]key" -- pm-web-app/src`, minus tests; a grep done earlier is not trusted: the Audit Notary plan found a fourth window-level listener its earlier spec missed), recorded as a list in the landing report with the disposition of each (`moved`, `element-level widget key, stays`, `removed`). Then move: the palette (`Ctrl/Cmd+K`, only without Alt or Shift), the filter `/`, the dialog save and Escape, the act menu, the template keys and the decision detail's keys. An element-level key of one control (arrows, Enter and Escape inside a combobox, radio group, number field) is the widget pattern and stays with its element. `ChatPanel.svelte:85` is left alone: PLAN-3 deletes the file. A component no longer tests `event.key` for a shortcut itself.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Done when: every existing component test of a moved key passes unchanged; each moved key has one registry test that runs its act; the sweep list is in the landing report (evidence order: `test-first`).
+4. **The help, the hint on the act, the palette, the setting**
+   - What: a help dialog (`ShortcutHelp.svelte`, a `Dialog`, no new piece beyond it) listing every binding of the current place, grouped by scope, opened with the help key and from the command palette; the palette shows each command's binding beside it; a `shortcut` prop on `Button` and `Link` that sets the tooltip text and `aria-keyshortcuts` from the registry; ONE general setting in Settings ("Single-key shortcuts", default on) that switches the single-character bindings off (Deliverable 2's rule). All strings in `en` and `de` in the catalogue.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Done when: tests assert the help's content equals the registry's bindings for the place, the palette entry, the prop's output on `Button` and `Link`, and that the setting off removes the hint and the attribute of every single-character binding (evidence order: `test-first`).
+5. **The core acts are bound, per lens**
+   - What: from the table of Deliverable 1, through the registry only: create on the list columns, save on the sheets that save (only when the sheet holds changes, and never a status act such as submit for review or release), go-to-lens, the decision detail's digit choice (`UX-P-06`), next/previous where a pager exists. Each bound act carries `aria-keyshortcuts` and a tooltip that names the keys.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
+   - Done when: one test per binding asserts that it runs its act and that it does nothing in a text field without a modifier; the `UX-P-06` test asserts the digit picks the option the label names (evidence order: `test-first`).
+6. **The keyboard-only workday path, run early; and the Escape trap**
+   - What: one Playwright spec `pm-web-e2e/tests/keyboard.spec.js` that drives search, go to a lens, create, save and close by keyboard only; write it in the same task as Deliverable 4 and RUN it then, not at the end (the Audit Notary spec failed at its first run and its later steps had never executed). Check the Escape interaction first: if any tooltip layer or hover advisory dismisses on Escape and cancels the key (WCAG 1.4.13), a dialog opened by keyboard with its Close button focused needs two presses; show the advisory only for `:focus-visible` focus, and accept two presses only on the operator's word.
+   - Persona: plan-marshall:persona-integration-tester
+   - Skills: pm-dev-frontend:javascript
+   - Done when: `keyboard.spec.js` passes under `-Pe2e` on the final head and its first run is recorded in the landing report; the Escape check states what the app does today (evidence order: `none`).
+
+## Decisions taken from the Audit Notary plan (binding unless the operator answers otherwise at emit)
+
+The four questions that changed that plan's design; the answers below are THAT project's, adopted here as defaults so the plan is emittable. They are the operator's to change at emit, and an answer that differs is written into the emit text:
+
+| Question | Default |
+|---|---|
+| The help key | `?`, switchable off by the single-key setting; also reachable from the command palette. Alternative: `Ctrl/Cmd+/` (always has a modifier, needs no switch). |
+| Where the key-hints switch lives | One general setting in Settings; any in-page toggle of the hints writes the same setting. |
+| Go to a lens | `g`, then the item's position in the rail (1-9); the same keys in `en` and `de`; follows the rail's configured items. Letters of lens names are rejected because they differ per language. |
+| Closing the help with the keyboard | Whatever Deliverable 6's check shows; two Escape presses are accepted only on the operator's word. |
+
+## Standing Constraints
+
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
+- **The source is a lead.** The Audit Notary message is another project's report of a plan that had not merged; each of its statements binds here only after the same fact is read in THIS app. Its code is never copied: read its approach, write this app's.
+- **Aria strings.** Decide explicitly before changing how `aria-keyshortcuts` is rendered whether any existing test asserts the current string (the dialog save act's `Meta+S Control+S`); keep it exactly if tests assert it.
+- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21930 PM_WEB_PORT=21931 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21930`, app `21931`. A long Playwright run needs an explicit build timeout.
+- **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. Pre-1.0: no shim.
+- ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start.
+
+## Claim Labels
+
+- OBSERVED: the web app has no shortcut registry and no `aria-keyshortcuts` (`grep -rnE "aria-keyshortcuts|keyshortcut" pm-web-app/src` finds nothing); the documented keys are `Ctrl+K` and `/` for the find panel (`doc/design/web-app/README.adoc:94`) — read at `1d1e0295`
+- OBSERVED: private key handlers at `CommandPalette.svelte:369` (window, capture), `FilterInput.svelte:68` (window, `/`), `Dialog.svelte:228` (window, capture), `ActMenu.svelte:186` (`svelte:window`), `ChatPanel.svelte:85` (window, Escape), `ObjectPage.svelte:186`, `WizardPage.svelte:112`, `TriagePage.svelte:514`, `GapStrip.svelte:148`, `DecisionView.svelte:1898`, `Chat.svelte:613`, `Compose.svelte:166` — read at `1d1e0295` (a `grep` of `.svelte` and `.ts`, tests excluded; not a claim of completeness: see Deliverable 3)
+- OBSERVED: `doc/design/web-app/interaction-affordances.adoc:60` names "shortcut" as a word a hover advisory may carry, and nothing defines a binding — read at `1d1e0295`
+- HYPOTHESIS: the Audit Notary plan's reported behaviours (a tooltip that swallows Escape; a platform-dependent `aria-keyshortcuts` breaking unrelated tests; a non-Latin layout breaking `event.key` matching) also occur in this app — confirm or refute in `pm-web-app/src/lib/components/Dialog.svelte:228` and the advisory code of `interaction-affordances.adoc` (verify-at-outline); a behaviour that does not occur is recorded as such and its rule is kept as a guard only
+- HYPOTHESIS: the strings of Deliverable 4 go into a new catalogue file `pm-api/src/main/resources/messages/shortcuts.en.properties` and `shortcuts.de.properties`, the catalogue's one-file-per-area convention (`ls pm-api/src/main/resources/messages`) — confirm the naming rule in `pm-web-app/src/lib/i18n/catalogue.test.ts` (verify-at-outline)
+- Verify-first clause: before Deliverable 5, re-read the table of Deliverable 1; a binding whose reason is not written is not built.
+
+## Expected Surface
+
+- OBSERVED: `doc/design/web-app/keyboard.adoc` (new)
+- OBSERVED: `doc/design/web-app/README.adoc` [append]
+- OBSERVED: `pm-web-app/src/lib/components/shortcuts.ts` (new)
+- OBSERVED: `pm-web-app/src/lib/components/shortcuts.test.ts` (new)
+- OBSERVED: `pm-web-app/src/lib/components/ShortcutHelp.svelte` (new)
+- OBSERVED: `pm-web-app/src/lib/components/ShortcutHelp.test.ts` (new)
+- OBSERVED: `pm-web-app/src/lib/components/Button.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/Link.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/Dialog.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/FilterInput.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/ActMenu.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/Compose.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/CommandPalette.svelte`
+- OBSERVED: `pm-web-app/src/lib/shell/CommandPalette.test.ts`
+- OBSERVED: `pm-web-app/src/lib/shell/preferences.ts`
+- OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.svelte`
+- OBSERVED: `pm-web-app/src/lib/templates/WizardPage.svelte`
+- OBSERVED: `pm-web-app/src/lib/templates/TriagePage.svelte`
+- OBSERVED: `pm-web-app/src/lib/templates/GapStrip.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/DecisionView.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/SettingsView.svelte`
+- HYPOTHESIS: `pm-api/src/main/resources/messages/shortcuts.en.properties` and `pm-api/src/main/resources/messages/shortcuts.de.properties` (new; verify-at-outline, Claim Labels)
+- OBSERVED: `pm-web-e2e/tests/keyboard.spec.js` (new)
+
+## Dependencies and Sequencing
+
+- Depends on: none
+- Overlaps with: PLAN-5 (`DecisionView.svelte`, `SettingsView.svelte`: this plan their key handlers and one setting, PLAN-5 their list styles), PLAN-3 (`DecisionView.svelte`, parked)
+- Adjacent to: `ChatPanel.svelte` (PLAN-3 deletes it; its Escape handler is not touched here); the element-level keys of the form fields stay with their elements.
+- Held for the operator before emit: the four decisions above are defaults taken from another project; say "as proposed" or answer them.
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-2-web-keyboard-shortcuts.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than
+its own `inbox/{sender}-{seq}` message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox
+message. The inbox exception's qualifiers and the sole sanctioned write mechanism are stated in
+`persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.
