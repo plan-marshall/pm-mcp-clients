@@ -80,6 +80,22 @@ or handed to its owner with a recorded reason.
   project's plan that had not landed; this app's own state was read first (no registry, no `aria-keyshortcuts`, about a dozen private handlers)
   and the spec binds on that, not on the report. Six deliverables. The four decisions of the report (help key, the key-hint switch, go-to-lens,
   closing the help) are adopted as defaults and listed in the spec for the operator to change at emit.
+- 2026-12-13 — **STANDING RULE for leftovers (operator).** It replaces the earlier leftover rule and the cap-5 part of the plan-size rule for
+  leftover additions. A leftover is a major, a false claim or a cannot-fail test that a landing analysis, an issue gather or a review leaves
+  without an owner. Where it goes, at every `analyze` and every "gather the open issues" request:
+  1. Into an existing STAGED plan that works on a similar location (same files, package or concern; check the declared surfaces with
+     `corpus surfaces`). For such an addition the receiving plan may grow to 8 deliverables. A plan staged from scratch keeps the normal cap (5).
+  2. If no staged plan fits: ONE specialised leftover plan that takes later incoming issues too, and is kept filling. No new plan per finding,
+     and no spreading of one set of issues over several fresh plans.
+  Why: the hard limit is the review bot's, which is the number of plans (pull requests) per hour, not the size of a plan; fewer, fuller plans.
+  How: search the staged plans first, extend the best fit with `corpus append-deliverable` (it computes the surface union and the overlap in
+  the same call), add the Provenance line, log it, tell the operator where each item went, never ask who owns it; re-run `corpus cross-check`
+  afterwards, because a wider surface can start to collide with a running plan. Only a STAGED plan can be extended; a launched or running plan
+  keeps its size, so use the next fitting staged plan or the shared leftover plan. Still valid: only majors, false claims and cannot-fail
+  tests become deliverables; minors and infos stay in the landing record; a design decision is asked at the plan's outline, with the item
+  already placed in the plan. Do not write the dependency-declaration words in spec prose outside the `- Depends on:` bullet: the parser reads
+  them as a stray declaration and marks the spec unreadable. Today's candidates: PLAN-2, PLAN-4 and PLAN-5 are staged (PLAN-1 is running, PLAN-3
+  is parked, and a parked row is not staged, so it takes no addition); the findings PLAN-1 files go through this rule at the `analyze` that drains them.
 
 ## Open Defects
 
