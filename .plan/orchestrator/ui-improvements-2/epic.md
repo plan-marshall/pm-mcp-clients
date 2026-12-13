@@ -82,7 +82,7 @@ or handed to its owner with a recorded reason.
   **Landed 2026-12-13:** PR #836 merged as `f98fb91f` (the operator's word), reconciled by `analyze` the same day: row `shipped`, landing record `landings/PLAN-12.md`, then archived. The pull request review
   caused a correction of the document and a sixth message (`claude-designer-redesign-006`, the first-line lookup needs no field of core, the links to a target state and to an entry's bound state
   do), drained into PLAN-13 D2 and D3 and `requests/REQ-1-core-flow-fields.md`. Only minors and one hypothesis came out of the landing read (see Decisions). The session worktree
-  `12-designer-redesign-review` and its branch remain until the operator's word.
+  `12-designer-redesign-review` and the remote branch `docs/designer-redesign-review` were removed by the operator the same day; PLAN-12 is completely landed.
 - PLAN-13, PLAN-14, PLAN-15 — staged 2026-12-13, lane `runbook`, WS-03, from PLAN-12's clusters DR-1, DR-2 and DR-3 (the operator decided the design in the session; the two
   new components, the flow rail and the outline tree, and two new icons are approved). PLAN-13 the flow rail and the outline in the designer and the plan view; PLAN-14 the ways
   in, the left panel and the head (`Depends on: PLAN-9`, which makes the units one line each before PLAN-14 moves the acts into a menu); PLAN-15 the text, the validation, placing

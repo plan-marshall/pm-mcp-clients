@@ -93,7 +93,7 @@ Per the standing rule for leftovers (`epic.md` § Decisions, 2026-12-13): minors
 ## Routing and Merge Behavior
 
 - Review: the pull request carried the operator's word to merge ("Merge only on the operator's word"); the operator reported it landed. The review-gate numbers were not re-read (documentation only).
-- CI/merge: merged through the queue into `main` as `f98fb91f`; checks were green; the head branch `docs/designer-redesign-review` and its session worktree `12-designer-redesign-review` remain until the operator's word to clean up.
+- CI/merge: merged through the queue into `main` as `f98fb91f`; checks were green; the remote head branch `docs/designer-redesign-review` and the session worktree `12-designer-redesign-review` were removed by the operator after the merge (checked 2026-12-13: no such remote branch, no such worktree); the local branch `feature/12-designer-redesign-review` (the worktree's own branch) is still present.
 - Sonar: `sonar_open_new_issues=n/a` (no code).
 - Surface collisions: none. The plan changed no source.
 
