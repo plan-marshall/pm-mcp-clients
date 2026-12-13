@@ -5,7 +5,7 @@ workstream: WS-03
 pr: #829 (merge commit `7741bacd7375c42792f591849aa0317d5eb0d5ca`, merged 2026-12-13 16:25:20Z)
 
 > Landing record for one shipped plan. Claude-Code-only plan: no plan directory, no runbook lane, no landing message. The evidence set is the pull
-> request, the merge commit, the document it added, the session worktree's untracked screenshot folder and the ten inbox messages the session filed
+> request, the merge commit, the document it added, the untracked screenshot folder (now `.plan/temp/1_review/` of the main checkout) and the ten inbox messages the session filed
 > (drained on 2026-12-13 into PLAN-2, PLAN-5 and PLAN-7 to PLAN-11, see `epic.md` § Decisions). Claims were corroborated against git and the CI
 > abstraction; the pull request body is the session's own report and is data, not fact.
 
@@ -95,7 +95,7 @@ Per the standing rule for leftovers (`epic.md` § Decisions, 2026-12-13): minors
 
 - Tokens: `unknown` (a direct Claude Code session; the harness measured none and none is guessed)
 - Duration: not recorded (a direct session; none was measured)
-- Anomalies: none in the run. Housekeeping owed (see Reconciliation): the session worktree still holds the 610 screenshots, 89 MB, untracked; the document cites them by name, and they disappear when the worktree is removed. The recorded capture pids (21960, 1226) are not alive and ports 21930 and 21931 are free: nothing is left running.
+- Anomalies: none in the run. Housekeeping, done 2026-12-13 on the operator's word: the 610 screenshots and the session's scripts and measurements (636 files, 89 MB, untracked) were moved from the session worktree's `.plan/temp/ui-visual-assessment/` to `.plan/temp/1_review/` of the main checkout (local, git-ignored); the document's evidence sentence is adapted in a pull request, and the session worktree and its branch are removed. The recorded capture pids (21960, 1226) are not alive and ports 21930 and 21931 are free: nothing is left running.
 
 ## Routing and Merge Behavior
 
@@ -114,7 +114,7 @@ Per the standing rule for leftovers (`epic.md` § Decisions, 2026-12-13): minors
 - [x] the leftover rule applied (see Follow-Ups)
 - [x] resume anchor updated in `resume_anchor.md`
 - [x] `queue-view.md` regenerated
-- [ ] owed to the operator: remove the session worktree `.plan/local/worktrees/1-ui-visual-assessment` and its local branch once the screenshots are no longer wanted; nothing was removed here
+- [x] the screenshots moved to `.plan/temp/1_review/`; the session worktree `.plan/local/worktrees/1-ui-visual-assessment` and its local branch removed on the operator's word (2026-12-13)
 
 ## Follow-Ups
 
