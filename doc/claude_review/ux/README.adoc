@@ -28,6 +28,10 @@ view, with wireframes.
 
 |link:verification.adoc[Verification]
 |Task-time targets and the checks per step.
+
+|link:visual-assessment-2026-12.adoc[Visual Assessment, December 2026]
+|The running web app looked at in the browser at three widths, both languages and both themes: findings `VA-01` to
+`VA-56`, the top bar without the live badge, list separation, the keyboard, and the clusters sent to the epic.
 |===
 
 Wireframes (SVG, beside the proposals):

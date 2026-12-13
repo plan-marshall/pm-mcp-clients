@@ -1,0 +1,815 @@
+= UX: Visual Assessment, December 2026
+:toc: left
+:toclevels: 2
+:nofooter:
+
+link:../README.adoc[Review] » link:README.adoc[UX] » Visual Assessment, December 2026
+
+The running web app `pm-web-app`, looked at in the browser as a person sees it: layout and hierarchy, density and the
+separation of elements, colour and contrast, type, spacing and alignment, the empty, loading and error states, three
+widths, both languages and both themes, measured against the design in `doc/design/web-app/` and against plain reading.
+It answers three named questions of the epic `ui-improvements-2`: the top bar without the live badge, the separation of
+list elements, and the keyboard. Nothing was fixed; every defect is a finding.
+
+[#scope]
+== Scope and Method
+
+* *When.* 2026-12-13, at `1d1e0295` (the base of the epic). The run was made *before* PLAN-2 (keyboard), PLAN-4 (the live badge) and PLAN-5 (list separation) landed; every finding describes the app as it was before them.
+* *Processes.* The mock runtime `pm-mock-runtime` on port `21930` (scenario `fully-onboarded`, switched per row through `POST /mock/scenario` and `POST /mock/goto/<state>`) and the Vite dev server of `pm-web-app` on port `21931`, both started by this session and stopped by process id at its end. Port `5173` was not touched.
+* *The matrix.* Headless Chromium through Playwright (the copy in `pm-web-e2e/node_modules`, installed with `npm ci` from the lockfile): every row of the walk list at `1440`, `1024` and `390` px, `en` and `de`, light and dark, as a full-page screenshot named `{row}__{width}__{language}__{theme}.png`. The interactive browser window could not be resized (its viewport stayed at 1024 × 679), so the widths were taken headless and the browser was used at 1024 px for the keyboard walk and the reference app.
+* *Measured beside the eye.* For each screenshot: horizontal overflow of the page, elements running past the right edge, clipped text (`scrollWidth` over `clientWidth`, without visually hidden and positioned elements), and at 1440 and 390 px an axe run of the rules `color-contrast`, `link-in-text-block`, `nested-interactive`, `button-name` and `label`. For the list question, every list on the route was measured for its separator (rule, gap, tint, card edge) in both themes, 118 lists per theme.
+* *Basis of a finding.* Each finding says whether it is judged against the design (quoted with file and line) or by plain reading. A matter of taste is not a finding.
+* *Severities.* `blocker`: unusable or unreadable. `major`: a person is confused or cannot tell things apart. `minor`: rough. `polish`: a detail.
+* *Evidence.* Screenshots in `.plan/temp/ui-visual-assessment/` of the worktree (untracked). A finding names one representative screenshot; the same row exists at every width, language and theme, and a finding that only one setting shows says so.
+* *Reference app.* `http://127.0.0.1:5173/` was the Audit Notary app (browser title "Audit Notary", the page "ISMS – Audit Notary"), looked at on the page `isms/documents/01JZB3E5G7J9M1P3R5T7W9Y1B4` in its dark theme at 1024 px; no form was submitted and nothing was changed there. Its code was not read.
+* *This document's form.* `pm-documents:ref-asciidoc` validate reports no warning and the same four header attributes it misses in every document of this folder (`:toclevels: 3`, `:toc-title:`, `:sectnums:`, `:source-highlighter:`); the folder's header is kept, because the header convention is an open decision of the epic's register (A, OD 38).
+* *Automated results.* 552 matrix screenshots, 0 errors while capturing. The axe rules found *no violation* in any of the 368 audited shots (264 of the showroom rows, 104 of the state rows). No route of the app scrolls sideways at any width (only `/dev/components`, a development page, is 437 px wide at 390). The clipped-text measure found one sentence title cut with an ellipsis (VA-27). Console errors were the expected `404` responses of the three not-found rows only.
+
+[#walk]
+== Walk List
+
+One row per route. Scenario `fully-onboarded` (the showroom) unless the row names another; every row was captured at
+the three widths, two languages and two themes (12 screenshots a row).
+
+[cols="2,3,2,3",options="header"]
+|===
+|Row |Route |Scenario and state |What was seen
+
+|`inbox` |`/` |showroom |Inbox of what waits; calm
+|`overview` |`/overview` |showroom |Running work; VA-18, VA-24, VA-25
+|`overview-project` |`/overview?project=plan-marshall` |showroom |VA-11
+|`projects` |`/projects` |showroom |VA-24, VA-37
+|`project` |`/projects/pm-mcp-clients` |showroom |VA-01, VA-15
+|`project-start` |`/projects/pm-mcp-clients/start` |showroom |VA-30, VA-32
+|`project-onboarding` |`/projects/onboarding` |showroom |VA-29
+|`project-onboarding-run` |`/projects/onboarding/ent-cui` |showroom |VA-01, VA-30, VA-31
+|`decisions` |`/decisions` |showroom |VA-27
+|`decision` |`/decisions/Q-007` |showroom |VA-01, VA-27, VA-43
+|`reports` |`/reports` |showroom |VA-22, VA-30, VA-40
+|`report` |`/reports/rep-0145` |showroom (a cleanup report; it opens Cleanup) |VA-28, VA-33
+|`report-completion` |`/reports/rep-0142` |showroom |VA-16, VA-17, VA-41, VA-44
+|`plan` |`/plans/fix-relay` |showroom |VA-05, VA-13, VA-14
+|`task` |`/plans/fix-relay/tasks/TASK-003` |showroom |VA-05, VA-19
+|`epic` |`/epics/relay-hardening` |showroom |VA-21, VA-24
+|`epic-decomposition` |`/epics/relay-hardening/decomposition` |showroom |VA-01, VA-38, VA-39
+|`decomposition` |`/decomposition` |showroom |VA-07
+|`system` |`/system` |showroom |VA-33
+|`cleanup` |`/system/cleanup` |showroom |VA-28, VA-33
+|`designer` |`/designer` |showroom |VA-20
+|`settings` |`/settings` |showroom |VA-34, VA-44, VA-45
+|`settings-access` |`/settings?tab=access` |showroom |VA-40
+|`settings-credentials` |`/settings?tab=credentials` |showroom |VA-23, VA-34, VA-41, VA-45
+|`settings-consents` |`/settings?tab=consents` |showroom |Calm
+|`settings-retention` |`/settings?tab=retention` |showroom |VA-35, VA-46
+|`settings-browser` |`/settings?tab=browser` |showroom |VA-35
+|`settings-machine` |`/settings/machine` |showroom |Opens Settings, Setup (an alias); as `settings`
+|`start` |`/start` |showroom |VA-10
+|`entry-showroom` |`/entries/ent-showroom` |showroom |VA-32, VA-42
+|`err-plan` |`/plans/no-such-plan` |showroom, error |VA-09
+|`err-project` |`/projects/no-such-project` |showroom, error |A clear not-found beside the list (see `UX-P-08` below)
+|`err-decision` |`/decisions/Q-999` |showroom, error |VA-08
+|`dev-components` |`/dev/components` |showroom |Development page; 437 px wide at 390 px, not judged
+|`st-inbox-running` |`/` |`running-work`, `running_work.active` |VA-26
+|`st-overview-empty` |`/overview` |`running-work`, `overview.empty` |Calm empty sentence
+|`st-inbox-empty` |`/` |`running-work`, `overview.empty` |Calm, mascot and "Nothing waits for you."
+|`st-projects-empty` |`/projects` |`projects-and-start`, `projects.empty` |VA-12
+|`st-reports-empty` |`/reports` |`reports-and-system`, `reports.empty` |Calm, "Nothing new"
+|`st-system-stopped` |`/system` |`reports-and-system`, `system.stopped` |VA-54; the badge question
+|`st-system-draining` |`/system` |`reports-and-system`, `system.draining` |VA-55
+|`st-designer-invalid` |`/designer` |`designer`, `designer.unit-invalid` |The designer as in the showroom (VA-20); the invalid unit shows only after "Validate", which the capture did not press
+|`st-designer-empty` |`/designer` |`designer`, `designer.empty-catalogue` |Not told apart from the showroom in the screenshot; VA-20
+|`st-onboarding` |`/onboarding` |`onboarding`, `onboard.mode` |Calm overview of the seven steps; its numbers are those of VA-34
+|`st-pair` |`/pair` |showroom, unpaired browser |VA-56
+|`st-entry` |`/entry` |showroom, unpaired browser |The pairing page (an unpaired browser); as `st-pair`
+|===
+
+Every route of `pm-web-app/src/lib/routes.ts` was reached; none was unreachable. A bare `/` and `/overview` loaded from
+outside open the remembered place, by design (`doc/design/web-app/navigation.adoc:219`), so the walk names its rows by
+the route it opened.
+
+[#findings]
+== Findings
+
+Each finding has one id, never renumbered. The evidence names the route row, the width, the language, the theme and a
+screenshot; the basis is `design` (with the quoted line) or `plain` (plain reading). Paths of the proposed surface are
+repository-relative; `web-app/` stands for `pm-web-app/src/lib/`.
+
+[cols="1,2,1,5,4,4,3",options="header"]
+|===
+|Id |View |Severity |Finding |Evidence |Proposed fix |Files
+
+|VA-01
+|Shell, breadcrumb
+|major
+|The breadcrumb does not name the open object: the project page reads "Work / Projects", an open decision "Work /
+Decisions", a completion report "Records / Reports". The trail of one epic differs by place ("Running work / project /
+epic" on the epic, "Work / Relay Hardening" on its decomposition), and the onboarding run shows the id "Set up ent-cui".
+|`project`, `decision`, `report-completion`, `epic-decomposition`, `project-onboarding-run`; all widths, both languages
+and themes; `project__1440__en__dark.png`, `decision__1440__en__dark.png`. Design: `navigation.adoc:175` "One
+breadcrumb, in the top bar: lens › project › epic › plan … titles rather than slugs".
+|Every object route builds the trail lens › project › epic › object from titles, the same trail wherever the object is
+opened.
+|`pm-web-app/src/lib/components/Breadcrumb.svelte`, `pm-web-app/src/lib/shell/TopBar.svelte`,
+`pm-web-app/src/lib/routes.ts`
+
+|VA-02
+|Shell, top bar
+|minor
+|At 390 px the top bar takes 91 px (inbox) to 117 px (plan): the trail wraps to two lines and the search and the machine
+chip take a row of their own, on top of a bottom bar of about 75 px.
+|`badge-plan__390__en__dark.png`, `badge-inbox__390__de__light.png`; 390 px only, both languages and themes. Plain.
+|At the phone width the trail keeps one line (its last segment with Up) and the actions share that line.
+|`pm-web-app/src/lib/shell/TopBar.svelte`, `pm-web-app/src/lib/components/Breadcrumb.svelte`
+
+|VA-03
+|Shell, top bar
+|minor
+|At 1024 px a long trail wraps the header to 75 px and the actions row (search, machine chip) jumps to the left under
+the trail instead of keeping its right edge.
+|`badge-plan__1024__en__dark.png`; 1024 px with a long trail, both languages and themes. Plain.
+|The wrapped actions row keeps its right alignment.
+|`pm-web-app/src/lib/shell/TopBar.svelte`
+
+|VA-04
+|Shell, top bar
+|minor
+|The machine chip is a `span` with a title: it is not in the tab order, does not copy, and has no "Copy …" name.
+|All rows, all settings; `badge-inbox__1440__en__dark.png`; keyboard walk at 1024 px. Design:
+`components-tags.adoc:140` "A chip is a button (it acts: it copies)", `:142` the name `common.chip.copy`.
+|Render the machine's name through `Chip`.
+|`pm-web-app/src/lib/shell/TopBar.svelte`
+
+|VA-05
+|Shell, columns
+|minor
+|On a page longer than the window (plan, task) the list column's background stops at the window's height and the page
+continues beside a bare ground.
+|`plan__1440__en__dark.png`, `task__1440__en__light.png`; 1440 and 1024 px, both themes. Design:
+`navigation.adoc:113` "The list column of a lens bounds its height … and scrolls inside that bound".
+|The column fills the band it is bounded to, or the object page keeps the same band height.
+|`pm-web-app/src/lib/templates/ObjectPage.svelte`, `pm-web-app/src/lib/components/WorkListColumn.svelte`
+
+|VA-06
+|Shell, palette
+|minor
+|The palette's results carry no kind mark, and one epic is listed twice, once by its title and once by its id
+("relay-docs-epic").
+|Keyboard walk, 1024 px, `en`, dark; `kb-palette-results__1024__en__dark.jpg`. Plain.
+|One entry per object, with its `KindMark`, titled.
+|`pm-web-app/src/lib/shell/CommandPalette.svelte`
+
+|VA-07
+|Epic decomposition
+|major
+|`/decomposition` without an epic draws a blank body under "Work / Epic": no heading, no empty state, no way on.
+|`decomposition`; all widths, languages and themes; `decomposition__1440__en__dark.png`. Plain.
+|Draw an empty state that names the epics to choose from, or send the bare route to Running work.
+|`pm-web-app/src/lib/views/EpicDecompositionView.svelte`, `pm-web-app/src/lib/views/AppRouter.svelte`
+
+|VA-08
+|Decisions
+|major
+|A link to a decision that does not exist (`/decisions/Q-999`) shows the decisions list as if nothing were asked;
+nothing says the decision is unknown or already answered.
+|`err-decision`; all settings; `err-decision__1440__en__dark.png`. Plain (the project route answers the same case with
+"There is no such project").
+|Show the not-found block in the detail place, as the project route does.
+|`pm-web-app/src/lib/views/DecisionView.svelte`, `pm-web-app/src/lib/templates/TriagePage.svelte`
+
+|VA-09
+|Plan, not found
+|minor
+|The not-found of a plan offers "Retry" ("Erneut versuchen"), which cannot help for an unknown id; the trail shows the
+raw id and the list column shows its head with nothing under it.
+|`err-plan`; all settings; `err-plan__1440__de__light.png`. Design: `components.adoc:461` (the error block's words are
+the catalogue's title, cause and fix).
+|A not-found names the way on ("All running work"), never a retry.
+|`pm-web-app/src/lib/views/PlanView.svelte`, `pm-web-app/src/lib/components/ErrorState.svelte`
+
+|VA-10
+|Start
+|minor
+|`/start` with no project is drawn as an error (red mark, "Details" fold) for a state that only needs a choice, and its
+act "Choose a project" stands outside the card at the bottom right.
+|`start`; all settings; `start__1440__en__dark.png`. Plain.
+|A neutral empty state with its act inside it.
+|`pm-web-app/src/lib/views/StartView.svelte`
+
+|VA-11
+|Running work, project filter
+|major
+|`/overview?project=plan-marshall` says "Nothing matches the filter." while no filter is on screen, and offers the
+primary "Start the plan" for a project whose setup is still open (the Projects lens disables "Add a plan" for it).
+|`overview-project`; all settings; `overview-project__1440__en__dark.png`. Plain.
+|Name the project's own empty state ("No running work in plan-marshall") and disable the start while setup is open.
+|`pm-web-app/src/lib/views/OverviewView.svelte`
+
+|VA-12
+|Projects, empty
+|minor
+|With no project, two brand-filled "Add a project" acts stand on one screen (the head and the empty state), and the
+filter and sort are drawn over an empty list.
+|`st-projects-empty__390__de__dark.png`; all widths. Design: `components.adoc:28` "`--color-brand` marks the one primary
+act of a screen".
+|One primary; hide the filter and sort while the list is empty.
+|`pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+
+|VA-13
+|Plan, tasks of a part
+|major
+|"Tasks in this part" lays nine values in one row: at 1440 px units break from their numbers ("4 / min", "25 / k") and
+roles break ("module- / tester"); at 390 px the row runs past the edge and its values are cut ("25 k", "N…").
+|`plan`; `plan__1440__en__dark.png`, `plan__390__en__dark.png`; both languages and themes. Design:
+`view-layouts.adoc:66` "a figure's unit stays with its number".
+|Lay the child task as a row with the slots of the row anatomy and wrap its facts to a second line at the narrow widths.
+|`pm-web-app/src/lib/components/NodeNarrative.svelte`
+
+|VA-14
+|Plan, head at 390 px
+|major
+|At 390 px the plan id and PR chips stretch into boxes about 60 px tall, and the act bar breaks into three rows with a
+lone "⋯".
+|`plan__390__en__dark.png`; 390 px, both languages and themes. Plain.
+|Chips keep their one-line height; the act bar keeps the primary and the overflow on one row.
+|`pm-web-app/src/lib/views/PlanView.svelte`
+
+|VA-15
+|Project page
+|major
+|On `/projects/pm-mcp-clients` the projects list is squeezed into about 320 px, each row grows to five lines and the
+page to 1500 px, while the project panel floats as a card with empty space below.
+|`project__1440__en__light.png`; 1440 and 1024 px. Design: `navigation.adoc:113` (the list column bounds its height and
+scrolls inside).
+|Bound the list column and give its rows the one-line anatomy at this width.
+|`pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+
+|VA-16
+|Completion report, head
+|major
+|The list head "3 unread reports" runs into the report's path: "3 unread reportspm-mcp-clients › relay-hardening ›
+fix-relay" (German: "3 ungelesene Berichtepm-mcp-clients").
+|`report-completion__1024__en__dark.png`, `report-completion__1440__de__light.png`; 1440 and 1024 px, both languages
+and themes. Plain.
+|The list column's head and the object's head keep their own columns.
+|`pm-web-app/src/lib/views/ReportsView.svelte`, `pm-web-app/src/lib/views/CompletionReportView.svelte`
+
+|VA-17
+|Completion report, tokens
+|major
+|At 1024 px the "By model" table cuts its values at the card edge ("128 k (120 k ir"), and the "By phase" figures wrap
+in the middle of a figure.
+|`report-completion__1024__en__dark.png`; 1024 px, both languages and themes. Design: `view-layouts.adoc:66`.
+|Let the token tables wrap by cell, never inside a figure, and fit the card.
+|`pm-web-app/src/lib/views/CompletionReportView.svelte`
+
+|VA-18
+|Running work at 390 px
+|major
+|At 390 px (German) the bounded project list cuts its third row in the middle, and the side job "lande CI-Fehler ·
+fehlgeschlage" is cut at the right edge.
+|`overview__390__de__dark.png`; 390 px; English shows the cut row too. Plain. Related: register B, PLAN-243 D6 (the
+column `display: none` at 390 px).
+|Bound the list at a row edge and let a side job's line wrap.
+|`pm-web-app/src/lib/views/OverviewView.svelte`
+
+|VA-19
+|Task page
+|minor
+|The plan tree column is about 250 px: nodes break ("Execute the / envelope") and each task card takes five lines while
+the object column has room.
+|`task__1440__en__light.png`; 1440 px. Plain.
+|Give the tree column the width its one-line rows need.
+|`pm-web-app/src/lib/views/PlanView.svelte`
+
+|VA-20
+|Process designer
+|major
+|The installed units column is about 300 px: "this machine's copy" wraps to three lines, "Remove…" is cut at the column
+edge, and "Remove…" and "Insert" read as plain text, not as acts.
+|`designer__1440__en__light.png`; 1440 and 1024 px, both languages and themes. Plain.
+|One line per unit with its state and the acts in an overflow.
+|`pm-web-app/src/lib/views/ProcessDesigner.svelte`
+
+|VA-21
+|Epic
+|minor
+|Each workstream row repeats its title as an id chip ("relay-auth-v2" twice); at 390 px (German) each row stacks into
+four lines and the page grows to 3110 px.
+|`epic__1440__en__dark.png`, `epic__390__de__dark.png`. Plain.
+|Show the id chip only where it differs from the title, and keep a row to two lines at 390 px.
+|`pm-web-app/src/lib/views/EpicView.svelte`
+
+|VA-22
+|Reports at 390 px
+|minor
+|At 390 px each report's path wraps per segment with large gaps between the lines.
+|`reports__390__de__dark.png`; 390 px. Plain.
+|Wrap the path as one line of text.
+|`pm-web-app/src/lib/views/ReportsView.svelte`
+
+|VA-23
+|Settings at 390 px
+|minor
+|At 390 px the settings tabs wrap to two rows and each credential card puts its act ("Ändere", "Erneuere", "Ersetze")
+in a different place.
+|`settings-credentials__390__de__dark.png`; 390 px. Plain.
+|A scrolling tab strip; the act in one place per card.
+|`pm-web-app/src/lib/views/SettingsView.svelte`, `pm-web-app/src/lib/components/CredentialEntry.svelte`
+
+|VA-24
+|Rows, state slot
+|minor
+|The state dots of a list do not stand one under the other on Running work, Projects and the epic's workstreams.
+|`overview__1440__en__dark.png`, `projects__1440__en__dark.png`, `epic__1440__en__dark.png`. Design:
+`components-tags.adoc:102` "In a list the state takes a slot of fixed width (`--state-slot-width`, `8.5rem`), so the
+dots of the rows stand one under the other."
+|Pass `fixed` to `StatusLabel` in these lists.
+|`pm-web-app/src/lib/views/OverviewView.svelte`, `pm-web-app/src/lib/views/ProjectExplorerView.svelte`,
+`pm-web-app/src/lib/views/EpicView.svelte`
+
+|VA-25
+|Running work at 1024 px
+|major
+|At 1024 px the work rows reflow to three or four lines and the row menu "⋯" lands in a different place on each row
+(under the title, after the PR chip, at the right).
+|`overview__1024__en__light.png`; 1024 px, both languages and themes. Design: `components-tags.adoc:292` (the row ends
+with "… time · ⋯").
+|The row menu keeps the last slot at every width.
+|`pm-web-app/src/lib/views/OverviewView.svelte`, `pm-web-app/src/lib/components/RowLink.svelte`
+
+|VA-26
+|Inbox, many waits
+|major
+|With 18 waits every row repeats its own title at the right ("Relay Hardening … ! new findings Relay Hardening"), a
+decision is named by its bare id ("decision Q-009"), and three rows "Drop the legacy endpoints" look the same.
+|`st-inbox-running__1440__en__dark.png`; all widths, both languages and themes. Plain.
+|The right slot names the act the row asks for, not the object again.
+|`pm-web-app/src/lib/views/InboxView.svelte`
+
+|VA-27
+|Decisions list
+|minor
+|The rows cut their triage facts with "…" ("blocks the plan…", "costly to …"), and at 1024 px a title is cut ("How
+should the new store be introduced?").
+|`decision__1440__en__dark.png`, `decision__1024__en__dark.png` (clipped-text measure). Plain.
+|Wrap the facts to a second line rather than cut them.
+|`pm-web-app/src/lib/templates/TriagePage.svelte`, `pm-web-app/src/lib/views/DecisionView.svelte`
+
+|VA-28
+|Cleanup
+|minor
+|A group head repeats its name ("pm-mcp-clients / pm-mcp-clients", "unenrolled / unenrolled"), and the primary's label
+is cut: "Delete 3 plans · 1 epic · 1 log…".
+|`cleanup__1440__en__dark.png`, `report__1440__en__dark.png`. Plain.
+|Name a group once; let the primary's label wrap or shorten it to its count.
+|`pm-web-app/src/lib/views/CleanupView.svelte`
+
+|VA-29
+|Project onboarding
+|major
+|The ten-step bar runs off the right edge even at 1440 px (steps 9 and 10 cut, no cue that it scrolls), every step says
+"waiting", and title, step bar and card start at three different left edges.
+|`project-onboarding__1440__en__dark.png`; all widths, both languages and themes. Plain.
+|A step bar that fits or wraps, says each step's state once, and shares the page's left edge.
+|`pm-web-app/src/lib/views/ProjectOnboardingView.svelte`, `pm-web-app/src/lib/components/StepBar.svelte`
+
+|VA-30
+|Start, onboarding run, reports
+|minor
+|A card inside a card: the plan start, the onboarding run, and the reports (report card in the project group card).
+|`project-start__1440__en__dark.png`, `project-onboarding-run__1440__en__dark.png`, `reports__1440__en__dark.png`.
+Design: `components.adoc:402` "A card inside a card is refused: a nested part draws a divider instead".
+|Draw the inner part with a divider. The reports part belongs to PLAN-5 Deliverable 4 (`ReportsView`).
+|`pm-web-app/src/lib/views/StartView.svelte`, `pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
+
+|VA-31
+|Onboarding run
+|minor
+|Two act rows: "Record the identity" (primary) inside the card and "Continue"/"Abandon" at its foot; which one commits
+is not clear.
+|`project-onboarding-run__1440__en__dark.png`. Plain.
+|One act row per step.
+|`pm-web-app/src/lib/views/ProjectOnboardingView.svelte`
+
+|VA-32
+|Plan start, entry
+|minor
+|The step bar "Sources ① — ② — ✓" names only its first step; a lone "⋯" floats outside the card left of "Continue"; the
+act "Chat" is a bare word under "Add a source" and reads as a label.
+|`project-start__1440__en__dark.png`, `entry-showroom__1440__en__dark.png`. Plain.
+|Name every step; keep the overflow with its act row; draw "Chat" as a button.
+|`pm-web-app/src/lib/views/StartView.svelte`, `pm-web-app/src/lib/components/StepBar.svelte`
+
+|VA-33
+|System, cleanup heads
+|minor
+|The heads of System and Cleanup stack overline, title and subtitle without space ("pm-mcpd 0.9.1" touches "System");
+the Runtime card mixes two key-value layouts and right-aligns wrapping values ("measured not available"); the Models
+table stops at two thirds of its card.
+|`system__1440__en__dark.png`, `st-system-draining__1024__en__light.png`, `cleanup__1440__en__dark.png`. Plain.
+|One page head with its spacing; one key-value layout per card; the table takes the card's width.
+|`pm-web-app/src/lib/views/SystemView.svelte`, `pm-web-app/src/lib/views/CleanupView.svelte`
+
+|VA-34
+|Settings, setup
+|minor
+|The setup aspects are numbered 1–4 and 7 on "Setup", with 5 and 6 on "Credentials"; nothing says why numbers are
+missing.
+|`settings__1440__en__light.png`, `settings-credentials__390__de__dark.png`. Plain.
+|Number within a tab, or drop the numbers.
+|`pm-web-app/src/lib/views/SettingsView.svelte`
+
+|VA-35
+|Settings, retention and browser
+|polish
+|On Retention the two buttons stack at different right edges; on "This browser" each section heading and its radio
+group's legend say the same word ("Theme"/"Theme", "Language"/"Language").
+|`settings-retention__1440__en__dark.png`, `settings-browser__1440__en__dark.png`. Plain.
+|Align the act row; hide the legend visually where the heading says it.
+|`pm-web-app/src/lib/views/SettingsView.svelte`
+
+|VA-36
+|Plan settings dialog
+|minor
+|The dialog's selects have three different widths and the provenance column is ragged.
+|`kb-plan-settings-dialog__1024__en__dark.jpg`; 1024 px, `en`, dark. Plain.
+|One field width per column.
+|`pm-web-app/src/lib/components/PlanSettingsModal.svelte`
+
+|VA-37
+|Projects head
+|minor
+|The hint "Drag a favourite to move it, or press Alt with the arrow keys" is set at heading size beside "Favourites",
+and "All projects(by name)" lacks a space (German "Alle Projekte(nach Name)").
+|`projects__1440__en__dark.png`, `err-project__1440__en__light.png`. Plain.
+|The hint in the hint style; a space before the sort note.
+|`pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+
+|VA-38
+|Epic decomposition
+|minor
+|A failed check paints the whole card edge red and its sentence in the danger colour.
+|`epic-decomposition__1440__en__dark.png`; both themes. Plain (the word and the icon already carry the state,
+`README.adoc:396`).
+|Colour the check's icon; the card and the sentence keep their neutral colours.
+|`pm-web-app/src/lib/views/EpicDecompositionView.svelte`
+
+|VA-39
+|Paths and ids
+|minor
+|Paths and ids in five places use the generic `monospace` (Courier) instead of the mono face of the app.
+|`epic-decomposition__1440__en__dark.png`. Design: `README.adoc:340` "`--font-mono` … is the face of every identifier,
+path". Places: `EpicDecompositionView.svelte:813`, `PlanView.svelte:3037`, `:3042`, `NodeNarrative.svelte:363`,
+`LocalChangesDiffPreview.svelte:151`.
+|Use `var(--font-mono)`.
+|`pm-web-app/src/lib/views/EpicDecompositionView.svelte`, `pm-web-app/src/lib/views/PlanView.svelte`,
+`pm-web-app/src/lib/components/NodeNarrative.svelte`, `pm-web-app/src/lib/components/LocalChangesDiffPreview.svelte`
+
+|VA-40
+|Brand colour
+|minor
+|The brand colour marks things that are not the primary act: the count "4 unread reports", the marker "this one" on
+Access as a brand pill.
+|`reports__1440__en__dark.png`, `settings-access__1024__en__dark.png`. Design: `components-tags.adoc:131` "A count is
+never brand-coloured", `:66` a marker "is never a brand-coloured pill".
+|Neutral text for the count; the marker as icon and secondary word.
+|`pm-web-app/src/lib/views/ReportsView.svelte`, `pm-web-app/src/lib/views/SettingsView.svelte`
+
+|VA-41
+|Focus on load
+|polish
+|The focus ring is drawn on load where no key was pressed: on the report's title and on the secret field of Credentials.
+|`report-completion__1024__en__dark.png`, `settings-credentials__390__de__dark.png`. Plain.
+|Draw the ring for keyboard focus only.
+|`pm-web-app/src/lib/views/CompletionReportView.svelte`, `pm-web-app/src/lib/components/CredentialEntry.svelte`
+
+|VA-42
+|Plan entry, sources
+|polish
+|The changed files of an untrusted pull request are listed in the attention colour as text.
+|`entry-showroom__1440__en__dark.png`. Plain (the "untrusted" tag already carries it).
+|Paths in the text colour; the tag carries the warning.
+|`pm-web-app/src/lib/components/SourceList.svelte`
+
+|VA-43
+|Decision detail
+|polish
+|"in my own words" is centred ghost text under the options and does not read as an act; the labels mix cases ("add a
+note", "later" beside "Decide", "Evidence").
+|`decision__1440__en__dark.png`. Design: `README.adoc:342` "A label is short and in sentence case".
+|Draw "In my own words" as an option or a button; sentence case throughout.
+|`pm-web-app/src/lib/views/DecisionView.svelte`
+
+|VA-44
+|German
+|major
+|English in the German interface: the heading "Deliverables" (`reports.de.properties:57`), "Schritt 2 von 10: Identity",
+"4 von 4 Tasks" (`overview.de.properties:69`), "Prüfe die Findings" on the epic (source not traced), and the runtime's setup summaries ("English, models
+English", "4 models on 2 harnesses"), which `SettingsView.svelte:1157` shows as sent.
+|`report-completion__1440__de__light.png`, `settings__1440__de__light.png`, `epic__390__de__dark.png`. Design:
+`components-tags.adoc:208` the German kind word is "Aufgabe".
+|Translate the catalogue entries; show the summaries from the catalogue by aspect, or name the runtime's text as such.
+|`pm-api/src/main/resources/messages/reports.de.properties`, `pm-api/src/main/resources/messages/overview.de.properties`,
+`pm-web-app/src/lib/views/SettingsView.svelte`
+
+|VA-45
+|German acts
+|minor
+|Acts that are not the _du_ imperative: "Speichern" (`common.de.properties:274`), "Geheimnis speichern", and two words
+for one act, "Erneut versuchen" (`common.de.properties:85`, `:273`, `:303`) beside "Versuche es erneut"
+(`projects.de.properties:87`, `system.de.properties:137`, `start.de.properties:38`).
+|`settings__1440__de__light.png`, `settings-credentials__390__de__dark.png`, `err-plan__1440__de__light.png`. Design:
+`shared/texts-and-languages.adoc:98` ("Speichere"), `:99` "_Retry_ is "Try again" / "Versuche es erneut"".
+|Use the _du_ imperative and one word for retry.
+|`pm-api/src/main/resources/messages/common.de.properties`, `pm-api/src/main/resources/messages/entry.de.properties`
+
+|VA-46
+|Headings
+|minor
+|Headings are written as questions: "How long should ended work be kept?", "How should documents be taken into a plan?"
+("Wie sollen Dokumente in einen Plan aufgenommen werden?"), "What should the plan be?", "Which checkout is the
+project?", "How should the project be named?".
+|`settings-retention__1440__en__dark.png`, `settings__1440__en__light.png`, `project-start__1440__en__dark.png`,
+`project-onboarding-run__1440__en__dark.png`. Design: `README.adoc:342` "A heading is a statement, not a question."
+|Reword as statements (a decision's own question is content and stays).
+|`pm-api/src/main/resources/messages/settings.en.properties`, `pm-api/src/main/resources/messages/start.en.properties`,
+`pm-api/src/main/resources/messages/projects.en.properties` and their `de` twins
+
+|VA-47
+|Wording
+|polish
+|Rough words: the bottom bar hyphenates "Entscheidun-gen" at 390 px, the heading "alongside" is lowercase, "last used
+since 12:13" on Access.
+|`st-projects-empty__390__de__dark.png`, `overview__1440__en__dark.png`, `settings-access__1024__en__dark.png`. Plain.
+|No hyphenation in the bar's labels; sentence case; "last used at 12:13".
+|`pm-web-app/src/lib/shell/BottomBar.svelte`, `pm-api/src/main/resources/messages/overview.en.properties`,
+`pm-web-app/src/lib/views/SettingsView.svelte`
+
+|VA-48
+|Keyboard, `/`
+|major
+|`/` on a view with a filter opens the palette instead of focusing the filter: the palette claims the key first, so the
+filter's own `/` never fires.
+|Keyboard walk, `decisions`, 1024 px, `en`, dark; `kb-decisions-slash__1024__en__dark.jpg`. Design:
+`navigation.adoc:250`, `view-density-and-filtering.adoc:62` "On a view with a filter, `/` is the filter's and does not
+open find". Code: `CommandPalette.svelte:352` (capture phase) beside `FilterInput.svelte:68`.
+|The registry gives `/` to the filter where the view has one.
+|`pm-web-app/src/lib/shell/CommandPalette.svelte`, `pm-web-app/src/lib/components/FilterInput.svelte`
+
+|VA-49
+|Keyboard, palette
+|major
+|After a palette result is opened with Enter, the focus is on the page body; the next Tab starts again at the rail.
+|Keyboard walk, 1024 px, `en`, dark; `kb-after-palette-open__1024__en__dark.jpg`. Design: `navigation.adoc:261` "The
+focus never falls to the page".
+|Move the focus to the opened object's heading.
+|`pm-web-app/src/lib/shell/CommandPalette.svelte`
+
+|VA-50
+|Keyboard, skip
+|minor
+|No skip link: about fifteen Tab presses (rail, trail, search) come before the page's content.
+|Keyboard walk, 1024 px, `en`, dark. Plain (WCAG 2.4.1).
+|A skip link to the main content as the first focusable element.
+|`pm-web-app/src/lib/shell/TopBar.svelte`, `pm-web-app/src/lib/shell/NavRail.svelte`
+
+|VA-51
+|Keyboard, columns and rows
+|minor
+|The keys of the design's table are not built outside `TriagePage`: `j`/`k`, `[`/`]` and `Ctrl+←`/`→` do nothing.
+|Keyboard walk, 1024 px, `en`, dark. Design: `navigation.adoc:236-258` (the key table). Code: `TriagePage.svelte:490`
+is the only handler of `[`/`]`.
+|Bind the table's keys through the registry, or amend the table.
+|`pm-web-app/src/lib/components/shortcuts.ts` (new in PLAN-2), `doc/design/web-app/navigation.adoc`
+
+|VA-52
+|Lists, coverage
+|major
+|PLAN-5 Deliverable 4 names the views that draw their own lists, but not the running work rows and side jobs
+(`OverviewView`), the child tasks and the plan tree (`PlanView`, `NodeNarrative`), the designer's units and block
+palette (`ProcessDesigner`), the dialogs (`PlanSettingsModal`, the findings and hold dialogs), the step bars, the
+palette's results or the chat transcript; these lists are separated by space alone or not at all.
+|`overview__1024__en__light.png`, `plan__1440__en__dark.png`, `designer__1440__en__light.png`; the list measure
+(`lists-dark.json`, `lists-light.json`). Plain.
+|Add the missing views to PLAN-5 Deliverable 4.
+|`pm-web-app/src/lib/views/OverviewView.svelte`, `pm-web-app/src/lib/views/PlanView.svelte`,
+`pm-web-app/src/lib/components/NodeNarrative.svelte`, `pm-web-app/src/lib/views/ProcessDesigner.svelte`,
+`pm-web-app/src/lib/components/PlanSettingsModal.svelte`
+
+|VA-53
+|Lists, divider contrast
+|minor
+|PLAN-5 Deliverable 2 asks for a separator "at the contrast the document requires for a divider", but
+`theme-readability.adoc` requires none for `--color-border` (`:42`; only `--control-border` at 3:1, `:72`). Measured:
+1.2:1 (light, app ground), 1.29:1 (light, surface), 1.45:1 and 1.33:1 (dark). The Audit Notary rule is 1.38:1 and still
+separates, by structure.
+|The list measure; `ref-audit-notary__list__1024__de__dark.jpg`. Design: `theme-readability.adoc:42`, `:72`.
+|PLAN-5 states the structure (a rule under every element including the last, one common left edge, a fixed row
+rhythm) as the separation and does not lean on a contrast figure the design does not set.
+|`doc/design/web-app/components.adoc`, `doc/design/web-app/theme-readability.adoc`
+
+|VA-54
+|System, stopped
+|minor
+|With the runtime stopped, two brand-filled acts share the screen ("Aktualisiere…" in the upgrade banner and "Verbinde
+erneut …"), and the upgrade is still offered.
+|`st-system-stopped__1440__de__dark.png`; all widths, both languages and themes. Design: `components.adoc:28`.
+|While the runtime is stopped show only the way to start it; one primary.
+|`pm-web-app/src/lib/views/SystemView.svelte`
+
+|VA-55
+|System, draining
+|minor
+|While the runtime drains, the bar says "1 left: execute task of fix-relay" and repeats it as a lone bullet at the far
+right; the Cleanup banner and the Update box are brand-tinted panels with brand titles beside the brand primary of the
+bar.
+|`st-system-draining__1024__en__light.png`. Design: `components.adoc:28`.
+|Say the remaining work once; the banners in neutral or their state's colour.
+|`pm-web-app/src/lib/views/SystemView.svelte`
+
+|VA-56
+|Pairing at 390 px
+|minor
+|On a phone the pairing page opens with the theme and language controls; the brand, the title "Kopple diesen Browser"
+and the code field start about 300 px down.
+|`st-pair__390__de__dark.png`; 390 px, both languages and themes. Plain.
+|Put the task first and the theme and language controls after it.
+|`pm-web-app/src/lib/views/PairingView.svelte`
+|===
+
+[#badge]
+== Question (a): the Top Bar without the Live Badge
+
+`badge.mjs` drew the top bar on the inbox and on the plan page at the three widths, both languages and both themes,
+once as it is and once with the badge hidden (`display: none`, the state PLAN-4 builds): 48 screenshots
+`badge-{inbox|plan}__{width}__{language}__{theme}[__no-badge].png`.
+
+* *1440 px.* The actions are right-aligned: search at x 1081, the badge at 1180 (57 px wide), the machine chip at 1245 (171 px). Without the badge the search moves to 1147; no gap is left (`badge-plan__1440__en__dark__no-badge.png`).
+* *1024 px.* On a long trail the header wraps to 75 px and the actions row starts at the left under the trail; without the badge the chip moves to x 355 and no gap is left (`badge-plan__1024__en__dark__no-badge.png`). The wrap itself stays (VA-03).
+* *390 px.* The header is 91 px (inbox) or 117 px (plan); the trail wraps to two lines and the actions take a row; without the badge the chip moves to x 111 and the row is shorter, the height is the same (`badge-plan__390__en__dark__no-badge.png`, VA-02).
+* *The badge says the wrong thing.* With the runtime stopped, the top bar still shows "● Live" while the System page says "Die Runtime ist gestoppt." (`st-system-stopped__1440__de__dark.png`): the badge reports the browser's stream to the web server, not the runtime. That supports the removal.
+* *Left over.* The machine chip is not the copy button the design describes (VA-04).
+
+*Verdict: the plan covers it.* PLAN-4 removes the badge and leaves no gap at any width. The top bar's height and wrap
+at 1024 and 390 px (VA-02, VA-03) and the machine chip (VA-04) are not the badge's doing and lie outside PLAN-4; they
+go with the shell findings.
+
+[#lists]
+== Question (b): How Lists Separate Their Elements
+
+*The reference.* On the Audit Notary page the list "Gilt für" (Payments, Identity Platform, Mobile Apps) is a table:
+every element is a row 91 px tall with an underlined title link in the brand colour and an act row below ("Bearbeiten",
+"↑", "↓", "Entfernen"), a 1 px rule under every row including the last, cell padding `4px 12px 4px 0`, and no hover tint.
+The rule is faint, rgb(43, 53, 80) on rgb(22, 29, 46), 1.38:1, and the elements still read as separate. They do so
+because of structure: a rule under every element, the same two-line rhythm in each, and one title at a common left
+edge (`ref-audit-notary__list__1024__de__dark.jpg`, `ref-audit-notary__list-end__1024__de__dark.jpg`). Only the dark
+theme was seen.
+
+*Our list types* (measured on every route, 118 lists per theme, `lists-dark.json` and `lists-light.json`, and read in
+the source; about 68 `.svelte` files carry list markup):
+
+[cols="2,3,3",options="header"]
+|===
+|Separation today |Lists |Seen
+
+|Space alone
+|Inbox projects, the explorer's `project-rows` (gap 4 px), `WorkListColumn`'s list (gap 4 px), decision groups (radius
+only), `evidence__fields`, System's metrics, the browser settings' sections, the running work rows
+|`overview__1024__en__light.png`, `projects__1440__en__dark.png`, `st-inbox-running__1440__en__dark.png`
+
+|A rule
+|Running work's project list, the report's and cleanup's item lists, the epic's workstreams, every `DataTable` body
+|`cleanup__1440__en__dark.png`, `system__1440__en__dark.png`
+
+|A card or a tint per element
+|The reports' `items-list` (gap 8 px, edge, tint, radius 8 px), the plan's tasks, the settings' aspect, credential and
+consent lists, `SourceList`
+|`reports__1440__en__dark.png`, `settings__1440__en__light.png`
+
+|Alternating tint
+|The designer's units
+|`designer__1440__en__light.png`
+
+|Step bars
+|`StepBar`, the onboarding step line
+|`project-onboarding__1440__en__dark.png`
+|===
+
+Our dividers measure 1.2:1 (light on the app ground) to 1.45:1 (dark), the same order as the reference. The tint of a
+card measures 1.07:1 (light) to 1.12:1 (dark) against its ground. Where our lists fail, they fail for the missing
+structure (space alone, the menu in a different place per row, rows of three to five lines), not for a faint colour.
+
+*Verdict: the plan leaves a gap.* PLAN-5 owns the separation (named, not refiled here). It leaves two gaps, sent to it
+as a fold: its Deliverable 4 omits the running work rows, the plan's child tasks and tree, the designer, the dialogs, the
+step bars, the palette and the chat transcript (VA-52), and its Deliverable 2 leans on a divider contrast the design does
+not set, while the reference shows that structure carries the separation (VA-53). The row anatomy findings VA-24 and
+VA-25 are not separators and stay with their own cluster.
+
+[#keyboard]
+== Question (c): the Keyboard
+
+Walked in the browser at 1024 px, `en`, dark, by keyboard only, on the inbox, Running work, Decisions, the plan page,
+its act menu, the plan settings dialog and the chat.
+
+[cols="3,1,3",options="header"]
+|===
+|What was done |Result |Screenshot
+
+|Tab from the page's start |No skip link; the rail brand first, about fifteen stops before the content (VA-50) |—
+|Every focused control |A visible 2 px ring in the brand colour; good |—
+|`Cmd+K` |"Go to work by name" opens, focus in the field, first result selected; no kind marks, an epic twice (VA-06)
+|`kb-palette-open__1024__en__dark.jpg`, `kb-palette-results__1024__en__dark.jpg`
+|`↓ ↓ Enter` on a result |The plan opens; the focus is on the body (VA-49) |`kb-after-palette-open__1024__en__dark.jpg`
+|`/` on Decisions |Opens the palette, not the filter (VA-48) |`kb-decisions-slash__1024__en__dark.jpg`
+|`j`, `]` on a list |Nothing (VA-51) |—
+|Act menu: `Enter`, `Escape` |Opens with focus on the first item; Escape returns the focus to "More"; good
+|`kb-act-menu__1024__en__dark.jpg`
+|Plan settings dialog |Focus moves in; Escape closes and returns it; good |`kb-plan-settings-dialog__1024__en__dark.jpg`
+|Chat: `Enter`, `Escape` |Opens with focus in the field; Escape hides it and returns the focus; good
+|`kb-chat-open__1024__en__dark.jpg`
+|`Escape` on the page |Nothing |—
+|Switch the lens |No key; about twelve `Shift+Tab` back to the rail |—
+|===
+
+*Verdict: the plan leaves a gap.* PLAN-2 builds the registry, moves the existing keys "behaviour unchanged" and binds
+go-to-lens (which answers the missing lens key). Moving `/` unchanged keeps it broken (VA-48); the focus after a palette
+result (VA-49), the skip link (VA-50) and the key table of `navigation.adoc:236-258` (VA-51) are not in its
+deliverables. These four are sent to PLAN-2 as a fold.
+
+[#summary]
+== Summary
+
+Rows walked: 46. Findings: 56 (VA-01 to VA-56). Screenshots: 552 of the matrix, 48 of the badge question, 3 of the
+reference app and 7 of the keyboard walk, 610 in all.
+
+[cols="1,1",options="header"]
+|===
+|Severity |Findings
+
+|blocker |0
+|major |18
+|minor |33
+|polish |5
+|===
+
+[cols="2,1,3",options="header"]
+|===
+|View |Findings |Ids
+
+|Shell: top bar, breadcrumb, columns, palette, keyboard |10 |VA-01 to VA-06, VA-48 to VA-51
+|Running work and the inbox |4 |VA-11, VA-18, VA-25, VA-26
+|Projects and project onboarding |5 |VA-12, VA-15, VA-29, VA-31, VA-37
+|Plan start and entry |4 |VA-10, VA-30, VA-32, VA-42
+|Decisions |3 |VA-08, VA-27, VA-43
+|Reports and the completion report |4 |VA-16, VA-17, VA-22, VA-40
+|Plan, task and epic |8 |VA-07, VA-09, VA-13, VA-14, VA-19, VA-21, VA-38, VA-39
+|System, cleanup and the designer |5 |VA-20, VA-28, VA-33, VA-54, VA-55
+|Settings and dialogs |5 |VA-23, VA-34, VA-35, VA-36, VA-41
+|Lists across views |3 |VA-24, VA-52, VA-53
+|Language across views |4 |VA-44 to VA-47
+|Pairing |1 |VA-56
+|===
+
+[#clusters]
+== Findings to Clusters
+
+The findings were sent to the orchestrator of `ui-improvements-2` as one message per cluster (sender
+`claude-ui-visual-assessment`, kind `finding`). Findings that a staged plan owns are named there, not repeated. The two folds were queued for the epic: the
+inbox verb takes a target plan only while that plan runs, and PLAN-2 and PLAN-5 were staged, not running.
+
+[cols="2,3,3",options="header"]
+|===
+|Cluster |Findings |Message
+
+|CL-1 Where am I: the shell |VA-01 (leads), VA-02 to VA-06 |`claude-ui-visual-assessment-001`
+|CL-2 Missing, empty and stopped places |VA-07, VA-08, VA-11 (lead), VA-09, VA-10, VA-12, VA-54 |`claude-ui-visual-assessment-002`
+|CL-3 Plan and report at every width |VA-13, VA-14, VA-16, VA-17 (lead), VA-19, VA-22 |`claude-ui-visual-assessment-003`
+|CL-4 Squeezed list columns and the phone |VA-15, VA-18, VA-20 (lead), VA-21, VA-23, VA-56 |`claude-ui-visual-assessment-004`
+|CL-5 Row anatomy: slots, repeats and the menu |VA-25, VA-26 (lead), VA-24, VA-27, VA-28 |`claude-ui-visual-assessment-005`
+|CL-6 Composition: cards, steps, heads and act rows |VA-29 (leads), VA-30 to VA-37 |`claude-ui-visual-assessment-006`
+|CL-7 Colour and face at rest |VA-38 to VA-43, VA-55 |`claude-ui-visual-assessment-007`
+|CL-8 German and wording |VA-44 (leads), VA-45 to VA-47 |`claude-ui-visual-assessment-008`
+|Fold into PLAN-2 (keyboard) |VA-48, VA-49, VA-50, VA-51 |`claude-ui-visual-assessment-009`
+|Fold into PLAN-5 (list separation) |VA-52, VA-53 |`claude-ui-visual-assessment-010`
+|===
+
+[#register]
+== The Epic's Register
+
+Re-read before the clusters were formed (`epic.md`, Open Defects B and C):
+
+* `UX-P-08` (`project_not_found` for a project in the address) appears met in the browser: `/projects/no-such-project` shows "There is no such project" with "All projects" beside the list (`err-project__1440__en__light.png`). The register item is not closed here; it is the orchestrator's to re-read.
+* `CC-V-04` (tab titles show plan and epic ids) has a sibling on the screen: the completion report is titled by the plan id "fix-relay" although the plan has a title. Cross-referenced to VA-01, not filed again.
+* PLAN-243 D6 (the column `display: none` at 390 px) is the register item next to VA-18.
+* PLAN-259's rendered checks (register C) were taken at 1440, 1024 and 390 px, not at the 320, 768 and 1280 px that item names; the rail, bottom bar, palette, plan tree, explorer and designer look as the findings above say. The item stays open for its own widths.
+
+[#not-looked-at]
+== Not Looked At
+
+* *The stream gone offline.* The mock was not stopped under the app; that state is PLAN-4's Deliverable 3, which checks it with the mock stopped.
+* *Loading states.* Captures waited for the page to settle; a loading state was seen only in passing.
+* *Hover.* Hover-only looks were not captured; the keyboard focus was.
+* *The chat* at 1440 and 390 px (seen at 1024 px in the keyboard walk only); PLAN-3 changes its places.
+* *The reference app's light theme* and its other pages.
+* *320, 768 and 1280 px*: the spec's widths were 1440, 1024 and 390.
+* *The terminal client*: outside this assessment.
