@@ -1,0 +1,561 @@
+= UX: The Process Designer, Analysed and Re-designed, December 2026
+:toc: left
+:toclevels: 2
+:nofooter:
+
+link:../README.adoc[Review] » link:README.adoc[UX] » The Process Designer, December 2026
+
+The process designer (`/designer`, `ProcessDesigner.svelte`) and the other place a flow is looked at, the plan view's
+_Process_ tab, analysed as a person uses them: the running app in the browser, the code read against the design, the
+task of changing a unit measured in steps, and the project's design skills run over both. The analysis answers the
+operator's question "is there already a visual representation of the flow?" (it is not: neither place draws one). A
+re-design was then modelled as boards in two rounds and decided with the operator on 2026-12-13: the flow is drawn as a
+rail beside the text, with an outline as its text equivalent. Nothing was fixed; every defect is a finding, and the
+agreed design is written out in full below so that a plan can build it without the boards.
+
+[#scope]
+== Scope and Method
+
+* *When.* 2026-12-13, at `9635b8dd` (`main`). The operator chose to walk the app *before* PLAN-5 (list separation), PLAN-9 (widths and the phone) and PLAN-10 (row anatomy) land; every finding describes the app as it was before them.
+* *Processes.* The mock runtime `pm-mock-runtime` on port `21940` (scenario `designer`, and the scenarios `fully-onboarded`, `running-work` and the `process.*` states for the plan view, switched per state through `POST /mock/scenario` and `POST /mock/goto/<state>`) and the Vite dev server of `pm-web-app` on port `21941`, both started by this session and stopped by process id at its end. Ports `21930`, `21931` and `5173` were not touched.
+* *The matrix.* Headless Chromium through Playwright (the copy in `pm-web-e2e/node_modules`): every state of the walk list at `1440`, `1024` and `390` px, `en` and `de`, light and dark, 12 screenshots a state, 336 in all, named `W-<state>-<width>-<language>-<theme>.png`. The theme and the language were set through `pm_theme` and `pm_locale`, the keys the app's own controls write; `data-theme` and `lang` matched the setting in every shot.
+* *Measured beside the eye.* For each shot the horizontal overflow of the page (none anywhere), and at 1440 px in `en` an axe run.
+* *Basis of a finding.* Each finding says whether it is judged against the design (`D`, the line quoted with file and line) or by plain reading (`P`). A matter of taste is not a finding.
+* *Severities.* `blocker`: unusable or unreadable. `major`: a person is confused or cannot do the task. `minor`: rough. `polish`: a detail.
+* *Evidence.* Screenshots in `.plan/temp/designer-review/shots/` of the worktree `12-designer-redesign-review` (untracked, local to the operator's machine). A finding names one representative shot; the same state exists at every width, language and theme, and a finding that only one setting shows says so. The design is abbreviated `PDA` (`process-designer.adoc`), `PDT` (`process-designer-texts.adoc`) and `WVL` (`workflow-visual-language.adoc`); the code `PD` (`ProcessDesigner.svelte`), `PV` (`PlanView.svelte`), `BP` (`BlockPalette.svelte`) and `WVR` (`WorkflowValidationResults.svelte`), all at `9635b8dd`.
+* *The boards.* The alternatives were modelled as boards: HTML built from the app's tokens, icons and strings, rendered to PNG through the same Playwright copy. They stay on the operator's machine, never committed or published: `.plan/temp/designer-redesign/` of the worktree (`index.html` with a zoomable viewer, `boards.html` the source, `render.mjs`, `archive/round-1/` and `archive/round-2/`), moved to the main checkout's `.plan/temp/` at the end of the session. This document describes each board so that it stands without the image.
+
+[#walk]
+== Walk List
+
+The scenario `designer` unless the row names another. Every row was captured at the three widths, two languages and
+two themes.
+
+[cols="1,4,4,2",options="header"]
+|===
+|State |What |Reached by |At 390 px
+
+|W01 |The machine settings: the way in (one head button _Process designer_) |`/settings` |shown
+|W02 |A project's page: no way in (no _Process_ section, no _Open in the designer_) |`fully-onboarded`, `/projects/pm-mcp-clients` |shown
+|W03 |The plan view's head link _Design process_ (no node offers _Open in the designer_) |`running-work`, `/plans/fix-relay` |shown
+|W04 |A plan node's _Open in the designer_ |*not reachable*: not built (PDA:48) |–
+|W05 |The designer opened, machine scope, an installed unit |`/designer` |shown, read only
+|W06 |Input: upload |W05 and the intake's second choice |hidden at phone (PD:1169)
+|W07 |Input: paste |W05 and the third choice |hidden
+|W08 |Input: template |W05 and the fourth choice |hidden
+|W09 |The text and the structure side by side, validated |W05, a text filled in, _Validate_ |text read only
+|W10 |The frontmatter panel |W05 |read only
+|W11 |Building blocks, a block selected |W05, `git.commit_and_push` selected |palette hidden
+|W12 |Valid, with the composed process |W05, _Validate_, _Show the composed process_ |`en`: the button lies under the bottom bar; `de`: the preview opens over the text
+|W13 |A parse finding |the text "this is not a workflow", _Validate_ |text read only
+|W14 |A rules finding, the jump to its line |a text with `goto`, _Validate_, the finding |text read only
+|W15a |A compiled-invariant finding against a project (`INV-FIN-1`) |`/designer?project=pm-mcp-clients`, a text, _Validate_ |–
+|W15 |Placing: the target |a project, the e2e suite's text, _Validate_, _Place…_ |not offered (design)
+|W16 |Placing: the difference |W15, a target, _Compare…_ |not offered
+|W17 |Placed |W16, _Place in …_ (the mock reset per shot) |not offered
+|W18 |Removing: the confirmation |_Remove…_ on `landing.pull-request` |offered at phone (DE-24)
+|W19 |Discard a changed draft? |a changed text, another unit opened |text read only
+|W20 |The draft back after a reload |a changed text, reload |text read only
+|W21 |An empty catalogue |a browser stub of `GET /api/v1/workflows/catalogue` returning `blocks: []` |shown
+|W22 |A project chosen in the head |`/designer?project=pm-mcp-clients` |shown
+|– |No project enrolled (`designer.no-project`) |*not reached*: the mock reads that state's facts only when a scenario starts in it (DE-33); the project list comes from several answers, so no stub was made |–
+|– |A digest conflict while placing (`designer.digest-conflict`) |*not reached*: it needs a second writer between _Compare…_ and _Place_; unit tests cover it |–
+|P01 |The plan view's _Process_ tab, a running plan |`running-work`, `/plans/fix-relay` |the process starts below the first screen (DE-30)
+|P02 |A loop (refine ran twice: "×2") |`process.loopback` |as P01
+|P03 |A sub-workflow three levels deep |`process.nested-3-deep` |as P01
+|P04 |A plan of the land lane (pruned phases) |`process.pruned-lane`, `/plans/docs-typo` |as P01
+|P05 |An ended plan |`process.ended-plan`, `/plans/session-log-merged` |as P01
+|P06 |A waiting plan |`/plans/drop-legacy-api` |as P01
+|P07 |Running work, the way to a plan |`/overview` |shown
+|===
+
+The three `designer.*` facts the mock seeds only at a scenario's start (`designer.empty-catalogue`,
+`designer.unit-invalid`, `designer.no-project`) were reached by a browser stub (W21) and by typing (W13), or not at all
+(no project), as the rows say.
+
+[#flow-today]
+== Is a Flow Drawn Today?
+
+* *The designer: no.* The structure pane is a list of buttons in the order of the text, each with the state id, its calls (`↳`) and its outcome lines as text (`PD:1469-1496`); entries and exits are bare names; nothing leads from a state to the next, and a call cannot be opened.
+* *The plan view: no.* The process is an indented containment tree of `div` rows with a toggle, a glyph and a state word (`PV:1852-1961`); no edge, no loop (a loop is the word "×2"), no branch not taken.
+
+The data does not carry the flow either: the validate answer gives each state `outcomes: string[]`, display strings such
+as "done -> finalize.review", with no target field and no line (`client.ts:1540-1545`), and the client must not parse
+the text (PDA:119). The plan layout request `GET /plans/{id}/process/layout`, which serves edges with loops marked back,
+is specified, but the client has no call for it.
+
+[cols="2,3,3",options="header"]
+|===
+|Keyboard path |The designer's structure |The plan view's tree
+
+|Reach the first node |35 Tab presses (after the palette and the frontmatter); absent before _Validate_ |about 12 Tab presses (head acts, tabs)
+|Move between nodes |Tab, one stop per state |Tab, two stops per node (select, toggle)
+|Arrow keys |none |none (ArrowDown leaves the focus where it is)
+|Open a node or a sub-workflow |Enter selects the state and moves the focus into the text; a call cannot be opened |Enter selects (the panel on the right); the toggle expands in place
+|Way back out of a sub-workflow |none (nothing opens) |collapse the toggle; no path
+|What a screen reader gets |buttons; no named list of states, no `aria-current` |buttons in nested `div` rows; no `tree`, `treeitem` or `aria-level`; `aria-expanded` on the toggle only
+|Selecting the unit or the plan |the units list (a Tab per row, two with _Remove…_) |the plan list column, then the _Process_ tab
+|===
+
+[#findings]
+== Findings
+
+Basis `D`: against the design, quoted. Basis `P`: plain reading. The last column names the cluster message the finding
+went to (see <<clusters>>).
+
+[cols="1,1,1,1,6,3,3,2",options="header"]
+|===
+|ID |State |Sev |Basis |Finding |Evidence |Fix in one sentence |Cluster
+
+|DE-01 |W09 |major |D |No flow is drawn in the designer: the structure is a flat list of state buttons in text order; transitions are text lines inside a state, calls are text, entries and exits bare names not bound to states; a call cannot be opened. |`W-W09-1440-en-light`; PDA:118 "a call opens the called unit read only, one step down, with the way back in the path", PDA:121 "each entry as `→ <entry>` leading to the state it binds" |Draw the unit's flow with its entries bound, its calls openable and a way back. |DR-1, DR-4
+|DE-02 |P01–P05 |major |D, P |No flow is drawn in the plan view: an indented containment tree of nested `div` rows; the order between phases, the transitions, the branches not taken and the loops are not drawn (a loop is only "×2"); no tree semantics, no arrow keys. |`W-P02-1440-en-light`, `W-P03-1440-en-light`; WCAG 1.3.1 |One drawing shared with the designer, with the plan's state on each node. |DR-1, DR-4
+|DE-03 |W05 |major |D |The structure appears only after _Validate_ ("—" before); it is not refreshed after a pause in typing; an out-of-date structure is not marked; `designer.structure.not_parsed` is unused. |`W-W05-1440-en-light`; PDA:119 "after a pause in typing of one second the app sends the text to the validate request" |Validate quietly after one second without typing and mark a stale structure. |DR-3
+|DE-04 |W01–W03 |major |D |Two of the three ways in are missing and the third is thin: no _Process_ section with _Open in the designer_ in a project's setup, no list _Workflow units of this machine_ in the machine settings (one head button), no _Open in the designer_ on a plan node (one head link "Design process" to the project); the address carries no `unit` and `level`. |`W-W01-1440-en-light`, `W-W02-1440-en-light`, `W-W03-1440-en-light`; PDA:45-49 |Add the three ways in and `unit` and `level` to the route. |DR-2
+|DE-05 |W12 |major |D |The composed process is a wrap of chips each labelled "phase · planned", not the plan view's form; no group of the nodes left out with their reasons; its head reads "If a plan started now in machine" (a raw scope id; `de` "Wenn jetzt ein Plan in machine startete"). |`W-W12-1440-en-light`, `W-W12-390-de-light`; PDA:209 |Show the composed process with the plan view's drawing, every node `planned`, and name the scope in words. |DR-1
+|DE-06 |W12 at 390 |major |D |At phone width the validation band lies under the bottom bar: in `en` _Show the composed process_ is at y 798 of 844 under the bar and cannot be pressed; in `de` the preview opens over the text and "Gültig…" is under the bar. |`W-W12-390-en-light`, `DE-phone-validation-390-en-light`, `W-W12-390-de-light`; PDA:272 |The phone's validation result stands above the bottom bar. |DR-3
+|DE-07 |W05 at 390 |major |D |At phone width the installed units are a sliver showing one cut row, the input choice is hidden, and the text and the structure are one stacked column, not two tabs. |`W-W05-390-en-light`; PDA:272 "The input choice, then the text and the structure as two tabs" |Build the phone as tabs (see the Agreed Design). |DR-3
+|DE-08 |W05 at 390; any long line |major |P |The editor soft-wraps while the gutter numbers source lines, so after a wrapped line every number and `✗` stands beside the wrong row ("format 1", the wrap of line 1, is numbered 2). |`W-W05-390-en-light`; UA-D-04 |Do not wrap: `white-space: pre` with a horizontal scroll. |DR-3
+|DE-09 |W14, W15a |major |D |A finding marks a structure state by a red rule only, no `✗` and no rule id, and only when the finding is on the state's first line. |`W-W14-1440-en-light`; PDA:208 "the structure marks its node with `✗` and the rule. Never colour alone." |Mark the node with `✗` and the rule for any finding inside its lines. |DR-1
+|DE-10 |W12, W13 |major |P |The validation result is not announced: neither "Valid…" nor "N findings…" is in a live region (WCAG 4.1.3). |`W-W13-1440-en-light`; UA-D-01 |Put the summary line in `role="status"`. |DR-3
+|DE-11 |W12 |major |P |_Close_ on the composed process removes the focused button and the focus falls to the page; the opener has no `aria-expanded` (WCAG 2.4.3, 4.1.2). |UA-D-02 |Return the focus to the opener and state its expanded state. |DR-3
+|DE-12 |W11 |major |D |_Insert_ appends the block at the end of the text, not at the cursor; its test asserts only `toContain`. |`W-W11-1440-en-light`; PDA:190 "*Insert* puts the block's text at the cursor" |Insert at the cursor and test the position. |DR-2
+|DE-13 |W16 |major |D |_Compare…_ does not validate against the target, it only loads and diffs; a unit with a finding for that target reaches the confirmation. |PDA:235 "_Compare…_ validates the unit again against the target" |Validate against the target before the difference. |DR-3
+|DE-14 |W16 |major |D |The unit placed is the one opened, not the one the text names: a text headed `workflow landing.pull-request` is offered as "Place phase-6-finalize in pm-mcp-clients?" without a word. |`y-place-diff-1440-en-light`; PDA:261 "the unit's name, from its header" |Take the name from the header and say so when it differs from the opened unit. |DR-3
+|DE-15 |W05 |minor |D |The installed units are one flat list: no groups (project-owned, axis variants, recipes), no row per level with _Open_, _Start from a copy_, _Read_, no _A new recipe_. |`W-W05-1440-en-light`; PDA:17-37, PDA:105 |Group the list and give each level its act. |DR-2
+|DE-16 |W05, W11 |minor |D |Search never closes the groups without a match; the link relations are titled "parameters" (the label selects on `link`, the wire kind is `link_relation`). |`W-W05-1440-en-light`; PDA:188 |Close the groups without a match; key the group label on `link_relation`. |DR-2
+|DE-17 |W21 |minor |P |An empty catalogue reads `Nothing matches "".` under a search field, as if a search had failed; the design has no text for it. |`W-W21-1440-en-light` |Say that no building blocks are installed and hide the search (a new key). |fold PLAN-8
+|DE-18 |W09 |minor |P |The cursor selects its state by a class only (no `aria-current`), and choosing a state moves the focus into the text, so a keyboard user leaves the structure with each choice. |`W-W09-1440-en-light` |Mark the current node for assistive technology; keep the focus where the choice was made. |DR-1
+|DE-19 |W05 |minor |P |The keyboard path is long: 25 Tab stops through the palette (two a block) before the text; the structure after the nine frontmatter fields (35); before a validation the structure is not in the order at all. |the tab-order probe |One stop a list, arrow keys inside (roving focus). |DR-2
+|DE-20 |W05, W10 |minor |P |At 1440 × 900 the nine frontmatter fields push the structure to y 882; at 1024 the frontmatter and the structure are below the text, out of the first screen. |`W-W05-1440-en-light`, `W-W05-1024-en-light` |Give the frontmatter a place of its own (the _About_ tab). |DR-2
+|DE-21 |W20 |minor |P |A restored draft, good news, is a full-width band in the danger tone; the discard question's title is red too. |`W-W20-1024-de-dark`, `W-W19-1024-en-light` |Use the neutral notice for the restored draft. |fold PLAN-11
+|DE-22 |W09, W12 |minor |P |With no project chosen the fourth stage reads "composed against" (`de` "gegen zusammengesetzt") with no object. |`W-W09-1440-de-dark` |Name the machine's projects. |DR-3
+|DE-23 |W05 |minor |D |_Place…_ is disabled without a reason (settled: a disabled submit carries its `disabledReason`). |`W-W05-1440-en-light` |Give the disabled act its reason ("Validate first"). |DR-3
+|DE-24 |W18 at 390 |minor |P |At phone width _Remove…_ stays on every row and _Add_ on the frontmatter while the note says "Edit and place it on a wider screen". |`W-W18-390-en-light`; PDA:272 |Offer no write act at phone width. |DR-3
+|DE-25 |W10 |minor |D |The frontmatter fields carry no finding marks; entries and exits are a comma list without their description lines; an empty `icon` renders the neutral icon silently. |PDA:135-150 |Mark fields with their findings; one row per entry and exit with its description. |DR-2
+|DE-26 |W05 |minor |D |The installed list ignores the unit and phase map: a compiled unit without frontmatter shows the neutral icon. |WVL:424 |Use `unitIconId` in the list. |DR-2
+|DE-27 |W05, W22 |minor |P |The head's select is named "Checked against" but its machine option reads "this machine's copy", a level, not a scope; the head does not say which level the open unit came from. |`W-W05-1440-en-light`; PDA:61, PDA:81 |Name the scope ("this machine's projects") and show the level in the head. |DR-2
+|DE-28 |W05 |minor |P |Two unnamed `complementary` landmarks (the units column and the structure pane): axe `landmark-unique` in every designer state. |`walk-results.json` (axe) |Name each region. |DR-2
+|DE-29 |W05 |minor |D |The validation band never opens or closes; the findings are always expanded inline. |PDA:81 "the validation as a band at the bottom, which opens" |Collapse to the stage line; open to the findings or the composed process. |DR-3
+|DE-30 |P01–P06 at 390 |minor |P |At phone width the plan view's _Process_ tab starts below the first screen (the head, the tokens, the change line and the tabs take about 450 px). |`W-P01-390-en-light` |Fold the plan head at phone width. |fold PLAN-9
+|DE-31 |P03 |minor |P |Three nested sub-workflows squeeze into a column of about 290 px; names wrap to two lines and the indent eats the row. |`W-P03-1440-en-light` |Open a sub-workflow one step down instead of indenting it. |DR-1
+|DE-32 |P01 |minor |D |The plan tree paints a running node in the brand colour where `--color-running` exists; task rows use `badge` classes no stylesheet defines. |UA-D-14, UA-D-15 |Use the state tokens. |fold PLAN-11
+|DE-33 |– |minor |P |The mock reads a designer state's facts only when a scenario starts in it, so `designer.empty-catalogue`, `designer.unit-invalid` and `designer.no-project` cannot be reached with `/mock/goto` on a running mock. |`DesignerRegistry.java:180-185` |Seed the designer registry again on `goto`. |fold PLAN-7
+|===
+
+*Counts.* 33 findings: 0 blocker, 14 major, 19 minor, 0 polish.
+
+*Cross-referenced, not filed again.* VA-20 of link:visual-assessment-2026-12.adoc[the visual assessment] (the units
+column about 300 px, "this machine's copy" in three lines, _Remove…_ cut, _Remove…_ and _Insert_ read as text) is
+unchanged in `W-W05-1440-en-light` and is carried by PLAN-9 D4. VA-28, VA-33, VA-54 and VA-55 share that document's
+group with the designer but concern Cleanup and System; nothing of them is in the designer. The register of the epic
+(the PLAN-259 residue: the gutter line `PD:1307` and the `data-dsl-token` of the icon field `PD:1394` without a test
+that fails when they change) is cross-referenced by DR-3 D2, not filed again.
+
+[#tasks]
+== Task Paths
+
+The task of a person who changes a unit, counted from the designer's head at 1440 px, `en`: with the mouse (acts) and
+with the keyboard alone (key presses).
+
+[cols="3,2,1,1,5",options="header"]
+|===
+|Path |Acts with the mouse |Decisions |Keys |Where the screen fights the path
+
+|Find the unit (from a plan's node) |3: the plan, the head link "Design process", the unit in the list |2 |about 6 |no node offers _Open in the designer_ (DE-04); the address cannot carry the unit; the list is flat and the level rows are missing (DE-15)
+|Open it at the right level |1 (the level in force only) |1 |4 |another level cannot be opened (DE-15); the head does not say the level (DE-27)
+|Change it |the text, or the palette, a block, _Insert_ (3) |2 |text 26, block 25 and Enter |_Insert_ appends at the end (DE-12); the structure is stale until _Validate_ (DE-03)
+|See whether it is valid |1 (_Validate_) and a scroll |0 |2 |not announced (DE-10); the structure's finding mark is colour only (DE-09)
+|See what placing changes |_Place…_, a target, _Compare…_ (3) |1 |about 8 |_Compare…_ does not validate against the target (DE-13); the name may differ from the text's (DE-14); a text difference only, no change of the flow
+|Place it or take it back |1 |1 |2 |–
+|*Change one block and place it* |*about 12* |*7* |*about 45* |
+|===
+
+The agreed design brings the same task to about 8 acts with the mouse and about 18 keys: one key from the text to the
+flow, one arrow per state in the order of the text, one key back. The 18 keys assume the state to change is at most
+three states from the cursor's; further away, `/` and the state's name reach it in the name's length plus two keys.
+
+[#reading]
+== The Design Read Against the Code
+
+Each section of the three design documents was read against `ProcessDesigner.svelte`, `BlockPalette.svelte`,
+`WorkflowValidationResults.svelte`, `NodeNarrative.svelte` and their tests, and judged `built`, `deviates` or `weak`.
+
+[cols="2,1,6",options="header"]
+|===
+|Section |Verdict |The line, and what the code does
+
+|PDA `#what` |deviates |"the designer shows them in three groups" (PDA:17): the list is flat (`PD:1240`); only `compiled_only` is told apart; _A new recipe_ is not offered.
+|PDA `#entry` |deviates |"the node offers _Open in the designer_, which opens that unit at the level it came from" (PDA:48): the route carries the project only (`routes.ts:510`); the plan view has one head link; the machine settings one button.
+|PDA `#layout` |deviates |"the validation as a band at the bottom, which opens to the findings or to the composed process" (PDA:81): the container rule with a text pane of at least 20 rem is built (`PD:2226`, `PD:2238-2240`), but an intake band sits between the head and the panes, the left column holds the units and the palette, and the band never opens.
+|PDA `#input` |deviates |"_Open_ opens a copy's text, _Start from a copy_ the compiled default's text" (PDA:105): upload, paste and template are built; the rows per level and _A new recipe_ are not.
+|PDA `#draft` |built |"It is kept in the browser of this device" (PDA:112): `PD:371-384`, `PD:428-438`, `PD:486-510`.
+|PDA `#editor` |deviates |"after a pause in typing of one second the app sends the text to the validate request" (PDA:119): no timer; the structure comes from _Validate_ only (`PD:803`); calls are not openable; entries and exits are not bound.
+|PDA `#frontmatter` |deviates |"each finding at its line and column, marked in the panel as in the text" (PDA:150): no marks in the panel; entries and exits a comma list; an empty icon falls back silently (`PD:212`).
+|PDA `#blocks` |deviates |"*Insert* puts the block's text at the cursor" (PDA:190): appends at the end (`PD:579`); groups never close; `link_relation` titled "parameters" (`BP:40-42`).
+|PDA `#validate` |deviates |"the structure marks its node with `✗` and the rule. Never colour alone." (PDA:208): a border colour on the first line only (`PD:1474-1476`); the composed process hard-codes every node as a planned phase (`PD:1523-1531`).
+|PDA `#place` |deviates |"_Compare…_ validates the unit again against the target" (PDA:235): it loads and diffs only (`PD:885-891`).
+|PDA `#remove` |built |"The confirmation names the act and the level that takes over" (PDA:267): `PD:1022-1065`.
+|PDA `#phone` |deviates |"The input choice, then the text and the structure as two tabs" (PDA:272): the input choice is hidden (`PD:1169`), one stacked column, write acts stay offered.
+|PDA `#texts` |built |"Keys of the area `designer`" (PDA:277): all 130 `designer.*` keys in `en` and `de`.
+|PDT `#texts` |weak |"The structure and the composed process use the keys of the plan view" (PDT:15): the table is complete, but 19 keys are unused by the code (among them `designer.structure.not_parsed`, `designer.validate.no_project`, `designer.blocks.not_here`, `designer.blocks.reloaded`, `designer.open.new_recipe`, `designer.installed.copy`), and the group label of `link_relation` reads "parameters".
+|WVL, 12 sections |built |grammar, families, contract, exceptions, naming, licensing, provenance, accessibility, catalogue, update, sources of truth: the 40 ids equal `WORKFLOW_ICON_IDS`; the lint test holds the contract.
+|WVL `#mapping` |deviates |"The map below fills the gaps for phases ... and for compiled units that carry no frontmatter." (WVL:424): the designer's list does not use the map (`PD:1246`, DE-26).
+|===
+
+Tests: the test of _Insert_ is titled "at the cursor" but asserts `toContain` only (`ProcessDesigner.test.ts:362-369`);
+no test covers the cursor selecting its state, a finding's mark on a state, the entries and exits, the phone's tabs, or
+the focus order and the roles of the structure or of the plan tree.
+
+[#skills]
+== The Skills' Results
+
+[cols="2,5,4",options="header"]
+|===
+|Skill |What it found |What it did not cover
+
+|`ui-audit` (scoped to the designer and the plan tree; read only) |33 findings `UA-D-01` to `UA-D-33`: 5 MAJOR (no live region for the validation, the focus lost on _Close_, a colour-only finding mark, the gutter misaligned with soft wrap, the plan tree in nested `div` rows), 25 MINOR, 3 NIT, and 3 design questions (DQ-A the selected row by its ground alone, DQ-B glyphs or icons, DQ-C the frontmatter's place), put to the operator and answered below. The audit's findings are in the `DE` table where they touch the designer. |Run scoped, as this plan asks: no own worktree or ports of its own (the session's), no inbox message of its own; the `legacy-scan` was not run, because this plan allows the `modern-web-guidance` tool only for `search` and `retrieve`. Guides retrieved: `accessibility`, `dialog`, `html`, `tabs`, `accordion`, `search-hidden-content`, `spatial-navigation`, `toolbar`.
+|`theme-readability` |`npm run test:theme` with the filter on the designer and the plan view, on ports `21940` and `21941`: 21 passed (49.9 s). |The suite opens the designer in its first state only; the validated, finding, placing and phone states are not in it.
+|`a11y-enforcer:a11y-check` |The static scan of the five files (`ProcessDesigner.svelte`, `BlockPalette.svelte`, `WorkflowValidationResults.svelte`, `NodeNarrative.svelte`, `PlanView.svelte`): 0 errors, 0 warnings. In the browser, axe at 1440 px `en`: `landmark-unique` in every designer state (DE-28) and `heading-order` on the plan view; the running-work overview has a duplicate `main` (not the designer). |The static scan cannot see runtime roles or focus; those came from the walk and the audit (DE-10, DE-11, DE-18, DE-19).
+|`a11y-enforcer:contrast` |The 28 colour pairs read from the rendered designer and plan tree, both themes: all pass AA; the lowest is `#5f6672` on `#eeebff` at 4.95:1. The selected row's ground `brand-subtle` stands at 1.17:1 (light) and 1.12:1 (dark) against the surface, so it cannot be the only mark of a selection (WCAG 1.4.11; DQ-A). |Forced colours and print were not emulated.
+|`frontend-design:frontend-design` |As a critique of the existing design system: the three panes give the text, the structure and the frontmatter the same weight; the frontmatter pushes the structure out of the first screen (DE-20); the structure is drawn as a list, not as the flow it is (DE-01); acts have two primaries (_Validate_ and a selected block's _Insert_, UA-D-13). Applied again for the craft of the boards. |Its push towards a new look is not a finding: the design system wins.
+|`dataviz` |Applied to the drawing of the flow: thin marks (2 px edges, arrow heads of 7 px), the words in text tokens, a state never colour alone. The validator on the four state colours (done, running, waiting, failed) and the neutral: light *fails* (the neutral below the chroma floor; attention against danger ΔE 12.6; protan 6.4), dark fails only on the neutral's chroma; every colour is at least 3:1 against the surface. Hence every node's state carries a glyph and a word, and colour is the third mark. |–
+|`svelte-core-bestpractices` |Loaded for the reading; no finding of the designer's runes rose to a defect a person sees. |–
+|===
+
+[#alternatives]
+== The Alternatives
+
+Four alternatives were modelled in round 1 (board files `boards/compare-board.png`, `alt-a-board.png` to
+`alt-d-board.png`, archived in `archive/round-1/`). Each board showed the five states (the input choice, editing the
+text and the structure, the building blocks, a validation with a finding, placing with the difference) at 1440, 1024
+and 390 px in light and dark, the flow of the unit `phase-6-finalize` (two entries, a call, a loop back, a failure
+branch, two exits) and of the plan _Fix Relay Transport_, the keyboard path as numbered steps, the ratio of every colour
+pair, and the ratings.
+
+[cols="2,5,3",options="header"]
+|===
+|Alternative |The idea |Rated
+
+|A · the repaired baseline |Today's three panes with every part repaired; the structure becomes an outline walked with the arrow keys, each transition a link to its target, each call opening the called unit. The flow is read row by row, not seen. |Task about 9 acts and 24 keys; one key to the outline; flow seen at a glance: no; phone good; cost and risk low (one new component, the outline tree).
+|B · the flow beside the text |The structure pane becomes a drawing aligned to the text: each state a node at the height of its first line, the order a spine, a jump or a loop an arc in a lane of its own with its outcome word and `↺`; text and drawing scroll as one, so they cannot drift; no layout algorithm. The units, the blocks and the frontmatter share a left panel with tabs. |Task about 8 acts and 18 keys; one key to the flow, one arrow per state or `/` and the name, one key back; flow seen: yes; phone good; cost and risk medium (one new component, the rail, no library; the arcs need core's targets and lines).
+|C · two views of one unit |The work area shows the text or a free layered graph, one at a time, with a switch, an inspector, pan, zoom, fit and a minimap. |Task about 10 acts and 22 keys (two switches); spatial arrows; clearest picture of branches; text and flow never side by side; phone fair; cost and risk high (a layout dependency or own layout code; graph, minimap, inspector, switch).
+|D · flow first |A canvas that edits by writing the text: a block dropped on an edge, an outcome dragged to a node, a node renamed in place; the text in a drawer. |Task about 7 acts and 20 keys; a connect mode for the keyboard; phone weak (no canvas); cost and risk very high (drag and drop, source ranges from core, likely a canvas library).
+|===
+
+The recommendation was B with A's outline as its text equivalent; the operator chose it. Round 2 (board file
+`boards/round-2-board.png`, archived in `archive/round-2/`) showed B with every answer of round 1 applied: the editing
+state, the first step and the whole rail side by side, the plan view's _Process_ tab as flow and as outline, the
+designer's outline, the panel as a drawer at 1024 px, the phone's four tabs, the keyboard path, the five states in the
+matrix, and the colour pairs.
+
+[#decisions]
+== The Operator's Decisions
+
+[cols="1,2,5",options="header"]
+|===
+|Date |Question |Answer
+
+|2026-12-13 |Walk before or after PLAN-5, PLAN-9 and PLAN-10 land? |Now, before: `main` at `9635b8dd`.
+|2026-12-13 |OP-1 Which alternative? |B, the flow rail beside the text, with A's outline as its text equivalent (as proposed).
+|2026-12-13 |OP-2 The data for the arcs |A request to `pm-mcp-core` for each outcome's target and each state's line in the validate answer, and the client call of the plan layout; meanwhile a first step without them (as proposed).
+|2026-12-13 |OP-3 Does the drawing edit? |No: read only; every edit is made in the text (as proposed).
+|2026-12-13 |OP-4 The plan view's _Process_ tab |The rail replaces the tree; the outline is one switch away, _Flow_ / _Outline_ (as proposed).
+|2026-12-13 |OP-5 The left side |One panel with three tabs: _Units_, _Building blocks_, _About this unit_ (as proposed); this also settles the audit's DQ-C.
+|2026-12-13 |OP-6 The phone |Four tabs _Input_, _Text_, _Flow_, _About_, read only, _Validate_ in the head (as proposed).
+|2026-12-13 |OP-7a The selected item (DQ-A) |The ground plus a 3 px brand bar on a selected row; the ring on a selected node (as proposed).
+|2026-12-13 |OP-7b Glyphs or icons (DQ-B) |Icons from the workflow visual language with the catalogue words as their names, in place of `→`, `◂` and `↳` (as proposed).
+|2026-12-13 |Round 2 |"flow beside text is ok"; the boards made zoomable.
+|2026-12-13 |Decided? |Decided: the agreed design as below.
+|2026-12-13 |The new parts |Approved: two new icons (entry, exit) and two new components (the flow rail, SVG without a library, and the outline tree), shared by the designer and the plan view.
+|2026-12-13 |How the request to core travels |In the cluster message DR-4 to the epic's orchestrator, who files it with core.
+|===
+
+[#agreed]
+== The Agreed Design
+
+Every rule of the decided design. Words in _italics_ are the visible English texts; their keys and German texts are in
+<<agreed-texts>>.
+
+[#agreed-layout]
+=== Layout
+
+The page has a head, the workspace and the validation band at the bottom. The head holds, in this order: the title
+_Process designer_; the open unit (its icon, its name and its id) and the level it came from (_· the project's copy_);
+then, at the end, the scope select (_checked against …_: _this machine's projects_ or one project), _Validate_ (the one
+primary act) and _Place…_ (disabled with its reason _Validate first._ until the text is valid and current).
+
+The workspace is measured on itself (`@container designer`), never on the viewport:
+
+[cols="2,5",options="header"]
+|===
+|Workspace width |Arrangement
+
+|at least `64rem` |Three columns: the left panel (`17rem`), the text (`minmax(20rem, 1fr)`) and the flow pane (`26.25rem`).
+|`45rem` to `64rem` |Two columns: the text (`minmax(20rem, 1fr)`) and the flow pane (`22.5rem`). The left panel is a drawer opened from the text pane's head (_Units_); it lies over the text with its shadow, and it closes on an outside click, when the focus leaves it, and on Escape (the settled rule for non-modal panels).
+|below `45rem`, not a phone |The text and the flow become two tabs, _Text_ and _Flow_, both editable as at a wider width; the panel stays a drawer.
+|a phone (viewport below 768 px) |See <<agreed-phone>>.
+|===
+
+The text pane and the flow pane share one head row (_Text_ with the cursor's line of the total, `18 / 29`; the switch
+_Flow_ / _Outline_) and one vertical scroll: they scroll as one, so a node always stands beside its lines. Each pane is a
+named region (_Units, building blocks and about_; _Text_; _Flow_), so that no two landmarks share a name (DE-28).
+
+[#agreed-panel]
+=== The Left Panel
+
+One panel with three tabs (the `Tabs` component, arrow keys between the tabs): _Units_, _Building blocks_, _About_ (the
+tab's name for _About this unit_).
+
+* *Units.* Grouped as PDA `#what` says: the phases and the units the project owns, the axis variants, the recipes, the compiled-only units; each group with its count. One line a unit: its icon (from `unitIconId`, so a compiled unit without frontmatter shows its mapped icon), its name, and below it the level in force (_the project's copy_, _this machine's copy_, _the compiled default_, _read only_). The acts are in the row's `RowMenu` (_Open_, _Start from a copy_, _Read_, _Remove…_), never visible buttons on the row. The open unit is the selected row: `aria-current="true"`, the `brand-subtle` ground and a 3 px `brand` bar at the inline start. _A new recipe_ stands at the top of the recipes group. The list is one Tab stop; the arrow keys move inside it.
+* *Building blocks.* As PDA `#blocks` says, with three repairs: _Insert_ puts the block's text at the cursor (DE-12); the search closes the groups without a match and opens the others (DE-16); the group of `link_relation` is titled by its own key (DE-16). The list is one Tab stop with the arrow keys inside (DE-19). A selected block's _Insert_ is a secondary act; the page has one primary act, _Validate_.
+* *About.* The frontmatter panel of PDA `#frontmatter`, moved here: name, description, type, icon (with the icon beside its id), entries and exits one row each with their description line (DE-25), the author and the dates. A field with a finding carries `✗` and the rule beside it, as the text's line does (DE-25). A line under the fields says where they are written: _Changed in the text, lines 2–11._
+
+[#agreed-text]
+=== The Text
+
+The editor does not wrap: `white-space: pre`, a horizontal scroll, one line-height custom property that the gutter, the
+text and the flow read alike (20 px), so that every number and every `✗` stands beside its row (DE-08). The cursor's
+line has the selected ground. After one second without typing the app sends the text to the validate request (DE-03);
+while the text does not parse, the flow keeps its last parse and says from which line
+(`designer.structure.not_parsed`).
+
+[#agreed-flow]
+=== The Flow Rail
+
+The flow pane draws the unit's structure as the runtime returns it, read only. Edits are made in the text only, and the
+drawing follows the runtime's parse (PDA `#editor` stays).
+
+*Marks.*
+
+* *A state* is a node: a box with `radius-md`, a 1.5 px `border-strong` border on `surface`; the first row its id in the mono face, semibold, `text`; the second row what it does: a call shows the *called unit's own icon* and its name with _Open_ at the end (a link in `brand`), a job shows the side-job icon and the job's name. The node's height comes from its lines; a state of one line shows its id only.
+* *An entry* is a small pill with the *entry icon* and the entry's name, at the line of its binding (`entry start -> …`); *an exit* is a pill with the *exit icon* and the exit's name below the last state that leaves through it.
+* *A transition to the next state* is the spine: a 2 px line in `muted` with a 7 px arrow head from a node to the node below, labelled with its outcome words in `text-2` (11.5 px; several outcomes to the same target joined by `·`).
+* *A jump or a loop* is an arc in a lane to the right of the nodes, one lane per arc, labelled `↺ <outcome>` beside the lane. An entry bound to a state further down is drawn in a lane to the left.
+* *A finding* inside a state's lines gives its node a `danger` border, `✗` before the id and the rule (`INV-FIN-1`) at the end of the second row (DE-09). Colour is never the only mark.
+* *The selected node* (the cursor's state, or the node chosen in the flow) has the ring of the focus style (2 px `surface`, 2 px `brand`); its outgoing transitions are drawn in `brand` at 2.5 px and their words in semibold `text`.
+* Every mark's hit target is larger than the mark: at least 24 × 24 px.
+
+*The first step, before core sends the targets and the lines.* The client must not parse the text, and the validate
+answer carries `outcomes` as display strings and `entries` as names only. Until core sends each outcome's target, each
+state's line and each entry's bound state and line (DR-4),
+the rail draws: the states in the order of the text, joined by a quiet line (1.5 px `border-strong`, no arrow heads, no
+words), because the order is not a transition; each node's call or job and a third row with its outcome words in
+`muted` (the targets stand on the same lines of the text beside); the entries and the exits as pills. Without the line
+the nodes stand evenly spaced, not at their lines, and the pane scrolls on its own. One line in the pane's head says
+so: _The transitions are drawn once the runtime sends them; they stand in the text beside._ Following a transition is
+not offered in the first step. The cursor's node, a finding's node (DE-09) and _Enter_ on a node keep today's lookup of
+each state's first line: the state ids come from the runtime, and the client finds the line that opens each of them
+(PD:221-237); it reads no outcome and no binding from the text. A finding is marked on the state whose range holds its
+line.
+
+*The whole rail (with core's field).* Each node stands at the height of its state's first line, the spine and the arcs
+are drawn, and an outcome can be followed.
+
+*Opening a call.* _Open_ on a call (or the key `O`) opens the called unit read only in the designer, one step down. A
+path bar above the text and the flow names the way (_Finalize › git.commit_and_push_) and always shows _Back to
+Finalize_. Escape or `Alt`+`←` goes back to the caller, its cursor and its selected node as they were.
+
+*The composed process.* When the text is valid, _Show the composed process_ in the band opens the process the runtime
+would run, drawn with the plan view's rail (<<agreed-plan>>), every node `planned`, the nodes the composition left out
+in a group with their reasons (`plan.prune.<reason>`), the scope named in words (DE-05).
+
+[#agreed-keys]
+=== The Keyboard, the Pointer and Touch
+
+The keyboard path through the flow:
+
+. `F6` moves between the regions: the panel, the text, the flow, the band. From the text it lands on the node of the cursor's line.
+. `↓` and `↑` go to the next and the previous state in the order of the text; the text scrolls with the rail.
+. `→` steps through the focused node's outcomes; `Enter` on an outcome follows it: its arc is drawn in `brand` and the focus lands on the target. (Not in the first step.)
+. `O`, or `Enter` on the call row, opens the called unit; the path bar shows the way and _Back to …_.
+. Escape or `Alt`+`←` goes back one step: out of a called unit, or to where the last follow started.
+. `/` finds a state by name. `Enter` on a node puts the text cursor on its first line; the focus stays in the flow (DE-18). `F6` returns to the text.
+. `Alt`+`O` switches _Flow_ / _Outline_.
+
+The cursor in the text selects its node (`aria-current="true"` on it, the ring drawn), and a node chosen in the flow
+moves the text cursor to its first line without taking the focus out of the flow.
+
+*Pointer.* A click on a node selects it and scrolls the text to its line; a click on an outcome follows it; a click on
+_Open_ opens the call. There is no pan and no zoom: the drawing scrolls with the text.
+
+*Touch.* A tap selects; a second tap on a selected outcome follows it; one scroll for the text and the flow.
+
+[#agreed-outline]
+=== The Outline, the Text Equivalent
+
+The switch _Flow_ / _Outline_ shows the same structure as a tree (`role="tree"`, `treeitem`, `aria-level`,
+`aria-expanded`): the unit and its type; its entries (the entry icon, the entry's name, `→`, the bound state as a link);
+then each state with its line, and inside it its call (the called unit's icon and name as a link that opens it) or its
+job, and its outcomes (the outcome word, `→`, the target state as a link, or the exit icon and the exit's name). The
+keys are the tree pattern's: `↓` `↑` move, `→` opens a state's rows, `←` closes them, `Enter` on a link follows it,
+`Alt`+`←` goes back, `/` finds. A screen reader is given the outline; the drawing has the name _The flow of {unit}_ and
+points to it. A selected row has the ground and the 3 px bar. In the first step an outcome shows its words without a
+link and an entry its name only; the links to the target and to the bound state come with core's field (DR-4).
+
+[#agreed-band]
+=== The Validation Band
+
+The band at the bottom is closed by default and shows the four stage words with their marks (`✓`, `✗`, `–`) and the
+summary; it opens to the findings or to the composed process (DE-29). The summary line is a live region
+(`role="status"`) that exists before its text changes (DE-10). The opener carries `aria-expanded`, and closing returns
+the focus to it (DE-11). With no project chosen the fourth stage reads _composed against this machine's projects_
+(DE-22). A finding is a link to its line: the text's cursor goes there and the flow selects its node.
+
+[#agreed-place]
+=== Placing
+
+_Compare…_ first validates the unit against the target (DE-13); with a finding it returns to the editor with the
+findings marked. The confirmation takes the unit's name from the text's header and says so when it differs from the
+opened unit (DE-14). The dialog _Place {unit} in {project}?_ shows, above the text difference, _What changes in the
+flow_: the states added and removed and the transitions that move, as a strip of nodes (an added state with a
+`success` bar at its inline start and a `+`), followed by one summary line. The strip needs the targets of DR-4; until
+then the dialog shows the text difference only.
+
+[#agreed-plan]
+=== The Plan View's Process Tab
+
+The tab's head has the switch _Flow_ / _Outline_ (`Alt`+`O`).
+
+* *Flow.* The same rail, one node per phase: the phase's icon, its name, its state as a glyph and a word (_done_, _running_, _waiting for you_, _failed_, _planned_, _not taken_) and its duration; a done node has a 3 px `success` bar at its inline start, a running node a 3 px `running` bar (never `brand`). A loop is an arc with `↺ ×{count}` and its reason; a branch the plan did not take is dashed in `neutral` with the words _not taken_. The selected node has the ring; the panel beside it offers _Open in the designer_, which opens its unit at the level it came from.
+* *A sub-workflow* opens one step down with the path and _Back to …_, instead of indenting (DE-31): _Open ›_ on the node, or `O`.
+* *Outline.* The tree of today rebuilt as the outline (the tree pattern above), with the state glyph and word on each row.
+* *Data.* The first step draws the phases in order with their state from `ProcessNode`; the arcs, the loops and the branches not taken come from `GET /plans/{id}/process/layout` once the client calls it (DR-4).
+
+[#agreed-phone]
+=== At Phone Width
+
+The head stacks: the title, the unit and its id, the level and the scope on one line, then the scope select and
+_Validate_ in one row. Below it the note _Edit and place it on a wider screen._ Then four tabs: _Input_ (the input
+choice of PDA `#input`, DE-07), _Text_ (read only), _Flow_ (the rail at the full width), _About_ (read only). A
+validation result stands under the tabs, above the content, never under the bottom bar (DE-06). No write act is offered:
+no _Remove…_, no _Add_ on the frontmatter, no _Insert_, no _Place…_ (DE-24).
+
+[#agreed-colours]
+=== Colours
+
+The tokens of `tokens.css`; no new token. Ratios computed from the tokens (WCAG 2 relative luminance).
+
+[cols="3,3,1,1,1",options="header"]
+|===
+|Mark |Pair |Light |Dark |Needs
+
+|Node name |`text` on `surface` |17.76:1 |14.35:1 |4.5:1
+|Outcome words, edge labels |`text-2` on `surface` |9.78:1 |8.47:1 |4.5:1
+|Line numbers, quiet text |`muted` on `subtle` |5.06:1 |5.13:1 |4.5:1
+|Edge line, arrow head |`muted` on `surface` |5.78:1 |5.73:1 |3:1
+|Node border |`border-strong` on `surface` |3.57:1 |3.53:1 |3:1
+|Selected node ring, focus ring |`brand` on `surface` |6.04:1 |5.31:1 |3:1
+|Link in the outline and on a node |`brand` on `surface` |6.04:1 |5.31:1 |4.5:1
+|Finding mark and rule |`danger` on `surface` |5.51:1 |5.41:1 |4.5:1
+|State glyph: done |`success` on `surface` |5.32:1 |6.56:1 |3:1
+|State glyph: running |`running` on `surface` |6.09:1 |6.07:1 |3:1
+|State glyph: waiting |`attention` on `surface` |3.99:1 |8.66:1 |3:1
+|A branch not taken, dashed |`neutral` on `surface` |3.97:1 |5.73:1 |3:1
+|Selected row text |`text` on `brand-subtle` |15.19:1 |12.82:1 |4.5:1
+|Selected row bar |`brand` on `brand-subtle` |5.17:1 |4.75:1 |3:1
+|Icon on a node (entry, exit, call) |`text-2` on `surface` |9.78:1 |8.47:1 |3:1
+|Primary act label |`on-brand` on `brand` |6.04:1 |5.81:1 |4.5:1
+|===
+
+Every pair passes. The selected ground (`brand-subtle` on `surface`, 1.17:1 light, 1.12:1 dark) is never the only mark:
+the bar or the ring carries the selection. The state colours fail as a categorical palette (`dataviz`, see
+<<skills>>), so every state carries its glyph and its word.
+
+[#agreed-texts]
+=== Texts
+
+New keys, `en` and `de`. The plan that builds the design checks each German text with the operator's glossary; the
+existing keys it reuses are named.
+
+[cols="3,3,3",options="header"]
+|===
+|Key |en |de
+
+|`designer.panel.label` |Units, building blocks and about |Einheiten, Bausteine und Über
+|`designer.panel.units` |Units |Einheiten
+|`designer.panel.about` |About |Über
+|`designer.panel.open` |Units |Einheiten
+|`designer.view.switch` |Show as |Zeige als
+|`designer.view.flow` |Flow |Ablauf
+|`designer.view.outline` |Outline |Gliederung
+|`designer.flow.name` |The flow of {unit} |Der Ablauf von {unit}
+|`designer.flow.entry` |Entry {entry} |Eingang {entry}
+|`designer.flow.exit` |Exit {exit} |Ausgang {exit}
+|`designer.flow.call` |Calls {unit} |Ruft {unit} auf
+|`designer.flow.job` |Runs the job {job} |Führt den Job {job} aus
+|`designer.flow.open` |Open |Öffne
+|`designer.flow.loop` |{outcome}, back to {state} |{outcome}, zurück zu {state}
+|`designer.flow.first_step` |The transitions are drawn once the runtime sends them; they stand in the text beside. |Die Übergänge werden gezeichnet, sobald die Runtime sie sendet; sie stehen im Text daneben.
+|`designer.path.back` |Back to {unit} |Zurück zu {unit}
+|`designer.about.written_at` |Changed in the text, lines {from}–{to}. |Geändert im Text, Zeilen {from}–{to}.
+|`designer.place.disabled_reason` |Validate first. |Prüfe zuerst.
+|`designer.place.flow_change` |What changes in the flow |Was sich im Ablauf ändert
+|`designer.place.name_differs` |The text names {named}; it is placed as {named}, not as {opened}. |Der Text nennt {named}; sie wird als {named} platziert, nicht als {opened}.
+|`designer.phone.tab.input` |Input |Eingabe
+|`plan.process.view.flow` |Flow |Ablauf
+|`plan.process.view.outline` |Outline |Gliederung
+|`plan.node.open_designer` |Open in the designer |Im Designer öffnen
+|`plan.node.loop` |×{count}, back to {phase} |×{count}, zurück zu {phase}
+|===
+
+Reused: `designer.blocks.title` (_Building blocks_ / "Bausteine"), `designer.frontmatter.title` (_About this unit_ /
+"Über diese Einheit"), `designer.validate.action`, `designer.place.action`, `designer.phone.note`,
+`designer.structure.not_parsed`, `designer.validate.no_project`, the scope's _checked against this machine's projects_
+(`designer.checked_against_machine`), and the plan view's `plan.node.state.*` (`not_taken` "nicht genommen").
+
+[#agreed-new]
+=== What Is New, the Operator's Decision
+
+* *Two icons*: entry and exit, in the family of the flow marks of `workflow-visual-language.adoc` (2 px stroke, `currentColor`, round caps), each with its catalogue word as its name. A call shows the called unit's existing icon.
+* *Two components*, shared by the designer and the plan view: the *flow rail* (SVG drawn by the app, no layout library, no new dependency) and the *outline tree*.
+* *The route* `/designer` gains `unit` and `level` (PDA:45 already names them).
+* *A request to `pm-mcp-core`*: see DR-4 in <<clusters>>.
+
+No other dependency, route or change of what the runtime serves is part of the design.
+
+[#doc-changes]
+== Changes to the Design Documents
+
+The agreed design implies these changes; this review makes none of them.
+
+* `process-designer.adoc#layout` (PDA:54-81): the third pane becomes the flow pane beside the text, one scroll; the units, the blocks and the frontmatter in one left panel with three tabs; the breakpoints `64rem` and `45rem` of the workspace; the panel as a drawer below `64rem`; the regions named.
+* `process-designer.adoc#editor` (PDA:115-121): the structure is drawn (the rail) and walked (the outline); icons in place of `→`, `◂` and `↳` (PDA:118, PDA:121); following a transition and the way back with their keys; the first step without core's field; no soft wrap.
+* `process-designer.adoc#frontmatter` and `#blocks`: the frontmatter in the _About_ tab with finding marks; one Tab stop per list.
+* `process-designer.adoc#validate` and `#place`: the band that opens, its live region, the composed process as the plan view's rail; _What changes in the flow_ in the confirmation.
+* `process-designer.adoc#phone` (PDA:272): four tabs, read only, _Validate_ in the head, the result above the bottom bar, no write act.
+* `process-designer-texts.adoc`: the keys of <<agreed-texts>>.
+* `plan-view-interaction.adoc`: the _Process_ tab draws the rail with _Flow_ / _Outline_; a sub-workflow opens one step down with its path; the tree becomes the outline.
+* `components.adoc`: two new components, the flow rail and the outline tree; one rule for a selected item (a row: the ground and the 3 px `brand` bar; a node: the ring).
+* `workflow-visual-language.adoc`: two new icons, entry and exit; a call on a node shows the called unit's icon; the designer's list uses the unit and phase map (`#mapping`).
+
+[#clusters]
+== Findings and Parts to Clusters
+
+Each cluster went to the epic `ui-improvements-2` as one inbox message from `claude-designer-redesign`; each is sized
+for one plan of at most six deliverables. The addendum `claude-designer-redesign-006` carries the review's corrections
+to DR-1 and DR-4: the first step keeps today's lookup of a state's first line, and the outline's links and the entry
+bindings move to DR-4.
+
+[cols="2,3,4,4",options="header"]
+|===
+|Cluster and message |Name |Findings |Parts of the Agreed Design
+
+|DR-1 (`claude-designer-redesign-001`) |The flow rail and the outline, first step, in the designer and the plan view |DE-01 (first step), DE-02 (first step), DE-05, DE-09, DE-18, DE-31 |<<agreed-flow>> without core's field, <<agreed-outline>> without its links, <<agreed-plan>> (first step), the two icons, the selection rule, <<agreed-colours>>, the keys of <<agreed-texts>> for the flow and the plan view
+|DR-2 (`claude-designer-redesign-002`) |Ways in, the left panel and the head |DE-04, DE-12, DE-15, DE-16, DE-19, DE-20, DE-25, DE-26, DE-27, DE-28 |<<agreed-layout>>, <<agreed-panel>>, the route's `unit` and `level`
+|DR-3 (`claude-designer-redesign-003`) |The text, the validation, placing and the phone |DE-03, DE-06, DE-07, DE-08, DE-10, DE-11, DE-13, DE-14, DE-22, DE-23, DE-24, DE-29 |<<agreed-text>>, <<agreed-band>>, <<agreed-place>> (without the flow strip), <<agreed-phone>>
+|DR-4 (`claude-designer-redesign-004`) |The whole rail: the request to core and the client after it |DE-01 (arcs, follow, open a call), DE-02 (edges, loops, branches not taken) |the whole rail, the outline's links to targets and bound states, opening a call with its path, the plan layout call, the flow strip of <<agreed-place>>
+|Folds (`claude-designer-redesign-005`) |Into staged plans |DE-17 to PLAN-8; DE-30 to PLAN-9; DE-21 and DE-32 to PLAN-11; DE-33 to PLAN-7 |–
+|===
+
+PLAN-5 (D4) lists the designer's units and palette and the plan tree among the lists it separates; DR-1 and DR-2
+redraw them, so the messages ask the orchestrator to run PLAN-5 first, or to let PLAN-5 leave those two views alone.
+PLAN-9 D4 already carries VA-20 (one line per unit, the acts as buttons); DR-2's units tab builds on it.
+
+[#not-looked-at]
+== Not Looked At
+
+* *No project enrolled* and *a digest conflict while placing*: not reached in the mock (see <<walk>>); their texts and behaviour were read in the code only.
+* *Forced colours, print and reduced motion* were not emulated; the design has no motion.
+* *A screen reader* was not run; roles and names were read from the DOM and the code.
+* *The real runtime*: everything ran against `pm-mock-runtime`; the size of a real unit's structure and of a long plan was not measured, so the rail's behaviour with several hundred lines is a question for the plan that builds it (the register's watch on the gutter's cost).
+* *The terminal client's* view of a unit is out of scope.
