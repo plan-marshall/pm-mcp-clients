@@ -1,7 +1,7 @@
 {
   "kind": "orchestrator",
   "title": "UI improvements of both clients from the Claude review",
-  "phase": "closed",
+  "phase": "orchestrating",
   "workstreams": [
     "WS-01-shared-foundation",
     "WS-02-web-foundation",

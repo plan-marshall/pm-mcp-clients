@@ -6092,3 +6092,17 @@ Not dropped: `epic.md` keeps its `## Open Defects` and `## Watches` as they stan
 ## Closing rationale
 
 The epic's plan stream is finished and its cleanup plan has landed. What is left is not plan-shaped in this epic: it waits on the engine, the daemon and two operator decisions, and the successor epic holds it with its own inbox. `archive` is a separate step and waits for the operator's word.
+
+
+## Open Defect 14: PLAN-193 D1 (setup chat) stopped at its own gate (settled here, 2026-12-13)
+
+Relocated 2026-12-13 by cleanup, verbatim from `epic.md` § Open Defects (entry 14).
+
+14. 2026-12-08 PLAN-193 D1 (setup chat) stopped at its own gate, parked again (landings/PLAN-193.md): the setup run carries no question id (`client.ts:216-242`) and `ChatRoutes` has no chat subject for a setup run (`ChatRoutes.java:116-124`), so D1 needs a decision before another emit: (a) read the setup question from the decisions list (`getDecisions`, client-only, a design departure) or (b) a contract change (a question id on the run's state, or a chat subject for the setup run; daemon and `pm-mcp-core`, another repository). DECIDED 2026-12-09 on the operator's word: (b), a contract change; PLAN-193 stays parked until the question id or the setup chat subject exists on the runtime, and no plan for it is staged here (the owner is in the daemon / `pm-mcp-core`; the operator words any staging). Whether D2 and D3 meet the same gap is not read yet. Owner: the contract change, outside this repository; the request now stands in `briefs/engine-chat-contract-work-package.md` Part D (added 2026-12-09, Q6). The landing message was `complete: false` (six keys `unknown` because no PR existed); a run with no PR cannot carry them, so no manual paste is owed.
+
+
+## Open Defect 10: parked plans PLAN-24, PLAN-223, PLAN-206, PLAN-71 (settled here, 2026-12-13)
+
+Relocated 2026-12-13 by cleanup after handle-open, verbatim from `epic.md` § Open Defects (entry 10).
+
+10. Parked plans: PLAN-24 (SHIPPED 3 of 6 on 2026-12-09, Open Defect 21; no longer parked as a row: D4 and D5 are the two sibling briefs) was REWRITTEN 2026-12-09 on the operator's decision "sandbox first, no local proof of presence" (ADR 003 plus the documents of three repositories; staged and admissible; see Decisions; it no longer waits for the L-1 milestone); follow-up for plan-marshall: a gate that blocks emission on a corroborated HOLD (history.md:5454-5455); PLAN-223 long-chat scroll, left with PLAN-193 D1 (history.md:5131-5132); PLAN-206 browser walk, 8 of about 40 states, owner PLAN-75 (history.md:5134-5138); PLAN-71 partly retired, the rest open (history.md:5559-5563).
