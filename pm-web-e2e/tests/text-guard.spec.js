@@ -25,7 +25,8 @@ const ONE_VIOLATION_PER_RULE = `<!doctype html>
 
 /**
  * Strings that look close to a repeat but are not one: a list marker, a heading followed by a
- * different body, and a count of one — none of them is a defect.
+ * different body, a count of one, and two words that begin the same way (`the plan` and `the
+ * planner`) — none of them is a defect.
  */
 const LEGITIMATE_NON_REPEATS = `<!doctype html>
 <html lang="de">
@@ -35,6 +36,7 @@ const LEGITIMATE_NON_REPEATS = `<!doctype html>
     <h2>Laufende Arbeit</h2>
     <p>Ein anderer Text darunter</p>
     <p>1 of 1</p>
+    <p>Review the plan the planner created.</p>
   </body>
 </html>`;
 

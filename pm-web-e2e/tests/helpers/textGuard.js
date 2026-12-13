@@ -210,9 +210,11 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     {
       // A repeated word, a repeated phrase (two to eight words, with the punctuation a sentence
       // carries), or a terminal key hint: a single letter before `)` that is not a list enumerator.
+      // Every shape needs a letter/number boundary on both ends, so `the plan` inside `the planner`
+      // is no repeat.
       rule: 'repeated-text',
       pattern:
-        /(?<![\p{L}\p{N}])(?<word>[\p{L}]{2,})\s+\k<word>(?![\p{L}\p{N}])|(?<phrase>[\p{L}\p{N}][\p{L}\p{N}]*(?:[ .,;:'’!?-]+[\p{L}\p{N}][\p{L}\p{N}]*){1,7})[.!?]?\s+\k<phrase>|(?<=^|[\s·|(])(?<hint>[d-zD-Z])\)(?=\s|$)/gu,
+        /(?<![\p{L}\p{N}])(?<word>[\p{L}]{2,})\s+\k<word>(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])(?<phrase>[\p{L}\p{N}][\p{L}\p{N}]*(?:[ .,;:'’!?-]+[\p{L}\p{N}][\p{L}\p{N}]*){1,7})[.!?]?\s+\k<phrase>(?![\p{L}\p{N}])|(?<=^|[\s·|(])(?<hint>[d-zD-Z])\)(?=\s|$)/gu,
       skipInChip: false,
     },
   ];

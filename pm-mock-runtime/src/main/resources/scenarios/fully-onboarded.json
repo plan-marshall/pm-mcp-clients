@@ -1880,7 +1880,7 @@
                   "state": "running",
                   "auto_start": true,
                   "scope": 3,
-                  "running": 3,
+                  "running": 1,
                   "overlap_max_files": 0,
                   "resource": {
                     "epic_id": "relay-hardening",
@@ -1890,7 +1890,7 @@
                     "auto_start": true,
                     "overlap_max_files": 0,
                     "scope": 3,
-                    "running": 3,
+                    "running": 1,
                     "workstreams": [
                       {
                         "id": "WS-1",

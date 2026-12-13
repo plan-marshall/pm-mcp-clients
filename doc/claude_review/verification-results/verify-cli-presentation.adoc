@@ -34,14 +34,16 @@ The *job logs* of the builds are not committed either — the build server keeps
 `.plan/local/marshalld/job-logs/` in the worktree and no other run reproduces them, so a reader who cannot reach them
 reads the test reports instead. Nothing under `target/` or `.plan/` belongs to the pull request.
 
-Totals: of 21 checks, 5 `pass`, 8 `fail`, and 8 `not verified` (the two grades of 2026-12-13 below included). Each
+Totals: of 21 checks, 6 `pass`, 8 `fail`, and 7 `not verified` (the grade of 2026-12-13 below included). Each
 `fail` is routed as one `finding` message to the epic inbox of `ui-improvements`, except `CLI-UX-V-03`, which fails
 against its own wording and is corrected in this record.
 
-Two further grades changed on 2026-12-13 (PLAN-261), by the same strict rule: `CLI-VD-V-04` and `CLI-UX-V-01` move from
-`pass` to `not verified`, each on the one clause its own row records as unmeasured — the German non-UTF-8 `--json --help`
-read that was not run, and the `S` capture that shows the system view's refusal in `running-work` rather than the view.
-No check was re-run; the tally above moves with them (7 `pass` and 6 `not verified` before).
+One further grade changed on 2026-12-13 (PLAN-261), by the same strict rule: `CLI-UX-V-01` moves from `pass` to
+`not verified`, on the one clause its row records as unmeasured — the `S` capture that shows the system view's refusal
+in `running-work` rather than the view. `CLI-VD-V-04` keeps `pass`: the clause its row names is the `LANG=C` read, which
+its tests verify, and the German non-UTF-8 `--json --help` read the spec's note asks for is residue, not a clause of the
+check (`../cli/visual-design/verification.adoc`). No check was re-run; the tally above moves with it (7 `pass` and
+6 `not verified` before).
 
 Three grades of the first run changed, by the epic's strict rule of 2026-12-10 (a check is `pass` only when every clause
 it names is verified; a clause with no proof and none broken makes it `not verified` and lists the verified clauses;
@@ -165,7 +167,7 @@ strict rule makes this check `not verified`, not `pass`. The dim-details role it
 clause is broken.
 
 |CLI-VD-V-04
-|`not verified`
+|`pass`
 |`TuiCapabilityIT.langCRendersAscii`, `langCRendersAsciiRunningWorkAndSystem` and `langCRendersAsciiStartAndStateDialogues`
 pass: with `LANG=C` every view, printed command, prompt, console notice, chat, review, action dialogue, start dialogue
 and state dialogue writes no code point above `0x7F` (`assertNoHighByte`). The captures show the ASCII forms:
@@ -177,9 +179,9 @@ The design excludes every machine-readable `--json` document and its error strea
 (`doc/design/terminal-client/03-dialogues.adoc:322`), and
 `AsciiOutputPromptsTest.a --json run that asks for help writes no non-ASCII byte under LANG=C` passes — under `LANG=C`,
 not under a German non-UTF-8 locale, so it does not answer the note's question either. The read stands open in
-<<residue,Residue>>; the strict rule of 2026-12-10 (a check is `pass` only when every clause it names is verified) makes
-that open clause a `not verified` for the whole check, so it is re-graded from `pass` on 2026-12-13 (PLAN-261), and the
-`LANG=C` clauses it verifies are listed here as verified.
+<<residue,Residue>>, and it is residue: the clause this check names is the `LANG=C` read, which its three tests verify,
+so the strict rule of 2026-12-10 leaves the check `pass` (PLAN-261 kept the grade after the spec's D5 read this row's
+clause against `../cli/visual-design/verification.adoc`).
 
 |CLI-VD-V-05
 |`fail`
@@ -548,7 +550,8 @@ by `PLAN-50/system-*` and `PLAN-246/system-workers-*`. Since 2026-12-13 (PLAN-26
 drives a German non-UTF-8 locale with `--json --help`, the lane may not start `pm-operator` in its own shell, and
 `AsciiOutputPromptsTest` proves only the `LANG=C` arm. The design excludes `--json` documents from the ASCII rule
 (`doc/design/terminal-client/03-dialogues.adoc:322`), but the note's question — whether umlauts come out unconverted —
-stands open. Since 2026-12-13 (PLAN-261) this open clause is what grades `CLI-VD-V-04` `not verified` instead of `pass`.
+stands open. It is residue, not a clause of `CLI-VD-V-04`: that check names the `LANG=C` read, which its tests verify,
+and the grade stays `pass` (PLAN-261).
 
 * *The `RawEscapeGuardTest` input-key exemption* is why the check fails: the two page-key sequences `\u001b[5~` and
 `\u001b[6~` stand in `TuiKeyRegistry.java:124-125`, outside `Style` and `Glyphs`, and the guard names them as "keys and

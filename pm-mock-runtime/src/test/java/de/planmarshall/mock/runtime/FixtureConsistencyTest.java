@@ -208,7 +208,9 @@ class FixtureConsistencyTest {
                 var listed = JsonTree.integer(epicListItem(engine, epic.epicId()), "running_plans_count");
                 assertEquals(1, rowsWithStatus(epic, "running"),
                         "the fixture must draw one running plan");
-                assertEquals(rowsWithStatus(epic, "running"), listed, "running_plans_count");
+                assertEquals(rowsWithStatus(epic, "running"), epic.running(),
+                        "the epic resource's own running count");
+                assertEquals(epic.running(), listed, "running_plans_count");
             }
         }
     }

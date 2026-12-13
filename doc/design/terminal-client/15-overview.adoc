@@ -363,9 +363,11 @@ level.
   is among the cells that stay.
 
 * *Fill*: the footer fills the terminal's width and never cuts a key in the middle. While every cell
-  fits, the line names the help key (`? help`), except on a level that declares no help cell: the plan
-  view's footer declares none, although the level binds `?` for the overlay, so its line draws no `? help` however wide
-  the terminal is (xref:16-plan-view.adoc[Plan View]).
+  fits, the line names the help key (`? help`), except where the footer declares no help cell: the
+  registry's footer for the plan level declares none, so a footer built from the registry carries no `? help` at any
+  width although the level binds `?` for the overlay, while the plan view's own footer declares it and draws it
+  whenever every cell fits (xref:16-plan-view.adoc[Plan View] shows the fitted line with `? more`, which is the
+  overflow tail, not the absence of a help cell).
   As soon as one has to be left out, the line keeps the cells that still fit whole and ends with the
   overflow key (`? more`), which opens the overlay listing every binding the width left out.
   `? more` replaces `? help` on every level as soon as a key is dropped, and it is the tail of a level
