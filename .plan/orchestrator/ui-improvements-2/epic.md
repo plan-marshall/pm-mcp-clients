@@ -44,7 +44,7 @@ or handed to its owner with a recorded reason.
 
 - PLAN-1 — Claude Code only (decision 2026-12-13): the row's `lane` is not meaningful. It was `parked` so `next` would not pick it; **unparked and
   emitted the same day on the operator's word** ("emit the command for plan-01 (unpark therefore)"): the row was `launched`, and is `running` since the operator's confirmation the same day. Worktree `.plan/local/worktrees/1-ui-visual-assessment`, branch `feature/1-ui-visual-assessment` from `origin/main`
-  `1d1e0295`, with `.plan/execute-script.py` copied in. Transition to `shipped` through `analyze` when its landing message arrives.
+  `1d1e0295`, with `.plan/execute-script.py` copied in. **Shipped 2026-12-13**: PR #829 merged as `7741bacd`, landing record `landings/PLAN-1.md`, pair archived.
 - PLAN-2, PLAN-4, PLAN-5 — staged 2026-12-13, lane `runbook`. PLAN-2 holds four operator decisions as defaults (see its spec) and is not to be
   emitted before the operator has seen them. PLAN-2 and PLAN-4 both edit `doc/design/web-app/README.adoc`; PLAN-2 and PLAN-5 both touch
   `DecisionView.svelte` and `SettingsView.svelte`; PLAN-5 and parked PLAN-3 share five view files (`EpicView`, `EpicDecompositionView`,
@@ -66,6 +66,17 @@ or handed to its owner with a recorded reason.
   Measured in-epic overlap (code files shared, 2026-12-13): nearly every pair of the WS-03 view plans shares three to eleven, PLAN-5 x PLAN-10 eleven and PLAN-5 x PLAN-9
   nine, so they run one at a time. Suggested order: PLAN-4, PLAN-5, then PLAN-8, PLAN-9, PLAN-10, PLAN-11, with PLAN-7, PLAN-6 and PLAN-2 where the operator wants them;
   PLAN-8 follows PLAN-4 (`TopBar`), PLAN-9 follows PLAN-5 D4, PLAN-10 follows PLAN-5 D3 (`RowLink`). The order is a suggestion; the operator owns every emit.
+- PLAN-12 — Claude Code only (decision 2026-12-13, the operator: "another review plan, similar to plan 1, Claude code, no plan-marshall"): the process designer analysed
+  thoroughly with the installed design skills (`ui-audit`, `theme-readability`, `a11y-enforcer`, `frontend-design`, `dataviz`) and a re-design prepared as boards in
+  rounds like the identity marks (`.plan/temp/1_plans_epics`), decided with the operator. Row `parked`, WS-03, lane not meaningful (the vocabulary has no value for it);
+  `next` never emits it and the operator starts it in its own worktree (`12-designer-redesign-review`) and says when it is running. Changes no source; its surface is one
+  new document and a README row, so it overlaps with nothing and runs beside any emitted plan. Six deliverables: the walk plan, the analysis, the alternatives as boards,
+  the rounds with the operator, the document with the Agreed Design, the messages that stage the building plans and the pull request. Boards stay local (nothing leaves the machine).
+  **Direction added the same day (the operator):** the text representation may stay; the focus is the graphical interaction, possibly two views of one unit with a switch; the
+  flow of a unit or of a selected plan must be drawn if it is not, and navigable. Checked against the code: it is not drawn anywhere. The designer's structure is a list of
+  buttons, one per state (`ProcessDesigner.svelte:1469-1496`), the plan view's process an indented tree with toggles (`PlanView.svelte:1854-1882`), and the structure the runtime
+  returns carries outcome words but no target state (`WorkflowStructureState`, `client.ts:1540`), so a drawn graph with edges needs a field from core: the spec records it as a
+  HYPOTHESIS to verify and as the operator's decision to price; an alternative without edges (the call hierarchy, the order of the states) is the one that can be built first.
 
 ## Decisions
 
@@ -133,6 +144,12 @@ or handed to its owner with a recorded reason.
   leftover plan, since no staged plan works on those files' concern; 003 and 004 (minors and infos, leads) → register section E, none a deliverable under the standing rule.
   Per-finding VA numbers are not repeated in the specs where the sentence-to-number map was not read; the assessment document holds it. PLAN-6 was staged by the
   operator's other session during this time (it was in the working tree uncommitted; the epic's annotations and workstream charters of that session are committed with this change).
+- 2026-12-13 — **PLAN-1 shipped (PR #829, `7741bacd`); landing record `landings/PLAN-1.md`.** The operator: "plan 01 landed. verify, archive the plan and emit". One
+  read-only leaf read the merged document on three layers (by reading; the orchestrator re-read the key points at their lines): 56 ids contiguous and unique, severities
+  0/18/33/5 and the cluster map hold, all 24 design citations are verbatim, 610 screenshots exist, the diff is the two named files. Leftover rule applied, and each item's place:
+  the false proposed fix of VA-24 (`fixed` is already passed in the three lists) and the test it would produce (passes today) → **PLAN-10 Deliverable 1** (rewritten: find the
+  cause by measuring, a test that fails first; no surface added); VA-08 and the second half of VA-11 (not settled by reading) → PLAN-8 Claim Labels as HYPOTHESIS; VA-49's
+  stretched design basis → PLAN-2 Claim Labels. Six minors of the walk list's bookkeeping and the infos stay in the landing record. No blocker, no new plan.
 
 ## Open Defects
 

@@ -29,7 +29,7 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
      reviews).
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
-   - Done when: the document lists at least every file named in the Claim Labels plus every further one the walk finds, each with the separation it has today; a count of list types is stated with how it was measured; the measured inventory of PLAN-1 (`lists-dark.json` and `lists-light.json`, 118 lists per theme, in `.plan/temp/ui-visual-assessment/` of PLAN-1's session worktree, a local git-ignored folder that may be gone) seeds the walk when it is still there, and the Audit Notary observation of VA-53 (below) is already made and need not be repeated (evidence order: `none`).
+   - Done when: the document lists at least every file named in the Claim Labels plus every further one the walk finds, each with the separation it has today; a count of list types is stated with how it was measured; the measured inventory of PLAN-1 (`lists-dark.json` and `lists-light.json`, 118 lists per theme, in `.plan/temp/1_review/` of the main checkout, a local git-ignored folder that may be gone) seeds the walk when it is still there, and the Audit Notary observation of VA-53 (below) is already made and need not be repeated (evidence order: `none`).
 2. **One separation rule in the design**
    - What: from the inventory, state the rule in `doc/design/web-app/components.adoc` (a section "Lists and rows") and name the tokens it uses: the
      separator between elements of a flat list (a `1px` rule in `--color-border` or a tint step), the card list (gap and card edge), the grouped list

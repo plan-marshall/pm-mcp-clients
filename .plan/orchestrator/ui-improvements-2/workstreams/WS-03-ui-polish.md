@@ -35,7 +35,7 @@ and are never committed or published.
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-1 | running | The visual assessment. Claude Code only: a direct session, never emitted as a lane; emitted 2026-12-13. Delivered as PR #829 (`doc/claude_review/ux/visual-assessment-2026-12.adoc`, VA-01 to 56), not merged; its ten finding messages `claude-ui-visual-assessment-001` to `-010` are in this epic's inbox for `analyze`. Its follow-up on telling projects and epics apart became PLAN-6. |
+| PLAN-1 | shipped | The visual assessment. Claude Code only: a direct session, never emitted as a lane. Delivered as PR #829 (`doc/claude_review/ux/visual-assessment-2026-12.adoc`, VA-01 to 56), merged 2026-12-13 as `7741bacd`; landing record `landings/PLAN-1.md`; its ten finding messages were drained into PLAN-2, PLAN-5 and PLAN-8 to PLAN-11. Its follow-up on telling projects and epics apart became PLAN-6. |
 | PLAN-2 | staged | Keyboard shortcuts: one registry, one help, the existing keys moved in. |
 | PLAN-4 | staged | The live/connection badge is removed. |
 | PLAN-5 | staged | Every list type separates its elements; inventory first. Shares five code files with PLAN-6: not at the same time. |
@@ -44,5 +44,6 @@ and are never committed or published.
 | PLAN-9 | staged | Plan, report and list columns at every width, and the phone (CL-3, CL-4). Six deliverables. |
 | PLAN-10 | staged | Row anatomy, step bars, cards and page heads (CL-5, CL-6). Six deliverables. |
 | PLAN-11 | staged | Colour and face at rest, and the German interface (CL-7, CL-8). Six deliverables. |
+| PLAN-12 | parked | The process designer, analysed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only, like PLAN-1: a direct session, never emitted as a lane; changes no source, writes one document and the messages that stage the plans that build the decided design. Six deliverables. |
 
 The assessment's keyboard cluster (CL-9) is folded into PLAN-2 and its list cluster (CL-10) into PLAN-5. The five view plans share three to eleven code files pairwise: one at a time, order suggested in `epic.md`'s queue annotations.
