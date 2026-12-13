@@ -115,6 +115,11 @@ has no rule for broken or repeated strings.
 with an empty baseline. The report-mode clause fails as written: CC-F-05 ("Broken and repeated strings") is read live
 under `CC-V-03`, not by the guard. The check's `How` also still says `-Pintegration-tests`, which does not start
 Playwright; the run is `npm run test:theme` plus the `chromium` project, and the `How` is stale.
+_Note of 2026-12-13 (PLAN-261):_ the guard now carries a seventh rule, `repeated-text`, for CC-F-05's shapes a single
+text can show — a repeated word or phrase and a dangling terminal key hint — proven on synthetic pages by
+`text-guard.spec.js` (one case that names all three shapes, plus a case that shows a list marker, a heading with its own
+body and a count of one stay silent). The row's verdict above is the run of 2026-12-10 and stands as history; a new run of the same
+assertion is green on every declared view in `de` and `en` (`0 - none` per view, `PLAN-261`'s progress record).
 
 |link:../cross-cutting/verification.adoc[CC-V-02]
 |`pass`
@@ -241,6 +246,8 @@ Two checks fail and are routed, each as one `finding` message to the epic inbox 
 repeated strings"), so the report-mode clause asks for a class the guard cannot list. Plans concerned: the text-guard
 package (`pm-web-e2e/tests/helpers/textGuard.js`), whose rule set would gain a CC-F-05 rule, or the check's row, which
 would drop CC-F-05 from its list.
+_Note of 2026-12-13 (PLAN-261):_ the rule set gained that rule (`repeated-text`), so the guard covers CC-F-05 in the
+shapes one text shows and the finding above is closed by the code, not by the check's row.
 
 . *`CC-V-04`* — the tab titles of the plan view and the epic view carry the ids "fix-relay" and "relay-hardening" where
 the check expects "Fix Relay Transport" and "Relay Hardening". `ROUTE_TITLES` carries `selectedPlanId`/`selectedEpicId`

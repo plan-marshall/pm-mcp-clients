@@ -19,7 +19,7 @@
   import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import { buildHaystack, matchesHaystack, tokenize } from '../utils/filterText';
   import { displayError, displayState, displayUnit, hasUnitName } from '../display';
-  import { projectCountsText } from '../display/projectCounts';
+  import { projectCountsText, runningPlanCount } from '../display/projectCounts';
   import { formatDuration, formatTime } from '../display/format';
   import {
     apiClient,
@@ -1072,11 +1072,10 @@
     e: ActiveEpicSummary,
     plans: ActivePlanSummary[] = filteredPlans,
   ): number {
-    // A paused plan is paused, never running: the head count is derived from the drawn rows, with
-    // the rows whose state is `paused` left out — the same rule `ActiveEpicSummary.running_plans_count`
-    // states. The view reads the rows, not the field, so a fixture whose server count disagrees with
-    // its own plans still shows what its rows say.
-    return getEpicPlans(e, plans).filter((p) => getPlanState(p) !== 'paused').length;
+    // The head count is derived from the drawn rows through the one rule all three epic rows share
+    // (`runningPlanCount`), never from the server's `running_plans_count` field: a fixture whose
+    // count disagrees with its own plans still shows what its rows say.
+    return runningPlanCount(getEpicPlans(e, plans));
   }
 
   function getEpicStagedCount(e: ActiveEpicSummary): number {

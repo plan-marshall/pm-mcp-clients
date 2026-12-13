@@ -241,8 +241,10 @@ With link:../verification-results/verify-web-work-views.adoc[Verification Result
 `UC-V-07`, `UC-V-08`, `UC-V-10`): UC-PLN-5 stays `conforms`; UC-PLN-2 (the answer "in my own words" was not opened),
 UC-PRJ-1 (the terminal step and the 20 s gate), UC-CTL-1 (the pause confirm buttons' styling) and UC-CTL-3 (the
 findings counts against the epic's card) move from `conforms`/`partial` to `not verified`, each on a clause its record
-leaves `not verified`; UC-PLN-4 stays `partial`, because the epic head's count is contradicted — it counts a paused
-plan as running — as well as unmeasured in its ended-work clause. UC-PLN-1 stays `partial` on the
+leaves `not verified`; UC-PLN-4 stays `partial` on its ended-work clause alone — the epic head's count is no longer
+contradicted: PLAN-258 (D2) left the paused plan out of it and PLAN-261 made the one rule (`runningPlanCount`: every
+drawn plan whose state is not `paused`, `staged` or `ended`) serve the overview, the explorer and the work column, so
+the figure is not re-graded here without a run. UC-PLN-1 stays `partial` on the
 six-phases-against-seven defect (`UC-V-06`). UC-SYS-1 stays `conforms`: the draining banner renders the latest runtime
 event, whose one remaining item matches the countdown.
 

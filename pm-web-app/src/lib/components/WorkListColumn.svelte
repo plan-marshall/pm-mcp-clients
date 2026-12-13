@@ -8,6 +8,7 @@
   import Skeleton from './Skeleton.svelte';
   import ErrorState from './ErrorState.svelte';
   import { displayState } from '../display';
+  import { runningPlanCount } from '../display/projectCounts';
   import {
     apiClient,
     type ProjectDetailResponse,
@@ -144,7 +145,7 @@
   function epicTone(
     epic: ActiveEpicSummary,
   ): 'neutral' | 'running' | 'attention' | 'danger' | 'success' {
-    return (epic.running_plans_count ?? 0) > 0 ? 'running' : 'neutral';
+    return runningPlanCount(epic.plans) > 0 ? 'running' : 'neutral';
   }
 
   function toPlanItem(p: ActivePlanSummary): WorkRowItem {
@@ -162,7 +163,9 @@
   }
 
   function toEpicItem(e: ActiveEpicSummary): WorkRowItem {
-    const isRunning = (e.running_plans_count ?? 0) > 0;
+    // The epic's state and tone are the rows' own count (`runningPlanCount`), never the server's
+    // `running_plans_count`: an epic whose rows run is running, whatever the field says.
+    const isRunning = runningPlanCount(e.plans) > 0;
     return {
       id: e.epic_id,
       kind: 'epic',
@@ -237,8 +240,10 @@
     items.map((item) => `${item.id}${item.isCurrent ? '*' : ''}`).join(','),
   );
 
-  // The row-list/open-row pair the effect placed last. A parent re-render that redraws the same
-  // rows and the same open row must keep a reader's place, so the same pair is not placed again.
+  // The row-list/open-row pair the effect placed last. A re-run of the effect that still sees the
+  // same rows and the same open row places nothing again, so the reader's place stands. A parent
+  // re-render with equal values does not reach the effect at all: it keys on `rowSignature`, the
+  // resolved open row and `$narrowLayout`, and none of them changed.
   let lastScrollKey: string | null = null;
 
   // The rows arrive after an async read, and the open row can change while the list stays: this

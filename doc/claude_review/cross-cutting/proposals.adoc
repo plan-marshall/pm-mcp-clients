@@ -118,7 +118,11 @@ Resolves: CC-F-09.
 [#CC-P-09]
 == CC-P-09: The Text Guard
 
-Status:: `open` — `CC-V-01` `fail`: the guard has no rule for CC-F-05 ("Broken and repeated strings"); its six rules cover CC-F-01 to CC-F-04 and emoji (`../verification-results/verify-web-texts.adoc`).
+Status:: `done` — the guard's seventh rule (`repeated-text`, PLAN-261) covers CC-F-05 ("Broken and repeated strings")
+in the shapes one text can show: a word or a phrase repeated immediately and a dangling terminal key hint (`ended
+ended 12 Sep`, `r) entfernen`); a title repeated as the body beneath it is two elements and stays outside a per-text
+guard, which is the rule's documented limit. `CC-V-01`'s failing mode is green on every declared view, and the guard's
+own spec proves each of the seven rules fires (`../verification-results/verify-web-texts.adoc`).
 
 Resolves: all findings of this folder as a regression guard.
 
@@ -129,6 +133,9 @@ Resolves: all findings of this folder as a regression guard.
 ** ISO times (`/\d{4}-\d{2}-\d{2}T\d{2}:/`);
 ** emoji (`/\p{Extended_Pictographic}/u`);
 ** in `de`, a list of English interface words (`running`, `done`, `failed`, `paused`, `busy`, `idle`, `ago`) outside
-   model-written blocks, and in `en` the German counterparts.
+   model-written blocks, and in `en` the German counterparts;
+** a text that repeats a word or a phrase of two to eight words immediately, or shows a terminal key hint instead of
+   the action's words (a single letter before `)`, with the first list enumerators `a)`, `b)` and `c)` read as list
+   markers and left silent).
 * Model-written content carries `data-model-text` so the guard skips it.
 * The guard runs in `theme-readability.spec.js` for every declared view, in both locales.

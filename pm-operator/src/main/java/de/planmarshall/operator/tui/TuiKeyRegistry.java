@@ -343,7 +343,7 @@ public final class TuiKeyRegistry {
     /**
      * Fills a footer of already rendered cells into the width the terminal offers. All cells fit
      * when their line does. Otherwise the cells are kept in their order, every cell that fits beside
-     * the overflow cell, and the line ends with the cells that were left out (`? more`) or, while
+     * the overflow cell, and the line ends with the cells that were left out ({@code ? more}) or, while
      * every cell still fits, with the help cell as before. A key is never cut in the middle.
      *
      * <p>The {@code ?} key is drawn once: when a cell is left out the line ends with {@code ? more},
