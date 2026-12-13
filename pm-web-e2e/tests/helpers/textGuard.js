@@ -43,15 +43,40 @@
  * Evidence for the review `doc/claude_review/cross-cutting/proposals.adoc#CC-P-09`.
  */
 
-/** Rule names, the vocabulary a report uses. */
+/**
+ * The pattern rules, with the source and the flags as text: the page function is serialized into
+ * the browser, where a `RegExp` value from this module would not arrive, so the table travels as
+ * plain data and the page builds each expression from it. This is the one registration of these
+ * rules; the exported vocabulary below is derived from it, so a rule added here cannot be missing
+ * from a report.
+ */
+const FIXED_RULES = Object.freeze([
+  { rule: 'raw-enum', source: '\\b[a-z]+_[a-z_]+\\b', flags: 'g', skipInChip: true },
+  { rule: 'state-id', source: '\\b[a-z]+\\.[a-z][a-z-]+\\b', flags: 'g', skipInChip: true },
+  { rule: 'placeholder', source: '\\{[a-z_]+\\}', flags: 'g', skipInChip: false },
+  { rule: 'iso-time', source: '\\d{4}-\\d{2}-\\d{2}T\\d{2}:', flags: 'g', skipInChip: false },
+  { rule: 'emoji', source: '\\p{Extended_Pictographic}', flags: 'gu', skipInChip: false },
+  {
+    // A repeated word, a repeated phrase (two to eight words, with the punctuation a sentence
+    // carries), or a terminal key hint: a single letter before `)` that is not a list enumerator.
+    // Every shape needs a letter/number boundary on both ends, so `the plan` inside `the planner`
+    // is no repeat; the comparison ignores case, so `The the plan` is one.
+    rule: 'repeated-text',
+    source:
+      '(?<![\\p{L}\\p{N}])(?<word>[\\p{L}]{2,})\\s+\\k<word>(?![\\p{L}\\p{N}])|(?<![\\p{L}\\p{N}])(?<phrase>[\\p{L}\\p{N}][\\p{L}\\p{N}]*(?:[ .,;:\'’!?-]+[\\p{L}\\p{N}][\\p{L}\\p{N}]*){1,7})[.!?]?\\s+\\k<phrase>(?![\\p{L}\\p{N}])|(?<=^|[\\s·|(])(?<hint>[d-zD-Z])\\)(?=\\s|$)',
+    flags: 'giu',
+    skipInChip: false,
+  },
+]);
+
+/**
+ * Rule names, the vocabulary a report uses: the pattern rules in their registration order and,
+ * last, `foreign-word`, which has no entry in the table because its pattern is built per locale
+ * from the words themselves.
+ */
 export const TEXT_GUARD_RULES = Object.freeze([
-  'raw-enum',
-  'state-id',
-  'placeholder',
-  'iso-time',
-  'emoji',
+  ...FIXED_RULES.map((rule) => rule.rule),
   'foreign-word',
-  'repeated-text',
 ]);
 
 /**
@@ -91,13 +116,15 @@ const SETTLE_QUIET_WINDOWS = 3;
 /**
  * Reads every accepted text node of the page in the browser and collects the violations.
  *
- * Runs inside the page, so it carries its own rules and selects nothing from this module.
+ * Runs inside the page, so it selects nothing from this module: the rule table and the interface
+ * words arrive as options, and every expression is built here from its source and flags.
  *
- * @param {{ foreignWords: Array<string>, isoPlaceholder: string }} options
+ * @param {{ foreignWords: Array<string>, isoPlaceholder: string,
+ *   rules: Array<{ rule: string, source: string, flags: string, skipInChip: boolean }> }} options
  * @returns {Array<{ rule: string, word: string, context: string }>} the violations, sorted by
  *   rule and then word, so a report entry has one stable position
  */
-function collectInPage({ foreignWords, isoPlaceholder }) {
+function collectInPage({ foreignWords, isoPlaceholder, rules }) {
   const SKIPPED_SUBTREES = '[data-model-text], script, style, noscript, template, svg, head';
   const CODE_TAGS = new Set(['code', 'pre', 'kbd', 'samp']);
   const CHIP_CLASS = /^(badge|chip|tag)(-|--|$)/;
@@ -201,31 +228,16 @@ function collectInPage({ foreignWords, isoPlaceholder }) {
     return false;
   }
 
-  const FIXED_RULES = [
-    { rule: 'raw-enum', pattern: /\b[a-z]+_[a-z_]+\b/g, skipInChip: true },
-    { rule: 'state-id', pattern: /\b[a-z]+\.[a-z][a-z-]+\b/g, skipInChip: true },
-    { rule: 'placeholder', pattern: /\{[a-z_]+\}/g, skipInChip: false },
-    { rule: 'iso-time', pattern: /\d{4}-\d{2}-\d{2}T\d{2}:/g, skipInChip: false },
-    { rule: 'emoji', pattern: /\p{Extended_Pictographic}/gu, skipInChip: false },
-    {
-      // A repeated word, a repeated phrase (two to eight words, with the punctuation a sentence
-      // carries), or a terminal key hint: a single letter before `)` that is not a list enumerator.
-      // Every shape needs a letter/number boundary on both ends, so `the plan` inside `the planner`
-      // is no repeat.
-      rule: 'repeated-text',
-      pattern:
-        /(?<![\p{L}\p{N}])(?<word>[\p{L}]{2,})\s+\k<word>(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])(?<phrase>[\p{L}\p{N}][\p{L}\p{N}]*(?:[ .,;:'’!?-]+[\p{L}\p{N}][\p{L}\p{N}]*){1,7})[.!?]?\s+\k<phrase>(?![\p{L}\p{N}])|(?<=^|[\s·|(])(?<hint>[d-zD-Z])\)(?=\s|$)/gu,
-      skipInChip: false,
-    },
-  ];
-
   function scan(text, { context, inChip }) {
-    for (const rule of FIXED_RULES) {
+    for (const rule of rules) {
       if (inChip && rule.skipInChip) {
         continue;
       }
-      for (const match of text.matchAll(new RegExp(rule.pattern.source, rule.pattern.flags))) {
-        if (rule.rule === 'state-id' && isHostOrCoordinateToken(text, match)) {
+      // A phrase the browser wrapped over two lines is still one phrase: the repeat rule reads the
+      // text with its whitespace runs collapsed, so markup's line breaks are no silence.
+      const probe = rule.rule === 'repeated-text' ? text.replace(/\s+/g, ' ') : text;
+      for (const match of probe.matchAll(new RegExp(rule.source, rule.flags))) {
+        if (rule.rule === 'state-id' && isHostOrCoordinateToken(probe, match)) {
           continue;
         }
         const word = rule.rule === 'iso-time' ? isoPlaceholder : match[0];
@@ -411,7 +423,11 @@ export async function collectTextGuardViolations(page, options) {
     throw new TypeError(`The text guard covers the locales de and en, not ${String(locale)}.`);
   }
   const read = () =>
-    page.evaluate(collectInPage, { foreignWords, isoPlaceholder: ISO_TIME_PLACEHOLDER });
+    page.evaluate(collectInPage, {
+      foreignWords,
+      isoPlaceholder: ISO_TIME_PLACEHOLDER,
+      rules: FIXED_RULES,
+    });
   const countChanges = () =>
     page.evaluate(() => {
       const observer = window.__textGuardObserver;

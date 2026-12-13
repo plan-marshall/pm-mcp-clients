@@ -95,6 +95,28 @@ test.describe('Text guard rules', () => {
     expect.soft(words).toContain('Du kannst jederzeit aufhören. Du kannst jederzeit aufhören');
   });
 
+  test('reads a repeat that differs only in case, and one the markup wrapped over two lines', async ({
+    page,
+  }) => {
+    await page.setContent(`<!doctype html>
+<html lang="de">
+  <head><title>Start</title></head>
+  <body>
+    <p>The the plan</p>
+    <p>Please try again. Please
+  try again.</p>
+  </body>
+</html>`);
+
+    const violations = await collectTextGuardViolations(page, { locale: 'en' });
+    const words = violations
+      .filter((violation) => violation.rule === 'repeated-text')
+      .map((violation) => violation.word);
+
+    expect(words).toContain('The the');
+    expect(words).toContain('Please try again. Please try again');
+  });
+
   test('reads a list marker, a heading with its body and a count of one as no repeat', async ({
     page,
   }) => {
