@@ -66,6 +66,12 @@ or handed to its owner with a recorded reason.
   Measured in-epic overlap (code files shared, 2026-12-13): nearly every pair of the WS-03 view plans shares three to eleven, PLAN-5 x PLAN-10 eleven and PLAN-5 x PLAN-9
   nine, so they run one at a time. Suggested order: PLAN-4, PLAN-5, then PLAN-8, PLAN-9, PLAN-10, PLAN-11, with PLAN-7, PLAN-6 and PLAN-2 where the operator wants them;
   PLAN-8 follows PLAN-4 (`TopBar`), PLAN-9 follows PLAN-5 D4, PLAN-10 follows PLAN-5 D3 (`RowLink`). The order is a suggestion; the operator owns every emit.
+- PLAN-12 — Claude Code only (decision 2026-12-13, the operator: "another review plan, similar to plan 1, Claude code, no plan-marshall"): the process designer analysed
+  thoroughly with the installed design skills (`ui-audit`, `theme-readability`, `a11y-enforcer`, `frontend-design`, `dataviz`) and a re-design prepared as boards in
+  rounds like the identity marks (`.plan/temp/1_plans_epics`), decided with the operator. Row `parked`, WS-03, lane not meaningful (the vocabulary has no value for it);
+  `next` never emits it and the operator starts it in its own worktree (`12-designer-redesign-review`) and says when it is running. Changes no source; its surface is one
+  new document and a README row, so it overlaps with nothing and runs beside any emitted plan. Six deliverables: the walk plan, the analysis, the alternatives as boards,
+  the rounds with the operator, the document with the Agreed Design, the messages that stage the building plans and the pull request. Boards stay local (nothing leaves the machine).
 
 ## Decisions
 

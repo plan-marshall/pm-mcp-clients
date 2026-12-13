@@ -44,5 +44,6 @@ and are never committed or published.
 | PLAN-9 | staged | Plan, report and list columns at every width, and the phone (CL-3, CL-4). Six deliverables. |
 | PLAN-10 | staged | Row anatomy, step bars, cards and page heads (CL-5, CL-6). Six deliverables. |
 | PLAN-11 | staged | Colour and face at rest, and the German interface (CL-7, CL-8). Six deliverables. |
+| PLAN-12 | parked | The process designer, analysed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only, like PLAN-1: a direct session, never emitted as a lane; changes no source, writes one document and the messages that stage the plans that build the decided design. Six deliverables. |
 
 The assessment's keyboard cluster (CL-9) is folded into PLAN-2 and its list cluster (CL-10) into PLAN-5. The five view plans share three to eleven code files pairwise: one at a time, order suggested in `epic.md`'s queue annotations.
