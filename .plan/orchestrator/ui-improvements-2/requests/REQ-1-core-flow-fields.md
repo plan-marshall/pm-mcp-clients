@@ -20,11 +20,12 @@ The designer and the plan view are to draw a unit's flow: the states, what leads
 1. In the structure of the validate answer, each state gets `line` (its first line in the text, from `SourceLocation`) and `transitions: [{outcome, target}]`, where `target` is a state id or an
    exit (`{kind: "exit", name}`); each entry its bound state and the line of its binding (`entry start -> …`, from core's `entryBindings` and `SourceLocation`; the validate answer's `entries` are names only today, `pm-api/src/main/java/de/planmarshall/api/designer/WorkflowValidationResult.java`, the `Structure` record); each call its called unit id and entry. `outcomes` may stay for display. (Added after message `claude-designer-redesign-006`, the review's correction in PR #836: PLAN-13's first step shows outcomes as words and entries by name, without links; the links to a target state and to an entry's bound state wait on these fields.)
 2. The plan layout request `GET /plans/{id}/process/layout` served by the core adapter (PLAN-V2-292), with the edges, the loops marked back with their run count, and the branches not taken.
+3. On a plan's process node (`ProcessNode`: `node_id, title, kind, state, …, links` today, `pm-api/src/main/java/de/planmarshall/api/process/ProcessNode.java:26-38`), the workflow unit it runs and the level that unit came from (`project`, `machine`, compiled). (Added 2026-12-14 by the operator's grilling decision on PLAN-14: a plan node's _Open in the designer_ at the level it came from needs it; the client never guesses the unit from `node_id` or the title.)
 
 ## What waits on it
 
 The client plan of cluster DR-4 (six deliverables; not staged): the model (`client.normalise`, the mock's designer scenario serving the fields), the arcs and following a transition with the
-keys, one scroll for text and rail, opening a call one step down read only, the plan view's edges (`↺ ×{count}`, a branch not taken dashed), and the flow change in the placing confirmation. Deliverable 5 waits on item 2, the others on item 1.
+keys, one scroll for text and rail, opening a call one step down read only, the plan view's edges (`↺ ×{count}`, a branch not taken dashed), and the flow change in the placing confirmation. Deliverable 5 waits on item 2, the others on item 1. Item 3 is not part of DR-4: when core serves it, a plan node's _Open in the designer_ (dropped from PLAN-14 Deliverable 1) is staged as a deliverable of a staged plan or the leftover plan.
 It is staged when core serves item 1. Until then PLAN-13 draws the rail without edges (the states in text order, the calls, the entries and exits).
 
 ## Open
