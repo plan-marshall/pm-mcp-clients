@@ -272,6 +272,8 @@ or handed to its owner with a recorded reason.
   the designer_ now has REQ-1 item 3 as its only owner; PLAN-9 D3 and D4 and PLAN-8's top-bar height rest on the browser check alone. Not shown by reading: jsdom ignoring component CSS, `ErrorState`
   in a notice slot visually, the `64rem` drawer at 768 to 1023 px.
 
+- 2026-12-14 — **`REQ-1` filed with core.** On the operator's word ("File the REQ-1 changes and land the pr") the request (the three asks: the transitions and entry bindings in the validate structure, the plan layout request of PLAN-V2-292, a plan node's unit and level) went to core's `pm-mcp-core-closure` inbox as `ui-improvements-orchestrator-003`, and landed in core as PR #922 (`412c3b39`). The land also carried core's pending architecture paths (the land verb's design). Core owns the wire names; the clients stage the follow-up plan (DR-4, and the plan node's _Open in the designer_) when core answers, and PLAN-13 draws the rail without edges until then.
+
 ## Open Defects
 
 > **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
