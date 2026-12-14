@@ -5,7 +5,8 @@
   "workstreams": [
     "WS-01-chat-held-places",
     "WS-02-carried-open-issues",
-    "WS-03-ui-polish"
+    "WS-03-ui-polish",
+    "WS-04-terminal-quality"
   ],
   "metadata": {
     "parallelization_scope": "4",
