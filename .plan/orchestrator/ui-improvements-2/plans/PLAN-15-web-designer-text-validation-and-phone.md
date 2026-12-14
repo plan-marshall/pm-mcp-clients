@@ -25,7 +25,7 @@ wider screen". Fix them. Test-first throughout.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a `ProcessDesigner` test with fake timers asserts that the validate request is not sent at 999 ms, is sent at 1000 ms after the last key, and that a second key resets the timer; that an answer arriving after a newer request is dropped and the newer one shown; that no request is sent when the text equals the last validated text; the stale mark with its line is asserted on the structure (evidence order: `test-first`).
 2. **The gutter**
-   - What: the editor does not wrap (`white-space: pre`, horizontal scroll) and one line-height property serves the gutter, the text and the flow, so each number and `✗` stands beside its own row. The register's PLAN-259 residue on the gutter line (`ProcessDesigner.svelte:1306-1307`) gets its failing test here.
+   - What: the editor does not wrap (`white-space: pre`, horizontal scroll) and one line-height property serves the gutter and the text, so each number and `✗` stands beside its own row. The register's PLAN-259 residue on the gutter line (`ProcessDesigner.svelte:1306-1307`) gets its failing test here.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a `ProcessDesigner` test asserts the editor's non-wrapping setting by the attribute or by reading the component's `<style>` source (`views/theme.test.ts` is the pattern) and that one custom property is read by the gutter, the text and the scroll; a computed style is no evidence, since a test environment does not load the component's CSS and no layout; the row alignment is asserted by a browser check at 390 and 1440 px in `pm-web-e2e/tests/designer.spec.js` or in the landing report (evidence order: `test-first`).
@@ -40,10 +40,10 @@ wider screen". Fix them. Test-first throughout.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a `ProcessDesigner` test asserts _Compare…_ calls the validate request with the target and returns with a finding, the name from the header with its note, and the disabled reason (evidence order: `test-first`).
 5. **The phone**
-   - What: at 390 px the head stacks with the scope select and _Validate_; a note says the phone reads and does not edit; four tabs _Input_ / _Text_ / _Flow_ / _About_, read only; the result sits under the tabs and never under the bottom bar; no write act (no _Remove…_, _Add_ or _Insert_). The _Flow_ tab shows the rail of PLAN-13 when that plan has landed and the structure list before. This is the phone's layout, at the existing viewport switch `isPhone` (`max-width: 767px`, `ProcessDesigner.svelte:278`), not a `45rem` container (the operator, 2026-12-14); PLAN-14 stops there.
+   - What: at 390 px the head stacks with the scope select and _Validate_; a note says the phone reads and does not edit; four tabs _Input_ / _Text_ / _Flow_ / _About_, read only; the result sits under the tabs and never under the bottom bar; no write act (no _Remove…_, _Add_ or _Insert_). The _Flow_ tab shows PLAN-13's rail and carries the same _Flow_ / _Outline_ switch as the desktop, defaulting to _Outline_ on the phone (the outline is the accessible text equivalent). This is the phone's layout, at the existing viewport switch `isPhone` (`max-width: 767px`, `ProcessDesigner.svelte:278`), not a `45rem` container (the operator, 2026-12-14); PLAN-14 stops there.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `ProcessDesigner` test at the phone width asserts the four tabs including _Input_ and no write act; an e2e test at 390 × 844 asserts that the validation result and _Show the composed process_ lie above the bottom bar and can be pressed (evidence order: `test-first`).
+   - Done when: a `ProcessDesigner` test at the phone width asserts the four tabs including _Input_ and no write act, and that the _Flow_ tab carries the _Flow_ / _Outline_ switch with _Outline_ shown first and the rail one switch away; an e2e test at 390 × 844 asserts that the validation result and _Show the composed process_ lie above the bottom bar and can be pressed (evidence order: `test-first`).
 6. **The design and a rendered check**
    - What: `process-designer.adoc` `#editor`, `#validate`, `#place` and `#phone` and `process-designer-texts.adoc` carry the agreed rules and keys in `en` and `de`. A browser check at 1440, 1024 and 390 px, `en` and `de`, light and dark.
    - Persona: plan-marshall:persona-documenter
@@ -55,7 +55,7 @@ wider screen". Fix them. Test-first throughout.
 - **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
 - **The design is decided; the build follows it.** The operator decided OP-6 (the phone: four tabs _Input_, _Text_, _Flow_, _About_, read only, _Validate_ in the head). The agreed design is `doc/claude_review/ux/designer-redesign-2026-12.adoc` (PR #836: read it from the merged `main`), sections `#agreed-text`, `#agreed-band`, `#agreed-place`, `#agreed-phone`. A question the document leaves open is the operator's: stop and report.
-- **Keys (the operator, 2026-12-14).** If PLAN-2 has landed, a global key of this plan is bound through `pm-web-app/src/lib/components/shortcuts.ts`; otherwise on the element, and PLAN-2's sweep moves it. A key of one widget stays on the element, as PLAN-2 Deliverable 3 rules. An Alt-only key never fires in a text field. `Alt`+`←` is not bound anywhere in the designer (PLAN-13).
+- **Keys (the operator, 2026-12-14).** A global key of this plan is bound on the element, and PLAN-2's sweep moves it later into `pm-web-app/src/lib/components/shortcuts.ts`. A key of one widget stays on the element, as PLAN-2 Deliverable 3 rules. An Alt-only key never fires in a text field. `Alt`+`←` is not bound anywhere in the designer (PLAN-13).
 - **Timers.** The one-second validation is a timer in the component; a test waits on it with fake timers, never with a real wait. No `waitForTimeout`, no `setTimeout` that only passes time.
 - **No new component, route or dependency.** A new one is the operator's decision: stop and report.
 - **A test that cannot fail is not evidence.** CSS (a wrap setting, a breakpoint, a ring) and layout (a number beside its row) are not evaluated by the component tests; assert them by attribute, by reading the component's `<style>` source (`views/theme.test.ts` is the pattern) or in the browser check at the named widths.
@@ -86,9 +86,9 @@ wider screen". Fix them. Test-first throughout.
 
 ## Dependencies and Sequencing
 
-- Depends on: none
-- Independent of PLAN-5 to PLAN-11 except that PLAN-9 also changes phone widths of other views (PLAN-5 leaves the designer alone, the operator 2026-12-14).
-- `ProcessDesigner.svelte`, its test and the designer's message files are shared with PLAN-13 and PLAN-14: the three run one at a time, in the order 13, 14, 15 (confirmed by the operator 2026-12-14), so the phone's _Flow_ tab shows PLAN-13's rail.
+- Depends on: PLAN-13, PLAN-14
+- Independent of PLAN-6 to PLAN-11 except that PLAN-9 also changes phone widths of other views (PLAN-5 leaves the designer alone, the operator 2026-12-14; PLAN-13 and PLAN-14 already follow PLAN-5).
+- `ProcessDesigner.svelte`, its test and the designer's message files are shared with PLAN-13 and PLAN-14: the three run one at a time, in the order 13, 14, 15 (confirmed by the operator 2026-12-14), so the phone's _Flow_ tab shows PLAN-13's rail and its outline.
 
 ## Hand-Off Command
 

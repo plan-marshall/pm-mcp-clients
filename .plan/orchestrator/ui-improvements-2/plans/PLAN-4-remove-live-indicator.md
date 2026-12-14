@@ -11,7 +11,7 @@ workstream: WS-03
 The top bar of the web app carries a `● Live` badge (`LiveIndicator`, UX-P-12) that shows the state of the event stream in one line and, once the
 stream gives up, `Offline` with `Try again`. The operator reads it as noise: a person who is connected learns nothing from it. Remove the badge
 from the top bar, with its component, its test, its design text and its strings, and make sure the one thing it also did — the way back after the
-stream gave up — has a stated, tested replacement that is not a permanent badge.
+stream gave up — has a stated, tested replacement that is not a permanent badge: the app's existing `ErrorState` as an offline notice at the top of the content area, shown only while the stream has given up (a compact variant of it, through an existing prop, only if the browser check finds it too heavy).
 
 ## Deliverables
 
@@ -35,7 +35,7 @@ stream gave up — has a stated, tested replacement that is not a permanent badg
      itself on a connected stream.** **Placed by the operator 2026-12-14 (no offline notice component exists):** the notice is `ErrorState`
      (`actionLabel` = `$t('web.stream.retry')`, `onAct` = `retryEventStream`) in the shell's notices slot (`AppShell.svelte:75-77` renders the `notices` snippet above
      `<main class="app-body">`; the only filler is `routes/+layout.svelte:315`, which today holds the draining banner, so the change is made THERE, beside it), shown while
-     `$runtimeStore.streamState === 'offline'`. **Corrected by the orchestrator's check of the grilling (`4c126e10`): `ErrorState` takes no sentence prop; it draws a title, a fix and a folded cause from an error CODE through `displayError` (`ErrorState.svelte:19-55`, `display/index.ts:148-170`), and `actionLabel` is the rendered text. So the notice passes a code whose texts say what happened: the existing client code `network_offline` (`common.error.network_offline.*`) if its three texts fit a stream that gave up, otherwise a new `common.error.stream_offline.{title,cause,fix}` in `en` and `de`; the kept keys `web.stream.offline` (one word, "Offline") and `web.stream.retry` ("Try again") are then the badge-free word and the act label, never a sentence. A new catalogue entry is no new component. Whether the block, an `alert` with a mark and a folded cause, is too heavy as a line at the top of every page is read in the browser check; if it is, the choice of a one-line notice is the operator's, not decided in the code.** The stream gives up after
+     `$runtimeStore.streamState === 'offline'`. **Corrected by the orchestrator's check of the grilling (`4c126e10`): `ErrorState` takes no sentence prop; it draws a title, a fix and a folded cause from an error CODE through `displayError` (`ErrorState.svelte:19-55`, `display/index.ts:148-170`), and `actionLabel` is the rendered text. So the notice passes a code whose texts say what happened: the existing client code `network_offline` (`common.error.network_offline.*`) if its three texts fit a stream that gave up, otherwise a new `common.error.stream_offline.{title,cause,fix}` in `en` and `de`; the kept keys `web.stream.offline` (one word, "Offline") and `web.stream.retry` ("Try again") are then the badge-free word and the act label, never a sentence. A new catalogue entry is no new component. Whether the block, an `alert` with a mark and a folded cause, is too heavy as a line at the top of every page is read in the browser check (Deliverable 3). **The notice stays an `ErrorState`, no new component. If the browser check shows it too heavy, use a compact variant through an existing `ErrorState` prop if one exists; if none exists, stop and report to the operator.** The stream gives up after
      `STREAM_RETRY_LIMIT` (10) tries (`client.ts:5233-5234`), so the state exists. A runtime that is unreachable is a different state: `UnreachableView`
      covers the page then (`routes/+layout.svelte:372-376`) and this notice is not drawn beside it. The permanent `● Live` dot and its text are not kept anywhere. Record the decision in
      `doc/design/web-app/README.adoc` where the top bar is described (`:160`, anchor `<<live-state>>`: the sentence "the live indicator" goes, the
@@ -45,11 +45,11 @@ stream gave up — has a stated, tested replacement that is not a permanent badg
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Done when: a unit test asserts no element with role `status` named live in the top bar for each of the four stream states, and that the offline state shows the `ErrorState` notice in the shell's notices slot (a `layout.test.ts` case on `+layout.svelte`) with `Try again` that calls `retryEventStream`, and no notice in the other three states, and that when the runtime is unreachable (`isOffline`, `UnreachableView`) the notice is not drawn beside it (`runtime.ts:994-996` also writes `offline` on a failed initialisation); one e2e step drives the stream to `offline` and back (evidence order: `test-first`); `doc/design/web-app/README.adoc` names no live indicator (evidence order: `none`).
 3. **Browser check**
-   - What: the top bar at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the stream connected, and with the mock stopped (offline notice): the
-     bar keeps its search button and the machine chip in place with no gap where the badge was.
+   - What: the top bar at 1440, 1024 and 390 px, `en` and `de`, light and dark (twelve views), with the stream connected, and with the mock stopped (offline notice; twelve more): the
+     bar keeps its search button and the machine chip in place with no gap where the badge was. The check also judges the weight of the offline notice at the top of the content area: if it is too heavy, a compact variant through an existing `ErrorState` prop is used; if no such prop exists, stop and report to the operator.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
-   - Done when: the landing report lists the six views checked and what was seen (evidence order: `none`).
+   - Done when: the landing report lists the views checked (the matrix above: three widths, two languages, two themes, each with the stream connected and with the offline notice) and what was seen, and states whether the notice was kept as is or a compact variant was used (evidence order: `none`).
 
 ## Standing Constraints
 

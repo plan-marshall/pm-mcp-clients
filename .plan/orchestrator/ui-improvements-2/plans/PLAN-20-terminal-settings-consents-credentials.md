@@ -9,7 +9,7 @@ workstream: WS-04
 
 **Findings (34):** TE-09 (major), TE-10 (major), TE-13 (major), TE-14 (major), TE-15 (major), TE-16 (major), TE-17 (major), TE-18 (major), TE-19 (major), TE-20 (major); minor and polish: TE-23, TE-32, TE-33, TE-34, TE-35, TE-36, TE-37, TE-38, TE-39, TE-40, TE-41, TE-42, TE-43, TE-44, TE-45, TE-46, TE-47, TE-48, TE-49, TE-50, TE-51, TE-52, TE-53, TE-56.
 
-**What a person sees.** No `config <aspect>` takes `--project`; `--project .` means every project for `status`, `system`, `reports` and `cleanup`, the opposite of the design. `config plan-defaults`, `roles` and `providers` show no current value. At the `credentials rotate|set` confirmation every answer but `b` stores the token; `credentials remove` says `stored`. A consent withdrawal asks the opposite question and loses the project; `web devices revoke 3` sends `3` as the id.
+**What a person sees.** No `config <aspect>` takes `--project`; `--project .` means every project for `status`, `system`, `reports` and `cleanup`, the opposite of the design. `config plan-defaults`, `roles` and `providers` show no current value. At the `credentials rotate|set` confirmation every answer but `b` stores the token; `credentials remove` says `stored`. A consent withdrawal asks the opposite question and never says that it is machine-wide: the wire is `consent:<kind>` and carries no project, so the withdrawal applies to every project; `web devices revoke 3` sends `3` as the id.
 
 **The agreed design.** No part of the agreed design. The refusal texts follow the three-text rule of TC-6.
 
@@ -26,15 +26,15 @@ workstream: WS-04
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
    - Done when: each aspect prints its effective values and their source; `--no-input` and `--yes` runs print what changed (TE-13 to TE-15, TE-39) (evidence order: `test-first`).
 3. **Credentials**
-   - What: Credentials. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built. The assessment's TE-16 is corrected: the end-of-input answer stores nothing today (`NO_INPUT`), and a test pins it so; `n`, `q`, `?` and an empty answer store only on `y`.
+   - What: Credentials. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built. The assessment's TE-16 is corrected: the end-of-input answer stores nothing today (`NO_INPUT`), and a test pins it so. At the head `n`, `q`, `?` and an empty answer do store the token; that is the defect this deliverable fixes. The required behaviour is that only `y` stores, and `n`, `q`, `?` and an empty answer store nothing.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
    - Done when: the confirmation stores only on yes; `remove` says removed; the header framed; no length echo; the kind asked (TE-16, TE-20, TE-43 to TE-46, TE-50) (evidence order: `test-first`).
 4. **Consents**
-   - What: Consents. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - What: Consents. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built. The terminal ships the truthful behaviour now: the withdrawal is machine-wide, the text says so and names the consequence, and the wire stays `consent:<kind>`. This plan does NOT send `consent:<kind>:<project>` and builds no project selection for consents. The project-scoped form is a request to core, filed by the orchestrator; it is built only when core's answer is recorded in this spec.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: the withdrawal asks what it does, names the project, sends `consent:<kind>:<project>` (TE-17, TE-18, TE-33, TE-42) (evidence order: `test-first`).
+   - Done when: the withdrawal asks what it does, says it is machine-wide (it applies to every project) and names the consequence (the consent is asked again, in the step it belongs to, in every project); it sends `consent:<kind>` as today and a test asserts the request key carries no project; the conflict text names the current value (TE-17, TE-18, TE-33, TE-42; TE-18 as the machine-wide text, the project-scoped listing waits for core's answer) (evidence order: `test-first`).
 5. **Web devices**
    - What: Web devices. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
@@ -60,12 +60,12 @@ workstream: WS-04
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held; the defects found are named below where they touch this plan
-- CORRECTION of the assessment (TE-16, the orchestrator's re-read at `65b6a045`): at the `credentials rotate|set` confirmation an end of input does NOT store: `confirm` returns `NO_INPUT` on `EndOfFileException` (`CredentialsCommand.java:358-359`), the caller prints `store_stopped` and returns `EXIT_MISSING_INPUT` (`:213-219`). `n`, `q`, `?`, an empty answer and a `null` line do store (`:350-355`). Deliverable 3's test pins every one of these, the end-of-input case as already right
+- CORRECTION of the assessment (TE-16, the orchestrator's re-read at `65b6a045`): at the `credentials rotate|set` confirmation an end of input does NOT store: `confirm` returns `NO_INPUT` on `EndOfFileException` (`CredentialsCommand.java:358-359`), the caller prints `store_stopped` and returns `EXIT_MISSING_INPUT` (`:213-219`). `n`, `q`, `?`, an empty answer and a `null` line do store at that head (`:350-355`); that is the defect. Deliverable 3's tests assert the required behaviour for each of these answers (only `y` stores; every other answer stores nothing), and the end-of-input case is pinned as already right
+- OBSERVED (read at `pm-api/src/main/java/de/planmarshall/api/onboarding/MachineSettingsUpdateRequest.java`): the record carries `key`, `value` and `revision` and no project; `withdrawConsent` sends `consent:<kind>`; the mock removes a consent by kind alone. The `consent:<kind>:<project>` wire form is not supported today
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
 
 ## Expected Surface
 
-- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/onboarding/MachineSettingsUpdateRequest.java`
 - OBSERVED: `pm-api/src/main/resources/messages/onboarding.de.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/onboarding.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/operator.de.properties`
@@ -91,6 +91,7 @@ workstream: WS-04
 - PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
 - PLAN-19 builds the state dialogue's value, toggle and secret fields that the `config <aspect>` runs of this plan reuse (cluster TC-3: "After TC-2").
 - Cluster order, as filed: After TC-2 (it reuses the state dialogue for the aspects).
+- Order: this plan runs before PLAN-21: the two share `StatusCommand` and the message catalogues.
 - Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-7 (1 code file(s): `StatusCommand.java`), PLAN-19 (4 code file(s): `ConfigAspectRun.java`, `SecretReader.java`, `AspectRunSource.java`, `StateDialogue.java`; 4 message catalogue(s)), PLAN-21 (1 code file(s): `StatusCommand.java`; 2 message catalogue(s)), PLAN-22 (2 message catalogue(s)), PLAN-23 (2 code file(s): `ProjectSelector.java`, `WebCommand.java`; 2 message catalogue(s)), PLAN-24 (3 code file(s): `ConfigCommand.java`, `StartDialogue.java`, `StateDialogue.java`; 2 message catalogue(s)), PLAN-25 (3 code file(s): `CleanupCommand.java`, `StatusCommand.java`, `SystemCommand.java`; 2 message catalogue(s)), PLAN-26 (2 code file(s): `StatusCommand.java`, `StateDialogue.java`; 4 message catalogue(s)). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
 
 ## Hand-Off Command

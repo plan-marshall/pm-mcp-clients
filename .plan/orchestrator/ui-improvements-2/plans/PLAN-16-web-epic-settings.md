@@ -13,9 +13,16 @@ workstream: WS-03
 A plan has _Plan settings…_, a dialog that shows each value with where it comes from and changes it (`doc/design/shared/work-actions.adoc` § A Plan's
 Settings, built as `PlanSettingsModal.svelte`). An epic has no such place: its values (whether it starts its plans by itself, how many files a plan may
 share with a running one, how many plans run at once) stand as one-act controls in its action bar (`work-actions.adoc` § An Epic's Actions,
-§ Automatic: On or Off), and PLAN-6 needs a place where an epic's identity mark can be changed after the epic has started. Give the epic
-_Epic settings…_: one dialog, shaped like _Plan settings…_, that shows the epic's values with their origin and changes them with the requests the
-action bar already sends. The action bar keeps its controls. PLAN-6 adds the mark to this dialog.
+§ Automatic: On or Off), and PLAN-28 needs a place where an epic's identity mark can be changed after the epic has started. Give the epic
+_Epic settings…_: one dialog, shaped like _Plan settings…_, that shows the epic's values, each with its origin where the epic resource serves one (it serves none today), and changes
+them with the requests the action bar already sends. The action bar keeps its controls. PLAN-28 adds the mark to this dialog.
+
+## Order inside the plan
+
+The outline begins with a check, before any deliverable is built: does the runtime or the mock list an epic `settings` act (`getEpicActions`)? If either
+does, the dialog sends that listed act. If neither does, the act is client-only: `byState` gains `settings` for the epic locally, `actsFor` keeps it for
+epics in every state except `ended`, and the dialog sends the acts the action bar already sends (`auto` with `{enabled}`, `common_files`), with no new
+request to the runtime. Deliverables 1 and 3 are built against the result of this check, and Deliverable 1 states which of the two it found.
 
 ## Decisions (taken by the operator 2026-12-14, "do as proposed")
 
@@ -31,7 +38,9 @@ action bar already sends. The action bar keeps its controls. PLAN-6 adds the mar
 
 1. **The design: _An Epic's Settings_**
    - What: a section "An Epic's Settings" in `doc/design/shared/work-actions.adoc` after § Automatic: On or Off, with a figure in the shape of the plan's
-     (`Settings · relay-hardening`, the values grouped, each with its origin, `[Close]`), the open/value/apply steps named as the plan's are
+     (`Settings · relay-hardening`, the values grouped, `[Close]`). The section says plainly that no origin is served for an epic today, so each value shows its
+     origin only where the epic resource serves one, and the figure does not show an origin the build cannot produce. It also states the outcome of the outline's
+     check (a listed epic `settings` act, or a client-only act that sends the acts the action bar already sends). It carries the open/value/apply steps named as the plan's are
      (`epic-settings.open`, `epic-settings.value`, `epic-settings.apply`), the decisions above as rules, the refusal and "changed meanwhile" taken from
      the acts the values use (§ Changed in Two Clients at Once), and the terminal sentence. The act is named _Epic settings…_ (`Epic-Einstellungen…`),
      a noun with `…` because it opens a dialog (`texts-and-languages.adoc:98`, `components.adoc:344`). The act's place in the epic's action table
@@ -43,7 +52,8 @@ action bar already sends. The action bar keeps its controls. PLAN-6 adds the mar
 2. **The dialog component**
    - What: `pm-web-app/src/lib/components/EpicSettingsDialog.svelte` on the design `Dialog` (`Dialog.svelte`), modelled on `PlanSettingsModal.svelte`
      (its value-with-origin rows, its `FormStatus` line, its notice and conflict handling), not a copy of it: the values of Deliverable 1, each with its
-     origin; _Automatic_ as a switch and _Common files allowed_ as a number field, each applied with its act; the scope read only with its origin and
+     origin where one is passed in; _Automatic_ as a switch and _Common files allowed_ as a number field, each applied with its act (the acts the action bar
+     already sends, or the listed epic `settings` act where the outline's check found one); the scope read only with its origin and
      the sentence naming its two ways. A refusal or a "changed meanwhile" of an act is shown as the act shows it today. All strings in the catalogue
      (`control.epic.settings.*`, `en` and `de`).
    - Persona: plan-marshall:persona-implementer
@@ -53,16 +63,18 @@ action bar already sends. The action bar keeps its controls. PLAN-6 adds the mar
    - What: _Epic settings…_ in the epic's act row (`WorkControlPanel.svelte`, where the plan's _Plan settings…_ opens `PlanSettingsModal`), offered in every
      state but `ended`, opening the dialog; `EpicView.svelte` passes what the dialog needs (the epic's resource: `auto_start`, `overlap_max_files`,
      `scope` and their origins as served; a value whose origin is not served shows its value with no origin, never a guessed one).
-     The focus returns to the act on close. **How the act reaches the row (read by the orchestrator's check, not yet decided by the operator):** the row is
+     The focus returns to the act on close. **How the act reaches the row (read by the orchestrator's check; the fallback is decided):** the row is
      built by `actions/byState.ts` (`EPIC_ACTS`, `actsFor` `:733-751`), not in `WorkControlPanel`, and `actsFor` keeps only the table acts the runtime
-     offers (`getEpicActions`); an epic `settings` act is therefore dropped silently unless the runtime or the mock lists it. Also: `handleAction` sends any
+     offers (`getEpicActions`); an epic `settings` act is therefore dropped silently unless the runtime or the mock lists it. The outline's first step (see
+     _Order inside the plan_) reads whether either lists it. If either does, the dialog sends that listed act. If neither does, the act is client-only:
+     `byState` gains `settings` for the epic locally, `actsFor` keeps it for epics in every state except `ended`, and the dialog sends the acts the action bar
+     already sends (`auto` with `{enabled}` and so on), with no new request to the runtime. Also: `handleAction` sends any
      `settings` act to `openSettings()`, which reads the plan's settings, so for an epic `chooseEpic` (`WorkControlPanel.svelte:419-454`) must catch it first; and
      `WorkControlPanel` is mounted with `hideBar` as the row-menu act runner in `OverviewView.svelte:1407-1424` with no epic resource: that host must not offer
-     the act (or must supply the values). **At the outline the plan reads whether the runtime and the mock list an epic `settings` act. If they do not, it stops and
-     reports to the operator: a listed act is a request to core, a client-only act changes what `actsFor` does with the table; neither is decided in the code.**
+     the act (or must supply the values).
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `byState` test asserts the epic's table lists `settings` for every state but `ended` and that `actsFor` keeps it exactly when the offered list names it; a `WorkControlPanel` test asserts _Epic settings…_ on a running, a waiting and a held epic and not on an ended one, that it opens the epic dialog and makes no plan-settings read, that the `hideBar` host without an epic resource does not offer it, and that the focus returns to the act on close; an `EpicView` test asserts the dialog shows the epic's values (evidence order: `test-first`).
+   - Done when: a `byState` test asserts the epic's table lists `settings` for every state but `ended` and that `actsFor` keeps it as the outline's check found (exactly when the offered list names it where the runtime or the mock lists the act; for every state but `ended`, whatever the offered list names, where neither does); a `WorkControlPanel` test asserts _Epic settings…_ on a running, a waiting and a held epic and not on an ended one, that it opens the epic dialog and makes no plan-settings read, that the `hideBar` host without an epic resource does not offer it, and that the focus returns to the act on close; an `EpicView` test asserts the dialog shows the epic's values (evidence order: `test-first`).
 4. **The keyboard path, the e2e step and the browser check**
    - What: one step in `pm-web-e2e/tests/epic-view.spec.js` opens _Epic settings…_ on the mock's running epic, switches _Automatic_ off and sees the
      action bar's toggle read `Automatic: off` (the epic's `auto` act is an overflow act, `byState.ts:273`, so the step reads the toggle inside the overflow menu). A browser check of the dialog at 1440, 1024 and 390 px, `en` and `de`, light and dark, keyboard only
@@ -90,7 +102,7 @@ action bar already sends. The action bar keeps its controls. PLAN-6 adds the mar
 - OBSERVED: the epic's values are one-act controls in its action bar (`work-actions.adoc:192-245`); `WorkControlPanel.svelte` derives `automatic` (`:149`) and `commonFiles` from `actions?.overlap_max_files` (`:150`) and has the control dialogs `raise` and `overlap` (`:126`); `EpicView.svelte:983` passes `autoStart={resource?.auto_start ?? null}`
 - OBSERVED: no epic settings place exists (`EpicView.svelte` has no settings); the settings of a thing open in a dialog named by its noun and `…` (`texts-and-languages.adoc:98`, `components.adoc:344`)
 - OBSERVED (the orchestrator's check of the grilling, `4c126e10`; this REPLACES the hypothesis that the epic resource serves origins): `EpicResource` has no origin member (`pm-api/.../EpicResource.java:50-68`: `autoStart`, `overlapMaxFiles`, `scope`, `running`; the client type `client.ts:742-743`), so the dialog shows no origin today; the landing report names the gap. (The plan's settings resource does carry origins, `epic_auto_start_origin`, `client.ts:1720-1722`, which is why _Plan settings…_ can show them.)
-- OBSERVED: the epic's acts are `auto` and `common_files` (`byState.ts:270,276`, role overflow `:273,279`); `overlap` is a control-dialog id (`WorkControlPanel.svelte:126`); `auto` takes `{enabled}` (`handleAction` `:622`, `payload.enabled ?? !automatic`). `actsFor` (`byState.ts:733-751`) keeps a table act only when the offered list names it. HYPOTHESIS (verify-at-outline, see Deliverable 3): the runtime and the mock list an epic `settings` act.
+- OBSERVED: the epic's acts are `auto` and `common_files` (`byState.ts:270,276`, role overflow `:273,279`); `overlap` is a control-dialog id (`WorkControlPanel.svelte:126`); `auto` takes `{enabled}` (`handleAction` `:622`, `payload.enabled ?? !automatic`). `actsFor` (`byState.ts:733-751`) keeps a table act only when the offered list names it. HYPOTHESIS (verify-at-outline, the first step of the plan, see _Order inside the plan_): the runtime and the mock list an epic `settings` act; if neither does, the client-only fallback of Deliverable 3 is decided.
 
 ## Expected Surface
 
@@ -112,7 +124,7 @@ action bar already sends. The action bar keeps its controls. PLAN-6 adds the mar
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Order (the operator, 2026-12-14): before PLAN-6, whose Deliverable 5 adds the mark to this dialog. It shares `EpicView.svelte` with PLAN-5, PLAN-6, PLAN-7, PLAN-9 and PLAN-10 and `WorkControlPanel.svelte` with the parked PLAN-3 (one or two code files each, under the five-file threshold): it can run beside the view plans, taking the hunks as two.
+- Order (the operator, 2026-12-14): before PLAN-28, whose Deliverable 3 adds the mark to this dialog. It shares `EpicView.svelte` with PLAN-5, PLAN-7, PLAN-9, PLAN-10 and PLAN-28 and `WorkControlPanel.svelte` with the parked PLAN-3 (one or two code files each, under the five-file threshold): it can run beside the view plans, taking the hunks as two.
 - Adjacent to: the terminal's epic commands (they keep setting the same values; a terminal settings listing is a register item); the lead for an epic-settings use case in `plan-marshall-documentation`.
 
 ## Hand-Off Command

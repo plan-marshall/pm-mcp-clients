@@ -31,30 +31,25 @@ no project is drawn as an error, an empty Projects screen and a stopped System e
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a `TopBar` test finds a button named "Copy {machine}" that copies; a test asserts the trail and the actions in one row by markup and the phone rule and the actions row's wrap rule by the `<style>` source (`stylesheetOf`); the bar's height at 390 px and the kept right edge at 1024 px are shown in the browser check (evidence order: `test-first`).
 3. **The list column fills its band, and the project filter of Running work says what it is**
-   - What: on long plan and task pages the list column's ground stops at the window height: on `/plans/fix-relay` at 1440 px the column's ground reaches the page's end or the page keeps the band height (`navigation.adoc:113`). `/overview?project=plan-marshall` says "Nothing matches the filter." with no filter on screen and offers "Start the plan" while the project's setup is open: it shows the project's own empty sentence and a disabled start while setup is open, as the Projects lens does.
+   - What: on long plan and task pages the list column's ground stops at the window height: on `/plans/fix-relay` at 1440 px the column's ground reaches the page's end or the page keeps the band height (`navigation.adoc:113`). `/overview?project=plan-marshall` says "Nothing matches the filter." with no filter on screen and offers "Start the plan" while the project's setup is open: it shows the project's own empty sentence and a disabled start while setup is open, as the Projects lens does. The list column's numeric bound is stated once, in `navigation.adoc` beside the existing line the plan cites (`navigation.adoc:113`): the value is chosen at the outline and cited there, and PLAN-9 Deliverable 3 reuses it for the explorer's column and states no second one.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `WorkListColumn` test asserts the bound by markup and by the `<style>` source (`stylesheetOf`), the ground's reach shown in the browser check; an `OverviewView` test asserts the project's own empty sentence and a disabled start while setup is open (evidence order: `test-first`).
-4. **The missing places: decomposition, decision, plan, start**
-   - What: `/decomposition` without an epic is a blank body: an empty state with a way to the epics, or a redirect. A link to `/decisions/Q-999` silently shows the list: the not-found block in the detail place (register `UX-P-08` `project_not_found` appears met in the browser; this asks the same of a decision). A plan that does not exist offers "Retry": a way on instead. `/start` with no project is drawn as an error with its act outside the card: a neutral empty state with its act inside (`components.adoc:461`).
+   - Done when: `navigation.adoc` states the numeric bound of the list column once, with its value; a `WorkListColumn` test asserts the bound by markup and by the `<style>` source (`stylesheetOf`), the rule using that value, the ground's reach shown in the browser check; an `OverviewView` test asserts the project's own empty sentence and a disabled start while setup is open (evidence order: `test-first`).
+4. **The missing and empty places: decomposition, decision, plan, start, and the building-block catalogue**
+   - What: `/decomposition` without an epic is a blank body: an empty state with a way to the epics, or a redirect. A link to `/decisions/Q-999` silently shows the list: the not-found block in the detail place (register `UX-P-08` `project_not_found` appears met in the browser; this asks the same of a decision). A plan that does not exist offers "Retry": a way on instead. `/start` with no project is drawn as an error with its act outside the card: a neutral empty state with its act inside (`components.adoc:461`). With no building block installed, the designer's block palette shows a search field and `Nothing matches "".` as if a search had failed: it shows an `EmptyState` with the sentence of a new key `designer.blocks.none` and no search field; the key and its `en`/`de` texts go into `process-designer-texts.adoc`.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: component tests assert the empty state or redirect on `/decomposition`, the not-found block for an unknown decision, no retry on a `not_found` plan, and a neutral empty state with its act inside on `/start` (evidence order: `test-first`).
+   - Done when: component tests assert the empty state or redirect on `/decomposition`, the not-found block for an unknown decision, no retry on a `not_found` plan, and a neutral empty state with its act inside on `/start`; a `BlockPalette` test with an empty catalogue asserts an `EmptyState` with the sentence of the new key `designer.blocks.none` (en "No building blocks are installed.", de "Es sind keine Bausteine installiert.") and no search field, where today it reads `Nothing matches "".` under a search field as if a search had failed; the key is in `process-designer-texts.adoc` (evidence order: `test-first`).
 5. **One primary per screen on an empty Projects and a stopped System**
    - What: with no project, two brand-filled "Add a project" acts stand on one screen; with the runtime stopped, System shows two brand primaries and still offers the upgrade. One brand act each (`components.adoc:28`), the filter and the sort hidden on an empty list, and no upgrade offer while the runtime is stopped.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: tests assert one brand act on the empty Projects screen and on the stopped System, the filter and sort hidden on an empty list, and no upgrade offer while stopped (evidence order: `test-first`).
 6. **Browser check**
-   - What: the trail of each object route, the top bar, the list column, the filtered Running work, the missing and the empty places at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the longest title the mock offers; one before/after pair of the trail in the landing report.
+   - What: the trail of each object route, the top bar, the list column, the filtered Running work, the missing and the empty places (including the designer's empty block palette) at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the longest title the mock offers; one before/after pair of the trail in the landing report.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each state checked and what was seen (evidence order: `none`).
-7. **An empty building-block catalogue says so (DE-17, from PLAN-12)**
-   - What: with no building block installed, the designer's block palette shows a search field and `Nothing matches "".` as if a search had failed. It shows an `EmptyState` with the sentence of a new key `designer.blocks.none` and no search field; the key and its `en`/`de` texts go into `process-designer-texts.adoc`.
-   - Persona: plan-marshall:persona-implementer
-   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `BlockPalette` test with an empty catalogue asserts an `EmptyState` with the sentence of the new key `designer.blocks.none` (en "No building blocks are installed.", de "Es sind keine Bausteine installiert.") and no search field, where today it reads `Nothing matches "".` under a search field as if a search had failed; the key is in `process-designer-texts.adoc` (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -82,6 +77,7 @@ no project is drawn as an error, an empty Projects screen and a stopped System e
 - OBSERVED: `pm-web-app/src/lib/routes.ts`
 - OBSERVED: `pm-web-app/src/lib/templates/ObjectPage.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.svelte`
+- OBSERVED: `doc/design/web-app/navigation.adoc` (the list column's numeric bound)
 - OBSERVED: `pm-web-app/src/lib/shell/CommandPalette.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/EpicDecompositionView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/AppRouter.svelte`
@@ -101,8 +97,8 @@ no project is drawn as an error, an empty Projects screen and a stopped System e
 
 ## Dependencies and Sequencing
 
-- Depends on: none
-- Run after PLAN-4 (it removes `LiveIndicator` from `TopBar.svelte`); PLAN-2 also touches `CommandPalette.svelte`, `TopBar.svelte` and `DecisionView.svelte` (key handling and the skip link: two hunks); PLAN-3 (parked) and PLAN-6 share view files (measured with `corpus cross-check` after staging).
+- Depends on: PLAN-4, PLAN-5
+- It follows PLAN-5 and runs after PLAN-4 (it removes `LiveIndicator` from `TopBar.svelte`). PLAN-9 follows this plan and reuses the list column's bound stated in Deliverable 3. PLAN-2 also touches `CommandPalette.svelte`, `TopBar.svelte` and `DecisionView.svelte` (key handling and the skip link: two hunks); PLAN-3 (parked) and PLAN-6 share view files (measured with `corpus cross-check` after staging).
 - Adjacent to: the register's `CC-V-04` and `UX-P-08`, cross-referenced, not refiled.
 
 ## Hand-Off Command

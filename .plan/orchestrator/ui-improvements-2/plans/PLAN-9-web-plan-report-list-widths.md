@@ -19,22 +19,22 @@ controls. Fix them with a test that fails first for each.
 ## Deliverables
 
 1. **Child tasks as rows, and the plan head at 390 px**
-   - What: "Tasks in this part" (`NodeNarrative`) is one row of nine values: row slots whose facts wrap to a second line in a narrow container, no unit separated from its number (`view-layouts.adoc:66`). At 390 px the plan's id and PR chips stay one line and the act bar is the primary plus an overflow.
+   - What: "Tasks in this part" (`NodeNarrative`) is one row of nine values: row slots whose facts wrap to a second line in a narrow container, no unit separated from its number (`view-layouts.adoc:66`). At 390 px the plan's id and PR chips stay one line and the act bar is the primary plus an overflow. The plan's head (its id and PR chips, its tokens and its change line) takes about 450 px at 390 px today, so the _Process_ tab starts below the first screen: the head folds at the phone width (DE-30, from PLAN-12) so that the tab's first node is on the first screen. What folds and what it folds to (which of the tokens and the change line collapse, and into which element) is chosen at the outline from the head's markup (verify-at-outline). PLAN-13 Deliverable 4 leaves the head alone and relies on this.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `NodeNarrative` test asserts the row slots, each value with its unit in one unbreakable element, and the facts' wrap rule by the `<style>` source (`stylesheetOf`); a `PlanView` test asserts the act bar as the primary plus an overflow menu at the phone width and the chips' no-wrap rule by the `<style>` source (evidence order: `test-first`).
+   - Done when: a `NodeNarrative` test asserts the row slots, each value with its unit in one unbreakable element, and the facts' wrap rule by the `<style>` source (`stylesheetOf`); a `PlanView` test asserts the act bar as the primary plus an overflow menu at the phone width and the chips' no-wrap rule by the `<style>` source; a `PlanView` test asserts the folded head by its markup (a class or attribute on the head and on what folds) and the phone `@media` rule that applies the fold, found by reading the component's `<style>` source as `views/theme.test.ts` does, because jsdom has no layout and no media query; that the head, tokens and change line no longer take about 450 px and the _Process_ tab's first node is on the first screen is shown by the browser check's 390 px pair (evidence order: `test-first`).
 2. **The report's two heads, its token tables and the path; the task page's tree column**
-   - What: on a completion report the list head and the object head stand in separate columns (today "3 unread reportspm-mcp-clients ›" runs together); the token tables wrap by cell and cut no value at 1024 px; a report's path wraps as text at 390 px, not per segment; the task page's tree column is wide enough for a node on one line at 1440 px. PLAN-5 Deliverable 4 changes the separators of `ReportsView` and `CompletionReportView`: read its merge first, or take both as hunks. The task page's file is found at the outline (`NodeNarrative` and `PlanView` are named by the assessment).
+   - What: on a completion report the list head and the object head stand in separate columns (today "3 unread reportspm-mcp-clients ›" runs together); the token tables wrap by cell and cut no value at 1024 px; a report's path wraps as text at 390 px, not per segment; the task page's tree column is wide enough for a node on one line at 1440 px. PLAN-5 Deliverable 4 changes the separators of `ReportsView` and `CompletionReportView`: this plan follows it, read its merge first. The task page's file is found at the outline (`NodeNarrative` and `PlanView` are named by the assessment).
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: component tests assert the two heads in separate columns by markup, the path as wrapped text and the tree column's width class; the token tables (VA-17, major) are asserted first-failing in Playwright at 1024 px: no cell of "By model" or "By phase" is cut (`scrollWidth <= clientWidth` per cell, the table inside its card's box) (evidence order: `test-first`).
 3. **The explorer's list column and the epic rows**
-   - What: on a project page the projects list is squeezed to about 320 px, its rows grow to five lines and the page to 1500 px: the column is bounded (`navigation.adoc:113`) and its rows keep one line at 1440 px. Epic rows repeat the title as an id chip and stack to four lines at 390 px, page 3110 px: the id chip shows only where it differs from the title and a row keeps two lines at 390 px.
+   - What: on a project page the projects list is squeezed to about 320 px, its rows grow to five lines and the page to 1500 px: the column is bounded by the list column's bound that PLAN-8 Deliverable 3 states once in `navigation.adoc` (this plan reuses that value and states no second one) and its rows keep one line at 1440 px. Epic rows repeat the title as an id chip and stack to four lines at 390 px, page 3110 px: the id chip shows only where it differs from the title and a row keeps two lines at 390 px.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a component test asserts the bound of the explorer's column by markup and the `<style>` source; a test asserts the id chip only where it differs from the title; the one-line rows at 1440 px and two lines per epic row at 390 px are shown in the browser check (evidence order: `test-first`).
+   - Done when: a component test asserts the bound of the explorer's column, the value PLAN-8 states in `navigation.adoc`, by markup and the `<style>` source; a test asserts the id chip only where it differs from the title; the one-line rows at 1440 px and two lines per epic row at 390 px are shown in the browser check (evidence order: `test-first`).
 4. **Running work at 390 px**
-   - What: at 390 px the running work list cuts its third project row mid-row and a side job at the right edge ("lande CI-Fehler · fehlgeschlage"): the bounded list ends at a row edge and a side job's line wraps; read register B, PLAN-243 D6 (column `display: none` at 390 px) first. The designer's units column (VA-20) is NOT here: PLAN-14 Deliverable 3 takes it in full, one line per unit with the acts in a `RowMenu` (the operator, 2026-12-14).
+   - What: at 390 px the running work list cuts its third project row mid-row and a side job at the right edge ("lande CI-Fehler · fehlgeschlage"): the bounded list ends at a row edge and a side job's line wraps (where the list is the list column, its bound is the one PLAN-8 Deliverable 3 states in `navigation.adoc`, not a second one); read register B, PLAN-243 D6 (column `display: none` at 390 px) first. The designer's units column (VA-20) is NOT here: PLAN-14 Deliverable 3 takes it in full, one line per unit with the acts in a `RowMenu` (the operator, 2026-12-14).
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: an `OverviewView` or `WorkListColumn` test asserts the bounded list's row-edge rule and the side job's wrap rule by markup and the `<style>` source; the 390 px result is shown in the browser check (evidence order: `test-first`).
@@ -44,15 +44,10 @@ controls. Fix them with a test that fails first for each.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: tests assert the tab strip's one-line scrolling rule by the `<style>` source, one place for the credential act, and the pairing task before the theme and language controls at the phone width (evidence order: `test-first`).
 6. **Browser check**
-   - What: plan, task, completion report, reports, the project page, running work, an epic row, Settings and the pairing page at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the longest title and the longest German string the mock offers; one before/after pair of the plan head and of the project page in the landing report.
+   - What: plan, task, completion report, reports, the project page, running work, an epic row, Settings and the pairing page at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the longest title and the longest German string the mock offers; one before/after pair of the plan head (the folded head with the _Process_ tab's first node on the first screen at 390 px) and of the project page in the landing report.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
-7. **The plan head folds at the phone width (DE-30, from PLAN-12)**
-   - What: at 390 px the plan's head, its tokens and its change line take about 450 px, so the _Process_ tab starts below the first screen. The head folds at the phone width so the tab's first node is on the first screen. PLAN-13 Deliverable 4 leaves the head alone and relies on this.
-   - Persona: plan-marshall:persona-implementer
-   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `PlanView` test asserts the folded plan head by its markup (a class or attribute on the head, and the phone `@media` rule found by reading the component's `<style>` source, as `views/theme.test.ts` does), because jsdom has no layout and no media query; the 450 px figure (the head, the tokens and the change line take about 450 px at 390 px today, so the _Process_ tab starts below the first screen) is shown only by the landing report's 390 px pair shows the tab's first node on the first screen (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -88,9 +83,8 @@ controls. Fix them with a test that fails first for each.
 
 ## Dependencies and Sequencing
 
-- Depends on: none
-- Run after PLAN-5 Deliverable 4, which changes the separators of `ReportsView` and `CompletionReportView`; PLAN-5, PLAN-6 and PLAN-7 share `OverviewView`, `ProjectExplorerView` and `EpicView` (measured with `corpus cross-check` after staging); sequence them, or take the hunks as two.
-- Order (the operator, 2026-12-14): after PLAN-8, before PLAN-10. PLAN-14 no longer waits for this plan.
+- Depends on: PLAN-5, PLAN-8
+- It follows PLAN-5 (Deliverable 4 changes the separators of `ReportsView` and `CompletionReportView`) and PLAN-8 (Deliverable 3 states the list column's bound in `navigation.adoc`, which Deliverables 3 and 4 here reuse); PLAN-10 follows it. PLAN-5, PLAN-7 and PLAN-28 share `OverviewView`, `ProjectExplorerView` and `EpicView` (measured with `corpus cross-check` after staging); PLAN-6 runs after PLAN-10. PLAN-14 no longer waits for this plan.
 - Adjacent to: register B PLAN-243 D6 and register C's PLAN-259 rendered checks, which name the designer and the explorer.
 
 ## Hand-Off Command
