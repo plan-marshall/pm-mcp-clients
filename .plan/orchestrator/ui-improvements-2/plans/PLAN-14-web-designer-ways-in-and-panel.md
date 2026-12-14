@@ -1,0 +1,109 @@
+# PLAN-14: The process designer — ways in, the left panel and the head
+
+epic: ui-improvements-2
+workstream: WS-03
+
+> Staged plan spec, one shippable unit. Staged 2026-12-13 from PLAN-12's design review of the process designer (`doc/claude_review/ux/designer-redesign-2026-12.adoc`, PR #836),
+> inbox message `claude-designer-redesign-002` (cluster DR-2, ways in, the left panel and the head), kind `finding`, drained the same day. The operator decided the design
+> (OP-5, OP-7a). This spec is SELF-SUFFICIENT. **It adds no dependency and no component** (`Tabs` and `RowMenu` exist). Six deliverables, the cap. Findings are PLAN-12's reading at `9635b8dd`;
+> the orchestrator re-read the claims below at the same commit (Claim Labels).
+
+## Objective
+
+Two of the three ways into the designer are missing — a project's _Process_ section and the machine settings' list of units — and the third is one head link on the plan; the address
+cannot name a unit or a level. The units are one flat list without groups or level rows, and the head names a level as a scope, not the open unit's level. _Insert_ appends a block at the end of
+the text, the palette's search never closes a group, link relations are titled "parameters", the palette costs 25 Tab stops. Nine frontmatter fields push the structure out of the first screen
+and carry no finding marks. Two `complementary` landmarks have no name. Give the designer one left panel with three tabs (_Units_, _Building blocks_, _About this unit_), the three ways in and a
+route that names the unit and its level. Test-first throughout.
+
+## Deliverables
+
+1. **The route and the three ways in**
+   - What: the route is `/designer?project=&unit=&level=` (`process-designer.adoc#where-it-opens` names `unit` and `level` already; `routes.ts` carries `project` only). A project's page gets a _Process_ section with _Open in the designer_; the machine settings get the list _Workflow units of this machine_ with _Open in the designer_; a plan's node offers _Open in the designer_ opening its unit at the level it came from. The left navigation rail's entry and the plan's head link stay (PLAN-12's review did not name the rail entry; it exists, `shell/nav.ts:106`).
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `routes` test asserts `unit` and `level` in the built and the parsed address; a `ProjectExplorerView` test finds the _Process_ section with _Open in the designer_; a `SettingsView` test finds the list of units; a `NodeNarrative` or `PlanView` test asserts a node's _Open in the designer_ opening its unit at its level (evidence order: `test-first`).
+2. **The left panel and the drawer**
+   - What: one left panel with three tabs _Units_ / _Building blocks_ / _About_ (`Tabs`). The workspace measured on itself: from `64rem` three columns (panel `17rem`, text `minmax(20rem, 1fr)`, the flow pane `26.25rem`); between `45rem` and `64rem` the panel becomes a drawer opened from the text pane's head (light dismiss: Escape, and focus leaving); below `45rem` the phone layout of PLAN-15 (the four read-only tabs, OP-6) — this plan stops at `45rem` and leaves the phone to PLAN-15. The frontmatter is no longer above the structure. Each pane is a named region.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `ProcessDesigner` test asserts the three tabs by `role="tab"`, the frontmatter no longer above the structure, and one name per region (no two unnamed `complementary` landmarks); the drawer's closing on Escape and on focus leaving is asserted with the drawer open, and the breakpoints (`64rem`, `45rem`) are asserted by reading the component's `<style>` source as `views/theme.test.ts` does, or in the browser check, never by a computed style or a container query a test environment does not evaluate (evidence order: `test-first`).
+3. **The units tab and the head**
+   - What: units grouped (phases and project-owned, axis variants, recipes, compiled only), one line each with the unit's mapped icon, the level in force below it, the acts in the `RowMenu` (_Open_, _Start from a copy_, _Read_, _Remove…_) in place of the buttons on the row, the open unit with `aria-current`, the ground and a 3 px brand bar; _A new recipe_ at the top of the recipes. The head names the open unit and the level it came from; the scope select names _this machine's projects_. Read PLAN-9 Deliverable 4 first: it makes the units one line each with the acts as buttons (VA-20); this deliverable moves those acts into the `RowMenu` (it builds on that merge, so run it after PLAN-9).
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `ProcessDesigner` test asserts the groups, one line per unit with the mapped icon, the acts in a `RowMenu`, the selected row's `aria-current`, the level rows and the head's level and scope words (evidence order: `test-first`).
+4. **The building blocks**
+   - What: _Insert_ puts the block at the cursor, not at the end; the palette's search closes the groups without a match; a link relation is titled by its own word and keyed correctly, not "parameters"; one Tab stop per list with the arrow keys, instead of 25 Tab stops.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `ProcessDesigner` test sets the cursor mid-text and asserts the inserted block at that position (the present test asserts only `toContain`, so it passes for an append and is no evidence); a `BlockPalette` test asserts the closed groups and the `link_relation` label; a `BlockPalette` test with `userEvent.tab` asserts one Tab stop per list and the arrow keys moving inside it, other items at `tabindex="-1"` (evidence order: `test-first`).
+5. **The about tab**
+   - What: the frontmatter in the _About_ tab with a finding mark on a field that carries a finding; one row per entry and per exit of the unit with its description.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `ProcessDesigner` test asserts a field's finding mark and one row per entry and exit with its description (evidence order: `test-first`).
+6. **The design and a rendered check**
+   - What: `process-designer.adoc` `#what`, `#input`, `#entry`, `#layout`, `#frontmatter` and `#blocks` carry the agreed rules. `#what` and `#input` name the units as a list with visible acts on each row today; PLAN-12's list of changed sections does not name them, but moving the acts into a menu contradicts them, so they change here. `process-designer-texts.adoc` carries the new strings in `en` and `de`. A browser check at 1440, 1024 and 390 px, `en` and `de`, light and dark.
+   - Persona: plan-marshall:persona-documenter
+   - Skills: pm-documents:ref-asciidoc, pm-documents:ref-documentation
+   - Done when: the two documents carry the rules and strings named above, and the landing report names each place checked in the browser and what was seen (evidence order: `none`).
+
+## Standing Constraints
+
+- **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
+- **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
+- **The design is decided; the build follows it.** The operator decided OP-5 (one panel with three tabs: _Units_, _Building blocks_, _About this unit_) and OP-7a (the ground plus a 3 px brand bar on a selected row). The agreed design is `doc/claude_review/ux/designer-redesign-2026-12.adoc` (PR #836: read it from the merged `main`), sections `#agreed-layout`, `#agreed-panel`, `#agreed-new`. A question the document leaves open is the operator's: stop and report. Where this plan and PLAN-15 describe the layout below `45rem` differently, PLAN-15 (OP-6, four tabs) is the phone's, and this plan stops at `45rem`.
+- **No new component, no new dependency.** `Tabs` and `RowMenu` are the pieces. A new component or dependency is the operator's decision: stop and report.
+- **A test that cannot fail is not evidence.** A container query, a breakpoint, a ring or a bar is not evaluated by the component tests; assert it by class, by `aria-*`, by reading the component's `<style>` source (`views/theme.test.ts` is the pattern) or in the browser check.
+- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21930 PM_WEB_PORT=21931 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21930`, app `21931`.
+- Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. No raw `button`/`input` where the component vocabulary has the piece (`vocabularyLint`). Pre-1.0: no shim.
+- ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start.
+
+## Claim Labels
+
+- OBSERVED (re-read by the orchestrator at `9635b8dd`): the route builds `/designer?project=<id>` only (`pm-web-app/src/lib/routes.ts:508-510`); the left navigation rail has an entry `designer` (`pm-web-app/src/lib/shell/nav.ts:106`)
+- OBSERVED (read by a sub-agent, cited file and line): `ProjectExplorerView.svelte` carries no link or section to the designer; `SettingsView.svelte:1098-1101` has one head button to the designer and no list of units; `PlanView.svelte:785-787,2297-2299` has the head link `/designer?project=<id>`; the units are one flat `each` (`ProcessDesigner.svelte:1240`); _Insert_ appends (`:579`) and the present test asserts only `toContain` (`ProcessDesigner.test.ts:362-369`); `Tabs.svelte`, `RowMenu.svelte` exist; `process-designer.adoc:45` names `unit` and `level` already
+- HYPOTHESIS (PLAN-12's walk, not shown by reading; verify-at-outline): the 25 Tab stops of the palette, the 290/300 px column widths, the axe finding `landmark-unique`; whether the `level` the units tab needs includes a read-only compiled level that `process-designer.adoc` does not name (it gives `project` and `machine`)
+- Evidence: `.plan/temp/designer-review/shots/` of the main checkout (not committed): `W-W01-1440-en-light.png`, `W-W02-1440-en-light.png`, `W-W03-1440-en-light.png`, `W-W05-1440-en-light.png`, `W-W05-1024-en-light.png`, `W-W11-1440-en-light.png`, `walk-results.json`
+
+## Expected Surface
+
+- OBSERVED: `pm-web-app/src/lib/routes.ts`
+- OBSERVED: `pm-web-app/src/lib/routes.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/ProcessDesigner.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProcessDesigner.test.ts`
+- OBSERVED: `pm-web-app/src/lib/components/BlockPalette.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/BlockPalette.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/SettingsView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/SettingsView.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/NodeNarrative.svelte`
+- OBSERVED: `pm-api/src/main/resources/messages/designer.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/designer.de.properties`
+- OBSERVED: `doc/design/web-app/process-designer.adoc`
+- OBSERVED: `doc/design/web-app/process-designer-texts.adoc`
+- OBSERVED: `pm-web-e2e/tests/designer.spec.js`
+
+## Dependencies and Sequencing
+
+- Depends on: PLAN-9
+- PLAN-9 Deliverable 4 (VA-20) makes the designer's units one line each with the acts as buttons; this plan's third deliverable moves those acts into the `RowMenu` and builds on that merge. PLAN-5 Deliverable 4 lists the designer's units and palette among the lists it separates: run after it, or PLAN-5 leaves them alone.
+- `ProcessDesigner.svelte`, its test, `PlanView.svelte` and the designer's message files are shared with PLAN-13 and PLAN-15: the three run one at a time, in the order 13, 14, 15 unless the operator says otherwise.
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-14-web-designer-ways-in-and-panel.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than
+its own `inbox/{sender}-{seq}` message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox
+message. The inbox exception's qualifiers and the sole sanctioned write mechanism are stated in
+`persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.
