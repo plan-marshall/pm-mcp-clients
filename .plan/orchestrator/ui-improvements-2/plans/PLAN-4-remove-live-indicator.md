@@ -29,9 +29,8 @@ stream gave up — has a stated, tested replacement that is not a permanent badg
    - Done when: `git grep -n "LiveIndicator\|live-indicator\|live-retry" -- pm-web-app pm-web-e2e` is empty; `git grep -n "web.frame.live.\(connected\|connecting\|reconnecting\)" -- pm-api pm-web-app` is empty; the catalogue test and the vocabulary lint pass (evidence order: `none`).
 2. **The way back after the stream gave up is stated, and it is not a permanent badge**
    - What: the badge's `Offline` + `Try again` was the only visible route back when the event stream stopped retrying (`runtime.ts:1010`
-     `retryEventStream`, state `offline` at `:996`). Decide it in the spec of the design and build it: **default (binding unless the operator
-     says otherwise at emit): nothing is drawn while the stream is connected, connecting or reconnecting; only when the stream has given up, the
-     page shows the existing offline notice of the app (the component the error pages use, no new component) with `Try again`, gone again by
+     `retryEventStream`, state `offline` at `:996`). Decide it in the spec of the design and build it: **decided by the operator 2026-12-14 (the default, confirmed): nothing is drawn while the stream is connected, connecting or reconnecting; only when the stream has given up, the
+     page shows the existing offline notice of the app (the component the error pages use, no new component) with `Try again`, standing at the top of the content area (never in the top bar), gone again by
      itself on a connected stream.** The permanent `● Live` dot and its text are not kept anywhere. Record the decision in
      `doc/design/web-app/README.adoc` where the top bar is described (`:160`, anchor `<<live-state>>`: the sentence "the live indicator" goes, the
      anchor is re-pointed or removed with every link to it) and in `onboarding.adoc:41` ("no live indicator" stays true by absence: reword it so it

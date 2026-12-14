@@ -55,6 +55,7 @@ wider screen". Fix them. Test-first throughout.
 - **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
 - **The design is decided; the build follows it.** The operator decided OP-6 (the phone: four tabs _Input_, _Text_, _Flow_, _About_, read only, _Validate_ in the head). The agreed design is `doc/claude_review/ux/designer-redesign-2026-12.adoc` (PR #836: read it from the merged `main`), sections `#agreed-text`, `#agreed-band`, `#agreed-place`, `#agreed-phone`. A question the document leaves open is the operator's: stop and report.
+- **Keys (the operator, 2026-12-14).** If PLAN-2 has landed, every key of this plan is bound through `pm-web-app/src/lib/components/shortcuts.ts`; otherwise on the element, and PLAN-2's sweep moves it. An Alt-only key never fires in a text field. `Alt`+`←` is not bound anywhere in the designer (PLAN-13).
 - **Timers.** The one-second validation is a timer in the component; a test waits on it with fake timers, never with a real wait. No `waitForTimeout`, no `setTimeout` that only passes time.
 - **No new component, route or dependency.** A new one is the operator's decision: stop and report.
 - **A test that cannot fail is not evidence.** CSS (a wrap setting, a breakpoint, a ring) and layout (a number beside its row) are not evaluated by the component tests; assert them by attribute, by reading the component's `<style>` source (`views/theme.test.ts` is the pattern) or in the browser check at the named widths.
@@ -86,8 +87,8 @@ wider screen". Fix them. Test-first throughout.
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Independent of PLAN-5 to PLAN-11 except that PLAN-9 also changes phone widths of other views.
-- `ProcessDesigner.svelte`, its test and the designer's message files are shared with PLAN-13 and PLAN-14: the three run one at a time, in the order 13, 14, 15 unless the operator says otherwise. This plan may also run first; the phone's _Flow_ tab then shows the structure list.
+- Independent of PLAN-5 to PLAN-11 except that PLAN-9 also changes phone widths of other views (PLAN-5 leaves the designer alone, the operator 2026-12-14).
+- `ProcessDesigner.svelte`, its test and the designer's message files are shared with PLAN-13 and PLAN-14: the three run one at a time, in the order 13, 14, 15 (confirmed by the operator 2026-12-14), so the phone's _Flow_ tab shows PLAN-13's rail.
 
 ## Hand-Off Command
 
