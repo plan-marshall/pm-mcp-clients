@@ -112,7 +112,16 @@ or handed to its owner with a recorded reason.
   scorecard (twelve tasks counted, the key matrix, the completion matrix, the relevance and the structure of each screen, craft and degradation with the contrast ratios); the alternatives as
   boards on a character grid; show, discuss, decide; the document, the cluster messages and the pull request. Ports `20170`/`20171` (reserved). It changes no source; no listed surface beyond
   the document and its README row, so it overlaps nothing and can run beside any emitted plan. It reads the terminal as PLAN-6 (`[CL]` letters) and PLAN-7 (the running count) will change it:
-  the operator decides whether it runs before or after them.
+  the operator decides whether it runs before or after them. **Shipped 2026-12-14 (PR #847), archived; see `landings/PLAN-17.md`.**
+
+- PLAN-18 to PLAN-27 — staged 2026-12-14, lane `runbook`, WS-04, one plan per finding cluster of PLAN-17's terminal assessment (messages `claude-terminal-review-001..010`), 4 to 6 deliverables each,
+  every deliverable test-first and proved by `ScreenCaptureIT` capture lines. PLAN-18 (TC-1) the native binary runs again and CI builds and runs it (the operator's decision 10: first and alone, so every
+  other plan `Depends on: PLAN-18`; the dependency is the operator's to lift); PLAN-19 (TC-2) the state dialogue takes values; PLAN-20 (TC-3) settings, consents, credentials and devices (after PLAN-19);
+  PLAN-26 (TC-9) colour, degradation and the German texts (before PLAN-21 and PLAN-25, which depend on it); PLAN-21 (TC-4) the overview and the plan view; PLAN-22 (TC-5) keys, footers and help and
+  PLAN-23 (TC-6) the console, both with or after PLAN-21; PLAN-24 (TC-7) decisions, holds, start and chat (after PLAN-21); PLAN-25 (TC-8) reports, system and cleanup (after PLAN-26); PLAN-27 (TC-10)
+  tests, captures and traceability (any time). Most of them share the message catalogues (`operator.en/de.properties`) and several share `TuiLayout`, `TuiKeyRegistry`, `EntryFlow`, `StateDialogue`: the
+  overlap gate decides what runs at once, and the plan that runs second re-reads the other's merge. PLAN-21 is **held** (not emitted) until the operator decides how a band longer than the screen
+  is shown (Open Defects A). PLAN-6 (the `[CL]` letters) and PLAN-7 D3 (the running count) change lines these plans' captures show; the plans re-read the head before each deliverable.
 
 ## Decisions
 
@@ -301,6 +310,20 @@ or handed to its owner with a recorded reason.
   ports `20170` and `20171` checked free. The row went `parked` to `launched` (the emit of a parked row is its unpark, as for PLAN-1 and PLAN-12) and is `running` only on the operator's word.
   It touches no source, so it overlaps nothing in flight.
 
+- 2026-12-14 — **PLAN-17 landed (PR #847, `5d42fb7c`), analysed, and its twelve messages drained.** On the operator's word ("analyze landed (plan-17)"). The merge is the assessment
+  `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (245 sections, 293 findings TE-01..TE-293: 1 blocker, 62 major, 184 minor, 46 polish; five alternatives; the operator's 16 decisions;
+  the agreed design) and a README row. One read-only leaf read it on three layers against the code at `65b6a045`; the orchestrator re-read the points that change an action (the code side of the
+  blocker, TE-16, TE-02, `NeedsOperatorKind`, `NeedsCommand`, the scorecard means, the TE-74/75 cite). Verdicts: layer 1 sound; layer 2 four minor gaps (boards and decisions not shown by reading);
+  layer 3 nine minor defects, none of them in a finding a plan builds on without a correction. **The blocker is plausible by reading and not shown**: the mechanism is in the code
+  (`bindSpec` hands picocli a `ListResourceBundle` subclass on every run, the `native` profile registers no bundle, no workflow builds the binary), the exit 1 itself is the session's own native run;
+  so PLAN-18's first deliverable is a native test that must fail at the head. **Dispositions** (each with its decision line): messages 001..010 staged as PLAN-18..PLAN-27 (one plan per cluster,
+  the cap of six respected, hard dependencies as the clusters' own order and the operator's decision 10); 011 folded into PLAN-2 Deliverable 1 (the terminal column of the keyboard table, the two
+  intended differences), no surface added; 012 folded into PLAN-21 and PLAN-24 (13 need kinds, `Enter` runs `needsItemCommand`, `?r` named for an irreversible decision), no surface added. **Leftover rule:**
+  the false clauses that touch a plan were folded into it (TE-16 into PLAN-20, TE-02 into PLAN-18, "18 kinds", the missing `needs --all` and the `⏸` width rule into PLAN-21); the scorecard
+  means, the TE-74 cite and the "12 of 54" count stay in `landings/PLAN-17.md` (the PLAN-12 precedent: a December review is not edited by a plan). The row went `launched` to `shipped` (the operator
+  never said `running`; the merge is the trace), `pr` 847 and the landing stamped, the pair archived. **A slip, recorded:** a status line of the decision log began with `emit-record:` and made
+  `emit-state` read PLAN-18 and PLAN-21 as emitted; the log is append-only, so a retraction line follows it; PLAN-21 stays unemitted, and it shows as an outstanding emit until its row leaves `staged`.
+
 ## Open Defects
 
 > **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
@@ -309,6 +332,13 @@ or handed to its owner with a recorded reason.
 > by PLAN-261, the last plan of the old epic, are not listed (see its landing record `landings/PLAN-261.md` there).
 
 **A. The operator's decisions (a design or a convention to choose; no plan can start before it).**
+
+- **PLAN-21 (2026-12-14, from message `claude-terminal-review-004` and its addendum `-012`): a band longer than the screen.** The agreed overview has four bands; what happens when one holds more rows than
+  the screen (twenty running plans at 80×24): the row limit per band, a `N more` row, the heading and count kept visible, and how the rest is reached. Not decided by the operator in PLAN-17's rounds.
+  PLAN-21 is held, not emitted, until it is answered; the answer is written into PLAN-21's Objective.
+- **PLAN-18's CI job and GraalVM (2026-12-14):** the job is the operator's decision of 2026-12-14; its shape depends on whether `.github/workflows/integration-tests.yml` is a call of the organisation's
+  reusable workflow (then a parameter of `.github/project.yml` or a job of this repository), and a GraalVM 25 installation must exist on the machine of the run (`GRAALVM_HOME` was empty in the orchestrator's shell).
+  Both are checked by the lane at outline and reported if they fail; neither is decided here.
 
 - F5a (the activity link event) and F5d (title or id) of the terminal client's verification, OD 26.
 - The page-header convention of the design AsciiDoc (68 validator errors in 17 of 26 files under `doc/design/web-app`; the finding's reason that the
