@@ -222,6 +222,14 @@ or handed to its owner with a recorded reason.
   wording; the chains of Q18 are enforced by the surface overlap only where files are shared (13, 14, 15 and the pairs 5 with 8, 9, 10, 11 do; 4 to 2, 8 to 9, 9 to 10 and 6 to 11 share
   under five code files and rest on the operator's launch order); Q8's macOS `Option` composition and the browsers' `F6` and `Alt`+`←` behaviour are not shown by reading.
 
+- 2026-12-14 — **PLAN-6's request to core filed and landed** (the operator: "land the core-request, pull / rebase first if necessary"). Written as `ui-improvements-orchestrator-002` into core's
+  `pm-mcp-core-closure` inbox (the precedent of `-001`; payload: the mark of a project and of an epic, letters, ten hue names, glyph name, machine-local, proposed and refused-with-alternatives by the
+  runtime, the places it is set, the questions core's plan states; the field names are the clients' proposal and core owns the words, core's store schemas were not read). Core's ledger worktree
+  was level with `origin/main` but its remote ledger branch carried four commits of another session and an open land PR (#914, green, not queued): the one commit was rebased onto that branch
+  (no overlapping path, no force), pushed with `land snapshot --extend`, the PR's title and body updated to 15 paths over three epics (the closure epic's four commits, the architecture epic's
+  `PLAN-AR-02` running record, the providers epic's standing rules s3, and this message), checks green, merged through the queue as `a62ec371` (#914), the worktree resynced. PLAN-6's verify-first clause
+  now reads core's reply at its outline. `REQ-1` (the flow fields, DR-4) is still drafted, not filed.
+
 ## Open Defects
 
 > **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
