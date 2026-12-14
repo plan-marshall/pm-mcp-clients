@@ -21,7 +21,7 @@ workstream: WS-04
    - What: The decision prompt. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: transcripts: wrapped between keys at 80 in `en` and `de` (TE-187), `?r` named (TE-155), `x` only where it applies (TE-156), `Enter` after `b` (TE-157), invalid keys answered with the offered keys (TE-189) (evidence order: `test-first`).
+   - Done when: transcripts: wrapped between keys at 80 in `en` and `de` (TE-187), `?r` named (TE-155), `x` only where it applies (TE-156), `Enter` after `b` (TE-157), invalid keys answered with the offered keys (TE-189); at a waiver's `Reason (required):` the dialogue's own `q` and `b` are not taken as the reason, and nothing is sent until a real reason is typed (TE-159) (evidence order: `test-first`).
 2. **Opened from the overview**
    - What: Opened from the overview. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
@@ -31,12 +31,12 @@ workstream: WS-04
    - What: Holds. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: the integrity hold names the path (TE-154); the overdue hold's acts with texts, keys and confirmation (TE-160, R4) (evidence order: `test-first`).
+   - Done when: the integrity hold names the path (TE-154) and its frame has `since`, indented content, digests shortened in the middle and a prompt with `?` (TE-202); the overdue hold's acts with texts, keys and confirmation and an `awaits` line (TE-160), consuming the hold-notice contract of shared root R4 (the shared contract uses `integrity_pause` and has no `overdue`, against the specification's `integrity_hold` and `overdue`), which PLAN-23 defines and builds (evidence order: `test-first`).
 4. **The findings review**
    - What: The findings review. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: promote, edit and accept offered and sent (TE-162, R9) (evidence order: `test-first`).
+   - Done when: promote, edit and accept offered and sent (TE-162; shared root R9 of the assessment: the findings review reuses the watches review's keys and wording, which also covers the keep key's wording and the capitalisation of `f) finish`, TE-192); the prompt names a leave key and `?` where `Enter` alone leaves the review (TE-191); the item line shows the disposition as a catalogue word and does not repeat the statement's first line (TE-201) (evidence order: `test-first`).
 5. **Start**
    - What: Start. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
@@ -46,12 +46,45 @@ workstream: WS-04
    - What: Chat and the rest. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: a withdrawn decision ends the dialogue (TE-158) and the area's minor and polish texts, transcript tests (evidence order: `test-first`).
+   - Done when: a withdrawn decision ends the dialogue (TE-158); and the area's remaining minor and polish findings, each with a transcript test (evidence order: `test-first`); one line item per finding, with its expected result:
+     - TE-163: `answer` discards what was typed before its reader opened; a stray `Enter` answers nothing.
+     - TE-164: `<scope_id>/<id>` is parsed and an ambiguous short id names its candidates.
+     - TE-165: `questions` lists the recommendation.
+     - TE-166: an `already_answered` refusal inside `answer` says who answered, where and how.
+     - TE-167: a review item is dropped with a reason that is not blank, as a hold's end act requires.
+     - TE-168: a `conflict` refusal prints what changed and asks again, with no exit 1 at that point.
+     - TE-169: a working line shows while a model interprets own words.
+     - TE-170: the read-back of own words has the `your words:` line with `^^^` markers.
+     - TE-171: after leaving a chat the decision is printed again before its prompt.
+     - TE-172: after unclear own words the options return, and clarify asks up to its bound.
+     - TE-173: changing a part prints `Part 2 was opened again …` when it clears later parts.
+     - TE-174: a part's dependency is printed from the catalogue (`decision.part.depends_on`), not as the wire string.
+     - TE-175: none fits keeps the note added with `m)`.
+     - TE-176: an own answer prints `answered in your own words`.
+     - TE-177: the parts, after-chat, waived and declined result lines carry `✓`.
+     - TE-178: the vote band stands only where it applies, `←` sits before the padding, a long label keeps the column and an option without votes does not say `not voted on`.
+     - TE-179: a setup question's prompt is `<label>? [Enter]` and its notice has the step and the reversibility.
+     - TE-180: after a chat that was only left, an option answer keeps `(with your note)` and `goes on`.
+     - TE-181: waiver `later` and none fits print the server's refusal, and the waiver path throws no console error.
+     - TE-183: local changes are added after a file preview and a confirmation.
+     - TE-184: after a start `Follow it` is offered with a key and a prompt.
+     - TE-186: the plan's end act reads `End the plan…` / `Beende den Plan` in the menu and in the confirmation.
+     - TE-188: the decision, waiver and settings screens carry weight (header, question and primary act bold) and the meaning marks `cannot be undone` and `⚠ expires` are drawn as a coloured glyph, never as coloured text (the colour rule of PLAN-26).
+     - TE-190: `Ctrl+C` leaves a line dialogue with `Left …; nothing was sent`, and after the onboarding the entry's `Type plans or tui …` is not printed.
+     - TE-194: `plan settings <plan>` lists catalogue labels, translated in German, and names how to change a value.
+     - TE-195: `lesson release` exists as the specification names it.
+     - TE-196: each act verb the specification names is registered, or the design's list of open verbs names it (the lane reports which).
+     - TE-197: the chat's proposal prompt carries `?` and the head wording is corrected.
+     - TE-198: `The plan goes on.` is added only for the clear majority.
+     - TE-199: own words send what the own-words specification names as `words`, pinned by a test; a mismatch with the specification is reported, not decided.
+     - TE-200: a one-part decision whose question equals its description prints it once.
+     - TE-203: the proposal's summary is not printed in the form of an added `+` line above the real `-`/`+` pair.
 
 ## Standing Constraints
 
 - **The assessment is the yardstick (the operator, 2026-12-14).** The agreed design and the 16 decisions are the operator's; a design question the document leaves open stops the lane at that deliverable and is reported, never decided by the lane. The texts follow the three-text rule of `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (what happened, why, what to do) and live in the catalogue in `en` and `de` (`pm-api/src/main/resources/messages/`).
 - **Test-first, and proved by captures.** Each deliverable's named test fails at the head the plan starts from and passes with the change (state both in the landing report). Screens are proved with `ScreenCaptureIT` (`pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`, capture sets `pm-operator/src/test/resources/screen-captures/{set}.txt`; `./mvnw -pl pm-operator verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens=SET -Dpm.screens.out=/absolute/path`) at 80×24, 120×40 and 200×50 in `en` and `de`, and at 80×24 with `NO_COLOR`, ASCII and `TERM=dumb` where the deliverable touches degradation; the captured lines are read and quoted in the landing report.
+- **A finding is dropped only by name.** A lane may drop a finding only by naming it and the reason in the landing report; a finding the code no longer shows is recorded the same way.
 - Build and test through Maven only: `./mvnw -pl pm-operator verify -am` while working, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20240`, app `20241` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair); a test or a mock this plan starts uses them.
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only (no Mockito, PowerMock or Hamcrest), input test data from `Generators` with `@EnableGeneratorController`, contract values literal, `CuiLogger` with `LogRecord` constants, every package with a `package-info.java`. Pre-1.0: no shim, no deprecation cycle.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
@@ -61,7 +94,7 @@ workstream: WS-04
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-- OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held; the defects found are named below where they touch this plan
+- OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
 
 ## Expected Surface
@@ -100,10 +133,11 @@ workstream: WS-04
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-18, PLAN-21
+- Depends on: PLAN-18, PLAN-21, PLAN-23, PLAN-26
 - PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
-- Deliverable 2 (a Decide row of the overview opens the dialogue and returns to the overview) needs PLAN-21's overview rows; the other deliverables are independent (cluster TC-7: "After TC-4 for deliverable 2").
-- Cluster order, as filed: After TC-4 for deliverable 2; the rest independent.
+- PLAN-21 first: Deliverable 2 (a Decide row of the overview opens the dialogue and returns to the overview) needs PLAN-21's overview rows.
+- PLAN-23 first: the hold-notice contract (R4: `integrity_hold` and `overdue`) is PLAN-23's; Deliverable 3 consumes it and defines nothing of it.
+- PLAN-26 first: the colour rule (colour on the glyph only, no faint text) is built there once; the screens of this plan are drawn in it.
 - Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-3 (2 message catalogue(s)), PLAN-11 (2 message catalogue(s)), PLAN-16 (2 message catalogue(s)), PLAN-19 (3 code file(s): `EntryFlow.java`, `ChoicePrompt.java`, `StateDialogue.java`; 2 message catalogue(s)), PLAN-20 (3 code file(s): `ConfigCommand.java`, `StartDialogue.java`, `StateDialogue.java`; 2 message catalogue(s)), PLAN-21 (1 code file(s): `PlanCommand.java`; 2 message catalogue(s)), PLAN-22 (2 message catalogue(s)), PLAN-23 (7 code file(s): `AnswerCommand.java`, `ConsoleNotice.java`, `EntryFlow.java`, `PmOperator.java`, `StartPrompt.java`, `WorkChatDialogue.java`, `ChoicePrompt.java`; 2 message catalogue(s)), PLAN-25 (3 code file(s): `PlanCommand.java`, `PmOperator.java`, `RuntimeActDialogue.java`; 2 message catalogue(s)), PLAN-26 (6 code file(s): `AnswerCommand.java`, `EntryFlow.java`, `PlanCommand.java`, `PmOperator.java`, `RuntimeActDialogue.java`, `StateDialogue.java`; 6 message catalogue(s); 1 document(s)). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
 
 ## Hand-Off Command

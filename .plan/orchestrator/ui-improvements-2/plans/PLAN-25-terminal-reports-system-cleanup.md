@@ -7,11 +7,11 @@ workstream: WS-04
 
 ## Objective
 
-**Findings (22):** TE-204 (major), TE-205 (major), TE-206 (major); minor and polish: TE-207, TE-208, TE-209, TE-210, TE-211, TE-212, TE-213, TE-214, TE-215, TE-216, TE-217, TE-218, TE-219, TE-220, TE-222, TE-223, TE-224, TE-225, TE-226.
+**Findings (21):** TE-204 (major), TE-205 (major), TE-206 (major); minor and polish: TE-207, TE-208, TE-209, TE-210, TE-211, TE-212, TE-213, TE-214, TE-215, TE-216, TE-217, TE-218, TE-219, TE-220, TE-222, TE-223, TE-224, TE-225.
 
 **What a person sees.** `runtime upgrade --check` asks no consent and never prints the versions. Printed `reports` splits the id across lines at 80; the reports level says 7 unread and lists 5. The system view's sub-rows do not align; a narrow `system` prints the generic fallback.
 
-**The agreed design.** No part of the agreed design beyond the frame (TC-4) and the colour rule (TC-9). TE-221 (the cleanup summary's wrapping) is held by the epic's open defects §B, PLAN-233 L3-1, and is not part of this cluster.
+**The agreed design.** No part of the agreed design beyond the frame (TC-4) and the colour rule (TC-9). TE-221 (the cleanup summary's wrapping) is held by the epic's open defects §B, PLAN-233 L3-1, and is not part of this cluster. TE-226 (the stop question painted attention yellow) belongs to PLAN-26, which builds the colour rule; TE-293 (the generic too-narrow fallback text) belongs to PLAN-23.
 
 ## Deliverables
 
@@ -24,22 +24,40 @@ workstream: WS-04
    - What: Reports. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: printed rows fit 80 (TE-205); the unread count matches the list or names where the rest are (TE-206) (evidence order: `test-first`).
+   - Done when: printed rows fit 80 (TE-205); the unread count never disagrees with the visible list: it shows what the list shows plus a suffix naming the rest, for example `5 · 2 in other projects` (TE-206) (evidence order: `test-first`).
 3. **System**
    - What: System. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: aligned sub-rows, its own too-narrow text with the widths (TE-224 with TE-293 of TC-6) (evidence order: `test-first`).
+   - Done when: aligned sub-rows, and `system` has its own too-narrow text with the needed and the actual widths (TE-224); the generic too-narrow fallback text is PLAN-23's (TE-293), and this plan only uses what lands (evidence order: `test-first`).
 4. **Cleanup, runtime and the rest**
    - What: Cleanup, runtime and the rest. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: the area's minor and polish findings, each with a transcript or capture test (evidence order: `test-first`).
+   - Done when: the area's remaining minor and polish findings, each with a transcript or capture test (evidence order: `test-first`); one line item per finding, with its expected result:
+     - TE-207: `project release --yes` without `--reason` at an interactive console asks for the reason.
+     - TE-208: `runtime stop`, `restart` and `upgrade` print the line naming what is left and the way out, not a bare status word.
+     - TE-209: `system --watch` refreshes the view as the design says, and is no longer accepted and ignored.
+     - TE-210: the `sweep` verb (`SweepCommand`, registered in `PmOperator`) and its `operator.cleanup.sweep_*` texts exist as `26-cleanup.adoc:32` designs them.
+     - TE-211: `reports open` on a report without a detail, or with a body it cannot parse, prints a catalogue text, not the raw HTTP body.
+     - TE-212: `reports open` runs only a command of an allow-list; operator acts and `--yes` in `detail` are refused.
+     - TE-213: `runtime upgrade --notes` strips control sequences from the release notes and encodes the version in the query.
+     - TE-214: `reports read` prints `<id> was already read.` for a read report.
+     - TE-215: the `status` runtime line carries the lifecycle state.
+     - TE-216: the printed system view's last line offers only the window and grouping it does not already show.
+     - TE-217: `Enter` on Work in the system view opens the overview as `25-system.adoc:132` says, not unfiltered.
+     - TE-218: the plan report's not-ended line prints the state as a catalogue word, not the wire state.
+     - TE-219: `cleanup` starts a stopped runtime like the other verbs that need it and prints no `runtime   not running` line of its own.
+     - TE-220: the cleanup job lists `… 9 more: cleanup --project …`, names the summary's unenrolled project and gives the kept line's durations.
+     - TE-222: `client status` reads the install records and does not call the runtime.
+     - TE-223: `runtime install` and `runtime uninstall` exist as the specification (`01-cli-and-installer.adoc:73`) names them.
+     - TE-225: the report time has its own column and `· sent 59 d ago` no longer repeats the created time.
 
 ## Standing Constraints
 
 - **The assessment is the yardstick (the operator, 2026-12-14).** The agreed design and the 16 decisions are the operator's; a design question the document leaves open stops the lane at that deliverable and is reported, never decided by the lane. The texts follow the three-text rule of `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (what happened, why, what to do) and live in the catalogue in `en` and `de` (`pm-api/src/main/resources/messages/`).
 - **Test-first, and proved by captures.** Each deliverable's named test fails at the head the plan starts from and passes with the change (state both in the landing report). Screens are proved with `ScreenCaptureIT` (`pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`, capture sets `pm-operator/src/test/resources/screen-captures/{set}.txt`; `./mvnw -pl pm-operator verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens=SET -Dpm.screens.out=/absolute/path`) at 80×24, 120×40 and 200×50 in `en` and `de`, and at 80×24 with `NO_COLOR`, ASCII and `TERM=dumb` where the deliverable touches degradation; the captured lines are read and quoted in the landing report.
+- **A finding is dropped only by name.** A lane may drop a finding only by naming it and the reason in the landing report; a finding the code no longer shows is recorded the same way.
 - Build and test through Maven only: `./mvnw -pl pm-operator verify -am` while working, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20250`, app `20251` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair); a test or a mock this plan starts uses them.
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only (no Mockito, PowerMock or Hamcrest), input test data from `Generators` with `@EnableGeneratorController`, contract values literal, `CuiLogger` with `LogRecord` constants, every package with a `package-info.java`. Pre-1.0: no shim, no deprecation cycle.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
@@ -49,7 +67,7 @@ workstream: WS-04
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-- OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held; the defects found are named below where they touch this plan
+- OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
 
 ## Expected Surface
@@ -72,10 +90,11 @@ workstream: WS-04
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-18, PLAN-26
+- Depends on: PLAN-18, PLAN-21, PLAN-26
 - PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
-- Colour (cluster TC-8: "after TC-9 for colour"): PLAN-26 builds the colour rule these screens are drawn in.
-- Cluster order, as filed: Independent; after TC-9 for colour.
+- PLAN-21 first: Deliverables 3 and 4 touch the overview and status code (`OverviewFullScreenApp`, `StatusCommand`, `PlanCommand`) that PLAN-21 rebuilds.
+- PLAN-26 first: the colour rule these screens are drawn in is built there once.
+- The too-narrow fallback text (TE-293) is PLAN-23's; this plan only uses what lands, and owns the `system` text of TE-224. TE-226 is PLAN-26's.
 - Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-6 (1 code file(s): `ProjectCommand.java`), PLAN-7 (1 code file(s): `StatusCommand.java`), PLAN-19 (2 message catalogue(s)), PLAN-20 (3 code file(s): `CleanupCommand.java`, `StatusCommand.java`, `SystemCommand.java`; 2 message catalogue(s)), PLAN-21 (3 code file(s): `PlanCommand.java`, `StatusCommand.java`, `OverviewFullScreenApp.java`; 2 message catalogue(s)), PLAN-22 (1 code file(s): `OverviewFullScreenApp.java`; 2 message catalogue(s)), PLAN-23 (1 code file(s): `PmOperator.java`; 2 message catalogue(s)), PLAN-24 (3 code file(s): `PlanCommand.java`, `PmOperator.java`, `RuntimeActDialogue.java`; 2 message catalogue(s)), PLAN-26 (7 code file(s): `PlanCommand.java`, `PmOperator.java`, `ReportsCommand.java`, `RuntimeActDialogue.java`, `RuntimeCommand.java`, `StatusCommand.java`, `ReportsLevel.java`; 2 message catalogue(s)). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
 
 ## Hand-Off Command

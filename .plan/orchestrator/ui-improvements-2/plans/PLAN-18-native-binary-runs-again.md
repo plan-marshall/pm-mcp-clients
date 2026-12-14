@@ -21,7 +21,7 @@ workstream: WS-04
    - What: A failing native check first. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: a native IT that runs the built binary with `--help` and `status` against the mock runtime fails at the head with the `Could not inject spec` exit (recorded in the landing report), with `-Pnative,integration-tests` and GraalVM 25 (evidence order: `test-first`).
+   - Done when: a native IT that runs the built binary with `--help` and `status` against the mock runtime fails at the head with the `Could not inject spec` exit (recorded in the landing report), with `-Pnative,integration-tests` and GraalVM 25. The failing run is read from the CI job of Deliverable 3 on a commit of the branch that holds the check and not yet the fix (the job's run is linked in the landing report); locally the check runs only when `GRAALVM_HOME` is set (evidence order: `test-first`).
 2. **The bundle fixed**
    - What: The bundle fixed. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
@@ -31,7 +31,7 @@ workstream: WS-04
    - What: CI builds and runs the native image. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:manage-maven-profiles
-   - Done when: a workflow job builds `-Pnative` on every pull request that touches `pm-operator` or `pm-api` and runs the native ITs; the skip-when-absent of `NativeTranscriptIT` and `NativeMeasurementsIT` becomes a failure inside that job; the job is green on the final head (evidence order: `test-first`).
+   - Done when: a job of this repository's own workflow (`.github/workflows/integration-tests.yml`, or a new workflow file named in the Expected Surface) sets up GraalVM 25 with the `graalvm/setup-graalvm` action, pinned by full SHA with a version comment as the repository pins its other actions, and runs `./mvnw verify -Pnative,integration-tests` for `pm-operator`; the job runs on every pull request that touches `pm-operator`, `pm-api`, `pm-mock-runtime`, the parent or root POM, or the workflow file itself, and runs the native ITs; the skip-when-absent of `NativeTranscriptIT` and `NativeMeasurementsIT` becomes a failure inside that job; the job adds no deployment target and weakens no pin; the job is green on the final head (evidence order: `test-first`).
 4. **A guard against the next bundle**
    - What: A guard against the next bundle. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
@@ -47,7 +47,7 @@ workstream: WS-04
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
 - The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
 - Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start; port `5173` belongs to another project.
-- **A GraalVM 25 installation is needed** (`GRAALVM_HOME` and `JAVA_HOME`, `./mvnw verify -Pnative,integration-tests`). Check it before Deliverable 1; without one the lane stops and reports. It installs nothing and adds no dependency. The CI job of Deliverable 3 is the operator's decision of 2026-12-14; its shape (a job of this repository or a parameter of the organisation's reusable workflow) is checked at outline, and a change that weakens a pin or adds a deployment target is reported, not made.
+- **The native build runs in CI.** The native check of Deliverable 1 fails in the CI job of Deliverable 3 (`./mvnw verify -Pnative,integration-tests`, GraalVM 25 set up by the job); locally it runs only when `GRAALVM_HOME` and `JAVA_HOME` name a GraalVM 25 installation. The plan does not stop for a missing local GraalVM. The operator authorised the job on 2026-12-14: a job of this repository's own workflow that sets up GraalVM 25 with a full-SHA-pinned `graalvm/setup-graalvm` action (SHA plus version comment). That action is a workflow step, not a Maven dependency or plugin. The job adds no deployment target and weakens no pin; a change that did either is reported, not made.
 
 ## Claim Labels
 
@@ -57,13 +57,14 @@ workstream: WS-04
 - OBSERVED (read at `65b6a045`): `pm-operator/pom.xml` profile `native` (`:181`) passes `-H:IncludeResources=messages/.*` and no bundle registration; `NativeMeasurementsIT.java:77` skips with `Assumptions.assumeTrue(binary.nativeImage())`; `git grep -i 'native\|graal' -- .github` is empty
 - CORRECTION of the assessment (TE-02): `NativeMeasurementsIT` does assert something about the product, `consoleOutput.contains("pm › ")` within 3 s (`:103-105`); it is skipped without an image, so the point that CI never sees a crashing binary holds
 - HYPOTHESIS: the native binary exits 1 on every call (the assessment's own build; a reading shows only that the mechanism is plausible) — confirm or refute in Deliverable 1, which records the result in the landing report
-- HYPOTHESIS: `.github/workflows/integration-tests.yml` is a call of the organisation's reusable workflow (`cuioss/cuioss-organization`, pinned by SHA) and a native job needs a job of this repository's own or a parameter of that workflow (`.github/project.yml`) — confirm at outline; a change that weakens the pin or adds a deployment target is the operator's decision
-- HYPOTHESIS: a GraalVM 25 installation exists on the machine of the run (`GRAALVM_HOME` was empty in the orchestrator's shell on 2026-12-14; the assessment's session built with GraalVM CE 25) — confirm first; without it Deliverable 1 cannot be proved and the lane stops and reports
+- HYPOTHESIS: `.github/workflows/integration-tests.yml` is a call of the organisation's reusable workflow (`cuioss/cuioss-organization`, pinned by SHA), so the native job is a job of this repository's own workflow beside that call, not a parameter of it — confirm at outline; a change that weakens the pin or adds a deployment target is the operator's decision
+- HYPOTHESIS: a runner of this repository can run the native job (GraalVM 25 set up by `graalvm/setup-graalvm`, the native build of `pm-operator` within the runner's memory and time limits) — confirm in the first run of the job
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
 
 ## Expected Surface
 
 - OBSERVED: `.github/workflows/integration-tests.yml`
+- HYPOTHESIS: `.github/workflows/native-image.yml` (a new file, only if the job does not go into `integration-tests.yml`; the lane names the choice at outline)
 - OBSERVED: `pm-operator/pom.xml`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/EpicCommand.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/PmOperatorProcessIT.java`
@@ -73,7 +74,7 @@ workstream: WS-04
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Cluster order, as filed: First, alone (decision 10). It changes the build: the CI job is the operator's decision, taken on 2026-12-14.
+- Cluster order, as filed: First, alone (decision 10). It changes the build: the CI job (GraalVM 25 set up by a SHA-pinned `graalvm/setup-graalvm`, `./mvnw verify -Pnative,integration-tests`) is the operator's decision, taken and authorised on 2026-12-14.
 - Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-21 (1 code file(s): `EpicCommand.java`). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
 
 ## Hand-Off Command

@@ -11,6 +11,8 @@ workstream: WS-04
 
 **What a person sees.** No choice of the guided onboarding, the project setup or an interactive `config <aspect>` can be made: every state is a numbered list that sends only the link id (`Record this choice`, `Accept`), so a value, a toggle or a secret cannot be entered (shared root R1). `Enter` grants every consent at once, the automatic run's paid headless calls included (R2). A token a provider needs is never asked for. The automatic run's result offers seven links called `Change`; a working state shows no progress and gives up after 60 s.
 
+**Shared roots used here** (assessment, section _Shared Roots_). R1: "the state dialogue answers with the link id only (`OnboardingSource.choose`, `AspectRunSource.send`), so no value, toggle or secret can be entered." R2: "`StateDialogue` draws every state, consents included, as a numbered `ChoicePrompt` with the runtime's preselection as the `Enter` default."
+
 **The agreed design.** No part of the agreed design; the onboarding transcripts (`05`–`08`) are the yardstick. The decision dialogue's wrapping rule (decision 4: between keys, never inside one) applies to every state prompt.
 
 ## Deliverables
@@ -81,6 +83,7 @@ workstream: WS-04
 - Depends on: PLAN-18
 - PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
 - Cluster order, as filed: Independent of the other clusters; before TC-3, which reuses the dialogue for `config <aspect>`.
+- Order: PLAN-18 first; PLAN-26 (the colour rule) may run beside this plan; PLAN-20 follows it, because PLAN-20's `config <aspect>` runs reuse the value, toggle and secret fields built here.
 - Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-20 (4 code file(s): `ConfigAspectRun.java`, `SecretReader.java`, `AspectRunSource.java`, `StateDialogue.java`; 4 message catalogue(s)), PLAN-21 (2 message catalogue(s)), PLAN-22 (2 message catalogue(s)), PLAN-23 (2 code file(s): `EntryFlow.java`, `ChoicePrompt.java`; 2 message catalogue(s)), PLAN-24 (3 code file(s): `EntryFlow.java`, `ChoicePrompt.java`, `StateDialogue.java`; 2 message catalogue(s)), PLAN-25 (2 message catalogue(s)), PLAN-26 (2 code file(s): `EntryFlow.java`, `StateDialogue.java`; 4 message catalogue(s)). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
 
 ## Hand-Off Command

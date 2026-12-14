@@ -45,7 +45,7 @@ title and subtitle without space; Setup numbers its aspects 1–4, 7; the plan s
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: tests assert, by markup, one head element per page and one key-value layout per card on System and Cleanup, per-tab or no aspect numbering, no repeated heading in a legend, and the hint's class and its space; the spacing of the head, one field width per dialog column and aligned act rows are asserted from the component's `<style>` source through `stylesheetOf` (a rule, never a computed style: jsdom loads no component CSS and lays nothing out) and read in the browser check (evidence order: `test-first`).
 6. **Browser check**
-   - What: the five row views (running work, inbox, projects, epic, decisions, cleanup), the onboarding screens, start, System, Cleanup, Settings and the plan settings dialog at 1440, 1024 and 390 px, `en` and `de`, light and dark; one before/after pair of the inbox and of the onboarding bar in the landing report.
+   - What: the six row views (running work, inbox, projects, epic, decisions, cleanup), the onboarding screens, start, System, Cleanup, Settings and the plan settings dialog at 1440, 1024 and 390 px, `en` and `de`, light and dark; one before/after pair of the inbox and of the onboarding bar in the landing report.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
@@ -89,8 +89,8 @@ title and subtitle without space; Setup numbers its aspects 1–4, 7; the plan s
 
 ## Dependencies and Sequencing
 
-- Depends on: none
-- Run after PLAN-5 Deliverable 3 (it changes `RowLink`); PLAN-5, PLAN-6, PLAN-7 and PLAN-9 share view files (measured with `corpus cross-check` after staging): sequence them, or take the hunks as two. PLAN-2 touches `DecisionView.svelte` and `SettingsView.svelte` for key handling.
+- Depends on: PLAN-5, PLAN-9
+- It follows PLAN-5 (Deliverable 3 changes `RowLink`) and PLAN-9 in the serial chain PLAN-5, 8, 9, 10; PLAN-6 and PLAN-11 follow it. PLAN-5, PLAN-7, PLAN-9 and PLAN-28 share view files with it (measured with `corpus cross-check` after staging). Overlaps with PLAN-8 (`SystemView.svelte`, `ProjectExplorerView.svelte`, `StartView.svelte`, `DecisionView.svelte`) and with PLAN-11 (`SystemView.svelte`, `SettingsView.svelte`, `DecisionView.svelte`): PLAN-8 runs before this plan and PLAN-11 after it, so each takes the merge of the one before. PLAN-2 touches `DecisionView.svelte` and `SettingsView.svelte` for key handling.
 - Adjacent to: PLAN-5 owns the separators of the same lists.
 
 ## Hand-Off Command

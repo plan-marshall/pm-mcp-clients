@@ -97,7 +97,7 @@ place, make the three sites and the terminal agree, and make the tests able to f
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Overlaps with: PLAN-5, PLAN-6 and the area plans of WS-03 on `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte` and `WorkListColumn.svelte` (measured with `corpus cross-check` after staging; the figure is in the epic's queue annotation). It changes how rows are counted, they change how rows look: run it between them, or take the hunks as two.
+- Overlaps with: PLAN-5, PLAN-28 and the area plans of WS-03 on `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte` and `WorkListColumn.svelte` (measured with `corpus cross-check` after staging; the figure is in the epic's queue annotation). It changes how rows are counted, they change how rows look: the web chain runs serially as PLAN-5, 8, 9, 10, 6, 11 (PLAN-28, which draws the identity marks in the views and follows PLAN-6, also touches `InboxView.svelte` and `ReportsView.svelte`), and this plan takes its hunks in the four shared files as separate hunks.
 - Deliverable 1's decision was taken by the operator on 2026-12-14 (`running` strictly); nothing is asked at the outline.
 - Order (the operator, 2026-12-14): runs in the first wave beside PLAN-4, PLAN-5 and PLAN-13 (four code files shared with PLAN-5, below the five-file threshold: take the hunks as two).
 - Adjacent to: the epic's register section E, which holds the minors and infos of the same messages and of `ui-improvements-orchestrator-003` and `-004`; a later leftover is added here with `corpus append-deliverable` while the plan is staged.
