@@ -48,6 +48,11 @@ a bottom bar that hyphenates "Entscheidun-gen". Fix them with a test that fails 
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
+7. Two stray tones: the restored draft and the running node (DE-21 and DE-32, from PLAN-12)
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: a `ProcessDesigner` test asserts the neutral notice for "Your draft from {time} is back." and a plain title of the discard question (today a full-width band in the danger tone and a red title); a `PlanView` test asserts the running node's `--color-running` token by reading the component's `<style>` source as `views/theme.test.ts` does (a computed style reads nothing without the component's CSS; today `PlanView.svelte:2879-2881` paints it with `--color-brand`) and that no task row carries a class no stylesheet defines (`badge`, `badge--state-*`, `badge--warning`, `badge--danger`). PLAN-13 Deliverable 4 redraws this tree as the rail with the running bar in the same token: whichever of the two lands first carries the rule (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -91,6 +96,9 @@ a bottom bar that hyphenates "Entscheidun-gen". Fix them with a test that fails 
 - OBSERVED: `pm-api/src/main/resources/messages/start.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/start.de.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/system.de.properties`
+- OBSERVED: `pm-web-app/src/lib/views/ProcessDesigner.svelte`
+- OBSERVED: `pm-web-app/src/lib/views/ProcessDesigner.test.ts`
+- OBSERVED: `pm-web-app/src/lib/views/PlanView.test.ts`
 
 ## Dependencies and Sequencing
 
