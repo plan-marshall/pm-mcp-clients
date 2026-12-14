@@ -106,6 +106,14 @@ or handed to its owner with a recorded reason.
   allowed_ editable through their existing acts; the scope shown with its origin, it has no request of its own) and no new runtime request; web only. PLAN-6 `Depends on: PLAN-16`
   (its Deliverable 5 adds the mark to the dialog), so `corpus dependencies` reads PLAN-6 `blocked` until PLAN-16 ships, by design.
 
+- PLAN-17 — staged 2026-12-14, row `parked`, WS-04 (new), **CLAUDE CODE ONLY** (a direct session in its own worktree, never emitted as a lane, the precedent of PLAN-1 and PLAN-12), on the
+  operator's word: a rigorous assessment of `pm-operator` (the console, the picocli verbs and the full-screen views) and a re-design modelled as boards. Six deliverables: the running client,
+  the inventory and the walk list; the implementation status (28 design documents and the specification against code, behaviour and tests, plus the walk); the quality assessment as one
+  scorecard (twelve tasks counted, the key matrix, the completion matrix, the relevance and the structure of each screen, craft and degradation with the contrast ratios); the alternatives as
+  boards on a character grid; show, discuss, decide; the document, the cluster messages and the pull request. Ports `20170`/`20171` (reserved). It changes no source; no listed surface beyond
+  the document and its README row, so it overlaps nothing and can run beside any emitted plan. It reads the terminal as PLAN-6 (`[CL]` letters) and PLAN-7 (the running count) will change it:
+  the operator decides whether it runs before or after them.
+
 ## Decisions
 
 - 2026-12-12 — The epic `ui-improvements` is finalized, not continued. On the operator's word: one more cleanup plan there (PLAN-261, small
@@ -273,6 +281,20 @@ or handed to its owner with a recorded reason.
   in a notice slot visually, the `64rem` drawer at 768 to 1023 px.
 
 - 2026-12-14 — **`REQ-1` filed with core.** On the operator's word ("File the REQ-1 changes and land the pr") the request (the three asks: the transitions and entry bindings in the validate structure, the plan layout request of PLAN-V2-292, a plan node's unit and level) went to core's `pm-mcp-core-closure` inbox as `ui-improvements-orchestrator-003`, and landed in core as PR #922 (`412c3b39`). The land also carried core's pending architecture paths (the land verb's design). Core owns the wire names; the clients stage the follow-up plan (DR-4, and the plan node's _Open in the designer_) when core answers, and PLAN-13 draws the rail without edges until then.
+
+- 2026-12-14 — **A fourth workstream, WS-04 (the terminal client's quality), and PLAN-17 staged.** On the operator's word ("create a new Claude Code only plan, similar like the already
+  archived analysis ... a full assessment for pm-operator regarding implementation status (terminal, TUI), usability, shortcuts, autocomplete, how relevant the information being displayed is,
+  whether the structure of information is correct / optimal ... a rigorous quality assessment ... the plan must walk me through the similar structured boards ... we must use the corresponding
+  design skills"). Read before staging: the module is 136 main classes and 54,365 lines with 221 test files on JLine 4.5.0 and picocli; 28 design documents (status `AGREED`); the design states
+  that `Tab` completes verbs, options, aspects, and ids of questions, projects and plans (`04-console.adoc:267`); the test layers include `ScreenCaptureIT` and `PtySession`, which the plan reuses
+  to see the screens. **Choices made in the spec, not the operator's earlier words:** (1) a new workstream, because WS-03's charter puts the terminal out of scope; (2) the rigour is made
+  concrete as one scorecard, screen by dimension, 0 to 4 with an evidence line in every cell, and twelve named tasks counted in keystrokes against the web's count where the web does the same
+  task; (3) the boards are drawn on a character grid with a column and row ruler at 80, 120 and 200 and 24, 40 and 50, with the client's real palette and glyphs, in a dark and a light terminal,
+  with a `NO_COLOR` and an ASCII variant, and the baseline drawn from real captures, so a board cannot cheat a width; (4) no design skill for a terminal is installed, so the plan uses
+  `frontend-design`, `dataviz` and `a11y-enforcer:contrast` and `a11y-check` transposed to a grid, reads `theme-readability` and `ui-audit` (web tools) for what transposes, and states the gap in
+  the document; (5) the terminal's Tab completion and the shell completion script of the non-console CLI are separate questions (the script is a hypothesis to confirm). The web registry's
+  consistency with the terminal's keys goes to PLAN-2 as a fold. Not shown by reading: whether `ScreenCaptureIT` and the mock scenarios reach every state of the walk list, and whether a
+  native binary can be built in the session (no `GRAALVM_HOME` known).
 
 ## Open Defects
 
