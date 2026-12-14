@@ -39,10 +39,14 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
      explicitly and cite no figure the design does not hold. State the separation as STRUCTURE: a rule under every element including the last, one title at a
      common left edge, one fixed row rhythm (title, then an act row), no hover tint that erases it. PLAN-1 measured (VA-53, at `1d1e0295`): the app's rule is
      1.2:1 light on the app ground and 1.29:1 on the surface, 1.45:1 and 1.33:1 dark, a card's tint 1.07:1 to 1.12:1; the Audit Notary reference rule is 1.38:1
-     and still separates, by that structure. Link it from `README.adoc` and name the operator's reference as the motivation.
+     and still separates, by that structure. **Contrast basis, decided by the operator 2026-12-14:** no contrast figure is set for a separator; the
+     separation is structural, and the section says so explicitly. The browser check of Deliverable 5 measures the result against the Audit Notary reference;
+     only if structure alone still reads too weak there, a new token `--color-divider` for list rules only is added (a value of the existing neutral scale, no new
+     hue; `--color-border` is not changed), and the landing report says which of the two was taken. Link it from `README.adoc` and name the operator's reference
+     as the motivation.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
-   - Done when: the section names one rule per list family of Deliverable 1 and no family is left without one; `theme-readability` still passes; the section names its contrast basis explicitly: either a divider contrast is set in `theme-readability.adoc` or the section says none is required (evidence order: `none`).
+   - Done when: the section names one rule per list family of Deliverable 1 and no family is left without one; `theme-readability` still passes; the section states that no separator contrast is required and the separation is structural, or, when Deliverable 5 needed it, names `--color-divider` with its measured contrast in `theme-readability.adoc` (evidence order: `none`).
 3. **The shared pieces carry the rule**
    - What: put the rule into the pieces that already exist rather than into every view: `DataTable`, `KeyValueList`, `WorkListColumn`, `RowLink`,
      `RowMenu`, `SourceList`, `Card` (for a card list), and one shared style for a plain list row where none exists (a `Card`-like piece is
@@ -56,8 +60,8 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
    - What: replace the hand-drawn separation of the views the inventory marks as "own list": `ReportsView` (`.items-list` at `:1657`, `.report-card`
      at `:1664`; the nested `padding-left` of the epic and project groups must not hide the separator at 390 px), `InboxView`, `SystemView`,
      `SettingsView`, `CleanupView`, `CompletionReportView`, `EpicView`, `EpicDecompositionView`, `DecompositionReviewView`, `ProjectExplorerView`,
-     `StartView`, `DecisionView`, `OverviewView` (the running work rows and side jobs: three plans read as one block at 1024 px), `PlanView` and `NodeNarrative` (the child tasks and the plan tree), `ProcessDesigner` (the units and the block palette, today an alternating tint only), `PlanSettingsModal` with the findings and hold dialogs, `StepBar`, the palette's results in `CommandPalette` and the chat transcript, and the onboarding screens that carry a list, as the inventory confirms; leave a view alone when its list
-     already satisfies the rule and say so in the landing report.
+     `StartView`, `DecisionView`, `OverviewView` (the running work rows and side jobs: three plans read as one block at 1024 px), `PlanView` and `NodeNarrative` (the child tasks only), `PlanSettingsModal` with the findings and hold dialogs, `StepBar`, the palette's results in `CommandPalette` and the chat transcript, and the onboarding screens that carry a list, as the inventory confirms; leave a view alone when its list
+     already satisfies the rule and say so in the landing report. **Out of scope (the operator, 2026-12-14):** the process designer (`ProcessDesigner`, `BlockPalette`: its units and its palette) and the plan view's process tree. PLAN-13 replaces the tree with the flow rail and the outline and PLAN-14 rebuilds the units into grouped `RowMenu` rows; both apply this plan's rule from `components.adoc` § Lists and rows. The inventory still lists them, marked `out of scope: PLAN-13/PLAN-14`.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: the vocabulary lint and the component tests pass; `reports.spec.js` and `work-list.spec.js` pass; the landing report lists each view changed or left, with the reason, the views added from VA-52 included (evidence order: `test-first`).
@@ -111,7 +115,6 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 - HYPOTHESIS: `pm-web-app/src/lib/views/EpicView.svelte`, `EpicDecompositionView.svelte`, `DecompositionReviewView.svelte`, `StartView.svelte` and the onboarding screens under `pm-web-app/src/lib/views/onboarding/` — they carry list markup (the grep) but whether their lists fail the rule is the inventory's finding (verify-at-outline)
 - OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/PlanView.svelte`
-- OBSERVED: `pm-web-app/src/lib/views/ProcessDesigner.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/NodeNarrative.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/PlanSettingsModal.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/StepBar.svelte`
@@ -125,7 +128,8 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 
 - Depends on: none
 - Overlaps with: PLAN-2 (`DecisionView.svelte`, `SettingsView.svelte`; PLAN-2 touches their key handlers and one setting, this plan their list styles: sequence them or take the conflicts as two hunks), PLAN-3 (`EpicView.svelte`, `DecompositionReviewView.svelte`, `EpicDecompositionView.svelte`, `StartView.svelte`, parked)
-- Adjacent to: the visual assessment (PLAN-1) may add list findings; they fold into this plan's inventory rather than a second plan.
+- Adjacent to: the visual assessment (PLAN-1) may add list findings; they fold into this plan's inventory rather than a second plan. The designer and the plan's process tree are left to PLAN-13 and PLAN-14 (the operator, 2026-12-14), so those plans do not wait for this one.
+- Order (the operator, 2026-12-14): runs in the first wave beside PLAN-4, PLAN-7 and PLAN-13; PLAN-8, then PLAN-9, PLAN-10, PLAN-6 and PLAN-11 follow it one at a time.
 
 ## Hand-Off Command
 

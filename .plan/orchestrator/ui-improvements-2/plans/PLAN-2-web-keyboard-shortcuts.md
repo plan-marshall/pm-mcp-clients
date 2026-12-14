@@ -33,13 +33,15 @@ view) is still open. Build one registry that holds every binding with its scope,
 2. **The registry and its tests, before any component changes**
    - What: `pm-web-app/src/lib/components/shortcuts.ts` holds every binding with its scope (global, a lens, a sheet, a dialog), a label key and a handler, one
      listener per scope; it renders the visible hint (`⌘` on macOS, `Ctrl` elsewhere) and the `aria-keyshortcuts` string. The rules (copy these, they are the
-     part worth copying): a binding never fires while the focus is in a text field **unless it carries a modifier** (Cmd/Ctrl, Alt); a single-character
+     part worth copying): a binding never fires while the focus is in a text field **unless it carries Cmd/Ctrl**; an Alt-only binding never fires in a text
+     field (the operator, 2026-12-14: on macOS Option composes characters, on a German Mac Option+L is `@`, Option+5 `[`, Option+8 `{`, and the designer's
+     editor needs them); a single-character
      binding can be switched off, and with it off its hint and `aria-keyshortcuts` disappear too; no binding takes a reserved browser/OS combination;
      a sequence ("go to a lens") only under the 2.1.4 rule; a disabled act's binding only moves the focus to it (and its reason); a modified letter
      key matches by the physical key (`event.code`), not `event.key`, so a non-Latin layout works. No hotkey dependency.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
-   - Done when: `shortcuts.test.ts` fails at `1d1e0295` (the file does not exist) and passes with the change; it covers scope, no firing in a text field without a modifier, no reserved combination, the platform hint, the switch-off and `event.code` matching (evidence order: `test-first`).
+   - Done when: `shortcuts.test.ts` fails at `1d1e0295` (the file does not exist) and passes with the change; it covers scope, no firing in a text field without Cmd/Ctrl, no Alt-only binding firing in a text field, no reserved combination, the platform hint, the switch-off and `event.code` matching (evidence order: `test-first`).
 3. **Move the existing keys into the registry, behaviour unchanged**
    - What: first an explicit sweep of every `.svelte` and `.ts` file for private key handling (`git grep -nE "onkeydown|on:keydown|svelte:window|addEventListener\(['\"]key" -- pm-web-app/src`, minus tests; a grep done earlier is not trusted: the Audit Notary plan found a fourth window-level listener its earlier spec missed), recorded as a list in the landing report with the disposition of each (`moved`, `element-level widget key, stays`, `removed`). Then move: the palette (`Ctrl/Cmd+K`, only without Alt or Shift), the filter `/`, the dialog save and Escape, the act menu, the template keys and the decision detail's keys. An element-level key of one control (arrows, Enter and Escape inside a combobox, radio group, number field) is the widget pattern and stays with its element. `ChatPanel.svelte:85` is left alone: PLAN-3 deletes the file. A component no longer tests `event.key` for a shortcut itself.
    - Persona: plan-marshall:persona-implementer
@@ -56,21 +58,21 @@ view) is still open. Build one registry that holds every binding with its scope,
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Done when: one test per binding asserts that it runs its act and that it does nothing in a text field without a modifier; the `UX-P-06` test asserts the digit picks the option the label names; a `CommandPalette` test asserts that after a result is opened the focus is on the opened object's heading (`navigation.adoc:261`, VA-49), and the skip link is the first focusable element of the shell (WCAG 2.4.1, VA-50) (evidence order: `test-first`).
 6. **The keyboard-only workday path, run early; and the Escape trap**
-   - What: one Playwright spec `pm-web-e2e/tests/keyboard.spec.js` that drives search, go to a lens, create, save and close by keyboard only; write it in the same task as Deliverable 4 and RUN it then, not at the end (the Audit Notary spec failed at its first run and its later steps had never executed). Check the Escape interaction first: if any tooltip layer or hover advisory dismisses on Escape and cancels the key (WCAG 1.4.13), a dialog opened by keyboard with its Close button focused needs two presses; show the advisory only for `:focus-visible` focus, and accept two presses only on the operator's word.
+   - What: one Playwright spec `pm-web-e2e/tests/keyboard.spec.js` that drives search, go to a lens, create, save and close by keyboard only; write it in the same task as Deliverable 4 and RUN it then, not at the end (the Audit Notary spec failed at its first run and its later steps had never executed). Check the Escape interaction first: if any tooltip layer or hover advisory dismisses on Escape and cancels the key (WCAG 1.4.13), a dialog opened by keyboard with its Close button focused needs two presses; show the advisory only for `:focus-visible` focus and never let it cancel Escape; two presses are never accepted (the operator, 2026-12-14).
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: `keyboard.spec.js` passes under `-Pe2e` on the final head and its first run is recorded in the landing report; the Escape check states what the app does today; the spec also checks the skip link and the focus after a palette navigation (evidence order: `none`).
 
-## Decisions taken from the Audit Notary plan (binding unless the operator answers otherwise at emit)
+## Decisions (taken by the operator 2026-12-14, "as proposed")
 
-The four questions that changed that plan's design; the answers below are THAT project's, adopted here as defaults so the plan is emittable. They are the operator's to change at emit, and an answer that differs is written into the emit text:
+The four questions that changed the Audit Notary plan's design, answered for this app by the operator on 2026-12-14. They bind; the outline does not reopen them:
 
-| Question | Default |
+| Question | Decision |
 |---|---|
 | The help key | `?`, switchable off by the single-key setting; also reachable from the command palette. Alternative: `Ctrl/Cmd+/` (always has a modifier, needs no switch). |
 | Where the key-hints switch lives | One general setting in Settings; any in-page toggle of the hints writes the same setting. |
 | Go to a lens | `g`, then the item's position in the rail (1-9); the same keys in `en` and `de`; follows the rail's configured items. Letters of lens names are rejected because they differ per language. |
-| Closing the help with the keyboard | Whatever Deliverable 6's check shows; two Escape presses are accepted only on the operator's word. |
+| Closing the help with the keyboard | One Escape press, always. Two presses are never accepted: a tooltip or hover advisory shows only on `:focus-visible` focus and never cancels Escape. Deliverable 6's check states what the app does today and the fix makes it one press. |
 
 ## Standing Constraints
 
@@ -130,7 +132,8 @@ The four questions that changed that plan's design; the answers below are THAT p
 - Depends on: none
 - Overlaps with: PLAN-5 (`DecisionView.svelte`, `SettingsView.svelte`: this plan their key handlers and one setting, PLAN-5 their list styles), PLAN-3 (`DecisionView.svelte`, parked), PLAN-4 (`TopBar.svelte`: it removes the live badge, this plan adds the skip link; two hunks)
 - Adjacent to: `ChatPanel.svelte` (PLAN-3 deletes it; its Escape handler is not touched here); the element-level keys of the form fields stay with their elements.
-- Held for the operator before emit: the four decisions above are defaults taken from another project; say "as proposed" or answer them.
+- The four decisions above were taken by the operator on 2026-12-14; nothing is held.
+- Order (the operator, 2026-12-14): after PLAN-4 (`TopBar.svelte`). The designer plans PLAN-13, PLAN-14 and PLAN-15 bind their keys through `shortcuts.ts` when this plan has landed, on the element otherwise; Deliverable 3's sweep moves any element-level designer key it finds into the registry.
 
 ## Hand-Off Command
 

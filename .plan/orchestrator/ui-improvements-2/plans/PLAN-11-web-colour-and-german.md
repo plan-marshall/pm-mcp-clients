@@ -48,11 +48,11 @@ a bottom bar that hyphenates "Entscheidun-gen". Fix them with a test that fails 
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
-7. Two stray tones: the restored draft and the running node (DE-21 and DE-32, from PLAN-12)
-   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+7. **The restored draft's tone and the task rows' undefined badge classes (DE-21, and DE-32's badge half, from PLAN-12)**
+   - What: the designer's restored-draft notice ("Your draft from {time} is back.") is a full-width band in the danger tone with a red discard title: it becomes the neutral notice with a plain title. The task rows of `PlanView` and `NodeNarrative` carry the classes `badge`, `badge--state-*`, `badge--warning` and `badge--danger` that no stylesheet defines (`PlanView.svelte:1944,1948,2122`, `NodeNarrative.svelte:181`): they use the app's state label instead. The running node's colour (`--color-brand` to `--color-running`) is NOT here: PLAN-13 Deliverable 4 owns it alone (the operator, 2026-12-14).
    - Persona: plan-marshall:persona-implementer
-
-Done when: a `ProcessDesigner` test asserts the neutral notice for "Your draft from {time} is back." and a plain title of the discard question (today a full-width band in the danger tone and a red title); a `PlanView` test asserts the running node's `--color-running` token by reading the component's `<style>` source as `views/theme.test.ts` does (a computed style reads nothing without the component's CSS; today `PlanView.svelte:2879-2881` paints it with `--color-brand`) and that no task row carries a class no stylesheet defines (`badge`, `badge--state-*`, `badge--warning`, `badge--danger`). PLAN-13 Deliverable 4 redraws this tree as the rail with the running bar in the same token: whichever of the two lands first carries the rule (evidence order: `test-first`).
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `ProcessDesigner` test asserts the neutral notice for "Your draft from {time} is back." and a plain title of the discard question; a `PlanView` or `NodeNarrative` test asserts that no task row carries a class no stylesheet defines (`badge`, `badge--state-*`, `badge--warning`, `badge--danger`) (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -103,7 +103,7 @@ Done when: a `ProcessDesigner` test asserts the neutral notice for "Your draft f
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Overlaps with: PLAN-2 (`SettingsView.svelte`, `DecisionView.svelte`), PLAN-5 (`ReportsView`, `SettingsView`, `SystemView`, `CompletionReportView`, `SourceList`, `DecisionView`), PLAN-9 and PLAN-10 (view files) and PLAN-2's new `shortcuts.*.properties` catalogue (measured with `corpus cross-check` after staging). Mostly small hunks in files the others restyle: run it last of the WS-03 view plans, or take the hunks as two.
+- Overlaps with: PLAN-2 (`SettingsView.svelte`, `DecisionView.svelte`), PLAN-5 (`ReportsView`, `SettingsView`, `SystemView`, `CompletionReportView`, `SourceList`, `DecisionView`), PLAN-9 and PLAN-10 (view files) and PLAN-2's new `shortcuts.*.properties` catalogue (measured with `corpus cross-check` after staging). Mostly small hunks in files the others restyle: run it last of the WS-03 view plans (the operator, 2026-12-14: after PLAN-6), or take the hunks as two. The running node's colour is PLAN-13's alone.
 - Adjacent to: the German texts of the terminal client (register A, `OD 30`), a different client.
 
 ## Hand-Off Command

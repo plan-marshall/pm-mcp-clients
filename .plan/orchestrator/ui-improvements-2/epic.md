@@ -191,6 +191,22 @@ or handed to its owner with a recorded reason.
   labelled as this deliverable's change), plus a HYPOTHESIS in PLAN-13's Claim Labels (the real runtime's outcome string may carry the target, the mock's does not); `REQ-1` item 1 gains
   the entry's bound state and binding line. Same-act check: no new surface (`corpus surfaces` PLAN-13 stays at 25 entries, unresolved 0). The core request is still drafted, not filed.
 
+- 2026-12-14 — **Grilling session over the twelve staged specs and the parked PLAN-3; the operator: "all as proposed", then "all agreed".**
+  Twenty-one decisions, written into the specs the same day: (Q1) PLAN-5 leaves the designer (`ProcessDesigner`, `BlockPalette`) and the plan's
+  process tree to PLAN-13/14, which apply its list rule; (Q2) VA-20 (the designer's units) moves from PLAN-9 D4 into PLAN-14 D3 and PLAN-14 depends on
+  nothing; (Q3) the running node's colour (DE-32) is PLAN-13 D4's alone, PLAN-11 D7 keeps DE-21 and the undefined `badge*` classes; (Q4) a list
+  separator needs no contrast figure, the separation is structural, and only if the browser check still reads it weak a list-only `--color-divider`
+  token; (Q5–Q7) PLAN-2's four decisions as proposed (`?`, `g`+rail digit, one setting, Escape one press, the advisory only on `:focus-visible`);
+  (Q8) an Alt-only binding never fires in a text field (macOS Option composes `@`, `[`, `{`); (Q9) the designer binds no `Alt`+`←` (browser Back) and
+  `F6` only if the browser delivers it; (Q10) the designer plans bind through PLAN-2's registry when it has landed, on the element otherwise;
+  (Q11) PLAN-6's request to core is the orchestrator's, not a lane deliverable, and PLAN-6 has five deliverables; (Q12) the mark is machine-local;
+  (Q13) PLAN-7: an epic's head counts `running` strictly, the other active states named beside it; (Q14) PLAN-4's offline notice as proposed, at the
+  top of the content area; (Q15) PLAN-14's route `level` includes a read-only `compiled`; (Q16) PLAN-3 D4: the overview row menu's and the compact
+  plan card's chat open the plan page with `chat=open`; (Q17) the appended deliverables of PLAN-7, 8, 9, 11 rewritten into the standard shape;
+  (Q18) order — three chains: designer 13 → 14 → 15; keyboard 4 → 2; views 5 → 8 → 9 → 10 → 6 → 11; PLAN-7 beside PLAN-5; first wave PLAN-4, 5,
+  7, 13; (Q19) PLAN-4, 5, 7 re-emitted with PLAN-13; (Q20) one ledger land; (Q21) the core request filed after the land — HELD at filing time
+  because core's ledger worktree carried another session's in-flight land (PR #913) and three uncommitted paths of another epic.
+
 ## Open Defects
 
 > **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
