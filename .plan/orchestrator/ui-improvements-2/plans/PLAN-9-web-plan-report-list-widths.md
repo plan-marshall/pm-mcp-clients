@@ -52,7 +52,7 @@ controls. Fix them with a test that fails first for each.
    - What: at 390 px the plan's head, its tokens and its change line take about 450 px, so the _Process_ tab starts below the first screen. The head folds at the phone width so the tab's first node is on the first screen. PLAN-13 Deliverable 4 leaves the head alone and relies on this.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `PlanView` test at the phone width asserts the folded plan head (the head, the tokens and the change line take about 450 px at 390 px today, so the _Process_ tab starts below the first screen); the landing report's 390 px pair shows the tab's first node on the first screen (evidence order: `test-first`).
+   - Done when: a `PlanView` test asserts the folded plan head by its markup (a class or attribute on the head, and the phone `@media` rule found by reading the component's `<style>` source, as `views/theme.test.ts` does), because jsdom has no layout and no media query; the 450 px figure (the head, the tokens and the change line take about 450 px at 390 px today, so the _Process_ tab starts below the first screen) is shown only by the landing report's 390 px pair shows the tab's first node on the first screen (evidence order: `test-first`).
 
 ## Standing Constraints
 

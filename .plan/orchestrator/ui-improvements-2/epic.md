@@ -207,6 +207,21 @@ or handed to its owner with a recorded reason.
   7, 13; (Q19) PLAN-4, 5, 7 re-emitted with PLAN-13; (Q20) one ledger land; (Q21) the core request filed after the land — HELD at filing time
   because core's ledger worktree carried another session's in-flight land (PR #913) and three uncommitted paths of another epic.
 
+- 2026-12-14 — **The grilling session's result verified** (the session's own land was PR #838, `d943f1b9`, merged before this check). A read-only leaf read the 21 decisions against the
+  diff of the twelve specs and against the code on `main`; the orchestrator re-read the load-bearing points (`PlanView.svelte:2122` is the activity log's `tool-failed` marker, a tool-call
+  row, not a task row; the Escape and modifier wording of PLAN-2) and ran the corpus reads: `lint-done-whens` 0 findings, `surfaces` unresolved 0 (no entry added or removed), `dependencies` 12
+  admitted and PLAN-3 indeterminate (its old PLAN-135..194 declaration, parked), `enumerate` 13 rows and 13 specs, PLAN-6 five deliverables. Every Q1 to Q17 is realised in the diff and none
+  contradicts its decision; no code claim is false; no major finding is left without an owner. **Corrected in the specs the same day (wording of Done-whens and stale text, no decision changed):**
+  PLAN-2 D6 (the Escape check could only describe today; it now asserts one press after the fix, Q7) and D5 (an Alt-only binding never fires in a text field, the old "without a modifier" test
+  was vacuous, Q8); PLAN-13 D3 (`Alt`+`O` fires from the rail and the outline and not in the text editor) and D4 (`Escape` goes back one step, the list rule of the plan's process tree, Q1) and
+  Keys (no `F6` binding is built, the D6 browser check records it); PLAN-13/14/15 Keys (a global key through the registry, a widget key stays on the element, PLAN-2 D3's rule); PLAN-14 D1
+  (`compiled` read-only is asserted), D4 (the block palette takes the list rule, it had no owner after PLAN-5 left the designer), the order sentence; PLAN-11 D7 (the scope of the undefined
+  badge classes, the tone asserted by class or `role`); PLAN-9 D7 (the fold asserted by markup and the `<style>` source, not by 450 px in jsdom); PLAN-7 D1 (the other active states named).
+  **Kept as findings, not changed:** PLAN-3 D4 still carries its old text under the header note that binds over it (parked, rewritten when unparked); PLAN-5's Deliverable 5 decides the list-only
+  `--color-divider` token that Deliverable 2 documents (Q4: only if the browser check reads the separation weak); DE-32 is split between PLAN-11 (badge half) and PLAN-13 (running node) by
+  wording; the chains of Q18 are enforced by the surface overlap only where files are shared (13, 14, 15 and the pairs 5 with 8, 9, 10, 11 do; 4 to 2, 8 to 9, 9 to 10 and 6 to 11 share
+  under five code files and rest on the operator's launch order); Q8's macOS `Option` composition and the browsers' `F6` and `Alt`+`←` behaviour are not shown by reading.
+
 ## Open Defects
 
 > **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
