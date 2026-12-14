@@ -25,4 +25,4 @@ modelled as boards in rounds and decided with the operator; then the plans that 
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-17 | parked | The terminal client assessed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only: a direct session, never emitted as a lane. Six deliverables. |
+| PLAN-17 | launched (emitted 2026-12-14; running only on the operator's word) | The terminal client assessed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only: a direct session, never emitted as a lane. Six deliverables. |
