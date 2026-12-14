@@ -13,8 +13,7 @@ workstream: WS-03
 Several places break at a width the operator uses. "Tasks in this part" packs nine values into one row: at 1440 px units break from their numbers ("4 / min", "25 / k"),
 at 390 px the row runs past the edge and its values are cut; the plan's id and PR chips grow into 60 px boxes and the act bar breaks into three rows. On a completion report the list
 head "3 unread reports" runs into the report's path, the token tables cut values at the card edge at 1024 px, and a report's path wraps per segment at 390 px; the task page's tree column is
-too narrow. On a project page the projects list is squeezed to about 320 px and its rows grow to five lines; at 390 px the running work list cuts its third project row mid-row; in the
-designer the units column is about 300 px; epic rows repeat the title as an id chip; Settings wraps its tabs to two rows at 390 px and the pairing page opens with theme and language
+too narrow. On a project page the projects list is squeezed to about 320 px and its rows grow to five lines; at 390 px the running work list cuts its third project row mid-row; epic rows repeat the title as an id chip; Settings wraps its tabs to two rows at 390 px and the pairing page opens with theme and language
 controls. Fix them with a test that fails first for each.
 
 ## Deliverables
@@ -34,26 +33,26 @@ controls. Fix them with a test that fails first for each.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a component test asserts the bound of the explorer's column and one-line rows at 1440 px; a test asserts the id chip only where it differs from the title and two lines per epic row at 390 px (evidence order: `test-first`).
-4. **Running work at 390 px, and the designer's units**
-   - What: at 390 px the running work list cuts its third project row mid-row and a side job at the right edge ("lande CI-Fehler · fehlgeschlage"): the bounded list ends at a row edge and a side job's line wraps; read register B, PLAN-243 D6 (column `display: none` at 390 px) first. In the designer the units column is about 300 px: "this machine's copy" wraps to three lines, "Remove…" is cut and "Remove…"/"Insert" read as text: one line per unit with its state and the acts in an overflow, the acts are buttons.
+4. **Running work at 390 px**
+   - What: at 390 px the running work list cuts its third project row mid-row and a side job at the right edge ("lande CI-Fehler · fehlgeschlage"): the bounded list ends at a row edge and a side job's line wraps; read register B, PLAN-243 D6 (column `display: none` at 390 px) first. The designer's units column (VA-20) is NOT here: PLAN-14 Deliverable 3 takes it in full, one line per unit with the acts in a `RowMenu` (the operator, 2026-12-14).
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: an `OverviewView` or `WorkListColumn` test asserts the list ends at a row edge and a side job's line wraps at 390 px; a `ProcessDesigner` test asserts one line per unit and that the acts are buttons (evidence order: `test-first`).
+   - Done when: an `OverviewView` or `WorkListColumn` test asserts the list ends at a row edge and a side job's line wraps at 390 px (evidence order: `test-first`).
 5. **Settings tabs and the pairing page at 390 px**
    - What: Settings at 390 px wraps its tabs to two rows and puts each credential's act somewhere else: the tab strip scrolls on one line and the credential act has one place. The pairing page on a phone opens with theme and language controls and its task starts about 300 px down: the pairing task comes before the theme and language controls.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: tests assert the tab strip on one scrolling line, one place for the credential act, and the pairing task before the theme and language controls at the phone width (evidence order: `test-first`).
 6. **Browser check**
-   - What: plan, task, completion report, reports, the project page, running work, the designer, an epic row, Settings and the pairing page at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the longest title and the longest German string the mock offers; one before/after pair of the plan head and of the project page in the landing report.
+   - What: plan, task, completion report, reports, the project page, running work, an epic row, Settings and the pairing page at 1440, 1024 and 390 px, `en` and `de`, light and dark, with the longest title and the longest German string the mock offers; one before/after pair of the plan head and of the project page in the landing report.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
-7. The plan head folds at the phone width (DE-30, from PLAN-12)
-   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+7. **The plan head folds at the phone width (DE-30, from PLAN-12)**
+   - What: at 390 px the plan's head, its tokens and its change line take about 450 px, so the _Process_ tab starts below the first screen. The head folds at the phone width so the tab's first node is on the first screen. PLAN-13 Deliverable 4 leaves the head alone and relies on this.
    - Persona: plan-marshall:persona-implementer
-
-Done when: a `PlanView` test at the phone width asserts the folded plan head (the head, the tokens and the change line take about 450 px at 390 px today, so the _Process_ tab starts below the first screen); the landing report's 390 px pair shows the tab's first node on the first screen (evidence order: `test-first`).
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `PlanView` test at the phone width asserts the folded plan head (the head, the tokens and the change line take about 450 px at 390 px today, so the _Process_ tab starts below the first screen); the landing report's 390 px pair shows the tab's first node on the first screen (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -67,7 +66,7 @@ Done when: a `PlanView` test at the phone width asserts the folded plan head (th
 
 ## Claim Labels
 
-- HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-3, findings VA-13, VA-14, VA-16, VA-17 (major), VA-19, VA-22 (plan and report widths); cluster CL-4, findings VA-15, VA-18, VA-20 (major), VA-21, VA-23, VA-56 (squeezed columns and the phone); which VA number belongs to which sentence is in the assessment document
+- HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-3, findings VA-13, VA-14, VA-16, VA-17 (major), VA-19, VA-22 (plan and report widths); cluster CL-4, findings VA-15, VA-18, VA-20 (major; moved to PLAN-14 Deliverable 3 on the operator's word of 2026-12-14), VA-21, VA-23, VA-56 (squeezed columns and the phone); which VA number belongs to which sentence is in the assessment document
 - OBSERVED: the assessment document is in PLAN-1's pull request #829; the screenshot names are in inbox messages `claude-ui-visual-assessment-003` and `-004`
 - HYPOTHESIS: the task page is drawn by `NodeNarrative` and `PlanView` or by a file the outline finds; `PairingView.svelte` and `CredentialEntry.svelte` carry the pairing and the credential acts (verify-at-outline)
 
@@ -79,7 +78,6 @@ Done when: a `PlanView` test at the phone width asserts the folded plan head (th
 - OBSERVED: `pm-web-app/src/lib/views/CompletionReportView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
-- OBSERVED: `pm-web-app/src/lib/views/ProcessDesigner.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/SettingsView.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/CredentialEntry.svelte`
@@ -90,6 +88,7 @@ Done when: a `PlanView` test at the phone width asserts the folded plan head (th
 
 - Depends on: none
 - Run after PLAN-5 Deliverable 4, which changes the separators of `ReportsView` and `CompletionReportView`; PLAN-5, PLAN-6 and PLAN-7 share `OverviewView`, `ProjectExplorerView` and `EpicView` (measured with `corpus cross-check` after staging); sequence them, or take the hunks as two.
+- Order (the operator, 2026-12-14): after PLAN-8, before PLAN-10. PLAN-14 no longer waits for this plan.
 - Adjacent to: register B PLAN-243 D6 and register C's PLAN-259 rendered checks, which name the designer and the explorer.
 
 ## Hand-Off Command

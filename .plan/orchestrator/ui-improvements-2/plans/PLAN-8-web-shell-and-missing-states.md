@@ -50,11 +50,11 @@ no project is drawn as an error, an empty Projects screen and a stopped System e
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each state checked and what was seen (evidence order: `none`).
-7. An empty building-block catalogue says so (DE-17, from PLAN-12)
-   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+7. **An empty building-block catalogue says so (DE-17, from PLAN-12)**
+   - What: with no building block installed, the designer's block palette shows a search field and `Nothing matches "".` as if a search had failed. It shows an `EmptyState` with the sentence of a new key `designer.blocks.none` and no search field; the key and its `en`/`de` texts go into `process-designer-texts.adoc`.
    - Persona: plan-marshall:persona-implementer
-
-Done when: a `BlockPalette` test with an empty catalogue asserts an `EmptyState` with the sentence of the new key `designer.blocks.none` (en "No building blocks are installed.", de "Es sind keine Bausteine installiert.") and no search field, where today it reads `Nothing matches "".` under a search field as if a search had failed; the key is in `process-designer-texts.adoc` (evidence order: `test-first`).
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
+   - Done when: a `BlockPalette` test with an empty catalogue asserts an `EmptyState` with the sentence of the new key `designer.blocks.none` (en "No building blocks are installed.", de "Es sind keine Bausteine installiert.") and no search field, where today it reads `Nothing matches "".` under a search field as if a search had failed; the key is in `process-designer-texts.adoc` (evidence order: `test-first`).
 
 ## Standing Constraints
 

@@ -7,7 +7,7 @@ workstream: WS-02
 > landing-analysis findings of PLAN-261 of the closed epic `ui-improvements` (inbox messages `ui-improvements-orchestrator-001` and `-002`, kind `finding`,
 > drained the same day) and it is the place later leftovers of this epic go when no other staged plan works on a similar location. While it is `staged`
 > it may grow to 8 deliverables by `corpus append-deliverable`; once emitted it keeps its size. This spec is SELF-SUFFICIENT. **It adds no dependency.**
-> Five deliverables. Each finding below is a major, a false claim or a test that cannot fail; the minors and infos of those messages stay in the epic's
+> Six deliverables. Each finding below is a major, a false claim or a test that cannot fail; the minors and infos of those messages stay in the epic's
 > register (`epic.md`, section E) and in the closed epic's landing record.
 
 ## Objective
@@ -23,12 +23,12 @@ place, make the three sites and the terminal agree, and make the tests able to f
 ## Deliverables
 
 1. **The counting sentence is decided and stated once**
-   - What: the plan's OUTLINE asks the operator which states count as running in an epic's head: (a) `running` strictly, the others named as the epic page does; (b) every state that is not idle, as the helper does today; (c) an allowlist the design names. The answer is written as ONE sentence in `doc/design/shared/plan-overview.adoc` beside lines 77, 78 and 101, and the helper's comment (`projectCounts.ts`) and the overview's comment ("the one rule all three epic rows share") are made to say what the design states and what the app decided, not that the rule is "taken from the design's words" while the cited line only lists the states. Until the operator answers, the lane's rule (everything but `paused`, `staged`, `ended` runs) stands.
+   - What: **decided by the operator 2026-12-14: (a) `running` strictly** counts as running in an epic's head, and the other active states are named beside it as the epic page does ("2 running · 1 pausing · 1 waiting for you"); every other state, an unknown one included, never counts as running. The outline does not ask again. The answer is written as ONE sentence in `doc/design/shared/plan-overview.adoc` beside lines 77, 78 and 101, and the helper's comment (`projectCounts.ts`) and the overview's comment ("the one rule all three epic rows share") are made to say what the design states and what the app decided, not that the rule is "taken from the design's words" while the cited line only lists the states.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
-   - Done when: `plan-overview.adoc` carries one sentence stating which states count as running in an epic's head; the two comments name that sentence; the operator's answer is recorded in the landing report (evidence order: `none`).
+   - Done when: `plan-overview.adoc` carries one sentence stating which states count as running in an epic's head; the two comments name that sentence; the landing report cites the operator's decision of 2026-12-14 (evidence order: `none`).
 2. **One row source, and a rule that is not a denylist on an open string**
-   - What: the overview counts the project's top-level `plans` matched by `epic_id` or title (`OverviewView.svelte`), while the project explorer and the work column count the nested `epic.plans` (`ProjectExplorerView.svelte`, `WorkListColumn.svelte`); where the nested list is absent but the served count is above 0 the explorer and the column show neutral or 0. Make the three sites (and `EpicView.svelte`'s `countsText`, as far as Deliverable 1's sentence reaches it) read one row source. `NOT_RUNNING_STATES` is three states against an open string (`phase_state`), so `waiting`, `stalled`, `failed`, `aborted`, `done`, `merged`, `completed`, `shipped`, `cancelled`, `abandoned`, `handed_back` and any unknown state count as running: turn the rule into the allowlist Deliverable 1 decided, or test it against the full state vocabulary the app knows. Whether the real daemon fills the nested `plans` completely is unverified: say so in the landing report, never assume it.
+   - What: the overview counts the project's top-level `plans` matched by `epic_id` or title (`OverviewView.svelte`), while the project explorer and the work column count the nested `epic.plans` (`ProjectExplorerView.svelte`, `WorkListColumn.svelte`); where the nested list is absent but the served count is above 0 the explorer and the column show neutral or 0. Make the three sites (and `EpicView.svelte`'s `countsText`, as far as Deliverable 1's sentence reaches it) read one row source. `NOT_RUNNING_STATES` is three states against an open string (`phase_state`), so `waiting`, `stalled`, `failed`, `aborted`, `done`, `merged`, `completed`, `shipped`, `cancelled`, `abandoned`, `handed_back` and any unknown state count as running: turn the rule into the allowlist Deliverable 1 decided (`running` only; the other active states named beside it), and test it against the full state vocabulary the app knows. Whether the real daemon fills the nested `plans` completely is unverified: say so in the landing report, never assume it.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a test fails when the nested list is absent and the top-level rows exist; `projectCounts.test.ts` covers every state the app knows by name and its title says what it covers (evidence order: `test-first`).
@@ -47,11 +47,11 @@ place, make the three sites and the terminal agree, and make the tests able to f
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a test goes red when `lastScrollKey` is removed or the landing report states why it was removed; a `RowLayoutTest` case covers the keep path; `text-guard.spec.js` passes `plan(s) done` and fails `a) b) c)` (evidence order: `test-first`).
-6. The designer mock reaches its states with goto (DE-33, from PLAN-12)
-   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core
+6. **The designer mock reaches its states with goto (DE-33, from PLAN-12)**
+   - What: the mock's designer states are reachable by `goto` on a running mock, not only from the scenario's start state: `DesignerRegistry.init` is called from the scenario switch and `reset`, never from `goToState`, so a `goto` to `designer.empty-catalogue`, `designer.unit-invalid` or `designer.no-project` leaves the registry as the start state seeded it. Seed it from the goto target.
    - Persona: plan-marshall:persona-implementer
-
-Done when: a mock test reaches each of `designer.empty-catalogue`, `designer.unit-invalid` and `designer.no-project` by `goto` on a running mock and asserts its facts; the registry is seeded only from the scenario's start state today (`DesignerRegistry.init` is called from the scenario switch and `reset`, not from `goToState`, so a reset also reseeds from the start state, never from the goto target) (evidence order: `test-first`).
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core
+   - Done when: a mock test reaches each of `designer.empty-catalogue`, `designer.unit-invalid` and `designer.no-project` by `goto` on a running mock and asserts its facts; the registry is seeded only from the scenario's start state today (`DesignerRegistry.init` is called from the scenario switch and `reset`, not from `goToState`, so a reset also reseeds from the start state, never from the goto target) (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -97,7 +97,8 @@ Done when: a mock test reaches each of `designer.empty-catalogue`, `designer.uni
 
 - Depends on: none
 - Overlaps with: PLAN-5, PLAN-6 and the area plans of WS-03 on `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte` and `WorkListColumn.svelte` (measured with `corpus cross-check` after staging; the figure is in the epic's queue annotation). It changes how rows are counted, they change how rows look: run it between them, or take the hunks as two.
-- Deliverable 1 holds a decision of the operator's, asked at the plan's outline with the options already written there.
+- Deliverable 1's decision was taken by the operator on 2026-12-14 (`running` strictly); nothing is asked at the outline.
+- Order (the operator, 2026-12-14): runs in the first wave beside PLAN-4, PLAN-5 and PLAN-13 (four code files shared with PLAN-5, below the five-file threshold: take the hunks as two).
 - Adjacent to: the epic's register section E, which holds the minors and infos of the same messages and of `ui-improvements-orchestrator-003` and `-004`; a later leftover is added here with `corpus append-deliverable` while the plan is staged.
 
 ## Hand-Off Command

@@ -8,7 +8,7 @@ workstream: WS-03
 > decided the same day. This spec is SELF-SUFFICIENT: every rule of the agreed scheme is written out below (§ The Agreed Scheme). The boards are a
 > visual reference only; they are local files of the operator's machine, git-ignored, never committed and never published:
 > `/Users/oliver/git/pm-mcp-clients/.plan/temp/1_plans_epics/boards/final-board.png` (the final board, with `boards.html` beside it as its
-> source) and the two rounds before it under `archive/round-1/` and `archive/round-2/`. **It adds no dependency.** Six deliverables, the cap.
+> source) and the two rounds before it under `archive/round-1/` and `archive/round-2/`. **It adds no dependency.** Five deliverables. The request to core that was Deliverable 1 is filed by the orchestrator, not by this plan (the operator, 2026-12-14; see § The Request to Core).
 
 ## Objective
 
@@ -71,39 +71,26 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 9. **Sizes.** 20 px is the smallest tile; the favicon alone is drawn for 16 px, both letters bold.
 10. **Terminal.** The letters in brackets, `[CL]` and `[RH]`; colour optional, never needed to tell two apart.
 11. **Kept by the runtime**, with the project and the epic, so the terminal and every browser show the same mark and uniqueness is checked in one
-    place. That is a store-schema change of `pm-mcp-core` (Deliverable 1).
+    place. That is a store-schema change of `pm-mcp-core` (§ The Request to Core). **Machine-local** (the operator, 2026-12-14): the mark belongs to
+    this machine's records — the project's enrolment record and the epic's machine-side record — not to the committed project configuration or the
+    epic ledger, because uniqueness is among this machine's active projects and the colour is the operator's choice, not the team's.
+
+## The Request to Core
+
+The mark lives in core's store schemas, which this repository does not own. The orchestrator of this epic files the request to core's epic
+`pm-mcp-core-closure` through its inbox (sender `ui-improvements-orchestrator`, the next number after `-001`, expected `-002`), the way
+`ui-improvements-orchestrator-001` asked the chat questions, and lands it through core's ledger. This plan does NOT write core's ledger and opens no
+pull request in `pm-mcp-core`. The request carries: what the mark is (§ The Agreed Scheme, items 1 to 7 and 11, the palette as ten named hues — the hex
+values are the clients' business); the fields asked for, on the project's record (`letters`, `colour` as a hue name, `glyph` as a glyph name or
+absent) and on the epic's (`letters`, and `colour` as either `tone:<n>` of the project's hue or a hue name); that the runtime **proposes** the letters
+and colour (items 3, 5 and 6) and **refuses** a pair in use with the free alternatives; where the values are set (the project onboarding's ② Identity
+`project.identity`, the epic's ② Ready `start-epic.ready`, and a change in the project's and the epic's settings, with the event that announces the
+change); the operator's decision that the fields are machine-local (item 11); and the questions for core to state in its plan: the act and refusal
+names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a glyph's drawing (the clients'), any colour value.
 
 ## Deliverables
 
-1. **Core: the mark is asked of the engine (pull, inbox of `pm-mcp-core-closure`, land)**
-   - What: the mark lives in core's store schemas, which this repository does not own; ask core's epic `pm-mcp-core-closure` for it through its
-     inbox, the way `ui-improvements-orchestrator-001` asked the chat questions (landed in core as #874, now archived at
-     `.plan/orchestrator/pm-mcp-core-closure/inbox/archive/ui-improvements-orchestrator/`). Steps, in core's ledger worktree
-     `/Users/oliver/git/pm-mcp-core/.plan/local/worktrees/_orchestrator` (resolve it with `orchestrator resolve-path --slug pm-mcp-core-closure`
-     run in `/Users/oliver/git/pm-mcp-core`; never edit core's main checkout):
-     (a) **pull**: `orchestrator land status` must report no in-flight land of another session (if one is in flight, stop and report; never
-     resync another session's land), then bring the worktree to core's `origin/main`;
-     (b) **inbox**: stage the payload in `.plan/temp/` of this plan's worktree and file it with `orchestrator inbox write --slug pm-mcp-core-closure
-     --sender-type orchestrator --sender-id ui-improvements-orchestrator --kind finding --payload-file <file>` (the next number of that sender is
-     assigned by the verb), then `inbox validate` on it;
-     (c) **land**: `orchestrator land snapshot` (core's ledger paths only), open the pull request in `plan-marshall/pm-mcp-core`, `land bind` it,
-     merge it under core's own merge rule once its gates hold, then `land resync`.
-     The payload, written for the engine's planner and re-read at core HEAD first (name the files and anchors it cites): what the mark is (§ The
-     Agreed Scheme, items 1 to 7 and 11, the palette as ten named hues — the hex values are the clients' business); the fields asked for, on the
-     project's record (`letters`, `colour` as a hue name, `glyph` as a glyph name or absent) and on the epic's (`letters`, and `colour` as either
-     `tone:<n>` of the project's hue or a hue name); that the runtime **proposes** the letters and colour (the rule of items 3, 5 and 6) and
-     **refuses** a pair in use with the free alternatives, so both clients show one answer; where the values are set: the project onboarding's
-     ② Identity (`project.identity`), the epic's ② Ready (`start-epic.ready`), and a change in the project's and the epic's settings, with the
-     event that announces the change; and the questions for core to state in its plan: the store each field belongs in (lean: machine-local —
-     the project's enrolment record, `store-schemas/11-enrolment-store.adoc`, and the epic's machine-side record — because uniqueness is among
-     *this machine's* active projects and the colour is the operator's choice, not the team's; the alternative is the committed project
-     configuration `07-project-configuration.adoc` and the epic ledger `04-epic-and-change-ledger.adoc`), the act and refusal names, and which
-     plan of `pm-mcp-core-closure` takes it. What it does not ask: a glyph's drawing (the clients'), any colour value.
-   - Persona: plan-marshall:persona-plan-orchestrator
-   - Skills: plan-marshall:plan-orchestrator
-   - Done when: the message is on core's `main` under `.plan/orchestrator/pm-mcp-core-closure/inbox/` and `inbox validate` passes on it; the landing
-     report names the message file, the pull request and its merge commit (evidence order: `none`).
-2. **The style guides state the scheme**
+1. **The style guides state the scheme**
    - What: read what the guides hold first, then move each aspect of § The Agreed Scheme to where its subject already lives, and link instead of
      restating. What is there (read at `29d2a8dae`): the kind marks and their three tints (`doc/design/web-app/components-tags.adoc` `#kind-mark`
      :153, `#kind-tints` :212, `#tag-colour` :316), the semantic colour tokens and "one colour has one meaning" (`doc/design/web-app/README.adoc`
@@ -125,7 +112,7 @@ to a tone of the project's colour and may be changed at setup; the six open poin
    - Done when: `asciidoc validate` and `asciidoc verify-links` over `doc/design` report no new finding against the base; `git grep -n
      "kind-project" -- doc/design` shows no sentence that still says the project kind icon stands first in a row of projects; the `doc-review`
      project skill passes on the changed documents (evidence order: `none`).
-3. **The two marks are components, with their tokens and the glyph set**
+2. **The two marks are components, with their tokens and the glyph set**
    - What: in `pm-web-app`: the tokens `--color-id-<hue>` (ten, both themes) and the tone lightnesses with their letter colours in
      `src/styles/tokens.css`; `ProjectMark.svelte` and `EpicMark.svelte` in `src/lib/components/` (props: the mark, the size 20/24/32/48, the
      project's mark for an epic; the stack drawn so it survives forced colours, the letters the accessible name, a glyph from the set in place of
@@ -137,15 +124,15 @@ to a tone of the project's colour and may be changed at setup; the six open poin
    - Done when: a unit test computes the letter contrast of every identity fill and every tone of all ten hues in both themes from the tokens and
      asserts at least 4.5:1, and fails when a token is changed to a value below it; a unit test asserts each mark's accessible name is its letters
      with a glyph shown and without; a test asserts no glyph of the set is one of the excluded shapes by name (evidence order: `test-first`).
-4. **The mark on the wire, in the mock and in the terminal**
+3. **The mark on the wire, in the mock and in the terminal**
    - What: the mark as the client contract carries it — `pm-api` records of a project and an epic (`overview/ProjectSummary`,
      `overview/ProjectDetailResponse`, `overview/ActiveEpicSummary`, `control/EpicResource`, `process/ProcessProjectRef`, `process/ProcessEpicRef`,
      `project/BeingAddedProject`, and wherever else an id of a project or epic is sent for display — confirm with a grep at outline) gain the mark
-     in the shape Deliverable 1 asked for; `pm-mock-runtime` proposes letters and colours by the rule of § The Agreed Scheme, refuses a pair in use
+     in the shape § The Request to Core asked for; `pm-mock-runtime` proposes letters and colours by the rule of § The Agreed Scheme, refuses a pair in use
      with the free alternatives, and accepts the values on `project.identity`, `start-epic.ready` and the settings change; the terminal client
      (`pm-operator`) prints `[CL]` before a project and `[RH]` before an epic in the overview, the projects listing and the epic lines.
-     **Verify-first:** if core has answered Deliverable 1 by the outline (its plan names the fields), build to core's answer and say so; if not,
-     build to the shape asked, mark the record fields in their Javadoc as "asked of core in `ui-improvements-orchestrator-NNN`", and the landing
+     **Verify-first:** if core has answered the request (§ The Request to Core) by the outline (its plan names the fields), build to core's answer and say so; if not,
+     build to the shape asked, mark the record fields in their Javadoc as "asked of core in `ui-improvements-orchestrator-002`" (the number the filing received; read it in core's inbox), and the landing
      report names the gap — the mock is then the only producer, and the real runtime sends no mark until core lands it (the clients must draw a
      mark without one: derive the proposal client-side from the id with the same rule, never an empty tile).
    - Persona: plan-marshall:persona-implementer
@@ -153,7 +140,7 @@ to a tone of the project's colour and may be changed at setup; the six open poin
    - Done when: the derivation rule is tested with the examples of § The Agreed Scheme item 3 (expected values literal) and generated ids
      (`Generators`); a mock test proves a taken pair is refused with alternatives and an archived project's pair is accepted; a terminal test
      pins `[CL]` in the overview line; `./mvnw verify -pl pm-api,pm-mock-runtime,pm-operator -am` passes (evidence order: `test-first`).
-5. **The marks stand where projects and epics are named**
+4. **The marks stand where projects and epics are named**
    - What: place `ProjectMark` and `EpicMark` by § The Agreed Scheme item 8: the project rows (`OverviewView`, `ProjectExplorerView`,
      `WorkListColumn`) and epic rows (`EpicView`, the epic lists) in place of the kind icon; first in the rows where projects mix (`InboxView`, the
      decisions, find, `ReportsView`); the breadcrumb (`Breadcrumb.svelte`, `navigation/chain.ts`), the object heads (`templates/ObjectPage.svelte`),
@@ -164,7 +151,7 @@ to a tone of the project's colour and may be changed at setup; the six open poin
    - Done when: unit tests per place assert the mark (letters as the accessible name) where § item 8 puts it and the kind word where kinds mix;
      one e2e step drives the overview with three mock projects and asserts three distinct marks; the landing report lists the overview, an epic
      view and What waits checked at 1440, 1024 and 390 px, `en` and `de`, light and dark, with what was seen (evidence order: `test-first`).
-6. **The operator chooses the mark**
+5. **The operator chooses the mark**
    - What: the project onboarding's ② Identity (`ProjectOnboardingView.svelte`) and the epic's ② Ready (the start view of an epic) gain three
      fields, each prefilled with the proposal: *Letters* (two characters, refused when taken with the free alternatives, cleared → the proposal
      again), *Mark* (tabs *Letters* | *Glyph*, opening on *Letters*; *Glyph* shows the grid of the set), *Colour* (a project: the ten colours, the
@@ -182,14 +169,14 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 
 - **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
-- **The scheme is decided.** § The Agreed Scheme is the operator's decision of 2026-12-13; it is not reopened at outline. A conflict with core's answer (Deliverable 1) or with the design documents is reported to the operator, not resolved by changing the scheme.
-- **Nothing leaves the machine but the pull requests.** The boards under `.plan/temp/1_plans_epics/` are never committed, uploaded or published (the operator, 2026-12-13); the plan's own pull requests in `pm-mcp-clients` and core's ledger pull request of Deliverable 1 are the only things pushed.
-- Order: Deliverable 1 first (the shape is asked before it is built), then 2 (the guides before the code, `traced-implementation`), then 3 to 6.
+- **The scheme is decided.** § The Agreed Scheme is the operator's decision of 2026-12-13; it is not reopened at outline. A conflict with core's answer (§ The Request to Core) or with the design documents is reported to the operator, not resolved by changing the scheme.
+- **Nothing leaves the machine but the pull requests.** The boards under `.plan/temp/1_plans_epics/` are never committed, uploaded or published (the operator, 2026-12-13); the plan's own pull requests in `pm-mcp-clients` are the only things this plan pushes (core's ledger pull request is the orchestrator's).
+- Order: Deliverable 1 first (the guides before the code, `traced-implementation`), then 2 to 5. The request to core is filed by the orchestrator before this plan is emitted.
 - Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21940 PM_WEB_PORT=21941 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the theme audit `npm run test:theme` in `pm-web-e2e`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21940`, app `21941`.
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. Pre-1.0: no shim, no deprecation cycle. Glyphs are original line art, never copied from an icon library.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
-- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer. Above 100 files or 20 000 lines, split the pull request (Deliverables 1–2 and 3–6) so it gets a bot review.
-- Write-set discipline: the main checkouts are never edited; work only in the session's own worktree and branch, and for Deliverable 1 in core's ledger worktree. Other plans run at the same time: never stop or reuse a process this worktree did not start.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer. Above 100 files or 20 000 lines, split the pull request (Deliverable 1 and 2–5) so it gets a bot review.
+- Write-set discipline: the main checkouts are never edited; work only in the session's own worktree and branch; core's ledger worktree is never touched by this plan. Other plans run at the same time: never stop or reuse a process this worktree did not start.
 
 ## Claim Labels
 
@@ -197,9 +184,9 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 - OBSERVED: the project onboarding has ten steps, ② Identity (`project.identity`) proposing the id and the display name (`doc/design/shared/project-onboarding.adoc:17-29`); the epic's ② Ready (`start-epic.ready`) holds the title and id (`doc/design/shared/starting-work.adoc:28`) — read at `29d2a8dae`
 - OBSERVED: core's inbox takes orchestrator messages from this repository: `ui-improvements-orchestrator-001` landed through core's ledger as #874 and is archived at `.plan/orchestrator/pm-mcp-core-closure/inbox/archive/ui-improvements-orchestrator/` — read at core `d4220884`
 - OBSERVED: core's store schemas are `doc/specification/store-schemas/` in `pm-mcp-core` (enrolment store `11-enrolment-store.adoc`, project configuration `07-project-configuration.adoc`, epic ledger `04-epic-and-change-ledger.adoc`) — listed at core `d4220884`
-- HYPOTHESIS: the project and epic records named in Deliverable 4 are every place the wire names a project or an epic for display — confirm with `git grep -n "project_id\|epic_id" -- pm-api/src/main` (verify-at-outline)
+- HYPOTHESIS: the project and epic records named in Deliverable 3 are every place the wire names a project or an epic for display — confirm with `git grep -n "project_id\|epic_id" -- pm-api/src/main` (verify-at-outline)
 - HYPOTHESIS: the browser tab's icon can be set per route without a dependency (a generated SVG data URL in `<link rel="icon">`) within the content security policy (`doc/specification/cli-and-security/03-web-app.adoc#web-app` in `plan-marshall-documentation`) — confirm at outline; if the policy forbids it, keep the app's icon and report
-- Verify-first clause: before Deliverable 4, read core's `pm-mcp-core-closure` plans and inbox archive for an answer to Deliverable 1's message.
+- Verify-first clause: before Deliverable 3, read core's `pm-mcp-core-closure` plans and inbox (live and archive) for the request of § The Request to Core and an answer to it.
 
 ## Expected Surface
 
@@ -247,8 +234,9 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 ## Dependencies and Sequencing
 
 - Depends on: none
+- Order (the operator, 2026-12-14): after PLAN-8 (it rewrites the trail and `chain.ts` that Deliverable 4 adds marks to) and PLAN-10 (they share `ProjectOnboardingView.svelte`), before PLAN-11.
 - Overlaps with (measured with `corpus cross-check`, 2026-12-13): PLAN-5 (five code files: `WorkListColumn.svelte`, `EpicView.svelte`, `InboxView.svelte`, `ProjectExplorerView.svelte`, `ReportsView.svelte`, and `doc/design/web-app/README.adoc` [append] — five shared code files, so the two do not run at once; PLAN-5 changes how rows are separated, this plan what stands first in them; whichever runs second re-reads the other's merge), PLAN-3 parked (five code files: `MockRuntimeEngine.java`, `api/client.ts`, `EpicView.svelte`, `OverviewView.svelte`, `ProjectOnboardingView.svelte`; it is parked, so no conflict while it stays parked), PLAN-4 (`README.adoc`, `common.en/de.properties`, `onboarding.spec.js`: three code files, different keys and steps), PLAN-2 (`README.adoc`, `ObjectPage.svelte`: one code file).
-- Adjacent to: core's answer to Deliverable 1 (a plan of `pm-mcp-core-closure`) — the real runtime sends the mark only once it lands; the daemon (`plan-marshall-mcp`) passes the fields through.
+- Adjacent to: core's answer to the request (a plan of `pm-mcp-core-closure`) — the real runtime sends the mark only once it lands; the daemon (`plan-marshall-mcp`) passes the fields through.
 
 ## Hand-Off Command
 
@@ -258,9 +246,8 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 
 ## Write-Boundary
 
-The plan implementing this spec touches only its own repository source and tests, and — for Deliverable 1 only, on the operator's word of
-2026-12-13 — one inbox message of core's epic `pm-mcp-core-closure` written with `orchestrator inbox write` in core's ledger worktree, and core's
-ledger land that carries it. It creates and edits NO file under this repository's `.plan/orchestrator/` other than its own `inbox/{sender}-{seq}`
+The plan implementing this spec touches only its own repository source and tests; it writes nothing in `pm-mcp-core` (the request to core is the
+orchestrator's, the operator 2026-12-14). It creates and edits NO file under this repository's `.plan/orchestrator/` other than its own `inbox/{sender}-{seq}`
 message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox message. The inbox exception's
 qualifiers and the sole sanctioned write mechanism are stated in `persona-plan-orchestrator/standards/orchestration-model.md` § Ledger
 Write-Boundary.

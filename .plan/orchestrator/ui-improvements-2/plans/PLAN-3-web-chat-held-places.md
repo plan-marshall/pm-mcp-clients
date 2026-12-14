@@ -60,6 +60,12 @@ workstream: WS-01
 
 > **Emit scope 2026-12-07 (the operator, handle-open item 20: "1"; binds over every PARKED statement above): D1 ONLY is live.** PLAN-192 (#700) and PLAN-137 (#744) have landed, so D1's ordering gate is gone: the project-setup chat leaves its interim `Dialog` (`ProjectOnboardingView.svelte:956-977`, `sendChat` `:597-607` through `applyStep('chat', { text })`, no question id) for the shared `Chat` in a `WizardPage` side column. D2 (no chat address: `ChatRoutes.java:27-29`), D3 (`StartRegistry.java:695` `boolean openFollowUp`; `chat/store.ts:1261` `if (archive) return null;`) and D4 (`ChatPanel` is still rendered at `EpicView.svelte:1286` and by `WorkControlPanel`; deletion waits on D1 to D3) stay HELD and are NOT part of the emitted scope; the emit text names D1 alone, and the held deliverables are re-grounded and un-held one by one. Open for the D1 outline, not settled by reading: does the onboarding run carry the setup question's id (`ChatRoutes.workspaceDecision(projectId, questionId)`)? If it does not, the outline stops and reports before the code. PLAN-137's dependency is met; PLAN-73 and PLAN-241 touch none of D1's files (read 2026-12-07).
 
+> **Operator decision 2026-12-14 (D4's design question; binds over the D4 text and the cleanup note of 2026-12-12):** once `ChatPanel` is deleted, the
+> overview row menu's chat act (`OverviewView.svelte`, the act runner that passes no `onChat`) and the compact plan card's chat (`PlanView.svelte`, the
+> list-column card) both open the plan's page with `chat=open`, so the shared `Chat` stands in `ObjectPage`'s side column; there is no inline chat in a
+> row or a card. Every other host that passes `onChat === null` to `WorkControlPanel` does the same for its object. The plan stays `parked`: D1 to D3
+> still wait on their contracts, and D4 runs last.
+
 ## Objective
 
 Every chat place of the web app uses `Chat`, and `ChatPanel` with the old chat client goes. Blocks at staging: the project setup step has no
