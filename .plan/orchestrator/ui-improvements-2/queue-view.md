@@ -4,12 +4,11 @@
 
 ## START HERE
 
-**Resume anchor**: 2026-12-14 (afternoon). Second grill-run verified and landed (PR 841). REQ-1 filed with core as ui-improvements-orchestrator-003 (core PR 922); waiting for core's answer. PLAN-17 STAGED (parked, Claude Code only, new WS-04): the terminal client (pm-operator) assessed rigorously (implementation status, usability, keys, completion, relevance and structure of information, craft and degradation) with a scorecard, then boards on a character grid, decided with the operator; ports 20170/20171; changes no source. First wave PLAN-4, PLAN-5, PLAN-7, PLAN-13 emitted and still staged, specs on main final: the operator can launch them. Order: designer 13>14>15; keyboard 4>2; views 5>8>9>10>16>6>11 (PLAN-6 depends on PLAN-16); PLAN-7 beside 5. PLAN-3 parked. PR 833 open. NEXT: operator says when PLAN-17 is prepared and started (its own worktree; before or after PLAN-6/PLAN-7 change the terminal), and launches the first wave; drain core's reply when it arrives.
+**Resume anchor**: 2026-12-14 (afternoon). PLAN-17 (terminal client quality review, Claude Code only, WS-04) PREPARED and EMITTED, row launched: worktree .plan/local/worktrees/17-terminal-quality-review (branch feature/17-terminal-quality-review), ports 20170/20171; it becomes running only on the operator's word. REQ-1 filed with core (ui-improvements-orchestrator-003, core PR 922): waiting for core's answer. Second grill-run landed (PR 841). First wave PLAN-4, PLAN-5, PLAN-7, PLAN-13 emitted and still staged: the operator can launch them. Order: designer 13>14>15; keyboard 4>2; views 5>8>9>10>16>6>11 (PLAN-6 depends on PLAN-16); PLAN-7 beside 5. PLAN-3 parked. PR 833 open. NEXT: operator starts PLAN-17 and says running; launches the first wave; drain core's reply when it arrives.
 **Phase**: orchestrating
 **Archived**: 2 rows in queue/archive/, 2 files in plans/archive/ and 0 charters in workstreams/archive/
 **Parked**:
 - PLAN-3 (WS-01) — landing=landings/PLAN-3.md
-- PLAN-17 (WS-04)
 **Queue** (staged, in order):
 1. PLAN-2 (WS-03)
 2. PLAN-4 (WS-03)
@@ -24,6 +23,7 @@
 11. PLAN-14 (WS-03)
 12. PLAN-15 (WS-03)
 13. PLAN-16 (WS-03)
+- PLAN-17 (WS-04) — status: launched
 
 ## Ordered Queue
 
@@ -43,4 +43,4 @@
 | 12 | PLAN-14 | WS-03 | staged | doc/design/web-app/process-designer-texts.adoc; doc/design/web-app/process-designer.adoc; pm-api/src/main/resources/messages/designer.de.properties; pm-api/src/main/resources/messages/designer.en.properties; pm-web-app/src/lib/components/BlockPalette.svelte; pm-web-app/src/lib/components/BlockPalette.test.ts; pm-web-app/src/lib/routes.test.ts; pm-web-app/src/lib/routes.ts; pm-web-app/src/lib/views/ProcessDesigner.svelte; pm-web-app/src/lib/views/ProcessDesigner.test.ts; pm-web-app/src/lib/views/ProjectExplorerView.svelte; pm-web-app/src/lib/views/ProjectExplorerView.test.ts; pm-web-app/src/lib/views/SettingsView.svelte; pm-web-app/src/lib/views/SettingsView.test.ts; pm-web-e2e/tests/designer.spec.js | runbook |
 | 13 | PLAN-15 | WS-03 | staged | doc/design/web-app/process-designer-texts.adoc; doc/design/web-app/process-designer.adoc; pm-api/src/main/resources/messages/designer.de.properties; pm-api/src/main/resources/messages/designer.en.properties; pm-web-app/src/lib/components/WorkflowValidationResults.svelte; pm-web-app/src/lib/components/WorkflowValidationResults.test.ts; pm-web-app/src/lib/views/ProcessDesigner.svelte; pm-web-app/src/lib/views/ProcessDesigner.test.ts; pm-web-e2e/tests/designer.spec.js | runbook |
 | 14 | PLAN-16 | WS-03 | staged | doc/design/shared/epic-view.adoc; doc/design/shared/work-actions-texts.adoc; doc/design/shared/work-actions.adoc; pm-api/src/main/resources/messages/control.de.properties; pm-api/src/main/resources/messages/control.en.properties; pm-web-app/src/lib/actions/byState.test.ts; pm-web-app/src/lib/actions/byState.ts; pm-web-app/src/lib/components/EpicSettingsDialog.svelte; pm-web-app/src/lib/components/EpicSettingsDialog.test.ts; pm-web-app/src/lib/components/WorkControlPanel.svelte; pm-web-app/src/lib/components/WorkControlPanel.test.ts; pm-web-app/src/lib/views/EpicView.svelte; pm-web-app/src/lib/views/EpicView.test.ts; pm-web-e2e/tests/epic-view.spec.js | runbook |
-| 15 | PLAN-17 | WS-04 | parked | doc/claude_review/ux/README.adoc; doc/claude_review/ux/terminal-assessment-2026-12.adoc | plan-marshall |
+| 15 | PLAN-17 | WS-04 | launched | doc/claude_review/ux/README.adoc; doc/claude_review/ux/terminal-assessment-2026-12.adoc | plan-marshall |

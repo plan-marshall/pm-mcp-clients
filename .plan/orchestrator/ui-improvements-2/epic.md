@@ -296,6 +296,11 @@ or handed to its owner with a recorded reason.
   consistency with the terminal's keys goes to PLAN-2 as a fold. Not shown by reading: whether `ScreenCaptureIT` and the mock scenarios reach every state of the walk list, and whether a
   native binary can be built in the session (no `GRAALVM_HOME` known).
 
+- 2026-12-14 — **PLAN-17 prepared and emitted.** On the operator's word ("prepare PLAN-17 and emit the claude code command"): the worktree `.plan/local/worktrees/17-terminal-quality-review` (branch
+  `feature/17-terminal-quality-review`, from `origin/main` `65b6a045`, which carries the landed spec), `.plan/execute-script.py` copied in, `npm ci` in its `pm-web-e2e` for the boards' Playwright;
+  ports `20170` and `20171` checked free. The row went `parked` to `launched` (the emit of a parked row is its unpark, as for PLAN-1 and PLAN-12) and is `running` only on the operator's word.
+  It touches no source, so it overlaps nothing in flight.
+
 ## Open Defects
 
 > **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
