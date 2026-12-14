@@ -37,6 +37,13 @@ view, with wireframes.
 |The process designer and the plan view's _Process_ tab analysed (findings `DE-01` to `DE-33`, the task paths, the
 design read against the code, the skills' results), four alternatives, the operator's decisions, and the agreed
 design: the flow drawn as a rail beside the text with an outline as its text equivalent.
+
+|link:terminal-assessment-2026-12.adoc[The Terminal Client, December 2026]
+|The terminal client `pm-operator` captured at three sizes, both languages and every colour mode and read against its 28
+design documents: the status of every design section, findings `TE-01` to `TE-293` (the native binary crashes on every
+call), a scorecard, the task paths, the key and completion matrices, the refusals against the three-text rule, five
+alternatives, the operator's decisions, and the agreed design: an attention-first overview, a console with numbered
+needs and real completion, colour on a glyph only.
 |===
 
 Wireframes (SVG, beside the proposals):
