@@ -39,14 +39,15 @@ and are never committed or published.
 | PLAN-2 | staged | Keyboard shortcuts: one registry, one help, the existing keys moved in. |
 | PLAN-4 | staged | The live/connection badge is removed. |
 | PLAN-5 | staged | Every list type separates its elements; inventory first. Shares five code files with PLAN-6: not at the same time. |
-| PLAN-6 | staged | Identity marks for projects and epics (six deliverables): core asked through `pm-mcp-core-closure`'s inbox and landed, the style guides, the two mark components with tokens and glyphs, the wire/mock/terminal, the places, and choosing the mark. Lane `runbook`. |
+| PLAN-6 | staged | Identity marks for projects and epics (five deliverables): the style guides, the two mark components with tokens and glyphs, the wire/mock/terminal, the places, and choosing the mark (Deliverable 5 adds the mark to PLAN-16's epic settings dialog). The request to core is the orchestrator's, filed and landed 2026-12-14 (`ui-improvements-orchestrator-002`), not a deliverable. Depends on PLAN-16. Lane `runbook`. |
 | PLAN-8 | staged | The shell and the missing, empty and stopped places (assessment clusters CL-1, CL-2). Seven deliverables (+ DE-17). |
 | PLAN-9 | staged | Plan, report and list columns at every width, and the phone (CL-3, CL-4). Seven deliverables (+ DE-30). |
 | PLAN-10 | staged | Row anatomy, step bars, cards and page heads (CL-5, CL-6). Six deliverables. |
 | PLAN-11 | staged | Colour and face at rest, and the German interface (CL-7, CL-8). Seven deliverables (+ DE-21, DE-32). |
 | PLAN-12 | shipped (PR #836, landing `landings/PLAN-12.md`) | The process designer, analysed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only, like PLAN-1: a direct session, never emitted as a lane; changes no source, writes one document and the messages that stage the plans that build the decided design. Six deliverables. |
 | PLAN-13 | staged | The flow drawn: the flow rail and the outline tree in the designer and the plan view, two icons (from PLAN-12, cluster DR-1). Six deliverables. |
-| PLAN-14 | staged | The designer's ways in, the left panel with three tabs and the head (DR-2). Six deliverables; depends on PLAN-9. |
+| PLAN-14 | staged | The designer's ways in, the left panel with three tabs and the head (DR-2). Six deliverables; depends on nothing (the operator, 2026-12-14: the designer's units, VA-20, are this plan's). |
 | PLAN-15 | staged | The designer's text, validation band, placing and the phone (DR-3). Six deliverables. |
+| PLAN-16 | staged | _Epic settings…_: the epic's settings dialog beside _Plan settings…_, web only, designed from the style guide (the operator, 2026-12-14, second grilling). Four deliverables. PLAN-6 depends on it. |
 
 The assessment's keyboard cluster (CL-9) is folded into PLAN-2 and its list cluster (CL-10) into PLAN-5. The five view plans share three to eleven code files pairwise: one at a time, order suggested in `epic.md`'s queue annotations.

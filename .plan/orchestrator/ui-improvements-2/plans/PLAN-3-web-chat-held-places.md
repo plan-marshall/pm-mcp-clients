@@ -66,6 +66,18 @@ workstream: WS-01
 > row or a card. Every other host that passes `onChat === null` to `WorkControlPanel` does the same for its object. The plan stays `parked`: D1 to D3
 > still wait on their contracts, and D4 runs last.
 
+> **Re-grounding 2026-12-14 (the operator's grilling, at `main` `4c126e10`; read-only; NOT an emit; binds over the body and the earlier notes where they differ).**
+> PARKED, all of it (the operator: keep D4's row-menu and compact-card part here, no carve-out; the epic's "Done" needs `ChatPanel` gone, which waits on D2).
+>
+> - **PLAN-260 shipped** (#824, merge `9bdd56e9`, landing record in the archived `ui-improvements` tree): ended work draws the shared `Chat` with a working composer.
+>   Archive mode no longer refuses send or accept; the only guard left is `openNew` (`chat/store.ts:1269` `if (archive) return null;`, comment `:310` "the record is
+>   read-only, the chat is not"). **D3 is now the entry result of the accepted follow-up alone** (`StartRegistry.openFollowUp` boolean), still a contract item.
+> - **`ChatPanel` has two users left**: `WorkControlPanel.svelte` (`:10`, rendered `:1252` in the `{:else}` of `{#if chatShown && (ended || onChat === null)}` at `:1235`) and
+>   `EpicView.svelte` (`:14`, `:1341`, the review chat, D2). The overview row-menu act runner (`OverviewView.svelte:1407-1424`) and the compact list-column card
+>   (`PlanView.svelte:2008-2015`) pass no `onChat`. The `chat=open` reader D4's decision relies on exists (`routes.ts:653-657` → `runtime.ts:713` → `PlanView.svelte:146,352`,
+>   `ObjectPage` side column `:2250`); `ObjectPage.svelte:48` never shows the side column on a compact or in-column page, so D4 navigates to the full plan page.
+> - Ports: mock web `20030`, app `20031` (`AGENTS.md`; the operator, 2026-12-14).
+
 ## Objective
 
 Every chat place of the web app uses `Chat`, and `ChatPanel` with the old chat client goes. Blocks at staging: the project setup step has no
@@ -113,8 +125,8 @@ the ended-work follow-up waits on the epic's chat contract Open Item; `ChatPanel
 
 - **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module (`*.svelte.ts`, a store, a rune-based module), load the skill `svelte-core-bestpractices` and apply it as a standard beside `pm-dev-frontend`. It is a global skill without a bundle (`~/.agents/skills/svelte-core-bestpractices`, linked from `~/.claude/skills/`), so it is deliberately NOT on the `Skills:` lines: the lane probes those as `bundle:skill` in its own install and would stop with `named_skill_not_found`. A harness that cannot load it is a blocker reported to the operator, never a silent skip. Where it and this repository disagree, the repository wins (`CLAUDE.md` Web Standards, the design of `doc/design/`, no new dependency). The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`~/.agents/skills/modern-web-guidance`, installed with `npx skills add GoogleChrome/modern-web-guidance -g` at the vetted commit `2b4aa13`; `pm-web-app/doc/developer/modern-web-guidance.adoc`), for the same reason not on the `Skills:` lines. Use only its `search` and `retrieve`, and run every call with the telemetry off: `DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<query>" …`. Never run `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, and never commit a `.mwgrc`. A guide is a pattern for plain HTML: adapt it to Svelte, never paste it, and never let it add a dependency or overrule `CLAUDE.md`, the design of `doc/design/` or the web app's objective checks. Name the guides applied in the landing report (id and one line each). A harness that cannot load the skill or run its search is a blocker reported to the operator, never a silent skip.
-- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21930 PM_WEB_PORT=21931 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the
-  full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21930`, app `21931`.
+- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=20030 PM_WEB_PORT=20031 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the
+  full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20030`, app `20031` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair).
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only (no Mockito, PowerMock or Hamcrest), input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. Pre-1.0: no shim.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
 - The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`, never from memory. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer. If CodeRabbit refuses on quota, wait out the window and trigger once more; ask the operator only if it still refuses.

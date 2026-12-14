@@ -25,7 +25,7 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 
 1. **Project mark.** A tile in the project's identity colour with two letters, or with a glyph the operator picked instead of them.
 2. **Epic mark.** A stacked tile: the front tile in a tone of the project's colour by default, or in any identity colour the operator chose when
-   starting the epic (or later in its settings); the tile behind is always the project's colour. The stack says *epic* and *whose*.
+   starting the epic (or later in _Epic settings…_, the dialog PLAN-16 builds); the tile behind is always the project's colour. The stack says *epic* and *whose*.
 3. **Letters.** Always present; never empty. Proposed, editable, and unique among the **active** projects of the machine; an epic's among the
    active epics of its project. A pair of an archived project or an ended epic is free again. Derivation of the proposal: split the id into
    words; drop the leading words it shares with other active projects; one word left: its first letter and its next consonant; two or more:
@@ -133,13 +133,16 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
      (`pm-operator`) prints `[CL]` before a project and `[RH]` before an epic in the overview, the projects listing and the epic lines.
      **Verify-first:** if core has answered the request (§ The Request to Core) by the outline (its plan names the fields), build to core's answer and say so; if not,
      build to the shape asked, mark the record fields in their Javadoc as "asked of core in `ui-improvements-orchestrator-002`" (the number the filing received; read it in core's inbox), and the landing
-     report names the gap — the mock is then the only producer, and the real runtime sends no mark until core lands it (the clients must draw a
-     mark without one: derive the proposal client-side from the id with the same rule, never an empty tile).
+     report names the gap — the mock is then the only producer, and the real runtime sends no mark until core lands it. **Without a mark on the wire
+     (the operator, 2026-12-14):** no client derives one — the rule is relative to the other active projects and colours, so a client-side mark
+     would change when a project is added, and the rule would live in three places; the web draws the kind icon as today and the terminal prints
+     no brackets. The mock alone implements the proposal and the refusal, standing in for core.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - HYPOTHESIS (verify-at-outline, found by the orchestrator's check of the grilling): Deliverable 5 prefills the form "with the proposal" for a project or an epic that does not exist yet, but this deliverable names no wire field that carries a proposal before the record exists (`project/BeingAddedProject` is listed; `start/StartReadyResource` (`start-epic.ready`) is not). At the outline the plan reads where the proposal travels (a field of those two resources, or a read the form calls) and states it in the request answer of core's reply; if none exists the mock's proposal and the form's prefill have no wire to meet on, and that is reported to the operator, not invented.
    - Done when: the derivation rule is tested with the examples of § The Agreed Scheme item 3 (expected values literal) and generated ids
      (`Generators`); a mock test proves a taken pair is refused with alternatives and an archived project's pair is accepted; a terminal test
-     pins `[CL]` in the overview line; `./mvnw verify -pl pm-api,pm-mock-runtime,pm-operator -am` passes (evidence order: `test-first`).
+     pins `[CL]` in the overview line and no brackets for a project the wire sends without a mark (the web's kind-icon fallback is asserted in Deliverable 4, whose skills are the web's); `./mvnw verify -pl pm-api,pm-mock-runtime,pm-operator -am` passes (evidence order: `test-first`).
 4. **The marks stand where projects and epics are named**
    - What: place `ProjectMark` and `EpicMark` by § The Agreed Scheme item 8: the project rows (`OverviewView`, `ProjectExplorerView`,
      `WorkListColumn`) and epic rows (`EpicView`, the epic lists) in place of the kind icon; first in the rows where projects mix (`InboxView`, the
@@ -149,19 +152,24 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Done when: unit tests per place assert the mark (letters as the accessible name) where § item 8 puts it and the kind word where kinds mix;
+     a web test draws the kind icon, and no mark, for a project and an epic whose record carries none (the fallback of Deliverable 3);
      one e2e step drives the overview with three mock projects and asserts three distinct marks; the landing report lists the overview, an epic
      view and What waits checked at 1440, 1024 and 390 px, `en` and `de`, light and dark, with what was seen (evidence order: `test-first`).
 5. **The operator chooses the mark**
-   - What: the project onboarding's ② Identity (`ProjectOnboardingView.svelte`) and the epic's ② Ready (the start view of an epic) gain three
+   - What: the project onboarding's ② Identity (`ProjectOnboardingView.svelte`) and the epic's ② Ready (`StartView.svelte`, the step it maps
+     at `:282`; `start-epic.ready` is its name in `StartReadyResource.java:28` and `starting-work.adoc:28`) gain three
      fields, each prefilled with the proposal: *Letters* (two characters, refused when taken with the free alternatives, cleared → the proposal
      again), *Mark* (tabs *Letters* | *Glyph*, opening on *Letters*; *Glyph* shows the grid of the set), *Colour* (a project: the ten colours, the
      proposal marked; an epic: first the six tones of the project's colour, then *Other colours*, and the line "The tile behind always takes the
-     project's colour"); a preview at 20/24/32/48 px with the marks beside it. The same fields in the project's and the epic's settings. All texts
+     project's colour"); a preview at 20/24/32/48 px with the marks beside it. The same fields in the project's settings section (`ProjectExplorerView.svelte:1540`,
+     `getProjectSettings`/`saveProjectSettings`) and in _Epic settings…_, the epic's dialog PLAN-16 builds (the operator, 2026-12-14: this plan
+     adds the mark to it, no other settings place). All texts
      in the message catalogue (`pm-api/src/main/resources/messages/`, `en` and `de`).
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Done when: unit tests cover the proposal shown, a taken pair refused with alternatives, the cleared field restored, the glyph replacing the
-     letters in the preview, and an epic's chosen colour keeping the project's back tile; one e2e step adds a project and starts an epic on the
+     letters in the preview, an epic's chosen colour keeping the project's back tile, and the mark's fields in the project's settings section and in _Epic settings…_
+     applying a change; one e2e step adds a project and starts an epic on the
      mock with a changed colour and sees both marks in the overview; the landing report lists ② Identity and ② Ready checked at 1440 and 390 px,
      `en` and `de`, light and dark (evidence order: `test-first`).
 
@@ -172,7 +180,7 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
 - **The scheme is decided.** § The Agreed Scheme is the operator's decision of 2026-12-13; it is not reopened at outline. A conflict with core's answer (§ The Request to Core) or with the design documents is reported to the operator, not resolved by changing the scheme.
 - **Nothing leaves the machine but the pull requests.** The boards under `.plan/temp/1_plans_epics/` are never committed, uploaded or published (the operator, 2026-12-13); the plan's own pull requests in `pm-mcp-clients` are the only things this plan pushes (core's ledger pull request is the orchestrator's).
 - Order: Deliverable 1 first (the guides before the code, `traced-implementation`), then 2 to 5. The request to core is filed by the orchestrator before this plan is emitted.
-- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=21940 PM_WEB_PORT=21941 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the theme audit `npm run test:theme` in `pm-web-e2e`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `21940`, app `21941`.
+- Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=20060 PM_WEB_PORT=20061 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the theme audit `npm run test:theme` in `pm-web-e2e`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20060`, app `20061` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair).
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. Pre-1.0: no shim, no deprecation cycle. Glyphs are original line art, never copied from an icon library.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
 - The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer. Above 100 files or 20 000 lines, split the pull request (Deliverable 1 and 2–5) so it gets a bot review.
@@ -228,12 +236,15 @@ names, and which plan of `pm-mcp-core-closure` takes it. What it does not ask: a
 - OBSERVED: `pm-api/src/main/resources/messages/common.de.properties`
 - OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ProjectCommand.java`
-- HYPOTHESIS: the start view of an epic's ② Ready, the decisions view, find and the favourites (names confirmed at outline) (verify-at-outline)
+- OBSERVED: `pm-web-app/src/lib/views/StartView.svelte` (the epic's ② Ready, `:282`)
+- OBSERVED: `pm-web-app/src/lib/components/EpicSettingsDialog.svelte` (PLAN-16's dialog; this plan adds the mark)
+- HYPOTHESIS: the decisions view, find and the favourites (`ProjectExplorerView.svelte:380-485` holds the favourites; the others confirmed at outline) (verify-at-outline)
 - OBSERVED: `pm-web-e2e/tests/onboarding.spec.js`
 
 ## Dependencies and Sequencing
 
-- Depends on: none
+- Depends on: PLAN-16
+- PLAN-16 builds _Epic settings…_ with the epic's existing values; Deliverable 5 adds the mark to it (the operator, 2026-12-14).
 - Order (the operator, 2026-12-14): after PLAN-8 (it rewrites the trail and `chain.ts` that Deliverable 4 adds marks to) and PLAN-10 (they share `ProjectOnboardingView.svelte`), before PLAN-11.
 - Overlaps with (measured with `corpus cross-check`, 2026-12-13): PLAN-5 (five code files: `WorkListColumn.svelte`, `EpicView.svelte`, `InboxView.svelte`, `ProjectExplorerView.svelte`, `ReportsView.svelte`, and `doc/design/web-app/README.adoc` [append] — five shared code files, so the two do not run at once; PLAN-5 changes how rows are separated, this plan what stands first in them; whichever runs second re-reads the other's merge), PLAN-3 parked (five code files: `MockRuntimeEngine.java`, `api/client.ts`, `EpicView.svelte`, `OverviewView.svelte`, `ProjectOnboardingView.svelte`; it is parked, so no conflict while it stays parked), PLAN-4 (`README.adoc`, `common.en/de.properties`, `onboarding.spec.js`: three code files, different keys and steps), PLAN-2 (`README.adoc`, `ObjectPage.svelte`: one code file).
 - Adjacent to: core's answer to the request (a plan of `pm-mcp-core-closure`) — the real runtime sends the mark only once it lands; the daemon (`plan-marshall-mcp`) passes the fields through.

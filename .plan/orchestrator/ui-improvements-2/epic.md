@@ -100,6 +100,12 @@ or handed to its owner with a recorded reason.
   running-node rule), PLAN-7 +1 (DE-33, the designer mock reaches its states with `goto`; six). The verification found DE-33 wider than the message: `reset` also reseeds from the start
   state, never from the goto target. The deliverable was appended after the browser check in each spec; the plan orders its work.
 
+- PLAN-16 — staged 2026-12-14, lane `runbook`, WS-03, on the operator's word in the second grilling of the staged specs (Q9, Q14 to Q17): _Epic settings…_, the epic's
+  settings dialog beside _Plan settings…_, designed from the style guide in the session (no design round). Four deliverables: the design section in `work-actions.adoc`, the
+  approved new component `EpicSettingsDialog`, the act in the epic's act row, the e2e step and browser check. It holds the epic's existing values (_Automatic_, _Common files
+  allowed_ editable through their existing acts; the scope shown with its origin, it has no request of its own) and no new runtime request; web only. PLAN-6 `Depends on: PLAN-16`
+  (its Deliverable 5 adds the mark to the dialog), so `corpus dependencies` reads PLAN-6 `blocked` until PLAN-16 ships, by design.
+
 ## Decisions
 
 - 2026-12-12 — The epic `ui-improvements` is finalized, not continued. On the operator's word: one more cleanup plan there (PLAN-261, small
@@ -230,6 +236,42 @@ or handed to its owner with a recorded reason.
   `PLAN-AR-02` running record, the providers epic's standing rules s3, and this message), checks green, merged through the queue as `a62ec371` (#914), the worktree resynced. PLAN-6's verify-first clause
   now reads core's reply at its outline. `REQ-1` (the flow fields, DR-4) is still drafted, not filed.
 
+- 2026-12-14 — **Second grilling session over the thirteen live specs (PLAN-2 to PLAN-15, PLAN-3 parked); the operator: "all as proposed, but" Q9, then "do as proposed".**
+  Two read-only leaves read the facts at `main` `4c126e10`. Seventeen decisions, written into the specs the same day (not committed; the orchestrator lands them):
+  (Q1) every plan its own port pair by `AGENTS.md`'s rule `20000 + 10 × NN` (the specs had twelve plans on `21930`/`21931`, and the first wave's four would have stopped each
+  other: `global-setup.js:47-52` refuses a taken assigned port); (Q2) layout evidence: jsdom loads no component CSS and lays nothing out, so a MAJOR finding's geometry is asserted
+  first-failing in Playwright (VA-17 in PLAN-9 D2, VA-25 in PLAN-10 D1, VA-29 in PLAN-10 D3), every other geometry claim by markup plus the `<style>` source through `stylesheetOf`
+  and the browser check (a Standing Constraint in PLAN-5, 8, 9, 10; their Done-whens reworded); (Q3) PLAN-6: no client derives a mark the wire does not send (the rule is relative,
+  a client mark would shift); the kind icon and no brackets meanwhile, the mock alone proposes and refuses; (Q4) PLAN-15 D1: the last validate request wins (sequence number), no
+  quiet request for an unchanged text; (Q5) PLAN-13's _Open_ on a call switches state, PLAN-14 D1 makes it write `unit=` and `level=`; (Q6) PLAN-2's sweep moves only the designer's
+  global keys, its skip link stands in `AppShell.svelte`; PLAN-7 D4 gains the Java skills; (Q7) PLAN-4's offline notice is `ErrorState` in `AppShell`'s notices slot, the kept keys
+  renamed `web.stream.offline`/`.retry`; (Q8) PLAN-7 D3: the terminal derives the epic's running count from `epic.plans()`, no lead branch; (Q9, superseded by Q14-Q17) PLAN-6's
+  ② Ready is `StartView`'s `start.ready`, the project's mark fields go into the project settings section; (Q10) PLAN-14 drops the plan node's _Open in the designer_: `ProcessNode`
+  names no unit or level, asked as item 3 of `requests/REQ-1-core-flow-fields.md` (still drafted, not filed); (Q11) the designer's phone is the existing viewport switch
+  (`max-width: 767px`), the three columns start at a `64rem` container, the drawer between; (Q12) PLAN-13 D4 rebuilds the process tree's leaf tasks (outline rows with
+  `StatusLabel`, a count on the rail node) and takes their undefined badge classes, PLAN-11 D7 keeps `NodeNarrative` and `tool-failed`; (Q13) PLAN-3 stays parked with a
+  re-grounding note (PLAN-260 shipped as #824, D3 is the entry result alone, `ChatPanel` has two users left); (Q14-Q17) **PLAN-16 staged**, _Epic settings…_ (see Queue
+  annotations), approved component `EpicSettingsDialog`, web only (a terminal listing is register item E 7), the missing use case a lead at its landing. Corpus after the edits:
+  `enumerate` 14 rows and 14 specs, `lint-done-whens` 0, `surfaces` unresolved 0, `dependencies` 12 admitted, PLAN-6 blocked on PLAN-16 (by design), PLAN-3 indeterminate (parked).
+  The first wave stays PLAN-4, PLAN-5, PLAN-7, PLAN-13; PLAN-16 may run beside the view plans (one or two shared code files) and must ship before PLAN-6.
+
+- 2026-12-14 — **The second grilling's result verified, corrected and landed.** A read-only leaf read the seventeen decisions and PLAN-16 against the diff and the code at `main` `4c126e10`;
+  the orchestrator re-read the load-bearing points (`ErrorState.svelte:19-55`, `AppShell.svelte:72-78` and `routes/+layout.svelte:315`, `actions/byState.ts:733-751`, `EpicResource.java:50-68`,
+  `AGENTS.md:15-17`, `global-setup.js:47-52`) and ran the corpus reads: `enumerate` 14 rows and 14 specs, `lint-done-whens` 0, `surfaces` unresolved 0, `dependencies` 12 admitted, PLAN-6 blocked
+  on PLAN-16 by design and PLAN-3 indeterminate (parked), `spec-skills` emit_allowed for PLAN-16 and PLAN-7. Q1 (the ports) holds: fourteen plans, fourteen distinct pairs at `20000 + 10 x NN`,
+  and a taken assigned port stops the suite. Q2, Q3, Q4, Q6, Q8, Q10 to Q13 are realised and their code claims hold. **Four majors the diff carried, corrected in the specs (premises made true,
+  no decision overruled):** PLAN-16 D2/D3: the epic resource serves NO origin (so the dialog shows none today, an origin is a wire change and the operator's call), and the act row is built by
+  `byState.ts`, where `actsFor` drops a table act the runtime does not offer (so an epic `settings` act needs the runtime or the mock to list it, or a client-only act: the plan stops and reports it at
+  its outline; `byState.ts` and its test joined the surface; the act ids are `auto` and `common_files`); PLAN-4 D2 (Q7): `ErrorState` has no sentence prop, it draws title, fix and cause from an
+  error code, and the notices slot is filled in `+layout.svelte` (the notice now passes the existing `network_offline` code or a new `common.error.stream_offline`, and the weight of the block is read
+  in the browser check); PLAN-10 D5: a width and an aligned act row cannot be asserted in jsdom (now the `<style>` source and the browser check). **Minors fixed:** PLAN-13 D4's badge assertion scoped to
+  the tree and the outline; PLAN-6's web fallback test moved from the Java-only D3 to D4, and a hypothesis added that the proposal has no wire field before a record exists; PLAN-2's surface
+  names the designer files its sweep moves (overlap with PLAN-13, 14 and 15 stays at 2 to 3 code files); PLAN-14 D1's title says two ways in; the WS-03 charter rows of PLAN-6, 14 and 16.
+  **Kept as findings:** Q9 is labelled "superseded" but its two facts (`start.ready`, the project's settings section) still stand in PLAN-6 D5; PLAN-13's side of Q5 (_Open_ on a call switches
+  state) is not in the diff; PLAN-14 D1's level for a called unit is unspecified; line numbers `ProcessDesigner.svelte:278` (is 279-280) and `StatusCommand.java:623` in PLAN-7; the plan node's _Open in
+  the designer_ now has REQ-1 item 3 as its only owner; PLAN-9 D3 and D4 and PLAN-8's top-bar height rest on the browser check alone. Not shown by reading: jsdom ignoring component CSS, `ErrorState`
+  in a notice slot visually, the `64rem` drawer at 768 to 1023 px.
+
 ## Open Defects
 
 > **Carried from `ui-improvements`, 2026-12-12.** The source is the Open Defects and Watches of that epic as they stood at its close, in
@@ -327,7 +369,7 @@ held `pm-api-test-residue` family; (4) the `|Key |English |German` tables are st
 `needs-and-find` is not converted, and `VoiceInput` is documented in `doc/design/web-app` but built nowhere in `pm-web-app/src` (old OD 25, PLAN-63; documents
 only); (5) `pm-web-e2e/tests/brand-s12-screenshots.spec.js` is skipped unless `PM_E2E_BRAND_SHOTS=1` and fails 16 of 17 cases with it per
 `verify-web-design-system.adoc:168,276-281` (old OD 27 R-1, PLAN-253): repair or delete, not run at HEAD; (6) `Toast.svelte` has no caller in the app, only its test
-and `routes/dev/components/+page.svelte` (info, checked). Stale in section B: "`RowLayout.cut` pinned by explorer tests only" — PLAN-261 D4 took the
+and `routes/dev/components/+page.svelte` (info, checked). (7) A terminal listing of an epic's settings: PLAN-16 builds the web's _Epic settings…_ only, the terminal keeps setting the same values through its epic commands (the operator, 2026-12-14, grilling Q16). Stale in section B: "`RowLayout.cut` pinned by explorer tests only" — PLAN-261 D4 took the
 `index == 0` path; the `index > 0` keep path is Deliverable 5 of PLAN-7. `CC-V-04` (tab titles show ids) may be out of date, `namedTitle` in `routes.ts:215-275` uses names:
 re-ground it before staging; PLAN-8 Deliverable 1 cross-references it.
 
