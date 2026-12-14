@@ -25,4 +25,14 @@ modelled as boards in rounds and decided with the operator; then the plans that 
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-17 | launched (emitted 2026-12-14; running only on the operator's word) | The terminal client assessed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only: a direct session, never emitted as a lane. Six deliverables. |
+| PLAN-17 | shipped (PR #847, `5d42fb7c`, 2026-12-14; archived) | The terminal client assessed in full with the design skills, and a re-design modelled as boards in rounds and decided with the operator. Claude Code only: a direct session, never emitted as a lane. Six deliverables. Landing: `landings/PLAN-17.md`. |
+| PLAN-18 | staged | TC-1: the native binary runs again, and CI builds and runs it. First and alone (decision 10). Four deliverables. |
+| PLAN-19 | staged | TC-2: the state dialogue takes values (onboarding, project setup, the aspects). Six deliverables. After PLAN-18. |
+| PLAN-20 | staged | TC-3: settings, consents, credentials and devices. Six deliverables. After PLAN-18 and PLAN-19. |
+| PLAN-21 | staged, held | TC-4: the overview as agreed and the plan view's information. Six deliverables. After PLAN-18 and PLAN-26; held for the band question. |
+| PLAN-22 | staged | TC-5: keys, footers and the help overlay. Six deliverables. After PLAN-18; with or after PLAN-21. |
+| PLAN-23 | staged | TC-6: the console: prompt, numbered needs, completion, refusal texts. Six deliverables. After PLAN-18; with PLAN-21. |
+| PLAN-24 | staged | TC-7: decisions, holds, reviews, start and chat. Six deliverables. After PLAN-18 and PLAN-21. |
+| PLAN-25 | staged | TC-8: reports, system, cleanup and the runtime's acts. Four deliverables. After PLAN-18 and PLAN-26. |
+| PLAN-26 | staged | TC-9: colour, degradation and the German texts. Six deliverables. After PLAN-18; before PLAN-21 and PLAN-25. |
+| PLAN-27 | staged | TC-10: tests, captures and traceability. Four deliverables. After PLAN-18. |

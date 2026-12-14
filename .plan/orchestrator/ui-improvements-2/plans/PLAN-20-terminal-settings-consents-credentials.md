@@ -1,0 +1,107 @@
+# PLAN-20: Settings, consents, credentials and devices
+
+epic: ui-improvements-2
+workstream: WS-04
+
+> Staged plan spec, one shippable unit. Staged 2026-12-14 by the orchestrator from the finding cluster TC-3 of PLAN-17's terminal assessment (`doc/claude_review/ux/terminal-assessment-2026-12.adoc`, merged as PR #847 at `5d42fb7c`), inbox message `claude-terminal-review-003`. The assessment is the yardstick and the agreed design: its sections _Findings_ (one row per TE-NN with state, size, colour mode, language, capture, design line and evidence), _The Operator's Decisions_ and _The Agreed Design_ are read first. This spec is SELF-SUFFICIENT for the build. **It adds no dependency.** 6 deliverables, every one test-first.
+
+## Objective
+
+**Findings (34):** TE-09 (major), TE-10 (major), TE-13 (major), TE-14 (major), TE-15 (major), TE-16 (major), TE-17 (major), TE-18 (major), TE-19 (major), TE-20 (major); minor and polish: TE-23, TE-32, TE-33, TE-34, TE-35, TE-36, TE-37, TE-38, TE-39, TE-40, TE-41, TE-42, TE-43, TE-44, TE-45, TE-46, TE-47, TE-48, TE-49, TE-50, TE-51, TE-52, TE-53, TE-56.
+
+**What a person sees.** No `config <aspect>` takes `--project`; `--project .` means every project for `status`, `system`, `reports` and `cleanup`, the opposite of the design. `config plan-defaults`, `roles` and `providers` show no current value. At the `credentials rotate|set` confirmation every answer but `b` stores the token; `credentials remove` says `stored`. A consent withdrawal asks the opposite question and loses the project; `web devices revoke 3` sends `3` as the id.
+
+**The agreed design.** No part of the agreed design. The refusal texts follow the three-text rule of TC-6.
+
+## Deliverables
+
+1. **`--project` on the aspects, `.` as this project**
+   - What: `--project` on the aspects, `.` as this project. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: option tests on every aspect and on `status`, `system`, `reports`, `cleanup` (TE-09, TE-10, TE-23) (evidence order: `test-first`).
+2. **Current values and the non-interactive runs**
+   - What: Current values and the non-interactive runs. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: each aspect prints its effective values and their source; `--no-input` and `--yes` runs print what changed (TE-13 to TE-15, TE-39) (evidence order: `test-first`).
+3. **Credentials**
+   - What: Credentials. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built. The assessment's TE-16 is corrected: the end-of-input answer stores nothing today (`NO_INPUT`), and a test pins it so; `n`, `q`, `?` and an empty answer store only on `y`.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: the confirmation stores only on yes; `remove` says removed; the header framed; no length echo; the kind asked (TE-16, TE-20, TE-43 to TE-46, TE-50) (evidence order: `test-first`).
+4. **Consents**
+   - What: Consents. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: the withdrawal asks what it does, names the project, sends `consent:<kind>:<project>` (TE-17, TE-18, TE-33, TE-42) (evidence order: `test-first`).
+5. **Web devices**
+   - What: Web devices. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: the list shows each device's id; revoke names the device and the consequence (TE-19, TE-34, TE-35, TE-47 to TE-49) (evidence order: `test-first`).
+6. **The `config` screens and texts**
+   - What: The `config` screens and texts. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: confirmation steps, catalogue words, the return to the list (TE-32, TE-36 to TE-38, TE-40, TE-41, TE-51 to TE-53, TE-56), transcript tests (evidence order: `test-first`).
+
+## Standing Constraints
+
+- **The assessment is the yardstick (the operator, 2026-12-14).** The agreed design and the 16 decisions are the operator's; a design question the document leaves open stops the lane at that deliverable and is reported, never decided by the lane. The texts follow the three-text rule of `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (what happened, why, what to do) and live in the catalogue in `en` and `de` (`pm-api/src/main/resources/messages/`).
+- **Test-first, and proved by captures.** Each deliverable's named test fails at the head the plan starts from and passes with the change (state both in the landing report). Screens are proved with `ScreenCaptureIT` (`pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`, capture sets `pm-operator/src/test/resources/screen-captures/{set}.txt`; `./mvnw -pl pm-operator verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens=SET -Dpm.screens.out=/absolute/path`) at 80×24, 120×40 and 200×50 in `en` and `de`, and at 80×24 with `NO_COLOR`, ASCII and `TERM=dumb` where the deliverable touches degradation; the captured lines are read and quoted in the landing report.
+- Build and test through Maven only: `./mvnw -pl pm-operator verify -am` while working, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20200`, app `20201` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair); a test or a mock this plan starts uses them.
+- **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only (no Mockito, PowerMock or Hamcrest), input test data from `Generators` with `@EnableGeneratorController`, contract values literal, `CuiLogger` with `LogRecord` constants, every package with a `package-info.java`. Pre-1.0: no shim, no deprecation cycle.
+- ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start; port `5173` belongs to another project.
+
+## Claim Labels
+
+- OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
+- OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held; the defects found are named below where they touch this plan
+- CORRECTION of the assessment (TE-16, the orchestrator's re-read at `65b6a045`): at the `credentials rotate|set` confirmation an end of input does NOT store: `confirm` returns `NO_INPUT` on `EndOfFileException` (`CredentialsCommand.java:358-359`), the caller prints `store_stopped` and returns `EXIT_MISSING_INPUT` (`:213-219`). `n`, `q`, `?`, an empty answer and a `null` line do store (`:350-355`). Deliverable 3's test pins every one of these, the end-of-input case as already right
+- Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
+
+## Expected Surface
+
+- OBSERVED: `pm-api/src/main/java/de/planmarshall/api/onboarding/MachineSettingsUpdateRequest.java`
+- OBSERVED: `pm-api/src/main/resources/messages/onboarding.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/onboarding.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/operator.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/operator.en.properties`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ActionSupport.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/CleanupCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ConfigAspectRun.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ConfigCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/CredentialsCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/OperatorUrlUtil.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ProjectSelector.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/SecretReader.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StartDialogue.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/SystemCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/WebCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/AspectRunSource.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/dialogue/StateDialogue.java`
+
+## Dependencies and Sequencing
+
+- Depends on: PLAN-18, PLAN-19
+- PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
+- PLAN-19 builds the state dialogue's value, toggle and secret fields that the `config <aspect>` runs of this plan reuse (cluster TC-3: "After TC-2").
+- Cluster order, as filed: After TC-2 (it reuses the state dialogue for the aspects).
+- Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-7 (1 code file(s): `StatusCommand.java`), PLAN-19 (4 code file(s): `ConfigAspectRun.java`, `SecretReader.java`, `AspectRunSource.java`, `StateDialogue.java`; 4 message catalogue(s)), PLAN-21 (1 code file(s): `StatusCommand.java`; 2 message catalogue(s)), PLAN-22 (2 message catalogue(s)), PLAN-23 (2 code file(s): `ProjectSelector.java`, `WebCommand.java`; 2 message catalogue(s)), PLAN-24 (3 code file(s): `ConfigCommand.java`, `StartDialogue.java`, `StateDialogue.java`; 2 message catalogue(s)), PLAN-25 (3 code file(s): `CleanupCommand.java`, `StatusCommand.java`, `SystemCommand.java`; 2 message catalogue(s)), PLAN-26 (2 code file(s): `StatusCommand.java`, `StateDialogue.java`; 4 message catalogue(s)). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-20-terminal-settings-consents-credentials.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than
+its own `inbox/{sender}-{seq}` message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox
+message. The inbox exception's qualifiers and the sole sanctioned write mechanism are stated in
+`persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.

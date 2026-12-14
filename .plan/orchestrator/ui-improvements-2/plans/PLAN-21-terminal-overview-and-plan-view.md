@@ -1,0 +1,126 @@
+# PLAN-21: The overview as agreed, and the plan view's information
+
+epic: ui-improvements-2
+workstream: WS-04
+
+> Staged plan spec, one shippable unit. Staged 2026-12-14 by the orchestrator from the finding cluster TC-4 of PLAN-17's terminal assessment (`doc/claude_review/ux/terminal-assessment-2026-12.adoc`, merged as PR #847 at `5d42fb7c`), inbox message `claude-terminal-review-004`. The assessment is the yardstick and the agreed design: its sections _Findings_ (one row per TE-NN with state, size, colour mode, language, capture, design line and evidence), _The Operator's Decisions_ and _The Agreed Design_ are read first. This spec is SELF-SUFFICIENT for the build. **It adds no dependency.** 6 deliverables, every one test-first.
+
+## Objective
+
+**Findings (42):** TE-58 (major), TE-59 (major), TE-60 (major), TE-61 (major), TE-62 (major), TE-63 (major), TE-64 (major), TE-65 (major), TE-66 (major), TE-67 (major), TE-68 (major); minor and polish: TE-69, TE-70, TE-71, TE-72, TE-73, TE-74, TE-75, TE-76, TE-77, TE-78, TE-79, TE-80, TE-81, TE-82, TE-83, TE-84, TE-85, TE-86, TE-87, TE-88, TE-89, TE-90, TE-91, TE-92, TE-93, TE-94, TE-95, TE-96, TE-97, TE-98, TE-99.
+
+**What a person sees.** The overview is titled _Running work_ but shows no running work; its first screen is the needs list, where the command to type is the part that is cut (15 of 17 rows at 80, 7 of 18 at 120) while the title pads. A waiting plan never says what it waits for; a held plan reads `running`. The printed `needs` rows are 89–120 cells and wrap at 80; the printed epic counts `needs you: 3` and names none.
+
+**The agreed design.** The agreed design, sections _The Full-Screen Frame_ and _The Overview_ (decisions 2, 3, 11, 12, 14, 15): four bands (Needs you, Runs now, Waits, Ended today); below 120 the needs fold into four group rows (Decide, Review, Unblock, This machine) that unfold in place; from 120 numbered rows; `Enter` runs the row's act, `o` opens the object; the top row with the breadcrumb cut from the left and `!18 ▶3 ⏸2`, no live indicator, `✗ reconnecting` only while lost; the act verbs and the texts of _Texts_. Colour per TC-9.
+
+**Corrections of the assessment's own review (inbox `claude-terminal-review-012`, the review of PR #847).** The need groups hold the 13 values of `NeedsOperatorKind` (`pm-api/.../overview/NeedsOperatorKind.java`: decision, waiver, waits_for_you, stalled, condition, integrity_pause, held, landing_failed, findings, setup, credential, cleanup_due, other); `completion_review` and `overdue` are not kinds of the contract and are not in the groups or the act table; `overdue` joins _Unblock_ (verb _Check_ / _Nachsehen_) only when the contract gains it (TE-131, shared root R4, held by PLAN-23). What `Enter` runs on a need is the command `OverviewFormatting.needsItemCommand` already derives (`04-console.adoc#pushed`), with its fallbacks for an item that names no plan, no epic or no link; the act table of the document states it per kind, and Deliverable 2's key tests assert that command. **OPEN, not decided by the operator: a band longer than the screen** (for example twenty running plans at 80×24): the row limit per band, a `N more` row, the heading and count kept visible, and how the rest is reached. The operator decides it before this plan is emitted; the orchestrator records the answer here, and a lane that reaches Deliverable 1 without it stops and reports.
+
+## Deliverables
+
+1. **The bands and the groups**
+   - What: The bands and the groups. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built. The band longer than the screen is the operator's open question (see Objective): do not build the row limit and the `N more` row before the orchestrator has recorded the answer.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: capture lines of the overview at 80/120/200 `en`/`de` show the four bands on one screen at 80 with the needs folded, a group unfolded by `Enter` and folded by `Esc`; an overview test asserts the grouping of every `NeedsOperatorKind` (TE-58, TE-59, TE-95, TE-96) (evidence order: `test-first`).
+2. **Enter acts, o opens**
+   - What: Enter acts, o opens. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: a key test per act of the table _The acts of a need_ asserts what `Enter` runs; `o` opens the object; `1`–`9` act from 120 (TE-60) (evidence order: `test-first`).
+3. **The top row**
+   - What: The top row. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: a layout test asserts the breadcrumb cut from the left by segments, the counts only when they fit, nothing while connected and `✗ reconnecting` while lost (TE-90); `operator.overview.connected` removed (evidence order: `test-first`).
+4. **The plan view's information**
+   - What: The plan view's information. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: the plan line names what a waiting plan waits for and a held plan's hold (shared root R6: TE-64, TE-65, TE-99), the selection on the current phase (TE-91), the activity's columns (TE-97) (evidence order: `test-first`).
+5. **The printed forms**
+   - What: The printed forms. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built. `--all` is added to `NeedsCommand` (the agreed `more_numbered` text names it; no such option exists today) and the printed list shows every need with it; a test asserts it.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: `needs`, `status` and the printed epic fit 80 columns without wrapping and name every item with its command (TE-62, TE-63, TE-66, TE-92, TE-93), capture lines at 80 and 60 (evidence order: `test-first`).
+6. **The explorer and the empty states**
+   - What: The explorer and the empty states. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
+   - Persona: plan-marshall:persona-implementer
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
+   - Done when: setup rows open the setup, `ready` agrees with the overview, every empty state names its act (TE-60, TE-67, TE-68, TE-94) (evidence order: `test-first`).
+
+## Standing Constraints
+
+- **The assessment is the yardstick (the operator, 2026-12-14).** The agreed design and the 16 decisions are the operator's; a design question the document leaves open stops the lane at that deliverable and is reported, never decided by the lane. The texts follow the three-text rule of `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (what happened, why, what to do) and live in the catalogue in `en` and `de` (`pm-api/src/main/resources/messages/`).
+- **Test-first, and proved by captures.** Each deliverable's named test fails at the head the plan starts from and passes with the change (state both in the landing report). Screens are proved with `ScreenCaptureIT` (`pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`, capture sets `pm-operator/src/test/resources/screen-captures/{set}.txt`; `./mvnw -pl pm-operator verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens=SET -Dpm.screens.out=/absolute/path`) at 80×24, 120×40 and 200×50 in `en` and `de`, and at 80×24 with `NO_COLOR`, ASCII and `TERM=dumb` where the deliverable touches degradation; the captured lines are read and quoted in the landing report.
+- Build and test through Maven only: `./mvnw -pl pm-operator verify -am` while working, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20210`, app `20211` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair); a test or a mock this plan starts uses them.
+- **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only (no Mockito, PowerMock or Hamcrest), input test data from `Generators` with `@EnableGeneratorController`, contract values literal, `CuiLogger` with `LogRecord` constants, every package with a `package-info.java`. Pre-1.0: no shim, no deprecation cycle.
+- ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer.
+- Write-set discipline: the main checkout is never edited; work only in the session's own worktree and branch. Other plans run at the same time: never stop or reuse a process this worktree did not start; port `5173` belongs to another project.
+
+## Claim Labels
+
+- OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
+- OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held; the defects found are named below where they touch this plan
+- OBSERVED (read at `65b6a045`): `NeedsOperatorKind` has 13 values (`NeedsOperatorKind.java:21-39`). The assessment's TE-72 and TE-227 say "18 kinds": 18 is the number of need ROWS in the capture, not of kinds; read "13 kinds" wherever they say it
+- OBSERVED (read at `65b6a045`): `NeedsCommand` has `--json` (`:46`) and `--page` (`:50`) and no `--all`; the agreed `operator.needs.more_numbered` text (`{count} more: needs --all · answer <n> acts on line n`) names an option that does not exist: Deliverable 5 adds `--all` to `NeedsCommand`, with its option description in the catalogue, and the assessment's "What Is New" omits it
+- OBSERVED (the assessment, TE-81 and the agreed glyphs): the agreed design adopts `⏸` (ASCII `||`) for paused in the top row and the band heading, and TE-81 files `⏸` as width-ambiguous; `OverviewFormatting.java:298` maps PAUSED/PAUSING/HELD to `Glyphs.PAUSED_BARS` (`⏸`), `Glyphs.PAUSED` is `‖`. The assessment does not say how widths are measured: Deliverable 1 states the glyph per state and its width rule in `15-overview.adoc`
+- Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
+
+## Expected Surface
+
+- OBSERVED: `doc/design/terminal-client/15-overview.adoc`
+- OBSERVED: `doc/design/terminal-client/16-plan-view.adoc`
+- OBSERVED: `pm-api/src/main/resources/messages/operator.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/operator.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/overview.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/overview.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/plan_view.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/plan_view.en.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/projects.de.properties`
+- OBSERVED: `pm-api/src/main/resources/messages/projects.en.properties`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/EpicCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/NeedsCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/PlanCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/ProjectsCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/RefusalRenderer.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/epicview/EpicViewFormatting.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/EndedWorkLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFormatting.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/OverviewFullScreenApp.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectWorkLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectsOverviewLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanViewFormatting.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/planview/PlanViewLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/planview/WorkerActivityLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/projects/ProjectsExplorerLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/system/SystemLevel.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/Glyphs.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/RowLayout.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiKeyRegistry.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiLayout.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiScreen.java`
+- OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiViewStack.java`
+
+## Dependencies and Sequencing
+
+- Depends on: PLAN-18, PLAN-26
+- PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
+- PLAN-26 builds the colour rule (colour on a glyph only, no faint text) in the same drawing code (`TuiLayout`, `OperatorStyle`, `Style`); cluster TC-4: "After TC-9's colour rule or with it". Run second, this plan draws the bands in the final rule.
+- PLAN-7 Deliverable 3 (the running count in the overview, `ProjectWorkLevel`, `StatusCommand`) touches the same lines as TE-59: whichever lands second reconciles (cluster TC-4).
+- Cluster order, as filed: After TC-9's colour rule or with it. TE-59 relates to PLAN-7 D3 (the running count): whichever lands second reconciles. The needs' acts and groups are shared with TC-6; the first to run builds them.
+- Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-3 (2 message catalogue(s)), PLAN-6 (1 document(s)), PLAN-7 (2 code file(s): `StatusCommand.java`, `ProjectWorkLevel.java`), PLAN-11 (4 message catalogue(s)), PLAN-13 (2 message catalogue(s)), PLAN-18 (1 code file(s): `EpicCommand.java`), PLAN-19 (2 message catalogue(s)), PLAN-20 (1 code file(s): `StatusCommand.java`; 2 message catalogue(s)), PLAN-22 (6 code file(s): `OverviewFullScreenApp.java`, `PlanViewLevel.java`, `WorkerActivityLevel.java`, `TuiKeyRegistry.java`, `TuiLayout.java`, `TuiViewStack.java`; 2 message catalogue(s); 1 document(s)), PLAN-23 (2 code file(s): `NeedsCommand.java`, `RefusalRenderer.java`; 2 message catalogue(s)), PLAN-24 (1 code file(s): `PlanCommand.java`; 2 message catalogue(s)), PLAN-25 (3 code file(s): `PlanCommand.java`, `StatusCommand.java`, `OverviewFullScreenApp.java`; 2 message catalogue(s)), PLAN-26 (8 code file(s): `PlanCommand.java`, `StatusCommand.java`, `EpicViewFormatting.java`, `OverviewFormatting.java`, `PlanViewFormatting.java`, `Glyphs.java`, `RowLayout.java`, `TuiLayout.java`; 6 message catalogue(s)), PLAN-27 (1 code file(s): `TuiKeyRegistry.java`). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
+
+## Hand-Off Command
+
+```text
+/plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-21-terminal-overview-and-plan-view.md
+```
+
+## Write-Boundary
+
+The plan implementing this spec touches only its own repository source and tests. It creates and edits NO file under `.plan/orchestrator/` other than
+its own `inbox/{sender}-{seq}` message — the orchestrator owns every other ledger write — and reports its outcome through its PR and its inbox
+message. The inbox exception's qualifiers and the sole sanctioned write mechanism are stated in
+`persona-plan-orchestrator/standards/orchestration-model.md` § Ledger Write-Boundary.
