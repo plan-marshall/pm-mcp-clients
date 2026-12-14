@@ -629,8 +629,9 @@ into seven. *L1*, model and layout, no terminal: 38 classes, 450 methods. *L2*, 
 the screen parsed: 11, 179. *L3*, a real pseudo-terminal against the mock runtime: 22, 106 (`ScreenCaptureIT` among
 them; it asserts only that a capture settles). Undocumented: *T*, transcript golden files: 9, 22. *V*, a verb, the console
 or the app run in the JVM over a dumb terminal: 82, 1,574, so 60% of the methods run outside the three named layers
-(TE-285). *P*, a process without a pseudo-terminal: 2, 31. *U*, other logic: 39, 279. No layer runs the native binary,
-and no CI job builds it (TE-02). Built design sections that no test guards are listed in TE-284; among them the overview's widths
+(TE-285). *P*, a process without a pseudo-terminal: 2, 31. *U*, other logic: 39, 279. The native binary is run only by
+`NativeTranscriptIT` and `NativeMeasurementsIT` under the opt-in `native` profile; they skip themselves when it is absent, and
+no CI job builds it (TE-02). Built design sections that no test guards are listed in TE-284; among them the overview's widths
 at 80 and 120 (the cut command, TE-58), the help overlay's text (TE-103) and the colour pairs (TE-228). Tests that cannot
 fail:
 
@@ -1431,13 +1432,16 @@ right-aligned in six cells. The groups:
 
 [cols="2,5",options="header"]
 |===
-|Group |The kinds of need it holds (the runtime's `NeedsOperatorKind`)
+|Group |The kinds of need it holds (the 13 values of `NeedsOperatorKind`)
 
 |Decide |`decision`, `waiver`
-|Review |`findings`, `landing_failed`, `completion_review`
-|Unblock |`held`, `condition`, `stalled`, `integrity_pause`, `waits_for_you`, `overdue`, `other`
+|Review |`findings`, `landing_failed`
+|Unblock |`held`, `condition`, `stalled`, `integrity_pause`, `waits_for_you`, `other`
 |This machine |`setup`, `credential`, `cleanup_due`
 |===
+
+The specification also names `overdue`, which the shared contract does not carry (TE-131, shared root R4); when the
+contract gains it, it belongs to _Unblock_ with the verb _Check_ / _Nachsehen_.
 
 `Enter` on a group row unfolds that group in place: its items follow as rows (as from 120, below), the other groups stay
 folded, and the bands below move down and may leave the screen. `Enter` on an item runs its act; `Esc` or `←` folds the
@@ -1452,31 +1456,37 @@ cut: when it does not fit it is left out, and `Enter` runs it.
 *Runs now.* One row per running plan: its title, the phase and the tasks (`execute 2/3`), the time it has run
 right-aligned, and from 120 its signal (`off track: repeating`). *Waits.* One row per paused plan: its title and
 `paused at execute · integrity pause`. *Ended today.* One row per plan ended today: its title and `shipped 14:05 #211` or
-`failed 13:10`. At 80×24 every band fits the first screen with the needs folded.
+`failed 13:10`. With the mock's numbers (3 running, 2 paused, 2 ended) every band fits the first screen at 80×24 with the
+needs folded.
+
+*Not decided: a band longer than the screen.* The boards drew no band longer than three rows, and the operator was not
+asked how a band behaves when it has more rows than fit (twenty running plans at 80×24): a row limit per band with a
+`N more` row, the heading and count kept visible, and how the rest is reached. This is an open point of the design; the
+plan that builds TC-4 brings it to the operator before it builds the bands.
 
 *The selection* is the whole row in reverse video, without a role colour; it starts on the first row of _Needs you_.
 
-*The acts of a need.* The verb a row starts with and what `Enter` does:
+*The acts of a need.* The verb a row starts with, and what `Enter` runs: the command the client already derives for each
+item (`OverviewFormatting.needsItemCommand`, from `04-console.adoc#pushed`), so what `Enter` runs is what `needs` prints
+and what `!` runs today, including the fallbacks for an item that names no plan, no epic or no link.
 
-[cols="2,2,2,5",options="header"]
+[cols="2,2,2,6",options="header"]
 |===
 |Kind |`en` |`de` |`Enter` runs
 
-|`decision` |Decide |Entscheiden |the decision dialogue (<<agreed-decision>>)
-|`waiver` |Waive |Waiver |the waiver's decision dialogue
-|`findings` |Review |Prüfen |the findings review
-|`landing_failed` |Retry |Wiederholen |the landing's acts (retry, abandon), as the epic's landing row does today
-|`completion_review` |Review |Prüfen |the completion report with its acts
-|`held` |Release |Lösen |`plan resolve <id>`
-|`condition` |Fix |Korrigieren |the plan view on the condition
-|`stalled` |Restart |Neu starten |the plan's actions menu on _Start_
-|`integrity_pause` |Accept |Annehmen |the integrity hold (`plan resolve <id>`)
-|`waits_for_you` |Answer |Antworten |the question the plan asks
-|`overdue` |Check |Nachsehen |the overdue hold's acts
-|`setup` |Set up |Einrichten |`project setup <project>`
-|`credential` |Renew |Erneuern |`credentials rotate`
+|`decision` |Decide |Entscheiden |`answer <id>` from the item's link: the decision dialogue (<<agreed-decision>>); without a decision id in the link, `questions`
+|`waiver` |Waive |Waiver |as `decision`
+|`findings` |Review |Prüfen |`epic findings <epic>`; without an epic, `reports`
+|`landing_failed` |Retry |Wiederholen |`epic <epic>`, where the landing's acts are; without an epic `plan <plan>`, without either `plans`
+|`held` |Release |Lösen |as `landing_failed`: the epic that holds it, else the plan, else `plans`
+|`condition` |Fix |Korrigieren |`plan <plan>`; without a plan `epic <epic>`, without either `plans`
+|`stalled` |Restart |Neu starten |as `condition`
+|`integrity_pause` |Accept |Annehmen |as `condition`
+|`waits_for_you` |Answer |Antworten |as `condition`
+|`setup` |Set up |Einrichten |`project setup <project>`; without a project, `project setup`
+|`credential` |Renew |Erneuern |`credentials`
 |`cleanup_due` |Clean up |Aufräumen |`cleanup`
-|`other` |Open |Öffnen |the object
+|`other` |Open |Öffnen |`plans`
 |===
 
 The boards labelled the landing row _Approve_; that was a misreading of the mock's kind (`landing_failed`), corrected
@@ -1567,7 +1577,9 @@ An id is accepted everywhere, always.
 The decision dialogue keeps today's content and order, the screen that scored 4 on tasks and information: the question's
 id, the plan, the phase, the stake and whether it can be undone; the situation; the question; the options with their
 votes and the recommended one marked; the recommendation's reason and the argument against it; the prompt with the
-default on `[Enter]` and every key. Changes:
+default on `[Enter]` and every key. For a decision that cannot be undone the recommendation stays hidden, as today: the
+prompt offers `?r`, and the marker, the reason and the argument against it appear only after `?r` (the key is named in
+the prompt, TE-155). Changes:
 
 * The client wraps the prompt between keys, never inside a key or a German word (TE-187).
 * The marker of the recommended option is `←` in cyan followed by `recommended` in the default foreground.
@@ -1668,7 +1680,7 @@ shared `overview.*` catalogue that the web app also reads are not changed; the t
 |`operator.overview.group.review` |Review |Prüfen
 |`operator.overview.group.unblock` |Unblock |Lösen
 |`operator.overview.group.machine` |This machine |Diese Maschine
-|`operator.overview.act.<kind>` |the fifteen verbs of <<agreed-overview>> |the fifteen verbs of <<agreed-overview>>
+|`operator.overview.act.<kind>` |the thirteen verbs of <<agreed-overview>> |the thirteen verbs of <<agreed-overview>>
 |`operator.overview.paused_at` |paused at \{phase} · \{reason} |pausiert in \{phase} · \{reason}
 |`operator.overview.ended.shipped` |shipped \{time} |ausgeliefert \{time}
 |`operator.overview.ended.failed` |failed \{time} |gescheitert \{time}
@@ -1738,7 +1750,7 @@ The agreed design implies these changes; this review makes none of them.
 == Findings and Parts to Clusters
 
 Each cluster went to the epic `ui-improvements-2` as one inbox message from `claude-terminal-review`, sized for one plan of
-at most six deliverables; TC-1 goes first (decision 10). Findings the epic register or a staged plan already holds are
+at most six deliverables (an addendum, `-012`, carries the corrections of the pull request's review); TC-1 goes first (decision 10). Findings the epic register or a staged plan already holds are
 cross-referenced and not filed again: TE-221 is held by the epic's open defects (§B, PLAN-233 L3-1); TE-265 is held in part
 by OD 30 (the German option texts; the English placeholder descriptions are filed in TC-9); TE-286 may be held by OD 28/31
 (the stale capture sets; filed in TC-10 with that note). TE-59 relates to PLAN-7 D3 (the running count) and TE-101 and
@@ -1776,6 +1788,7 @@ TE-114 to the epic's §E item 2 (the plan footer defined twice); they are filed 
 |TC-9 (`claude-terminal-review-009`) |Colour, degradation and the German texts |areas 9 and 10: TE-227 to TE-267 |<<agreed-colours>>, <<agreed-glyphs>>, <<agreed-degradation>>
 |TC-10 (`claude-terminal-review-010`) |Tests, captures and traceability |area 11: TE-268 to TE-291 |<<agreed-testing>>
 |Fold (`claude-terminal-review-011`) |Into PLAN-2: one key vocabulary for both clients |the key matrix's conflicts (`g`, digits) |–
+|Addendum (`claude-terminal-review-012`) |To TC-4 and TC-7: the corrections of the pull request's review |the 13 need kinds, `Enter` runs the derived command, the open point of a band longer than the screen, `?r` for a decision that cannot be undone |<<agreed-overview>>, <<agreed-decision>>
 |===
 
 *Order.* TC-1 first and alone. TC-9 before TC-4, TC-5 and TC-6, or inside each of them: the colour and faint rule is
