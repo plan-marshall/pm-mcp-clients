@@ -1,7 +1,7 @@
 # REQ-1: Request to `pm-mcp-core` — the transitions of a workflow unit, and the plan's process layout
 
 epic: ui-improvements-2
-status: DRAFTED 2026-12-13, NOT FILED (the channel is the operator's word; nothing has left the machine)
+status: FILED 2026-12-14 on the operator's word, through core's epic `pm-mcp-core-closure` inbox as `ui-improvements-orchestrator-003` (kind finding), landed in core as PR #922 (`412c3b39`). Waiting for core's answer (which of the three asks it serves, in which order, the wire names). Drafted 2026-12-13.
 origin: PLAN-12's design review of the process designer (`doc/claude_review/ux/designer-redesign-2026-12.adoc`, PR #836), inbox message `claude-designer-redesign-004` (cluster DR-4), decision OP-2 of the operator (2026-12-13): "file the request, build a first step meanwhile". The first step is PLAN-13.
 
 ## What the web client cannot do alone
@@ -30,5 +30,5 @@ It is staged when core serves item 1. Until then PLAN-13 draws the rail without 
 
 ## Open
 
-- The channel is the operator's decision. The precedent of this epic is a message to core's epic `pm-mcp-core-closure` inbox (core's item `ui-improvements-orchestrator-001`, landed in core 2026-12-12 as #874, and PLAN-6's ask), which needs a write to core's ledger and a land there: an act outside this tree, done only on the operator's word. Alternatives: a work package in `pm-mcp-core`'s `doc/plans/`, or an issue in the `pm-mcp-core` repository. There is no core epic in this store.
+- DECIDED 2026-12-14 (the operator: "File the REQ-1 changes and land the pr"): the channel is the core inbox of `pm-mcp-core-closure`, the precedent below. Kept for the record: the channel was the operator's decision. The precedent of this epic is a message to core's epic `pm-mcp-core-closure` inbox (core's item `ui-improvements-orchestrator-001`, landed in core 2026-12-12 as #874, and PLAN-6's ask), which needs a write to core's ledger and a land there: an act outside this tree, done only on the operator's word. Alternatives: a work package in `pm-mcp-core`'s `doc/plans/`, or an issue in the `pm-mcp-core` repository. There is no core epic in this store.
 - The orchestrator has not read the core AST; the wording of the fields is PLAN-12's proposal and core owns it.
