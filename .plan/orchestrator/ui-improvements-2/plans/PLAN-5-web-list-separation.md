@@ -128,9 +128,9 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Overlaps with: PLAN-2 (`DecisionView.svelte`, `SettingsView.svelte`; PLAN-2 touches their key handlers and one setting, this plan their list styles: sequence them or take the conflicts as two hunks), PLAN-3 (`EpicView.svelte`, `DecompositionReviewView.svelte`, `EpicDecompositionView.svelte`, `StartView.svelte`, parked)
-- Adjacent to: the visual assessment (PLAN-1) may add list findings; they fold into this plan's inventory rather than a second plan. The designer and the plan's process tree are left to PLAN-13 and PLAN-14 (the operator, 2026-12-14), so those plans do not wait for this one.
-- Order (the operator, 2026-12-14): runs in the first wave beside PLAN-4, PLAN-7 and PLAN-13; PLAN-8, then PLAN-9, PLAN-10, PLAN-6 and PLAN-11 follow it one at a time.
+- Overlaps with: PLAN-2 (`DecisionView.svelte`, `SettingsView.svelte`; PLAN-2 touches their key handlers and one setting, this plan their list styles: sequence them or take the conflicts as two hunks), PLAN-3 (`EpicView.svelte`, `DecompositionReviewView.svelte`, `EpicDecompositionView.svelte`, `StartView.svelte`, parked), PLAN-7 and PLAN-28 (`OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte`, `WorkListColumn.svelte`; PLAN-28, which draws the identity marks in the views, also `InboxView.svelte` and `ReportsView.svelte`). The serial order of the chain is PLAN-5, then PLAN-8, PLAN-9, PLAN-10, PLAN-6, PLAN-11; PLAN-7 takes its hunks in those files as separate hunks
+- Adjacent to: the visual assessment (PLAN-1) may add list findings; they fold into this plan's inventory rather than a second plan. The designer and the plan's process tree are left to PLAN-13 and PLAN-14 (the operator, 2026-12-14); those two plans depend on this plan's Deliverable 2 (the list rule in `components.adoc` § Lists and rows), which they apply, and PLAN-8 follows this plan.
+- Order (the operator, 2026-12-14): runs in the first wave beside PLAN-4 and PLAN-7; PLAN-13 and PLAN-14 follow once Deliverable 2 has landed; PLAN-8, then PLAN-9, PLAN-10, PLAN-6 and PLAN-11 follow it one at a time.
 
 ## Hand-Off Command
 

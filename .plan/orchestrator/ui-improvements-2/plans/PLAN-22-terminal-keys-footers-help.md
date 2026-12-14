@@ -9,9 +9,9 @@ workstream: WS-04
 
 **Findings (21):** TE-100 (major), TE-101 (major), TE-102 (major), TE-103 (major); minor and polish: TE-104, TE-105, TE-106, TE-107, TE-108, TE-109, TE-110, TE-111, TE-112, TE-113, TE-114, TE-115, TE-116, TE-117, TE-118, TE-119, TE-120.
 
-**What a person sees.** In the plan view the physical `←` pops the level, or leaves the view, while the footer says `close`; the epic view advertises `← close` and binds none (shared root R3). Mnemonic collisions silently drop menu entries. The help overlay lists bare keys with no act. `S` and `R` are unbound on the explorer and the epic level; `/` leaves the alternate screen and `Esc` does not cancel it.
+**What a person sees.** In the plan view the physical `←` pops the level, or leaves the view, while the footer says `close`; the epic view advertises `← close` and binds none (shared root R3: "`←` is bound to BACK by the `key_left` capability and by `navigation`, while hand-built footers advertise `← close`; the registry guard's test cannot fail."). Mnemonic collisions silently drop menu entries. The help overlay lists bare keys with no act. `S` and `R` are unbound on the explorer and the epic level; `/` leaves the alternate screen and `Esc` does not cancel it.
 
-**The agreed design.** The agreed design, section _The Other Levels_ and the overview's keys: `Esc` `←` `h` one level back everywhere and never _close_; `→` `l` `Enter` open, never toggle; `E` `R` `S` on every level; footers from the registry only; the help overlay names each key with its act; `/` inside the view.
+**The agreed design.** The agreed design, section _The Other Levels_ and the overview's keys: `Esc` `←` `h` are always one level back and never _close_ or fold; `→` `l` `Enter` open and never toggle; folding a group is `Space` (PLAN-21); on the overview, which has no level above it, `←` `h` and `Esc` do nothing and `q` leaves; `E` `R` `S` on every level; footers from the registry only; the help overlay names each key with its act; `/` inside the view.
 
 ## Deliverables
 
@@ -19,7 +19,7 @@ workstream: WS-04
    - What: Back is back. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: a key test per level asserts `←` and `h` go one level back and no footer says _close_ (TE-100, TE-101, TE-109, TE-114 with the epic's §E item 2) (evidence order: `test-first`).
+   - Done when: a key test per level asserts `←`, `h` and `Esc` go one level back and never close or fold, that on the overview `←`, `h` and `Esc` do nothing and `q` leaves, and that no footer says _close_ (TE-100, TE-101, TE-109, TE-114 with the epic's §E item 2) (evidence order: `test-first`).
 2. **Footers from the registry**
    - What: Footers from the registry. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
@@ -39,7 +39,7 @@ workstream: WS-04
    - What: Keys on every level, open never toggles. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: tests for `E`/`R`/`S`/`r` on the explorer and the epic level and for `→`/`Enter` (TE-104, TE-108) (evidence order: `test-first`).
+   - Done when: tests for `E`/`R`/`S`/`r` on the explorer and the epic level; tests that `→`, `l` and `Enter` open and never toggle (a group is folded and unfolded by `Space` only), on every level; and that `Esc`, `←` and `h` never fold (TE-104, TE-108) (evidence order: `test-first`).
 6. **`/` inside the view, `Ctrl+Z`**
    - What: `/` inside the view, `Ctrl+Z`. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
@@ -83,10 +83,10 @@ workstream: WS-04
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-18
+- Depends on: PLAN-18, PLAN-21, PLAN-26
 - PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
-- Order (cluster TC-5): with or after PLAN-21 (the overview's new keys). Not a hard dependency: the two share code files, so the overlap gate decides whether they run at once.
-- Cluster order, as filed: With or after TC-4 (the overview's new keys).
+- Order (cluster TC-5): after PLAN-21 (the overview's new keys and the group fold on `Space`) and after PLAN-26 (the colour rule built first); the plans share code files.
+- Cluster order, as filed: After TC-4 (the overview's new keys).
 - Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-6 (1 document(s)), PLAN-19 (2 message catalogue(s)), PLAN-20 (2 message catalogue(s)), PLAN-21 (6 code file(s): `OverviewFullScreenApp.java`, `PlanViewLevel.java`, `WorkerActivityLevel.java`, `TuiKeyRegistry.java`, `TuiLayout.java`, `TuiViewStack.java`; 2 message catalogue(s); 1 document(s)), PLAN-23 (2 message catalogue(s)), PLAN-24 (2 message catalogue(s)), PLAN-25 (1 code file(s): `OverviewFullScreenApp.java`; 2 message catalogue(s)), PLAN-26 (2 code file(s): `TuiLayout.java`, `TuiScreenDriver.java`; 2 message catalogue(s)), PLAN-27 (2 code file(s): `TuiKeyRegistry.java`, `TuiKeyRegistryTest.java`). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
 
 ## Hand-Off Command

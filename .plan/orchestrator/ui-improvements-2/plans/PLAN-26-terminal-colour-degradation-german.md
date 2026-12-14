@@ -7,7 +7,7 @@ workstream: WS-04
 
 ## Objective
 
-**Findings (41):** TE-227 (major), TE-228 (major), TE-229 (major); minor and polish: TE-230, TE-231, TE-232, TE-233, TE-234, TE-235, TE-236, TE-237, TE-238, TE-239, TE-240, TE-241, TE-242, TE-243, TE-244, TE-245, TE-246, TE-247, TE-248, TE-249, TE-250, TE-251, TE-252, TE-253, TE-254, TE-255, TE-256, TE-257, TE-258, TE-259, TE-260, TE-261, TE-262, TE-263, TE-264, TE-265, TE-266, TE-267.
+**Findings (42):** TE-227 (major), TE-228 (major), TE-229 (major); minor and polish: TE-226, TE-230, TE-231, TE-232, TE-233, TE-234, TE-235, TE-236, TE-237, TE-238, TE-239, TE-240, TE-241, TE-242, TE-243, TE-244, TE-245, TE-246, TE-247, TE-248, TE-249, TE-250, TE-251, TE-252, TE-253, TE-254, TE-255, TE-256, TE-257, TE-258, TE-259, TE-260, TE-261, TE-262, TE-263, TE-264, TE-265, TE-266, TE-267.
 
 **What a person sees.** Yellow and cyan text measure 1.70:1 and 1.98:1 on xterm light; a selected row turns white text onto a role colour; faint text fails 4.5:1 on five of six assumed palettes. On `TERM=dumb` the scrollback tree names 2 of 18 needs, and the console still writes OSC titles, bells and colour in `--help`. Off UTF-8 every umlaut prints as `?`; the ASCII fallback merges `▶`, `▸` and `›`. German texts keep wire words and English summaries.
 
@@ -19,17 +19,17 @@ workstream: WS-04
    - What: Colour on the glyph only, no faint text. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: a test reads every capture's attribute lines and fails on a text cell with a role colour or faint (TE-228, TE-229, TE-236, TE-226) (evidence order: `test-first`).
+   - Done when: a colour check (`AttributeColourCheckIT`, new) reads the attribute lines of captures generated inside the test run, never the operator's machine files, and fails on a text cell with a role colour or faint (TE-228, TE-229, TE-236, TE-226, and TE-238: the facts a person decides on are not drawn dim). Screens that later plans still have to fix are an explicit allowlist, `pm-operator/src/test/resources/screen-captures/colour-rule-allowlist.txt` (new), one line per capture-set screen: this plan owns the file and writes its first state from the first run's failures; the owner of each entry is the plan that rebuilds the screen (overview, plan view and epic view: PLAN-21; console and its notices: PLAN-23; decision, hold, review, start and chat screens: PLAN-24; reports, system, cleanup and runtime screens: PLAN-25), and each of those plans removes its entries in its own pull request. PLAN-27 later makes the check fail against a planted defect (evidence order: `test-first`).
 2. **The dumb terminal and the pipe**
    - What: The dumb terminal and the pipe. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: no OSC title, bell, OSC 9 or SGR (TE-231 to TE-235, TE-237), capture lines with `TERM=dumb` and `> file` (evidence order: `test-first`).
+   - Done when: no OSC title, bell, OSC 9 or SGR on dumb and piped output, every output path asking the one shared terminal-capability decision (the existing dumb rule: `TERM` `dumb` or `dumb-color`, or no tty) that PLAN-23's Deliverable 6 uses for notices, where PLAN-23 adds the `TERM_PROGRAM` allowlist for OSC 9 on top (TE-231 to TE-235, TE-237), capture lines with `TERM=dumb` and `> file` (evidence order: `test-first`).
 3. **The text form names every need**
    - What: The text form names every need. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: the scrollback tree lists every need with its command (TE-227) (evidence order: `test-first`).
+   - Done when: the scrollback tree lists every need with its command (TE-227); this plan owns the text form of the scrollback needs list, built on the needs data PLAN-21 supplies, so that PLAN-21 adds no text form of its own (evidence order: `test-first`).
 4. **ASCII and the locale**
    - What: ASCII and the locale. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
@@ -39,17 +39,38 @@ workstream: WS-04
    - What: German texts. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: catalogue words for wire words and summaries (shared roots R7, R8, R11 and area 10); the English placeholder `--help` descriptions of TE-265 (the German option texts of OD 30 are held there) (evidence order: `test-first`).
+   - Done when: catalogue words for wire words and summaries: shared root R7 of the assessment (no single German term for the landing axis; TE-243, TE-250), R8 (the wire scope word, `plan` or `epic`, is printed instead of a catalogue word; TE-267 here, TE-138 is PLAN-23's) and R11 (report subjects and ages are printed from wire strings, not the catalogue; TE-249, TE-253); the English placeholder `--help` descriptions of TE-265 (the German option texts are held there as OD 30 of the epic's open defects: the priority and the split of L3-12, about 380 literals whose German subcommand option texts are English) (evidence order: `test-first`).
 6. **The stale Javadoc**
    - What: The stale Javadoc. The findings the Done-when names are read in `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (section _Findings_): re-read each cited line at the head the plan starts from before the test is written; a finding is a lead, and one that no longer holds is recorded in the landing report, not built.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
-   - Done when: TE-240 and the area's polish (evidence order: `test-first`).
+   - Done when: TE-240, the stale Javadoc that says the full-screen view uses no colour, is corrected; and the area's remaining polish and text findings (evidence order: `test-first`); one line item per finding, with its expected result:
+     - TE-242: English badge texts have singular and plural forms (`1 new finding`, `3 need a fix`).
+     - TE-244: the keys the design names exist in `en` and `de` (`onboard.auto.consent.detail.<kind>`, `.remembered`, `.tokens`, `onboard.defaults.validate.main_per_project`, `operator.config.harnesses.default_locked`, `operator.cleanup.left_out`, `.kept_hint`, `.ignored_hint`).
+     - TE-245: the consent and state titles match the transcripts, and the store-unavailable state has its own title.
+     - TE-246: German names the integrity hold with one word, `Integritätssperre`, as the terminal and web designs do.
+     - TE-247: `operator.system.not_answering` follows the design and is fully German in `de`.
+     - TE-248: each of the 72 design keys that no code references is referenced or removed from the pack and the design table; the lane lists which.
+     - TE-251: German byte sizes use the decimal comma (`1,9 GB`).
+     - TE-252: German short outcomes equal the long ones (`zusammengeführt`, `abgebrochen`) and `aborted` is no lowercase noun.
+     - TE-254: German reads `1 wartet auf dich`, and `von dir angehalten` does not touch the plan id.
+     - TE-255: the German overview header reads `Laufende Arbeit · Projekte`.
+     - TE-256: the catalogue follows the text table of `04-console.adoc` (`connection.back` with counts, no free `{detail}` in two notices, a `removal` variant, three keys for the three designed notification lines).
+     - TE-257: device and consent results follow the design table: no `✓ `, no leading blanks, no `unknown` branch.
+     - TE-258: the design reads `pro Rolle` (the typo is in `25-system.adoc:311`).
+     - TE-259: `operator.cleanup.ask_days` is lower case in English and `operator.system.timing_conflict` names no undocumented `--drain`.
+     - TE-260: `operator.cleanup.leave_out` exists once.
+     - TE-261: German `system.runtime.memory_resident` is translated and `start.cause.rate_limited_epoch` shows no wire word `resets_at`.
+     - TE-262: the design README's size rule holds: `22-texts-actions.adoc` is split below the limit `README.adoc:69` states.
+     - TE-263: English `ended · aborted` names the cause as German does.
+     - TE-264: one word per concept: `off track:` in status, plan view and print, no raw signal behind German `abseits`, one German word for keeping for good, one for the last cleanup.
+     - TE-266: the German leaving line is rephrased idiomatically (it reads `Während die Übersicht offen war: nichts kam.` today).
 
 ## Standing Constraints
 
 - **The assessment is the yardstick (the operator, 2026-12-14).** The agreed design and the 16 decisions are the operator's; a design question the document leaves open stops the lane at that deliverable and is reported, never decided by the lane. The texts follow the three-text rule of `doc/claude_review/ux/terminal-assessment-2026-12.adoc` (what happened, why, what to do) and live in the catalogue in `en` and `de` (`pm-api/src/main/resources/messages/`).
 - **Test-first, and proved by captures.** Each deliverable's named test fails at the head the plan starts from and passes with the change (state both in the landing report). Screens are proved with `ScreenCaptureIT` (`pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`, capture sets `pm-operator/src/test/resources/screen-captures/{set}.txt`; `./mvnw -pl pm-operator verify -Pintegration-tests -Dit.test=ScreenCaptureIT -Dpm.screens=SET -Dpm.screens.out=/absolute/path`) at 80×24, 120×40 and 200×50 in `en` and `de`, and at 80×24 with `NO_COLOR`, ASCII and `TERM=dumb` where the deliverable touches degradation; the captured lines are read and quoted in the landing report.
+- **A finding is dropped only by name.** A lane may drop a finding only by naming it and the reason in the landing report; a finding the code no longer shows is recorded the same way.
 - Build and test through Maven only: `./mvnw -pl pm-operator verify -am` while working, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20260`, app `20261` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair); a test or a mock this plan starts uses them.
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only (no Mockito, PowerMock or Hamcrest), input test data from `Generators` with `@EnableGeneratorController`, contract values literal, `CuiLogger` with `LogRecord` constants, every package with a `package-info.java`. Pre-1.0: no shim, no deprecation cycle.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
@@ -59,7 +80,7 @@ workstream: WS-04
 ## Claim Labels
 
 - OBSERVED: the findings of this cluster, with their evidence lines, are in `doc/claude_review/ux/terminal-assessment-2026-12.adoc`, walked at `65b6a045` (before PLAN-6 and PLAN-7 landed) and written on `5391324c`; the captures are on the operator's machine and not in the repository
-- OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held; the defects found are named below where they touch this plan
+- OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
 - OBSERVED (the assessment, scorecard): the figures of the contrast table were recomputed by the orchestrator's analysis with the WCAG relative-luminance formula and match to two decimals (23 of 54 pairs fail 4.5:1; faint fails on five of six assumed palettes)
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
 
@@ -110,13 +131,17 @@ workstream: WS-04
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/Style.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiLayout.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/tui/TuiScreenDriver.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/AttributeColourCheckIT.java` (new)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/ScreenCaptureIT.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/TranscriptAssert.java`
+- OBSERVED: `pm-operator/src/test/resources/screen-captures/colour-rule-allowlist.txt` (new)
 
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-18
 - PLAN-18 first and alone (the operator's decision 10, 2026-12-14): the native binary cannot run, and every capture and test of the other plans is only as good as the binary the product ships; the dependency is the operator's to lift.
-- Order (cluster TC-9): before PLAN-21, PLAN-22 and PLAN-23, or inside each: the same code draws the colour and faint rule (`TuiLayout`, `OperatorStyle`, `Style`). PLAN-21 and PLAN-25 depend on this plan.
-- Cluster order, as filed: Before TC-4, TC-5 and TC-6, or inside each: the same code draws the colour and faint rule (`TuiLayout`, `OperatorStyle`, `Style`).
+- Order: this plan runs before PLAN-21, PLAN-22, PLAN-23, PLAN-24 and PLAN-25, which depend on it: the same code draws the colour and faint rule (`TuiLayout`, `OperatorStyle`, `Style`), and colour is built once, here. It may run beside PLAN-19.
+- Ownership: this plan owns TE-226 (PLAN-25 does not), the text form of the scrollback needs list, and the dumb and pipe rule (no OSC title, bell, OSC 9 or SGR on dumb and piped output) through the one shared terminal-capability decision that PLAN-23's Deliverable 6 also uses. It also builds the colour check and its allowlist (Deliverable 1); each later plan shrinks the allowlist, PLAN-27 makes the check fail against a planted defect.
 - Overlaps with (measured by the orchestrator from the declared surfaces, 2026-12-14): PLAN-3 (2 message catalogue(s)), PLAN-4 (1 message catalogue(s)), PLAN-6 (1 message catalogue(s)), PLAN-7 (1 code file(s): `StatusCommand.java`), PLAN-11 (6 message catalogue(s)), PLAN-13 (2 message catalogue(s)), PLAN-16 (1 message catalogue(s)), PLAN-19 (2 code file(s): `EntryFlow.java`, `StateDialogue.java`; 4 message catalogue(s)), PLAN-20 (2 code file(s): `StatusCommand.java`, `StateDialogue.java`; 4 message catalogue(s)), PLAN-21 (8 code file(s): `PlanCommand.java`, `StatusCommand.java`, `EpicViewFormatting.java`, `OverviewFormatting.java`, `PlanViewFormatting.java`, `Glyphs.java`, `RowLayout.java`, `TuiLayout.java`; 6 message catalogue(s)), PLAN-22 (2 code file(s): `TuiLayout.java`, `TuiScreenDriver.java`; 2 message catalogue(s)), PLAN-23 (5 code file(s): `AnswerCommand.java`, `EntryFlow.java`, `PmConsole.java`, `PmOperator.java`, `TerminalTitle.java`; 2 message catalogue(s); 1 document(s)), PLAN-24 (6 code file(s): `AnswerCommand.java`, `EntryFlow.java`, `PlanCommand.java`, `PmOperator.java`, `RuntimeActDialogue.java`, `StateDialogue.java`; 6 message catalogue(s); 1 document(s)), PLAN-25 (7 code file(s): `PlanCommand.java`, `PmOperator.java`, `ReportsCommand.java`, `RuntimeActDialogue.java`, `RuntimeCommand.java`, `StatusCommand.java`, `ReportsLevel.java`; 2 message catalogue(s)). The overlap gate decides what runs at once; the plan that runs second re-reads the other's merge.
 
 ## Hand-Off Command

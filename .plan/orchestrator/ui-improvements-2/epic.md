@@ -323,6 +323,17 @@ or handed to its owner with a recorded reason.
   means, the TE-74 cite and the "12 of 54" count stay in `landings/PLAN-17.md` (the PLAN-12 precedent: a December review is not edited by a plan). The row went `launched` to `shipped` (the operator
   never said `running`; the merge is the trace), `pr` 847 and the landing stamped, the pair archived. **A slip, recorded:** a status line of the decision log began with `emit-record:` and made
   `emit-state` read PLAN-18 and PLAN-21 as emitted; the log is append-only, so a retraction line follows it; PLAN-21 stays unemitted, and it shows as an outstanding emit until its row leaves `staged`.
+- 2026-12-14 — **The third grill-run on the plans, verified and landed.** The operator's run edited 23 specs and added **PLAN-28** (`identity-marks-wire-and-choice`, WS-03): PLAN-6 was split, so PLAN-6 keeps
+  the style guides, the two mark components, the tokens and the glyph set (three deliverables) and PLAN-28 takes the wire, the mock, the terminal, the places and the operator's choice (three deliverables, after
+  PLAN-6, PLAN-16, PLAN-8 and PLAN-10, emitted only on core's answer to `ui-improvements-orchestrator-002`). PLAN-28's queue row was staged by the orchestrator (lane `runbook`). **The web chain is now hard-declared:**
+  PLAN-5 → PLAN-8 → PLAN-9 → PLAN-10 → PLAN-6 → PLAN-11, with PLAN-13 and PLAN-14 after PLAN-5 (its list rule), PLAN-14 after PLAN-13, PLAN-15 after PLAN-13 and PLAN-14, PLAN-2 after PLAN-4 and the three
+  designer plans. **Consequence for the first wave:** PLAN-13 was emitted beside PLAN-5 and now waits for PLAN-5 (`Depends on: PLAN-5`); PLAN-2 now waits for the designer plans. PLAN-8 states the list column's bound once
+  in `navigation.adoc` for PLAN-9 to reuse; the two former last deliverables of PLAN-8 and PLAN-9 (DE-17, DE-30) were folded into PLAN-8 D4 and PLAN-9 D1 (both six now); PLAN-11 folded its D7 into D1 and D3.
+  PLAN-18: the CI job is settled in the spec (see Open Defects A). PLAN-20: the consent withdrawal stays `consent:<kind>` and says it is machine-wide; a project-scoped form waits for a request to core that the orchestrator
+  has not filed yet. PLAN-21 and PLAN-22 gained `Space` for folding, PLAN-22 and PLAN-23 the dependency on PLAN-21 and PLAN-26, and PLAN-23 the ownership of the hold-notice contract that PLAN-24 consumes. **Fixed by the orchestrator:** three `Depends on` declarations the
+  corpus reader could not parse (PLAN-6 and PLAN-28 carried the words "depends on" in prose, PLAN-13 a parenthesis on the line) were reworded without changing their meaning, so PLAN-6, 13 and 28 read `blocked`, not `indeterminate`.
+  `enumerate` 25 rows and 25 specs, `lint-done-whens` 0, `dependencies` 5 admitted (PLAN-4, 5, 7, 16, 18), 19 blocked, PLAN-3 indeterminate (parked), `surfaces` 25 declarative, one unresolved entry in PLAN-18 (a bare file name in prose, no effect).
+  **Open for the operator:** the PLAN-21 band answer (Open Defects A); core's answer to `ui-improvements-orchestrator-002`, which PLAN-28 waits on; and whether the orchestrator files the consent request to core that PLAN-20 names.
 
 ## Open Defects
 
@@ -336,9 +347,13 @@ or handed to its owner with a recorded reason.
 - **PLAN-21 (2026-12-14, from message `claude-terminal-review-004` and its addendum `-012`): a band longer than the screen.** The agreed overview has four bands; what happens when one holds more rows than
   the screen (twenty running plans at 80×24): the row limit per band, a `N more` row, the heading and count kept visible, and how the rest is reached. Not decided by the operator in PLAN-17's rounds.
   PLAN-21 is held, not emitted, until it is answered; the answer is written into PLAN-21's Objective.
+  **Update (the third grill-run, 2026-12-14):** PLAN-21 Deliverable 1 now builds the answer (a row budget of at least 3 rows per band, one `N more` row, `Enter` on it opens the band as a full-screen list level,
+  `Esc` returns), but its text says "as decided in the Objective" and the Objective does not state it. The operator confirms the answer; until then PLAN-21 stays held.
 - **PLAN-18's CI job and GraalVM (2026-12-14):** the job is the operator's decision of 2026-12-14; its shape depends on whether `.github/workflows/integration-tests.yml` is a call of the organisation's
   reusable workflow (then a parameter of `.github/project.yml` or a job of this repository), and a GraalVM 25 installation must exist on the machine of the run (`GRAALVM_HOME` was empty in the orchestrator's shell).
   Both are checked by the lane at outline and reported if they fail; neither is decided here.
+  **Settled in the spec (the third grill-run, 2026-12-14):** the job is a job of this repository's own workflow that sets up GraalVM 25 with a full-SHA-pinned `graalvm/setup-graalvm` and runs
+  `./mvnw verify -Pnative,integration-tests`; the spec records that the operator authorised it; the plan no longer stops for a missing local GraalVM. Still a lane check at outline: the workflow's shape and the runner's limits.
 
 - F5a (the activity link event) and F5d (title or id) of the terminal client's verification, OD 26.
 - The page-header convention of the design AsciiDoc (68 validator errors in 17 of 26 files under `doc/design/web-app`; the finding's reason that the
