@@ -5,7 +5,7 @@ workstream: WS-03
 
 > Staged plan spec, one shippable unit. Staged 2026-12-13 from the inbox message `audit-notary-plan-12-keyboard-shortcuts-001` (kind `finding`, sender
 > plan `plan-12-keyboard-shortcuts` of the Audit Notary project, drained the same day; archived under `inbox/archive/`). That plan had NOT landed
-> when it wrote the message: everything below taken from it is "reported by that plan's executors" and is re-checked against THIS app's code
+> when it wrote the message (it has since: `ab45d158`, #150, 2026-12-13; the outline re-reads the four defaults against that landing): everything below taken from it is "reported by that plan's executors" and is re-checked against THIS app's code
 > before it binds. This spec is SELF-SUFFICIENT. **It adds no dependency** (no hotkey library). Six deliverables, in order.
 > Fifth grill run (2026-12-15): save is `Ctrl/Cmd+Enter` (the textarea convention at `forms/index.ts:97`), no `Cmd/Ctrl+S`; the "Aria strings" constraint is gone; Deliverable 6 asserts one `Escape` only (Q7 is a guard, no tooltip component); the single-key setting is browser-local on the "This browser" tab; the design's `Ctrl+←/→`, `[`/`]`, `j`/`k` have a stated default; the skip link and the focus after a palette result move from Deliverable 5 to Deliverable 3; PLAN-8 is now a dependency; new `de` strings follow PLAN-11's German rule set.
 > Sixth pass (2026-12-15): Deliverable 5 says the existing hint text, not a tooltip, names the keys.

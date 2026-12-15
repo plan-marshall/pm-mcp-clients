@@ -35,5 +35,5 @@ modelled as boards in rounds and decided with the operator; then the plans that 
 | PLAN-23 | staged | TC-6: the console: prompt, numbered needs, completion, refusal texts. Six deliverables. After PLAN-18, 21 and 26; owns the hold-notice contract PLAN-24 consumes. |
 | PLAN-24 | staged | TC-7: decisions, holds, reviews, start and chat. Six deliverables. After PLAN-18, 21, 23 and 26. |
 | PLAN-25 | staged | TC-8: reports, system, cleanup and the runtime's acts. Four deliverables. After PLAN-18, 21, 23 and 26. |
-| PLAN-26 | staged | TC-9: colour, degradation and the German texts. Five deliverables. After PLAN-18, 19, 20 and the web plan PLAN-11 (its German rule set); before PLAN-21 and PLAN-25. PLAN-11 follows PLAN-6, so the terminal chain from PLAN-21 on sits behind the web chain. |
+| PLAN-26 | staged | TC-9: colour, degradation and the German texts. Five deliverables. After PLAN-18, 19 and 20; before PLAN-21 and PLAN-25. The edge to the web plan PLAN-11 was lifted on 2026-12-15 (the German rule set is stated in the spec), so the terminal chain no longer waits for the web chain. |
 | PLAN-27 | staged | TC-10: tests, captures and traceability. Five deliverables. After PLAN-18 to PLAN-26 and PLAN-29 (all of them). |
