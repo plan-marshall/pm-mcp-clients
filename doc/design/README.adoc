@@ -85,6 +85,9 @@ Seeing what needs the operator and going to work by name are use cases link:../.
 |link:shared/cleanup.adoc[Cleanup]
 |The one place where ended work is deleted, in both clients: the work history (archived plans and epics, logs of ended work, read reports, unenrolled projects) offered as a cleanup job when it is due, with its report `system.cleanup_due`, reached from the reports, the system view, and a released project; the job's summary and details, each item excludable; _Delete_ with its confirmation, _Ask me again in 3 days_, _Ignore_; the items kept for good and their release; the durations of the machine and a project's own; the technical residue the runtime removes by itself, as figures; what deleting leaves; its texts in link:shared/cleanup-texts.adoc[a part of their own].
 
+|link:shared/kit.adoc[The Kit]
+|What both clients show of the kit of skills and MCP servers: the machine's ecosystems, the machine's kit grouped by ecosystem, the intake with its refusal, a suspicious verdict and the confirmation of the labels, the technologies, the project's kit with its proposal and the checkout's skills, the epic's selection, and a task's kit with what it did not get.
+
 |link:shared/paired-devices.adoc[Paired Devices]
 |What both clients show of the browsers paired with the machine: the list with label, when and from where it was paired (`paired_from`: loopback or the network), when last used, and this one; rename, revoke, revoke all others (from the terminal client every device), turn the network listener off with the loopback listener left open; and the page of a revoked device.
 |===
