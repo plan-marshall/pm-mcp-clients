@@ -71,8 +71,8 @@ The analysis is link:../../../../plan-marshall-documentation/doc/articles/modern
 Guidance 1.0] in `plan-marshall-documentation`. In short:
 
 * The skill text is a command line (`npx -y ...@latest`); 70 of its 211 guides also contain `npx`. A skill like this
-  cannot be an extension skill of PM-MCP, whose checker refuses command lines. Taking such a pack into PM-MCP waits for
-  the intake of Milestone 14.
+  cannot be an extension skill of PM-MCP, whose checker refuses command lines. Taking such a pack into PM-MCP goes
+  through the intake of the kit, Milestone 14.
 * The effect figures (88 % of automated checks passed guided against 56 % unguided; one adopter 60.8 % to 94.0 %) are the
   vendor's and an adopter's own, not reproduced.
 * The web app has no native `<dialog>`: 8 files carry a hand-built `role="dialog"` (a search of `src`). The
