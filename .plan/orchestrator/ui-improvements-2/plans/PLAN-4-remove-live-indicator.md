@@ -67,11 +67,17 @@ stream gave up — has a stated, tested replacement that is not a permanent badg
 ## Claim Labels
 
 - OBSERVED: `LiveIndicator.svelte` renders from `$runtimeStore.streamState` and shows `Live`, `Connecting…`, `Reconnecting…` or `Offline` + `Try again` (`retryEventStream`); it is imported once, by `TopBar.svelte:11` and rendered at `:162` — read at `1d1e0295`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: LiveIndicator.svelte reads $runtimeStore.streamState (:20), imported only by TopBar.svelte:11, rendered :162
 - OBSERVED: `web.frame.live.offline` and `web.frame.live.retry` are also used by `Chat.svelte:659-661` — read at `1d1e0295`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: Chat.svelte:659 and :661 use web.frame.live.offline and .retry
 - OBSERVED: the design names the indicator at `doc/design/web-app/README.adoc:160` (anchor `<<live-state>>`) and by absence at `onboarding.adoc:41` — read at `1d1e0295`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: README.adoc:160 names the live indicator with the live-state anchor; onboarding.adoc:41
 - HYPOTHESIS: no other view reads `runtimeStore.streamState` for display — confirm or refute with `git grep -n "streamState" -- pm-web-app/src` (only `stores/runtime.ts`, tests and `chat/store.ts` were seen) (verify-at-outline)
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: git grep streamState: the display read is LiveIndicator.svelte:20 only; the other hits are internals, tests and the chat's own state
 - OBSERVED (read at `4c126e10`, 2026-12-14): no offline notice component exists; `ErrorState.svelte` has a generic act (`actionLabel` `:21`, `onAct` `:23`, `busy` `:25`), `FormStatus.svelte` is a result line only; `AppShell.svelte:75-78` renders the notices above `<main class="app-body">`; the stream reports `offline` after `STREAM_RETRY_LIMIT = 10` (`client.ts:5093-5097`, `:5233-5234`); `Chat.svelte:657-664` reads the chat store's own `streamState` (`chat/store.ts:1231-1232`), not the runtime store's
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: ErrorState.svelte:21/23/25, AppShell.svelte:75-78, client.ts STREAM_RETRY_LIMIT=10, Chat.svelte:657-664; no offline-notice component exists
 - Verify-first clause: before Deliverable 2, re-read `runtime.ts:1010-1025` (`retryEventStream`) and `AppShell.svelte`'s notices slot at HEAD.
+  - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 

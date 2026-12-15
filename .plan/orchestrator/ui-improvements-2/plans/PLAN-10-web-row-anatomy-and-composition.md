@@ -68,9 +68,13 @@ title and subtitle without space; Setup numbers its aspects 1–4, 7; the plan s
 ## Claim Labels
 
 - HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-5, findings VA-24 to VA-28 (VA-25 and VA-26 are major: row anatomy); cluster CL-6, findings VA-29 to VA-37 (VA-29 is major, VA-35 is polish: composition); which VA number belongs to which sentence is in the assessment document
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: visual-assessment-2026-12.adoc cluster mapping read (membership and severities); the visual state at HEAD was not re-observed
 - OBSERVED: `StatusLabel` already gets `fixed` in the three named lists at `1d1e0295` and at HEAD (`EpicView.svelte:1279`, `ProjectExplorerView.svelte:956`, `OverviewView.svelte:1478-1480`), so VA-24's proposed fix is a no-op (PLAN-1's three-layer landing analysis, re-read at those lines on 2026-12-13); its cause stays open
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: StatusLabel gets fixed at EpicView.svelte:1279, ProjectExplorerView.svelte:956, OverviewView.svelte:1478-1481
 - OBSERVED: the assessment document is in PLAN-1's pull request #829; the screenshot names are in inbox messages `claude-ui-visual-assessment-005` and `-006`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment document in #829; inbox -005 and -006 name the screenshots
 - HYPOTHESIS: the `Setup` aspects and the projects hint are drawn in `SettingsView.svelte` and `ProjectExplorerView.svelte` (verify-at-outline)
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: SettingsView.svelte:594 setupAspects and :1135-1140; ProjectExplorerView.svelte:1204 reorder_hint
 
 ## Expected Surface
 

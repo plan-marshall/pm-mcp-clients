@@ -68,10 +68,15 @@ route that names the unit and its level. Test-first throughout.
 ## Claim Labels
 
 - OBSERVED (re-read by the orchestrator at `9635b8dd`): the route builds `/designer?project=<id>` only (`pm-web-app/src/lib/routes.ts:508-510`); the left navigation rail has an entry `designer` (`pm-web-app/src/lib/shell/nav.ts:106`)
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: routes.ts:508-510 builds /designer?project= or /designer; nav.ts:106 has the entry
 - OBSERVED (read by a sub-agent, cited file and line): `ProjectExplorerView.svelte` carries no link or section to the designer; `SettingsView.svelte:1098-1101` has one head button to the designer and no list of units; `PlanView.svelte:785-787,2297-2299` has the head link `/designer?project=<id>`; the units are one flat `each` (`ProcessDesigner.svelte:1240`); _Insert_ appends (`:579`) and the present test asserts only `toContain` (`ProcessDesigner.test.ts:362-369`); `Tabs.svelte`, `RowMenu.svelte` exist; `process-designer.adoc:45` names `unit` and `level` already
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: no designer reference in ProjectExplorerView.svelte; SettingsView.svelte:1096-1102; PlanView.svelte:785-787, :2297-2299; ProcessDesigner.svelte:1240, insertBlock :579; ProcessDesigner.test.ts:362-369
 - HYPOTHESIS (PLAN-12's walk, not shown by reading; verify-at-outline): the 25 Tab stops of the palette, the 290/300 px column widths, the axe finding `landmark-unique`
+  - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: visual or runtime behaviour: not readable from files (the PLAN-12 walk measurements)
 - DECIDED (the operator, 2026-12-14): the route's `level` includes a read-only `compiled`; `process-designer.adoc` gives `project` and `machine` today and Deliverable 6 adds it
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: process-designer.adoc:45 gives level=project and level=machine only; the operator's decision itself is not checkable
 - Evidence: `.plan/temp/designer-review/shots/` of the main checkout (not committed): `W-W01-1440-en-light.png`, `W-W02-1440-en-light.png`, `W-W03-1440-en-light.png`, `W-W05-1440-en-light.png`, `W-W05-1024-en-light.png`, `W-W11-1440-en-light.png`, `walk-results.json`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: all six named screenshots exist in .plan/temp/designer-review/shots/; walk-results.json is one level up
 
 ## Expected Surface
 

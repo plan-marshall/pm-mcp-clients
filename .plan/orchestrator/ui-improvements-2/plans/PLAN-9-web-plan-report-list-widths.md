@@ -67,8 +67,11 @@ controls. Fix them with a test that fails first for each.
 ## Claim Labels
 
 - HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-3, findings VA-13, VA-14, VA-16, VA-17 (major), VA-19, VA-22 (plan and report widths); cluster CL-4, findings VA-15, VA-18, VA-20 (major; moved to PLAN-14 Deliverable 3 on the operator's word of 2026-12-14), VA-21, VA-23, VA-56 (squeezed columns and the phone); which VA number belongs to which sentence is in the assessment document
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: visual-assessment-2026-12.adoc cluster mapping read (membership and severities); the visual state at HEAD was not re-observed; PLAN-14.md:99 records VA-20 moved into its Deliverable 3
 - OBSERVED: the assessment document is in PLAN-1's pull request #829; the screenshot names are in inbox messages `claude-ui-visual-assessment-003` and `-004`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment document in #829; inbox archive -003 and -004 name the screenshots
 - HYPOTHESIS: the task page is drawn by `NodeNarrative` and `PlanView` or by a file the outline finds; `PairingView.svelte` and `CredentialEntry.svelte` carry the pairing and the credential acts (verify-at-outline)
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: PlanView.svelte:2617 renders NodeNarrative; PairingView.svelte and CredentialEntry.svelte exist; the rotate act is web.settings.credentials.rotate
 
 ## Expected Surface
 
