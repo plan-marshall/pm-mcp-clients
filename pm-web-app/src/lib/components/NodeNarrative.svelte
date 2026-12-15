@@ -328,22 +328,24 @@
   .node-narrative__outline {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  /* Every child task and outline row closes with the shared 1px rule, including the last. */
   .child-task,
   .child-node {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     width: 100%;
-    padding: var(--space-2);
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm, 4px);
-    background-color: var(--color-bg-surface);
+    padding-block: var(--space-2);
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
+    background-color: transparent;
     color: inherit;
     font-size: var(--text-xs);
     font-family: inherit;

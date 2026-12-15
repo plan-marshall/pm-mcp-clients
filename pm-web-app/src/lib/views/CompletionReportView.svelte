@@ -767,13 +767,15 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
   }
 
   .deliverable-item {
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 
@@ -796,6 +798,8 @@
 
   .replanning-item,
   .decision-item {
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
     line-height: 1.5;
   }
@@ -806,13 +810,15 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 0;
   }
 
   .own-call-item {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .own-call-head {
@@ -936,13 +942,15 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
   }
 
   .waste-item {
     display: grid;
     grid-template-columns: 180px 100px 1fr;
     gap: var(--space-3);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
     align-items: baseline;
   }

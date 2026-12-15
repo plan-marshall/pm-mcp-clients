@@ -682,6 +682,8 @@
     font-size: var(--text-base);
     font-weight: 600;
     margin: 0 0 var(--space-2);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .plans {
@@ -761,13 +763,15 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .read-back__row {
     display: flex;
     gap: var(--space-3);
     flex-wrap: wrap;
+    padding-block: var(--space-1);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 

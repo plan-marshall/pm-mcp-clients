@@ -67,7 +67,7 @@
   .harness-none__install {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
     margin-bottom: var(--space-4);
     list-style: none;
     padding: 0;
@@ -77,9 +77,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    background-color: var(--color-bg-subtle);
-    border-radius: var(--radius-md);
+    padding-block: var(--space-3);
+    background-color: transparent;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
   }
 
   .harness-install__name {

@@ -1810,7 +1810,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     margin: 0;
     padding: 0;
   }
@@ -1923,9 +1923,10 @@
     align-items: center;
     gap: var(--space-2);
     inline-size: 100%;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    padding-block: var(--space-2);
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
     background: none;
     color: var(--color-text-primary);
     text-align: start;
@@ -1956,7 +1957,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 0;
     margin: 0;
     padding: 0;
   }
@@ -1966,6 +1967,8 @@
     grid-template-columns: 1fr auto;
     align-items: center;
     gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .setting-row__label {
@@ -1985,7 +1988,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     margin: 0;
     padding: 0;
   }
@@ -1994,9 +1997,8 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-2);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-subtle);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .setup-step__number {

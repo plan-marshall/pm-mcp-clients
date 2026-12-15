@@ -1537,7 +1537,7 @@
   .workstream__rows {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .workstream__row {
@@ -1545,8 +1545,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-1) 0;
-    border-top: 1px solid var(--color-border);
+    padding: var(--space-2) 0;
+    border-block-end: 1px solid var(--color-border);
   }
 
   .workstream__wait {
@@ -1581,7 +1581,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     font-size: var(--text-sm);
   }
 
@@ -1590,6 +1590,8 @@
     align-items: center;
     gap: var(--space-2);
     flex-wrap: wrap;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .landing-item__pr {
@@ -1601,6 +1603,11 @@
     margin: 0;
     padding-left: var(--space-4);
     font-size: var(--text-sm);
+  }
+
+  .fact-list li {
+    padding-block: var(--space-1);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .epic-registers {
@@ -1633,15 +1640,15 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .event-item {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--color-border);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 

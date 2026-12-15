@@ -1497,7 +1497,7 @@
   .metrics-list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 0;
   }
 
   .metric-row {
@@ -1505,6 +1505,8 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
     gap: var(--space-4);
   }
@@ -1590,7 +1592,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .upgrade-step,
@@ -1598,6 +1600,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    padding-block: var(--space-1);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 

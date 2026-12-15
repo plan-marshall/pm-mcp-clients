@@ -301,6 +301,8 @@
     gap: var(--space-1);
     max-width: 100%;
     position: relative;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .chat-turn--operator {

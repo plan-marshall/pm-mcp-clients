@@ -1749,7 +1749,7 @@
   }
 
   .project-row {
-    border-bottom: 1px solid var(--color-border);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .project-row--pinned {
@@ -1821,7 +1821,7 @@
   .epic-cards {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 0;
   }
 
   .plan-card,
@@ -1869,7 +1869,7 @@
     border-top: 1px solid var(--color-border);
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
   }
 
   .nested-plan-row {
@@ -1889,10 +1889,11 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    background: var(--color-bg-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    padding-block: var(--space-2);
+    background: transparent;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
     font-size: var(--text-sm);
   }
 

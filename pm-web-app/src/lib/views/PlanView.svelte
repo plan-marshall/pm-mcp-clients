@@ -3001,19 +3001,21 @@
   .tasks-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 4px 0 4px var(--space-4);
+    gap: 0;
+    padding: 0 0 0 var(--space-4);
   }
 
+  /* Every child task closes with the shared 1px rule, including the last. */
   :global(.task-row) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2);
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-    background-color: var(--color-bg-subtle);
+    padding-block: var(--space-2);
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
+    background-color: transparent;
     color: inherit;
     text-decoration: none;
     cursor: pointer;
@@ -3025,12 +3027,11 @@
   }
 
   :global(.task-row):hover {
-    background-color: var(--color-bg-raised);
+    background-color: var(--color-bg-subtle);
   }
 
   :global(.task-row--selected) {
     background-color: var(--color-brand-subtle);
-    border-color: var(--color-brand);
   }
 
   .task-glyph {

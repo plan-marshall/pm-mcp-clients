@@ -509,11 +509,13 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .review-modal__list li {
     margin: 0;
+    padding-block: var(--space-1);
+    border-block-end: 1px solid var(--color-border);
   }
 
   /* A row is a Button; its three parts stand one under the other, and the whole row is the target. */

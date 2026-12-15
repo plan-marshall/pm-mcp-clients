@@ -842,12 +842,8 @@
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-5);
-    border-bottom: 1px solid var(--color-border);
+    border-block-end: 1px solid var(--color-border);
     transition: background-color var(--duration-fast) var(--ease-standard);
-  }
-
-  .item-row:last-child {
-    border-bottom: none;
   }
 
   .item-row--excluded {

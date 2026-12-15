@@ -1657,15 +1657,17 @@
   .items-list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding-left: var(--space-3);
+    gap: 0;
+    padding-left: 0;
   }
 
+  /* The shared list rule closes every report row including the last; the nested indent is gone. */
   .report-card {
-    background: var(--color-bg-subtle);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-3) var(--space-4);
+    background: transparent;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
+    padding: var(--space-3) 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
