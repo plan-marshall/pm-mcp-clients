@@ -48,10 +48,10 @@ place, make the three sites and the terminal agree, and make the tests able to f
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a test goes red when `lastScrollKey` is removed or the landing report states why it was removed; a `RowLayoutTest` case covers the keep path; `text-guard.spec.js` passes `plan(s) done` and fails `a) b) c)` (evidence order: `test-first`).
 6. **The designer mock reaches its states with goto (DE-33, from PLAN-12)**
-   - What: the mock's designer states are reachable by `goto` on a running mock, not only from the scenario's start state: `DesignerRegistry.init` is called from the scenario switch and `reset`, never from `goToState`, so a `goto` to `designer.empty-catalogue`, `designer.unit-invalid` or `designer.no-project` leaves the registry as the start state seeded it. Seed it from the goto target.
+   - What: the mock's designer states are reachable by `goto` on a running mock, not only from the scenario's start state: `DesignerRegistry.init` is called from the scenario switch and `reset`, never from `goToState`, so a `goto` to `designer.empty-catalogue`, `designer.unit-invalid` or `designer.no-project` leaves the registry as the start state seeded it. **Decided by the operator 2026-12-15:** a `goto` seeds the registry from the goto target; a RESET always returns to the START state of the scenario (never to the goto target), as it does today.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core
-   - Done when: a mock test reaches each of `designer.empty-catalogue`, `designer.unit-invalid` and `designer.no-project` by `goto` on a running mock and asserts its facts; the registry is seeded only from the scenario's start state today (`DesignerRegistry.init` is called from the scenario switch and `reset`, not from `goToState`, so a reset also reseeds from the start state, never from the goto target) (evidence order: `test-first`).
+   - Done when: a mock test reaches each of `designer.empty-catalogue`, `designer.unit-invalid` and `designer.no-project` by `goto` on a running mock and asserts its facts; one further test covers the reset path: after a `goto` to one of those states a reset returns the registry to the scenario's START state, not to the goto target. Today the registry is seeded only from the scenario's start state (`DesignerRegistry.init` is called from the scenario switch and `reset`, not from `goToState`); after the change `init` also runs from `goToState` with the goto target, and `reset` still seeds from the start state (evidence order: `test-first`).
 
 ## Standing Constraints
 
@@ -96,10 +96,11 @@ place, make the three sites and the terminal agree, and make the tests able to f
 
 ## Dependencies and Sequencing
 
-- Depends on: none
-- Overlaps with: PLAN-5, PLAN-28 and the area plans of WS-03 on `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte` and `WorkListColumn.svelte` (measured with `corpus cross-check` after staging; the figure is in the epic's queue annotation). It changes how rows are counted, they change how rows look: the web chain runs serially as PLAN-5, 8, 9, 10, 6, 11 (PLAN-28, which draws the identity marks in the views and follows PLAN-6, also touches `InboxView.svelte` and `ReportsView.svelte`), and this plan takes its hunks in the four shared files as separate hunks.
+- Depends on: PLAN-5
+- The two share four code files, `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte` and `WorkListColumn.svelte`; this plan starts after PLAN-5 has merged and re-reads it.
+- Overlaps with: PLAN-5, PLAN-28 and the area plans of WS-03 on `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte` and `WorkListColumn.svelte` (measured with `corpus cross-check` after staging; the figure is in the epic's queue annotation). It changes how rows are counted, they change how rows look: the web plans run PLAN-4, 5 and 16 as the first wave and then serially as PLAN-7, 8, 9, 10, 6, 11 (PLAN-28, which draws the identity marks in the views and follows PLAN-6, also touches `InboxView.svelte` and `ReportsView.svelte`), and this plan takes its hunks in the four shared files as separate hunks.
 - Deliverable 1's decision was taken by the operator on 2026-12-14 (`running` strictly); nothing is asked at the outline.
-- Order (the operator, 2026-12-14): runs in the first wave beside PLAN-4, PLAN-5 and PLAN-13 (four code files shared with PLAN-5, below the five-file threshold: take the hunks as two).
+- Order (the operator, 2026-12-14, aligned 2026-12-15): runs after the first wave (PLAN-4, PLAN-5, PLAN-16) and is the first of the serial chain PLAN-7, 8, 9, 10, 6, 11; it no longer runs beside PLAN-5 (four code files shared with PLAN-5, below the five-file threshold: take the hunks as two, rebased on PLAN-5's merge). PLAN-13 runs after PLAN-5 and is not beside this plan. PLAN-3 is parked and outside the order.
 - Adjacent to: the epic's register section E, which holds the minors and infos of the same messages and of `ui-improvements-orchestrator-003` and `-004`; a later leftover is added here with `corpus append-deliverable` while the plan is staged.
 
 ## Hand-Off Command

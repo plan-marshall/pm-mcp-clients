@@ -69,7 +69,7 @@ The four questions that changed the Audit Notary plan's design, answered for thi
 
 | Question | Decision |
 |---|---|
-| The help key | `?`, switchable off by the single-key setting; also reachable from the command palette. Alternative: `Ctrl/Cmd+/` (always has a modifier, needs no switch). |
+| The help key | `?`, switchable off by the single-key setting; also reachable from the command palette. |
 | Where the key-hints switch lives | One general setting in Settings; any in-page toggle of the hints writes the same setting. |
 | Go to a lens | `g`, then the item's position in the rail (1-9); the same keys in `en` and `de`; follows the rail's configured items. Letters of lens names are rejected because they differ per language. |
 | Closing the help with the keyboard | One Escape press, always. Two presses are never accepted: a tooltip or hover advisory shows only on `:focus-visible` focus and never cancels Escape. Deliverable 6's check states what the app does today and the fix makes it one press. |
@@ -137,7 +137,7 @@ The four questions that changed the Audit Notary plan's design, answered for thi
 - Overlaps with: PLAN-13, PLAN-14, PLAN-15 (`ProcessDesigner.svelte` and its test: this plan runs after all three and moves only the designer's global keys; a widget key of the rail, the outline, the lists or a drawer is not moved), PLAN-5 (`DecisionView.svelte`, `SettingsView.svelte`: this plan their key handlers and one setting, PLAN-5 their list styles), PLAN-3 (`DecisionView.svelte`, parked), PLAN-4 (`TopBar.svelte`: it removes the live badge; `AppShell.svelte`: it adds the offline notice to the notices slot, this plan the skip link before the rail; two hunks)
 - Adjacent to: `ChatPanel.svelte` (its Escape handler is not touched here); the element-level keys of the form fields stay with their elements.
 - The four decisions above were taken by the operator on 2026-12-14; nothing is held.
-- Order (the operator, 2026-12-14): after PLAN-4 (`TopBar.svelte`) and after PLAN-13, PLAN-14 and PLAN-15. The designer plans bind their keys on the element; Deliverable 3's sweep moves their global keys (`Alt`+`O` of PLAN-13 and the global keys PLAN-14 and PLAN-15 add) into `shortcuts.ts`; their widget keys (the tree's and the lists' arrows, `Enter`, `Escape` inside a widget) stay on the element (the operator, 2026-12-14).
+- Order (the operator, 2026-12-14; the run order of the web plans, 2026-12-15: PLAN-4, 5 and 16 first wave; then 7, 8, 9, 10, 6, 11 serial; PLAN-13 after PLAN-5, then PLAN-14, then PLAN-15, then this plan): after PLAN-4 (`TopBar.svelte`) and after PLAN-13, PLAN-14 and PLAN-15, which run in that order. PLAN-3 is parked and outside the order; it stays a possible later overlap (`DecisionView.svelte`). The designer plans bind their keys on the element; Deliverable 3's sweep moves their global keys (`Alt`+`O` of PLAN-13 and the global keys PLAN-14 and PLAN-15 add) into `shortcuts.ts`; their widget keys (the tree's and the lists' arrows, `Enter`, `Escape` inside a widget) stay on the element (the operator, 2026-12-14).
 
 ## Hand-Off Command
 

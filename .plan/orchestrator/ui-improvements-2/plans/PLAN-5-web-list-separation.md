@@ -25,28 +25,26 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
      in the Claim Labels; it is a lead, not the answer). For each list type: file and line, what an element is, how it separates today (gap, rule,
      tint, card, nothing), and a screenshot at 1440 px in the dark and the light theme. Look at the Audit Notary reference page in the browser
      and write down what makes its elements read as separate (rule, tint, spacing, hover band, marker); the Audit Notary app is a reference to
-     look at, never code to copy. Write the result to `doc/claude_review/ux/list-separation-inventory.adoc` (new; the folder holds the other
+     look at, never code to copy. The inventory states which reference it used: the Audit Notary page at `127.0.0.1:5173` may be unreachable and
+     the seed files `lists-dark.json` and `lists-light.json` may be gone; if the page is not reachable the inventory and the landing report say so
+     and the plan carries on with the operator's description, and the text of this spec is the authority. Write the result to `doc/claude_review/ux/list-separation-inventory.adoc` (new; the folder holds the other
      reviews).
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
-   - Done when: the document lists at least every file named in the Claim Labels plus every further one the walk finds, each with the separation it has today; a count of list types is stated with how it was measured; the measured inventory of PLAN-1 (`lists-dark.json` and `lists-light.json`, 118 lists per theme, in `.plan/temp/1_review/` of the main checkout, a local git-ignored folder that may be gone) seeds the walk when it is still there, and the Audit Notary observation of VA-53 (below) is already made and need not be repeated (evidence order: `none`).
+   - Done when: the document lists at least every file named in the Claim Labels plus every further one the walk finds, each with the separation it has today; a count of list types is stated with how it was measured; the measured inventory of PLAN-1 (`lists-dark.json` and `lists-light.json`, 118 lists per theme, in `.plan/temp/1_review/` of the main checkout, a local git-ignored folder that may be gone) seeds the walk when it is still there, and the Audit Notary observation of VA-53 (below) is already made and need not be repeated; the document and the landing report state which reference was used, and say so when the Audit Notary page or the seed files were not reachable (evidence order: `none`).
 2. **One separation rule in the design**
    - What: from the inventory, state the rule in `doc/design/web-app/components.adoc` (a section "Lists and rows") and name the tokens it uses: the
      separator between elements of a flat list (a `1px` rule in `--color-border` or a tint step), the card list (gap and card edge), the grouped list
      (group head and its elements), the table (row rule, header), and the selected/hover state that must not erase the separation. The rule takes
-     no new colour: `theme-readability.adoc` lists the tokens, and a separator must stay readable in both themes at the contrast the document
-     requires for a divider — but it sets NONE for `--color-border` (`theme-readability.adoc:42`; only `--control-border` at 3:1, `:72`), so state the contrast basis
-     explicitly and cite no figure the design does not hold. State the separation as STRUCTURE: a rule under every element including the last, one title at a
+     no new colour and no new token: it uses the tokens `theme-readability.adoc` already lists (it sets NO contrast for `--color-border`, `theme-readability.adoc:42`; only `--control-border` at 3:1, `:72`), and it cites no contrast figure the design does not hold. State the separation as STRUCTURE ONLY: a rule under every element including the last, one title at a
      common left edge, one fixed row rhythm (title, then an act row), no hover tint that erases it. PLAN-1 measured (VA-53, at `1d1e0295`): the app's rule is
      1.2:1 light on the app ground and 1.29:1 on the surface, 1.45:1 and 1.33:1 dark, a card's tint 1.07:1 to 1.12:1; the Audit Notary reference rule is 1.38:1
-     and still separates, by that structure. **Contrast basis, decided by the operator 2026-12-14:** no contrast figure is set for a separator; the
-     separation is structural, and the section says so explicitly. The browser check of Deliverable 5 measures the result against the Audit Notary reference;
-     only if structure alone still reads too weak there, a new token `--color-divider` for list rules only is added (a value of the existing neutral scale, no new
-     hue; `--color-border` is not changed), and the landing report says which of the two was taken. Link it from `README.adoc` and name the operator's reference
+     and still separates, by that structure. **Contrast basis, decided by the operator 2026-12-14 and confirmed 2026-12-15:** no contrast figure is set for a separator; the
+     separation is structural only, and the section says so explicitly. There is NO new token `--color-divider` and `--color-border` is not changed. The browser check of Deliverable 5 looks at the result against the Audit Notary reference; if structure alone reads too weak in some place, that place is recorded as a leftover for the orchestrator in the landing report, never as an amendment of the rule. Link it from `README.adoc` and name the operator's reference
      as the motivation.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc
-   - Done when: the section names one rule per list family of Deliverable 1 and no family is left without one; `theme-readability` still passes; the section states that no separator contrast is required and the separation is structural, or, when Deliverable 5 needed it, names `--color-divider` with its measured contrast in `theme-readability.adoc` (evidence order: `none`).
+   - Done when: the section names one rule per list family of Deliverable 1 and no family is left without one; `theme-readability` still passes; the section states that no separator contrast is required and the separation is structural only (evidence order: `none`).
 3. **The shared pieces carry the rule**
    - What: put the rule into the pieces that already exist rather than into every view: `DataTable`, `KeyValueList`, `WorkListColumn`, `RowLink`,
      `RowMenu`, `SourceList`, `Card` (for a card list), and one shared style for a plain list row where none exists (a `Card`-like piece is
@@ -67,14 +65,14 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
    - Done when: the vocabulary lint and the component tests pass; `reports.spec.js` and `work-list.spec.js` pass; the landing report lists each view changed or left, with the reason, the views added from VA-52 included (evidence order: `test-first`).
 5. **Browser check**
    - What: every view of Deliverable 4 at 1440, 1024 and 390 px, `en` and `de`, light and dark, with at least five elements in each list and the
-     longest title the mock offers; one `theme-readability` run for the separator colour; one before/after pair of the reports view in the landing report.
+     longest title the mock offers; one `theme-readability` run (no separator colour is added, the run proves the tokens in use still pass); any place where structure alone still reads too weak is listed under `## Left for the orchestrator` in the landing report; one before/after pair of the reports view in the landing report.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each place checked and what was seen (evidence order: `none`).
 
 ## Standing Constraints
 
-- **Stop-rule (the 100-file limit).** If the inventory shows that Deliverables 3 and 4 would change more than 100 files, finish Deliverables 1 and 2, apply 3, apply 4 to the views the operator reads most (reports, inbox, decisions, work lists, explorer) until 90 files, and record the rest under `## Left for a second plan` in the landing report.
+- **Stop-rule (one number: 90 files).** Build up to 90 files across Deliverables 3 and 4 and record the rest under `## Left for a second plan` in the landing report: finish Deliverables 1 and 2, apply 3, apply 4 to the views the operator reads most (reports, inbox, decisions, work lists, explorer) until 90 files are changed, and leave the remaining views for the second plan.
 - **Svelte standards (the operator, 2026-11-29).** Before the first change to a `.svelte` file or a Svelte module, load the skill `svelte-core-bestpractices` and apply it beside `pm-dev-frontend`. It is a global skill without a bundle, deliberately NOT on the `Skills:` lines (the lane would stop with `named_skill_not_found`). A harness that cannot load it is a blocker reported to the operator. Where it and this repository disagree, the repository wins. The landing report states `skills added: svelte-core-bestpractices, modern-web-guidance, reason: operator standing rule 2026-11-29`.
 - **Modern Web Guidance (the operator, 2026-11-29).** Before the first change to HTML, CSS or client-side code of `pm-web-app`, also load the global skill `modern-web-guidance` (`pm-web-app/doc/developer/modern-web-guidance.adoc`); use only its `search` and `retrieve`, with `DISABLE_TELEMETRY=1`; never `legacy-scan`, `set-allow-volatile-features` or `set-allow-origin-trials`, never commit a `.mwgrc`. Adapt a guide to Svelte, never paste it, never let it add a dependency. Name the guides applied in the landing report.
 - **Layout evidence (the operator, 2026-12-14).** The component tests run in jsdom with no component CSS and no layout (`vite.config.ts:162-194`; every geometry unit test today mocks its numbers), so a claim about geometry (one line, wraps, cut, an edge, fits, a width) is never asserted by a component test or a computed style there. A MAJOR finding's geometry is asserted first-failing in Playwright at its named width (`boundingBox`, `scrollWidth <= clientWidth`, a height against the line height; the helpers `expectNoHorizontalOverflow` and `expectWithinViewport` of `pm-web-e2e/tests/mobile.spec.js:31-42` are the pattern). Every other geometry claim is asserted by markup or class in the component test plus the component's `<style>` rule read through `stylesheetOf` (`pm-web-app/src/lib/test/stylesheet.ts`), and shown in the browser check.
@@ -90,8 +88,8 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 - OBSERVED: about 50 `.svelte` files under `pm-web-app/src` carry `<ul>`, `<ol>`, `<li>`, `role="list"` or `role="listbox"` (the grep `grep -rlE "<ul|<ol|<li|role=\"list\"|role=\"listbox\"" --include=*.svelte pm-web-app/src` at `1d1e0295`); the components that are lists by name include `DataTable`, `KeyValueList`, `WorkListColumn`, `SourceList`, `RowLink`, `RowMenu`, `StepBar`, `Breadcrumb`
 - OBSERVED: `doc/design/web-app/components.adoc` names no list-separation rule (`grep -n "separator\|divider" doc/design/web-app/*.adoc` finds the border token and the nested-card divider only) — read at `1d1e0295`
 - HYPOTHESIS: the Audit Notary reference page separates its elements by a rule or a tint rather than by gap alone — confirm or refute by looking at the page in the browser (verify-at-outline); the reference is another project's app and may have moved: if it is not reachable, say so in the inventory and take the operator's description as the reference
-- HYPOTHESIS (Provenance, folded in 2026-12-13 from inbox message `claude-ui-visual-assessment-010`, PLAN-1's walk of every route at 1440/1024/390 px in both themes at `1d1e0295`; read by that session, not yet re-read here — verify-at-outline): VA-52 the lists named in Deliverable 4's added views are separated by space alone or not at all; VA-53 `theme-readability.adoc` sets no contrast for `--color-border`, so Deliverable 2's "the contrast the document requires for a divider" has no figure to point at.
-- Verify-first clause: before Deliverable 3, re-read `theme-readability.adoc` for the divider contrast; a separator colour that fails it is a defect of the rule, not a licence to add a colour.
+- HYPOTHESIS (Provenance, folded in 2026-12-13 from inbox message `claude-ui-visual-assessment-010`, PLAN-1's walk of every route at 1440/1024/390 px in both themes at `1d1e0295`; read by that session, not yet re-read here — verify-at-outline): VA-52 the lists named in Deliverable 4's added views are separated by space alone or not at all; VA-53 `theme-readability.adoc` sets no contrast for `--color-border`; Deliverable 2 therefore states the separation as structure only and sets no contrast figure.
+- Verify-first clause: before Deliverable 3, re-read `theme-readability.adoc` to confirm it sets no contrast for `--color-border`; the rule is structural only and adds no colour or token.
 
 ## Expected Surface
 
@@ -119,6 +117,7 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 - OBSERVED: `pm-web-app/src/lib/components/NodeNarrative.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/PlanSettingsModal.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/StepBar.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/Chat.svelte` (the chat transcript, Deliverable 4)
 - OBSERVED: `pm-web-app/src/lib/shell/CommandPalette.svelte`
 - OBSERVED: `doc/design/web-app/theme-readability.adoc`
 - OBSERVED: `pm-web-e2e/tests/reports.spec.js`
@@ -128,9 +127,9 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 ## Dependencies and Sequencing
 
 - Depends on: none
-- Overlaps with: PLAN-2 (`DecisionView.svelte`, `SettingsView.svelte`; PLAN-2 touches their key handlers and one setting, this plan their list styles: sequence them or take the conflicts as two hunks), PLAN-3 (`EpicView.svelte`, `DecompositionReviewView.svelte`, `EpicDecompositionView.svelte`, `StartView.svelte`, parked), PLAN-7 and PLAN-28 (`OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte`, `WorkListColumn.svelte`; PLAN-28, which draws the identity marks in the views, also `InboxView.svelte` and `ReportsView.svelte`). The serial order of the chain is PLAN-5, then PLAN-8, PLAN-9, PLAN-10, PLAN-6, PLAN-11; PLAN-7 takes its hunks in those files as separate hunks
+- Overlaps with: PLAN-2 (`DecisionView.svelte`, `SettingsView.svelte`; PLAN-2 touches their key handlers and one setting, this plan their list styles: sequence them or take the conflicts as two hunks), PLAN-3 (`EpicView.svelte`, `DecompositionReviewView.svelte`, `EpicDecompositionView.svelte`, `StartView.svelte`, parked), PLAN-7 and PLAN-28 (`OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte`, `WorkListColumn.svelte`; PLAN-28, which draws the identity marks in the views, also `InboxView.svelte` and `ReportsView.svelte`). The run order of the web plans (the operator, 2026-12-15) is PLAN-4, PLAN-5 and PLAN-16 as the first wave, then PLAN-7, PLAN-8, PLAN-9, PLAN-10, PLAN-6, PLAN-11 serially, PLAN-13 after this plan, then PLAN-14, PLAN-15 and PLAN-2, and PLAN-28 last; PLAN-7 takes its hunks in those files as separate hunks
 - Adjacent to: the visual assessment (PLAN-1) may add list findings; they fold into this plan's inventory rather than a second plan. The designer and the plan's process tree are left to PLAN-13 and PLAN-14 (the operator, 2026-12-14); those two plans depend on this plan's Deliverable 2 (the list rule in `components.adoc` § Lists and rows), which they apply, and PLAN-8 follows this plan.
-- Order (the operator, 2026-12-14): runs in the first wave beside PLAN-4 and PLAN-7; PLAN-13 and PLAN-14 follow once Deliverable 2 has landed; PLAN-8, then PLAN-9, PLAN-10, PLAN-6 and PLAN-11 follow it one at a time.
+- Order (the operator, 2026-12-14, aligned 2026-12-15): runs in the first wave beside PLAN-4 and PLAN-16 (PLAN-7 follows the first wave, it is no longer beside this plan); PLAN-13 follows once Deliverable 2 has landed, then PLAN-14, PLAN-15 and PLAN-2; PLAN-7, PLAN-8, PLAN-9, PLAN-10, PLAN-6 and PLAN-11 follow the first wave one at a time. PLAN-3 is parked and outside the order, a possible later overlap.
 
 ## Hand-Off Command
 

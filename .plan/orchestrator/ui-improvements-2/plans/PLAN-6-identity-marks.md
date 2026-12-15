@@ -8,7 +8,7 @@ workstream: WS-03
 > decided the same day. This spec is SELF-SUFFICIENT: every rule of the agreed scheme is written out below (§ The Agreed Scheme). The boards are a
 > visual reference only; they are local files of the operator's machine, git-ignored, never committed and never published:
 > `/Users/oliver/git/pm-mcp-clients/.plan/temp/1_plans_epics/boards/final-board.png` (the final board, with `boards.html` beside it as its
-> source) and the two rounds before it under `archive/round-1/` and `archive/round-2/`. **It adds no dependency.** Three deliverables: the style
+> source) and the two rounds before it under `archive/round-1/` and `archive/round-2/`. **The boards and `tones.mjs` are decoration only and may be unreachable on the machine that runs this plan: the tables of § The Agreed Scheme below (the ten identity colours, the six tones with their stated contrast minima, the glyph names) are the SOLE authority.** **It adds no dependency.** Three deliverables: the style
 > guides, the two mark components with their tokens and the glyph set, and a browser check of the components page. The mark on the wire, in the mock
 > and in the terminal, the places where projects and epics are named, and the operator's choice of the mark are PLAN-28, which follows this plan
 > and on core's answer to the request filed by the orchestrator.
@@ -42,7 +42,7 @@ to a tone of the project's colour and may be changed at setup; the six open poin
    name, the terminal and search. Two projects may pick the same glyph; only the letters must be unique. The set: 24 glyphs drawn for the app on
    the icon contract (24 grid, 1.5 stroke, `currentColor`, original line art); shapes that already mean something in the app are left out
    (flag, gear, lock, clock, cube, layers, play, bell, clipboard, star). The board's set (feather, wave, mountain, flame, drop, key, compass,
-   anchor, cup, moon, cloud, rocket, bridge, leaf, gem, tree, fish, sprout, bolt, spark, planet, and three more) is the reference.
+   anchor, cup, moon, cloud, rocket, bridge, leaf, gem, tree, fish, sprout, bolt, spark, planet, and three more) is the reference. The three further names, **added in the fourth grill-run on the plans, 2026-12-15** so the operator can swap them (they fit the list's style and are none of the excluded shapes): `shell`, `lantern`, `kite`. The 24 names are therefore feather, wave, mountain, flame, drop, key, compass, anchor, cup, moon, cloud, rocket, bridge, leaf, gem, tree, fish, sprout, bolt, spark, planet, shell, lantern, kite.
 5. **Colours.** Ten identity colours for projects, one hue in both themes: a dark fill with white letters in the light theme, a light fill with
    ink letters (`#0e1116`) in the dark theme; letters on every fill at least 4.71:1. Proposed: the least-used colour among active projects;
    from the eleventh project the colours repeat and the letters carry it.
@@ -93,9 +93,8 @@ to a tone of the project's colour and may be changed at setup; the six open poin
      `doc/design/web-app/components-identity.adoc` (the marks, letters, glyph, colours, tones, sizes, forced colours — the components' contract),
      the identity register added to `#tag-colour` and to the colour section of `README.adoc` as a fourth register beside state, reason and kind, the
      project and epic kind icons' rows of `#kind-mark` changed to "the mark replaces it in rows of projects/epics", the ten identity and six tone
-     tokens in `theme-readability.adoc`'s table, the fields of ② Identity and ② Ready in the shared documents with their texts
-     (`*-texts.adoc`), and `[CL]`/`[RH]` in the terminal documents. **The board:** the guides draw their figures as SVG in
-     `doc/resources/diagrams/` (e.g. `web-component-kind-mark.svg`), not as raster; so the board itself is not committed, and the figures the
+     tokens in `theme-readability.adoc`'s table, and `[CL]`/`[RH]` in the terminal documents. **Visual scheme only (the operator, 2026-12-15):** the guides state the tile, the letters or the glyph, the ten identity colours, the six epic tones, the glyph set and the placement (§ The Agreed Scheme items 1, 2, 4 to 10); they do NOT write the uniqueness rule (letters unique among the active projects of the machine), the proposal's derivation as a rule of the fields, or the machine-local rule (items 3 and 11) into `doc/design/shared/project-onboarding.adoc`, `starting-work.adoc` or `starting-work-texts.adoc`: those documents, the fields of ② Identity and ② Ready and their texts belong to PLAN-28, which owns them. **The board:** the guides draw their figures as SVG in
+     `doc/resources/diagrams/` (e.g. `web-component-kind-mark.svg`), not as raster; so the board itself is not committed (it may be unreachable; the scheme's tables are the authority), and the figures the
      guide needs (the two marks at 20/24/32/48 px in light and dark; the palette with the tones) are redrawn as SVG following
      `pm-documents:ref-svg-diagrams`, with the board as the visual reference. If the read shows a guide already carries raster figures of this
      kind, say so in the landing report and choose by that convention instead.
@@ -113,10 +112,10 @@ to a tone of the project's colour and may be changed at setup; the six open poin
      every fill and tone in both themes.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a unit test computes the letter contrast of every identity fill and every tone of all ten hues in both themes from the tokens and
+   - Done when: a unit test computes the letter contrast of every identity fill and every tone of all ten hues in both themes from the tokens (not from `tones.mjs` or the boards, which may be unreachable) against the figures of the spec's tables, and
      asserts at least 4.71:1 for the letters on each of the ten identity fills (the figure of § The Agreed Scheme item 5) and at least 5.66:1 for the
      letters on every tone of all ten hues (the figure of item 6), and fails when a token is changed to a value below its figure; a unit test asserts each mark's accessible name is its letters
-     with a glyph shown and without; a test asserts no glyph of the set is one of the excluded shapes by name (evidence order: `test-first`).
+     with a glyph shown and without; a test asserts the set holds exactly the 24 names of § The Agreed Scheme item 4 and no glyph of the set is one of the excluded shapes (flag, gear, lock, clock, cube, layers, play, bell, clipboard, star) by name (evidence order: `test-first`).
 3. **Browser check**
    - What: the components page with both marks at 20, 24, 32 and 48 px, the ten identity fills and the six tones of each hue, a glyph mark and a
      letters mark, in light and dark and in forced colours, at 1440 and 390 px; the 16 px favicon drawing next to its letters; the `test:theme` run for
@@ -151,8 +150,6 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 - OBSERVED: `doc/design/web-app/README.adoc` [append]
 - OBSERVED: `doc/design/web-app/theme-readability.adoc`
 - OBSERVED: `doc/design/web-app/workflow-visual-language.adoc`
-- OBSERVED: `doc/design/shared/project-onboarding.adoc`
-- OBSERVED: `doc/design/shared/starting-work.adoc`
 - OBSERVED: `doc/design/terminal-client/15-overview.adoc`
 - OBSERVED: `doc/design/terminal-client/17-projects.adoc`
 - OBSERVED: `doc/resources/diagrams/web-component-identity-marks.svg` (new)
@@ -161,11 +158,17 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 - OBSERVED: `pm-web-app/src/lib/components/EpicMark.svelte` (new)
 - OBSERVED: `pm-web-app/src/lib/icons/identity/` (new)
 - OBSERVED: `pm-web-app/src/routes/dev/components/+page.svelte`
+- OBSERVED: `pm-web-app/src/styles/tokens.test.ts` (the identity token and contrast test beside it; a new test file in `src/styles/` is the outline's choice)
+- OBSERVED: `pm-web-app/src/lib/components/ProjectMark.test.ts` (new)
+- OBSERVED: `pm-web-app/src/lib/components/EpicMark.test.ts` (new)
+- OBSERVED: `pm-web-e2e/tests/theme-readability.spec.js` (the theme-readability audit covers every fill and tone, Deliverables 2 and 3)
+- HYPOTHESIS: `pm-web-app/static/` (the 16 px favicon drawing, a new file beside `brand-mark.svg`), `pm-web-app/src/lib/favicon.ts`, `pm-web-app/src/lib/favicon.test.ts` and `pm-web-app/src/app.html` (the `<link rel="icon">` at `:6`) — touched only if the 16 px drawing is wired in; otherwise the drawing is delivered as the file alone (verify-at-outline)
+- Not on the surface (the operator, 2026-12-15): `doc/design/shared/project-onboarding.adoc`, `starting-work.adoc` and `starting-work-texts.adoc`; PLAN-28 owns them.
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-5, PLAN-8, PLAN-10
-- Order (the operator, 2026-12-14): the serial chain of the web plans is PLAN-5, 8, 9, 10, 6, 11: this plan runs after PLAN-5, PLAN-8 and PLAN-10 and before PLAN-11.
+- Depends on: PLAN-5, PLAN-8, PLAN-9, PLAN-10
+- Order (the operator, 2026-12-14, aligned 2026-12-15): the web plans run PLAN-4, 5 and 16 as the first wave, then 7, 8, 9, 10, 6, 11 serially: this plan runs after PLAN-5, PLAN-8, PLAN-9 and PLAN-10 and before PLAN-11. PLAN-28 waits for core's answer and for PLAN-6, PLAN-16, PLAN-8 and PLAN-10. PLAN-3 is parked and outside the order.
 - PLAN-28 follows this plan and needs it landed: it places the `ProjectMark` and `EpicMark` components and the tokens landed here, and carries the mark on the wire, in the mock and in the terminal, and the operator's choice of it. PLAN-16 (_Epic settings…_) is PLAN-28's prerequisite, not this plan's.
 - Overlaps with (from the declared surfaces, after the split): PLAN-5 (`doc/design/web-app/README.adoc` [append] and `theme-readability.adoc`: documents only; whichever runs second re-reads the other's merge), PLAN-4 (`README.adoc`: the top-bar sentence against the colour section), PLAN-2 (`README.adoc` [append]: a link row against the identity register). No code file is shared; the view files PLAN-5 and PLAN-7 change are placed by PLAN-28.
 - Adjacent to: PLAN-28, which carries the wire part and builds to core's answer to the request.

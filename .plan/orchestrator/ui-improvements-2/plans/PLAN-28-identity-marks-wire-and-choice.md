@@ -9,8 +9,9 @@ workstream: WS-03
 > boards are a visual reference only, local files of the operator's machine, git-ignored, never committed and never published. This spec is
 > SELF-SUFFICIENT for what it builds. **It adds no dependency.** Three deliverables.
 >
-> **Emit only after core's answer to the filed request (`ui-improvements-orchestrator-002`) is recorded in this spec (§ Core's Answer); build to core's
-> answer. Until then the real runtime sends no mark and clients show the kind icon / print no brackets.**
+> **STAGED BUT NOT EMIT-READY. The orchestrator must NOT emit this plan until core's answer to the filed request
+> (`ui-improvements-orchestrator-002` in `pm-mcp-core-closure`) is recorded in this spec (§ Core's Answer); build to core's answer. Until then the real
+> runtime sends no mark and clients show the kind icon / print no brackets.**
 
 ## Objective
 
@@ -114,14 +115,18 @@ build to what is recorded here. A conflict between it and § The Agreed Scheme i
      again), *Mark* (tabs *Letters* | *Glyph*, opening on *Letters*; *Glyph* shows the grid of the set), *Colour* (a project: the ten colours, the
      proposal marked; an epic: first the six tones of the project's colour, then *Other colours*, and the line "The tile behind always takes the
      project's colour"); a preview at 20/24/32/48 px with the marks beside it. The same fields in the project's settings section (`ProjectExplorerView.svelte:1540`,
-     `getProjectSettings`/`saveProjectSettings`) and in _Epic settings…_, the epic's dialog PLAN-16 builds (the operator, 2026-12-14: this plan
-     adds the mark to it, no other settings place). All texts
+     `getProjectSettings`/`saveProjectSettings`) and in _Epic settings…_, the epic's dialog PLAN-16 builds (`EpicSettingsDialog.svelte`; the operator, 2026-12-14:
+     PLAN-16 builds it without the mark and adds nothing about the mark, so this plan owns the mark in it; no other settings place). This plan also owns
+     the rules of the mark that PLAN-6 no longer writes into the shared documents: letters unique among the active projects of the machine, the mark
+     machine-local, and both checked in one place (the runtime). It writes them into `doc/design/shared/project-onboarding.adoc` and
+     `doc/design/shared/starting-work.adoc` and into the texts document of the latter (`starting-work-texts.adoc`). All texts
      in the message catalogue (`pm-api/src/main/resources/messages/`, `en` and `de`).
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Done when: unit tests cover the proposal shown, a taken pair refused with alternatives, the cleared field restored, the glyph replacing the
      letters in the preview, an epic's chosen colour keeping the project's back tile, and the mark's fields in the project's settings section and in _Epic settings…_
-     applying a change; one e2e step adds a project and starts an epic on the
+     applying a change; `project-onboarding.adoc`, `starting-work.adoc` and `starting-work-texts.adoc` state the uniqueness rule (letters unique among the
+     active projects of the machine) and the machine-local rule, each in one place; one e2e step adds a project and starts an epic on the
      mock with a changed colour and sees both marks in the overview; the landing report lists ② Identity and ② Ready checked at 1440 and 390 px,
      `en` and `de`, light and dark (evidence order: `test-first`).
 
@@ -179,6 +184,9 @@ build to what is recorded here. A conflict between it and § The Agreed Scheme i
 - OBSERVED: `pm-web-app/src/lib/api/client.ts`
 - HYPOTHESIS: the decisions view, find and the favourites (`ProjectExplorerView.svelte:380-485` holds the favourites; the others confirmed at outline) (verify-at-outline)
 - OBSERVED: `pm-web-e2e/tests/onboarding.spec.js`
+- OBSERVED: `doc/design/shared/project-onboarding.adoc` (the uniqueness and machine-local rules of the mark, written here, no longer by PLAN-6)
+- OBSERVED: `doc/design/shared/starting-work.adoc` (the same rules for the epic)
+- OBSERVED: `doc/design/shared/starting-work-texts.adoc` (the texts of the epic's ② Ready)
 
 ## Dependencies and Sequencing
 
@@ -187,7 +195,8 @@ build to what is recorded here. A conflict between it and § The Agreed Scheme i
 - PLAN-6 lands the `ProjectMark` and `EpicMark` components, the identity tokens, the glyph set and the style guides this plan places and drives.
 - PLAN-16 builds _Epic settings…_ with the epic's existing values; Deliverable 3 adds the mark to it (the operator, 2026-12-14).
 - PLAN-8 rewrites the trail and `chain.ts` that Deliverable 2 adds marks to; PLAN-10 shares `ProjectOnboardingView.svelte` with Deliverable 3.
-- Overlaps with (measured with `corpus cross-check`, 2026-12-13, for the surface this plan took over): PLAN-5 (five code files: `WorkListColumn.svelte`, `EpicView.svelte`, `InboxView.svelte`, `ProjectExplorerView.svelte`, `ReportsView.svelte` — five shared code files, so the two do not run at once; PLAN-5 changes how rows are separated, this plan what stands first in them; whichever runs second re-reads the other's merge), PLAN-7 (four code files: `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte`, `WorkListColumn.svelte`: PLAN-7 changes how rows are counted, this plan what stands first in them: run one after the other, or take the hunks as two), PLAN-3 parked (five code files: `MockRuntimeEngine.java`, `api/client.ts`, `EpicView.svelte`, `OverviewView.svelte`, `ProjectOnboardingView.svelte`; it is parked, so no conflict while it stays parked), PLAN-4 (`common.en/de.properties`, `onboarding.spec.js`: different keys and steps), PLAN-2 (`ObjectPage.svelte`: one code file).
+- Overlaps with (measured with `corpus cross-check`, 2026-12-13, for the surface this plan took over): PLAN-5 (five code files: `WorkListColumn.svelte`, `EpicView.svelte`, `InboxView.svelte`, `ProjectExplorerView.svelte`, `ReportsView.svelte` — five shared code files, so the two do not run at once; PLAN-5 changes how rows are separated, this plan what stands first in them; whichever runs second re-reads the other's merge), PLAN-7 (four code files: `OverviewView.svelte`, `ProjectExplorerView.svelte`, `EpicView.svelte`, `WorkListColumn.svelte`: PLAN-7 changes how rows are counted, this plan what stands first in them: run one after the other, or take the hunks as two), PLAN-3 parked (five code files: `MockRuntimeEngine.java`, `api/client.ts`, `EpicView.svelte`, `OverviewView.svelte`, `ProjectOnboardingView.svelte`; it is parked, so no conflict while it stays parked), PLAN-4 (`common.en/de.properties`, `onboarding.spec.js`: different keys and steps), PLAN-2 (`ObjectPage.svelte`: one code file), PLAN-25 (one code file: `ProjectCommand.java`: Deliverable 1 prints the project mark `[CL]` in the projects listing there, PLAN-25's TE-207 makes `project release --yes` ask for the reason; different hunks, and whichever runs second re-reads the other's merge).
+- PLAN-5 and PLAN-7 stay run-time gates ("not at once", above), not entries of the dependency list above.
 - Adjacent to: core's answer to the request (a plan of `pm-mcp-core-closure`) — the real runtime sends the mark only once it lands; the daemon (`plan-marshall-mcp`) passes the fields through.
 
 ## Hand-Off Command

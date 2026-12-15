@@ -74,6 +74,8 @@ controls. Fix them with a test that fails first for each.
 - OBSERVED: `pm-web-app/src/lib/views/CompletionReportView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/ProjectExplorerView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/OverviewView.svelte`
+- OBSERVED: `pm-web-app/src/lib/components/WorkListColumn.svelte` (the list column; Deliverables 3 and 4 reuse the bound PLAN-8 states)
+- OBSERVED: `doc/design/web-app/navigation.adoc` (read only here: the list column's numeric bound PLAN-8 Deliverable 3 states once)
 - OBSERVED: `pm-web-app/src/lib/views/EpicView.svelte`
 - OBSERVED: `pm-web-app/src/lib/views/SettingsView.svelte`
 - OBSERVED: `pm-web-app/src/lib/components/CredentialEntry.svelte`
@@ -84,7 +86,7 @@ controls. Fix them with a test that fails first for each.
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-5, PLAN-8
-- It follows PLAN-5 (Deliverable 4 changes the separators of `ReportsView` and `CompletionReportView`) and PLAN-8 (Deliverable 3 states the list column's bound in `navigation.adoc`, which Deliverables 3 and 4 here reuse); PLAN-10 follows it. PLAN-5, PLAN-7 and PLAN-28 share `OverviewView`, `ProjectExplorerView` and `EpicView` (measured with `corpus cross-check` after staging); PLAN-6 runs after PLAN-10. PLAN-14 no longer waits for this plan.
+- It follows PLAN-5 (Deliverable 4 changes the separators of `ReportsView` and `CompletionReportView`) and PLAN-8 (Deliverable 3 states the list column's bound in `navigation.adoc`, which Deliverables 3 and 4 here reuse); PLAN-10 follows it (the serial chain of the web view plans is 7, 8, 9, 10, 6, 11, after the first wave 4, 5, 16). PLAN-5, PLAN-7 and PLAN-28 share `OverviewView`, `ProjectExplorerView` and `EpicView` (measured with `corpus cross-check` after staging); PLAN-6 runs after PLAN-10. PLAN-14 no longer waits for this plan.
 - Adjacent to: register B PLAN-243 D6 and register C's PLAN-259 rendered checks, which name the designer and the explorer.
 
 ## Hand-Off Command
