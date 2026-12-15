@@ -19,9 +19,9 @@
   </div>
 
   {#if view.doneSteps.length > 0}
-    <ul class="completed-list" data-testid="completed-steps">
+    <ul class="completed-list list-rows" data-testid="completed-steps">
       {#each view.doneSteps as step}
-        <li class="completed-row">
+        <li class="completed-row list-row">
           <span class="completed-row__check" aria-hidden="true"
             ><Icon name="state.check" size={16} /></span
           >

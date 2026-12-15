@@ -30,19 +30,25 @@
   .key-value-list {
     display: grid;
     grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-    gap: var(--space-2) var(--space-4);
+    gap: 0;
     margin: 0;
     font-size: var(--text-sm);
     line-height: var(--line-height-sm);
   }
 
+  /* Every pair is closed by a 1px rule, including the last; the spacing stays inside the row. */
   .key-value-list__label {
+    padding-block: var(--space-2);
+    padding-inline-end: var(--space-4);
+    border-block-end: 1px solid var(--color-border);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
 
   .key-value-list__value {
     margin: 0;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     color: var(--color-text-primary);
     overflow-wrap: anywhere;
   }

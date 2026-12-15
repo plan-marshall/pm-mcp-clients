@@ -121,6 +121,8 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
+    padding-block-end: var(--space-1);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
     color: var(--color-text-muted);
   }

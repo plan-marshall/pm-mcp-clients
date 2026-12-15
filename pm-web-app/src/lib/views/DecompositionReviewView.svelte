@@ -176,9 +176,9 @@
               {$t('start.decomposition.plans', { count: stream.staged_plans.length })}
             </span>
           </h3>
-          <ul class="decomposition-review__rows">
+          <ul class="decomposition-review__rows list-rows">
             {#each rowsOf(stream) as plan (plan.plan_id)}
-              <li class="decomposition-review__row" data-testid={`plan-${plan.plan_id}`}>
+              <li class="decomposition-review__row list-row" data-testid={`plan-${plan.plan_id}`}>
                 <div class="decomposition-review__row-top">
                   <span class="decomposition-review__mark" aria-hidden="true">
                     <Icon
@@ -374,6 +374,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-base);
     font-weight: 600;
   }
@@ -389,15 +391,15 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .decomposition-review__row {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-2);
-    border-bottom: 1px solid var(--color-border);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .decomposition-review__row-top {

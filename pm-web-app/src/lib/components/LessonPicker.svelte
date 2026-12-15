@@ -28,7 +28,7 @@
       {$t('lesson_source.picker.empty', { project: '' })}
     </p>
   {:else}
-    <ul class="lesson-picker__list">
+    <ul class="lesson-picker__list card-list">
       {#each lessons as lesson (lesson.lesson_id)}
         <li class="lesson-picker__item" data-testid={`lesson-item-${lesson.lesson_id}`}>
           <div class="lesson-picker__body">

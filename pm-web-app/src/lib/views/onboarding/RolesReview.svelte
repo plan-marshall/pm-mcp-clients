@@ -445,10 +445,10 @@
     {#each groups as group (group.phase)}
       <section class="roles-group" data-testid={`roles-phase-${group.phase}`}>
         <h2 class="roles-group__title">{$t(group.title)}</h2>
-        <ul class="roles-group__list">
+        <ul class="roles-group__list list-rows">
           {#each group.roles as role (role.role)}
             {@const kind = originOf(role)}
-            <li class="roles-row" data-testid={`role-row-${role.role}`}>
+            <li class="roles-row list-row" data-testid={`role-row-${role.role}`}>
               <div class="roles-row__main">
                 <span class="roles-row__role">{role.role}</span>
                 <span class="roles-row__class mono">{$t(classKey(role.class))}</span>
@@ -652,7 +652,7 @@
   .roles-group__list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -662,10 +662,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    background-color: var(--color-bg-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    padding-block: var(--space-2);
+    background-color: transparent;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
   }
 
   .roles-row__main {

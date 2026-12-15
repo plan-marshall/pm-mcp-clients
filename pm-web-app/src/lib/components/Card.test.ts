@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
+import path from 'node:path';
 import { render, screen, within } from '@testing-library/svelte';
 import Card from './Card.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import CardFixture from '../../test/fixtures/CardFixture.svelte';
 import CardInsideViewCardFixture from '../../test/fixtures/CardInsideViewCardFixture.svelte';
 import NestedCardsFixture from '../../test/fixtures/NestedCardsFixture.svelte';
@@ -87,5 +89,13 @@ describe('Card', () => {
     expect(container.querySelector('.card > .card')).not.toBeNull();
     expect(container.querySelector('.card__nested')).toBeNull();
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('draws the card edge as a 1px rule in --color-border', () => {
+    const { container } = render(Card, { props: {} });
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'Card.svelte'));
+
+    expect(container.querySelector('.card')).not.toBeNull();
+    expect(ruleOf(stylesheet, '.card')).toContain('border: 1px solid var(--color-border)');
   });
 });

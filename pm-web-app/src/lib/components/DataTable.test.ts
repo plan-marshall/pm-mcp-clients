@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
+import path from 'node:path';
 import { render, screen, within } from '@testing-library/svelte';
 import DataTable from './DataTable.svelte';
 import DataTableEmptyFixture from '../../test/fixtures/DataTableEmptyFixture.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `DataTable` (VD-P-05, VD-S-04): the table of the design system. Every column carries the fixed
@@ -179,5 +181,21 @@ describe('DataTable', () => {
     expect(region).toBe(container.querySelector('.data-table__scroll'));
     expect(region).toHaveAttribute('tabindex', '0');
     expect(region).toContainElement(screen.getByRole('table'));
+  });
+
+  it('separates every row and the header with a 1px rule in --color-border', () => {
+    const { container } = render(DataTable, {
+      props: { columns: COLUMNS, rows: ROWS, label: LABEL },
+    });
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'DataTable.svelte'));
+
+    expect(container.querySelector('.data-table tbody td')).not.toBeNull();
+    expect(container.querySelector('.data-table thead th')).not.toBeNull();
+    expect(ruleOf(stylesheet, '.data-table thead th')).toContain(
+      'border-block-end: 1px solid var(--color-border-strong)',
+    );
+    expect(ruleOf(stylesheet, '.data-table tbody td')).toContain(
+      'border-block-end: 1px solid var(--color-border)',
+    );
   });
 });

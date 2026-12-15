@@ -806,10 +806,10 @@
             version: upgradeInfo.version ?? snapshot?.runtime.upgrade_available_version ?? '',
           })}
         </h2>
-        <ul class="upgrade-steps" data-testid="upgrade-steps">
+        <ul class="upgrade-steps list-rows" data-testid="upgrade-steps">
           {#each ['fetch', 'verify', 'install', 'wait', 'stop', 'start'] as step}
             {@const state = stepState(step)}
-            <li class="upgrade-step upgrade-step--{state}" data-testid={`upgrade-step-${step}`}>
+            <li class="upgrade-step list-row upgrade-step--{state}" data-testid={`upgrade-step-${step}`}>
               <span class="upgrade-step__glyph" aria-hidden="true">
                 {#if state === 'done'}<Icon
                     name="state.check"
@@ -963,8 +963,8 @@
             {/if}
           </div>
 
-          <div class="metrics-list">
-            <div class="metric-row">
+          <div class="metrics-list list-rows">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.version')}</span>
               <span class="metric-value mono">
                 pm-mcpd {snapshot.runtime.version}
@@ -995,20 +995,20 @@
                 </span>
               </div>
             {:else}
-              <div class="metric-row">
+              <div class="metric-row list-row">
                 <span class="metric-label">{$t('system.runtime.field.update')}</span>
                 <span class="metric-value text-muted">{$t('system.runtime.not_checked')}</span>
               </div>
             {/if}
 
             {#if snapshot.runtime.uptime_formatted}
-              <div class="metric-row">
+              <div class="metric-row list-row">
                 <span class="metric-label">{$t('system.runtime.field.uptime')}</span>
                 <span class="metric-value">{snapshot.runtime.uptime_formatted}</span>
               </div>
             {/if}
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.memory')}</span>
               <span class="metric-value">
                 {$t('system.runtime.memory', {
@@ -1019,7 +1019,7 @@
               </span>
             </div>
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.cpu')}</span>
               <span class="metric-value">
                 {#if snapshot.runtime.cpu_measured && snapshot.runtime.cpu_percent !== null}
@@ -1030,7 +1030,7 @@
               </span>
             </div>
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.store')}</span>
               <span class="metric-value">
                 {$t('system.runtime.store', {
@@ -1043,7 +1043,7 @@
               </span>
             </div>
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.runtime.field.listeners')}</span>
               <span class="metric-value">
                 {$t('system.runtime.listeners', {
@@ -1069,8 +1069,8 @@
             {/if}
           </div>
 
-          <div class="metrics-list">
-            <div class="metric-row">
+          <div class="metrics-list list-rows">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.work.field.plans')}</span>
               <div class="metric-value tags-row">
                 {#if snapshot.work.plans_by_state && Object.keys(snapshot.work.plans_by_state).length > 0}
@@ -1099,7 +1099,7 @@
               </div>
             </div>
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.work.field.epics')}</span>
               <div class="metric-value tags-row">
                 {#if snapshot.work.epics_by_state && Object.keys(snapshot.work.epics_by_state).length > 0}
@@ -1128,7 +1128,7 @@
               </div>
             </div>
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.work.field.tasks')}</span>
               <span class="metric-value">
                 {$t('system.work.tasks', {
@@ -1138,7 +1138,7 @@
               </span>
             </div>
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.work.field.projects')}</span>
               <span class="metric-value">
                 <Button
@@ -1194,8 +1194,8 @@
             />
           </div>
 
-          <div class="metrics-list">
-            <div class="metric-row">
+          <div class="metrics-list list-rows">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.jobs.field.build_slots')}</span>
               <span class="metric-value">
                 {$t('system.jobs.slots', {
@@ -1206,7 +1206,7 @@
               </span>
             </div>
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.jobs.field.test_slots')}</span>
               <span class="metric-value">
                 {$t('system.jobs.slots', {
@@ -1217,7 +1217,7 @@
               </span>
             </div>
 
-            <div class="metric-row">
+            <div class="metric-row list-row">
               <span class="metric-label">{$t('system.jobs.field.locks')}</span>
               <span class="metric-value">
                 {$t('system.jobs.locks_held', { count: snapshot.jobs.locks_held || 0 })}
@@ -1287,8 +1287,8 @@
     </p>
 
     <h3 class="dialog-section-title">{$t('system.upgrade.check.title')}</h3>
-    <ul class="upgrade-check-list" data-testid="upgrade-check-list">
-      <li class="upgrade-check">
+    <ul class="upgrade-check-list list-rows" data-testid="upgrade-check-list">
+      <li class="upgrade-check list-row">
         <span class="upgrade-step__glyph" aria-hidden="true"
           ><Icon name="state.check" size={16} /></span
         >
@@ -1296,7 +1296,7 @@
           count: snapshot.workers.filter((w) => w.state.toLowerCase() === 'busy').length,
         })}
       </li>
-      <li class="upgrade-check">
+      <li class="upgrade-check list-row">
         <span class="upgrade-step__glyph" aria-hidden="true"
           ><Icon name="state.check" size={16} /></span
         >
@@ -1304,7 +1304,7 @@
           count: snapshot.jobs.build?.slots_used ?? 0,
         })}
       </li>
-      <li class="upgrade-check">
+      <li class="upgrade-check list-row">
         {#if snapshot.runtime.dirty_worktrees !== null && snapshot.runtime.dirty_worktrees !== undefined}
           <span class="upgrade-step__glyph" aria-hidden="true">
             <Icon
@@ -1497,7 +1497,7 @@
   .metrics-list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 0;
   }
 
   .metric-row {
@@ -1505,6 +1505,8 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
     gap: var(--space-4);
   }
@@ -1522,7 +1524,7 @@
 
   .metric-row--highlight {
     background-color: var(--color-brand-subtle);
-    padding: var(--space-2);
+    padding-inline: 0;
     border-radius: var(--radius-sm);
   }
 
@@ -1590,7 +1592,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .upgrade-step,
@@ -1598,6 +1600,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 

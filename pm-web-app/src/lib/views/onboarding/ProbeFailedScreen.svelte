@@ -24,9 +24,9 @@
   <div class="state-card__header">
     <StateHeading {view} />
   </div>
-  <dl class="detail-list" data-testid="probe-checks">
+  <dl class="detail-list list-rows" data-testid="probe-checks">
     {#each view.arrayField<Check>('checks') as check}
-      <div class="detail-row">
+      <div class="detail-row list-row">
         <dt>{check.name ?? check.harness ?? $t('onboard.state.unknown')}</dt>
         <dd>
           {#if check.cause}<span class="probe-check__cause">{check.cause}</span>{/if}

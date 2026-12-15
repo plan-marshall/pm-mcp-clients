@@ -2402,6 +2402,8 @@
     align-items: center;
     gap: var(--space-2);
     margin: 0 0 var(--space-2);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
     color: var(--color-text-secondary);
@@ -2414,7 +2416,7 @@
   .decisions-group__rows {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   /* The row is one target; RowLink's own `aria-current` and ground mark the selected one. */
