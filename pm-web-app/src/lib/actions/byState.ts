@@ -746,8 +746,9 @@ function unknownAct(kind: ResourceKind, action: string): ActSpec {
  * The acts a state offers.
  *
  * Without offered acts the table is the answer. With them, the API decides which acts exist and
- * whether they can run; the table decides their order and their role. An act the table does not
- * know is appended to the overflow, never promoted to the primary act.
+ * whether they can run (except client-only `settings` on `epic`, which stays in every non-ended
+ * state regardless of what the API lists); the table decides their order and their role. An act the
+ * table does not know is appended to the overflow, never promoted to the primary act.
  *
  * @param kind the resource kind
  * @param state the resource's state, as the runtime or the view names it
