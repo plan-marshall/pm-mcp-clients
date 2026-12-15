@@ -1606,7 +1606,7 @@
   }
 
   .fact-list li {
-    padding-block: var(--space-1);
+    padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
   }
 

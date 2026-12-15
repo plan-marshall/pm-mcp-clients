@@ -341,6 +341,12 @@
     gap: 0;
   }
 
+  .settings-modal__group h3 {
+    margin: 0;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+
   .settings-modal__row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content max-content max-content;

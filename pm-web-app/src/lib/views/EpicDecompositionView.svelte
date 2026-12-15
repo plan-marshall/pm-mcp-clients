@@ -770,7 +770,7 @@
     display: flex;
     gap: var(--space-3);
     flex-wrap: wrap;
-    padding-block: var(--space-1);
+    padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }

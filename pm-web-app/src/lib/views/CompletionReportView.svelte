@@ -817,7 +817,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    padding-block: var(--space-3);
+    padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
   }
 

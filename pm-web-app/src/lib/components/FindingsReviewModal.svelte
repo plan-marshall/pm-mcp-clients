@@ -514,13 +514,13 @@
 
   .review-modal__list li {
     margin: 0;
-    padding-block: var(--space-1);
+    padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
   }
 
   .review-modal__rules li {
     margin: 0;
-    padding-block: var(--space-1);
+    padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
   }
 

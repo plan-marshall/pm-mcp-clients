@@ -88,6 +88,7 @@
   data-testid="chat-turn"
   data-turn-id={turn.turn_id}
 >
+  <div class="chat-turn__inner">
   {#if isNotice && hasNoticeContent}
     <div class="chat-turn__notice-body">
       {#if turn.text}
@@ -291,21 +292,33 @@
       </p>
     {/if}
   {/if}
+  </div>
 </article>
 {/if}
 
 <style>
+  /* The rule is on the full-width turn, so every turn shares one common left edge. */
   .chat-turn {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+    align-self: stretch;
+    width: 100%;
     max-width: 100%;
     position: relative;
     padding-block-end: var(--space-2);
     border-block-end: 1px solid var(--color-border);
   }
 
-  .chat-turn--operator {
+  .chat-turn__inner {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-width: 100%;
+    position: relative;
+  }
+
+  .chat-turn--operator .chat-turn__inner {
     align-self: flex-end;
     max-width: 85%;
     padding: var(--space-2) var(--space-3);
@@ -313,7 +326,7 @@
     background-color: var(--color-bg-subtle);
   }
 
-  .chat-turn--role {
+  .chat-turn--role .chat-turn__inner {
     align-self: stretch;
     width: 100%;
     padding: var(--space-2) 0;

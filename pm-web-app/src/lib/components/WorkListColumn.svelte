@@ -405,6 +405,12 @@
     border-radius: 0;
   }
 
+  /* The focused row stays above its sibling so its focus ring is never covered. */
+  .work-list-column__item:focus-within {
+    position: relative;
+    z-index: var(--layer-sticky);
+  }
+
   .work-list-progress {
     font-size: var(--text-xs);
     font-family: var(--font-mono);

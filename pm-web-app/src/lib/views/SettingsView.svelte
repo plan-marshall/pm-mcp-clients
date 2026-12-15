@@ -1833,7 +1833,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
-    padding-block: var(--space-3);
+    padding-block: var(--space-2);
     background-color: transparent;
     border: 0;
     border-block-end: 1px solid var(--color-border);

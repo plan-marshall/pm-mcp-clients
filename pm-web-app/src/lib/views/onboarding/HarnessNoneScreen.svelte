@@ -77,7 +77,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
-    padding-block: var(--space-3);
+    padding-block: var(--space-2);
     background-color: transparent;
     border-block-end: 1px solid var(--color-border);
     border-radius: 0;

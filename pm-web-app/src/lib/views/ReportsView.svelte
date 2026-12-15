@@ -1667,7 +1667,7 @@
     border: 0;
     border-block-end: 1px solid var(--color-border);
     border-radius: 0;
-    padding: var(--space-3) 0;
+    padding: var(--space-2) 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -1718,7 +1718,6 @@
   }
 
   .report-card--active {
-    border-color: var(--color-brand);
     box-shadow: inset 3px 0 0 var(--color-brand);
   }
 

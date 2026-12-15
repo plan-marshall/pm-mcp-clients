@@ -1752,6 +1752,12 @@
     border-block-end: 1px solid var(--color-border);
   }
 
+  /* The project row carries the rule here, so the RowLink inside draws no second one. */
+  .project-row :global(.row-link) {
+    border-block-end: 0;
+    border-radius: 0;
+  }
+
   .project-row--pinned {
     border-left: 3px solid var(--color-border-strong);
     background-color: var(--color-brand-subtle);
@@ -1826,17 +1832,10 @@
 
   .plan-card,
   .epic-card {
-    background: var(--color-bg-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-2);
-    box-shadow: var(--shadow-1);
-  }
-
-  .plan-card {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
     padding: 0;
-    border: none;
-    background: none;
     box-shadow: none;
   }
 

@@ -1524,7 +1524,7 @@
 
   .metric-row--highlight {
     background-color: var(--color-brand-subtle);
-    padding: var(--space-2);
+    padding-inline: 0;
     border-radius: var(--radius-sm);
   }
 
@@ -1600,7 +1600,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding-block: var(--space-1);
+    padding-block: var(--space-2);
     border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
