@@ -1924,7 +1924,7 @@
                   {@const taskHref = taskAddress(task.task_id)}
                   <Link
                     look="bare"
-                    class="task-row {taskLevelTaskId === task.task_id ? 'task-row--selected' : ''}"
+                    class="task-row list-row {taskLevelTaskId === task.task_id ? 'task-row--selected' : ''}"
                     href={taskHref ?? ''}
                     label={task.task_id}
                     onactivate={() => selectTask(task.task_id)}

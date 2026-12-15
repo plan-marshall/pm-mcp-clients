@@ -79,7 +79,7 @@
 
 {#if !isNotice || hasNoticeContent}
 <article
-  class="chat-turn"
+  class="chat-turn list-row"
   class:chat-turn--operator={isOperator}
   class:chat-turn--role={!isOperator && !isNotice}
   class:chat-turn--notice={isNotice}

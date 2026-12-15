@@ -1262,9 +1262,9 @@
           </span>
         </h3>
         {#if queryTokens.length > 0 || isWorkstreamOpen(workstream)}
-          <div class="workstream__rows">
+          <div class="workstream__rows list-rows">
             {#each workstream.rows as row (row.plan_id)}
-              <div class="workstream__row" data-testid={`epic-row-${row.plan_id}`}>
+              <div class="workstream__row list-row" data-testid={`epic-row-${row.plan_id}`}>
                 <Button
                   variant="ghost"
                   size="sm"

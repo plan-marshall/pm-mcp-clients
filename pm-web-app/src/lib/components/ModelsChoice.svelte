@@ -351,7 +351,7 @@
       </div>
 
       {#if rows.length > 0}
-        <ul class="choice-screen__list">
+        <ul class="choice-screen__list card-list">
           {#each rows as row (key(row))}
             {@const rowKey = key(row)}
             {@const isChecked = selected.includes(rowKey)}

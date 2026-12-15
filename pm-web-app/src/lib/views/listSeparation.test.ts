@@ -103,4 +103,24 @@ describe('list separation on the views', () => {
 
     expect(css).not.toContain('border-bottom: none');
   });
+
+  it('applies the shared list-row style in the plain-list views and onboarding screens', () => {
+    for (const file of [
+      'ReportsView.svelte',
+      'SettingsView.svelte',
+      'CleanupView.svelte',
+      'CompletionReportView.svelte',
+      'SystemView.svelte',
+      'EpicView.svelte',
+      'StartView.svelte',
+      'ProjectExplorerView.svelte',
+      'OverviewView.svelte',
+      'onboarding/CompletedScreen.svelte',
+      'onboarding/StatusScreen.svelte',
+    ]) {
+      const source = fs.readFileSync(path.resolve(VIEWS, file), 'utf-8');
+      expect(source, file).toContain('list-rows');
+      expect(source, file).toContain('list-row');
+    }
+  });
 });

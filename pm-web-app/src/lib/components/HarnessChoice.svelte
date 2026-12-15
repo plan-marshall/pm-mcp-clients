@@ -187,7 +187,7 @@
 <section class="choice-screen" data-testid="harness-choose-screen">
   <p class="choice-screen__label">{$t('onboard.harness.choose.found')}</p>
 
-  <ul class="choice-screen__list">
+  <ul class="choice-screen__list card-list">
     {#each harnesses as harness (harness.harness_id)}
       {@const canChoose = harness.found && harness.supported && harness.worker_eligible}
       {@const iconPath = harnessIconPath(harness)}

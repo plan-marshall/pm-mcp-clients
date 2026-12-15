@@ -180,7 +180,7 @@
 
 <section class="choice-screen" data-testid={`${kind}-screen`}>
   {#if kind === 'store'}
-    <ul class="choice-screen__list">
+    <ul class="choice-screen__list card-list">
       {#each stores as store (store.kind)}
         {@const protectsId = `store-${store.kind}-protects`}
         {@const doesNotProtectId = `store-${store.kind}-does-not-protect`}
@@ -223,7 +223,7 @@
       {/each}
     </ul>
   {:else}
-    <ul class="choice-screen__list">
+    <ul class="choice-screen__list card-list">
       {#each providers as provider (provider.provider)}
         <li class="choice-screen__row" data-provider={provider.provider}>
           <input

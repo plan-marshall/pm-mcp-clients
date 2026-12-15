@@ -438,7 +438,7 @@
                   role="option"
                   id={optionIds.get(matchKey(match))}
                   tabindex="-1"
-                  class="command-palette__row"
+                  class="command-palette__row list-row"
                   class:command-palette__row--selected={isSelected(matchKey(match))}
                   aria-selected={isSelected(matchKey(match))}
                   data-testid="command-palette-match"
@@ -470,7 +470,7 @@
             role="option"
             id={optionIds.get(act.key)}
             tabindex="-1"
-            class="command-palette__row command-palette__act"
+            class="command-palette__row list-row command-palette__act"
             class:command-palette__row--selected={isSelected(act.key)}
             aria-selected={isSelected(act.key)}
             data-testid="command-palette-act"
