@@ -9,7 +9,7 @@ _Use cases: link:../../../../plan-marshall-documentation/doc/use-cases/01-onboar
 
 _Relies on: link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/kits.adoc[Kits Specification], link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue/14-machine-onboarding.adoc#state-catalogue-ecosystems[State Catalogue, Ecosystems], link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/state-catalogue/14-machine-onboarding.adoc#state-catalogue-kit-intake[State Catalogue, Kit Intake], link:../../specification/cli-and-security/02-operator-channel.adoc#kit-acts[CLI, Coordination & Security Specification, Kit Acts], link:../../../../plan-marshall-documentation/doc/specification/mcp-tools/02-service-and-skill-tools.adoc#kits[MCP Tools Specification, Kits]_
 
-Status: `DRAFT`. Shared by both clients.
+Status: `AGREED`. Shared by both clients.
 
 The kit decides which skills and MCP tools a worker gets. The operator takes items onto the machine, switches them on for a project and an epic, and the server chooses each task's part by its labels (link:../../../../plan-marshall-documentation/doc/concepts/harness-as-worker/kits.adoc[Concepts, Kits]). Every view here shows only the machine's ecosystems: an item, a technology, or a shipped skill of another ecosystem is never listed, proposed, or offered.
 
