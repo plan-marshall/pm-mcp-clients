@@ -15,7 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -25,6 +27,7 @@ import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -336,6 +339,52 @@ class MockRuntimeEngineTest {
         assertEquals(200, res.status());
         assertEquals("broadcasted", res.json().get("status"));
         assertEquals(eventName, res.json().get("event"));
+    }
+
+    @Test
+    @EnabledOnOs({OS.MAC, OS.LINUX})
+    @DisplayName("the stream-only hook drops event streams while the HTTP API answers and clears on reset and scenario switch")
+    void streamOnlyHookDropsStreamsWhileApiAnswers() throws Exception {
+        try (var runtime = MockRuntime.start(StandardScenarios.STATUS_ONLY)) {
+            var client = new UnixSocketHttpClient(runtime.socketPath());
+            var auth = "Bearer " + runtime.token();
+
+            try (var open = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                assertTrue(open.isEventStream());
+                var events = open.events();
+                var drop = client.send(HttpRequest.json("POST", "/mock/stream/drop", "{}"));
+                assertEquals(200, drop.status());
+                assertTimeoutPreemptively(Duration.ofSeconds(2), () -> assertNull(events.next()));
+            }
+
+            var refused = client.send(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth));
+            assertEquals(503, refused.status());
+            var status = client.send(HttpRequest.get("/api/v1/status").withHeader("Authorization", auth));
+            assertEquals(200, status.status());
+
+            var restore = client.send(HttpRequest.json("POST", "/mock/stream/restore", "{}"));
+            assertEquals(200, restore.status());
+            try (var restored = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                assertTrue(restored.isEventStream());
+            }
+
+            var dropAgain = client.send(HttpRequest.json("POST", "/mock/stream/drop", "{}"));
+            assertEquals(200, dropAgain.status());
+            var reset = client.send(HttpRequest.json("POST", "/mock/reset", "{}"));
+            assertEquals(200, reset.status());
+            try (var afterReset = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                assertTrue(afterReset.isEventStream());
+            }
+
+            var dropBeforeSwitch = client.send(HttpRequest.json("POST", "/mock/stream/drop", "{}"));
+            assertEquals(200, dropBeforeSwitch.status());
+            var scenario = client.send(HttpRequest.json("POST",
+                    "/mock/scenario?name=" + StandardScenarios.STATUS_ONLY, "{}"));
+            assertEquals(200, scenario.status());
+            try (var afterSwitch = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+                assertTrue(afterSwitch.isEventStream());
+            }
+        }
     }
 
     @Test

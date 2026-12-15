@@ -768,6 +768,8 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** Open streams and the subscription scope each one asked for. */
     private final Map<MockEventStream, String> activeStreams = new ConcurrentHashMap<>();
+    /** Whether the stream-only control hook refuses new event streams; guarded by {@link #eventLock}. */
+    private volatile boolean streamDropped;
     private final Object eventLock = new Object();
     private final Map<String, Deque<BufferedEvent>> eventBuffers = new HashMap<>();
     private final Map<String, Long> streamSequences = new HashMap<>();
@@ -1723,6 +1725,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         // The reset goes first: it clears every ring buffer, and under ordered timing the start state
         // plays its events inline, so a reset after them would throw them away. The previous state's
         // scheduled events are cancelled before it, so none of them lands after the reset.
+        streamDropped = false;
         cancelPendingTasks();
         broadcastReset();
         transitionTo(scenario.start());
@@ -1741,6 +1744,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         seedStateFixtures();
         designer.init(currentScenario.get());
         // The reset goes first, as in a scenario switch: the start state's ordered events must survive it.
+        streamDropped = false;
         cancelPendingTasks();
         broadcastReset();
         transitionTo(currentScenario.get().start());
@@ -8553,19 +8557,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
      */
     private void handleEventStream(MockHttpRequest request, MockHttpResponse response, String scope) throws IOException {
         var lastEventId = parseLastEventId(request.header("Last-Event-ID"));
-        // Register before the head is written, so a broadcast that the client issues right after it
-        // reads the head is queued for this stream instead of being missed. The snapshot is taken in
-        // the same lock section as the registration: a broadcast either lands in the buffer and the
-        // replay, or is queued live after it, never both.
-        var stream = response.events(200, created -> {
-            created.scope(scope);
-            synchronized (eventLock) {
+        MockEventStream stream;
+        synchronized (eventLock) {
+            if (streamDropped) {
+                response.json(503, Map.of(KEY_ERROR, "stream_dropped"));
+                return;
+            }
+            // Register before the head is written, so a broadcast that the client issues right after it
+            // reads the head is queued for this stream instead of being missed. The snapshot is taken in
+            // the same lock section as the registration: a broadcast either lands in the buffer and the
+            // replay, or is queued live after it, never both.
+            stream = response.events(200, created -> {
+                created.scope(scope);
                 replayPlans.put(created, replayPlanFor(scope, lastEventId));
                 activeStreams.put(created, scope);
-            }
-        });
-
-        synchronized (eventLock) {
+            });
             var plan = replayPlans.remove(stream);
             if (plan != null) {
                 if (plan.reset()) {
@@ -8820,6 +8826,16 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             handleControlBroadcast(request, response);
             return;
         }
+        // The stream-only hook drops the event streams while the HTTP API keeps answering, so the
+        // offline notice can be checked without taking the whole mock runtime down.
+        if ("/mock/stream/drop".equals(path) && METHOD_POST.equals(request.method())) {
+            handleStreamDrop(response);
+            return;
+        }
+        if ("/mock/stream/restore".equals(path) && METHOD_POST.equals(request.method())) {
+            handleStreamRestore(response);
+            return;
+        }
         if ("/mock/acts".equals(path) && "GET".equals(request.method())) {
             handleControlActs(response);
             return;
@@ -8831,6 +8847,31 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             return;
         }
         response.json(404, Map.of(KEY_ERROR, "unknown_control_endpoint"));
+    }
+
+    private void handleStreamDrop(MockHttpResponse response) throws IOException {
+        synchronized (eventLock) {
+            streamDropped = true;
+            for (var stream : List.copyOf(activeStreams.keySet())) {
+                try {
+                    stream.close();
+                } catch (IOException _) {
+                    // The connection is already gone; dropping it below still clears its registration.
+                }
+            }
+            activeStreams.clear();
+            readyStreams.clear();
+            pendingFrames.clear();
+            replayPlans.clear();
+        }
+        response.json(200, Map.of(KEY_STATUS, "dropped"));
+    }
+
+    private void handleStreamRestore(MockHttpResponse response) throws IOException {
+        synchronized (eventLock) {
+            streamDropped = false;
+        }
+        response.json(200, Map.of(KEY_STATUS, "restored"));
     }
 
     private void handleControlState(MockHttpResponse response) throws IOException {

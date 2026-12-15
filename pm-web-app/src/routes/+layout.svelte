@@ -12,6 +12,7 @@
     addressOfState,
     lifecycleEpochOf,
     lifecycleFieldsOf,
+    retryEventStream,
     stopRuntimeRecovery,
   } from '../lib/stores/runtime';
   import { apiClient } from '../lib/api/client';
@@ -33,6 +34,7 @@
   import AppShell from '../lib/shell/AppShell.svelte';
   import ActionBar from '../lib/components/ActionBar.svelte';
   import ConfirmDialog from '../lib/components/ConfirmDialog.svelte';
+  import ErrorState from '../lib/components/ErrorState.svelte';
   import { RUNTIME_ACTS } from '../lib/actions/byState';
   import { gitSourceModalStore, closeGitSource } from '../lib/stores/gitSource';
 
@@ -354,6 +356,15 @@
             </p>
           {/if}
         </div>
+      {/if}
+      {#if $runtimeStore.isPaired && !$runtimeStore.isRevoked && $runtimeStore.streamState === 'offline' && !$runtimeStore.isOffline}
+        <ErrorState
+          code="stream_offline"
+          actionLabel={$t('web.stream.retry')}
+          onAct={retryEventStream}
+          compact
+          titleLevel={2}
+        />
       {/if}
     {/snippet}
 

@@ -32,16 +32,32 @@
    * role would announce it a second time over the content beside it.
    */
   export let announce = true;
+  /**
+   * One line: the title, the act and the folded cause, without the mark or the fix sentence.
+   *
+   * A notice above the content takes this form, so the frame keeps at most one line per kind while
+   * the full sentence stays available under `Details`.
+   */
+  export let compact = false;
 
   $: error = displayError(code, $t);
   $: hasCode = (code ?? '').trim().length > 0;</script>
 
-<div class="error-state" data-testid="error-state" role={announce ? 'alert' : undefined}>
-  <span class="error-state__mark"><Icon name="state.error" size={24} /></span>
+<div
+  class="error-state"
+  class:error-state--compact={compact}
+  data-testid="error-state"
+  role={announce ? 'alert' : undefined}
+>
+  {#if !compact}
+    <span class="error-state__mark"><Icon name="state.error" size={24} /></span>
+  {/if}
   <svelte:element this={`h${titleLevel}`} class="error-state__title" tabindex="-1"
     >{error.title}</svelte:element
   >
-  <p class="error-state__message">{error.fix}</p>
+  {#if !compact}
+    <p class="error-state__message">{error.fix}</p>
+  {/if}
   {#if actionLabel}
     <Button variant="secondary" loading={busy} on:click={onAct}>{actionLabel}</Button>
   {/if}
@@ -62,6 +78,16 @@
     gap: var(--space-3);
     padding: var(--space-10) var(--space-6);
     text-align: center;
+  }
+
+  .error-state--compact {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-block-end: 1px solid var(--color-border);
+    text-align: start;
   }
 
   /* The failed state takes the danger role the design system gives it, and its word says so too. */
@@ -86,12 +112,21 @@
     line-height: var(--line-height-sm);
   }
 
+  .error-state--compact .error-state__title {
+    font-size: var(--text-sm);
+    line-height: var(--line-height-sm);
+  }
+
   .error-state__details {
     max-inline-size: 100%;
     margin-block-start: var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     line-height: var(--line-height-xs);
+  }
+
+  .error-state--compact .error-state__details {
+    margin-block-start: 0;
   }
 
   .error-state__summary {

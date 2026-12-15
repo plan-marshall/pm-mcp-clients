@@ -18,6 +18,35 @@ const DESCRIPTOR = path.resolve(
   'mock-runtime.json',
 );
 
+/**
+ * How long the offline notice may take after the stream is dropped.
+ *
+ * The client retries ten times with a two-second backoff (`STREAM_RETRY_LIMIT = 10`,
+ * `STREAM_RETRY_DELAY_MS = 2000`), so nine backoffs are 18 seconds; the 30-second budget adds a
+ * 12-second margin for the connect attempts.
+ */
+export const STREAM_OFFLINE_NOTICE_TIMEOUT_MS = 30_000;
+
+/**
+ * Drops the mock runtime's event streams and refuses new ones while the HTTP API keeps answering.
+ */
+export async function dropMockStream() {
+  const response = await fetch(`${MOCK_RUNTIME_URL}/mock/stream/drop`, { method: 'POST' });
+  if (!response.ok) {
+    throw new Error(`dropping the event stream failed with ${response.status}`);
+  }
+}
+
+/**
+ * Lets the mock runtime accept event streams again.
+ */
+export async function restoreMockStream() {
+  const response = await fetch(`${MOCK_RUNTIME_URL}/mock/stream/restore`, { method: 'POST' });
+  if (!response.ok) {
+    throw new Error(`restoring the event stream failed with ${response.status}`);
+  }
+}
+
 /** @returns the descriptor the global setup wrote, or `null` when it left no process behind */
 function readDescriptor() {
   try {

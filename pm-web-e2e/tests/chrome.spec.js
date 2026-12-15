@@ -1,6 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { pair, switchScenario } from './helpers/pairing.js';
 import { openAnyPlan, openPlan } from './helpers/plans.js';
+import {
+  STREAM_OFFLINE_NOTICE_TIMEOUT_MS,
+  dropMockStream,
+  restoreMockStream,
+} from './helpers/mockRuntime.js';
 
 /**
  * The web chrome, navigation and action advisories: the frame is a rail with three groups and a
@@ -562,6 +567,43 @@ test.describe('The command palette', () => {
     } finally {
       await page.unroute('**/api/v1/find**');
     }
+  });
+});
+
+test.describe('The stream offline notice', () => {
+  test.beforeEach(async ({ page, request }) => {
+    await switchScenario(request, 'fully-onboarded');
+    await pair(page, request);
+  });
+
+  test.afterEach(async () => {
+    try {
+      await restoreMockStream();
+    } catch {
+      // Best-effort cleanup: the check's own failure is the one worth reporting.
+    }
+  });
+
+  test('shows the compact notice when the stream is dropped and drops it again on Try again', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+
+    await dropMockStream();
+    const notice = page
+      .getByTestId('error-state')
+      .filter({ hasText: 'The event stream is offline' });
+    await expect(notice).toBeVisible({ timeout: STREAM_OFFLINE_NOTICE_TIMEOUT_MS });
+    await expect(notice).toHaveClass(/error-state--compact/);
+    await expect(
+      notice.getByRole('heading', { level: 2, name: 'The event stream is offline' }),
+    ).toBeVisible();
+    await expect(notice.locator('.error-state__mark')).toHaveCount(0);
+    await expect(notice.locator('details')).not.toHaveAttribute('open');
+
+    await restoreMockStream();
+    await notice.getByRole('button', { name: 'Try again' }).click();
+    await expect(notice).toHaveCount(0, { timeout: 15000 });
   });
 });
 
