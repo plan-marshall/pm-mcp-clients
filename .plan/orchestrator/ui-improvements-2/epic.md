@@ -351,8 +351,24 @@ or handed to its owner with a recorded reason.
   **Checks:** `enumerate` 25 rows and 25 specs, 0 orphans; `lint-done-whens` 0; `dependencies` 21 parsed, 4 none, 0 unreadable, 4 admitted (PLAN-4, 5, 16, 18), 20 blocked, PLAN-3 indeterminate (parked);
   `surfaces` 25 declarative, 0 indeterminate; four bare file names in prose do not resolve (PLAN-18 `integration-tests.yml`; PLAN-6 `brand-mark.svg`, `starting-work.adoc`, `starting-work-texts.adoc`), no effect on admission;
   ports `20020` to `20281` unique.
-  **Open for the operator:** the lanes are told to file either/or items as leftovers, but the standing leftover rule (2026-12-13) files only majors, false claims and cannot-fail tests, so a plan's own either/or
-  item could land in the shared leftover plan beyond that rule; core's answer to `ui-improvements-orchestrator-002` (PLAN-28 waits) and to `-003` (REQ-1, the client plan of cluster DR-4).
+  **Decided by the operator, 2026-12-15:** the standing leftover rule (2026-12-13) holds: only a major, a false claim or a cannot-fail test becomes a leftover deliverable; minors stay in the landing record. The
+  spec lines of PLAN-18, 21 and the other terminal plans that say "the orchestrator files it as a leftover" for an either/or item are therefore read as: the lane takes the stated default and records the choice in
+  the landing report; the orchestrator files a leftover only if the item is a major, a false claim or a cannot-fail test. A new grill-round follows; the spec lines are left to it.
+  **Open:** core's answer to `ui-improvements-orchestrator-002` (PLAN-28 waits) and to `-003` (REQ-1, the client plan of cluster DR-4).
+- 2026-12-15 — **The fifth grill-run on the plans (several sessions), verified and landed.** 25 specs edited and one added. **PLAN-29** (`terminal-overview-rows-minors`, WS-04, five deliverables, lane `runbook`) was split
+  off PLAN-21 (TE-61, TE-72, TE-73, TE-74, TE-76); the grill-run named it `PLAN-21b`, which is not a plan id of the grammar (a letter after the digits), so the orchestrator assigned **PLAN-29** (ports `20290`/`20291` by
+  the `20000 + 10 × NN` rule, as the spec itself asked), renamed the file and every citation, and staged its queue row. **The declared edges are now hard and longer:** PLAN-8 after 4, 5, 7; PLAN-9 after 5, 8; PLAN-10 after
+  5, 9; PLAN-13 after 5, 9; PLAN-14 after 5, 8, 9, 13; PLAN-15 after 9, 13, 14; PLAN-2 after 4, 8, 13, 14, 15; PLAN-6 after 5, 8, 9, 10; PLAN-11 after 6, 10, 13; PLAN-28 also after PLAN-21 (the terminal overview it prints
+  into); PLAN-21 after 18, 19, 20, 26; PLAN-26 after 18, 19, 20 **and the web plan PLAN-11**; PLAN-27 after every terminal plan including PLAN-29. **Consequence:** PLAN-26 waits for PLAN-11, PLAN-11 for PLAN-6, and PLAN-21,
+  22, 23, 24, 25, 27 and 29 wait for PLAN-26, so the terminal chain from PLAN-21 on sits behind the whole web chain (the spec of PLAN-26 notes it: PLAN-6's merge waits for the operator's release). Only PLAN-18, 19 and 20
+  are free of the web chain. The first wave is unchanged: PLAN-4, 5, 16 and PLAN-18 are admitted, nothing else. **Leftover rule:** the "files it as a leftover" lines are gone from the specs, so the standing rule holds.
+  **Fixes by the orchestrator (wording only):** five `Depends on` lines with a parenthesis (PLAN-2, 14, 15, 28, 29) moved the parenthesis to a following bullet; "depends on" in prose (PLAN-5, 7, 8, 11, 14, 18, 20, 21, 23, 26,
+  27, 28) was reworded to "follows" and the backticked label ("`Depends on` edge") to "dependency edge", because the corpus reader read 15 specs as unparseable and `corpus dependencies` would have admitted none of them.
+  **Checks:** `enumerate` 26 rows and 26 specs, 0 orphans; `lint-done-whens` 0; `dependencies` 22 parsed, 4 none, 0 unreadable, 4 admitted (PLAN-4, 5, 16, 18), 21 blocked, PLAN-3 indeterminate (parked); `surfaces` 26
+  declarative, 0 indeterminate, 37 bare file names in prose that do not resolve (no effect on admission); `compact` both invariants ok; ports unique and equal to the rule. PLAN-5 names a conditional **PLAN-5b** (staged
+  only if Deliverable 4 stops short of the views at 90 files): it gets the next free number when it is staged, not the letter.
+  **Open for the operator:** the terminal chain behind the web chain (above): lift the edge PLAN-26 → PLAN-11 if the terminal should not wait for the web release; two drafts the grill-run left unsent in `.plan/temp/`
+  (`draft-core-correction-ui-improvements-orchestrator-002.md`, `draft-web-hold-kind-rename.md`): nothing goes off the machine without the operator's word.
 
 ## Open Defects
 
