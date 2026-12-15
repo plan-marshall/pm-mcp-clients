@@ -52,7 +52,7 @@ class OverviewFormattingTest {
                         Map.entry(NeedsOperatorKind.WAITS_FOR_YOU, "waits for you"),
                         Map.entry(NeedsOperatorKind.STALLED, "stalled"),
                         Map.entry(NeedsOperatorKind.CONDITION, "needs a fix"),
-                        Map.entry(NeedsOperatorKind.INTEGRITY_PAUSE, "integrity pause"),
+                        Map.entry(NeedsOperatorKind.INTEGRITY_HOLD, "integrity hold"),
                         Map.entry(NeedsOperatorKind.HELD, "held"),
                         Map.entry(NeedsOperatorKind.LANDING_FAILED, "landing failed"),
                         Map.entry(NeedsOperatorKind.FINDINGS, "new findings"),
@@ -242,7 +242,7 @@ class OverviewFormattingTest {
         assertEquals("", OverviewFormatting.formatAttentionMarker("en", "   ", 2));
 
         for (var kind : List.of("question", "waiver", "waits_for_you", "operator_wait",
-                "integrity_pause", "stalled", "condition", "held", "landing_failed", "findings", "setup")) {
+                "integrity_hold", "stalled", "condition", "held", "landing_failed", "findings", "setup")) {
             var single = OverviewFormatting.formatAttentionMarker("en", kind, 1);
             assertFalse(single.isBlank(), "Expected non-blank for single: " + kind);
             var plural = OverviewFormatting.formatAttentionMarker("en", kind, 3);

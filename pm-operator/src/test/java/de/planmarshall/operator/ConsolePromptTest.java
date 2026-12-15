@@ -124,11 +124,11 @@ class ConsolePromptTest {
         }
 
         @Test
-        @DisplayName("formats integrity pause badges")
-        void integrityPauseBadges() {
+        @DisplayName("formats integrity hold badges")
+        void integrityHoldBadges() {
             assertAll(
-                                () -> assertEquals("1 integrity pause", ConsolePrompt.formatBadge("integrity_pause", 1)),
-                                () -> assertEquals("2 integrity pauses", ConsolePrompt.formatBadge("integrity_pause", 2))
+                                () -> assertEquals("1 integrity hold", ConsolePrompt.formatBadge("integrity_hold", 1)),
+                                () -> assertEquals("2 integrity holds", ConsolePrompt.formatBadge("integrity_hold", 2))
             );
         }
 

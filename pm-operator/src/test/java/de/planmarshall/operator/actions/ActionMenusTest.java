@@ -184,9 +184,9 @@ class ActionMenusTest {
     }
 
     @Test
-    @DisplayName("an integrity pause offers Accept the change and Abort the plan")
-    void integrityPause() {
-        var menu = ActionMenus.plan("en", actions("plan", "held", "integrity_pause", "pause", "cancel"),
+    @DisplayName("an integrity hold offers Accept the change and Abort the plan")
+    void integrityHold() {
+        var menu = ActionMenus.plan("en", actions("plan", "held", "integrity_hold", "pause", "cancel"),
                             hold("retry", "accept", "abort"), null, null);
         var labels = menu.entries().stream().map(TuiMenuEntry::label).toList();
         assertTrue(labels.stream().anyMatch(label -> label.startsWith("Accept the change")), labels.toString());

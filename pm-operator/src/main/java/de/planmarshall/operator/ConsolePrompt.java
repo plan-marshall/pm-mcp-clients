@@ -148,7 +148,7 @@ public final class ConsolePrompt {
             case DECISION -> BADGE_QUESTIONS;
             case WAIVER -> BADGE_WAIVERS;
             case WAITS_FOR_YOU -> "operator.console.badge.operator_waits";
-            case INTEGRITY_PAUSE -> "operator.console.badge.integrity_pauses";
+            case INTEGRITY_HOLD -> "operator.console.badge.integrity_holds";
             case STALLED -> "operator.console.badge.stalled";
             case CONDITION -> "operator.console.badge.conditions";
             case HELD -> "operator.console.badge.held";

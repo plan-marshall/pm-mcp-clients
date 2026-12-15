@@ -184,7 +184,7 @@ class NeedsOneCountTest {
                                                     "the badges count the list's 2 waivers: " + badgeTexts),
                                 () -> assertTrue(badgeTexts.contains("1 credential"), "badges should have 1 credential: " + badgeTexts),
                                 () -> assertTrue(badgeTexts.contains("1 cleanup due"), "badges should have 1 cleanup due: " + badgeTexts),
-                                () -> assertTrue(badgeTexts.contains("1 integrity pause"), "badges should have 1 integrity pause: " + badgeTexts),
+                                () -> assertTrue(badgeTexts.contains("1 integrity hold"), "badges should have 1 integrity hold: " + badgeTexts),
                                 () -> assertTrue(badgeTexts.contains("1 held"), "badges should have 1 held: " + badgeTexts),
                                 () -> assertEquals(12, badgeTexts.size(),
                                                     "one badge per kind of the list, and none invented: " + badgeTexts)

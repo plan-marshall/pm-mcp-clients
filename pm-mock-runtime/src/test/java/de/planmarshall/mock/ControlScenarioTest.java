@@ -168,13 +168,13 @@ class ControlScenarioTest {
     class Holds {
 
         @Test
-        @DisplayName("shows an integrity pause with its file and digests, still held after a retry")
-        void integrityPause() throws Exception {
+        @DisplayName("shows an integrity hold with its file and digests, still held after a retry")
+        void integrityHold() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.holds")) {
                 var holds = holds(runtime, "relay-cursor-order");
                 assertEquals(1, holds.size());
                 var hold = HoldRecord.fromMap(JsonTree.asObject(holds.getFirst()));
-                assertEquals("integrity_pause", hold.kind());
+                assertEquals("integrity_hold", hold.kind());
                 assertEquals("references.json", hold.filePath());
                 assertEquals(4812L, hold.recordedSize());
                 assertEquals(5034L, hold.currentSize());
@@ -193,8 +193,8 @@ class ControlScenarioTest {
         }
 
         @Test
-        @DisplayName("aborts a plan from its integrity pause and ends it")
-        void abortFromIntegrityPause() throws Exception {
+        @DisplayName("aborts a plan from its integrity hold and ends it")
+        void abortFromIntegrityHold() throws Exception {
             try (var runtime = MockRuntime.start(StandardScenarios.RUNNING_WORK + "#control.holds")) {
                 var abort = resolve(runtime, "relay-cursor-order", "H-0001", "abort");
                 assertEquals(Boolean.TRUE, abort.get("released"));

@@ -20,7 +20,7 @@ const WORDS: Record<'en' | 'de', Record<string, string>> = {
     waits_for_you: 'waits for you',
     stalled: 'stalled',
     condition: 'needs a fix',
-    integrity_pause: 'integrity pause',
+    integrity_hold: 'integrity hold',
     held: 'held',
     landing_failed: 'landing failed',
     findings: 'new findings',
@@ -35,7 +35,7 @@ const WORDS: Record<'en' | 'de', Record<string, string>> = {
     waits_for_you: 'wartet auf dich',
     stalled: 'steht',
     condition: 'braucht eine Korrektur',
-    integrity_pause: 'Integritätspause',
+    integrity_hold: 'Integritätssperre',
     held: 'aufgehalten',
     landing_failed: 'Landen fehlgeschlagen',
     findings: 'neue Findings',
@@ -60,7 +60,7 @@ describe('ReasonBadge', () => {
       'waits_for_you',
       'stalled',
       'condition',
-      'integrity_pause',
+      'integrity_hold',
       'held',
       'landing_failed',
       'findings',
@@ -106,7 +106,7 @@ describe('ReasonBadge', () => {
     expect(toneOf('decision')).toBe('attention');
     expect(toneOf('findings')).toBe('attention');
     expect(toneOf('landing_failed')).toBe('danger');
-    expect(toneOf('integrity_pause')).toBe('danger');
+    expect(toneOf('integrity_hold')).toBe('danger');
   });
 
   it('derives the tone from the reason when none is given', () => {
@@ -154,7 +154,7 @@ describe('ReasonBadge', () => {
 
   it('draws the superseded spelling of the integrity hold as an unknown reason, never in red', () => {
     useCatalogue('en');
-    const { container } = render(ReasonBadge, { props: { reason: 'integrity_hold' } });
+    const { container } = render(ReasonBadge, { props: { reason: 'integrity_pause' } });
     const badge = container.querySelector('.reason-badge') as HTMLElement;
 
     expect(badge).toHaveTextContent('! another reason');

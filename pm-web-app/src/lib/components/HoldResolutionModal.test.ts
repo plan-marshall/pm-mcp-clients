@@ -36,7 +36,7 @@ describe('HoldResolutionModal component', () => {
     hold_id: 'H-0002',
     subject_id: 'relay-cursor-order',
     subject_kind: 'plan',
-    kind: 'integrity_pause',
+    kind: 'integrity_hold',
     cause: "the plan's store file references.json changed outside the runtime",
     attempts: 0,
     file_path: 'references.json',
@@ -51,7 +51,7 @@ describe('HoldResolutionModal component', () => {
   const HOLDS: { kind: string; acts: string[] }[] = [
     { kind: 'stalled', acts: ['retry', 'recycle', 'end_plan'] },
     { kind: 'condition', acts: ['retry', 'grant', 'end_plan'] },
-    { kind: 'integrity_pause', acts: ['retry', 'accept', 'abort'] },
+    { kind: 'integrity_hold', acts: ['retry', 'accept', 'abort'] },
     { kind: 'held', acts: ['retry', 'end_plan'] },
     { kind: 'landing_failed', acts: ['retry', 'show_pr', 'give_up_removal'] },
   ];
@@ -75,7 +75,7 @@ describe('HoldResolutionModal component', () => {
     expect(facts).toHaveTextContent(`Tried 3 times, last ${formatTime(LAST_TRIED_AT, 'short', 'en')}`);
   });
 
-  it('shows the tampered file of an integrity pause with its recorded and current facts', () => {
+  it('shows the tampered file of an integrity hold with its recorded and current facts', () => {
     render(HoldResolutionModal, { props: { hold: integrityHold, open: true } });
 
     const facts = screen.getByTestId('key-value-list');

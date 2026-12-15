@@ -85,7 +85,7 @@ class NeedsCommandTest {
                                 () -> assertTrue(output.contains("! held"), "should contain held item"),
                                 () -> assertTrue(output.contains("! needs a fix"), "should contain condition/needs a fix item"),
                                 () -> assertTrue(output.contains("! stalled"), "should contain stalled item"),
-                                () -> assertTrue(output.contains("! integrity pause"), "should contain integrity pause item"),
+                                () -> assertTrue(output.contains("! integrity hold"), "should contain integrity hold item"),
                                 () -> assertTrue(output.contains("! waits for you"), "should contain waits for you item"),
                                 () -> assertTrue(output.contains("! waiver"), "should contain waiver item"),
                                 () -> assertTrue(output.contains("! decision"), "should contain decision item"),

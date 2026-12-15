@@ -199,7 +199,7 @@ public final class ActionMenus {
                 addHoldAct(entries, used, dropped, locale, HoldActs.SHOW_PR);
                 addHoldAct(entries, used, dropped, locale, HoldActs.GIVE_UP_REMOVAL);
             }
-            case "integrity_pause" -> {
+            case "integrity_hold" -> {
                 addHoldAct(entries, used, dropped, locale, ACTION_RETRY);
                 addHoldAct(entries, used, dropped, locale, HoldActs.ACCEPT);
             }

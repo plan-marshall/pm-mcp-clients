@@ -52,7 +52,7 @@ class NeedColumnsTest {
                         "decision|! decision|! Entscheid",
                         "waiver|! waiver|! Waiver",
                         "waits_for_you|! waiting|! wartet",
-                        "integrity_pause|! integrity|! Integrit\u00e4t",
+                        "integrity_hold|! integrity|! Integrit\u00e4t",
                         "stalled|! stalled|! steht",
                         "condition|! fix needed|! Korrektur",
                         "held|! held|! angehalten",

@@ -73,8 +73,8 @@ public enum EventKind {
     /** A plan or epic waits for the operator. */
     OPERATOR_WAIT("operator_wait", List.of("operator_wait"), List.of()),
 
-    /** A plan paused for an integrity reason. */
-    INTEGRITY_PAUSE(NeedsOperatorKind.INTEGRITY_PAUSE.value(), List.of("integrity_pause"), List.of()),
+    /** A plan is held for an integrity reason; an event written before reads as {@code integrity_pause}. */
+    INTEGRITY_HOLD(NeedsOperatorKind.INTEGRITY_HOLD.value(), List.of("integrity_hold", "integrity_pause"), List.of()),
 
     /** A plan is stalled. */
     STALLED(NeedsOperatorKind.STALLED.value(), List.of("stalled"), List.of()),
