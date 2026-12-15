@@ -8809,47 +8809,64 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     private void handleControlRequest(MockHttpRequest request, MockHttpResponse response) throws IOException {
         var path = request.path();
-        if ("/mock/state".equals(path) && "GET".equals(request.method())) {
-            handleControlState(response);
+        var method = request.method();
+        if (METHOD_POST.equals(method) && handlePostControlRequest(path, request, response)) {
             return;
         }
-        if ("/mock/reset".equals(path) && METHOD_POST.equals(request.method())) {
-            handleControlReset(response);
-            return;
-        }
-        if ("/mock/scenario".equals(path) && METHOD_POST.equals(request.method())) {
-            handleControlScenario(request, response);
-            return;
-        }
-        if (path.startsWith("/mock/goto/") && METHOD_POST.equals(request.method())) {
-            handleControlGoto(path.substring("/mock/goto/".length()), response);
-            return;
-        }
-        if ("/mock/broadcast".equals(path) && METHOD_POST.equals(request.method())) {
-            handleControlBroadcast(request, response);
-            return;
-        }
-        // The stream-only hook drops the event streams while the HTTP API keeps answering, so the
-        // offline notice can be checked without taking the whole mock runtime down.
-        if ("/mock/stream/drop".equals(path) && METHOD_POST.equals(request.method())) {
-            handleStreamDrop(response);
-            return;
-        }
-        if ("/mock/stream/restore".equals(path) && METHOD_POST.equals(request.method())) {
-            handleStreamRestore(response);
-            return;
-        }
-        if ("/mock/acts".equals(path) && "GET".equals(request.method())) {
-            handleControlActs(response);
-            return;
-        }
-        // The development loop has no terminal client to ask for a replacement code. This route
-        // returns the open code or issues a fresh one; it never makes a consumed code valid again.
-        if ("/mock/pairing".equals(path) && METHOD_POST.equals(request.method())) {
-            handleCreatePairing(response);
-            return;
+        if ("GET".equals(method)) {
+            if ("/mock/state".equals(path)) {
+                handleControlState(response);
+                return;
+            }
+            if ("/mock/acts".equals(path)) {
+                handleControlActs(response);
+                return;
+            }
         }
         response.json(404, Map.of(KEY_ERROR, "unknown_control_endpoint"));
+    }
+
+    /**
+     * Handles a POST control route, including the stream-only drop and restore hook that drops the
+     * event streams while the HTTP API keeps answering.
+     *
+     * @return {@code true} when the path is a known POST control route
+     */
+    private boolean handlePostControlRequest(String path, MockHttpRequest request, MockHttpResponse response)
+            throws IOException {
+        if (path.startsWith("/mock/goto/")) {
+            handleControlGoto(path.substring("/mock/goto/".length()), response);
+            return true;
+        }
+        return switch (path) {
+            case "/mock/reset" -> {
+                handleControlReset(response);
+                yield true;
+            }
+            case "/mock/scenario" -> {
+                handleControlScenario(request, response);
+                yield true;
+            }
+            case "/mock/broadcast" -> {
+                handleControlBroadcast(request, response);
+                yield true;
+            }
+            case "/mock/stream/drop" -> {
+                handleStreamDrop(response);
+                yield true;
+            }
+            case "/mock/stream/restore" -> {
+                handleStreamRestore(response);
+                yield true;
+            }
+            // The development loop has no terminal client to ask for a replacement code. This route
+            // returns the open code or issues a fresh one; it never makes a consumed code valid again.
+            case "/mock/pairing" -> {
+                handleCreatePairing(response);
+                yield true;
+            }
+            default -> false;
+        };
     }
 
     private void handleStreamDrop(MockHttpResponse response) throws IOException {

@@ -347,9 +347,9 @@ class MockRuntimeEngineTest {
     void streamOnlyHookDropsStreamsWhileApiAnswers() throws Exception {
         try (var runtime = MockRuntime.start(StandardScenarios.STATUS_ONLY)) {
             var client = new UnixSocketHttpClient(runtime.socketPath());
-            var auth = "Bearer " + runtime.token();
+            var bearer = "Bearer " + runtime.token();
 
-            try (var open = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+            try (var open = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", bearer))) {
                 assertTrue(open.isEventStream());
                 var events = open.events();
                 var drop = client.send(HttpRequest.json("POST", "/mock/stream/drop", "{}"));
@@ -357,14 +357,14 @@ class MockRuntimeEngineTest {
                 assertTimeoutPreemptively(Duration.ofSeconds(2), () -> assertNull(events.next()));
             }
 
-            var refused = client.send(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth));
+            var refused = client.send(HttpRequest.get("/api/v1/events").withHeader("Authorization", bearer));
             assertEquals(503, refused.status());
-            var status = client.send(HttpRequest.get("/api/v1/status").withHeader("Authorization", auth));
+            var status = client.send(HttpRequest.get("/api/v1/status").withHeader("Authorization", bearer));
             assertEquals(200, status.status());
 
             var restore = client.send(HttpRequest.json("POST", "/mock/stream/restore", "{}"));
             assertEquals(200, restore.status());
-            try (var restored = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+            try (var restored = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", bearer))) {
                 assertTrue(restored.isEventStream());
             }
 
@@ -372,7 +372,7 @@ class MockRuntimeEngineTest {
             assertEquals(200, dropAgain.status());
             var reset = client.send(HttpRequest.json("POST", "/mock/reset", "{}"));
             assertEquals(200, reset.status());
-            try (var afterReset = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+            try (var afterReset = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", bearer))) {
                 assertTrue(afterReset.isEventStream());
             }
 
@@ -381,7 +381,7 @@ class MockRuntimeEngineTest {
             var scenario = client.send(HttpRequest.json("POST",
                     "/mock/scenario?name=" + StandardScenarios.STATUS_ONLY, "{}"));
             assertEquals(200, scenario.status());
-            try (var afterSwitch = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", auth))) {
+            try (var afterSwitch = client.open(HttpRequest.get("/api/v1/events").withHeader("Authorization", bearer))) {
                 assertTrue(afterSwitch.isEventStream());
             }
         }
