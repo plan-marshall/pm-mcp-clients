@@ -1693,4 +1693,311 @@ describe('WorkControlPanel component', () => {
       }
     }
   });
+
+  describe('epic settings act (PLAN-16 D3)', () => {
+    it.each([
+      { state: 'running', actions: [{ action: 'next', available: true }, { action: 'auto', available: true }, { action: 'common_files', available: true }] },
+      { state: 'waiting', actions: [{ action: 'next', available: true }, { action: 'auto', available: true }, { action: 'common_files', available: true }] },
+      { state: 'held', actions: [{ action: 'auto', available: true }, { action: 'chat', available: true }] },
+      { state: 'landing', actions: [{ action: 'chat', available: true }] },
+    ])('offers Epic settings… on a $state epic even when the server omits settings', async ({ state, actions }) => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state,
+        actions,
+      });
+
+      render(WorkControlPanel, {
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 0, scope: 3 },
+      });
+
+      const menu = await openOverflow();
+      expect(within(menu).getByTestId('action-settings')).toHaveTextContent('Epic settings…');
+    });
+
+    it('does not offer Epic settings… on an ended epic', async () => {
+      render(WorkControlPanel, {
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', ended: true },
+      });
+
+      expect(await screen.findByTestId('action-chat')).toBeInTheDocument();
+      expect(screen.queryByTestId('action-bar-overflow')).toBeNull();
+      expect(screen.queryByTestId('action-settings')).toBeNull();
+    });
+
+    it('offers Automatic editable and Common files allowed read-only on a held epic', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'held',
+        auto_enabled: true,
+        overlap_max_files: 2,
+        actions: [
+          { action: 'auto', available: true },
+          { action: 'chat', available: true },
+        ],
+      });
+
+      render(WorkControlPanel, {
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 2, scope: 3 },
+      });
+
+      const menu = await openOverflow();
+      await fireEvent.click(within(menu).getByTestId('action-settings'));
+
+      expect(await screen.findByTestId('epic-settings-dialog')).toBeInTheDocument();
+      expect(screen.getByTestId('epic-settings-auto')).toBeChecked();
+      expect(screen.queryByTestId('epic-settings-common-files')).toBeNull();
+      expect(screen.getByTestId('epic-settings-common-files-value')).toHaveTextContent('2');
+      expect(screen.getByTestId('epic-settings-common-files-reason')).toHaveTextContent(
+        'Cannot be changed while the epic is held.',
+      );
+    });
+
+    it('offers both Automatic and Common files allowed read-only on a landing epic', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'landing',
+        auto_enabled: false,
+        overlap_max_files: 1,
+        actions: [{ action: 'chat', available: true }],
+      });
+
+      render(WorkControlPanel, {
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: false, overlapMaxFiles: 1, scope: 2 },
+      });
+
+      const menu = await openOverflow();
+      await fireEvent.click(within(menu).getByTestId('action-settings'));
+
+      expect(await screen.findByTestId('epic-settings-dialog')).toBeInTheDocument();
+      expect(screen.queryByTestId('epic-settings-auto')).toBeNull();
+      expect(screen.getByTestId('epic-settings-auto-value')).toHaveTextContent('off');
+      expect(screen.getByTestId('epic-settings-auto-reason')).toHaveTextContent(
+        'Cannot be changed while the epic is landing.',
+      );
+      expect(screen.queryByTestId('epic-settings-common-files')).toBeNull();
+      expect(screen.getByTestId('epic-settings-common-files-value')).toHaveTextContent('1');
+      expect(screen.getByTestId('epic-settings-common-files-reason')).toHaveTextContent(
+        'Cannot be changed while the epic is landing.',
+      );
+    });
+
+    it('sends changes through handleAction via callback props and makes no plan-settings read', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        auto_enabled: true,
+        overlap_max_files: 0,
+        actions: [
+          { action: 'next', available: true },
+          { action: 'auto', available: true },
+          { action: 'common_files', available: true },
+        ],
+      });
+      const applyEpic = vi.spyOn(apiClient, 'applyEpicAction').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        auto_enabled: false,
+        overlap_max_files: 3,
+        actions: [],
+      });
+      const planSettings = vi.spyOn(apiClient, 'getPlanSettings');
+
+      render(WorkControlPanel, {
+        props: {
+          subjectId: 'relay-hardening',
+          subjectKind: 'epic',
+          autoStart: true,
+          overlapMaxFiles: 0,
+          scope: 3,
+          running: 1,
+        },
+      });
+
+      const menu = await openOverflow();
+      await fireEvent.click(within(menu).getByTestId('action-settings'));
+
+      expect(await screen.findByTestId('epic-settings-dialog')).toBeInTheDocument();
+      expect(screen.queryByTestId('settings-modal')).toBeNull();
+      expect(planSettings).not.toHaveBeenCalled();
+
+      await fireEvent.click(screen.getByTestId('epic-settings-auto'));
+      await fireEvent.input(screen.getByTestId('epic-settings-common-files'), {
+        target: { value: '3' },
+      });
+      await fireEvent.click(screen.getByTestId('epic-settings-save'));
+
+      await waitFor(() => {
+        expect(applyEpic).toHaveBeenCalledWith('relay-hardening', 'auto', { enabled: false });
+        expect(applyEpic).toHaveBeenCalledWith('relay-hardening', 'common_files', { count: 3 });
+      });
+      expect(planSettings).not.toHaveBeenCalled();
+    });
+
+    it('does not offer or open Epic settings in a hideBar host without an epic resource', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        actions: [{ action: 'next', available: true }],
+      });
+
+      const rendered = render(WorkControlPanel, {
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', hideBar: true },
+      });
+      await waitFor(() => expect(apiClient.getEpicActions).toHaveBeenCalled());
+
+      await rendered.component.runAct('settings');
+      expect(screen.queryByTestId('epic-settings-dialog')).toBeNull();
+      expect(screen.queryByTestId('settings-modal')).toBeNull();
+      expect(apiClient.getPlanSettings).not.toHaveBeenCalled();
+    });
+
+    it('returns the focus to the act on close', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        auto_enabled: true,
+        overlap_max_files: 0,
+        actions: [{ action: 'next', available: true }, { action: 'auto', available: true }],
+      });
+
+      render(WorkControlPanel, {
+        props: { subjectId: 'relay-hardening', subjectKind: 'epic', autoStart: true, overlapMaxFiles: 0, scope: 3 },
+      });
+
+      const trigger = await screen.findByTestId('action-bar-overflow');
+      const menu = await openOverflow();
+      await fireEvent.click(within(menu).getByTestId('action-settings'));
+
+      const dialog = await screen.findByTestId('epic-settings-dialog');
+      expect(dialog.contains(document.activeElement)).toBe(true);
+
+      await fireEvent.keyDown(window, { key: 'Escape' });
+
+      await waitFor(() => expect(screen.queryByTestId('epic-settings-dialog')).toBeNull());
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it('renders unknown scope when scopeKnown is false', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        auto_enabled: true,
+        overlap_max_files: 0,
+        actions: [{ action: 'next', available: true }, { action: 'auto', available: true }],
+      });
+
+      render(WorkControlPanel, {
+        props: {
+          subjectId: 'relay-hardening',
+          subjectKind: 'epic',
+          autoStart: true,
+          overlapMaxFiles: 0,
+          scope: 0,
+          scopeKnown: false,
+          running: null,
+        },
+      });
+
+      const menu = await openOverflow();
+      await fireEvent.click(within(menu).getByTestId('action-settings'));
+
+      const dialog = await screen.findByTestId('epic-settings-dialog');
+      expect(within(dialog).getByTestId('epic-settings-scope-value')).toHaveTextContent(
+        '? of ? at once',
+      );
+    });
+
+    it('keeps local auto and common-files values over a lagging read and releases them once the server changes', async () => {
+      vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+        subject_id: 'relay-hardening',
+        subject_kind: 'epic',
+        state: 'running',
+        auto_enabled: true,
+        overlap_max_files: 0,
+        actions: [
+          { action: 'auto', available: true },
+          { action: 'common_files', available: true },
+        ],
+      });
+      vi.spyOn(apiClient, 'applyEpicAction').mockImplementation(async (_id, action) =>
+        action === 'auto'
+          ? {
+              subject_id: 'relay-hardening',
+              subject_kind: 'epic',
+              state: 'running',
+              auto_enabled: false,
+              overlap_max_files: 0,
+              actions: [
+                { action: 'auto', available: true },
+                { action: 'common_files', available: true },
+              ],
+            }
+          : {
+              subject_id: 'relay-hardening',
+              subject_kind: 'epic',
+              state: 'running',
+              auto_enabled: false,
+              overlap_max_files: 2,
+              actions: [
+                { action: 'auto', available: true },
+                { action: 'common_files', available: true },
+              ],
+            },
+      );
+
+      const rendered = render(WorkControlPanel, {
+        props: {
+          subjectId: 'relay-hardening',
+          subjectKind: 'epic',
+          autoStart: true,
+          overlapMaxFiles: 0,
+          scope: 3,
+        },
+      });
+
+      const menu = await openOverflow();
+      await fireEvent.click(within(menu).getByTestId('action-settings'));
+      expect(await screen.findByTestId('epic-settings-dialog')).toBeInTheDocument();
+
+      await fireEvent.click(screen.getByTestId('epic-settings-auto'));
+      await fireEvent.input(screen.getByTestId('epic-settings-common-files'), {
+        target: { value: '2' },
+      });
+      await fireEvent.click(screen.getByTestId('epic-settings-save'));
+      expect(await screen.findByText('Saved')).toBeInTheDocument();
+
+      // Immediate reload (mocked above) still returns pre-act values; local override holds them.
+      expect(screen.getByTestId('epic-settings-auto')).not.toBeChecked();
+      expect(screen.getByTestId('epic-settings-common-files')).toHaveValue(2);
+
+      // Server catches up with the committed values, releasing the local overrides.
+      await rendered.rerender({
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        autoStart: false,
+        overlapMaxFiles: 2,
+        scope: 3,
+      });
+      // Subsequent external server update flows straight to the dialog and overflow labels.
+      await rendered.rerender({
+        subjectId: 'relay-hardening',
+        subjectKind: 'epic',
+        autoStart: true,
+        overlapMaxFiles: 4,
+        scope: 3,
+      });
+
+      expect(screen.getByTestId('epic-settings-auto')).toBeChecked();
+      expect(screen.getByTestId('epic-settings-common-files')).toHaveValue(4);
+    });
+  });
 });

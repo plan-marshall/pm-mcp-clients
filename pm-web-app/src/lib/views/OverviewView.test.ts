@@ -1628,4 +1628,18 @@ describe('OverviewView component', () => {
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'OverviewView.svelte'));
     expect(ruleOf(stylesheet, '.project-header__actions')).toMatch(/flex-wrap:\s*wrap\s*;/);
   });
+
+  it('does not offer Epic settings… in the epic row menu without an epic resource', async () => {
+    render(OverviewView);
+    await waitFor(() => expect(screen.getAllByTestId('plan-card')).toHaveLength(3));
+
+    await fireEvent.click(screen.getByRole('radio', { name: 'by epic' }));
+    const epicCard = await screen.findByTestId('epic-card');
+    const menuTrigger = within(epicCard).getByTestId('overview-actions-epic-epc-client-work');
+    await fireEvent.click(menuTrigger);
+
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryByTestId('action-settings')).toBeNull();
+    expect(within(menu).queryByText(/Epic settings/i)).toBeNull();
+  });
 });

@@ -981,6 +981,7 @@
           running={resource?.running ?? null}
           nextPlan={resourceErrorCode === null ? nextPlanId() : ''}
           autoStart={resource?.auto_start ?? null}
+          overlapMaxFiles={resource?.overlap_max_files ?? null}
           onReview={(register) => void openReview(register)}
           onDecompose={decompose}
           onChat={ended || listColumn ? null : openEpicChat}

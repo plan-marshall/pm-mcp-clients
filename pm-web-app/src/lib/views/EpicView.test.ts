@@ -1954,4 +1954,37 @@ describe('EpicView component', () => {
       }
     });
   });
+
+  it('opens Epic settings… and shows the epic resource values (PLAN-16 D3)', async () => {
+    vi.spyOn(apiClient, 'getEpicActions').mockResolvedValue({
+      subject_id: 'relay-hardening',
+      subject_kind: 'epic',
+      state: 'running',
+      auto_enabled: false,
+      overlap_max_files: 4,
+      actions: [
+        { action: 'next', available: true },
+        { action: 'auto', available: true },
+        { action: 'common_files', available: true },
+      ],
+    });
+    vi.spyOn(apiClient, 'getEpicResource').mockResolvedValue({
+      ...mockResource,
+      auto_start: false,
+      overlap_max_files: 4,
+      scope: 3,
+      running: 2,
+    });
+
+    render(EpicView);
+
+    const overflow = await screen.findByTestId('action-bar-overflow');
+    await fireEvent.click(overflow);
+    await fireEvent.click(await screen.findByTestId('action-settings'));
+
+    expect(await screen.findByTestId('epic-settings-dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('epic-settings-auto')).not.toBeChecked();
+    expect(screen.getByTestId('epic-settings-common-files')).toHaveValue(4);
+    expect(screen.getByTestId('epic-settings-scope-value')).toHaveTextContent('2 of 3 at once');
+  });
 });
