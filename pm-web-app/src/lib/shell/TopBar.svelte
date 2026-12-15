@@ -8,11 +8,10 @@
   import { isLoopbackSession } from '../utils/loopback';
   import Breadcrumb, { type Crumb } from '../components/Breadcrumb.svelte';
   import Button from '../components/Button.svelte';
-  import LiveIndicator from './LiveIndicator.svelte';
 
   /**
-   * The top bar of the shell (UX-P-02, UX-P-12): where the person stands, the way into the search,
-   * the live indicator, and the machine in a neutral pill.
+   * The top bar of the shell (UX-P-02): where the person stands, the way into the search, and the
+   * machine in a neutral pill.
    *
    * The path is the one trail the whole app draws; the pill stays neutral in both connection modes,
    * because a machine that is simply named never reads as a warning.
@@ -90,9 +89,9 @@
    *
    * Until the machine is onboarded the onboarding fills the whole app (onboarding.adoc, Frame): the
    * header carries the machine beside the frame's own brand, language and theme, and offers no
-   * path, no search and no live indicator. A machine that has not been paired yet shows no header
-   * at all; its page carries its own head. A paired browser that was revoked or lost its listener
-   * is onboarded, so it keeps the full header like every other page.
+   * path and no search. A machine that has not been paired yet shows no header at all; its page
+   * carries its own head. A paired browser that was revoked or lost its listener is onboarded, so
+   * it keeps the full header like every other page.
    */
   const frameOnly = $derived(!$runtimeStore.isOnboarded);
 
@@ -158,8 +157,6 @@
         >
           {$t('web.frame.search')}
         </Button>
-
-        <LiveIndicator />
 
         {#if $runtimeStore.isPaired}
           <span

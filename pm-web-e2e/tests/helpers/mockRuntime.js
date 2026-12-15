@@ -7,10 +7,10 @@ import { MOCK_RUNTIME_URL, MOCK_WEB_PORT } from './ports.js';
 /**
  * Stops and restarts the mock runtime the suite started.
  *
- * The live indicator § UX-V-01 asks for the state of the stream while the machine goes away and
- * comes back, which a browser-level simulation cannot show: the stream is the machine's. The
- * global setup writes what a restart needs — the process id, the classpath and the fixed device
- * secret — so the pairing survives the restart and the page recognises the machine again.
+ * The unreachable-page check stops the whole mock to prove the runtime being gone is a page of its
+ * own, which a browser-level simulation cannot show. The global setup writes what a restart needs —
+ * the process id, the classpath and the fixed device secret — so the pairing survives the restart
+ * and the page recognises the machine again.
  */
 
 const DESCRIPTOR = path.resolve(
@@ -40,13 +40,6 @@ async function isUp() {
   } finally {
     clearTimeout(timer);
   }
-}
-
-/**
- * @returns whether this suite started the mock and may therefore stop it
- */
-export function mockRuntimeOwned() {
-  return Boolean(readDescriptor()?.pid);
 }
 
 /**

@@ -100,7 +100,7 @@ export interface RuntimeState {
   /** A code in the address bar was refused; the pairing page shows why. */
   pairingFailed?: boolean;
   isOffline: boolean;
-  /** The state of the event stream, for the live indicator. */
+  /** The state of the event stream, for the offline notice. */
   streamState: StreamState;
   /** The network listener this browser reached the machine over was turned off. */
   isListenerClosed: boolean;
@@ -871,7 +871,7 @@ export async function initRuntime(keepLive = false): Promise<void> {
     }
   });
 
-  // The stream reports its own state, so the live indicator says what the connection does instead
+  // The stream reports its own state, so the offline notice knows when it has given up instead
   // of inferring it from a request that happened to fail.
   apiClient.setOnStreamState((state) => {
     const previous = get(runtimeStore).streamState;
@@ -991,8 +991,8 @@ export async function initRuntime(keepLive = false): Promise<void> {
       selectedEpicId: moved ? s.selectedEpicId : (requested?.epicId ?? s.selectedEpicId),
       startProjectId: moved ? s.startProjectId : (requested?.projectId ?? s.startProjectId),
       startEntryId: moved ? s.startEntryId : (requested?.entryId ?? s.startEntryId),
-      // No stream opens on this path, so the indicator must offer the one way back — unless the
-      // retry already connected one, whose state then stands.
+      // No stream opens on this path, so the offline notice must offer the one way back — unless
+      // the retry already connected one, whose state then stands.
       streamState: s.streamState === 'connected' ? 'connected' : 'offline',
     }));
     // The runtime's state was not loaded: retry until an initialization succeeds, unless the
@@ -1004,16 +1004,16 @@ export async function initRuntime(keepLive = false): Promise<void> {
 /**
  * Retries the event stream after it gave up, and re-reads the runtime.
  *
- * The indicator's `Try again` calls it: the stream reconnects at once, and the status read that
- * follows settles whether the machine is reachable again.
+ * The offline notice's `Try again` calls it: the stream reconnects at once, and the status read
+ * that follows settles whether the machine is reachable again.
  */
 export function retryEventStream(): void {
-  // A retry that is already in flight owns the indicator: a second click while its status read is
+  // A retry that is already in flight owns the notice: a second click while its status read is
   // pending must not write `connecting` over the live state the first retry keeps.
   if (retryInFlight) return;
   // A stream the store still reports connected is kept: it is the one Try again revives, and a
   // second stream would lose the events in between (UA-045). Only a stream that is gone needs the
-  // indicator to say it is connecting again.
+  // store to say it is connecting again.
   const keepLive = get(runtimeStore).streamState === 'connected';
   if (!keepLive) {
     runtimeStore.update((s) => ({ ...s, streamState: 'connecting' }));

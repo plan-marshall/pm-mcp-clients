@@ -26,7 +26,7 @@ export interface ConnectionStatus {
 }
 
 /**
- * The state of the shared event stream, for the live indicator (UX-P-12).
+ * The state of the shared event stream, for the offline notice (UX-P-12).
  *
  * `connecting` is the first attempt, `connected` a live stream, `reconnecting` a dropped stream
  * that retries, and `offline` the state after the retries gave up.
@@ -2969,7 +2969,7 @@ export class ApiClient {
   private onRevokedCallback?: (info?: string | RevokedEventData) => void;
   private onOfflineCallback?: () => void;
   private onOnlineCallback?: () => void;
-  /** Called with the state of the shared event stream, for the live indicator. */
+  /** Called with the state of the shared event stream, for the offline notice. */
   private onStreamStateCallback?: (state: EventStreamState) => void;
   /** Additional state listeners registered when `subscribePathEvents` reuses `/api/v1/events`. */
   private readonly pathEventStateListeners = new Set<(state: EventStreamState) => void>();
@@ -3018,8 +3018,8 @@ export class ApiClient {
   /**
    * Registers the callback for the state of the shared event stream.
    *
-   * The runtime store mirrors it, so the live indicator names what the stream does instead of
-   * inferring it from a request that happened to fail.
+   * The runtime store mirrors it, so the offline notice knows when the stream has given up instead
+   * of inferring it from a request that happened to fail.
    *
    * @param callback called on every state change of the stream
    */
@@ -4997,7 +4997,7 @@ export class ApiClient {
       this.eventStreamAbort();
       this.eventStreamAbort = null;
       this.eventStreamRetry = null;
-      // The shared stream is gone: the indicator must not keep claiming a connection it lost.
+      // The shared stream is gone: the state must not keep claiming a connection it lost.
       this.reportStreamState('offline');
     }
   }
@@ -5016,7 +5016,7 @@ export class ApiClient {
     onEvent: (event: string, data: unknown) => void,
     signal?: AbortSignal,
   ): () => void {
-    // An entry's stream has no indicator and no Try again: it keeps retrying, so a long outage
+    // An entry's stream has no offline notice and no Try again: it keeps retrying, so a long outage
     // does not leave an open entry without its progress and chat events until the view remounts.
     return this.subscribeStream(
       `/api/v1/entries/${encodeURIComponent(entryId)}/events`,

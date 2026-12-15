@@ -1286,7 +1286,7 @@ describe('the pairing state the store keeps', () => {
     retryEventStream();
     unsubscribe();
 
-    // Assert: the indicator says it connects, the stream is retried, and the start runs again
+    // Assert: the notice's act says it connects, the stream is retried, and the start runs again
     expect(shown.slice(0, 2)).toEqual(['offline', 'connecting']);
     expect(retry).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(get(runtimeStore).currentRoute).toBe('pair'));
@@ -2613,7 +2613,7 @@ describe('the shared stream and the counts', () => {
     await vi.waitFor(() => expect(needs).toHaveBeenCalledTimes(2));
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(unsubscribe).not.toHaveBeenCalled();
-    // A live stream keeps the indicator on Live: Try again has nothing to reconnect.
+    // A live stream stays connected: Try again has nothing to reconnect.
     expect(get(runtimeStore).streamState).toBe('connected');
     expect(get(runtimeStore).isOffline).toBe(false);
   });
@@ -2636,7 +2636,7 @@ describe('the shared stream and the counts', () => {
 
     // Assert: one initialization
     await vi.waitFor(() => expect(status).toHaveBeenCalledTimes(1));
-    // And the second click changed no indicator: the stream is still the live one.
+    // And the second click changed no stream state: the stream is still the live one.
     expect(get(runtimeStore).streamState).toBe('connected');
     release(PAIRED_STATUS);
   });

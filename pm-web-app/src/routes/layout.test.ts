@@ -1024,7 +1024,7 @@ describe('the app shell', () => {
       await waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
 
       // The machine was reported offline; the next heartbeat reaches it again and clears the flag
-      // the requests keep, which the live indicator no longer needs to paint a banner for.
+      // the requests keep, so the shell drops the unreachable page again.
       runtimeStore.update((state) => ({ ...state, isOffline: true }));
       expect(get(runtimeStore).isOffline).toBe(true);
       vi.advanceTimersByTime(30_000);
@@ -1215,7 +1215,7 @@ describe('the recovery of a failed start', () => {
       if (!reachable) throw new ClientError('network_offline');
       return STATUS;
     });
-    // The stream itself is retried by the live indicator; only a successful initialization opens
+    // The stream itself is retried by the offline notice; only a successful initialization opens
     // it through the store and then reads the counts, which is what this test observes.
     const subscribe = vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
     const decisions = vi.spyOn(apiClient, 'getDecisions').mockResolvedValue([]);

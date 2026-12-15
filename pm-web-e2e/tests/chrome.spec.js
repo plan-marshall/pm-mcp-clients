@@ -1,18 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { pair, switchScenario } from './helpers/pairing.js';
 import { openAnyPlan, openPlan } from './helpers/plans.js';
-import {
-  startMockRuntime,
-  stopMockRuntime,
-  ensureMockRuntime,
-  mockRuntimeOwned,
-} from './helpers/mockRuntime.js';
 
 /**
  * The web chrome, navigation and action advisories: the frame is a rail with three groups and a
- * top bar with the path, the search trigger, the live indicator and the machine pill; the brand
- * opens the start page, an action explains itself on hover only where the label does not already
- * say it, and the designer is reachable from the rail and from a plan.
+ * top bar with the path, the search trigger and the machine pill; the brand opens the start page,
+ * an action explains itself on hover only where the label does not already say it, and the
+ * designer is reachable from the rail and from a plan.
  */
 test.describe('Web chrome, navigation and action advisories', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -571,73 +565,3 @@ test.describe('The command palette', () => {
   });
 });
 
-test.describe('The live indicator', () => {
-  test.beforeEach(async ({ page, request }) => {
-    await switchScenario(request, 'fully-onboarded');
-    await pair(page, request);
-  });
-
-  test.afterAll(async ({ request }) => {
-    try {
-      await switchScenario(request, 'web-pairing');
-    } catch {
-      // Best-effort cleanup.
-    }
-  });
-
-  test('reads Live while the event stream is connected', async ({ page }) => {
-    const indicator = page.getByTestId('live-indicator');
-    await expect(indicator).toBeVisible();
-    await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 15000 });
-    await expect(indicator).toContainText('Live');
-  });
-
-  test('reaches Offline after the retries and comes back on Try again', async ({ page }) => {
-    test.skip(
-      !mockRuntimeOwned(),
-      'the mock runtime was already running; this suite did not start it',
-    );
-    // Ten attempts at two seconds, then the restart and the reconnect: the default is too short.
-    test.setTimeout(90_000);
-
-    const indicator = page.getByTestId('live-indicator');
-    await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 15000 });
-
-    await stopMockRuntime();
-    try {
-      await expect(indicator).toHaveAttribute('data-state', 'offline', { timeout: 40000 });
-
-      await startMockRuntime('fully-onboarded');
-      await page.getByTestId('live-retry').click();
-      await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 40000 });
-      await expect(indicator).toContainText('Live');
-    } finally {
-      await ensureMockRuntime('fully-onboarded');
-    }
-  });
-
-  test('turns amber when the mock stops and live again when it restarts', async ({ page }) => {
-    // A suite that found a mock already running (the developer loop) must never stop it.
-    test.skip(
-      !mockRuntimeOwned(),
-      'the mock runtime was already running; this suite did not start it',
-    );
-    // The bounded waits below add up to 120 seconds; the default 30-second deadline is too short.
-    test.setTimeout(120_000);
-
-    const indicator = page.getByTestId('live-indicator');
-    await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 15000 });
-
-    await stopMockRuntime();
-    try {
-      await expect(indicator).toHaveAttribute('data-state', 'reconnecting', { timeout: 15000 });
-
-      await startMockRuntime('fully-onboarded');
-      await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 45000 });
-      await expect(indicator).toContainText('Live');
-    } finally {
-      // The suite runs serially: a failure here must not leave the following specs without a mock.
-      await ensureMockRuntime('fully-onboarded');
-    }
-  });
-});
