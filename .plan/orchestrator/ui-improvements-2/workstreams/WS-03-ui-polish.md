@@ -37,8 +37,8 @@ and are never committed or published.
 |------|--------|-------|
 | PLAN-1 | shipped | The visual assessment. Claude Code only: a direct session, never emitted as a lane. Delivered as PR #829 (`doc/claude_review/ux/visual-assessment-2026-12.adoc`, VA-01 to 56), merged 2026-12-13 as `7741bacd`; landing record `landings/PLAN-1.md`; its ten finding messages were drained into PLAN-2, PLAN-5 and PLAN-8 to PLAN-11. Its follow-up on telling projects and epics apart became PLAN-6. |
 | PLAN-2 | staged | Keyboard shortcuts: one registry, one help, the existing keys moved in. |
-| PLAN-4 | staged | The live/connection badge is removed. |
-| PLAN-5 | staged | Every list type separates its elements; inventory first. Starts the serial web chain PLAN-5, 8, 9, 10, 6, 11; PLAN-13 and PLAN-14 follow its list rule (Deliverable 2). |
+| PLAN-4 | staged | The live/connection badge is removed. First wave with PLAN-5 and PLAN-16 (the operator, 2026-12-15); gains a stream-only hook in the mock for the offline check. |
+| PLAN-5 | staged | Every list type separates its elements; inventory first. First wave with PLAN-4 and PLAN-16. Then PLAN-7, 8, 9, 10, 6, 11 run serially after it; PLAN-13 and PLAN-14 follow its list rule (Deliverable 2). Contrast basis: structural only, no new token (the operator, 2026-12-15). |
 | PLAN-6 | staged | Identity marks, the first half (three deliverables): the style guides, the two mark components with tokens and the glyph set, and a browser check. After PLAN-5, 8 and 10; before PLAN-11. The wire, the places and the operator's choice are PLAN-28. Lane `runbook`. |
 | PLAN-8 | staged | The shell and the missing, empty and stopped places (assessment clusters CL-1, CL-2). Six deliverables (DE-17 is folded into Deliverable 4). After PLAN-4 and PLAN-5; PLAN-9 reuses the list column's bound it states. |
 | PLAN-9 | staged | Plan, report and list columns at every width, and the phone (CL-3, CL-4). Seven deliverables (+ DE-30). |
@@ -48,7 +48,7 @@ and are never committed or published.
 | PLAN-13 | staged | The flow drawn: the flow rail and the outline tree in the designer and the plan view, two icons (from PLAN-12, cluster DR-1). Six deliverables. After PLAN-5 (hard: its list rule). |
 | PLAN-14 | staged | The designer's ways in, the left panel with three tabs and the head (DR-2). Six deliverables; depends on nothing (the operator, 2026-12-14: the designer's units, VA-20, are this plan's). |
 | PLAN-15 | staged | The designer's text, validation band, placing and the phone (DR-3). Six deliverables. |
-| PLAN-16 | staged | _Epic settings…_: the epic's settings dialog beside _Plan settings…_, web only, designed from the style guide (the operator, 2026-12-14, second grilling). Four deliverables. PLAN-28 depends on it. |
+| PLAN-16 | staged | _Epic settings…_: the epic's settings dialog beside _Plan settings…_, web only, designed from the style guide (the operator, 2026-12-14, second grilling). Four deliverables. First wave with PLAN-4 and PLAN-5. The act is client-only (the operator, 2026-12-14); it adds nothing about the mark. PLAN-28 follows it. |
 | PLAN-28 | staged | Identity marks, the second half (three deliverables): the mark on the wire, in the mock and in the terminal, the places where projects and epics are named, and the operator's choice of the mark. After PLAN-6, 16, 8 and 10; emitted only on core's answer to `ui-improvements-orchestrator-002`. Lane `runbook`. |
 
 The assessment's keyboard cluster (CL-9) is folded into PLAN-2 and its list cluster (CL-10) into PLAN-5. The five view plans share three to eleven code files pairwise: one at a time, order suggested in `epic.md`'s queue annotations.

@@ -240,6 +240,8 @@ Claims 0 to 2 corroborated at `8db5a475`, claim 3 procedural. **PARKED, no deliv
 
 Lane: `runbook`.
 
+**DO NOT RUN while parked; unparked only on the operator's word (2026-12-15).** This plan is outside the emit and the run order of the web plans (PLAN-4, 5, 16; then 7, 8, 9, 10, 6, 11; PLAN-13, 14, 15, 2; PLAN-28 waits). The other plans keep treating it as a possible later overlap.
+
 ```text
 /plan-marshall-runbook-lane plan=.plan/orchestrator/ui-improvements-2/plans/PLAN-3-web-chat-held-places.md
 ```
