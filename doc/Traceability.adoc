@@ -497,7 +497,7 @@ Verified by: link:../pm-api/src/test/java/de/planmarshall/api/[the tests of `pm-
 
 link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CLIENT-3[PM-CLIENT-3]
 
-Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the harness-detection table), link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks)
+Implementation: link:../pm-api/src/main/java/de/planmarshall/api/[`pm-api`] (the detection objects of the shipped profiles and their reader), link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the operator checks)
 
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/ClientEnvironmentTest.java[`ClientEnvironmentTest`], link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
 
@@ -531,6 +531,15 @@ link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-6[PM-EXT-6]
 Implementation: link:../pm-operator/src/main/java/de/planmarshall/operator/[`pm-operator`] (the `config` verbs and the revision check)
 
 Verified by: link:../pm-operator/src/test/java/de/planmarshall/operator/[the tests of `pm-operator`]
+
+[#PM-EXT-9]
+=== PM-EXT-9: Catalogues as Data
+
+link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-9[PM-EXT-9]
+
+Implementation: none in this repository (the `catalogue` acts of `pm-operator` and the reading of the operator checks' detection signals from the machine profile set are specified and not implemented)
+
+Verified by: none in this repository
 
 == link:../../plan-marshall-documentation/doc/requirements/16-model-work.adoc[Model Work]
 

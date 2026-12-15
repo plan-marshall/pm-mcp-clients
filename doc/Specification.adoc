@@ -14,7 +14,7 @@ specification parts the modules of this repository (`pm-api`, `pm-exec`, `pm-rel
 code, tests and specification in one pull request. The requirements
 (link:../../plan-marshall-documentation/doc/Requirements.adoc[Requirements Document]), the use cases, the roadmap,
 `later-improvements`, the open questions and the articles stay in `plan-marshall-documentation`, together with the
-specifications of `pm-mcp-parent` (the
+shared specifications (the
 link:../../plan-marshall-documentation/doc/specification/module-structure.adoc[Module Structure Specification] among
 them) and the archetypes that span every specification
 (link:../../plan-marshall-documentation/doc/implementation-watch/cross-cutting.adoc[`cross-cutting.adoc`]). The
@@ -59,27 +59,27 @@ per Harness` section with the model-facing content there, so its index here carr
 |the family's requirements are listed in its
 link:../../plan-marshall-documentation/doc/specification/cli-and-security.adoc#_traceability[Traceability]
 |the client parts of the CLI, Coordination & Security Specification: the two CLI binaries with their installation layout, command tree and entry, the on-demand start of the runtime, the terminal client's part of the pairing, the harness bundle installer, the operator's credential acts and the operator channel, and the web app
-|link:implementation-watch/cli-and-security.adoc[cli-and-security.adoc] (9 items)
+|link:implementation-watch/cli-and-security.adoc[cli-and-security.adoc]
 
 |link:specification/runtime-model.adoc[runtime-model.adoc]
 |`IN PROGRESS`
 |the family's requirements are listed in its
 link:../../plan-marshall-documentation/doc/specification/runtime-model.adoc#_traceability[Traceability]
 |the relay `pm-mcp serve --job`, the mock runtime, the event catalogue of the event streams, and the hidden-character rule of the encoder of `pm-api`
-|link:implementation-watch/runtime-model.adoc[runtime-model.adoc] (5 items)
+|link:implementation-watch/runtime-model.adoc[runtime-model.adoc]
 
 |link:specification/harness-integration.adoc[harness-integration.adoc]
 |`IN PROGRESS`
 |link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CLIENT-1[PM-CLIENT-1], link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-CLIENT-3[PM-CLIENT-3], link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-1[PM-DIST-1], link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-2[PM-DIST-2], link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-3[PM-DIST-3], link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-4[PM-DIST-4], link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-DIST-5[PM-DIST-5], link:../../plan-marshall-documentation/doc/Requirements.adoc#PM-SKILL-4[PM-SKILL-4]
-|the detection of a coding agent's environment for the operator checks with the Harness Integration Table and the version probes, and the embedded harness bundle with its `bundle-manifest.json` schema, its installer semantics and its drift checks
-|link:implementation-watch/harness-integration.adoc[harness-integration.adoc] (4 items)
+|the detection of a coding agent's environment for the operator checks from the effective machine profile set, the Harness Integration Table as a rendered view of the shipped profiles, and the version probes, and the embedded harness bundle with its `bundle-manifest.json` schema, its installer semantics and its drift checks
+|link:implementation-watch/harness-integration.adoc[harness-integration.adoc]
 
 |link:specification/job-runtime.adoc[job-runtime.adoc]
 |`IN PROGRESS`
 |the family's requirements are listed in its
 link:https://github.com/plan-marshall/pm-mcp-core/blob/main/doc/specification/job-runtime.adoc#_traceability[Traceability]
 |the sections of the Job Runtime Specification the launcher `pm-exec` implements alone: its Linux mechanisms beside the Landlock sets (ABI floor, Landlock scopes, system call filter, a job without network), the macOS sandbox profile, and its parent watch when the runtime is lost
-|link:implementation-watch/job-runtime.adoc[job-runtime.adoc] (4 items)
+|link:implementation-watch/job-runtime.adoc[job-runtime.adoc]
 |===
 
 The parts of the four families, as the files of `specification/`:
@@ -99,5 +99,5 @@ The parts of the four families, as the files of `specification/`:
 |`job-runtime` |02 |link:specification/job-runtime/02-confinement-and-environment.adoc[Confinement, Job Environment & Build Verbs] (the launcher's Linux mechanisms and the macOS confinement; the rest is the runtime's)
 |===
 
-Ten part documents under four family indexes, and twenty-two watch items in the four watch documents of
-link:ImplementationWatch.adoc[the Implementation Watch] (9 + 5 + 4 + 4).
+Ten part documents under four family indexes; their watch items are in the four watch documents of
+link:ImplementationWatch.adoc[the Implementation Watch].

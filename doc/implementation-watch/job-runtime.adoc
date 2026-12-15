@@ -61,7 +61,7 @@ Guard:: Linux test of `pm-exec`: a confined job's `unshare(CLONE_NEWUSER)`, `clo
 `bpf`, and `socket(AF_PACKET, …)` fail with `EPERM`, `clone3` and `io_uring_setup` with `ENOSYS`, and a call through
 the x32 ABI and one through the 32-bit entry point (`i386` compat, on hosts that offer it) each end the process; positive control: a worker starts in its namespaces, `pthread_create` and `fork` work,
 and a Maven build, a Gradle build, and an `npm ci` pass under the filter. The launch report and the job record carry
-`seccomp: applied`.
+`seccomp: enforced`.
 Source:: doc/articles/openshell-rogue-agents-openshell.adoc (plan-marshall-documentation); OpenShell installs its
 filter as the last step and lists the same families.
 
