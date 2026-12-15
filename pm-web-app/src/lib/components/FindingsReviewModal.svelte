@@ -211,7 +211,7 @@
     <nav class="review-modal__items" aria-label={$t('control.review.items')}>
       <h3 class="review-modal__subtitle">{$t('control.review.items')}</h3>
       {#if review && review.items.length > 0}
-        <ul class="review-modal__list">
+        <ul class="review-modal__list list-rows">
           {#each review.items as item (item.item_id)}
             <li class="review-modal__row">
               <Button
@@ -250,7 +250,7 @@
           <dt>{$t('control.review.rules')}</dt>
           <dd data-testid="review-rules">
             {#if selected.rules.length > 0}
-              <ul class="review-modal__rules">
+              <ul class="review-modal__rules list-rows">
                 {#each selected.rules as rule}
                   <li>{rule}</li>
                 {/each}
@@ -383,7 +383,7 @@
               {#if drafted.objective}
                 <p>{drafted.objective}</p>
               {/if}
-              <ul class="review-modal__rules">
+              <ul class="review-modal__rules list-rows">
                 {#each drafted.deliverables as deliverable}
                   <li>{deliverable}</li>
                 {/each}
@@ -509,11 +509,19 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .review-modal__list li {
     margin: 0;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .review-modal__rules li {
+    margin: 0;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   /* A row is a Button; its three parts stand one under the other, and the whole row is the target. */

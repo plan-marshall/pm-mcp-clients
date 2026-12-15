@@ -5,6 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import RowLink from './RowLink.svelte';
 import { AUTHORITY_FORM } from '../../test/appPathAuthorityForms';
 import { ruleOf, rulesOf, styleOf } from '../../test/templateStyle';
+import { ruleOf as stylesheetRuleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `RowLink` (components.adoc, RowLink): a row that opens the object it stands for. The title is the
@@ -194,5 +195,17 @@ describe('RowLink', () => {
 
   it('keeps a copy chip in the tags slot above the stretched target', () => {
     expect(ruleOf(STYLE, '.row-link__tags :global(.chip)')).toContain('position: relative');
+  });
+
+  it('separates the row with a 1px rule in --color-border', () => {
+    const { container } = render(RowLink, {
+      props: { href: '/plans/a', title: 'A' },
+    });
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'RowLink.svelte'));
+
+    expect(container.querySelector('.row-link')).not.toBeNull();
+    expect(stylesheetRuleOf(stylesheet, '.row-link')).toContain(
+      'border-block-end: 1px solid var(--color-border)',
+    );
   });
 });

@@ -1048,9 +1048,9 @@
             <section class="epic-facts" data-testid="epic-intent-sources">
               <h2 class="section-title">{$t('overview.epic.sources')}</h2>
               {#if resource.sources.length > 0}
-                <ul class="fact-list">
+                <ul class="fact-list list-rows">
                   {#each resource.sources as source}
-                    <li>{source}</li>
+                    <li class="list-row">{source}</li>
                   {/each}
                 </ul>
               {:else}
@@ -1074,9 +1074,9 @@
               {$t('epic.views.landing_count', { count: landings.length })}
             </p>
             {#if landings.length > 0}
-              <ul class="landing-list">
+              <ul class="landing-list list-rows">
                 {#each landings as landing (landing.plan_id)}
-                  <li class="landing-item" data-testid={`epic-landing-${landing.plan_id}`}>
+                  <li class="landing-item list-row" data-testid={`epic-landing-${landing.plan_id}`}>
                     <span class="landing-item__plan mono">{landing.plan_id}</span>
                     {#if pullRequestUrl(landing.pull_request_url)}
                       <span class="landing-item__pr">
@@ -1171,9 +1171,9 @@
             <section class="epic-events" data-testid="epic-events">
               <h2 class="section-title">{$t('overview.epic.events')}</h2>
               {#if resource.events.length > 0}
-                <ol class="event-list">
+                <ol class="event-list list-rows">
                   {#each resource.events as event}
-                    <li class="event-item">
+                    <li class="event-item list-row">
                       <span class="event-time mono">{formatEventTime(event.at)}</span>
                       <span class="event-text">{event.text}</span>
                     </li>
@@ -1263,9 +1263,9 @@
           </span>
         </h3>
         {#if queryTokens.length > 0 || isWorkstreamOpen(workstream)}
-          <div class="workstream__rows">
+          <div class="workstream__rows list-rows">
             {#each workstream.rows as row (row.plan_id)}
-              <div class="workstream__row" data-testid={`epic-row-${row.plan_id}`}>
+              <div class="workstream__row list-row" data-testid={`epic-row-${row.plan_id}`}>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1538,7 +1538,7 @@
   .workstream__rows {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .workstream__row {
@@ -1546,8 +1546,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-1) 0;
-    border-top: 1px solid var(--color-border);
+    padding: var(--space-2) 0;
+    border-block-end: 1px solid var(--color-border);
   }
 
   .workstream__wait {
@@ -1582,7 +1582,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     font-size: var(--text-sm);
   }
 
@@ -1591,6 +1591,8 @@
     align-items: center;
     gap: var(--space-2);
     flex-wrap: wrap;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .landing-item__pr {
@@ -1602,6 +1604,11 @@
     margin: 0;
     padding-left: var(--space-4);
     font-size: var(--text-sm);
+  }
+
+  .fact-list li {
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .epic-registers {
@@ -1634,15 +1641,15 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .event-item {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--color-border);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 

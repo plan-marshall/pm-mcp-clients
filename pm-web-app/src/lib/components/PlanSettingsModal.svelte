@@ -232,10 +232,10 @@
   {#if settings}
     <form class="settings-modal__form">
       {#each groups() as group (group)}
-        <section class="settings-modal__group" data-testid={`settings-group-${group}`}>
+        <section class="settings-modal__group list-rows" data-testid={`settings-group-${group}`}>
           <h3>{$t('control.settings.group', { group })}</h3>
           {#each settings.values.filter((entry) => groupFor(entry.aspect) === group) as entry (entry.aspect)}
-            <div class="settings-modal__row" data-testid={`settings-aspect-${entry.aspect}`}>
+            <div class="settings-modal__row list-row" data-testid={`settings-aspect-${entry.aspect}`}>
               <div class="settings-modal__field">
                 {#if entry.choices && entry.choices.length > 0}
                   <SelectField
@@ -338,7 +338,13 @@
   .settings-modal__group {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
+  }
+
+  .settings-modal__group h3 {
+    margin: 0;
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .settings-modal__row {
@@ -346,7 +352,8 @@
     grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
     gap: var(--space-2);
     align-items: end;
-    padding: var(--space-1) 0;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .settings-modal__footer {

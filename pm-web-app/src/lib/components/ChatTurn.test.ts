@@ -52,7 +52,9 @@ describe('ChatTurn', () => {
     expect(screen.getByText('You')).toBeInTheDocument();
     expect(container.querySelector('strong')).toBeNull();
     expect(container.textContent).toContain('**literal** not bold');
-    expect(ruleOf(TURN_STYLE, '.chat-turn--operator')).toMatch(/var\(--color-bg-subtle\)/);
+    expect(ruleOf(TURN_STYLE, '.chat-turn--operator .chat-turn__inner')).toMatch(
+      /var\(--color-bg-subtle\)/,
+    );
   });
 
   it('labels operator turns from another device as You · {device}', () => {

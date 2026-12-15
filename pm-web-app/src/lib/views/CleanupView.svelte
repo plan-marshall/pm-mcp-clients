@@ -559,12 +559,12 @@
                 </div>
               </div>
 
-              <ul class="items-list">
+              <ul class="items-list list-rows">
                 {#each project.items as item}
                   {@const isChecked = isItemChecked(item)}
                   <li
                     id={`cleanup-item-${item.id}`}
-                    class="item-row"
+                    class="item-row list-row"
                     class:item-row--excluded={!isChecked}
                     class:item-row--highlight={item.id === highlightedItemId}
                   >
@@ -653,9 +653,9 @@
           {$t('system.cleanup.kept.none')}
         </p>
       {:else}
-        <ul class="items-list">
+        <ul class="items-list list-rows">
           {#each keptItems as k}
-            <li class="item-row">
+            <li class="item-row list-row">
               <div class="item-check">
                 <CheckField
                   checked={Boolean(selectedKeptIds[k.item_id])}
@@ -842,12 +842,8 @@
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-5);
-    border-bottom: 1px solid var(--color-border);
+    border-block-end: 1px solid var(--color-border);
     transition: background-color var(--duration-fast) var(--ease-standard);
-  }
-
-  .item-row:last-child {
-    border-bottom: none;
   }
 
   .item-row--excluded {

@@ -1163,9 +1163,9 @@
             {$t('start.choose.no_recipe', { project: currentProject })}
           </p>
         {:else}
-          <ul class="start-view__recipes">
+          <ul class="start-view__recipes list-rows">
             {#each recipes as recipe (recipe.key)}
-              <li class="start-view__recipe" data-testid={`recipe-${recipe.key}`}>
+              <li class="start-view__recipe list-row" data-testid={`recipe-${recipe.key}`}>
                 <span class="start-view__recipe-name">{recipe.name}</span>
                 <span class="start-view__recipe-description">{recipe.description}</span>
                 <span class="start-view__recipe-origin">{recipe.origin}</span>
@@ -1470,9 +1470,9 @@
               <p class="start-view__hint" data-testid="local-changes-summary">
                 {localPreview.changed_files.length} · {localPreview.branch}
               </p>
-              <ul class="start-view__files">
+              <ul class="start-view__files list-rows">
                 {#each localPreview.changed_files as file}
-                  <li>{file.path} · +{file.additions} −{file.deletions}</li>
+                  <li class="list-row">{file.path} · +{file.additions} −{file.deletions}</li>
                 {/each}
               </ul>
               {#if !localPreview.eligible}
@@ -1510,7 +1510,7 @@
             {:else if lessons.length === 0}
               <p class="start-view__hint">{$t('start.sources.no_lessons')}</p>
             {:else}
-              <ul class="start-view__lessons">
+              <ul class="start-view__lessons list-rows">
                 {#each lessons as lesson (lesson.lesson_id)}
                   <li>
                     <span>{lesson.title}</span>
@@ -1796,18 +1796,20 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
   }
 
   .start-view__recipe,
-  .start-view__lessons li {
+  .start-view__lessons li,
+  .start-view__files li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    padding-block: var(--space-2);
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
   }
 
   .start-view__recipe-name {

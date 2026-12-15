@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import path from 'node:path';
 import { render, screen } from '@testing-library/svelte';
 import KeyValueList from './KeyValueList.svelte';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 
 /**
  * `KeyValueList` (VD-P-05): two columns of runtime figures — the label muted, the value primary —
@@ -42,5 +44,21 @@ describe('KeyValueList', () => {
 
     expect(list.querySelectorAll('dt')).toHaveLength(0);
     expect(list.querySelectorAll('dd')).toHaveLength(0);
+  });
+
+  it('separates every pair with a 1px rule under its label and value', () => {
+    const { container } = render(KeyValueList, {
+      props: { items: [{ label: 'Runtime', value: 'plan-marshall' }] },
+    });
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'KeyValueList.svelte'));
+
+    expect(container.querySelector('.key-value-list__label')).not.toBeNull();
+    expect(container.querySelector('.key-value-list__value')).not.toBeNull();
+    expect(ruleOf(stylesheet, '.key-value-list__label')).toContain(
+      'border-block-end: 1px solid var(--color-border)',
+    );
+    expect(ruleOf(stylesheet, '.key-value-list__value')).toContain(
+      'border-block-end: 1px solid var(--color-border)',
+    );
   });
 });

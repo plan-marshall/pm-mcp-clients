@@ -1541,10 +1541,10 @@
               {#if settings.values.length === 0}
                 <p class="text-muted">{$t('project.settings.empty')}</p>
               {:else}
-                <ul class="setting-list">
+                <ul class="setting-list list-rows">
                   {#each settings.values as value (value.aspect)}
                     {@const choices = value.choices}
-                    <li class="setting-row" data-aspect={value.aspect}>
+                    <li class="setting-row list-row" data-aspect={value.aspect}>
                       <label class="setting-row__label" for="setting-{value.aspect}">
                         {value.aspect}
                         <span class="setting-row__origin">
@@ -1602,9 +1602,9 @@
                 />
               </div>
             {:else if onboarding?.steps && onboarding.steps.length > 0}
-              <ul class="setup-steps" data-testid="project-setup-steps">
+              <ul class="setup-steps list-rows" data-testid="project-setup-steps">
                 {#each onboarding.steps as step (step.step)}
-                  <li class="setup-step" data-step={step.step}>
+                  <li class="setup-step list-row" data-step={step.step}>
                     <span class="setup-step__number">{step.step}</span>
                     {#if step.summary}
                       <span class="setup-step__name">{step.summary}</span>
@@ -1810,7 +1810,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     margin: 0;
     padding: 0;
   }
@@ -1923,9 +1923,10 @@
     align-items: center;
     gap: var(--space-2);
     inline-size: 100%;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    padding-block: var(--space-2);
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
     background: none;
     color: var(--color-text-primary);
     text-align: start;
@@ -1956,7 +1957,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 0;
     margin: 0;
     padding: 0;
   }
@@ -1966,6 +1967,8 @@
     grid-template-columns: 1fr auto;
     align-items: center;
     gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .setting-row__label {
@@ -1985,7 +1988,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     margin: 0;
     padding: 0;
   }
@@ -1994,9 +1997,8 @@
     display: flex;
     align-items: baseline;
     gap: var(--space-2);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--color-bg-subtle);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .setup-step__number {

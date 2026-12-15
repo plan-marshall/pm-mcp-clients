@@ -22,9 +22,9 @@
   <div class="state-card__header">
     <StateHeading {view} />
   </div>
-  <ul class="completed-list" data-testid="token-reporting">
+  <ul class="completed-list list-rows" data-testid="token-reporting">
     {#each view.arrayField<Harness>('harnesses') as harness, idx (harness.harness_id ?? harness.name ?? idx)}
-      <li class="completed-row completed-row--pair">
+      <li class="completed-row list-row completed-row--pair">
         <span class="completed-row__name">{harness.name ?? harness.harness_id ?? ''}</span>
         <span class="completed-row__value">
           {harnessUsageText($t, harness)}

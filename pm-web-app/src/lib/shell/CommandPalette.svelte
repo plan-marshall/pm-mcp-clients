@@ -438,7 +438,7 @@
                   role="option"
                   id={optionIds.get(matchKey(match))}
                   tabindex="-1"
-                  class="command-palette__row"
+                  class="command-palette__row list-row"
                   class:command-palette__row--selected={isSelected(matchKey(match))}
                   aria-selected={isSelected(matchKey(match))}
                   data-testid="command-palette-match"
@@ -470,7 +470,7 @@
             role="option"
             id={optionIds.get(act.key)}
             tabindex="-1"
-            class="command-palette__row command-palette__act"
+            class="command-palette__row list-row command-palette__act"
             class:command-palette__row--selected={isSelected(act.key)}
             aria-selected={isSelected(act.key)}
             data-testid="command-palette-act"
@@ -584,7 +584,7 @@
   .command-palette__list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -596,20 +596,21 @@
     align-items: baseline;
     gap: var(--space-2);
     inline-size: 100%;
-    padding: var(--space-2) var(--space-3);
+    padding-block: var(--space-2);
+    padding-inline: 0;
     text-align: start;
     font-size: var(--text-sm);
     color: var(--color-text-primary);
     background: transparent;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
     cursor: pointer;
   }
 
   .command-palette__row:hover,
   .command-palette__row--selected {
     background-color: var(--color-bg-subtle);
-    border-color: var(--color-border);
   }
 
   .command-palette__match-title {
