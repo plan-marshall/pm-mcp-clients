@@ -143,7 +143,9 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 ## Claim Labels
 
 - OBSERVED: the project and epic kind icons stand first in every row and object head, tinted `--color-kind-project` and `--color-kind-epic` (`doc/design/web-app/components-tags.adoc:153-258`) — read at `29d2a8dae`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: components-tags.adoc:153-258 (KindMark, kind tints, first in every row); commit 29d2a8dae exists
 - OBSERVED: the project onboarding has ten steps, ② Identity (`project.identity`) proposing the id and the display name (`doc/design/shared/project-onboarding.adoc:17-29`); the epic's ② Ready (`start-epic.ready`) holds the title and id (`doc/design/shared/starting-work.adoc:28`) — read at `29d2a8dae`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: project-onboarding.adoc:17-29 (ten steps, step 2 Identity) and starting-work.adoc:28 (step 2 Ready, title and id editable)
 
 ## Expected Surface
 

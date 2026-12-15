@@ -46,7 +46,7 @@ place, make the three sites and the terminal agree, and make the tests able to f
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
    - Done when: `FixtureConsistencyTest` goes red when `fully-onboarded.json:216` says 3; a `WorkListColumn` test goes red when the `afterEach` restore is removed (evidence order: `mutation-after`).
 5. **The scroll key, the row layout's keep path and the text guard**
-   - What: `lastScrollKey` in `WorkListColumn.svelte` has no test that reddens when it is removed: the effect keys on `rowSignature`, the resolved open id and `$narrowLayout`, so only a change of those keys reaches it; write that case, or remove the guard and say why in the landing report. `RowLayoutTest.java:106-122` covers the `index == 0` fallback; add the case for the `index > 0` keep path (`RowLayout.java:538-542`) with several facts segments. The repeated-text rule's dangling-hint alternative in `pm-web-e2e/tests/helpers/textGuard.js:55-58` would flag a plural or optional suffix such as `plan(s) done` as a key hint: fix the lookbehind so it does not, while `a) b) c)` is still found, and document the narrower enumerator form in the header of the helper.
+   - What: `lastScrollKey` in `WorkListColumn.svelte` has no test that reddens when it is removed: the effect keys on `rowSignature`, the resolved open id and `$narrowLayout`, so only a change of those keys reaches it; write that case, or remove the guard and say why in the landing report. `RowLayoutTest.java:106-122` covers the `index == 0` fallback; add the case for the `index > 0` keep path (`RowLayout.java:538-542`) with several facts segments. The repeated-text rule's dangling-hint alternative in `pm-web-e2e/tests/helpers/textGuard.js:66` would flag a plural or optional suffix such as `plan(s) done` as a key hint: fix the lookbehind so it does not, while `a) b) c)` is still found, and document the narrower enumerator form in the header of the helper.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a test goes red when `lastScrollKey` is removed or the landing report states why it was removed; a `RowLayoutTest` case covers the keep path; `text-guard.spec.js` passes `plan(s) done` and fails `a) b) c)` (evidence order: `test-first`).
@@ -69,9 +69,13 @@ place, make the three sites and the terminal agree, and make the tests able to f
 ## Claim Labels
 
 - HYPOTHESIS (read by the closing epic's orchestrator at `41ae8ba3`, not yet re-read here — verify-at-outline): `runningPlanCount` counts every state except `paused`, `staged`, `ended` as running (`projectCounts.ts:9`); the epic page's `countsText` counts `running` strictly (`EpicView.svelte:655-664`); the overview's rows come from the top-level `plans` (`OverviewView.svelte:1055-1068`), the explorer's and the column's from `epic.plans` (`ProjectExplorerView.svelte:1368`, `WorkListColumn.svelte:148,168`)
-- HYPOTHESIS (same source): `FixtureConsistencyTest.java:203-214` never reads `running_plans_count` of the project detail (`fully-onboarded.json:216`); `WorkListColumn.test.ts:285-316` and `:70-72` check the `matchMedia` restore by nothing; `RowLayoutTest.java:106-122` covers the `index == 0` path only; `textGuard.js:55-58` matches `plan(s)` as a key hint
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: projectCounts.ts:9 NOT_RUNNING_STATES; EpicView.svelte:654-664; OverviewView.svelte:1055-1068; ProjectExplorerView.svelte:1368; WorkListColumn.svelte:148,168
+- HYPOTHESIS (same source): `FixtureConsistencyTest.java:203-214` never reads `running_plans_count` of the project detail (`fully-onboarded.json:216`); `WorkListColumn.test.ts:285-316` and `:73-75` check the `matchMedia` restore by nothing; `RowLayoutTest.java:106-122` covers the `index == 0` path only; `textGuard.js:66` matches `plan(s)` as a key hint
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: re-read: FixtureConsistencyTest.java:203-214 never reads the project detail's running_plans_count; the matchMedia restore is checked by nothing that can fail (one installing case, WorkListColumn.test.ts:288); RowLayoutTest.java:106-122 covers the index==0 branch; textGuard.js matches plan(s) as a key hint at :66, not :55-58 and the afterEach is at :73-75: line drift only, corrected in the spec
 - OBSERVED: the PLAN-261 landing record is `landings/PLAN-261.md` of the closed epic `ui-improvements` (archived with it); the inbox messages `ui-improvements-orchestrator-001` and `-002` carry its points
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: landings/PLAN-261.md exists in the archived epic; the inbox messages -001 and -002 cite the landing analysis of PLAN-261 (#827)
 - Verify-first clause: before Deliverable 2 re-read the three sites and the epic page at HEAD; a site the later plans of this epic changed is re-grounded, not assumed.
+  - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
@@ -85,7 +89,8 @@ place, make the three sites and the terminal agree, and make the tests able to f
 - OBSERVED: `doc/design/shared/plan-overview.adoc`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/overview/ProjectWorkLevel.java`
 - OBSERVED: `pm-operator/src/main/java/de/planmarshall/operator/StatusCommand.java`
-- HYPOTHESIS: the existing tests of `ProjectWorkLevel` and `StatusCommand` under `pm-operator/src/test/java/de/planmarshall/operator/` (names confirmed at outline) (verify-at-outline)
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/overview/ProjectWorkLevelTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/StatusCommandTest.java`
 - OBSERVED: `pm-api/src/main/java/de/planmarshall/api/overview/ActiveEpicSummary.java`
 - OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/FixtureConsistencyTest.java`
 - OBSERVED: `pm-mock-runtime/src/main/resources/scenarios/fully-onboarded.json`

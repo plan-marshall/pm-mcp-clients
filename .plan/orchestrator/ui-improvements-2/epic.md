@@ -42,9 +42,7 @@ or handed to its owner with a recorded reason.
   `corpus dependencies` reads `indeterminate` (a declared dependency with no row fails closed). Rewrite the declaration to "none, all landed in
   `ui-improvements`" when the first deliverable is unparked; it is not a block today because the plan is parked.
 
-- PLAN-1 — Claude Code only (decision 2026-12-13): the row's `lane` is not meaningful. It was `parked` so `next` would not pick it; **unparked and
-  emitted the same day on the operator's word** ("emit the command for plan-01 (unpark therefore)"): the row was `launched`, and is `running` since the operator's confirmation the same day. Worktree `.plan/local/worktrees/1-ui-visual-assessment`, branch `feature/1-ui-visual-assessment` from `origin/main`
-  `1d1e0295`, with `.plan/execute-script.py` copied in. **Shipped 2026-12-13**: PR #829 merged as `7741bacd`, landing record `landings/PLAN-1.md`, pair archived.
+- PLAN-1 (Claude Code only): unparked and emitted 2026-12-13 on the operator's word, shipped 2026-12-13 as PR #829 (`7741bacd`), landing record `landings/PLAN-1.md`, pair archived. history.md:45-47
 - PLAN-2, PLAN-4, PLAN-5 — staged 2026-12-13, lane `runbook`. PLAN-2 holds four operator decisions as defaults (see its spec) and is not to be
   emitted before the operator has seen them. PLAN-2 and PLAN-4 both edit `doc/design/web-app/README.adoc`; PLAN-2 and PLAN-5 both touch
   `DecisionView.svelte` and `SettingsView.svelte`; PLAN-5 and parked PLAN-3 share five view files (`EpicView`, `EpicDecompositionView`,
@@ -66,23 +64,7 @@ or handed to its owner with a recorded reason.
   Measured in-epic overlap (code files shared, 2026-12-13): nearly every pair of the WS-03 view plans shares three to eleven, PLAN-5 x PLAN-10 eleven and PLAN-5 x PLAN-9
   nine, so they run one at a time. Suggested order: PLAN-4, PLAN-5, then PLAN-8, PLAN-9, PLAN-10, PLAN-11, with PLAN-7, PLAN-6 and PLAN-2 where the operator wants them;
   PLAN-8 follows PLAN-4 (`TopBar`), PLAN-9 follows PLAN-5 D4, PLAN-10 follows PLAN-5 D3 (`RowLink`). The order is a suggestion; the operator owns every emit.
-- PLAN-12 — Claude Code only (decision 2026-12-13, the operator: "another review plan, similar to plan 1, Claude code, no plan-marshall"): the process designer analysed
-  thoroughly with the installed design skills (`ui-audit`, `theme-readability`, `a11y-enforcer`, `frontend-design`, `dataviz`) and a re-design prepared as boards in
-  rounds like the identity marks (`.plan/temp/1_plans_epics`), decided with the operator. Row `parked`, WS-03, lane not meaningful (the vocabulary has no value for it);
-  `next` never emits it and the operator starts it in its own worktree (`12-designer-redesign-review`) and says when it is running. Changes no source; its surface is one
-  new document and a README row, so it overlaps with nothing and runs beside any emitted plan. Six deliverables: the walk plan, the analysis, the alternatives as boards,
-  the rounds with the operator, the document with the Agreed Design, the messages that stage the building plans and the pull request. Boards stay local (nothing leaves the machine).
-  **Direction added the same day (the operator):** the text representation may stay; the focus is the graphical interaction, possibly two views of one unit with a switch; the
-  flow of a unit or of a selected plan must be drawn if it is not, and navigable. Checked against the code: it is not drawn anywhere. The designer's structure is a list of
-  buttons, one per state (`ProcessDesigner.svelte:1469-1496`), the plan view's process an indented tree with toggles (`PlanView.svelte:1854-1882`), and the structure the runtime
-  returns carries outcome words but no target state (`WorkflowStructureState`, `client.ts:1540`), so a drawn graph with edges needs a field from core: the spec records it as a
-  HYPOTHESIS to verify and as the operator's decision to price; an alternative without edges (the call hierarchy, the order of the states) is the one that can be built first.
-  **Finished 2026-12-13 (the operator's rounds held in the session):** PR #836 (`doc/claude_review/ux/designer-redesign-2026-12.adoc` and a README row, two files, checks green),
-  33 findings DE-01..DE-33 (14 major, 19 minor), decisions OP-1..OP-7b, five inbox messages. Branch `docs/designer-redesign-review`. The inbox messages were drained the same day (see Decisions).
-  **Landed 2026-12-13:** PR #836 merged as `f98fb91f` (the operator's word), reconciled by `analyze` the same day: row `shipped`, landing record `landings/PLAN-12.md`, then archived. The pull request review
-  caused a correction of the document and a sixth message (`claude-designer-redesign-006`, the first-line lookup needs no field of core, the links to a target state and to an entry's bound state
-  do), drained into PLAN-13 D2 and D3 and `requests/REQ-1-core-flow-fields.md`. Only minors and one hypothesis came out of the landing read (see Decisions). The session worktree
-  `12-designer-redesign-review` and the remote branch `docs/designer-redesign-review` were removed by the operator the same day; PLAN-12 is completely landed.
+- PLAN-12 (Claude Code only designer re-design review, no plan-marshall): shipped 2026-12-13 as PR #836 (`f98fb91f`, `doc/claude_review/ux/designer-redesign-2026-12.adoc`; 33 findings DE-01..DE-33, decisions OP-1..OP-7b); its six inbox messages were drained into PLAN-13 D2/D3 and `requests/REQ-1-core-flow-fields.md`; the session worktree and branch were removed; completely landed, `landings/PLAN-12.md`, pair archived. history.md:69-85
 - PLAN-13, PLAN-14, PLAN-15 — staged 2026-12-13, lane `runbook`, WS-03, from PLAN-12's clusters DR-1, DR-2 and DR-3 (the operator decided the design in the session; the two
   new components, the flow rail and the outline tree, and two new icons are approved). PLAN-13 the flow rail and the outline in the designer and the plan view; PLAN-14 the ways
   in, the left panel and the head (`Depends on: PLAN-9`, which makes the units one line each before PLAN-14 moves the acts into a menu); PLAN-15 the text, the validation, placing
@@ -106,13 +88,7 @@ or handed to its owner with a recorded reason.
   allowed_ editable through their existing acts; the scope shown with its origin, it has no request of its own) and no new runtime request; web only. PLAN-6 `Depends on: PLAN-16`
   (its Deliverable 5 adds the mark to the dialog), so `corpus dependencies` reads PLAN-6 `blocked` until PLAN-16 ships, by design.
 
-- PLAN-17 — staged 2026-12-14, row `parked`, WS-04 (new), **CLAUDE CODE ONLY** (a direct session in its own worktree, never emitted as a lane, the precedent of PLAN-1 and PLAN-12), on the
-  operator's word: a rigorous assessment of `pm-operator` (the console, the picocli verbs and the full-screen views) and a re-design modelled as boards. Six deliverables: the running client,
-  the inventory and the walk list; the implementation status (28 design documents and the specification against code, behaviour and tests, plus the walk); the quality assessment as one
-  scorecard (twelve tasks counted, the key matrix, the completion matrix, the relevance and the structure of each screen, craft and degradation with the contrast ratios); the alternatives as
-  boards on a character grid; show, discuss, decide; the document, the cluster messages and the pull request. Ports `20170`/`20171` (reserved). It changes no source; no listed surface beyond
-  the document and its README row, so it overlaps nothing and can run beside any emitted plan. It reads the terminal as PLAN-6 (`[CL]` letters) and PLAN-7 (the running count) will change it:
-  the operator decides whether it runs before or after them. **Shipped 2026-12-14 (PR #847), archived; see `landings/PLAN-17.md`.**
+- PLAN-17 (Claude Code only assessment of `pm-operator` with boards, no source changed): shipped 2026-12-14 as PR #847, `landings/PLAN-17.md`, pair archived; its findings are staged as PLAN-18..27 (live, below). history.md:109-115
 
 - PLAN-18 to PLAN-27 — staged 2026-12-14, lane `runbook`, WS-04, one plan per finding cluster of PLAN-17's terminal assessment (messages `claude-terminal-review-001..010`), 4 to 6 deliverables each,
   every deliverable test-first and proved by `ScreenCaptureIT` capture lines. PLAN-18 (TC-1) the native binary runs again and CI builds and runs it (the operator's decision 10: first and alone, so every
@@ -355,7 +331,7 @@ or handed to its owner with a recorded reason.
   spec lines of PLAN-18, 21 and the other terminal plans that say "the orchestrator files it as a leftover" for an either/or item are therefore read as: the lane takes the stated default and records the choice in
   the landing report; the orchestrator files a leftover only if the item is a major, a false claim or a cannot-fail test. A new grill-round follows; the spec lines are left to it.
   **Open:** core's answer to `ui-improvements-orchestrator-002` (PLAN-28 waits) and to `-003` (REQ-1, the client plan of cluster DR-4).
-- 2026-12-15 — **The fifth grill-run on the plans (several sessions), verified and landed.** 25 specs edited and one added. **PLAN-29** (`terminal-overview-rows-minors`, WS-04, five deliverables, lane `runbook`) was split
+- 2026-12-15 — **The fifth grill-run on the plans (several sessions), verified and landed.** 24 specs edited and one added. **PLAN-29** (`terminal-overview-rows-minors`, WS-04, five deliverables, lane `runbook`) was split
   off PLAN-21 (TE-61, TE-72, TE-73, TE-74, TE-76); the grill-run named it `PLAN-21b`, which is not a plan id of the grammar (a letter after the digits), so the orchestrator assigned **PLAN-29** (ports `20290`/`20291` by
   the `20000 + 10 × NN` rule, as the spec itself asked), renamed the file and every citation, and staged its queue row. **The declared edges are now hard and longer:** PLAN-8 after 4, 5, 7; PLAN-9 after 5, 8; PLAN-10 after
   5, 9; PLAN-13 after 5, 9; PLAN-14 after 5, 8, 9, 13; PLAN-15 after 9, 13, 14; PLAN-2 after 4, 8, 13, 14, 15; PLAN-6 after 5, 8, 9, 10; PLAN-11 after 6, 10, 13; PLAN-28 also after PLAN-21 (the terminal overview it prints
@@ -369,6 +345,8 @@ or handed to its owner with a recorded reason.
   only if Deliverable 4 stops short of the views at 90 files): it gets the next free number when it is staged, not the letter.
   **Open for the operator:** the terminal chain behind the web chain (above): lift the edge PLAN-26 → PLAN-11 if the terminal should not wait for the web release; two drafts the grill-run left unsent in `.plan/temp/`
   (`draft-core-correction-ui-improvements-orchestrator-002.md`, `draft-web-hold-kind-rename.md`): nothing goes off the machine without the operator's word.
+- 2026-12-15 — **`handle-open` run (the operator's word: cleanup, condense, handle-open, land).** Threshold 69 (the knob), nothing passed per run. Inventory of 28 items: 21 Open Defect entries, 4 Watches, 3 open questions of `## Decisions`; the two closed digests written by the condense are not items. One read-only analysis leaf proposed; the orchestrator re-read every load-bearing claim of the items below. **Decided (4, none is a plan staging):** CC-V-04 closed by #794 (`d33b9f17`), confidence 88; the two majors of PLAN-226 qualify as a leftover deliverable, follow-up named PLAN-7, confidence 85; `UX-P-06` owned by PLAN-2, confidence 85; the `RowLayout.cut` part owned by PLAN-7 Deliverable 5, confidence 85. The question of the fourth grill-run was already marked superseded in part (its PLAN-21 and PLAN-20 parts); nothing new was written for it. **Left to the operator (23, put one per turn):** the leaf's leads that could not be settled by reading (F5a and F5d are findable in no document; the page-header convention is a real choice between 17 files and the validator; the held-place design; the ended chat's placement; the two checks that need a person; the mock's `/system`; the browser checks; the three chat questions; the unsent drafts to core) and the one question the operator owns (the edge PLAN-26 → PLAN-11). **Leads to keep, not decided:** the Audit Notary plan of Watch 1 has landed (`ab45d158`, #150, an ancestor of that repository's main), so the watch's trigger fired and PLAN-2's two lines saying it "had NOT landed" are stale (a follow-up of PLAN-2's outline, not read here); `WorkControlPanel.svelte:121` assigns `chatNoticeIsInfo` only `false`, so the info branch at `:1270-1273` is dead (PLAN-3 Deliverable 4 owns the client helpers). **Restart:** the readiness verdict stays `not_ready` for two reasons, the uncommitted ledger paths (this landing) and one queued inbox message of the data-contracts analysis (`pm-operator config check`, a code follow-up the register of WS-02 carries until the operator makes it a plan; the drain is `analyze`'s).
+
 
 ## Open Defects
 
@@ -376,21 +354,12 @@ or handed to its owner with a recorded reason.
 > full at `.plan/orchestrator/ui-improvements/history.md` (the section "Close 2026-12-12"); the numbers below are that epic's Open Defect
 > numbers. The register was classified by reading, not re-read at HEAD item by item: **re-ground an item before staging it**. Items closed
 > by PLAN-261, the last plan of the old epic, are not listed (see its landing record `landings/PLAN-261.md` there).
+> [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 
 **A. The operator's decisions (a design or a convention to choose; no plan can start before it).**
 
-- **PLAN-21 (2026-12-14, from message `claude-terminal-review-004` and its addendum `-012`): a band longer than the screen.** The agreed overview has four bands; what happens when one holds more rows than
-  the screen (twenty running plans at 80×24): the row limit per band, a `N more` row, the heading and count kept visible, and how the rest is reached. Not decided by the operator in PLAN-17's rounds.
-  PLAN-21 is held, not emitted, until it is answered; the answer is written into PLAN-21's Objective.
-  **Update (the third grill-run, 2026-12-14):** PLAN-21 Deliverable 1 builds the answer (a row budget of at least 3 rows per band, one `N more` row, `Enter` on it opens the band as a full-screen list level,
-  `Esc` returns), but its text then said "as decided in the Objective" and the Objective did not state it.
-  **Closed (the fourth grill-run, 2026-12-15):** the Objective now carries "A band longer than the screen (decided)" with that answer and the arithmetic at 80×24. PLAN-21 is no longer held for it.
-- **PLAN-18's CI job and GraalVM (2026-12-14):** the job is the operator's decision of 2026-12-14; its shape depends on whether `.github/workflows/integration-tests.yml` is a call of the organisation's
-  reusable workflow (then a parameter of `.github/project.yml` or a job of this repository), and a GraalVM 25 installation must exist on the machine of the run (`GRAALVM_HOME` was empty in the orchestrator's shell).
-  Both are checked by the lane at outline and reported if they fail; neither is decided here.
-  **Settled in the spec (the third grill-run, 2026-12-14):** the job is a job of this repository's own workflow that sets up GraalVM 25 with a full-SHA-pinned `graalvm/setup-graalvm` and runs
-  `./mvnw verify -Pnative,integration-tests`; the spec records that the operator authorised it; the plan no longer stops for a missing local GraalVM. Still a lane check at outline: the workflow's shape and the runner's limits.
-  **Settled further (the fourth grill-run, 2026-12-15):** the job is a NEW file `.github/workflows/native-image.yml` (`integration-tests.yml` is not edited); the lane reads the inputs of the reusable workflow at its pinned SHA and uses it if it takes a native profile, else the file carries its own SHA-pinned steps, recorded as an exception.
+- **PLAN-21, a band longer than the screen: decided.** A row budget of at least 3 per band, one `N more` row, `Enter` on it opens the band as a full-screen list level, `Esc` returns; stated in PLAN-21's Objective (the fourth grill-run, 2026-12-15); PLAN-21 is no longer held for it. history.md:382-387
+- **PLAN-18's CI job and GraalVM: settled in the spec.** A NEW `.github/workflows/native-image.yml` (`integration-tests.yml` is not edited), GraalVM 25 through a full-SHA-pinned `graalvm/setup-graalvm`, `./mvnw verify -Pnative,integration-tests`; the plan no longer stops for a missing local GraalVM. The cleanup of 2026-12-15 re-read the reusable `reusable-maven-integration-tests.yml` at its pinned SHA `62f33838` (v0.47.0): it has no GraalVM setup input, so the job carries its own SHA-pinned steps, which is the spec's documented exception. Still a lane check at outline: the runner's limits. history.md:388-393
 
 - F5a (the activity link event) and F5d (title or id) of the terminal client's verification, OD 26.
 - The page-header convention of the design AsciiDoc (68 validator errors in 17 of 26 files under `doc/design/web-app`; the finding's reason that the
@@ -400,6 +369,7 @@ or handed to its owner with a recorded reason.
 - The priority and the split of L3-12: about 380 literals whose German subcommand option texts are English, OD 30.
 - The held-place design of the terminal client's `StartChatDative` (PLAN-140 L3-6) and the mock chat whose proposal is an `answer`
   (PLAN-140 L3-4, a mock change), OD 22.
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 - `VD-V-07`, `VD-V-10`, `T1-T5` (a second person and a `visual.spec.js` spec exception), OD 39.
 - PLAN-24 D4 and D5: the sibling checkouts' lane runs from `briefs/PLAN-24-d4-plan-marshall-documentation.md` and
   `briefs/PLAN-24-d5-pm-mcp-core.md` of the old epic, and the ADR 003 sources still unnamed (Codex narrower-entry reopen, deny-read glob
@@ -409,19 +379,27 @@ or handed to its owner with a recorded reason.
   (`WorkControlPanel.svelte`), while `doc/design/web-app/chat.adoc:38-41` says a chat is a side column and "never a panel above or inside" the object.
   Decide: amend the design to allow the ended chat inside the panel, or move it into the column. PLAN-3 D4 (the two new places and the end of
   `ChatPanel`) is held by the same decision.
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 
 **B. Product work in the web app (a plan after the operator picks it).**
 
 - `UX-P-06` (a digit shortcut in `DecisionView`), `UX-P-08` (`project_not_found` for a project in the address), `UX-P-03` (`OverviewView` and
   `OnboardingView` import no template), OD 38; `UX-V-08` and `UC-V-06`, OD 20.
+  [decided 2026-12-15 (handle-open, the orchestrator, confidence 85 over the threshold 69): `UX-P-06` is owned by PLAN-2 (its Objective names it as still open and the registry builds the digit shortcut); `UX-P-03`, `UX-P-08`, `UX-V-08` and `UC-V-06` stay with the operator]
 - The two majors of PLAN-226 (a false "only exception path" claim; a z-index allowlist that leaves tests unable to fail): no owner, the wait
   for PLAN-74 is over, OD 9.
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
+  [decided 2026-12-15 (handle-open, the orchestrator, confidence 85 over the threshold 69): both parts are still true at HEAD (`stylelint.config.js:7-9` calls the disable path "the only exception path" while `ignoreFiles` at `:40` is a second; `tokens.test.ts:51` is an empty allowlist, so the loop at `:842-850` and the per-entry body at `:919-934` cannot fail) and both are the kind the leftover rule admits; follow-up named: one deliverable of PLAN-7 (6 of 8 used), on the operator's word; no spec was edited]
 - PLAN-243's D6: the browser clause is not met (the `running-work` fixture has no scroll, the column is `display: none` at 390 px) and the guards
   are thin; PLAN-239's L3-1 and the residue of PLAN-249 (X1, Settings `max-width`; D3 and D4 browser clauses unevidenced), OD 16, 18, 23.
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 - `CC-V-02` (six phases drawn in `PhaseLabel.svelte:7-14`, the design names seven with `phase.name.sanity-check`) and `CC-V-04` (tab titles
   show plan and epic ids, `routes.ts:280-288`), OD 19.
+  [decided 2026-12-15 (handle-open, the orchestrator, confidence 88 over the threshold 69): CC-V-04 is closed, the tab titles name the plan and the epic by title (`routes.ts:257-276`, `planTitle`, `epicTitle`; #794, `d33b9f17`, an ancestor of HEAD); CC-V-02 stays open (`PhaseLabel.svelte:7-14` draws six phases, `texts-and-languages.adoc:150` names seven)]
 - The terminal client: `RowLayout.cut` pinned by explorer tests only (if PLAN-261 did not take it), PLAN-233 L3-1 (`CleanupCommand.java:1098-1105`
   pads and wraps nothing), PLAN-101 two LOW defects, PLAN-191 one German word, OD 12 and 24.
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
+  [decided 2026-12-15 (handle-open, the orchestrator, confidence 85 over the threshold 69): the `RowLayout.cut` part is owned by PLAN-7 Deliverable 5 (the `index > 0` keep path, `RowLayout.java:535-542`; the `index == 0` path landed with #827); the `CleanupCommand` L3-1 part and the PLAN-101 and PLAN-191 parts stay open]
 - **PLAN-259 residue (landed 2026-12-12, `eeff0250`, #823; record `landings/PLAN-259.md` of the old epic, in `history.md` after its close).**
   Seven converted elements with no test that fails when the conversion is mutated, and the evidence the spec named and the lane did not produce:
   `NavRail.svelte:175` language toggle `onclick`, `:186` rail theme choice and `ThemeChoice` `legendHidden`, `:190` rail toggle `onclick`,
@@ -432,6 +410,7 @@ or handed to its owner with a recorded reason.
   and the `Button` boxed class merge (`Button.svelte:53`). Layer-3 minors L3-1 to L3-9 of that record (duplicate brand rule, `Link` rest-prop order,
   `TextField` dropped class, bare `Button` ignoring `icon`, unscoped `:global` field rules, `look="bare"` satisfying the lint nominally, the
   `OverviewFullScreenTest` 15 s deadline and the `AnswerChatTest` silent 10 s latch timeout).
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 - **PLAN-260 residue (landed 2026-12-12, `9bdd56e9`, #824; record `landings/PLAN-260.md` of the old epic).** Two tests that cannot fail for the change:
   `WorkControlPanel.test.ts:1527` (the base's `getEndedChat` issued the same GET) and `EpicView.test.ts:1784,1830` (the live chat already carries
   `testid="chat"`); the accept test has no "card gone" assertion. Dead: the `chatNoticeIsInfo` branch (`WorkControlPanel.svelte:121,1270-1273`);
@@ -441,6 +420,7 @@ or handed to its owner with a recorded reason.
   `?chat=open` (`Chat.svelte:484`); the stale "follow-up card" comments at `PlanView.svelte:206,349`; `Chat.test.ts:298` (one collapsed line), the doubled
   `archive` JSDoc (`store.ts:47,310`); the redundant `proposalAcceptLabel` prop. Spec lessons: D3's literal "`acceptFollowUp` was called" cannot hold under D2,
   and D1's "name the option for what it means" contradicts its own red-at-base Done-when.
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 
 **C. Checks a mock cannot show (a mock or corpus decision first).**
 
@@ -450,13 +430,16 @@ or handed to its owner with a recorded reason.
 - The paused-plan line of the terminal client against the real daemon: PLAN-258 removed the client's override on the runtime's specification;
   the mock now models the claim, so this repository's tests cannot detect a divergence. Closes when `pm-e2e` in `plan-marshall-mcp` shows the
   line or when core's PLAN-CL-77 lands (Watch of 2026-12-12).
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 - PLAN-259's rendered checks (none was produced by the lane): the rail, the bottom bar, the palette, the strip, the plan tree, the explorer's ended
   list and setting field, the device rename and the designer at 320, 768 and 1280 px, `en` and `de`, light and dark; the collapsed 64 px rail with
   three labelled theme rows; the rail toggle glyph (16 px to 20 px); the place dialog's card grid; the designer gutter's cost with several hundred
   `Button` instances per keystroke.
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 - PLAN-260: whether the real runtime takes a turn on an ended subject's chat and opens `POST …/chat` for it (the lane read the mock only), and whether
   a chat in state `ended` plus a send opens a second chat (`store.ts:814,929`). Closes with a `pm-e2e` check or the engine's answer (core inbox item
   `ui-improvements-orchestrator-001`, item 1).
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 
 **D. Deferred audit plans (named, never staged).** N10 chat residue (with PLAN-194's mock chat minors), N12 accessible names, N14 conformance,
 `web-dialog-native`, the Svelte 5 migration, the dates plan, OD 11. Raw `<button>`, `<input>` residue after PLAN-259 is read by the
@@ -498,6 +481,8 @@ that blocks emission on a corroborated HOLD), the build-server hang in the `pm-m
   the daemon's owner. Re-check at every `analyze`.
 - Core's chat engine plans (`pm-mcp-core-closure` PLAN-CL-75 to CL-79: engine, subjects and transcripts, plan revision, reply stream, context)
   — trigger: any landing of them; CL-76 deliverable 5 owns the `follow_up` outcome of `start.open`.
+  [keep: open_item — carried from the old epic `ui-improvements`: its plan ids belong to that epic and have no row in this ledger, and the item is still open; re-ground it before staging (cleanup 2026-12-15)]
 - The watches carried from the old epic stay in its record (`history.md`, "Close 2026-12-12"): `executor-skew` answers `could_not_check` on
   opencode, the build-server bare-`mvn` note, the Sonar credential that cannot transition an issue, `PM_OPERATOR_DEV_ALLOW_AGENT` and the
   proof-of-presence parts (owner PLAN-24), the opencode token and version gap. All are owned outside this repository.
+<!-- condensed: history.md -->

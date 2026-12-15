@@ -155,8 +155,11 @@ Not here (PLAN-26): every key with the prefix `operator.` (`operator.de.properti
 ## Claim Labels
 
 - HYPOTHESIS (read by PLAN-1's session at `1d1e0295`; verify-at-outline): cluster CL-7, findings VA-38 to VA-43 and VA-55 (colour and face at rest; VA-41 to VA-43 are polish); cluster CL-8, findings VA-44 to VA-47 (German and wording; VA-44 is the major one, VA-47 polish); which VA number belongs to which sentence is in the assessment document
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: visual-assessment-2026-12.adoc cluster mapping read (membership and severities); the visual state at HEAD was not re-observed
 - OBSERVED: the assessment document is in PLAN-1's pull request #829; the screenshot names are in inbox messages `claude-ui-visual-assessment-007` and `-008`; the German message keys are named with file and line in the second one
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment document in #829; inbox -007 and -008 name screenshots and German keys with file:line
 - HYPOTHESIS: the English catalogue files named in `-008` change only where the English text itself must change; the register's `OD 30` (`L3-12`, German texts of the TERMINAL client) is a different client and is not merged here
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: OD 30 / L3-12 is the terminal's German option texts; -008 records it as a different client; the English-files half is a plan intention
 
 ## Expected Surface
 

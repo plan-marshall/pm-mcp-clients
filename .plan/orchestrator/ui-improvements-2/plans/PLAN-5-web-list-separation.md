@@ -87,11 +87,17 @@ ends and the next begins at a glance, in both themes, both languages and at 1440
 ## Claim Labels
 
 - OBSERVED: `ReportsView.svelte` draws its groups with `.items-list` (flex column, `gap: var(--space-2)`, `padding-left: var(--space-3)`, `:1657-1662`) and `.report-card` (`:1664`), and at `max-width` breakpoint drops the group indent to `0` (`:1783-1785`) — read at `1d1e0295`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: ReportsView.svelte .items-list :1657-1662, .report-card :1664, the 640px rule :1778-1785
 - OBSERVED: about 50 `.svelte` files under `pm-web-app/src` carry `<ul>`, `<ol>`, `<li>`, `role="list"` or `role="listbox"` (the grep `grep -rlE "<ul|<ol|<li|role=\"list\"|role=\"listbox\"" --include=*.svelte pm-web-app/src` at `1d1e0295`); the components that are lists by name include `DataTable`, `KeyValueList`, `WorkListColumn`, `SourceList`, `RowLink`, `RowMenu`, `StepBar`, `Breadcrumb`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: 52 .svelte files match the grep; the eight named components exist, only Breadcrumb, SourceList, StepBar and WorkListColumn match it
 - OBSERVED: `doc/design/web-app/components.adoc` names no list-separation rule (`grep -n "separator\|divider" doc/design/web-app/*.adoc` finds the border token and the nested-card divider only) — read at `1d1e0295`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: grep separator|divider doc/design/web-app finds components.adoc:402 and theme-readability.adoc:42 only
 - HYPOTHESIS: the Audit Notary reference page separates its elements by a rule or a tint rather than by gap alone — confirm or refute by looking at the page in the browser (verify-at-outline); the reference is another project's app and may have moved: if it is not reachable, say so in the inventory and take the operator's description as the reference
+  - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: needs the Audit Notary page in a browser
 - HYPOTHESIS (Provenance, folded in 2026-12-13 from inbox message `claude-ui-visual-assessment-010`, PLAN-1's walk of every route at 1440/1024/390 px in both themes at `1d1e0295`; read by that session, not yet re-read here — verify-at-outline): VA-52 the lists named in Deliverable 4's added views are separated by space alone or not at all; VA-53 `theme-readability.adoc` sets no contrast for `--color-border`; Deliverable 2 therefore states the separation as structure only and sets no contrast figure.
+  - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: VA-53 holds (theme-readability.adoc:42, :72); VA-52 is a visual claim not re-observed
 - Verify-first clause: before Deliverable 3, re-read `theme-readability.adoc` to confirm it sets no contrast for `--color-border`; the rule is structural only and adds no colour or token.
+  - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
 ## Expected Surface
 
