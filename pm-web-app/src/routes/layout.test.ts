@@ -7,6 +7,7 @@ import Layout from './+layout.svelte';
 import AppRouter from '../lib/views/AppRouter.svelte';
 import {
   apiClient,
+  EVENT_STREAM_STATES,
   type ProcessTree,
   type ReportsPage,
   type StatusResponse,
@@ -1051,8 +1052,6 @@ describe('the app shell', () => {
  * connected, and the unreachable page is not shown beside the notice.
  */
 describe('the stream offline notice', () => {
-  const STREAM_STATES = ['connected', 'connecting', 'reconnecting', 'offline'] as const;
-
   beforeEach(() => {
     vi.mocked(retryEventStream).mockClear();
     localStorage.clear();
@@ -1077,7 +1076,7 @@ describe('the stream offline notice', () => {
     vi.spyOn(apiClient, 'subscribeEvents').mockReturnValue(() => {});
   });
 
-  it.each(STREAM_STATES)('draws no status named live in the top bar while the stream is %s', async (streamState) => {
+  it.each(EVENT_STREAM_STATES)('draws no status named live in the top bar while the stream is %s', async (streamState) => {
     render(Layout);
     await screen.findByTestId('top-bar');
     runtimeStore.set(makeRuntimeState({ streamState }));
@@ -1088,7 +1087,7 @@ describe('the stream offline notice', () => {
     expect(within(topBar).queryByText(/^Live$/)).not.toBeInTheDocument();
   });
 
-  it.each(['connected', 'connecting', 'reconnecting'] as const)(
+  it.each(EVENT_STREAM_STATES.filter((state) => state !== 'offline'))(
     'draws no offline notice while the stream is %s',
     async (streamState) => {
       render(Layout);

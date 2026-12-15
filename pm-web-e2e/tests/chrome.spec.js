@@ -601,8 +601,12 @@ test.describe('The stream offline notice', () => {
     await expect(notice.locator('.error-state__mark')).toHaveCount(0);
     await expect(notice.locator('details')).not.toHaveAttribute('open');
 
+    const reconnected = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/events') && response.status() === 200,
+    );
     await restoreMockStream();
     await notice.getByRole('button', { name: 'Try again' }).click();
+    await reconnected;
     await expect(notice).toHaveCount(0, { timeout: 15000 });
   });
 });

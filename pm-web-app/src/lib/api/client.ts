@@ -26,12 +26,13 @@ export interface ConnectionStatus {
 }
 
 /**
- * The state of the shared event stream, for the offline notice (UX-P-12).
+ * Every state of the shared event stream, for the offline notice (UX-P-12).
  *
  * `connecting` is the first attempt, `connected` a live stream, `reconnecting` a dropped stream
  * that retries, and `offline` the state after the retries gave up.
  */
-export type EventStreamState = 'connecting' | 'connected' | 'reconnecting' | 'offline';
+export const EVENT_STREAM_STATES = ['connecting', 'connected', 'reconnecting', 'offline'] as const;
+export type EventStreamState = (typeof EVENT_STREAM_STATES)[number];
 
 export interface RevokedEventData {
   reason?: string;
