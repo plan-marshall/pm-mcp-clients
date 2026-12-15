@@ -353,6 +353,34 @@ test.describe('Epic page (UC-PLN-5, UX-P-10)', () => {
     await expect(page.getByTestId('epic-events')).toContainText('landed');
   });
 
+  test('changes Automatic through Epic settings and updates the overflow toggle', async ({
+    page,
+    request,
+  }) => {
+    await pair(page, request, 'running-work');
+    await openEpicFromOverview(page);
+
+    await page.getByTestId('action-bar-overflow').click();
+    await expect(page.getByTestId('action-auto')).toContainText('Automatic: on');
+    await page.getByTestId('action-settings').click();
+
+    const dialog = page.getByTestId('epic-settings-dialog');
+    await expect(dialog).toBeVisible();
+
+    const autoToggle = dialog.getByTestId('epic-settings-auto');
+    await expect(autoToggle).toBeChecked();
+    await autoToggle.uncheck();
+
+    await dialog.getByTestId('epic-settings-save').click();
+    await expect(dialog.locator('#epic-settings-saved')).toHaveText('Saved');
+
+    await dialog.getByTestId('epic-settings-close').click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.getByTestId('action-bar-overflow').click();
+    await expect(page.getByTestId('action-auto')).toContainText('Automatic: off');
+  });
+
   test('stays readable at 320px without a horizontal scrollbar', async ({ page, request }) => {
     await pair(page, request, 'running-work');
     await openEpicFromOverview(page);
