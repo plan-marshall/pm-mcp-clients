@@ -334,6 +334,25 @@ or handed to its owner with a recorded reason.
   corpus reader could not parse (PLAN-6 and PLAN-28 carried the words "depends on" in prose, PLAN-13 a parenthesis on the line) were reworded without changing their meaning, so PLAN-6, 13 and 28 read `blocked`, not `indeterminate`.
   `enumerate` 25 rows and 25 specs, `lint-done-whens` 0, `dependencies` 5 admitted (PLAN-4, 5, 7, 16, 18), 19 blocked, PLAN-3 indeterminate (parked), `surfaces` 25 declarative, one unresolved entry in PLAN-18 (a bare file name in prose, no effect).
   **Open for the operator:** the PLAN-21 band answer (Open Defects A); core's answer to `ui-improvements-orchestrator-002`, which PLAN-28 waits on; and whether the orchestrator files the consent request to core that PLAN-20 names.
+  **Superseded in part by the fourth grill-run (next entry):** the PLAN-21 band answer is now stated in its Objective, and PLAN-20 no longer asks core (it files a leftover).
+- 2026-12-15 — **The fourth grill-run on the plans, verified and landed.** The operator's run edited 22 specs (no spec added or removed). **First wave is now PLAN-4, PLAN-5 and PLAN-16, with PLAN-18 on the terminal side**
+  (four plans, `N` = 4); it replaces "PLAN-4, 5, 7, 13" of 2026-12-14. PLAN-7 now has `Depends on: PLAN-5` and is the first of the serial web chain after the first wave (7, 8, 9, 10, 6, 11); PLAN-13 follows PLAN-5 and
+  PLAN-11 follows PLAN-6, PLAN-10 and PLAN-13; PLAN-6 now also waits for PLAN-9. The earlier emit commands for PLAN-7 and PLAN-13 were never launched (the operator held every emit), so nothing has to be taken back.
+  **Content changes read and accepted:** PLAN-4 gains a stream-only hook in the mock (`MockRuntimeEngine`) so the offline state can be checked without stopping the whole mock (which shows `UnreachableView`);
+  PLAN-5 sets the separation by structure only, with no new token `--color-divider` and one stop number (90 files); PLAN-16's _Epic settings…_ is a client-only act (verified against the mock's epic acts and `EpicResource`)
+  and adds nothing about the mark; PLAN-6 no longer writes the shared onboarding and starting-work documents (PLAN-28 owns the uniqueness and machine-local rules of the mark there) and names the 24 glyphs (`shell`,
+  `lantern`, `kite` are the three that were "and three more"); PLAN-18's native job goes into a NEW workflow file `native-image.yml` (verified: all six existing workflows are plain callers of
+  `cuioss/cuioss-organization` reusable workflows), a plain caller of `reusable-maven-integration-tests.yml` if that accepts a native profile, otherwise its own SHA-pinned steps, and the deliverables run in the order
+  job, failing native IT, fix, guard; PLAN-20 builds the machine-wide consent text only and the project-scoped listing is a leftover (no request to core); PLAN-21 states the band answer as decided in its Objective and
+  owns the text form of the scrollback needs list (TE-227, moved from PLAN-26); PLAN-27 waits for every terminal plan; every terminal plan carries a landing-report TE table; an either/or left to the lane takes the
+  stated default and is filed by the orchestrator as a leftover (the lane does not stop for it).
+  **Fixes by the orchestrator (wording only):** PLAN-7 (a parenthesis on the `Depends on` line), PLAN-13, PLAN-23 (two places) and PLAN-28 carried "depends on" in prose, so the corpus reader read them as
+  unparseable and `corpus dependencies` would have refused to admit any of them; reworded without changing their meaning. PLAN-6 said the three glyph names were "added by the orchestrator"; the orchestrator did not add them, so it now says the fourth grill-run did.
+  **Checks:** `enumerate` 25 rows and 25 specs, 0 orphans; `lint-done-whens` 0; `dependencies` 21 parsed, 4 none, 0 unreadable, 4 admitted (PLAN-4, 5, 16, 18), 20 blocked, PLAN-3 indeterminate (parked);
+  `surfaces` 25 declarative, 0 indeterminate; four bare file names in prose do not resolve (PLAN-18 `integration-tests.yml`; PLAN-6 `brand-mark.svg`, `starting-work.adoc`, `starting-work-texts.adoc`), no effect on admission;
+  ports `20020` to `20281` unique.
+  **Open for the operator:** the lanes are told to file either/or items as leftovers, but the standing leftover rule (2026-12-13) files only majors, false claims and cannot-fail tests, so a plan's own either/or
+  item could land in the shared leftover plan beyond that rule; core's answer to `ui-improvements-orchestrator-002` (PLAN-28 waits) and to `-003` (REQ-1, the client plan of cluster DR-4).
 
 ## Open Defects
 
@@ -347,13 +366,15 @@ or handed to its owner with a recorded reason.
 - **PLAN-21 (2026-12-14, from message `claude-terminal-review-004` and its addendum `-012`): a band longer than the screen.** The agreed overview has four bands; what happens when one holds more rows than
   the screen (twenty running plans at 80×24): the row limit per band, a `N more` row, the heading and count kept visible, and how the rest is reached. Not decided by the operator in PLAN-17's rounds.
   PLAN-21 is held, not emitted, until it is answered; the answer is written into PLAN-21's Objective.
-  **Update (the third grill-run, 2026-12-14):** PLAN-21 Deliverable 1 now builds the answer (a row budget of at least 3 rows per band, one `N more` row, `Enter` on it opens the band as a full-screen list level,
-  `Esc` returns), but its text says "as decided in the Objective" and the Objective does not state it. The operator confirms the answer; until then PLAN-21 stays held.
+  **Update (the third grill-run, 2026-12-14):** PLAN-21 Deliverable 1 builds the answer (a row budget of at least 3 rows per band, one `N more` row, `Enter` on it opens the band as a full-screen list level,
+  `Esc` returns), but its text then said "as decided in the Objective" and the Objective did not state it.
+  **Closed (the fourth grill-run, 2026-12-15):** the Objective now carries "A band longer than the screen (decided)" with that answer and the arithmetic at 80×24. PLAN-21 is no longer held for it.
 - **PLAN-18's CI job and GraalVM (2026-12-14):** the job is the operator's decision of 2026-12-14; its shape depends on whether `.github/workflows/integration-tests.yml` is a call of the organisation's
   reusable workflow (then a parameter of `.github/project.yml` or a job of this repository), and a GraalVM 25 installation must exist on the machine of the run (`GRAALVM_HOME` was empty in the orchestrator's shell).
   Both are checked by the lane at outline and reported if they fail; neither is decided here.
   **Settled in the spec (the third grill-run, 2026-12-14):** the job is a job of this repository's own workflow that sets up GraalVM 25 with a full-SHA-pinned `graalvm/setup-graalvm` and runs
   `./mvnw verify -Pnative,integration-tests`; the spec records that the operator authorised it; the plan no longer stops for a missing local GraalVM. Still a lane check at outline: the workflow's shape and the runner's limits.
+  **Settled further (the fourth grill-run, 2026-12-15):** the job is a NEW file `.github/workflows/native-image.yml` (`integration-tests.yml` is not edited); the lane reads the inputs of the reusable workflow at its pinned SHA and uses it if it takes a native profile, else the file carries its own SHA-pinned steps, recorded as an exception.
 
 - F5a (the activity link event) and F5d (title or id) of the terminal client's verification, OD 26.
 - The page-header convention of the design AsciiDoc (68 validator errors in 17 of 26 files under `doc/design/web-app`; the finding's reason that the

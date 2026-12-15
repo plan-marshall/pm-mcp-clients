@@ -20,7 +20,7 @@ stream gave up — has a stated, tested replacement that is not a permanent badg
      `TopBar.svelte` (`:11`, `:162`) and every `live-indicator` assertion of `TopBar.test.ts`, `routes/layout.test.ts` and `api/streamState.test.ts`
      that only existed for the badge; remove the three e2e blocks of `pm-web-e2e/tests/chrome.spec.js` (`:589`, `:603`, `:628`) and the
      `live-indicator` entry of the onboarding frame list (`onboarding.spec.js:61`), and the mock helper's part that only served them
-     (`helpers/mockRuntime.js`). Delete the strings `web.frame.live.connected`, `.connecting` and `.reconnecting` from
+     (`helpers/mockRuntime.js`; `stopMockRuntime`, `startMockRuntime` and `ensureMockRuntime` stay, `error-pattern.spec.js:102` uses them for the unreachable-page test). Delete the strings `web.frame.live.connected`, `.connecting` and `.reconnecting` from
      `pm-api/src/main/resources/messages/common.en.properties` and `common.de.properties` (`:299-303` in `en`); `web.frame.live.offline` and
      `.retry` are renamed to `web.stream.offline` and `web.stream.retry` (the operator, 2026-12-14: "frame.live" would name a thing that no longer
      exists; no catalogue rule asks it, `catalogue.test.ts` has no prefix rule): the chat's offline row (`Chat.svelte:657-664`) and the offline notice
@@ -37,15 +37,15 @@ stream gave up — has a stated, tested replacement that is not a permanent badg
      `<main class="app-body">`; the only filler is `routes/+layout.svelte:315`, which today holds the draining banner, so the change is made THERE, beside it), shown while
      `$runtimeStore.streamState === 'offline'`. **Corrected by the orchestrator's check of the grilling (`4c126e10`): `ErrorState` takes no sentence prop; it draws a title, a fix and a folded cause from an error CODE through `displayError` (`ErrorState.svelte:19-55`, `display/index.ts:148-170`), and `actionLabel` is the rendered text. So the notice passes a code whose texts say what happened: the existing client code `network_offline` (`common.error.network_offline.*`) if its three texts fit a stream that gave up, otherwise a new `common.error.stream_offline.{title,cause,fix}` in `en` and `de`; the kept keys `web.stream.offline` (one word, "Offline") and `web.stream.retry` ("Try again") are then the badge-free word and the act label, never a sentence. A new catalogue entry is no new component. Whether the block, an `alert` with a mark and a folded cause, is too heavy as a line at the top of every page is read in the browser check (Deliverable 3). **The notice stays an `ErrorState`, no new component. If the browser check shows it too heavy, use a compact variant through an existing `ErrorState` prop if one exists; if none exists, stop and report to the operator.** The stream gives up after
      `STREAM_RETRY_LIMIT` (10) tries (`client.ts:5233-5234`), so the state exists. A runtime that is unreachable is a different state: `UnreachableView`
-     covers the page then (`routes/+layout.svelte:372-376`) and this notice is not drawn beside it. The permanent `● Live` dot and its text are not kept anywhere. Record the decision in
+     covers the page then (`routes/+layout.svelte:372-376`) and this notice is not drawn beside it. **Decided by the operator 2026-12-15 (how the offline state is driven in the e2e and the browser check):** stopping the whole mock shows `UnreachableView`, not `streamState === 'offline'`, and the notice must not be drawn beside that, so the e2e step and the browser check drive the stream offline through a NEW mock hook that drops only the event stream while the HTTP API keeps answering. The hook is added to the mock runtime (a control route beside `/mock/state`, `/mock/goto/` and `/mock/broadcast` in `MockRuntimeEngine.handleControlRequest`, `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java`, with a test in `MockRuntimeEngineTest.java`) and to the e2e helper `pm-web-e2e/tests/helpers/mockRuntime.js` (a function that calls it); the hook ends the open event streams and refuses new ones until it is released, and the HTTP routes are untouched. Stopping the whole mock stays covered by the existing unreachable-page test (`error-pattern.spec.js:102`). The permanent `● Live` dot and its text are not kept anywhere. Record the decision in
      `doc/design/web-app/README.adoc` where the top bar is described (`:160`, anchor `<<live-state>>`: the sentence "the live indicator" goes, the
      anchor is re-pointed or removed with every link to it) and in `onboarding.adoc:41` ("no live indicator" stays true by absence: reword it so it
      does not name a thing that no longer exists).
    - Persona: plan-marshall:persona-implementer
-   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing
-   - Done when: a unit test asserts no element with role `status` named live in the top bar for each of the four stream states, and that the offline state shows the `ErrorState` notice in the shell's notices slot (a `layout.test.ts` case on `+layout.svelte`) with `Try again` that calls `retryEventStream`, and no notice in the other three states, and that when the runtime is unreachable (`isOffline`, `UnreachableView`) the notice is not drawn beside it (`runtime.ts:994-996` also writes `offline` on a failed initialisation); one e2e step drives the stream to `offline` and back (evidence order: `test-first`); `doc/design/web-app/README.adoc` names no live indicator (evidence order: `none`).
+   - Skills: pm-dev-frontend:javascript, pm-dev-frontend:jest-testing, pm-dev-java:java-core, pm-dev-java:junit-core
+   - Done when: a unit test asserts no element with role `status` named live in the top bar for each of the four stream states, and that the offline state shows the `ErrorState` notice in the shell's notices slot (a `layout.test.ts` case on `+layout.svelte`) with `Try again` that calls `retryEventStream`, and no notice in the other three states, and that when the runtime is unreachable (`isOffline`, `UnreachableView`) the notice is not drawn beside it (`runtime.ts:994-996` also writes `offline` on a failed initialisation); one e2e step drives the stream offline through the new stream-only mock hook (not by stopping the whole mock), sees the notice, releases the hook, clicks `Try again` and sees the notice vanish, and a mock test covers the hook (the HTTP API answers while the stream is dropped); the existing unreachable-page test still shows `UnreachableView` and no notice when the whole mock is stopped (evidence order: `test-first`); `doc/design/web-app/README.adoc` names no live indicator (evidence order: `none`).
 3. **Browser check**
-   - What: the top bar at 1440, 1024 and 390 px, `en` and `de`, light and dark (twelve views), with the stream connected, and with the mock stopped (offline notice; twelve more): the
+   - What: the top bar at 1440, 1024 and 390 px, `en` and `de`, light and dark (twelve views), with the stream connected, and with the stream dropped through the new stream-only mock hook, the HTTP API still answering (offline notice; twelve more; stopping the whole mock shows `UnreachableView` and is not this state): the
      bar keeps its search button and the machine chip in place with no gap where the badge was. The check also judges the weight of the offline notice at the top of the content area: if it is too heavy, a compact variant through an existing `ErrorState` prop is used; if no such prop exists, stop and report to the operator.
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
@@ -84,7 +84,10 @@ stream gave up — has a stated, tested replacement that is not a permanent badg
 - OBSERVED: `pm-web-app/src/routes/+layout.svelte`
 - OBSERVED: `pm-web-e2e/tests/chrome.spec.js`
 - OBSERVED: `pm-web-e2e/tests/onboarding.spec.js`
-- OBSERVED: `pm-web-e2e/tests/helpers/mockRuntime.js`
+- OBSERVED: `pm-web-e2e/tests/helpers/mockRuntime.js` (also gains the helper that calls the stream-only hook)
+- OBSERVED: `pm-mock-runtime/src/main/java/de/planmarshall/mock/runtime/MockRuntimeEngine.java` (the new stream-only hook beside the `/mock/` control routes, `handleControlRequest`)
+- OBSERVED: `pm-mock-runtime/src/test/java/de/planmarshall/mock/runtime/MockRuntimeEngineTest.java` (the hook's test)
+- OBSERVED: `pm-web-e2e/tests/error-pattern.spec.js` (the unreachable-page test that stays; read only, listed so the plan keeps it green)
 - OBSERVED: `pm-api/src/main/resources/messages/common.en.properties`
 - OBSERVED: `pm-api/src/main/resources/messages/common.de.properties`
 - OBSERVED: `doc/design/web-app/README.adoc`
@@ -94,6 +97,7 @@ stream gave up — has a stated, tested replacement that is not a permanent badg
 
 - Depends on: none
 - Overlaps with: PLAN-2 (`doc/design/web-app/README.adoc`, both edit it in different sections: this plan the top-bar sentence, PLAN-2 a link row; `TopBar.svelte` and `AppShell.svelte`: this plan the badge and the notices slot, PLAN-2 the skip link; PLAN-2 runs after this plan), PLAN-5 (`doc/design/web-app/README.adoc`, the same)
+- Order (the operator, 2026-12-15): first wave of the web plans, beside PLAN-5 and PLAN-16; PLAN-2 runs after this plan. PLAN-3 is parked and outside the order.
 - Adjacent to: the offline line inside `Chat` (`Chat.svelte:657`) stays as it is.
 
 ## Hand-Off Command

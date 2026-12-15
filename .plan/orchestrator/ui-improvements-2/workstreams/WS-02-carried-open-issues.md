@@ -24,4 +24,4 @@ deferred audit plan, or a lead owned outside this repository. This workstream ho
 
 | Plan | Status | Notes |
 |------|--------|-------|
-| PLAN-7 | staged | The epic's one shared leftover plan (standing rule of 2026-12-13): the PLAN-261 residues first (the epic head's counting rule, one row source, the tests that cannot fail); later leftovers are appended while it is staged. |
+| PLAN-7 | staged | After PLAN-5 (hard); first of the serial web chain after the first wave. The epic's one shared leftover plan (standing rule of 2026-12-13): the PLAN-261 residues first (the epic head's counting rule, one row source, the tests that cannot fail); later leftovers are appended while it is staged. |
