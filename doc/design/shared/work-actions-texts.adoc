@@ -28,3 +28,10 @@ The texts are in the packs
 link:../../../pm-api/src/main/resources/messages/common.en.properties[`common.en.properties`] and
 link:../../../pm-api/src/main/resources/messages/common.de.properties[`common.de.properties`]; the packs are the
 source of these texts, and this design does not repeat them.
+
+[#texts-epic-settings]
+=== An Epic's Settings
+
+Keys of the area `control` for link:work-actions.adoc#epic-settings[An Epic's Settings]: the client-only act `control.epic.settings` (`Epic settings…` / `Epic-Einstellungen…`), its advisory `control.epic.settings.title`, and the dialogue keys `control.epic.settings.*`; _Close_ and _Save_ reuse `control.settings.close` and `common.action.save`, and _Common files allowed_ reuses `control.epic.overlap_means` as its hint.
+
+The texts live in link:../../../pm-api/src/main/resources/messages/control.en.properties[`control.en.properties`] and link:../../../pm-api/src/main/resources/messages/control.de.properties[`control.de.properties`].

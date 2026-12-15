@@ -629,14 +629,18 @@
   ) {
     const handled = handledActIds(kind);
     const availability = availabilities[`${kind}:${id}`];
-    const offered = actsFor(kind, state, availability?.actions).filter((act) => handled.has(act.id));
+    // OverviewView hosts WorkControlPanel with hideBar and no epic resource, so epic row menus
+    // do not offer client-only Epic settings… here.
+    const isOffered = (act: ActSpec): boolean =>
+      handled.has(act.id) && !(kind === 'epic' && act.id === 'settings');
+    const offered = actsFor(kind, state, availability?.actions).filter(isOffered);
     // An offer that leaves nothing the runner can run (an empty list, or only acts of another page)
     // falls back to the table: a row without a menu could never read its offer again, because the
     // menu is what asks for it.
     const specs: ActSpec[] =
       offered.length > 0 || availability === undefined
         ? offered
-        : actsFor(kind, state).filter((act) => handled.has(act.id));
+        : actsFor(kind, state).filter(isOffered);
     return specs.map((act) => ({
       id: act.id,
       label: rowActLabel(act, availability),
