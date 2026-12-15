@@ -1,0 +1,154 @@
+= UX Review: List Separation Inventory (PLAN-5)
+:source-highlighter: highlight.js
+:nofooter:
+
+link:README.adoc[UX Review] » List Separation Inventory
+
+_Plan: PLAN-5-web-list-separation of epic ui-improvements-2. Measured at the start of the run on 2026-12-15 at revision `7bd903d8`, with the changes of Deliverables 3 and 4 read back at `f4b8859f`._
+
+[#references]
+== References used
+
+* *The operator's description and the PLAN-1 observation (VA-53) were the reference.* The Audit Notary page at `http://127.0.0.1:5173/` was *not reachable* from this worktree at the start of the run (transport error on the fetch); the PLAN-1 seed files `.plan/temp/1_review/lists-dark.json` and `lists-light.json` (118 lists per theme) are *gone* from the main checkout's `.plan/temp/`. The observation of VA-53 in `doc/claude_review/ux/visual-assessment-2026-12.adoc:659-702` was already made and is not repeated: the reference's list reads as separate elements by a rule under every row, one title at a common left edge and a fixed two-line rhythm (title, then an act row), not by a strong colour. The inventory therefore carries on with the operator's description and the spec's text as authority, as PLAN-5 says.
+* *No reference screenshot was taken.* The screenshots named in this document are the app's own list surfaces at 1440 px in the dark and the light theme, captured under `.plan/temp/5-web-list-separation/shots/` (git-ignored, local only). The document names them by file name and never embeds or commits them.
+
+[#measurement]
+== How the inventory was measured
+
+* *The grep lead was re-counted at the start of the run:* `grep -rlE '<ul|<ol|<li|role="list"|role="listbox"' --include='*.svelte' pm-web-app/src` returned *52 `.svelte` files* at `7bd903d8` (the spec's figure was 52 at `ca03f751`). Every one of the 52 files is a row in <<grep-rows>>; a file whose markup only incidentally carries the pattern is marked as such and says why no list type fits.
+* *The walk of `pm-web-app/src/lib/components`, `pm-web-app/src/lib/views`, `pm-web-app/src/lib/shell` and `pm-web-app/src/routes` found 12 further list surfaces* that the grep does not catch because they draw rows with `div`, `table`, `dl`, `RowLink`, `RowMenu` or `Card` instead of `ul`/`li`: `ReportsView.svelte`, `OverviewView.svelte`, `PlanView.svelte`, `DecisionView.svelte`, `PlanSettingsModal.svelte`, `DataTable.svelte`, `KeyValueList.svelte`, `RowLink.svelte`, `RowMenu.svelte`, `Card.svelte`, `ChatTranscript.svelte`, and `HoldResolutionModal.svelte` (which draws no list at all — its hold actions are buttons; recorded so the walk is complete). They are rows in <<walk-rows>>.
+* *The count of list types:* *7 list families*, measured by grouping the 64 files and surfaces (52 grep files + 12 walk surfaces) by the structure of their elements into the families of `doc/design/web-app/components.adoc` § _Lists and rows_: flat list, card list, grouped list, table, horizontal sequence, chat transcript and palette, and tree and outline. The families are listed with their rule and file/line evidence in <<list-types>>.
+
+[#list-types]
+== List types (7 families, one rule each)
+
+The separation column states the state at the start of the run, followed by what the plan branch now carries where Deliverables 3 and 4 touched it. Every family has a rule in `doc/design/web-app/components.adoc` § _Lists and rows_.
+
+[cols="1,2,2,2,2",options="header"]
+|===
+|Family |File and line (representative) |What an element is |Separation at `7bd903d8` |Screenshot (1440 px, dark / light)
+
+|Flat list
+|`pm-web-app/src/lib/components/RowLink.svelte:46-65`, `WorkListColumn.svelte:322-344`, `SourceList.svelte:99-232`, `KeyValueList.svelte:22-27`, `ReportsView.svelte:1278-1299` and `:1347-1450`, `InboxView.svelte:208-239`, `DecisionView.svelte:1851-1880`, `ProjectExplorerView.svelte:1125-1235`, `PlanView.svelte:1922-1956`, `NodeNarrative.svelte:158-202`
+|One row of a sequence: title, tags, acts, an optional detail line
+|Mostly gap alone (`gap: var(--space-1)` to `var(--space-3)`) or a card edge per row; `RowLink` carried no rule; the plan branch now carries `border-block-end: 1px solid var(--color-border)` on every row including the last, through the shared pieces and the flat-list rule of the views
+|`flat-list__1440__dark.png`, `flat-list__1440__light.png`
+
+|Card list
+|`Card.svelte:63-80`, `choice-screen.css:54-70` (`AspectChoice.svelte:183`, `ModelsChoice.svelte:354`, `HarnessChoice.svelte:190`), `EpicAdoptView.svelte:41-43`, `RecipeReadyView.svelte:89-91`, `LessonPicker.svelte:31-33`, `SettingsView.svelte:1151` (at start: cards)
+|A card or card-like row with a head and a body
+|Gap plus a 1px `--color-border` card edge and a radius; no new token was added — `Card` keeps the edge, the shared `.card-list` names the gap, and the view lists that already satisfied the card rule were left alone and are named in the landing report
+|`card-list__1440__dark.png`, `card-list__1440__light.png`
+
+|Grouped list
+|`ReportsView.svelte:1261-1300` (project and epic groups), `DecisionView.svelte:1842-1881`, `EpicView.svelte:1239-1270`, `DecompositionReviewView.svelte:171-185`, `EpicDecompositionView.svelte:455-462`
+|A group head followed by the elements of the group
+|Group head and elements by space alone or only the inner rows' gap; the plan branch closes the group head and every element with the 1px `--color-border` rule on one common left edge
+|`grouped-list__1440__dark.png`, `grouped-list__1440__light.png`
+
+|Table
+|`DataTable.svelte:69-136` (`SystemView.svelte:1175`, `CompletionReportView.svelte:586`, `PlanView.svelte:2433-2483` token tables, `SettingsView.svelte:1867` devices table)
+|A table header and rows of cells
+|A 1px header rule (`--color-border-strong`) and a 1px rule under every body cell (`--color-border`) already; `DataTable` keeps the rule, and a test now guards it
+|`table__1440__dark.png`, `table__1440__light.png`
+
+|Horizontal sequence
+|`StepBar.svelte:39-81`, `ProjectOnboardingView.svelte:661-680`, `Breadcrumb.svelte:76-104`, `WorkflowValidationResults.svelte:38-41`
+|One step or segment laid out in a row
+|Gap alone (step bars/breadcrumb `/` marker/separation by markers); the plan branch closes each element with a 1px `--color-border` rule under it on one baseline, the breadcrumb keeps its `/` marker, active/selected states keep the rule
+|`horizontal-sequence__1440__dark.png`, `horizontal-sequence__1440__light.png`
+
+|Chat transcript and palette
+|`ChatTranscript.svelte:320-367` (`ChatTurn.svelte:81-90`), `ChatTurn.svelte:113-124` and `:202-223`, `ChatPanel.svelte:119-121`, `ChatMarkdown.svelte:134-151`, `CommandPalette.svelte:418-483`
+|One chat turn, a notice line, a markdown item, a palette result
+|Gap or a tint per turn/result; the plan branch puts a 1px `--color-border` rule under every turn and every palette result including the last; inner notice lines and markdown lists keep their indentation and list semantics
+|`chat-palette__1440__dark.png`, `chat-palette__1440__light.png`
+
+|Tree and outline
+|`PlanView.svelte:1963-1982` (process tree), `ProcessDesigner.svelte:1239-1632` (units/preview/landing), `BlockPalette.svelte:82-146`, `NodeNarrative.svelte:209-233` (outline), `OutlinePanel.svelte:80-102`
+|A tree node, the designer's units, the palette's blocks, the outline rows
+|Alternating tint or gap alone; the process designer's units and palette and the plan view's process tree are *out of scope: PLAN-13/PLAN-14* (the inventory still lists them); `NodeNarrative`'s child-task list and outline rows now follow the flat-list rule
+|`tree-outline__1440__dark.png`, `tree-outline__1440__light.png`
+|===
+
+[#grep-rows]
+== Every file of the grep (52 `.svelte` files)
+
+[cols="1,2,2,3",options="header"]
+|===
+|# |File, list markup line |List type / element |Separation at start; plan-branch state
+
+|1 |`pm-web-app/src/lib/shell/NavRail.svelte:135,138` |Flat nav list: rail destination entries |Gap `1px` only; left unchanged (shell navigation, outside Deliverable 4's named views)
+|2 |`pm-web-app/src/routes/+layout.svelte:333,335` |Flat notice list (`draining-list`): drained item names |Plain bulleted `ul` with padding, no rule; left unchanged (frame notice, not a view list)
+|3 |`pm-web-app/src/lib/shell/CommandPalette.svelte:421,434-441` |Chat/palette: palette results (`role=listbox`, row divs) |Gap `2px`, transparent border, hover/selected tint; changed: flat rule under every result, hover/selected tint above it
+|4 |`pm-web-app/src/lib/shell/BottomBar.svelte:164,166` |Flat nav list: More-sheet destination entries |Gap `1px` only; left unchanged (phone shell sheet)
+|5 |`pm-web-app/src/lib/components/ChatPanel.svelte:119,121` |Chat/list: legacy chat panel turns (`ol`/`li`) |Gap `var(--space-2)` and a `--color-bg-subtle` bubble per turn; left unchanged (the plan's chat transcript is `ChatTranscript`/`ChatTurn`, changed)
+|6 |`pm-web-app/src/lib/components/FindingsReviewModal.svelte:214-216,253,386` |Flat list: review item rows and rule lists |Gap `var(--space-1)`, `Button` rows; changed: flat rule under every item and list line
+|7 |`pm-web-app/src/lib/components/EpicIntentPanel.svelte:184-186,210-212,223-225,234-242` |Flat/grouped panel lists: epic checks, non-goals, questions, plans, criteria |Gap `var(--space-1)`/`var(--space-2)`, no rule; left unchanged (intent panel lists, not named in Deliverable 4; rule ready for a follow-up)
+|8 |`pm-web-app/src/lib/components/WorkListColumn.svelte:322-344` |Flat list: running-work column items (`RowLink` rows) |Gap `var(--space-1)` only; changed: flat rule under every item including the last, inner `RowLink` rule suppressed
+|9 |`pm-web-app/src/lib/components/LocalChangesDiffPreview.svelte:79-81` |Flat list: changed files of the local preview |Gap `var(--space-1)`, no rule; left unchanged (preview list component, not a named view)
+|10 |`pm-web-app/src/lib/components/BlockPalette.svelte:82-84,120-146` |Tree/outline: palette blocks and detail lists |Gap `2px` and selected tint; **out of scope: PLAN-13/PLAN-14**, recorded, not changed
+|11 |`pm-web-app/src/lib/components/AspectChoice.svelte:183-187,226-228` |Card list: `choice-screen__list` rows |Gap `var(--space-2)` and a 1px `--color-border` card edge; left unchanged (already satisfies the card-list rule)
+|12 |`pm-web-app/src/lib/components/WorkControlPanel.svelte:1099-1101` |Flat list: archive checks |Gap `var(--space-1)`, no rule; left unchanged (panel check list)
+|13 |`pm-web-app/src/lib/components/OutlinePanel.svelte:80-82,100-102` |Flat list: outline deliverables and files |Deliverables: rule under each (`border-block-end`), gap `var(--space-2)`; files: indented list without rule; noted as partial, no D4 change
+|14 |`pm-web-app/src/lib/components/WorkflowValidationResults.svelte:38-41,78-80` |Horizontal/finding list: validation stages and findings |Gap `var(--space-4)` / `var(--space-1)`, no rule; left unchanged (designer validation panel; out of scope with the designer)
+|15 |`pm-web-app/src/lib/components/ChatTurn.svelte:113-117,202-204,219-221` |Chat/list: notice lines and folded steps inside a turn |Gap `var(--space-1)` / `2px`; outer turn changed: flat rule under every turn; inner lines keep their indentation
+|16 |`pm-web-app/src/lib/components/LessonPicker.svelte:31-33` |Card list: lesson choices |Gap `var(--space-2)` and 1px card edge; left unchanged (satisfies the card-list rule)
+|17 |`pm-web-app/src/lib/components/PlanIntentPanel.svelte:179-181,259-261,282-284,325-327,332-334` |Flat/grouped panel lists: criteria, non-goals, choices, questions, deferred |Gap-only panel lists, no rule; left unchanged (intent panel, not named in Deliverable 4)
+|18 |`pm-web-app/src/lib/components/ProposalCard.svelte:221-223` |Diff line list: proposal diff (`ol`/`li`) |Diff tint per added/removed line (`--color-diff-added`/`removed`), no rule; left unchanged (a diff, not a plain list)
+|19 |`pm-web-app/src/lib/components/PlanChanges.svelte:367-369` |Flat list: changed-file list |No gap; row uses hover/current tint only; left unchanged (changes tab list, no own rule in D4)
+|20 |`pm-web-app/src/lib/components/ConfinedFilePicker.svelte:181-183` |Flat list: directory entries |Gap-only; left unchanged (picker dialog list)
+|21 |`pm-web-app/src/lib/components/HarnessChoice.svelte:190-195` |Card list: `choice-screen__list` harness rows |Gap `var(--space-2)` and 1px card edge; left unchanged (satisfies card-list rule)
+|22 |`pm-web-app/src/lib/components/Dialog.svelte:267-269` |Flat list: dialog consequences (`ul`/`li`) |Plain bulleted list with padding, no rule; left unchanged (generic dialog consequence list; the plan's named dialogs `PlanSettingsModal` and `FindingsReviewModal` changed)
+|23 |`pm-web-app/src/lib/components/StepBar.svelte:39-42,70` |Horizontal sequence: onboarding step bar steps |Gap `var(--space-2)`, no rule; changed: 1px rule under every step including the last
+|24 |`pm-web-app/src/lib/components/SourceList.svelte:99-101,201-203` |Flat list: start source lines, nested changed-file list |At start: gap `var(--space-2)` and a card border per line; changed: flat rule under every line including the last, nested file list indented
+|25 |`pm-web-app/src/lib/components/PremiseEvidenceView.svelte:22-24` |Flat list: premise evidence items |Gap/card list; left unchanged (evidence panel)
+|26 |`pm-web-app/src/lib/components/ChatMarkdown.svelte:134-141,149-151` |Chat/markdown list: rendered markdown lists |Gap `var(--space-1)`, indentation; left unchanged (markdown list semantics)
+|27 |`pm-web-app/src/lib/components/ModelsChoice.svelte:354-358` |Card list: `choice-screen__list` model rows |Gap `var(--space-2)` and 1px card edge; left unchanged (satisfies card-list rule)
+|28 |`pm-web-app/src/lib/components/BuilderCheckList.svelte:74-76` |Flat list: builder check questions |Gap-only panel list; left unchanged (intent panel)
+|29 |`pm-web-app/src/lib/components/Breadcrumb.svelte:76-78` |Horizontal sequence: breadcrumb segments |Gap `var(--space-2)` and `/` marker; left unchanged (satisfies the horizontal rule with its marker)
+|30 |`pm-web-app/src/lib/components/Chat.svelte:751` |Chat/palette: chat reference listbox |Reference rows in a listbox; left unchanged (reference picker, not the transcript)
+|31 |`pm-web-app/src/lib/components/NodeNarrative.svelte:209-211` |Tree/outline: child nodes (`ul`/`li`) and child tasks (rows) |Gap `var(--space-1)`; changed: flat rule under every child task and outline row
+|32 |`pm-web-app/src/lib/views/EpicDecompositionView.svelte:433-435,517-519` |Flat/grouped: conflict findings and read-back rows |Conflict list plain `ul`; read-back gap `var(--space-1)`; changed: read-back flat rule and group-head rule under workstream titles
+|33 |`pm-web-app/src/lib/views/DecompositionReviewView.svelte:179-181` |Grouped/flat: workstream rows |Gap `var(--space-1)` and a `border-bottom` rule on rows; changed: gap `0`, rule under every row including the last, group-head rule
+|34 |`pm-web-app/src/lib/views/ProjectExplorerView.svelte:1125-1235,1354-1433,1544-1547,1605-1607` |Flat lists: project rows, settings, setup steps |Project rows gap `var(--space-1)`, settings gap `var(--space-3)`, setup gap `var(--space-1)`, no rule; changed: flat rule under every row
+|35 |`pm-web-app/src/lib/views/EpicAdoptView.svelte:41-43` |Card list: adoptable epics |Gap `var(--space-2)` and 1px edge; left unchanged (satisfies card-list rule)
+|36 |`pm-web-app/src/lib/views/EpicView.svelte:1050-1052,1076-1078,1173-1175` |Flat lists: facts, landings, events |Landings gap `var(--space-1)`, events rule `border-bottom`, facts plain list; changed: flat rule under every item including the last, events grouped in a flat list
+|37 |`pm-web-app/src/lib/views/StartView.svelte:1166-1168,1473-1475,1513-1515` |Flat lists: recipes, changed files, lessons |Gap `var(--space-2)` and card borders on recipes/lessons, files plain; changed: flat rule under every item including the last
+|38 |`pm-web-app/src/lib/views/CompletionReportView.svelte:410-412,428-430,446-448,464-466,647-649` |Flat lists: deliverables, replanning, decisions, own calls, waste |Gap `var(--space-2)` or `var(--space-3)`, no rule; changed: flat rule under every item including the last
+|39 |`pm-web-app/src/lib/views/InboxView.svelte:193-195,208-210` |Flat list: what-waits rows and running-project rows |Gap `1px` only; changed: gap `0`, `RowLink` flat rule under every item
+|40 |`pm-web-app/src/lib/views/ProcessDesigner.svelte:1239-1241,1469-1471,1523-1525,1630-1632` |Tree/outline: designer units, structure states, preview nodes, landing |Alternating tint/gap only; **out of scope: PLAN-13/PLAN-14**, recorded, not changed
+|41 |`pm-web-app/src/lib/views/SystemView.svelte:809-812,1290-1307` |Horizontal/flat: upgrade steps, upgrade checks; metric rows |Gap `var(--space-1)`, no rule; changed: flat rule under every step/check/metric row
+|42 |`pm-web-app/src/lib/views/ProjectOnboardingView.svelte:661-663` |Horizontal sequence: project onboarding step line |Gap `var(--space-2)`, no rule; changed: 1px rule under every step
+|43 |`pm-web-app/src/lib/views/SettingsView.svelte:1151-1153,1384-1386,1410-1412,1474-1476` |Flat lists: aspect, credential, consent rows |Gap `var(--space-2)` and a 1px card edge per row; changed: flat rule under every row including the last
+|44 |`pm-web-app/src/lib/views/RecipeReadyView.svelte:89-91` |Flat list: ready sources |Gap `var(--space-1)`, no rule; left unchanged (pending-start list, not a named view in D4)
+|45 |`pm-web-app/src/lib/views/CleanupView.svelte:562-565,656-658` |Flat list: cleanup item rows |Rule `border-bottom` per row but removed on the last (`:last-child { border-bottom: none }`); changed: rule under every row including the last
+|46 |`pm-web-app/src/lib/views/onboarding/TokensScreen.svelte:25-27` |Card/flat list: completed token rows |Gap `var(--space-2)` and tint per row; changed: flat rule under every completed row
+|47 |`pm-web-app/src/lib/views/onboarding/HarnessNoneScreen.svelte:37-39` |Flat list: harness install hints |Gap `var(--space-2)` and tint per row; changed: flat rule under every item
+|48 |`pm-web-app/src/lib/views/onboarding/ModeScreen.svelte:21-23` |Horizontal/flat list: steps overview |Gap `var(--space-2)` and tint block; changed: flat rule under every step
+|49 |`pm-web-app/src/lib/views/onboarding/CompletedScreen.svelte:22-24` |Flat list: completed steps |Gap `var(--space-2)` and tint per row; changed: flat rule under every row
+|50 |`pm-web-app/src/lib/views/onboarding/SummaryScreen.svelte:25-27` |Flat list: summary aspects |Gap `var(--space-2)` and tint per row; changed: flat rule under every row
+|51 |`pm-web-app/src/lib/views/onboarding/RolesReview.svelte:448-451` |Flat list: roles per group |Gap `var(--space-2)` and a 1px card edge per row; changed: flat rule under every row
+|52 |`pm-web-app/src/lib/views/onboarding/AutoResultScreen.svelte:123-126` |Card/flat list: auto-run results (phone layout `result-list`) |Gap `var(--space-3)` and a 1px card edge per item; changed: flat rule under every item
+|===
+
+[#walk-rows]
+== Further list surfaces found by the walk (beyond the grep)
+
+[cols="1,2,2,3",options="header"]
+|===
+|# |File, list markup line |List type / element |Separation at start; plan-branch state
+
+|53 |`pm-web-app/src/lib/views/ReportsView.svelte:1261-1300,1347-1450,1657-1672` |Grouped / flat list: project and epic groups with report cards |`.items-list` gap `var(--space-2)`, nested `padding-left var(--space-3)`, `.report-card` card edge; changed: gap `0`, nested indent removed, flat rule under every report row including the last
+|54 |`pm-web-app/src/lib/views/OverviewView.svelte:1117-1167,1444-1628,1888-1897` |Flat list: project sidebar rows, running-work plan/epic rows, side jobs |Sidebar rows `border-bottom`, running-work gaps `var(--space-3)`/`var(--space-2)`, side-job cards; changed: flat rule under every row including the last, side-job cards became flat rows
+|55 |`pm-web-app/src/lib/views/PlanView.svelte:1922-1956,1963-1982` |Flat child-task list; tree out of scope |Tasks gap `4px`, subtle tint, no rule; changed: gap `0`, flat rule under every task row; **process tree out of scope: PLAN-13/PLAN-14**
+|56 |`pm-web-app/src/lib/views/DecisionView.svelte:1851-1880` |Grouped / flat list: decision groups and rows |Group gap `var(--space-5)`, rows gap `var(--space-1)`, radius only; changed: group-head rule, gap `0`, `RowLink` flat rule under every row
+|57 |`pm-web-app/src/lib/components/PlanSettingsModal.svelte:234-295` |Grouped / flat list: setting groups and rows |`.settings-modal__group` gap `var(--space-2)`, row padding, no rule; changed: group gap `0`, flat rule under every row including the last
+|58 |`pm-web-app/src/lib/components/DataTable.svelte:69-136` |Table: header and rows |Header `--color-border-strong` rule and body cell `--color-border` rule already present; kept, and a test now guards the separator
+|59 |`pm-web-app/src/lib/components/KeyValueList.svelte:22-27` |Flat list: definition-list pairs |Grid gap `var(--space-2)`, no rule; changed: flat rule under every label/value pair including the last
+|60 |`pm-web-app/src/lib/components/RowLink.svelte:46-65` |Flat list row: whole-row link |No rule (radius and hover/selected tint only); changed: 1px `--color-border` rule under the row, kept under hover/selected
+|61 |`pm-web-app/src/lib/components/RowMenu.svelte:146-175` |Row acts: row menu trigger at row's end |No separator between row content and acts; changed: 1px `--color-border` vertical rule at the row's end
+|62 |`pm-web-app/src/lib/components/Card.svelte:63-80` |Card list: card surface |1px `--color-border` edge and radius already present; kept as the card-list edge, shared `.card-list` names the gap
+|63 |`pm-web-app/src/lib/components/ChatTranscript.svelte:320-367` |Chat transcript: turns and day dividers |Log gap `var(--space-2)`, turns padded, no rule; changed: gap `0`, flat rule under every turn including the last
+|64 |`pm-web-app/src/lib/components/HoldResolutionModal.svelte:174-175` |No list drawn (hold acts are buttons) |No list type fits: the walk records the dialog's act bar only; its consequence rows are buttons in a dialog body, not a sequence of like elements
+|===
