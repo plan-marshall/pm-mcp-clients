@@ -194,7 +194,7 @@ final class ActionSupport {
     }
 
     /**
-     * Names the act the runtime performs in the subject's state: a plan held by an integrity pause is
+     * Names the act the runtime performs in the subject's state: a plan held by an integrity hold is
      * aborted, not cancelled. The act resource is read first, and the verb the operator typed stands
      * in only where the runtime does not answer it.
      *
@@ -207,7 +207,7 @@ final class ActionSupport {
     static String endOutcome(OperatorContext context, String kind, String id, String actionVerb) {
         try {
             var actions = new WorkActionsClient(context).actions(kind, id);
-            return "integrity_pause".equals(actions.holdKind()) ? "abort" : actionVerb;
+            return "integrity_hold".equals(actions.holdKind()) ? "abort" : actionVerb;
         } catch (IOException _) {
             return actionVerb;
         }

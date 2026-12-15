@@ -241,15 +241,15 @@
           return $t(`control.epic.${action}`);
       }
     }
-    if (action === 'cancel' && actions?.hold_kind === 'integrity_pause') {
+    if (action === 'cancel' && actions?.hold_kind === 'integrity_hold') {
       return $t('control.end.action', { action: 'abort' });
     }
     return $t(`control.plan.${action}`);
   }
 
-  /** The act a plan's end is named by: cancel, abandon, or the abort of an integrity pause. */
+  /** The act a plan's end is named by: cancel, abandon, or the abort of an integrity hold. */
   function endAct(): 'cancel' | 'abandon' | 'abort' {
-    if (actions?.hold_kind === 'integrity_pause') {
+    if (actions?.hold_kind === 'integrity_hold') {
       return 'abort';
     }
     return endAction;

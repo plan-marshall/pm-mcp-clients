@@ -31,7 +31,7 @@ import de.planmarshall.api.json.JsonTree;
  * @param cause           why it does not go on
  * @param attempts        how often it was tried
  * @param lastTriedAt     when it was last tried, or {@code null}
- * @param filePath        the tampered file (an integrity pause), or {@code null}
+ * @param filePath        the tampered file (an integrity hold), or {@code null}
  * @param recordedSize    the recorded size of the tampered file, or {@code null}
  * @param recordedDigest  the recorded SHA-256 digest of the tampered file, or {@code null}
  * @param currentSize     the current size of the tampered file, or {@code null}

@@ -111,7 +111,7 @@ class ControlCatalogueTest {
                 Map.of("point", "phase")));
 
         assertEquals("a condition", MessageCatalogue.format("en", "control.hold.kind.condition", Map.of()));
-        assertEquals("eine Integrit\u00e4tspause", MessageCatalogue.format("de", "control.hold.kind.integrity_pause",
+        assertEquals("eine Integrit\u00e4tssperre", MessageCatalogue.format("de", "control.hold.kind.integrity_hold",
                 Map.of()));
 
         assertEquals("Applies where fix-relay next reads it; the plan's version becomes 8.",

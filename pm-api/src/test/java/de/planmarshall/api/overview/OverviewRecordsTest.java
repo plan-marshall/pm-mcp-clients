@@ -41,7 +41,9 @@ class OverviewRecordsTest {
     void closedEnumerations() {
         assertAll(
                 () -> assertEquals(NeedsOperatorKind.DECISION, NeedsOperatorKind.parse("decision")),
-                () -> assertEquals(NeedsOperatorKind.INTEGRITY_PAUSE, NeedsOperatorKind.parse("integrity_pause")),
+                () -> assertEquals(NeedsOperatorKind.INTEGRITY_HOLD, NeedsOperatorKind.parse("integrity_hold")),
+                () -> assertEquals(NeedsOperatorKind.INTEGRITY_HOLD, NeedsOperatorKind.parse("integrity_pause")),
+                () -> assertEquals("integrity_hold", NeedsOperatorKind.INTEGRITY_HOLD.value()),
                 () -> assertEquals(NeedsOperatorKind.LANDING_FAILED, NeedsOperatorKind.fromValue("landing_failed")),
                 () -> assertNull(NeedsOperatorKind.fromValue("unknown_kind")),
                 () -> assertEquals(PlanActivity.RUNNING, PlanActivity.parse("running")),

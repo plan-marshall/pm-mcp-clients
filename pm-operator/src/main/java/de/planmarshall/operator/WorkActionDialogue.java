@@ -230,7 +230,7 @@ final class WorkActionDialogue {
     }
 
     private int end(String action, WorkActions actions) throws IOException {
-        var outcome = integrityPaused(actions) ? ACTION_ABORT : action;
+        var outcome = integrityHeld(actions) ? ACTION_ABORT : action;
         prompt.raw(Style.Role.PLACE, MessageCatalogue.format(prompt.locale(), "operator.actions.end.title",
                             Map.of(KEY_ACTION, outcome, PLAN, id)));
         if (actions.epicId() != null) {
@@ -279,7 +279,7 @@ final class WorkActionDialogue {
 
     /**
      * @param action  the action the dialogue ends the plan with
-     * @param outcome the action as it is performed: the abort of an integrity pause, or the action
+     * @param outcome the action as it is performed: the abort of an integrity hold, or the action
      * @return the word the afterwards text names the outcome with
      */
     private static String afterwardsWord(String action, String outcome) {
@@ -525,8 +525,8 @@ final class WorkActionDialogue {
         return String.join(", ", labels);
     }
 
-    private static boolean integrityPaused(WorkActions actions) {
-        return "integrity_pause".equals(actions.holdKind());
+    private static boolean integrityHeld(WorkActions actions) {
+        return "integrity_hold".equals(actions.holdKind());
     }
 
     /**

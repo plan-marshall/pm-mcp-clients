@@ -209,12 +209,12 @@ describe('WorkControlPanel component', () => {
     });
   });
 
-  it('names the abort of an integrity pause as the end act', async () => {
+  it('names the abort of an integrity hold as the end act', async () => {
     vi.spyOn(apiClient, 'getPlanActions').mockResolvedValue({
       ...running,
       subject_id: 'relay-cursor-order',
       state: 'held',
-      hold_kind: 'integrity_pause',
+      hold_kind: 'integrity_hold',
       actions: [{ action: 'cancel', available: true }],
     });
     render(WorkControlPanel, { props: { subjectId: 'relay-cursor-order', subjectKind: 'plan' } });

@@ -283,7 +283,7 @@
             "blocks": "plan"
           },
           {
-            "kind": "integrity_pause",
+            "kind": "integrity_hold",
             "link": "/api/v1/plans/relay-metrics",
             "project": {
               "id": "pm-mcp-clients",
@@ -2332,7 +2332,7 @@
                   "hold_id": "H-0001",
                   "subject_id": "relay-cursor-order",
                   "subject_kind": "plan",
-                  "kind": "integrity_pause",
+                  "kind": "integrity_hold",
                   "cause": "the plan's store file references.json changed outside the runtime",
                   "attempts": 0,
                   "file_path": "references.json",
@@ -5100,7 +5100,7 @@
                     "blocks": "plan"
                   },
                   {
-                    "kind": "integrity_pause",
+                    "kind": "integrity_hold",
                     "link": "/api/v1/plans/relay-metrics",
                     "project": {
                       "id": "pm-mcp-clients",
@@ -8503,7 +8503,7 @@
                   "hold_id": "H-0001",
                   "subject_id": "relay-cursor-order",
                   "subject_kind": "plan",
-                  "kind": "integrity_pause",
+                  "kind": "integrity_hold",
                   "cause": "the plan's store file references.json changed outside the runtime",
                   "attempts": 0,
                   "file_path": "references.json",

@@ -54,7 +54,7 @@ class NeedsAndFindContractTest {
                     NeedsOperatorKind.WAITS_FOR_YOU,
                     NeedsOperatorKind.STALLED,
                     NeedsOperatorKind.CONDITION,
-                    NeedsOperatorKind.INTEGRITY_PAUSE,
+                    NeedsOperatorKind.INTEGRITY_HOLD,
                     NeedsOperatorKind.HELD,
                     NeedsOperatorKind.LANDING_FAILED,
                     NeedsOperatorKind.FINDINGS,

@@ -255,7 +255,7 @@ public final class ConsoleNotice {
         var text = switch (kind) {
             case "operator_wait" -> MessageCatalogue.format(locale, "operator.console.notice.operator_wait",
                                 Map.of("name", safeScope, "what", safeDetail));
-            case "integrity_pause" -> MessageCatalogue.format(locale, "operator.console.notice.integrity_pause",
+            case "integrity_hold" -> MessageCatalogue.format(locale, "operator.console.notice.integrity_hold",
                                 Map.of("plan", safeScope, REASON, safeDetail));
             case "stalled" -> MessageCatalogue.format(locale, "operator.console.notice.stalled",
                                 Map.of("plan", safeScope, REASON, safeDetail));
@@ -510,7 +510,7 @@ public final class ConsoleNotice {
             case FRESH_CODE -> freshCodeNotice(locale, payload, style);
             case OPERATOR_WAIT -> formatOperatorWait(locale, scopeOf(event), detailOf(payload),
                                 isEpicScope(event, payload), style);
-            case INTEGRITY_PAUSE, STALLED, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE ->
+            case INTEGRITY_HOLD, STALLED, CONDITION, HELD, LANDING_FAILED, FINDINGS, SETUP, CREDENTIAL, CLEANUP_DUE ->
                 formatHoldNotice(locale, kind.notice(), scopeOf(event), detailOf(payload), style);
             case REPORT -> formatReportNotice(locale, reportOf(payload), style);
             case HOLD -> null;

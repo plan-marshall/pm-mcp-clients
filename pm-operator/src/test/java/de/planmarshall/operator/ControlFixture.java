@@ -126,14 +126,14 @@ final class ControlFixture implements AutoCloseable {
 
     private static final String HELD_PLAN_ACTIONS = """
                         {"subject_id":"relay-cursor-order","subject_kind":"plan","state":"held",
-                         "hold_kind":"integrity_pause","epic_id":"relay-hardening","actions":[
+                         "hold_kind":"integrity_hold","epic_id":"relay-hardening","actions":[
                            {"action":"pause","available":true},{"action":"cancel","available":true},
                            {"action":"chat","available":true},{"action":"settings","available":true}]}
                         """;
 
     private static final String HOLD_JSON = """
                         [{"hold_id":"H-0001","subject_id":"relay-cursor-order","subject_kind":"plan",
-                          "kind":"integrity_pause",
+                          "kind":"integrity_hold",
                           "cause":"the plan's store file references.json changed outside the runtime",
                           "attempts":0,"file_path":"references.json","recorded_size":4812,
                           "recorded_digest":"3f9a6b2cc21e","current_size":5034,

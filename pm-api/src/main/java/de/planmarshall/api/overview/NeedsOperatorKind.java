@@ -23,7 +23,7 @@ public enum NeedsOperatorKind {
     WAITS_FOR_YOU("waits_for_you"),
     STALLED("stalled"),
     CONDITION("condition"),
-    INTEGRITY_PAUSE("integrity_pause"),
+    INTEGRITY_HOLD("integrity_hold"),
     HELD("held"),
     LANDING_FAILED("landing_failed"),
     FINDINGS("findings"),
@@ -54,7 +54,8 @@ public enum NeedsOperatorKind {
     /**
      * Resolves an enum constant from its wire string value, accepting the specification's spellings
      * of the two waits a decision can ask ({@code waiver_request}, {@code operator_wait}) beside the
-     * values this enum has always served.
+     * values this enum has always served, and reading {@code integrity_pause}, the spelling written
+     * before, as {@link #INTEGRITY_HOLD}.
      *
      * @param value wire string
      * @return enum constant, or {@code null} if unmatched
@@ -69,6 +70,9 @@ public enum NeedsOperatorKind {
         }
         if ("operator_wait".equalsIgnoreCase(name)) {
             return WAITS_FOR_YOU;
+        }
+        if ("integrity_pause".equalsIgnoreCase(name)) {
+            return INTEGRITY_HOLD;
         }
         for (NeedsOperatorKind kind : values()) {
             if (kind.value.equalsIgnoreCase(name) || kind.name().equalsIgnoreCase(name)) {
