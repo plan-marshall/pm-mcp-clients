@@ -79,7 +79,7 @@ _See Requirement link:../../../../plan-marshall-documentation/doc/Requirements.a
 
 _Implementation watch: link:../../implementation-watch/runtime-model.adoc#PM-WATCH-RUN-10[PM-WATCH-RUN-10], link:../../implementation-watch/runtime-model.adoc#PM-WATCH-RUN-11[PM-WATCH-RUN-11]_
 
-image::../../resources/harness-as-worker-relay-rules.svg[Three relay rules: add the headers a sessionless harness does not send, never answer a notification, report a lost server at once, align=center]
+image::../../../../plan-marshall-documentation/doc/resources/harness-as-worker-relay-rules.svg[Three relay rules: add the headers a sessionless harness does not send, never answer a notification, report a lost server at once, align=center]
 
 The relay changes the message stream only by these rules:
 

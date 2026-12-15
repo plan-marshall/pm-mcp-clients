@@ -12,7 +12,7 @@ link:../ImplementationWatch.adoc[Implementation Watch] » Harness Integration
 Watch items for the link:../specification/harness-integration.adoc[Harness Integration & Bundle Manifest Specification]. The sections mirror the
 specification. Item format and lifecycle: link:../ImplementationWatch.adoc[Implementation Watch].
 
-== Normative Harness Profile JSON Schema
+== Harness Environment Detection
 
 [#PM-WATCH-CLIENT-4]
 === PM-WATCH-CLIENT-4: A harness started inside another harness is attributed to the outer one
@@ -24,7 +24,7 @@ started inside OpenCode is detected as `opencode`, so the refusal of an operator
 `AI_AGENT`, inherited from an outer Claude Code, names the wrong harness in a harness started inside it. Codex and
 Antigravity pass their markers only to the commands they run, so a detection attempted anywhere but in
 `pm-operator` never sees them.
-Guard:: Table test of the harness-detection table, read from the profile documents, over environments with the markers of one harness, of both
+Guard:: Table test of the harness-detection data, read from the profile documents, over environments with the markers of one harness, of both
 nestings of every pair of harnesses (process tree fixtures with the process-id markers), and with an inherited
 `AI_AGENT`: the detected harness is the one of the nearest ancestor, the fixed order decides only where no
 process-id marker resolves, and `AI_AGENT` never overrides a primary signal; detection runs only in the operator checks of `pm-operator`,
@@ -34,6 +34,32 @@ a live harness before its _(provisional)_ marker is removed.
 Fixture:: OpenCode inside Claude Code is attributed correctly by the fixed order; Claude Code inside OpenCode is
 attributed to `opencode`; Claude Code sets `AI_AGENT=claude-code_2-1-291_agent`, overwriting an inherited value.
 Source:: link:../../../plan-marshall-documentation/doc/specification/evaluation.adoc#results[Evaluation Reference], Gate 14.
+
+[#PM-WATCH-CLIENT-24]
+=== PM-WATCH-CLIENT-24: A harness the operator added is detected by the operator checks, from verified profiles only
+
+Anchor:: link:../specification/harness-integration/01-harness-detection.adoc#harness-integration-table[Harness Integration § Harness Integration Table] (Harness-detection table),
+link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-CLIENT-3[PM-CLIENT-3], link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-9[PM-EXT-9]
+Hazard:: `pm-operator` reads the detection signals of the shipped profiles only, so a model-driven shell of a harness
+the operator added passes the operator checks; or it reads a machine profile whose digest no verification record
+confirms, so a file written outside the operator's acts removes the signals of a harness and switches its detection
+off.
+Guard:: Fixtures: a verified machine profile of an added harness adds its signals, and an operator verb run inside that
+harness is refused naming it; the same profile with a changed digest is not read; a machine profile of a shipped
+harness adds signals and never removes a shipped one; no project profile is read. Matched control: without the machine
+profile the verb from an interactive terminal is accepted.
+Source:: design review.
+
+[#PM-WATCH-CLIENT-25]
+=== PM-WATCH-CLIENT-25: The Harness Integration Table is rendered from the shipped profiles
+
+Anchor:: link:../specification/harness-integration/01-harness-detection.adoc#harness-integration-table[Harness Integration § Harness Integration Table],
+link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-9[PM-EXT-9]
+Hazard:: The table is edited by hand and drifts from the profiles it renders, so the specification states signals,
+probes or paths that the code does not use, and a reader takes the table as a second source.
+Guard:: A test renders the table from the shipped profile resources and compares it cell by cell with the table of the
+specification; a difference fails, so a change of a profile changes the table in the same pull request.
+Source:: design review.
 
 == Embedded Harness Bundle `bundle-manifest.json` Schema
 

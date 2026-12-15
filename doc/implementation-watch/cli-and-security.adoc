@@ -145,3 +145,19 @@ and `pm-mcp serve --job` matches no deny rule); no `pm_do` link accepts a waiver
 wait, or an operator-configuration value (link fuzzing over every catalogued state), and no MCP request is taken as
 an operator act; matched control: the same verb from an interactive terminal writes the waiver.
 Source:: design review.
+
+[#PM-WATCH-CLI-33]
+=== PM-WATCH-CLI-33: A catalogue act sets a host-deciding member only confirmed and sealed, and never a team file
+
+Anchor:: link:../specification/cli-and-security/02-operator-channel.adoc#operator-channel-isolation[CLI & Security § Operator Channel Isolation & Operator Acts] (item 13, Catalogues),
+link:../../../plan-marshall-documentation/doc/Requirements.adoc#PM-EXT-9[PM-EXT-9]
+Hazard:: `pm-operator catalogue set`, or its form in the web app, writes a member that decides what runs on the host
+or where data goes without showing it to the operator, or writes it without the HMAC sidecar, so the next read refuses
+the whole file as tampered; an act writes a team file under `.marshall/`; an invalid effective record is written and
+only refused at the next read.
+Guard:: Scenario per catalogue with a host-deciding member: `set` shows the member and its value and writes the file
+and its sidecar only after the confirmation, a refused confirmation writes nothing, and the written file verifies at
+the next read; an invalid effective record is refused before the write with `invalid_arguments`, its finding in the
+detail; no act writes under `.marshall/`. Matched control: a review bot's `author_login` is written without a sidecar
+and applied.
+Source:: design review.
