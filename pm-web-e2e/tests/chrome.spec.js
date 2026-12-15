@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { pair, switchScenario } from './helpers/pairing.js';
 import { openAnyPlan, openPlan } from './helpers/plans.js';
+import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import {
   STREAM_OFFLINE_NOTICE_TIMEOUT_MS,
   dropMockStream,
@@ -586,6 +587,7 @@ test.describe('The stream offline notice', () => {
 
   test('shows the compact notice when the stream is dropped and drops it again on Try again', async ({
     page,
+    request,
   }) => {
     test.setTimeout(90_000);
 
@@ -607,6 +609,41 @@ test.describe('The stream offline notice', () => {
     await restoreMockStream();
     await notice.getByRole('button', { name: 'Try again' }).click();
     await reconnected;
+
+    // A live event after the reconnect must reach the page: the notice only stays away when
+    // the stream really resumed, not just while the retry is connecting.
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/decisions') && response.request().method() === 'GET',
+    );
+    const broadcast = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: {
+        event: 'decision.opened',
+        data: {
+          id: 'Q-867',
+          revision: 1,
+          title: 'A decision after the stream resumed',
+          subject: 'plan fix-relay',
+          scope: 'plan',
+          asking_phase: 'execute',
+          asking_role: 'implement',
+          blocks: 'plan',
+          reversibility: 'reversible',
+          parts: [],
+        },
+      },
+    });
+    expect(broadcast.ok()).toBeTruthy();
+    await refreshed;
+    const secret = await page.evaluate(() => localStorage.getItem('pm_device_secret'));
+    const decisions = await request.get(`${MOCK_RUNTIME_URL}/api/v1/decisions`, {
+      headers: { Authorization: `Bearer ${secret}` },
+    });
+    expect(decisions.ok()).toBeTruthy();
+    const open = await decisions.json();
+    await expect(
+      page.getByTestId('nav-decisions-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText(String(open.length), { timeout: 15000 });
     await expect(notice).toHaveCount(0, { timeout: 15000 });
   });
 });
