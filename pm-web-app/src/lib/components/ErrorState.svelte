@@ -59,7 +59,9 @@
     <p class="error-state__message">{error.fix}</p>
   {/if}
   {#if actionLabel}
-    <Button variant="secondary" loading={busy} on:click={onAct}>{actionLabel}</Button>
+    <Button variant="secondary" size={compact ? 'sm' : 'md'} loading={busy} on:click={onAct}
+      >{actionLabel}</Button
+    >
   {/if}
   <details class="error-state__details">
     <summary class="error-state__summary">{$t('common.action.details')}</summary>
@@ -84,8 +86,8 @@
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-2) var(--space-4);
+    gap: var(--space-2);
+    padding: var(--space-2);
     border-block-end: 1px solid var(--color-border);
     text-align: start;
   }
