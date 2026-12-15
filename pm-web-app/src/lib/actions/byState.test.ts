@@ -245,4 +245,21 @@ describe('tableActIds and handledActIds', () => {
       EPIC_ACTS.running.pop();
     }
   });
+
+  it('lists settings on every epic state except ended and keeps it client-only in actsFor', () => {
+    for (const state of ['running', 'waiting_for_you', 'held', 'landing']) {
+      expect(EPIC_ACTS[state].some((act) => act.id === 'settings')).toBe(true);
+      const fromEmpty = actsFor('epic', state, []);
+      expect(fromEmpty.map((act) => act.id)).toContain('settings');
+      const fromPartial = actsFor('epic', state, [{ action: 'chat', available: true }]);
+      expect(fromPartial.map((act) => act.id)).toContain('settings');
+      expect(fromPartial.find((act) => act.id === 'settings')?.role).toBe('overflow');
+    }
+
+    expect(EPIC_ACTS.ended.some((act) => act.id === 'settings')).toBe(false);
+    expect(actsFor('epic', 'ended', [{ action: 'chat', available: true }]).map((a) => a.id)).not.toContain(
+      'settings',
+    );
+    expect(actsFor('epic', 'ended', []).map((a) => a.id)).not.toContain('settings');
+  });
 });

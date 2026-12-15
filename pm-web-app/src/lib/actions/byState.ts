@@ -297,6 +297,12 @@ export const EPIC_ACTS: Record<string, ActSpec[]> = {
       ...OVERFLOW,
     },
     {
+      id: 'settings',
+      labelKey: 'control.epic.settings',
+      advisoryKey: 'control.epic.settings.title',
+      ...OVERFLOW,
+    },
+    {
       id: 'cancel',
       labelKey: 'control.epic.cancel',
       advisoryKey: 'control.epic.cancel.title',
@@ -353,6 +359,12 @@ export const EPIC_ACTS: Record<string, ActSpec[]> = {
       ...OVERFLOW,
     },
     {
+      id: 'settings',
+      labelKey: 'control.epic.settings',
+      advisoryKey: 'control.epic.settings.title',
+      ...OVERFLOW,
+    },
+    {
       id: 'cancel',
       labelKey: 'control.epic.cancel',
       advisoryKey: 'control.epic.cancel.title',
@@ -379,6 +391,12 @@ export const EPIC_ACTS: Record<string, ActSpec[]> = {
       ...OVERFLOW,
     },
     {
+      id: 'settings',
+      labelKey: 'control.epic.settings',
+      advisoryKey: 'control.epic.settings.title',
+      ...OVERFLOW,
+    },
+    {
       id: 'cancel',
       labelKey: 'control.epic.cancel',
       advisoryKey: 'control.epic.cancel.title',
@@ -396,6 +414,12 @@ export const EPIC_ACTS: Record<string, ActSpec[]> = {
       id: 'archive',
       labelKey: 'control.epic.archive',
       advisoryKey: 'control.epic.archive.title',
+      ...OVERFLOW,
+    },
+    {
+      id: 'settings',
+      labelKey: 'control.epic.settings',
+      advisoryKey: 'control.epic.settings.title',
       ...OVERFLOW,
     },
     {
@@ -741,7 +765,7 @@ export function actsFor(
   }
   const byAction = new Map(offered.map((entry) => [entry.action, entry]));
   const known = table
-    .filter((spec) => byAction.has(spec.id))
+    .filter((spec) => byAction.has(spec.id) || (kind === 'epic' && spec.id === 'settings'))
     .map((spec) => withAvailability(spec, byAction.get(spec.id)));
   const tableIds = new Set(table.map((spec) => spec.id));
   const extra = offered

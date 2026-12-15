@@ -7,10 +7,11 @@
   import Dialog from './Dialog.svelte';
   import HoldResolutionModal from './HoldResolutionModal.svelte';
   import PlanSettingsModal from './PlanSettingsModal.svelte';
+  import EpicSettingsDialog from './EpicSettingsDialog.svelte';
   import ChatPanel from './ChatPanel.svelte';
   import Chat from './Chat.svelte';
   import Icon from './Icon.svelte';
-  import { actsFor, handledActIds, type ActSpec } from '../actions/byState';
+  import { EPIC_ACTS, actsFor, handledActIds, type ActSpec } from '../actions/byState';
   import {
     apiClient,
     type ArchiveCheck,
@@ -46,6 +47,8 @@
     pullRequestNumber?: number | null;
     /** Whether an epic starts its plans by itself, as the epic resource reports it. */
     autoStart?: boolean | null;
+    /** How many files a starting plan may share with a running one, as the epic resource reports it. */
+    overlapMaxFiles?: number | null;
     onChanged?: () => void;
     /** An epic's review is opened by its view, which owns the review screen. */
     onReview?: (register: 'findings' | 'watches') => void;
@@ -82,6 +85,7 @@
     nextPlan = '',
     pullRequestNumber = null,
     autoStart = null,
+    overlapMaxFiles = null,
     onChanged = () => {},
     onReview = () => {},
     onDecompose = () => {},
@@ -96,6 +100,8 @@
   let actions = $state<WorkActions | null>(null);
   /** The automatic mode the last act set, so a resource that has not caught up cannot undo it. */
   let autoValue = $state<boolean | null>(null);
+  /** The common-files limit the last act set, so a resource that has not caught up cannot undo it. */
+  let overlapValue = $state<number | null>(null);
   let archiveCheck = $state<ArchiveCheck | null>(null);
   /** Whether the archive check read failed, so its absence is not "still being read". */
   let archiveCheckFailed = $state(false);
@@ -107,6 +113,9 @@
   let settingsOpen = $state(false);
   let settingsConflict = $state<SettingsConflict | null>(null);
   let settingsNotice = $state('');
+
+  let epicSettingsOpen = $state(false);
+  let epicSettingsNotice = $state('');
 
   let holds = $state<HoldRecord[]>([]);
   let holdOutcome = $state<HoldResolutionResult | null>(null);
@@ -147,7 +156,9 @@
   let opener: HTMLElement | null = null;
 
   let automatic = $derived(autoValue ?? autoStart ?? actions?.auto_enabled !== false);
-  let commonFiles = $derived(actions?.overlap_max_files ?? 0);
+  let commonFiles = $derived(overlapValue ?? overlapMaxFiles ?? actions?.overlap_max_files ?? 0);
+  let hasEpicResource = $derived(autoStart !== null || overlapMaxFiles !== null);
+  let offerEpicSettings = $derived(subjectKind === 'epic' && !ended && (!hideBar || hasEpicResource));
 
   /**
    * The acts of the subject's kind the panel runs, derived from the action tables with the plan
@@ -170,9 +181,37 @@
       : // Only the acts this panel can run reach the bar: an id the runtime offers beyond this set
         // (the plan page's `decision` among them) would otherwise be posted to a route that does
         // not take it, or drawn with a label no catalogue carries.
-        actsFor(subjectKind, actState, actions?.actions).filter((spec) => handledActs.has(spec.id)),
+        actsFor(subjectKind, actState, actions?.actions).filter(
+          (spec) =>
+            handledActs.has(spec.id) &&
+            !(subjectKind === 'epic' && spec.id === 'settings' && !offerEpicSettings),
+        ),
   );
   let barActs = $derived(actSpecs.map(toBarAct));
+
+  let epicTableActs = $derived(new Set((EPIC_ACTS[actState] ?? []).map((spec) => spec.id)));
+  let autoActionSpec = $derived(actSpecs.find((spec) => spec.id === 'auto'));
+  let commonFilesActionSpec = $derived(actSpecs.find((spec) => spec.id === 'common_files'));
+  let epicAutoEditable = $derived(
+    epicTableActs.has('auto') && Boolean(autoActionSpec) && !autoActionSpec?.disabled,
+  );
+  let epicCommonFilesEditable = $derived(
+    epicTableActs.has('common_files') &&
+      Boolean(commonFilesActionSpec) &&
+      !commonFilesActionSpec?.disabled,
+  );
+  let epicAutoDisabledReason = $derived(
+    epicAutoEditable
+      ? ''
+      : (autoActionSpec?.disabledReason ??
+          $t('control.epic.settings.unavailable_state', { state: actState })),
+  );
+  let epicCommonFilesDisabledReason = $derived(
+    epicCommonFilesEditable
+      ? ''
+      : (commonFilesActionSpec?.disabledReason ??
+          $t('control.epic.settings.unavailable_state', { state: actState })),
+  );
 
   /**
    * @returns the state word the acts-by-state table knows
@@ -237,6 +276,8 @@
           return $t('control.epic.cancel');
         case 'chat':
           return $t('control.epic.chat');
+        case 'settings':
+          return $t('control.epic.settings');
         default:
           return $t(`control.epic.${action}`);
       }
@@ -438,6 +479,14 @@
       openDialog('overlap');
       return;
     }
+    if (id === 'settings') {
+      if (!offerEpicSettings) {
+        return;
+      }
+      epicSettingsNotice = '';
+      epicSettingsOpen = true;
+      return;
+    }
     if (id === 'archive') {
       openDialog('archive');
       return;
@@ -511,11 +560,14 @@
     holdOpen = false;
     holdOutcome = null;
     autoValue = null;
+    overlapValue = null;
     notice = '';
     failure = '';
     settingsOpen = false;
     settingsConflict = null;
     settingsNotice = '';
+    epicSettingsOpen = false;
+    epicSettingsNotice = '';
     chatOpen = false;
     chat = null;
     dialog = null;
@@ -601,6 +653,13 @@
     notice = '';
     failure = '';
     if (action === 'settings') {
+      if (subjectKind === 'epic') {
+        if (offerEpicSettings) {
+          epicSettingsNotice = '';
+          epicSettingsOpen = true;
+        }
+        return true;
+      }
       await openSettings();
       return true;
     }
@@ -625,8 +684,19 @@
           ? await apiClient.applyEpicAction(subjectId, action, wanted)
           : await apiClient.applyPlanAction(subjectId, action, wanted);
       actions = response;
-      if (action === 'auto' && typeof response.auto_enabled === 'boolean') {
-        autoValue = response.auto_enabled;
+      if (action === 'auto') {
+        if (typeof response.auto_enabled === 'boolean') {
+          autoValue = response.auto_enabled;
+        } else if (typeof wanted.enabled === 'boolean') {
+          autoValue = wanted.enabled;
+        }
+      }
+      if (action === 'common_files') {
+        if (typeof response.overlap_max_files === 'number') {
+          overlapValue = response.overlap_max_files;
+        } else if (typeof wanted.count === 'number') {
+          overlapValue = wanted.count;
+        }
       }
       notice = noticeFor(action, wanted, previousAuto, response);
       await load();
@@ -667,6 +737,19 @@
       });
     }
     return '';
+  }
+
+  async function applyEpicSetting(
+    action: 'auto' | 'common_files',
+    payload: Record<string, unknown>,
+  ): Promise<boolean> {
+    epicSettingsNotice = '';
+    const accepted = await handleAction(action, payload);
+    if (!accepted) {
+      epicSettingsNotice = failure;
+      return false;
+    }
+    return true;
   }
 
   async function openSettings(): Promise<void> {
@@ -1209,18 +1292,38 @@
   {/if}
 </ConfirmDialog>
 
-<PlanSettingsModal
-  planId={subjectId}
-  {settings}
-  open={settingsOpen}
-  {busy}
-  conflict={settingsConflict}
-  notice={settingsNotice}
-  onApply={(payload) => applySetting(payload, true)}
-  onApplyAgain={applySetting}
-  onKeepCurrent={keepCurrent}
-  onClose={() => (settingsOpen = false)}
-/>
+{#if subjectKind === 'epic'}
+  <EpicSettingsDialog
+    epicId={subjectId}
+    open={epicSettingsOpen}
+    {busy}
+    autoStart={automatic}
+    {commonFiles}
+    {scope}
+    {running}
+    autoEditable={epicAutoEditable}
+    autoDisabledReason={epicAutoDisabledReason}
+    commonFilesEditable={epicCommonFilesEditable}
+    commonFilesDisabledReason={epicCommonFilesDisabledReason}
+    notice={epicSettingsNotice}
+    onApplyAuto={(enabled) => applyEpicSetting('auto', { enabled })}
+    onApplyCommonFiles={(count) => applyEpicSetting('common_files', { count })}
+    onClose={() => (epicSettingsOpen = false)}
+  />
+{:else}
+  <PlanSettingsModal
+    planId={subjectId}
+    {settings}
+    open={settingsOpen}
+    {busy}
+    conflict={settingsConflict}
+    notice={settingsNotice}
+    onApply={(payload) => applySetting(payload, true)}
+    onApplyAgain={applySetting}
+    onKeepCurrent={keepCurrent}
+    onClose={() => (settingsOpen = false)}
+  />
+{/if}
 
 <HoldResolutionModal
   hold={holds[0] ?? null}
