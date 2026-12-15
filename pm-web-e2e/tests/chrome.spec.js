@@ -634,6 +634,11 @@ test.describe('The stream offline notice', () => {
       },
     });
     expect(broadcast.ok()).toBeTruthy();
+    await expect(
+      page
+        .locator('.sr-only[aria-live="polite"]')
+        .filter({ hasText: 'A decision after the stream resumed' }),
+    ).toHaveCount(1, { timeout: 15000 });
     await refreshed;
     const secret = await page.evaluate(() => localStorage.getItem('pm_device_secret'));
     const decisions = await request.get(`${MOCK_RUNTIME_URL}/api/v1/decisions`, {
