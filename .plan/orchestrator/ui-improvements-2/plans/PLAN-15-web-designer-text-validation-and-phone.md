@@ -7,6 +7,8 @@ workstream: WS-03
 > inbox message `claude-designer-redesign-003` (cluster DR-3, the text, the validation, placing and the phone), kind `finding`, drained the same day. The operator decided the design
 > (OP-6). This spec is SELF-SUFFICIENT. **It adds no dependency, no component and no route.** Six deliverables, the cap. Findings are PLAN-12's reading at `9635b8dd`;
 > the orchestrator re-read the claims below at the same commit (Claim Labels).
+>
+> Fifth grill run (2026-12-15): runs after PLAN-9 (edge recorded); quiet validation is silent and never a gate, only the explicit _Validate_ announces and unlocks _Place…_ and _Compare…_ (Deliverables 1, 4); _Place…_ takes the unit under the header's name but the confirmation names the unit and level it replaces and the digest re-keys (Deliverable 4); on the phone the drawer opens read-only as a list of units (Deliverable 5); the German rule set of PLAN-11 is cited for new `de` strings.
 
 ## Objective
 
@@ -20,10 +22,10 @@ wider screen". Fix them. Test-first throughout.
 ## Deliverables
 
 1. **Quiet validation**
-   - What: the text is validated after one second without typing, quietly (no band opened, no focus moved); a structure older than the text says from which line (`designer.structure.not_parsed`, a key the code does not use today). **Stale answers (the operator, 2026-12-14):** the last request wins — each validate request carries a sequence number and an answer older than the latest request is dropped (today none is: `validate()` at `ProcessDesigner.svelte:792-810` overwrites `result` and `structure` with whatever lands, even after an edit or `openUnit`); no quiet request is sent while the text equals the last validated text. The result already carries an "outdated" mark after an edit (`designer.validate.outdated`); the structure has none.
+   - What: the text is validated after one second without typing, quietly (no band opened, no focus moved); a structure older than the text says from which line (`designer.structure.not_parsed`, a key the code does not use today). **Stale answers (the operator, 2026-12-14):** the last request wins — each validate request carries a sequence number and an answer older than the latest request is dropped (today none is: `validate()` at `ProcessDesigner.svelte:792-810` overwrites `result` and `structure` with whatever lands, even after an edit or `openUnit`); no quiet request is sent while the text equals the last validated text. **Quiet means silent and not a gate (the operator, 2026-12-15):** a quiet validation announces nothing (no live-region text, no focus move, no band change) and does not unlock anything: _Place…_ and _Compare…_ stay disabled until the operator presses _Validate_, and only the explicit _Validate_ announces its result (Deliverable 3's live region) and unlocks them. A quiet answer only refreshes the structure and the line marks. The result already carries an "outdated" mark after an edit (`designer.validate.outdated`); the structure has none.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `ProcessDesigner` test with fake timers asserts that the validate request is not sent at 999 ms, is sent at 1000 ms after the last key, and that a second key resets the timer; that an answer arriving after a newer request is dropped and the newer one shown; that no request is sent when the text equals the last validated text; the stale mark with its line is asserted on the structure (evidence order: `test-first`).
+   - Done when: a `ProcessDesigner` test with fake timers asserts that the validate request is not sent at 999 ms, is sent at 1000 ms after the last key, and that a second key resets the timer; that an answer arriving after a newer request is dropped and the newer one shown; that no request is sent when the text equals the last validated text; the stale mark with its line is asserted on the structure; that a quiet answer changes no live-region text and leaves _Place…_ and _Compare…_ disabled, and that only the explicit _Validate_ announces the result and enables them (evidence order: `test-first`).
 2. **The gutter**
    - What: the editor does not wrap (`white-space: pre`, horizontal scroll) and one line-height property serves the gutter and the text, so each number and `✗` stands beside its own row. The register's PLAN-259 residue on the gutter line (`ProcessDesigner.svelte:1306-1307`) gets its failing test here.
    - Persona: plan-marshall:persona-implementer
@@ -35,17 +37,17 @@ wider screen". Fix them. Test-first throughout.
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a `WorkflowValidationResults` test asserts the live region present before the result arrives, the closed and open states and the scope words; a `ProcessDesigner` test asserts `aria-expanded` on the opener and the focus on it after _Close_ (evidence order: `test-first`).
 4. **Placing**
-   - What: _Place…_ disabled says why (_Validate first._); _Compare…_ validates against the target first and returns with a finding; the confirmation takes the unit's name from the text's header and says when it differs from the unit opened.
+   - What: _Place…_ disabled says why (_Validate first._); _Compare…_ validates against the target first and returns with a finding; the unit is placed under the name the text's header gives (the operator, 2026-12-15), but the confirmation names the unit AND the level it replaces at the target (or says that it creates a new unit there) and says when the header's name differs from the unit opened; the digest the placement sends is re-keyed to the header-named unit's text at the target level (not the opened unit's digest), so a placement over a unit changed meanwhile is still refused as a conflict.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `ProcessDesigner` test asserts _Compare…_ calls the validate request with the target and returns with a finding, the name from the header with its note, and the disabled reason (evidence order: `test-first`).
+   - Done when: a `ProcessDesigner` test asserts _Compare…_ calls the validate request with the target and returns with a finding, the name from the header with its note, the unit and level named in the confirmation, the digest of the header-named target unit (not of the opened unit) in the placement request when the two differ, and the disabled reason (evidence order: `test-first`).
 5. **The phone**
-   - What: at 390 px the head stacks with the scope select and _Validate_; a note says the phone reads and does not edit; four tabs _Input_ / _Text_ / _Flow_ / _About_, read only; the result sits under the tabs and never under the bottom bar; no write act (no _Remove…_, _Add_ or _Insert_). The _Flow_ tab shows PLAN-13's rail and carries the same _Flow_ / _Outline_ switch as the desktop, defaulting to _Outline_ on the phone (the outline is the accessible text equivalent). This is the phone's layout, at the existing viewport switch `isPhone` (`max-width: 767px`, `ProcessDesigner.svelte:278`), not a `45rem` container (the operator, 2026-12-14); PLAN-14 stops there.
+   - What: at 390 px the head stacks with the scope select and _Validate_; a note says the phone reads and does not edit; four tabs _Input_ / _Text_ / _Flow_ / _About_, read only; the result sits under the tabs and never under the bottom bar; no write act (no _Remove…_, _Add_ or _Insert_). The units drawer (PLAN-14's) opens on the phone read-only: a list of units to open and read, with no _Start from a copy_, _Remove…_ or _A new recipe_ act. The _Flow_ tab shows PLAN-13's rail and carries the same _Flow_ / _Outline_ switch as the desktop, defaulting to _Outline_ on the phone (the outline is the accessible text equivalent). This is the phone's layout, at the existing viewport switch `isPhone` (`max-width: 767px`, `ProcessDesigner.svelte:278`), not a `45rem` container (the operator, 2026-12-14); PLAN-14 stops there.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
-   - Done when: a `ProcessDesigner` test at the phone width asserts the four tabs including _Input_ and no write act, and that the _Flow_ tab carries the _Flow_ / _Outline_ switch with _Outline_ shown first and the rail one switch away; an e2e test at 390 × 844 asserts that the validation result and _Show the composed process_ lie above the bottom bar and can be pressed (evidence order: `test-first`).
+   - Done when: a `ProcessDesigner` test at the phone width asserts the four tabs including _Input_ and no write act, that the drawer opens as a list of units with no write act, and that the _Flow_ tab carries the _Flow_ / _Outline_ switch with _Outline_ shown first and the rail one switch away; an e2e test at 390 × 844 asserts that the validation result and _Show the composed process_ lie above the bottom bar and can be pressed (evidence order: `test-first`).
 6. **The design and a rendered check**
-   - What: `process-designer.adoc` `#editor`, `#validate`, `#place` and `#phone` and `process-designer-texts.adoc` carry the agreed rules and keys in `en` and `de`. A browser check at 1440, 1024 and 390 px, `en` and `de`, light and dark.
+   - What: `process-designer.adoc` `#editor`, `#validate`, `#place` and `#phone` and `process-designer-texts.adoc` carry the agreed rules and keys in `en` and `de`; every new `de` string follows the German rule set of PLAN-11's Standing Constraints (cited by name, not repeated here). A browser check at 1440, 1024 and 390 px, `en` and `de`, light and dark.
    - Persona: plan-marshall:persona-documenter
    - Skills: pm-documents:ref-asciidoc, pm-documents:ref-documentation
    - Done when: the two documents carry the rules and strings named above, and the landing report names each place checked in the browser and what was seen (evidence order: `none`).
@@ -86,8 +88,9 @@ wider screen". Fix them. Test-first throughout.
 
 ## Dependencies and Sequencing
 
-- Depends on: PLAN-13, PLAN-14
-- Independent of PLAN-6 to PLAN-11 except that PLAN-9 also changes phone widths of other views (PLAN-5 leaves the designer alone, the operator 2026-12-14; PLAN-13 and PLAN-14 already follow PLAN-5).
+- Depends on: PLAN-9, PLAN-13, PLAN-14
+- Note on the list above: "after PLAN-9" recorded 2026-12-15.
+- Independent of PLAN-6 to PLAN-11 except that it runs after PLAN-9, which also changes phone widths of other views (PLAN-5 leaves the designer alone, the operator 2026-12-14; PLAN-13 and PLAN-14 already follow PLAN-5).
 - `ProcessDesigner.svelte`, its test and the designer's message files are shared with PLAN-13 and PLAN-14: the three run one at a time, in the order 13, 14, 15 (confirmed by the operator 2026-12-14), so the phone's _Flow_ tab shows PLAN-13's rail and its outline.
 
 ## Hand-Off Command

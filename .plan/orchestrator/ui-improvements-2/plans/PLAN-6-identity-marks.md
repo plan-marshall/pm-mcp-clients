@@ -12,6 +12,8 @@ workstream: WS-03
 > guides, the two mark components with their tokens and the glyph set, and a browser check of the components page. The mark on the wire, in the mock
 > and in the terminal, the places where projects and epics are named, and the operator's choice of the mark are PLAN-28, which follows this plan
 > and on core's answer to the request filed by the orchestrator.
+> Fifth grill run (2026-12-15): the lane stops after Deliverable 3 and shows the components-page captures, the operator releases the merge once (an explicit exception to "the run merges its own pull request"); Deliverable 1 marks the `#kind-mark` replacement "planned, built by PLAN-28"; this plan delivers the favicon DRAWING only, PLAN-28 wires it into the per-route tab icon; the six epic tones are literal hex tokens with a written derivation rule that the Deliverable 2 test checks; `components-identity.adoc` states the _Letters_ rule (present, never empty) as the components' contract. PLAN-6 stays admitted: it needs no proposal wire.
+> Sixth pass (2026-12-15): the Letters contract is named by name, not by item number; the serial-chain prose says PLAN-11 also runs after PLAN-13.
 
 ## Objective
 
@@ -90,9 +92,9 @@ to a tone of the project's colour and may be changed at setup; the six open poin
      (`workflow-visual-language.adoc`), the project onboarding's ② Identity (`doc/design/shared/project-onboarding.adoc`, the line
      `project.identity`), the epic's ② Ready (`doc/design/shared/starting-work.adoc` :28), and the terminal's projects and overview
      (`doc/design/terminal-client/15-overview.adoc`, `17-projects.adoc`). Expected result: one new design document
-     `doc/design/web-app/components-identity.adoc` (the marks, letters, glyph, colours, tones, sizes, forced colours — the components' contract),
+     `doc/design/web-app/components-identity.adoc` (the marks, letters, glyph, colours, tones, sizes, forced colours — the components' contract; it states **the _Letters_ rule of § The Agreed Scheme as the components' contract: a mark's letters are always present and never empty**, a component given none draws a refusal in development and never an empty tile; the uniqueness fields are PLAN-28's — and the derivation rule of the tone tokens, see Deliverable 2),
      the identity register added to `#tag-colour` and to the colour section of `README.adoc` as a fourth register beside state, reason and kind, the
-     project and epic kind icons' rows of `#kind-mark` changed to "the mark replaces it in rows of projects/epics", the ten identity and six tone
+     project and epic kind icons' rows of `#kind-mark` changed to "the mark replaces it in rows of projects/epics" **and marked "planned, built by PLAN-28"** (the components exist after this plan, the views still draw the kind icons until PLAN-28 places the marks; the guide says so and never claims the replacement as done), the ten identity and six tone
      tokens in `theme-readability.adoc`'s table, and `[CL]`/`[RH]` in the terminal documents. **Visual scheme only (the operator, 2026-12-15):** the guides state the tile, the letters or the glyph, the ten identity colours, the six epic tones, the glyph set and the placement (§ The Agreed Scheme items 1, 2, 4 to 10); they do NOT write the uniqueness rule (letters unique among the active projects of the machine), the proposal's derivation as a rule of the fields, or the machine-local rule (items 3 and 11) into `doc/design/shared/project-onboarding.adoc`, `starting-work.adoc` or `starting-work-texts.adoc`: those documents, the fields of ② Identity and ② Ready and their texts belong to PLAN-28, which owns them. **The board:** the guides draw their figures as SVG in
      `doc/resources/diagrams/` (e.g. `web-component-kind-mark.svg`), not as raster; so the board itself is not committed (it may be unreachable; the scheme's tables are the authority), and the figures the
      guide needs (the two marks at 20/24/32/48 px in light and dark; the palette with the tones) are redrawn as SVG following
@@ -104,17 +106,17 @@ to a tone of the project's colour and may be changed at setup; the six open poin
      "kind-project" -- doc/design` shows no sentence that still says the project kind icon stands first in a row of projects; the `doc-review`
      project skill passes on the changed documents (evidence order: `none`).
 2. **The two marks are components, with their tokens and the glyph set**
-   - What: in `pm-web-app`: the tokens `--color-id-<hue>` (ten, both themes) and the tone lightnesses with their letter colours in
-     `src/styles/tokens.css`; `ProjectMark.svelte` and `EpicMark.svelte` in `src/lib/components/` (props: the mark, the size 20/24/32/48, the
+   - What: in `pm-web-app`: the tokens `--color-id-<hue>` (ten, both themes) and the six epic tones as **literal hex tokens** `--color-id-<hue>-tone-<1..6>` (ten hues, six tones, both themes; the first tone is the proposed first) with their letter colours in
+     `src/styles/tokens.css` (the operator, 2026-12-15: a hex literal, never a computed `oklch()`; so the forced-colours and print rules and the contrast test read one value). **Derivation rule, written into `components-identity.adoc` and checked by the test:** a tone is the OKLCH colour with the tone's lightness of § The Agreed Scheme item 6 and the hue's chroma and hue of the same theme (the `C` and `H` of the theme's column of the identity table); when it falls outside sRGB, reduce the chroma at fixed lightness and fixed hue (bisection) until it is inside, convert to sRGB with the standard OKLab matrices, round each channel to 8 bits and write the hex; `ProjectMark.svelte` and `EpicMark.svelte` in `src/lib/components/` (a mark with no letters is refused, the _Letters_ rule; props: the mark, the size 20/24/32/48, the
      project's mark for an epic; the stack drawn so it survives forced colours, the letters the accessible name, a glyph from the set in place of
-     the letters when chosen); the 24 glyphs in `src/lib/icons/identity/` on the icon contract; a 16 px favicon drawing (both letters bold). Both
+     the letters when chosen); the 24 glyphs in `src/lib/icons/identity/` on the icon contract; a 16 px favicon drawing (both letters bold), **delivered as the drawing only, a file beside `brand-mark.svg` — wiring it into the per-route tab icon (`favicon.ts`, `app.html`) is PLAN-28's, not this plan's**. Both
      on the components page (`src/routes/dev/components/+page.svelte`). The theme-readability audit (`pm-web-e2e`, `npm run test:theme`) covers
      every fill and tone in both themes.
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-frontend:javascript, pm-dev-frontend:css, pm-dev-frontend:jest-testing
    - Done when: a unit test computes the letter contrast of every identity fill and every tone of all ten hues in both themes from the tokens (not from `tones.mjs` or the boards, which may be unreachable) against the figures of the spec's tables, and
      asserts at least 4.71:1 for the letters on each of the ten identity fills (the figure of § The Agreed Scheme item 5) and at least 5.66:1 for the
-     letters on every tone of all ten hues (the figure of item 6), and fails when a token is changed to a value below its figure; a unit test asserts each mark's accessible name is its letters
+     letters on every tone of all ten hues (the figure of item 6), and fails when a token is changed to a value below its figure; the same test recomputes every tone hex from the derivation rule above (lightness of the tone, the hue's chroma and hue, chroma reduced at fixed lightness and hue until in gamut) and fails when a literal hex differs from its derivation by more than one 8-bit step in any channel; a test asserts that a mark given no letters is refused; a unit test asserts each mark's accessible name is its letters
      with a glyph shown and without; a test asserts the set holds exactly the 24 names of § The Agreed Scheme item 4 and no glyph of the set is one of the excluded shapes (flag, gear, lock, clock, cube, layers, play, bell, clipboard, star) by name (evidence order: `test-first`).
 3. **Browser check**
    - What: the components page with both marks at 20, 24, 32 and 48 px, the ten identity fills and the six tones of each hue, a glyph mark and a
@@ -123,7 +125,7 @@ to a tone of the project's colour and may be changed at setup; the six open poin
    - Persona: plan-marshall:persona-integration-tester
    - Skills: pm-dev-frontend:javascript
    - Done when: the landing report names each state checked and what was seen, with one light and one dark capture of the components page (evidence
-     order: `none`).
+     order: `none`); **the lane then stops, shows the captures of the components page to the operator and does not merge until the operator releases the merge** (once; Standing Constraints).
 
 ## Standing Constraints
 
@@ -135,7 +137,7 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 - Build and test through Maven only: the module builds, `PM_MOCK_WEB_PORT=20060 PM_WEB_PORT=20061 ./mvnw -pl pm-web-e2e verify -Pe2e -am`, the theme audit `npm run test:theme` in `pm-web-e2e`, the full `./mvnw verify` and `./mvnw verify -Ppre-commit` at the head. Ports: mock web `20060`, app `20061` (`AGENTS.md`: `20000 + 10 × NN`; the operator, 2026-12-14: no two plans share a pair).
 - **No new dependency or plugin.** Java 25, no generic `Exception`/`RuntimeException` caught or thrown in production code, JUnit 5 only, input test data from `Generators` with `@EnableGeneratorController`, contract values literal. No `{@html}` with model or engine text, no timer wait in a test. Pre-1.0: no shim, no deprecation cycle. Glyphs are original line art, never copied from an icon library.
 - ZERO Sonar findings on the new code of the pull request; state `sonar_open_new_issues=N` in the landing message (`unknown` for a failed read, never `0`). No `NOSONAR`; a dismissal only on the operator's selection.
-- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer. Above 100 files or 20 000 lines, split the pull request (Deliverable 1 and 2–3) so it gets a bot review.
+- The merge rule (`CLAUDE.md`, Git Workflow): the run merges its own pull request once every review thread has a reply and is resolved, every review-body item is answered, some head has had one CodeRabbit review, the build and Sonar are green. The pull request body states thread count, resolved count and review-body items from `ci pr comments`. Commits end with `Co-Authored-By: plan-marshall <noreply@cuioss.de>`; no generator footer. Above 100 files or 20 000 lines, split the pull request (Deliverable 1 and 2–3) so it gets a bot review. **Exception to the merge rule (the operator, 2026-12-15): the lane stops after Deliverable 3, shows the captures of the components page, and the operator releases the merge once; until then the lane does not merge, whatever the gates say. Split pull requests: the stop applies to the one that carries Deliverables 2 and 3. After the release the rule above holds again.**
 - Write-set discipline: the main checkouts are never edited; work only in the session's own worktree and branch; core's ledger worktree is never touched by this plan. Other plans run at the same time: never stop or reuse a process this worktree did not start.
 
 ## Claim Labels
@@ -162,13 +164,15 @@ to a tone of the project's colour and may be changed at setup; the six open poin
 - OBSERVED: `pm-web-app/src/lib/components/ProjectMark.test.ts` (new)
 - OBSERVED: `pm-web-app/src/lib/components/EpicMark.test.ts` (new)
 - OBSERVED: `pm-web-e2e/tests/theme-readability.spec.js` (the theme-readability audit covers every fill and tone, Deliverables 2 and 3)
-- HYPOTHESIS: `pm-web-app/static/` (the 16 px favicon drawing, a new file beside `brand-mark.svg`), `pm-web-app/src/lib/favicon.ts`, `pm-web-app/src/lib/favicon.test.ts` and `pm-web-app/src/app.html` (the `<link rel="icon">` at `:6`) — touched only if the 16 px drawing is wired in; otherwise the drawing is delivered as the file alone (verify-at-outline)
+- OBSERVED: `pm-web-app/static/` (the 16 px favicon drawing, a new file beside `brand-mark.svg`; the drawing only)
+- Not on the surface (the operator, 2026-12-15): `pm-web-app/src/lib/favicon.ts`, `favicon.test.ts` and `pm-web-app/src/app.html` (the `<link rel="icon">` at `:6`): PLAN-28 wires the drawing into the per-route tab icon
 - Not on the surface (the operator, 2026-12-15): `doc/design/shared/project-onboarding.adoc`, `starting-work.adoc` and `starting-work-texts.adoc`; PLAN-28 owns them.
 
 ## Dependencies and Sequencing
 
 - Depends on: PLAN-5, PLAN-8, PLAN-9, PLAN-10
-- Order (the operator, 2026-12-14, aligned 2026-12-15): the web plans run PLAN-4, 5 and 16 as the first wave, then 7, 8, 9, 10, 6, 11 serially: this plan runs after PLAN-5, PLAN-8, PLAN-9 and PLAN-10 and before PLAN-11. PLAN-28 waits for core's answer and for PLAN-6, PLAN-16, PLAN-8 and PLAN-10. PLAN-3 is parked and outside the order.
+- PLAN-6 stays admitted whatever core answers: it needs no proposal wire (the operator, 2026-12-15); only PLAN-28 waits for core.
+- Order (the operator, 2026-12-14, aligned 2026-12-15): the web plans run PLAN-4, 5 and 16 as the first wave, then 7, 8, 9, 10, 6, 11 serially (11 also after 13, which PLAN-11 declares): this plan runs after PLAN-5, PLAN-8, PLAN-9 and PLAN-10 and before PLAN-11. PLAN-28 waits for core's answer and for PLAN-6, PLAN-16, PLAN-8, PLAN-10 and PLAN-21. PLAN-3 is parked and outside the order.
 - PLAN-28 follows this plan and needs it landed: it places the `ProjectMark` and `EpicMark` components and the tokens landed here, and carries the mark on the wire, in the mock and in the terminal, and the operator's choice of it. PLAN-16 (_Epic settings…_) is PLAN-28's prerequisite, not this plan's.
 - Overlaps with (from the declared surfaces, after the split): PLAN-5 (`doc/design/web-app/README.adoc` [append] and `theme-readability.adoc`: documents only; whichever runs second re-reads the other's merge), PLAN-4 (`README.adoc`: the top-bar sentence against the colour section), PLAN-2 (`README.adoc` [append]: a link row against the identity register). No code file is shared; the view files PLAN-5 and PLAN-7 change are placed by PLAN-28.
 - Adjacent to: PLAN-28, which carries the wire part and builds to core's answer to the request.
