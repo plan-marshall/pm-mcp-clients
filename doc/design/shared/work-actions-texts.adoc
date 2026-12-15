@@ -28,3 +28,69 @@ The texts are in the packs
 link:../../../pm-api/src/main/resources/messages/common.en.properties[`common.en.properties`] and
 link:../../../pm-api/src/main/resources/messages/common.de.properties[`common.de.properties`]; the packs are the
 source of these texts, and this design does not repeat them.
+
+[#texts-epic-settings]
+=== An Epic's Settings
+
+Keys of the area `control` for link:work-actions.adoc#epic-settings[An Epic's Settings]: the client-only act `control.epic.settings` (`Epic settings…` / `Epic-Einstellungen…`), its advisory `control.epic.settings.title`, and the dialogue keys `control.epic.settings.*`; _Close_ and _Save_ reuse `control.settings.close` and `common.action.save`, and _Common files allowed_ reuses `control.epic.overlap_means` as its hint.
+
+The texts live in link:../../../pm-api/src/main/resources/messages/control.en.properties[`control.en.properties`] and link:../../../pm-api/src/main/resources/messages/control.de.properties[`control.de.properties`].
+
+==== Texts to add
+
+[cols="3,3,3",options="header"]
+|===
+|Key |English |German
+
+|`control.epic.settings`
+|Epic settings…
+|Epic-Einstellungen…
+
+|`control.epic.settings.title`
+|Open the epic's settings: automatic start, common files, and scope
+|Öffne die Einstellungen des Epics: automatischer Start, gemeinsame Dateien und Umfang
+
+|`control.epic.settings.dialog_title`
+|Settings · {epic}
+|Einstellungen · {epic}
+
+|`control.epic.settings.group`
+|Coordination
+|Steuerung
+
+|`control.epic.settings.auto`
+|Automatic
+|Automatischer Start
+
+|`control.epic.settings.auto_hint`
+|Starts launchable plans by itself, up to the scope.
+|Startet ausführbare Pläne selbsttätig, bis zum Umfang.
+
+|`control.epic.settings.auto_state`
+|{mode, select, on {on} other {off}}
+|{mode, select, on {an} other {aus}}
+
+|`control.epic.settings.common_files`
+|Common files allowed
+|Erlaubte gemeinsame Dateien
+
+|`control.epic.settings.common_files_invalid`
+|Give a whole number of 0 or more.
+|Gib eine ganze Zahl ab 0 an.
+
+|`control.epic.settings.scope`
+|Scope
+|Umfang
+
+|`control.epic.settings.scope_value`
+|{running} of {scope} at once
+|{running} von {scope} gleichzeitig
+
+|`control.epic.settings.scope_ways`
+|Read-only here. Raised by one through Next plan when all places are taken, or changed in the project's settings.
+|Hier schreibgeschützt. Wird über den nächsten Plan um eins erhöht, wenn alle Plätze belegt sind, oder in den Einstellungen des Projekts geändert.
+
+|`control.epic.settings.unavailable_state`
+|{state, select, held {Cannot be changed while the epic is held.} landing {Cannot be changed while the epic is landing.} other {Not available in this state.}}
+|{state, select, held {Kann nicht geändert werden, solange das Epic aufgehalten ist.} landing {Kann nicht geändert werden, solange das Epic landet.} other {In diesem State nicht verfügbar.}}
+|===
