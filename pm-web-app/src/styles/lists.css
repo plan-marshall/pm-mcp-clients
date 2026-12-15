@@ -1,0 +1,35 @@
+/*
+ * Lists and rows (doc/design/web-app/components.adoc § Lists and rows).
+ *
+ * Separation is structure only: a 1px rule in --color-border under every element, including the
+ * last, one common left edge and one fixed row rhythm. No new colour and no new token is added.
+ */
+
+.list-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list-row {
+  min-inline-size: 0;
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.list-row:last-child {
+  border-block-end: 1px solid var(--color-border);
+}
+
+/* A card list keeps its gap and card edge as the separation between its elements. */
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

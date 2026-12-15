@@ -120,10 +120,10 @@
     The phone layout draws the same result as a list of labelled pairs: the table stays a table at
     every width, and `display: none` keeps exactly one of the two out of the accessibility tree.
   -->
-  <ul class="result-list" data-testid="auto-result-list" {...listRole}>
+  <ul class="result-list list-rows" data-testid="auto-result-list" {...listRole}>
     {#each results as result}
       {@const aspect = $t(aspectKey(result.aspect))}
-      <li class="result-list__item">
+      <li class="result-list__item list-row">
         <span class="result-list__pair">
           <span class="result-list__label">{$t('onboard.auto.result.aspect')}</span>
           <span class="result-list__value">{aspect}</span>

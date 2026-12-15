@@ -34,21 +34,21 @@
   <div class="state-card__header">
     <StateHeading {view} />
   </div>
-  <dl class="detail-list">
+  <dl class="detail-list list-rows">
     {#if provider}
-      <div class="detail-row">
+      <div class="detail-row list-row">
         <dt>{$t('onboard.providers.field')}</dt>
         <dd>{provider}</dd>
       </div>
     {/if}
     {#if view.field('cause')}
-      <div class="detail-row">
+      <div class="detail-row list-row">
         <dt>{$t('onboard.state.cause')}</dt>
         <dd>{view.field('cause')}</dd>
       </div>
     {/if}
     {#if view.field('fix')}
-      <div class="detail-row">
+      <div class="detail-row list-row">
         <dt>{$t('onboard.state.fix')}</dt>
         <dd class="mono">{view.field('fix')}</dd>
       </div>

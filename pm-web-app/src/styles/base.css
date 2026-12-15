@@ -1,5 +1,6 @@
 @import './tokens.css';
 @import './choice-screen.css';
+@import './lists.css';
 
 /*
  * Inter, self-hosted (VD-P-03): the file ships with the app under `static/fonts/`, so the browser

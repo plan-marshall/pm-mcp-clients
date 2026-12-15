@@ -514,9 +514,9 @@
         {#if readBackRows.length === 0}
           <p class="text-muted">{$t('decomposition.none')}</p>
         {:else}
-          <ul>
+          <ul class="read-back__rows list-rows">
             {#each readBackRows as row (row.label)}
-              <li class="read-back__row" data-testid="read-back-row">
+              <li class="read-back__row list-row" data-testid="read-back-row">
                 <span class="read-back__label">{row.label}</span>
                 <span class="read-back__before">− {row.before || $t('decomposition.none')}</span>
                 {#if readBackPlan?.after}
@@ -682,6 +682,8 @@
     font-size: var(--text-base);
     font-weight: 600;
     margin: 0 0 var(--space-2);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .plans {
@@ -761,13 +763,15 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
   }
 
   .read-back__row {
     display: flex;
     gap: var(--space-3);
     flex-wrap: wrap;
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     font-size: var(--text-sm);
   }
 

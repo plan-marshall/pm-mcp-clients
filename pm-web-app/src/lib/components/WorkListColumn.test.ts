@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import path from 'node:path';
 import WorkListColumn from './WorkListColumn.svelte';
 import { styleOf } from '../../test/templateStyle';
+import { ruleOf, stylesheetOf } from '../test/stylesheet';
 import {
   apiClient,
   type ActiveEpicSummary,
@@ -620,5 +621,17 @@ describe('WorkListColumn component', () => {
     } finally {
       style.remove();
     }
+  });
+
+  it('separates every item with a 1px rule in --color-border', async () => {
+    vi.spyOn(apiClient, 'getProjectDetail').mockResolvedValue(mockDetail);
+    render(WorkListColumn, { projectId: 'pm-mcp-clients', currentPlanId: 'fix-relay' });
+    await waitFor(() => expect(screen.getByTestId('work-list-items')).toBeInTheDocument());
+    const stylesheet = stylesheetOf(path.resolve(__dirname, './WorkListColumn.svelte'));
+
+    expect(document.querySelector('.work-list-column__item')).not.toBeNull();
+    expect(ruleOf(stylesheet, '.work-list-column__item')).toContain(
+      'border-block-end: 1px solid var(--color-border)',
+    );
   });
 });

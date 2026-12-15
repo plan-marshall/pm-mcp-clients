@@ -6,7 +6,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/sve
 import RowMenu, { type RowMenuItem } from './RowMenu.svelte';
 import { styleOf, rulesOf } from '../../test/templateStyle';
 import { contrastRatio } from '../../test/colourMetrics';
-import { parseThemes, tokenOf } from '../test/stylesheet';
+import { parseThemes, ruleOf, stylesheetOf, tokenOf } from '../test/stylesheet';
 
 describe('RowMenu component', () => {
   const sampleItems: RowMenuItem[] = [
@@ -14,6 +14,18 @@ describe('RowMenu component', () => {
     { id: 'act-2', label: 'Action 2', onclick: vi.fn() },
     { id: 'act-3', label: 'Action 3', onclick: vi.fn() },
   ];
+
+  it('separates the row acts from the row content with a 1px rule in --color-border', () => {
+    const { container } = render(RowMenu, {
+      props: { label: 'Row actions', items: sampleItems },
+    });
+    const stylesheet = stylesheetOf(path.resolve(__dirname, 'RowMenu.svelte'));
+
+    expect(container.querySelector('.row-menu')).not.toBeNull();
+    expect(ruleOf(stylesheet, '.row-menu')).toContain(
+      'border-inline-start: 1px solid var(--color-border)',
+    );
+  });
 
   it('renders trigger with accessible name', () => {
     render(RowMenu, {

@@ -290,18 +290,17 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2, 0.5rem);
+    gap: 0;
   }
 
+  /* Every source line carries the shared 1px rule in --color-border under it, including the last. */
   .source-line {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-2);
-    padding: var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background-color: var(--color-bg-surface);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--color-border);
   }
 
   .source-line__mark {

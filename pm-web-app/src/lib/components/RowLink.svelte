@@ -77,6 +77,7 @@
     gap: var(--space-2);
     min-block-size: 40px;
     padding: var(--space-1) var(--space-2);
+    border-block-end: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     color: var(--color-text-primary);
   }

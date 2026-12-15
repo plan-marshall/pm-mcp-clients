@@ -1118,9 +1118,9 @@
         <p>{$t('overview.projects.empty')}</p>
       </div>
     {:else}
-      <div class="project-list" aria-label={$t('project.explorer.title')}>
+      <div class="project-list list-rows" aria-label={$t('project.explorer.title')}>
         {#if pinnedProject}
-          <div class="project-row project-row--pinned" data-testid="pinned-project">
+          <div class="project-row list-row project-row--pinned" data-testid="pinned-project">
             <RowLink
               href={`/overview?project=${pinnedProject.project_id}`}
               title={pinnedProject.display_name}
@@ -1136,7 +1136,7 @@
         {#each projects as proj (proj.project_id)}
           <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
           <div
-            class="project-row"
+            class="project-row list-row"
             role="presentation"
             data-testid="project-row-{proj.project_id}"
             onclick={(event) => onProjectRowClick(event, proj.project_id)}
@@ -1753,7 +1753,13 @@
   }
 
   .project-row {
-    border-bottom: 1px solid var(--color-border);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  /* The project row carries the rule here, so the RowLink inside draws no second one. */
+  .project-row :global(.row-link) {
+    border-block-end: 0;
+    border-radius: 0;
   }
 
   .project-row--pinned {
@@ -1825,22 +1831,15 @@
   .epic-cards {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 0;
   }
 
   .plan-card,
   .epic-card {
-    background: var(--color-bg-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-2);
-    box-shadow: var(--shadow-1);
-  }
-
-  .plan-card {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
     padding: 0;
-    border: none;
-    background: none;
     box-shadow: none;
   }
 
@@ -1873,7 +1872,7 @@
     border-top: 1px solid var(--color-border);
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: 0;
   }
 
   .nested-plan-row {
@@ -1893,10 +1892,11 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    background: var(--color-bg-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    padding-block: var(--space-2);
+    background: transparent;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
     font-size: var(--text-sm);
   }
 

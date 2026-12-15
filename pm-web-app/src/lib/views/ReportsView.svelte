@@ -1275,7 +1275,7 @@
                     <KindMark kind="epic" wordHidden />
                     <span class="epic-title">{epicName}</span>
                   </h3>
-                  <div class="items-list">
+                  <div class="items-list list-rows">
                     {#each epicItems as item (item.id)}
                       {@render reportCard(item)}
                     {/each}
@@ -1285,7 +1285,7 @@
 
               <!-- Plan items under project without epic -->
               {#if pGroup.planItems.length > 0}
-                <div class="items-list">
+                <div class="items-list list-rows">
                   {#each pGroup.planItems as item (item.id)}
                     {@render reportCard(item)}
                   {/each}
@@ -1294,7 +1294,7 @@
 
               <!-- Project-level items -->
               {#if pGroup.projectItems.length > 0}
-                <div class="items-list">
+                <div class="items-list list-rows">
                   {#each pGroup.projectItems as item (item.id)}
                     {@render reportCard(item)}
                   {/each}
@@ -1350,7 +1350,7 @@
     (activeDetailReportId ? item.id === activeDetailReportId : activeDetailPlanId === planIdOf(item))}
   {@const unread = isUnread(item)}
   <article
-    class="report-card"
+    class="report-card list-row"
     class:report-card--deleted={item.subject_deleted}
     class:report-card--active={isActive}
     class:report-card--unread={unread}
@@ -1657,15 +1657,17 @@
   .items-list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding-left: var(--space-3);
+    gap: 0;
+    padding-left: 0;
   }
 
+  /* The shared list rule closes every report row including the last; the nested indent is gone. */
   .report-card {
-    background: var(--color-bg-subtle);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--space-3) var(--space-4);
+    background: transparent;
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    border-radius: 0;
+    padding: var(--space-2) 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -1716,7 +1718,6 @@
   }
 
   .report-card--active {
-    border-color: var(--color-brand);
     box-shadow: inset 3px 0 0 var(--color-brand);
   }
 
