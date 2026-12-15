@@ -70,9 +70,13 @@ wider screen". Fix them. Test-first throughout.
 ## Claim Labels
 
 - OBSERVED (re-read by the orchestrator at `9635b8dd`): `ProcessDesigner.svelte` has no timer or debounce; `validateWorkflow` is called only from `validate()` bound to the _Validate_ button (`:796`, `:1135`), while `process-designer.adoc:119` says the structure refreshes after a pause of one second
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: no setTimeout or debounce in ProcessDesigner.svelte; validateWorkflow only at :796 in validate() bound at :1135; process-designer.adoc:119
 - OBSERVED (read by a sub-agent, cited file and line): a result is marked outdated after an edit (`ProcessDesigner.svelte:564`, `WorkflowValidationResults.svelte:58-60`) but the structure is not, and `designer.structure.not_parsed` is unused; the gutter renders one button per source line (`:1299-1323`) and the editor sets no wrap (`:1966-1976`, `TextArea.svelte:133-150`); _Compare…_ loads and diffs without a validate call (`:885-891`); the phone hides the intake (`{#if !isPhone}`, `:1169`)
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: outdated at ProcessDesigner.svelte:564 and WorkflowValidationResults.svelte:58-60; designer.structure.not_parsed only in the catalogue; gutter :1299-1323; no wrap in the editor CSS; Compare :885-891; isPhone :1169
 - HYPOTHESIS (PLAN-12's walk, not shown by reading; verify-at-outline): the click that timed out at 390 px in `en`, the bottom bar covering the result, the measured heights, the screenshots named below
+  - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: visual or runtime behaviour: not readable from files
 - Evidence: `.plan/temp/designer-review/shots/` of the main checkout (not committed): `W-W05-1440-en-light.png`, `W-W05-390-en-light.png`, `W-W09-1440-de-dark.png`, `W-W12-390-en-light.png`, `DE-phone-validation-390-en-light.png`, `W-W12-390-de-light.png`, `W-W13-1440-en-light.png`, `W-W18-390-en-light.png`, `y-place-diff-1440-en-light.png`
+  - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: all nine named screenshots exist in .plan/temp/designer-review/shots/
 
 ## Expected Surface
 
