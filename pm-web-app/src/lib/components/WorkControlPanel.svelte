@@ -98,10 +98,12 @@
   }: Props = $props();
 
   let actions = $state<WorkActions | null>(null);
-  /** The automatic mode the last act set, so a resource that has not caught up cannot undo it. */
+  /** The automatic mode the last act set, paired with the authoritative value it superseded so a lagging read cannot undo it while any later change releases it. */
   let autoValue = $state<boolean | null>(null);
-  /** The common-files limit the last act set, so a resource that has not caught up cannot undo it. */
+  let autoBaseline = $state<boolean | null | undefined>(undefined);
+  /** The common-files limit the last act set, paired with the authoritative value it superseded. */
   let overlapValue = $state<number | null>(null);
+  let overlapBaseline = $state<number | null | undefined>(undefined);
   let archiveCheck = $state<ArchiveCheck | null>(null);
   /** Whether the archive check read failed, so its absence is not "still being read". */
   let archiveCheckFailed = $state(false);
@@ -155,8 +157,10 @@
   /** The control that opened the dialog, so the focus goes back to it when the dialog closes. */
   let opener: HTMLElement | null = null;
 
-  let automatic = $derived(autoValue ?? autoStart ?? actions?.auto_enabled !== false);
-  let commonFiles = $derived(overlapValue ?? overlapMaxFiles ?? actions?.overlap_max_files ?? 0);
+  let authoritativeAuto = $derived(autoStart ?? actions?.auto_enabled);
+  let authoritativeOverlap = $derived(overlapMaxFiles ?? actions?.overlap_max_files);
+  let automatic = $derived(autoValue ?? authoritativeAuto !== false);
+  let commonFiles = $derived(overlapValue ?? authoritativeOverlap ?? 0);
   let hasEpicResource = $derived(autoStart !== null || overlapMaxFiles !== null);
   let offerEpicSettings = $derived(subjectKind === 'epic' && !ended && (!hideBar || hasEpicResource));
 
@@ -560,7 +564,9 @@
     holdOpen = false;
     holdOutcome = null;
     autoValue = null;
+    autoBaseline = undefined;
     overlapValue = null;
+    overlapBaseline = undefined;
     notice = '';
     failure = '';
     settingsOpen = false;
@@ -638,6 +644,18 @@
     return actFailureText(err, $t('error.unknown.fix'));
   }
 
+  $effect(() => {
+    if (busy) return;
+    if (autoValue !== null && authoritativeAuto !== autoBaseline) {
+      autoValue = null;
+      autoBaseline = undefined;
+    }
+    if (overlapValue !== null && authoritativeOverlap !== overlapBaseline) {
+      overlapValue = null;
+      overlapBaseline = undefined;
+    }
+  });
+
   /**
    * Applies an act and says whether the runtime accepted it, so a dialog can stay open on a
    * refusal instead of closing over the reason the operator has to correct.
@@ -677,6 +695,8 @@
     }
     busy = true;
     const previousAuto = actions?.auto_enabled;
+    const previousAuthoritativeAuto = authoritativeAuto;
+    const previousAuthoritativeOverlap = authoritativeOverlap;
     try {
       const wanted = action === 'auto' ? { enabled: payload.enabled ?? !automatic } : payload;
       const response =
@@ -685,17 +705,33 @@
           : await apiClient.applyPlanAction(subjectId, action, wanted);
       actions = response;
       if (action === 'auto') {
-        if (typeof response.auto_enabled === 'boolean') {
-          autoValue = response.auto_enabled;
-        } else if (typeof wanted.enabled === 'boolean') {
-          autoValue = wanted.enabled;
+        const nextAuto =
+          typeof response.auto_enabled === 'boolean'
+            ? response.auto_enabled
+            : typeof wanted.enabled === 'boolean'
+              ? wanted.enabled
+              : null;
+        if (nextAuto !== null && nextAuto !== previousAuthoritativeAuto) {
+          autoBaseline = previousAuthoritativeAuto;
+          autoValue = nextAuto;
+        } else {
+          autoValue = null;
+          autoBaseline = undefined;
         }
       }
       if (action === 'common_files') {
-        if (typeof response.overlap_max_files === 'number') {
-          overlapValue = response.overlap_max_files;
-        } else if (typeof wanted.count === 'number') {
-          overlapValue = wanted.count;
+        const nextOverlap =
+          typeof response.overlap_max_files === 'number'
+            ? response.overlap_max_files
+            : typeof wanted.count === 'number'
+              ? wanted.count
+              : null;
+        if (nextOverlap !== null && nextOverlap !== previousAuthoritativeOverlap) {
+          overlapBaseline = previousAuthoritativeOverlap;
+          overlapValue = nextOverlap;
+        } else {
+          overlapValue = null;
+          overlapBaseline = undefined;
         }
       }
       notice = noticeFor(action, wanted, previousAuto, response);
@@ -1300,6 +1336,7 @@
     autoStart={automatic}
     {commonFiles}
     {scope}
+    {scopeKnown}
     {running}
     autoEditable={epicAutoEditable}
     autoDisabledReason={epicAutoDisabledReason}

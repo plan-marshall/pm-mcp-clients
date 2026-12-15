@@ -247,7 +247,9 @@ describe('tableActIds and handledActIds', () => {
   });
 
   it('lists settings on every epic state except ended and keeps it client-only in actsFor', () => {
-    for (const state of ['running', 'waiting_for_you', 'held', 'landing']) {
+    const nonEndedStates = Object.keys(EPIC_ACTS).filter((state) => state !== 'ended');
+    expect(nonEndedStates.length).toBeGreaterThan(0);
+    for (const state of nonEndedStates) {
       expect(EPIC_ACTS[state].some((act) => act.id === 'settings')).toBe(true);
       const fromEmpty = actsFor('epic', state, []);
       expect(fromEmpty.map((act) => act.id)).toContain('settings');

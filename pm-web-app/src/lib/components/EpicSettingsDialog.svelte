@@ -25,6 +25,8 @@
     commonFiles: number;
     /** Current parallelization scope of the epic (read-only). */
     scope: number;
+    /** Whether the epic's own resource is read; without it the scope is unknown. */
+    scopeKnown?: boolean;
     /** Number of currently running plans in the epic, or `null` when unknown. */
     running?: number | null;
     /** Whether the epic's current state offers the `auto` act. */
@@ -54,6 +56,7 @@
     autoStart,
     commonFiles,
     scope,
+    scopeKnown = true,
     running = null,
     autoEditable = true,
     autoDisabledReason = '',
@@ -289,7 +292,7 @@
           <span class="epic-settings__value mono" data-testid="epic-settings-scope-value">
             {$t('control.epic.settings.scope_value', {
               running: running ?? '?',
-              scope,
+              scope: scopeKnown ? scope : '?',
             })}
           </span>
           <p class="epic-settings__reason" data-testid="epic-settings-scope-ways">

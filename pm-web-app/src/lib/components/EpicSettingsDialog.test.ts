@@ -55,6 +55,22 @@ describe('EpicSettingsDialog component', () => {
     expect(screen.getByTestId('epic-settings-scope-value')).toHaveTextContent('? of 2 at once');
   });
 
+  it('renders unknown scope when scopeKnown is false', () => {
+    render(EpicSettingsDialog, {
+      props: {
+        epicId: 'relay-hardening',
+        open: true,
+        autoStart: true,
+        commonFiles: 0,
+        scope: 0,
+        scopeKnown: false,
+        running: null,
+      },
+    });
+
+    expect(screen.getByTestId('epic-settings-scope-value')).toHaveTextContent('? of ? at once');
+  });
+
   it('renders scope read-only without a field and names its two ways', () => {
     render(EpicSettingsDialog, {
       props: {
