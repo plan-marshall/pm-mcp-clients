@@ -255,7 +255,7 @@ class EpicViewFullScreenTest {
             ControlFixture.await(() -> virtual.screen().lines().stream()
                                 .anyMatch(line -> line.startsWith("\u25b6") && line.contains("relay-cursor-order")));
             virtual.type("!");
-            ControlFixture.await(() -> out.toString().contains("holds: an integrity pause"));
+            ControlFixture.await(() -> out.toString().contains("holds: an integrity hold"));
             assertTrue(out.toString().contains("references.json"), out.toString());
             virtual.type("\r");
             ControlFixture.delay(300L);

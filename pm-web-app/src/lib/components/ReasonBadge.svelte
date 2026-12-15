@@ -10,7 +10,7 @@
     | 'waits_for_you'
     | 'stalled'
     | 'condition'
-    | 'integrity_pause'
+    | 'integrity_hold'
     | 'held'
     | 'landing_failed'
     | 'findings'
@@ -26,7 +26,7 @@
     'waits_for_you',
     'stalled',
     'condition',
-    'integrity_pause',
+    'integrity_hold',
     'held',
     'landing_failed',
     'findings',
@@ -41,13 +41,13 @@
 
   /**
    * The reasons drawn in the danger tone: the two that mean the work cannot go on as it is
-   * (`components-tags.adoc`, reason-badge). The wire value of the integrity pause is
-   * `integrity_pause` (`NeedsOperatorKind`); a reason outside {@link REASONS} draws the catalogue's
+   * (`components-tags.adoc`, reason-badge). The wire value of the integrity hold is
+   * `integrity_hold` (`NeedsOperatorKind`); a reason outside {@link REASONS} draws the catalogue's
    * fallback word in the attention tone, never this one.
    */
   export const DANGER_REASONS: readonly string[] = Object.freeze([
     'landing_failed',
-    'integrity_pause',
+    'integrity_hold',
   ]);
 
   /**

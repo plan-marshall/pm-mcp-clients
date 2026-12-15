@@ -20,9 +20,12 @@ import org.jspecify.annotations.Nullable;
 public enum HoldKind {
     STALLED("stalled"),
     CONDITION("condition"),
-    INTEGRITY_PAUSE("integrity_pause"),
+    INTEGRITY_HOLD("integrity_hold"),
     HELD("held"),
     LANDING_FAILED("landing_failed");
+
+    /** The spelling of {@link #INTEGRITY_HOLD} that records and events written before carry. */
+    private static final String LEGACY_INTEGRITY_PAUSE = "integrity_pause";
 
     private final String value;
 
@@ -38,7 +41,9 @@ public enum HoldKind {
     }
 
     /**
-     * Resolves an enum constant from its wire string value.
+     * Resolves an enum constant from its wire string value, reading the spelling a record or an event
+     * carried before ({@code integrity_pause}) as {@link #INTEGRITY_HOLD}; only {@code integrity_hold}
+     * is ever written.
      *
      * @param value wire string
      * @return enum constant, or {@code null} if unmatched
@@ -46,6 +51,9 @@ public enum HoldKind {
     public static @Nullable HoldKind fromValue(@Nullable String value) {
         if (value == null || value.isBlank()) {
             return null;
+        }
+        if (LEGACY_INTEGRITY_PAUSE.equalsIgnoreCase(value.trim())) {
+            return INTEGRITY_HOLD;
         }
         for (HoldKind kind : values()) {
             if (kind.value.equalsIgnoreCase(value) || kind.name().equalsIgnoreCase(value)) {

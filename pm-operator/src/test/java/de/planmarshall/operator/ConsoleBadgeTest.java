@@ -64,7 +64,7 @@ class ConsoleBadgeTest {
         var dBadge = ConsoleBadge.waiting("decision", 1, "1 decision");
         var wBadge = ConsoleBadge.waiting("waiver", 2, "2 waiver requests");
         var legacyBadge = ConsoleBadge.waiting("waiver_request", 1, "1 waiver request");
-        var oBadge = ConsoleBadge.waiting("integrity_pause", 1, "1 integrity pause");
+        var oBadge = ConsoleBadge.waiting("integrity_hold", 1, "1 integrity hold");
 
         assertAll(
                             () -> assertEquals(ConsoleBadge.Kind.WAITING, qBadge.kind()),

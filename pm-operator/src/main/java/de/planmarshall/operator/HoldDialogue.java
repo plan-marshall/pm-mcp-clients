@@ -31,7 +31,7 @@ import de.planmarshall.operator.dialogue.ChoicePrompt;
  * What holds a plan, and its acts ({@code hold.show}, {@code hold.resolve}, {@code hold.apply},
  * UC-CTL-4).
  *
- * <p>It shows the hold's kind, its cause, how often it was tried, and — for an integrity pause —
+ * <p>It shows the hold's kind, its cause, how often it was tried, and — for an integrity hold —
  * the tampered file with its recorded and current size and digest. An act that cannot be undone
  * confirms first; after the act the plan either goes on or the remaining hold is shown again with
  * what still holds it.
@@ -197,7 +197,7 @@ final class HoldDialogue {
                                 Map.of("count", hold.attempts(),
                                                     "time", timeOrEmpty(hold.lastTriedAt())));
         }
-        if ("integrity_pause".equals(hold.kind())) {
+        if ("integrity_hold".equals(hold.kind())) {
             prompt.line("control.hold.integrity.file",
                                 Map.of("file", OutputSafety.stripControlSequences(
                                                     hold.filePath() != null ? hold.filePath() : "")));

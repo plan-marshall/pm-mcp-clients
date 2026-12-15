@@ -6821,12 +6821,12 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         return ACTION_ABORT.equals(act) || "end_plan".equals(act) || "cancel_epic".equals(act);
     }
 
-    /** True for an act that releases the hold; a retry of an integrity pause only counts an attempt. */
+    /** True for an act that releases the hold; a retry of an integrity hold only counts an attempt. */
     private static boolean releasesHold(HoldRecord hold, String act) {
         var released = ACTION_ACCEPT.equals(act) || ACTION_RETRY.equals(act) || "grant".equals(act)
                 || "add_credential".equals(act) || "raise_budget".equals(act)
                 || "give_up_removal".equals(act) || "recycle".equals(act);
-        return released && !("integrity_pause".equals(hold.kind()) && ACTION_RETRY.equals(act));
+        return released && !("integrity_hold".equals(hold.kind()) && ACTION_RETRY.equals(act));
     }
 
     /** Ends the plan: clears its holds, then queues the cancellation; called under the control lock. */
@@ -6838,7 +6838,7 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
         controlPlanPausePoints.remove(planId);
         var endReason = reason;
         if (endReason == null) {
-            endReason = ACTION_ABORT.equals(act) ? "Integrity pause aborted" : "Ended by operator";
+            endReason = ACTION_ABORT.equals(act) ? "Integrity hold aborted" : "Ended by operator";
         }
         var cancelled = new PlanControlEvent(PlanControlEvent.EVENT_CANCELLED, planId, STATE_ENDED,
                 null, endReason).toMap();

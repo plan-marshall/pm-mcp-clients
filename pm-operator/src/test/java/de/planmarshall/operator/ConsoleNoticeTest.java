@@ -168,8 +168,8 @@ class ConsoleNoticeTest {
             assertAll(
                                 () -> assertEquals("◆ Plan fix-relay waits for you: token approval",
                                                     ConsoleNotice.formatHoldNotice("operator_wait", "fix-relay", "token approval")),
-                                () -> assertEquals("◆ Integrity pause · plan fix-relay: checksum mismatch",
-                                                    ConsoleNotice.formatHoldNotice("integrity_pause", "fix-relay", "checksum mismatch")),
+                                () -> assertEquals("◆ Integrity hold · plan fix-relay: checksum mismatch",
+                                                    ConsoleNotice.formatHoldNotice("integrity_hold", "fix-relay", "checksum mismatch")),
                                 () -> assertEquals("◆ Plan fix-relay stalled: worker died",
                                                     ConsoleNotice.formatHoldNotice("stalled", "fix-relay", "worker died")),
                                 () -> assertEquals("◆ Plan fix-relay needs a fix: broken symlink",

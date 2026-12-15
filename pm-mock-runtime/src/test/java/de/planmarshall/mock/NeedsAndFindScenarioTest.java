@@ -184,7 +184,7 @@ class NeedsAndFindScenarioTest {
                 assertEquals(1, JsonTree.integer(needs, "cleanup_due"));
                 assertEquals(6, JsonTree.integer(needs, "decision"));
                 assertEquals(2, JsonTree.integer(needs, "waiver"));
-                assertEquals(1, JsonTree.integer(needs, "integrity_pause"));
+                assertEquals(1, JsonTree.integer(needs, "integrity_hold"));
                 assertEquals(1, JsonTree.integer(needs, "held"));
 
                 // The map is the list's own composition: no kind appears that the list does not

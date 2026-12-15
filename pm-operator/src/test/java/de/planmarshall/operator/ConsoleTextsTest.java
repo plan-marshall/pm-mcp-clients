@@ -38,7 +38,7 @@ class ConsoleTextsTest {
     @Test
     @DisplayName("every hold notice kind renders in English and German")
     void holdNotices() {
-        for (var kind : List.of("operator_wait", "integrity_pause", "stalled", "condition", "held",
+        for (var kind : List.of("operator_wait", "integrity_hold", "stalled", "condition", "held",
                             "landing_failed", "findings", "setup", "custom")) {
             var en = ConsoleNotice.formatHoldNotice("en", kind, "fix-relay", "detail");
             var de = ConsoleNotice.formatHoldNotice("de", kind, "fix-relay", "detail");
@@ -72,7 +72,7 @@ class ConsoleTextsTest {
                             Map.<String, Object>of("type", "paired", "label", "iPad"),
                             Map.<String, Object>of("type", "fresh_code", "code", "C", "url", "u"),
                             Map.<String, Object>of("type", "operator_wait", "scope", "plan x"),
-                            Map.<String, Object>of("type", "integrity_pause", "scope", "plan x"),
+                            Map.<String, Object>of("type", "integrity_hold", "scope", "plan x"),
                             Map.<String, Object>of("type", "stalled", "scope", "plan x"),
                             Map.<String, Object>of("type", "condition", "scope", "plan x"),
                             Map.<String, Object>of("type", "held", "scope", "epic x"),

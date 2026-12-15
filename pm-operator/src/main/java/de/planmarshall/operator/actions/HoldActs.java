@@ -23,10 +23,10 @@ import de.planmarshall.api.message.MessageCatalogue;
  */
 public final class HoldActs {
 
-    /** The act that accepts an integrity pause's changed file. */
+    /** The act that accepts an integrity hold's changed file. */
     public static final String ACCEPT = "accept";
 
-    /** The act that aborts a plan held by an integrity pause. */
+    /** The act that aborts a plan held by an integrity hold. */
     public static final String ABORT = "abort";
 
     /** The act that ends a held plan. */

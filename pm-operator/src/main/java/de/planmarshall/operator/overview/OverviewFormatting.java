@@ -197,7 +197,7 @@ public final class OverviewFormatting {
         return switch (kind) {
             case "question", "decision" -> "overview.needs.decision";
             case "waits_for_you", "operator_wait" -> "overview.needs.waits_for_you";
-            case "integrity_pause" -> "overview.needs.integrity_pause";
+            case "integrity_hold" -> "overview.needs.integrity_hold";
             case "stalled" -> "overview.needs.stalled";
             case "condition" -> "overview.needs.condition";
             case "held" -> "overview.needs.held";
@@ -582,7 +582,7 @@ public final class OverviewFormatting {
             case CREDENTIAL -> List.of("credentials");
             case CLEANUP_DUE -> List.of("cleanup");
             case HELD, LANDING_FAILED -> epicOrPlanCommand(planId, epicId);
-            case CONDITION, STALLED, INTEGRITY_PAUSE, WAITS_FOR_YOU -> planOrEpicCommand(planId, epicId);
+            case CONDITION, STALLED, INTEGRITY_HOLD, WAITS_FOR_YOU -> planOrEpicCommand(planId, epicId);
             case OTHER -> List.of(CMD_PLANS);
         };
     }

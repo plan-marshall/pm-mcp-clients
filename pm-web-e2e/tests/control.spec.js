@@ -65,14 +65,14 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     expect((await start.json()).state).toBe('running');
   });
 
-  test('shows an integrity pause and releases it only on an accept', async ({ request }) => {
+  test('shows an integrity hold and releases it only on an accept', async ({ request }) => {
     const list = await request.get(`${BASE}/api/v1/plans/relay-cursor-order/holds`, {
       headers: auth(),
     });
     expect(list.ok()).toBeTruthy();
     const holds = await list.json();
     expect(holds).toHaveLength(1);
-    expect(holds[0].kind).toBe('integrity_pause');
+    expect(holds[0].kind).toBe('integrity_hold');
     expect(holds[0].file_path).toBe('references.json');
 
     const retry = await request.post(
@@ -186,14 +186,14 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
     await expect(page.getByTestId('action-pause')).toHaveCount(0, { timeout: 5000 });
   });
 
-  test('resolves the integrity pause of a held plan through the design dialog, and shows what still holds', async ({
+  test('resolves the integrity hold of a held plan through the design dialog, and shows what still holds', async ({
     page,
     request,
   }) => {
     await pairBrowser(page, request);
     await page.goto('/plans/relay-cursor-order');
 
-    const dialog = page.getByRole('dialog', { name: /integrity pause/ });
+    const dialog = page.getByRole('dialog', { name: /integrity hold/ });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId('key-value-list')).toContainText('references.json');
     await expect(page.getByTestId('hold-act-retry')).toHaveClass(/btn--secondary/);
@@ -230,7 +230,7 @@ test.describe('Controlling work (UC-CTL-1..5)', () => {
   }) => {
     await pairBrowser(page, request);
     await page.goto('/plans/relay-cursor-order');
-    const dialog = page.getByRole('dialog', { name: /integrity pause/ });
+    const dialog = page.getByRole('dialog', { name: /integrity hold/ });
     await expect(dialog).toBeVisible();
 
     // The view opens the hold itself while it loads; the operator's own act opens it again.

@@ -147,7 +147,7 @@ class AbortCommandTest {
     private static String heldActions(String planId) {
         return """
                             {"subject_id":"%s","subject_kind":"plan","state":"held",
-                             "hold_kind":"integrity_pause","actions":[
+                             "hold_kind":"integrity_hold","actions":[
                                {"action":"cancel","available":true},{"action":"chat","available":true}]}
                             """.formatted(planId);
     }

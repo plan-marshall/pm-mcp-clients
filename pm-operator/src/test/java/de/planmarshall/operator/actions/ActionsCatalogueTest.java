@@ -72,7 +72,7 @@ class ActionsCatalogueTest {
         var holds = List.of(new HoldRecord("H-1", "p", "plan", "condition", "cause", 1,
                                                 Instant.parse("2026-10-16T10:00:00Z"), null, null, null, null, null,
                                                 List.of("retry", "grant", "raise_budget", "end_plan"), null),
-                            new HoldRecord("H-2", "p", "plan", "integrity_pause", "cause", 0, null,
+                            new HoldRecord("H-2", "p", "plan", "integrity_hold", "cause", 0, null,
                                                 "f", 1L, "a", 2L, "b", List.of("retry", "accept", "abort"),
                                                 null),
                             new HoldRecord("H-3", "p", "plan", "stalled", "cause", 0, null,
@@ -155,7 +155,7 @@ class ActionsCatalogueTest {
                                                 null, null, null,
                                                 List.of("retry", "grant", "add_credential", "raise_budget",
                                                                     "end_plan"), null),
-                            new HoldRecord("H-3", "p", "plan", "integrity_pause", "cause", 0, null, "f", 1L,
+                            new HoldRecord("H-3", "p", "plan", "integrity_hold", "cause", 0, null, "f", 1L,
                                                 "a", 2L, "b", List.of("retry", "accept", "abort"), null));
         var planActions = List.of("pause", "cancel", "chat", "settings");
         for (var locale : List.of("en", "de")) {
@@ -163,7 +163,7 @@ class ActionsCatalogueTest {
                 assertOffered(ActionMenus.plan(locale, actions("held", hold.kind(),
                                     planActions.toArray(String[]::new)), hold, null, null), planActions, locale);
             }
-            for (var holdKind : List.of("stalled", "condition", "integrity_pause", "held",
+            for (var holdKind : List.of("stalled", "condition", "integrity_hold", "held",
                                 "landing_failed")) {
                 var epicActions = List.of("next", "auto", "common_files", "decompose", "findings",
                                     "watches", "chat", "archive", "cancel");

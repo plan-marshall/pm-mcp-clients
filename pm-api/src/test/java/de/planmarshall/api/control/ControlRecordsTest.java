@@ -42,7 +42,9 @@ class ControlRecordsTest {
                 () -> assertNull(PlanAction.fromValue("unknown")),
                 () -> assertNull(PlanAction.fromValue(null)),
                 () -> assertEquals(HoldKind.STALLED, HoldKind.parse("stalled")),
-                () -> assertEquals(HoldKind.INTEGRITY_PAUSE, HoldKind.parse("integrity_pause")),
+                () -> assertEquals(HoldKind.INTEGRITY_HOLD, HoldKind.parse("integrity_hold")),
+                () -> assertEquals(HoldKind.INTEGRITY_HOLD, HoldKind.parse("integrity_pause")),
+                () -> assertEquals("integrity_hold", HoldKind.INTEGRITY_HOLD.value()),
                 () -> assertNull(HoldKind.fromValue("nope")),
                 () -> assertThrows(IllegalArgumentException.class, () -> PlanAction.parse("x")),
                 () -> assertThrows(IllegalArgumentException.class, () -> HoldKind.parse("x"))
@@ -102,14 +104,14 @@ class ControlRecordsTest {
         var previousDigest = Generators.nonBlankStrings().next();
         var currentDigest = Generators.nonBlankStrings().next();
         var hold = new HoldRecord(
-                holdId, "relay-cursor-order", "plan", "integrity_pause",
+                holdId, "relay-cursor-order", "plan", "integrity_hold",
                 cause, 0, null,
                 "references.json", recordedSize, previousDigest, 5034L, currentDigest,
                 List.of("retry", "accept", "abort"), null
         );
         var parsedHold = HoldRecord.fromJson(hold.toJson());
         assertEquals(holdId, parsedHold.holdId());
-        assertEquals("integrity_pause", parsedHold.kind());
+        assertEquals("integrity_hold", parsedHold.kind());
         assertEquals(recordedSize, parsedHold.recordedSize());
         assertEquals(currentDigest, parsedHold.currentDigest());
         assertTrue(parsedHold.offers("accept"));

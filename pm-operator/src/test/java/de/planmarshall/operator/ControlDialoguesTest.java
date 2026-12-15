@@ -97,7 +97,7 @@ class ControlDialoguesTest {
                         """;
 
     private static final String INTEGRITY_HOLD = """
-                        [{"hold_id":"H-2","subject_id":"p","subject_kind":"plan","kind":"integrity_pause",
+                        [{"hold_id":"H-2","subject_id":"p","subject_kind":"plan","kind":"integrity_hold",
                           "cause":"references.json changed outside the runtime","attempts":0,
                           "file_path":"references.json","recorded_size":4812,"recorded_digest":"3f9a",
                           "current_size":5034,"current_digest":"b70d","acts":["retry","accept","abort"]}]
@@ -303,7 +303,7 @@ class ControlDialoguesTest {
     }
 
     @Test
-    @DisplayName("an integrity pause shows its file and accepts the change")
+    @DisplayName("an integrity hold shows its file and accepts the change")
     void holdAccept() throws Exception {
         serve((request, response) -> {
             var path = request.target();
@@ -2341,10 +2341,10 @@ class ControlDialoguesTest {
         }
 
         @Test
-        @DisplayName("a plan held by an integrity pause is aborted, not cancelled")
-        void integrityPausedAborts() throws Exception {
+        @DisplayName("a plan held by an integrity hold is aborted, not cancelled")
+        void integrityHeldAborts() throws Exception {
             serveActions(PLAN_ACTIONS.replace("\"state\":\"running\"",
-                                "\"state\":\"held\",\"hold_kind\":\"integrity_pause\""));
+                                "\"state\":\"held\",\"hold_kind\":\"integrity_hold\""));
             script("the file changed\n1\ny\n");
 
             assertEquals(0, dialogue("plan", "p", "cancel"));

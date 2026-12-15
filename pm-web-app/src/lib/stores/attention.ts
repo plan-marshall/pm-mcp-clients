@@ -32,7 +32,7 @@ export const ATTENTION_KINDS = Object.freeze([
   'waits_for_you',
   'stalled',
   'condition',
-  'integrity_pause',
+  'integrity_hold',
   'held',
   'landing_failed',
   'findings',

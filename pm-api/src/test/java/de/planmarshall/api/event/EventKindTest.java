@@ -56,6 +56,8 @@ class EventKindTest {
                 () -> assertEquals(EventKind.QUESTION, EventKind.fromType("question")),
                 () -> assertEquals(EventKind.QUESTION, EventKind.fromType("decision")),
                 () -> assertEquals(EventKind.REPORT, EventKind.fromType("report.sent")),
+                () -> assertEquals(EventKind.INTEGRITY_HOLD, EventKind.fromType("integrity_hold")),
+                () -> assertEquals(EventKind.INTEGRITY_HOLD, EventKind.fromType("integrity_pause")),
                 () -> assertNull(EventKind.fromEventName("question"))
         );
     }
