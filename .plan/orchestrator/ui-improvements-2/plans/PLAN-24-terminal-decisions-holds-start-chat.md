@@ -8,6 +8,8 @@ workstream: WS-04
 > Fifth grill run (2026-12-15): `Enter` after `b`, `x` and the hidden recommendation are decided (D1); D2 only adds the origin line; D3 (TE-160) is unconditional on PLAN-23's hold kinds; D6 registers only the verbs the plans need and is its own pull request; the web hold-kind rename is a precondition; PLAN-24 updates its own Traceability rows.
 >
 > Sixth pass (2026-12-15): `doc/design/terminal-client/01-commands.adoc` added to the Expected Surface (Deliverable 6, TE-196).
+>
+> Seventh pass (2026-12-15, `analyze` of the inbox): one line item D9 added to Deliverable 6 (the declined waiver's text, a false claim about what a decline does); the Expected Surface is unchanged, all four files it touches were already declared.
 
 ## Objective
 
@@ -66,6 +68,7 @@ workstream: WS-04
      - TE-175: none fits keeps the note added with `m)`.
      - TE-176: an own answer prints `answered in your own words`.
      - TE-177: the parts, after-chat, waived and declined result lines carry `✓`.
+     - D9 (the document review of 2026-12-15, inbox `doc-review-2026-12-15-001`; not a TE finding, so its row in the landing report's table is named `D9`): the confirmation of a declined waiver says what a decline does. Declining records `declined` and ends the remediation unit `exhausted` without trying another remedy, and the plan is handed back with a comment naming the declined request (`doc/specification/cli-and-security/02-operator-channel.adoc#operator-waive`; core `doc/specification/phase-workflows/07-questions-waivers-operator-influence.adoc#waiver-gates`). The line `operator.decision.declined` reads "the plan takes its next step without the waiver" in `decisions.en.properties:118` and "der Plan geht ohne den Waiver seinen nächsten Schritt" in `decisions.de.properties:120`, printed at `AnswerCommand.java:575` and `:806`; both texts and the two transcripts at `14-transcripts-decisions.adoc:304` and `:401-402` are corrected to the specified behaviour, the German by the rule set of PLAN-11, and a transcript test pins the line. What the mock does to the plan after a decline was not read (`MockRuntimeEngine.java:12691` records the outcome `declined`): the lane reads it and records a difference in the landing report, it does not change the mock's behaviour here.
      - TE-178: the vote band stands only where it applies, `←` sits before the padding, a long label keeps the column and an option without votes does not say `not voted on`.
      - TE-179: a setup question's prompt is `<label>? [Enter]` and its notice has the step and the reversibility.
      - TE-180: after a chat that was only left, an option answer keeps `(with your note)` and `goes on`.
@@ -105,6 +108,7 @@ workstream: WS-04
   - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: terminal-assessment-2026-12.adoc exists at HEAD (merged in PR #847 as 5d42fb7c); commits 65b6a045 and 5391324c exist; adoc:22 walked at 65b6a045, written on 5391324c; adoc:46-48 captures stay on the operator's machine
 - OBSERVED (the orchestrator's three-layer analysis of PR #847): the assessment's counts (245 sections, 293 findings, the severity tally, the contrast figures) are exact; about 25 of its findings were re-read against the code and about 22 held
   - verdict: corroborated | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: assessment adoc:263,301 give 245 design sections; adoc:652,678 give 293 findings (1/62/184/46); the 'about 22 of 25 re-read held' figure is not checkable by reading
+- OBSERVED (the orchestrator, 2026-12-15, at `7bd903d8`): the declined-waiver line reads "the plan takes its next step without the waiver" at `pm-api/src/main/resources/messages/decisions.en.properties:118` (`operator.decision.declined`), and `pm-operator/.../AnswerCommand.java:575` and `:806` print it; the specification says a decline ends the remediation unit `exhausted` (D9 of Deliverable 6)
 - Verify-first clause: before each deliverable, re-read the findings it names at HEAD (their cited `file:line`); a finding the code no longer shows is recorded, not built.
   - verdict: unverifiable | checked_at: 3473c98fa931088f1e5ebaba5ec0379ea8184115 | by: ui-improvements-2/cleanup | rescoped: n/a | evidence: procedural verify-first clause
 
