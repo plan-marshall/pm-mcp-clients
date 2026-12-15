@@ -768,7 +768,10 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
 
     /** Open streams and the subscription scope each one asked for. */
     private final Map<MockEventStream, String> activeStreams = new ConcurrentHashMap<>();
-    /** Whether the stream-only control hook refuses new event streams; guarded by {@link #eventLock}. */
+    /**
+     * Whether the stream-only hook refuses new event streams; set under {@link #eventLock},
+     * cleared by reset and scenario switch.
+     */
     private volatile boolean streamDropped;
     private final Object eventLock = new Object();
     private final Map<String, Deque<BufferedEvent>> eventBuffers = new HashMap<>();

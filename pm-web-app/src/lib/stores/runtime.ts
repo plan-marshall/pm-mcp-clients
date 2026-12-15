@@ -991,8 +991,8 @@ export async function initRuntime(keepLive = false): Promise<void> {
       selectedEpicId: moved ? s.selectedEpicId : (requested?.epicId ?? s.selectedEpicId),
       startProjectId: moved ? s.startProjectId : (requested?.projectId ?? s.startProjectId),
       startEntryId: moved ? s.startEntryId : (requested?.entryId ?? s.startEntryId),
-      // No stream opens on this path, so the offline notice must offer the one way back — unless
-      // the retry already connected one, whose state then stands.
+      // No stream opens on this path; the unreachable page owns the retry, and the state records
+      // the failure as offline unless a retry already connected one, whose state then stands.
       streamState: s.streamState === 'connected' ? 'connected' : 'offline',
     }));
     // The runtime's state was not loaded: retry until an initialization succeeds, unless the
