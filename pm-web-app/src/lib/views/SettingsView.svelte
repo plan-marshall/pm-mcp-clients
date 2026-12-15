@@ -1148,9 +1148,9 @@
       {:else}
         <section class="settings-section">
           <h2 class="settings-section__title">{$t('web.settings.aspects.title')}</h2>
-          <ul class="aspect-list" data-testid="aspect-list">
+          <ul class="aspect-list list-rows" data-testid="aspect-list">
             {#each setupAspects as aspect}
-              <li class="aspect-row" data-aspect={aspect.aspect}>
+              <li class="aspect-row list-row" data-aspect={aspect.aspect}>
                 <span class="aspect-row__name">
                   {aspect.step}. {stepName(aspect.aspect)}
                 </span>
@@ -1381,9 +1381,9 @@
       {:else}
         <section class="settings-section">
           <h2 class="settings-section__title">{$t('web.settings.aspects.title')}</h2>
-          <ul class="aspect-list" data-testid="aspect-list-credentials">
+          <ul class="aspect-list list-rows" data-testid="aspect-list-credentials">
             {#each credentialAspects as aspect}
-              <li class="aspect-row" data-aspect={aspect.aspect}>
+              <li class="aspect-row list-row" data-aspect={aspect.aspect}>
                 <span class="aspect-row__name">
                   {aspect.step}. {stepName(aspect.aspect)}
                 </span>
@@ -1407,9 +1407,9 @@
           {#if settings.credentials.length === 0}
             <p class="empty-text">{$t('web.settings.credentials.none')}</p>
           {:else}
-            <ul class="credential-list">
+            <ul class="credential-list list-rows">
               {#each settings.credentials as credential}
-                <li class="credential-row" data-credential={credential.key}>
+                <li class="credential-row list-row" data-credential={credential.key}>
                   <span class="credential-row__main">
                     {credentialProvider(credential)} · {credentialKind(credential)}
                   </span>
@@ -1471,9 +1471,9 @@
           {#if settings.consents.length === 0}
             <p class="empty-text" data-testid="no-consents">{$t('web.settings.consents.none')}</p>
           {:else}
-            <ul class="consent-list">
+            <ul class="consent-list list-rows">
               {#each settings.consents as consent}
-                <li class="consent-row" data-consent={consent.kind}>
+                <li class="consent-row list-row" data-consent={consent.kind}>
                   <span>{$t(`common.consent.kind.${consent.kind}`)}</span>
                   <span class="consent-row__where">
                     {formatTime(consent.granted_at, 'short', $currentLocale)} · {consentChannel(

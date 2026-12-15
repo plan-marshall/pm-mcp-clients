@@ -48,6 +48,7 @@ describe('list separation on the views', () => {
     ['PlanSettingsModal.svelte', COMPONENTS, '.settings-modal__row', RULE],
     ['FindingsReviewModal.svelte', COMPONENTS, '.review-modal__list', 'gap: 0'],
     ['FindingsReviewModal.svelte', COMPONENTS, '.review-modal__list li', RULE],
+    ['FindingsReviewModal.svelte', COMPONENTS, '.review-modal__rules li', RULE],
     ['StepBar.svelte', COMPONENTS, '.step-bar__item', RULE],
     ['CommandPalette.svelte', path.resolve(__dirname, '../shell'), '.command-palette__list', 'gap: 0'],
     ['CommandPalette.svelte', path.resolve(__dirname, '../shell'), '.command-palette__row', RULE],

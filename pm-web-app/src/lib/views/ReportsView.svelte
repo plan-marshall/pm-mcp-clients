@@ -1275,7 +1275,7 @@
                     <KindMark kind="epic" wordHidden />
                     <span class="epic-title">{epicName}</span>
                   </h3>
-                  <div class="items-list">
+                  <div class="items-list list-rows">
                     {#each epicItems as item (item.id)}
                       {@render reportCard(item)}
                     {/each}
@@ -1285,7 +1285,7 @@
 
               <!-- Plan items under project without epic -->
               {#if pGroup.planItems.length > 0}
-                <div class="items-list">
+                <div class="items-list list-rows">
                   {#each pGroup.planItems as item (item.id)}
                     {@render reportCard(item)}
                   {/each}
@@ -1294,7 +1294,7 @@
 
               <!-- Project-level items -->
               {#if pGroup.projectItems.length > 0}
-                <div class="items-list">
+                <div class="items-list list-rows">
                   {#each pGroup.projectItems as item (item.id)}
                     {@render reportCard(item)}
                   {/each}
@@ -1350,7 +1350,7 @@
     (activeDetailReportId ? item.id === activeDetailReportId : activeDetailPlanId === planIdOf(item))}
   {@const unread = isUnread(item)}
   <article
-    class="report-card"
+    class="report-card list-row"
     class:report-card--deleted={item.subject_deleted}
     class:report-card--active={isActive}
     class:report-card--unread={unread}

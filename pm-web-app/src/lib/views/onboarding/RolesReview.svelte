@@ -445,10 +445,10 @@
     {#each groups as group (group.phase)}
       <section class="roles-group" data-testid={`roles-phase-${group.phase}`}>
         <h2 class="roles-group__title">{$t(group.title)}</h2>
-        <ul class="roles-group__list">
+        <ul class="roles-group__list list-rows">
           {#each group.roles as role (role.role)}
             {@const kind = originOf(role)}
-            <li class="roles-row" data-testid={`role-row-${role.role}`}>
+            <li class="roles-row list-row" data-testid={`role-row-${role.role}`}>
               <div class="roles-row__main">
                 <span class="roles-row__role">{role.role}</span>
                 <span class="roles-row__class mono">{$t(classKey(role.class))}</span>

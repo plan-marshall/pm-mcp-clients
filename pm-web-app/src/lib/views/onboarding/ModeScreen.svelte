@@ -18,7 +18,7 @@
     </p>
   </div>
 
-  <ol class="steps-overview" data-testid="steps-overview">
+  <ol class="steps-overview list-rows" data-testid="steps-overview">
     {#each view.machineSteps as step}
       <li>
         <strong>{step}. {$t(`onboard.step.${view.stepKey(step)}`)}</strong>

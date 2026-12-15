@@ -198,8 +198,12 @@ describe('RowLink', () => {
   });
 
   it('separates the row with a 1px rule in --color-border', () => {
+    const { container } = render(RowLink, {
+      props: { href: '/plans/a', title: 'A' },
+    });
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'RowLink.svelte'));
 
+    expect(container.querySelector('.row-link')).not.toBeNull();
     expect(stylesheetRuleOf(stylesheet, '.row-link')).toContain(
       'border-block-end: 1px solid var(--color-border)',
     );

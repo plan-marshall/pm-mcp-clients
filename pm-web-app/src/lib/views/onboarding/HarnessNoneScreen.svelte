@@ -34,9 +34,9 @@
 
   {#if known.length > 0}
     <p class="harness-none__intro">{$t('onboard.harness.none.install_one')}</p>
-    <ul class="harness-none__install" data-testid="harness-none-install">
+    <ul class="harness-none__install list-rows" data-testid="harness-none-install">
       {#each known as hint}
-        <li class="harness-install">
+        <li class="harness-install list-row">
           <span class="harness-install__name mono">{hint.harness_id}</span>
           <span class="harness-install__hint mono">{hint.install_hint}</span>
         </li>

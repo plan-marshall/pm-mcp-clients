@@ -407,9 +407,9 @@
             {$t('report.completion.deliverables_none_no_phase')}
           </p>
         {:else}
-          <ul class="deliverables-list">
+          <ul class="deliverables-list list-rows">
             {#each data.deliverables as d}
-              <li class="deliverable-item deliverable-item--{d.state?.toLowerCase()}">
+              <li class="deliverable-item list-row deliverable-item--{d.state?.toLowerCase()}">
                 <span class="deliverable-mark" aria-hidden="true"
                   ><Icon name={getDeliverableIcon(d.state)} size={16} /></span
                 >
@@ -425,9 +425,9 @@
       {#if data.replanning_records && data.replanning_records.length > 0}
         <Card title={$t('report.completion.replanning')} titleLevel={sectionLevel}>
           <span slot="actions" class="section-meta">{data.replanning_records.length}</span>
-          <ul class="replanning-list">
+          <ul class="replanning-list list-rows">
             {#each data.replanning_records as r}
-              <li class="replanning-item">
+              <li class="replanning-item list-row">
                 <span class="replanning-trigger font-medium" data-model-text>{r.trigger}</span>
                 {#if r.time}
                   <span class="replanning-time text-muted">({r.time})</span>
@@ -443,9 +443,9 @@
       {#if data.decision_records && data.decision_records.length > 0}
         <Card title={$t('report.completion.decisions')} titleLevel={sectionLevel}>
           <span slot="actions" class="section-meta">{data.decision_records.length}</span>
-          <ul class="decisions-list">
+          <ul class="decisions-list list-rows">
             {#each data.decision_records as dec}
-              <li class="decision-item">
+              <li class="decision-item list-row">
                 <Chip value={dec.id} />
                 {#if dec.question || dec.text}
                   <span class="decision-q" data-model-text>{dec.question || dec.text}</span>
@@ -461,9 +461,9 @@
       {#if data.own_calls && data.own_calls.length > 0}
         <Card title={$t('report.completion.own_calls')} titleLevel={sectionLevel}>
           <span slot="actions" class="section-meta">{data.own_calls.length}</span>
-          <ul class="own-calls-list">
+          <ul class="own-calls-list list-rows">
             {#each data.own_calls as call}
-              <li class="own-call-item">
+              <li class="own-call-item list-row">
                 <div class="own-call-head">
                   <span class="own-call-kind">
                     {$t('report.completion.own_call_kind', { kind: call.kind })}
@@ -644,9 +644,9 @@
                   {/if}
                 </span>
               </div>
-              <ul class="waste-list">
+              <ul class="waste-list list-rows">
                 {#each usage.waste_records as w}
-                  <li class="waste-item">
+                  <li class="waste-item list-row">
                     <span class="waste-class">
                       {#if hasMessage(`report.tokens.waste.${w.waste_class}`)}
                         {$t(`report.tokens.waste.${w.waste_class}`)}

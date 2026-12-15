@@ -47,8 +47,13 @@ describe('KeyValueList', () => {
   });
 
   it('separates every pair with a 1px rule under its label and value', () => {
+    const { container } = render(KeyValueList, {
+      props: { items: [{ label: 'Runtime', value: 'plan-marshall' }] },
+    });
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'KeyValueList.svelte'));
 
+    expect(container.querySelector('.key-value-list__label')).not.toBeNull();
+    expect(container.querySelector('.key-value-list__value')).not.toBeNull();
     expect(ruleOf(stylesheet, '.key-value-list__label')).toContain(
       'border-block-end: 1px solid var(--color-border)',
     );

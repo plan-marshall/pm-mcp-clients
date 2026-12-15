@@ -22,9 +22,9 @@
   <div class="state-card__header">
     <StateHeading {view} />
   </div>
-  <ul class="completed-list" data-testid="setup-summary">
+  <ul class="completed-list list-rows" data-testid="setup-summary">
     {#each view.arrayField<Aspect>('aspects') as aspect}
-      <li class="completed-row completed-row--pair">
+      <li class="completed-row list-row completed-row--pair">
         <span class="completed-row__name">
           {$t(`onboard.step.${view.stepKey(aspect.step ?? 0)}`)}
         </span>

@@ -1047,9 +1047,9 @@
             <section class="epic-facts" data-testid="epic-intent-sources">
               <h2 class="section-title">{$t('overview.epic.sources')}</h2>
               {#if resource.sources.length > 0}
-                <ul class="fact-list">
+                <ul class="fact-list list-rows">
                   {#each resource.sources as source}
-                    <li>{source}</li>
+                    <li class="list-row">{source}</li>
                   {/each}
                 </ul>
               {:else}
@@ -1073,9 +1073,9 @@
               {$t('epic.views.landing_count', { count: landings.length })}
             </p>
             {#if landings.length > 0}
-              <ul class="landing-list">
+              <ul class="landing-list list-rows">
                 {#each landings as landing (landing.plan_id)}
-                  <li class="landing-item" data-testid={`epic-landing-${landing.plan_id}`}>
+                  <li class="landing-item list-row" data-testid={`epic-landing-${landing.plan_id}`}>
                     <span class="landing-item__plan mono">{landing.plan_id}</span>
                     {#if pullRequestUrl(landing.pull_request_url)}
                       <span class="landing-item__pr">
@@ -1170,9 +1170,9 @@
             <section class="epic-events" data-testid="epic-events">
               <h2 class="section-title">{$t('overview.epic.events')}</h2>
               {#if resource.events.length > 0}
-                <ol class="event-list">
+                <ol class="event-list list-rows">
                   {#each resource.events as event}
-                    <li class="event-item">
+                    <li class="event-item list-row">
                       <span class="event-time mono">{formatEventTime(event.at)}</span>
                       <span class="event-text">{event.text}</span>
                     </li>

@@ -494,7 +494,7 @@ The rule uses only the tokens link:theme-readability.adoc[Theme Readability] alr
 |List family |Rule
 
 |Flat list
-|Every element carries a 1px rule under it in `--color-border`, including the last: `border-block-end: 1px solid var(--color-border)`. Elements sit on one common left edge with no gap-only separation; the row rhythm is fixed (block padding `--space-2`, a title then an act row where the row has acts), and hover (`--color-bg-subtle`) and selected (`--color-brand-subtle`) sit above the rule without removing it. The shared `.list-rows` / `.list-row` style in `pm-web-app/src/styles/lists.css` is this rule; `WorkListColumn`, `RowLink`, `RowMenu`, `SourceList`, `KeyValueList` and `DataTable` carry it.
+|Every element carries a 1px rule under it in `--color-border`, including the last: `border-block-end: 1px solid var(--color-border)`. Elements sit on one common left edge with no gap-only separation; the row rhythm is fixed (block padding `--space-2`, a title then an act row where the row has acts), and hover (`--color-bg-subtle`) and selected (`--color-brand-subtle`) sit above the rule without removing it. The shared `.list-rows` / `.list-row` style in `pm-web-app/src/styles/lists.css` is this rule, applied by the plain-list views; `WorkListColumn`, `RowLink`, `SourceList`, `KeyValueList` and `DataTable` carry it, `RowMenu` closes the row's act end with a 1px `border-inline-start` in `--color-border`.
 
 |Card list
 |Elements have a gap and a card edge: `gap: var(--space-2)` and a 1px `--color-border` frame with `--radius-lg` or `--radius-md` on a `--color-bg-surface` ground (`Card`, `.card-list`). The gap and the frame separate, never a shadow or a tint alone.
@@ -506,7 +506,7 @@ The rule uses only the tokens link:theme-readability.adoc[Theme Readability] alr
 |The header closes with a 1px rule in `--color-border-strong`; every body row carries a 1px rule under its cells in `--color-border`, including the last (`DataTable`).
 
 |Horizontal sequence
-|A sequence laid out horizontally (`StepBar`, the onboarding step line, `Breadcrumb`) closes every element with a 1px rule in `--color-border` under it (the breadcrumb's `/` marker), on one baseline; active, selected and hover states keep the rule, and a horizontal scroll never removes it.
+|A sequence laid out horizontally (`StepBar`, the onboarding step line, `Breadcrumb`) closes every element with a 1px rule in `--color-border` under it on one baseline; the breadcrumb is the exception that keeps its `/` separator between segments. Active, selected and hover states keep the rule, and a horizontal scroll never removes it.
 
 |Chat transcript and palette
 |Each turn and each palette result is a flat-list element with a 1px rule in `--color-border` under it, including the last (`ChatTranscript` / `ChatTurn`, `CommandPalette`); the hover and selected ground sits above the rule and never erases it.
@@ -515,7 +515,7 @@ The rule uses only the tokens link:theme-readability.adoc[Theme Readability] alr
 |The process designer's units and palette and the plan view's process tree are out of scope here (PLAN-13 and PLAN-14 apply this rule); the child-task list and outline rows in `NodeNarrative` and the plan's child-task list follow the flat-list rule.
 |===
 
-A component that draws a list takes its separation from this section through the shared pieces (`DataTable`, `KeyValueList`, `WorkListColumn`, `RowLink`, `RowMenu`, `SourceList`, `Card`) or, for a plain list row, from `.list-row` in `pm-web-app/src/styles/lists.css`; a view never hand-draws a gap-only list. A test that guards a separator reads the separator's class or element in the markup and its rule from the component's `<style>` through `stylesheetOf` (`pm-web-app/src/lib/test/stylesheet.ts`); a computed style is read only in Playwright, never by a jsdom test and never by a screenshot alone.
+A component that draws a list takes its separation from this section through the shared pieces (`DataTable`, `KeyValueList`, `WorkListColumn`, `RowLink`, `SourceList`, `Card`) or, for a plain list row, from `.list-row` in `pm-web-app/src/styles/lists.css`; a view never hand-draws a gap-only list. A test that guards a separator reads the separator's class or element in the markup and its rule from the component's `<style>` through `stylesheetOf` (`pm-web-app/src/lib/test/stylesheet.ts`); a computed style is read only in Playwright, never by a jsdom test and never by a screenshot alone.
 
 [#supporting]
 == Supporting Pieces

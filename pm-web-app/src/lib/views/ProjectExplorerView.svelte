@@ -1541,10 +1541,10 @@
               {#if settings.values.length === 0}
                 <p class="text-muted">{$t('project.settings.empty')}</p>
               {:else}
-                <ul class="setting-list">
+                <ul class="setting-list list-rows">
                   {#each settings.values as value (value.aspect)}
                     {@const choices = value.choices}
-                    <li class="setting-row" data-aspect={value.aspect}>
+                    <li class="setting-row list-row" data-aspect={value.aspect}>
                       <label class="setting-row__label" for="setting-{value.aspect}">
                         {value.aspect}
                         <span class="setting-row__origin">
@@ -1602,9 +1602,9 @@
                 />
               </div>
             {:else if onboarding?.steps && onboarding.steps.length > 0}
-              <ul class="setup-steps" data-testid="project-setup-steps">
+              <ul class="setup-steps list-rows" data-testid="project-setup-steps">
                 {#each onboarding.steps as step (step.step)}
-                  <li class="setup-step" data-step={step.step}>
+                  <li class="setup-step list-row" data-step={step.step}>
                     <span class="setup-step__number">{step.step}</span>
                     {#if step.summary}
                       <span class="setup-step__name">{step.summary}</span>

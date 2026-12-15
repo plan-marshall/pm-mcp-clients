@@ -92,8 +92,10 @@ describe('Card', () => {
   });
 
   it('draws the card edge as a 1px rule in --color-border', () => {
+    const { container } = render(Card, { props: {} });
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'Card.svelte'));
 
+    expect(container.querySelector('.card')).not.toBeNull();
     expect(ruleOf(stylesheet, '.card')).toContain('border: 1px solid var(--color-border)');
   });
 });

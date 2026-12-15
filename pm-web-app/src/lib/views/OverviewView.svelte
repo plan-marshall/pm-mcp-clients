@@ -1114,9 +1114,9 @@
         <p>{$t('overview.projects.empty')}</p>
       </div>
     {:else}
-      <div class="project-list" aria-label={$t('project.explorer.title')}>
+      <div class="project-list list-rows" aria-label={$t('project.explorer.title')}>
         {#if pinnedProject}
-          <div class="project-row project-row--pinned" data-testid="pinned-project">
+          <div class="project-row list-row project-row--pinned" data-testid="pinned-project">
             <RowLink
               href={`/overview?project=${pinnedProject.project_id}`}
               title={pinnedProject.display_name}
@@ -1132,7 +1132,7 @@
         {#each projects as proj (proj.project_id)}
           <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
           <div
-            class="project-row"
+            class="project-row list-row"
             role="presentation"
             data-testid="project-row-{proj.project_id}"
             onclick={(event) => onProjectRowClick(event, proj.project_id)}

@@ -176,9 +176,9 @@
               {$t('start.decomposition.plans', { count: stream.staged_plans.length })}
             </span>
           </h3>
-          <ul class="decomposition-review__rows">
+          <ul class="decomposition-review__rows list-rows">
             {#each rowsOf(stream) as plan (plan.plan_id)}
-              <li class="decomposition-review__row" data-testid={`plan-${plan.plan_id}`}>
+              <li class="decomposition-review__row list-row" data-testid={`plan-${plan.plan_id}`}>
                 <div class="decomposition-review__row-top">
                   <span class="decomposition-review__mark" aria-hidden="true">
                     <Icon

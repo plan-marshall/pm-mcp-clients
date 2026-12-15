@@ -16,8 +16,12 @@ describe('RowMenu component', () => {
   ];
 
   it('separates the row acts from the row content with a 1px rule in --color-border', () => {
+    const { container } = render(RowMenu, {
+      props: { label: 'Row actions', items: sampleItems },
+    });
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'RowMenu.svelte'));
 
+    expect(container.querySelector('.row-menu')).not.toBeNull();
     expect(ruleOf(stylesheet, '.row-menu')).toContain(
       'border-inline-start: 1px solid var(--color-border)',
     );

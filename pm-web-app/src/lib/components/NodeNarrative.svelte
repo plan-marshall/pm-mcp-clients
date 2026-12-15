@@ -155,7 +155,7 @@
   {:else}
     <section class="node-narrative__section" data-testid="node-child-tasks">
       <h4 class="node-narrative__section-title">{$t('plan.node.child_tasks')}</h4>
-      <div class="node-narrative__tasks">
+      <div class="node-narrative__tasks list-rows">
         {#each childTasks as task (task.task_id)}
           {@const taskHref = taskAddress(task.task_id)}
           <a
@@ -206,7 +206,7 @@
   {#if subNodes.length > 0}
     <section class="node-narrative__section" data-testid="node-sub-nodes">
       <h4 class="node-narrative__section-title">{$t('plan.node.child_nodes')}</h4>
-      <ul class="node-narrative__outline">
+      <ul class="node-narrative__outline list-rows">
         {#each subNodes as subNode (subNode.node_id)}
           <li>
             <button

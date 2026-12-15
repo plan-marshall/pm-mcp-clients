@@ -184,8 +184,13 @@ describe('DataTable', () => {
   });
 
   it('separates every row and the header with a 1px rule in --color-border', () => {
+    const { container } = render(DataTable, {
+      props: { columns: COLUMNS, rows: ROWS, label: LABEL },
+    });
     const stylesheet = stylesheetOf(path.resolve(__dirname, 'DataTable.svelte'));
 
+    expect(container.querySelector('.data-table tbody td')).not.toBeNull();
+    expect(container.querySelector('.data-table thead th')).not.toBeNull();
     expect(ruleOf(stylesheet, '.data-table thead th')).toContain(
       'border-block-end: 1px solid var(--color-border-strong)',
     );

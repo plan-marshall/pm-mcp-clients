@@ -15,15 +15,15 @@
   <div class="state-card__header">
     <StateHeading {view} />
   </div>
-  <dl class="detail-list">
+  <dl class="detail-list list-rows">
     {#if view.field('name')}
-      <div class="detail-row">
+      <div class="detail-row list-row">
         <dt>{$t('onboard.harness.add.name')}</dt>
         <dd>{view.field('name')}</dd>
       </div>
     {/if}
     {#if view.field('executable')}
-      <div class="detail-row">
+      <div class="detail-row list-row">
         <dt>{$t('onboard.harness.add.executable')}</dt>
         <dd class="mono">{view.field('executable')}</dd>
       </div>
