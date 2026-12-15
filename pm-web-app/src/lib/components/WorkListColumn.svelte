@@ -387,14 +387,22 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 0;
     /* The rows keep their height so the column, not the list, is the thing that scrolls. */
     flex: 0 0 auto;
   }
 
+  /* The shared list rule puts one 1px rule under every item, including the last. */
   .work-list-column__item {
     margin: 0;
     padding: 0;
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  /* The item carries the rule here, so the RowLink inside does not draw a second one. */
+  .work-list-column__item :global(.row-link) {
+    border-block-end: 0;
+    border-radius: 0;
   }
 
   .work-list-progress {

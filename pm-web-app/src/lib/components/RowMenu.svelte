@@ -175,8 +175,11 @@
 {/if}
 
 <style>
+  /* The row's acts end the row behind a 1px rule, kept under the hover and selected grounds. */
   .row-menu {
     position: relative;
     display: inline-flex;
+    padding-inline-start: var(--space-1);
+    border-inline-start: 1px solid var(--color-border);
   }
 </style>
