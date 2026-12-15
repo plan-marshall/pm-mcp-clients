@@ -116,9 +116,10 @@ pm-operator (terminal)
                                                  [op]  the cleanup job of work history (Timeouts & Budgets, One Cleanup)
   pm-operator roles list|show ...                      the effective role set (Operator Channel Isolation)
   pm-operator roles qualify ...                  [op]  role qualification (Operator Channel Isolation)
-  pm-operator upstream add|remove <server_id>    [op]  an upstream MCP server of the machine (MCP Tools, Selective Upstream MCP Proxy)
-  pm-operator upstream allow|deny <server_id> --project <project_id> ...
-                                                 [op]  switch a server on for a project with its allowed tools, or off
+  pm-operator kit add|update|remove|check ...    [op]  the machine's skills and MCP servers, through the intake (MCP Tools, Kits)
+  pm-operator kit allow|deny <item> --project|--epic ...
+                                                 [op]  switch an item on for a project or an epic, a server with its tools, or off
+  pm-operator kit labels|technology|explain ...        the label vocabulary, an added technology [op], a task's kit
   pm-operator profile verify|install|remove <harness_id> [--project]
                                                  [op]  test a harness and emit, install, or remove its machine profile (Harness Profiles, Profile Verification)
   pm-operator profile show <harness_id>                 effective profile, its set, and its verification record
