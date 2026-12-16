@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n';
   import Button from './Button.svelte';
+  import EmptyState from './EmptyState.svelte';
   import type { BlockKind, BuildingBlock, WorkflowCatalogue } from '../api/client';
 
   export let catalogue: WorkflowCatalogue | null = null;
@@ -58,57 +59,66 @@
     })}
   </p>
 
-  <input
-    class="palette__search"
-    type="search"
-    bind:value={query}
-    placeholder={$t('designer.blocks.search')}
-    aria-label={$t('designer.blocks.search')}
-    data-testid="blocks-search"
-  />
-
-  {#if groups.length === 0}
-    <p class="palette__empty" data-testid="blocks-no-match">
-      {$t('designer.blocks.no_match', { query })}
-    </p>
+  {#if blocks.length === 0}
+    <EmptyState
+      title={$t('designer.blocks.title')}
+      message={$t('designer.blocks.none')}
+      titleLevel={3}
+      testid="blocks-none"
+    />
   {:else}
-    <div class="palette__groups">
-      {#each groups as group (group.kind)}
-        <section class="palette__group" data-testid={`block-group-${group.kind}`}>
-          <h3 class="palette__group-title">
-            {groupLabel(group.kind)}
-            <span class="palette__count">{group.items.length}</span>
-          </h3>
-          <ul class="palette__list">
-            {#each group.items as block (block.name)}
-              <li
-                class="palette__item"
-                class:palette__item--selected={selected?.name === block.name}
-              >
-                <button
-                  type="button"
-                  class="palette__name"
-                  on:click={() => onSelect(block)}
-                  aria-pressed={selected?.name === block.name ? 'true' : 'false'}
-                  data-testid={`block-select-${block.name}`}
+    <input
+      class="palette__search"
+      type="search"
+      bind:value={query}
+      placeholder={$t('designer.blocks.search')}
+      aria-label={$t('designer.blocks.search')}
+      data-testid="blocks-search"
+    />
+
+    {#if groups.length === 0}
+      <p class="palette__empty" data-testid="blocks-no-match">
+        {$t('designer.blocks.no_match', { query })}
+      </p>
+    {:else}
+      <div class="palette__groups">
+        {#each groups as group (group.kind)}
+          <section class="palette__group" data-testid={`block-group-${group.kind}`}>
+            <h3 class="palette__group-title">
+              {groupLabel(group.kind)}
+              <span class="palette__count">{group.items.length}</span>
+            </h3>
+            <ul class="palette__list">
+              {#each group.items as block (block.name)}
+                <li
+                  class="palette__item"
+                  class:palette__item--selected={selected?.name === block.name}
                 >
-                  <code>{block.name}</code>
-                </button>
-                <Button
-                  variant="ghost"
-                  on:click={() => onInsert(block)}
-                  aria-label={$t('designer.blocks.insert_named', { block: block.name })}
-                  data-dsl-token="true"
-                  data-testid={`block-insert-${block.name}`}
-                >
-                  {$t('designer.blocks.insert')}
-                </Button>
-              </li>
-            {/each}
-          </ul>
-        </section>
-      {/each}
-    </div>
+                  <button
+                    type="button"
+                    class="palette__name"
+                    on:click={() => onSelect(block)}
+                    aria-pressed={selected?.name === block.name ? 'true' : 'false'}
+                    data-testid={`block-select-${block.name}`}
+                  >
+                    <code>{block.name}</code>
+                  </button>
+                  <Button
+                    variant="ghost"
+                    on:click={() => onInsert(block)}
+                    aria-label={$t('designer.blocks.insert_named', { block: block.name })}
+                    data-dsl-token="true"
+                    data-testid={`block-insert-${block.name}`}
+                  >
+                    {$t('designer.blocks.insert')}
+                  </Button>
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/each}
+      </div>
+    {/if}
   {/if}
 
   {#if selected}

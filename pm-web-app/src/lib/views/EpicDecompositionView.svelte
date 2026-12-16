@@ -7,6 +7,7 @@
   import StatusLabel from '../components/StatusLabel.svelte';
   import Icon from '../components/Icon.svelte';
   import ErrorState from '../components/ErrorState.svelte';
+  import EmptyState from '../components/EmptyState.svelte';
   import Skeleton from '../components/Skeleton.svelte';
   import { errorCodeOf } from '../api/errors';
   import {
@@ -16,7 +17,7 @@
     type EpicDecomposition,
     type StagedPlanRecord,
   } from '../api/client';
-  import { runtimeStore, navigateTo } from '../stores/runtime';
+  import { runtimeStore, navigateTo, openAddress } from '../stores/runtime';
   import { changedPlan, planOf, type ChangedPlan } from './decompositionDiff';
   import { uniqueId } from '../utils/uniqueId';
 
@@ -116,6 +117,15 @@
       unsubscribeEvents = null;
     }
   });
+
+  /**
+   * Opens the epics of the project on screen, so an empty decomposition leads to the list that has
+   * the epics to decompose.
+   */
+  function openEpics(): void {
+    const project = $runtimeStore.lensProject ?? $runtimeStore.selectedProjectId ?? undefined;
+    openAddress({ route: 'overview', project, group: 'epic' });
+  }
 
   async function load(initial = false) {
     if (!epicId) return;
@@ -572,6 +582,17 @@
         {$t('decomposition.agree')}
       </Button>
     </footer>
+  {:else}
+    <div class="decomposition__empty" data-testid="decomposition-empty">
+      <EmptyState
+        title={$t('decomposition.empty.title')}
+        message={$t('decomposition.empty.message')}
+        actionLabel={$t('decomposition.empty.action')}
+        onAct={openEpics}
+        titleLevel={2}
+        testid="decomposition-empty-state"
+      />
+    </div>
   {/if}
 </div>
 

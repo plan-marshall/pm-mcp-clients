@@ -717,6 +717,37 @@ describe('DecisionView component', () => {
       expect(window.location.pathname).toBe('/decisions/WR-001');
     });
 
+    it('shows the not-found block in the detail place for an unknown decision id', async () => {
+      runtimeStore.update((state) => ({
+        ...state,
+        currentRoute: 'decision',
+        selectedDecisionId: 'Q-999',
+      }));
+
+      render(DecisionView);
+
+      const block = await screen.findByTestId('decision-not-found');
+      expect(block).toHaveTextContent('There is no such decision');
+      expect(screen.queryByTestId('decision-detail')).toBeNull();
+      expect(screen.getByText('Decisions')).toBeInTheDocument();
+      await fireEvent.click(within(block).getByRole('button', { name: 'Back' }));
+      await waitFor(() => expect(window.location.pathname).toBe('/decisions'));
+    });
+
+    it('pins the German texts of the decision-not-found block', async () => {
+      const { loadMessages } = await import('../../test/catalogue-fixture');
+      const de = loadMessages('de');
+      expect(de['common.error.decision_not_found.title']).toBe(
+        'Es gibt keine solche Entscheidung',
+      );
+      expect(de['common.error.decision_not_found.cause']).toBe(
+        'Die Adresse nennt eine Entscheidung, die diese Maschine nicht führt.',
+      );
+      expect(de['common.error.decision_not_found.fix']).toBe(
+        'Öffne die Entscheidungsliste und wähle eine Entscheidung.',
+      );
+    });
+
     it('keeps a selection the filter hides as a pinned row', async () => {
       await renderOpen('dec-101');
 

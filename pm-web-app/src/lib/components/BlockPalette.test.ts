@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import BlockPalette from './BlockPalette.svelte';
 import type { WorkflowCatalogue } from '../api/client';
+import { loadMessages } from '../../test/catalogue-fixture';
 
 const catalogue: WorkflowCatalogue = {
   scope: 'pm-mcp-clients',
@@ -91,6 +92,21 @@ describe('BlockPalette component', () => {
     expect(screen.getByTestId('block-detail-insert')).toHaveAccessibleName(
       'Insert git.commit_and_push',
     );
+  });
+
+  it('shows an EmptyState with the none sentence and no search field when no block is installed', () => {
+    render(BlockPalette, { props: { catalogue: { ...catalogue, blocks: [] } } });
+
+    const empty = screen.getByTestId('blocks-none');
+    expect(empty).toHaveTextContent('No building blocks are installed.');
+    expect(screen.queryByTestId('blocks-search')).toBeNull();
+    expect(screen.queryByTestId('blocks-no-match')).toBeNull();
+  });
+
+  it('pins the German texts of the empty catalogue key', () => {
+    const de = loadMessages('de');
+    expect(de['designer.blocks.none']).toBe('Es sind keine Bausteine installiert.');
+    expect(loadMessages('en')['designer.blocks.none']).toBe('No building blocks are installed.');
   });
 
   it('marks the selected block as pressed and the others as not', () => {
