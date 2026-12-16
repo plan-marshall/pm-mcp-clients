@@ -40,7 +40,8 @@ import picocli.CommandLine;
  * The transcript dialogues against the native binary (PM-TEST-7). The binary is driven through a
  * pseudo terminal, because it has no test seam and checks for a real interactive terminal. The
  * test runs only when {@code target/pm-operator} was built with {@code -Pnative}; on the JVM the
- * in-process transcript tests cover the same transcripts.
+ * in-process transcript tests cover the same transcripts. With
+ * {@code -Dpm.it.native.required=true} a missing native image fails the test instead of skipping.
  */
 @DisplayName("pm-operator native transcript dialogues")
 @EnabledOnOs({OS.MAC, OS.LINUX})

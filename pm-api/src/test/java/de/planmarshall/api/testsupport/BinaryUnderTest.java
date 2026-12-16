@@ -22,7 +22,8 @@ import org.junit.jupiter.api.Assertions;
 /**
  * The client binary an IT runs as a real process: the native image under {@code target/} when it
  * was built (and {@code -Dpm.it.jvm=true} is not set), otherwise the packaged JAR on a JVM with its
- * dependencies on the class path.
+ * dependencies on the class path. With {@code -Dpm.it.native.required=true} a missing native image
+ * fails the test instead of falling back to the JVM.
  *
  * @param command     the command prefix
  * @param nativeImage {@code true} for the native image

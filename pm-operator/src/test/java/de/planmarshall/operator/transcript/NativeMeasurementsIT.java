@@ -59,7 +59,8 @@ import picocli.CommandLine;
  * rendered buffer is checked for the prompt. A verb that does not read is timed exactly.
  *
  * <p>It runs only when {@code target/pm-operator} was built with {@code -Pnative}; on the JVM it is
- * skipped. The measurements are written to {@code target/native-measurements.txt} and printed.
+ * skipped. With {@code -Dpm.it.native.required=true} a missing native image fails the test instead
+ * of skipping. The measurements are written to {@code target/native-measurements.txt} and printed.
  */
 @DisplayName("pm-operator native line-editor measurements")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -112,6 +113,10 @@ class NativeMeasurementsIT {
         }
     }
 
+    /**
+     * The prompt's place weight is rendered as SGR bold on a colour terminal, so the styling is
+     * stripped before the visible prompt text is matched; the prompt must still be there.
+     */
     private static boolean promptReached(String rendered) {
         var plain = SGR.matcher(rendered).replaceAll("");
         return plain.contains("pm \u203a ") || plain.contains("pm [");
