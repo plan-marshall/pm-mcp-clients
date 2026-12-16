@@ -261,6 +261,30 @@ state landing.open</textarea>
     expect(violations).toEqual([]);
   });
 
+  test('passes plural suffixes like plan(s) done while failing a) b) c)', async ({ page }) => {
+    await page.setContent(`<!doctype html>
+<html lang="en">
+  <head><title>Start</title></head>
+  <body>
+    <p>plan(s) done</p>
+  </body>
+</html>`);
+
+    const suffixViolations = await collectTextGuardViolations(page, { locale: 'en' });
+    expect(suffixViolations).toEqual([]);
+
+    await page.setContent(`<!doctype html>
+<html lang="en">
+  <head><title>Start</title></head>
+  <body>
+    <p>a) b) c)</p>
+  </body>
+</html>`);
+
+    const hintViolations = await collectTextGuardViolations(page, { locale: 'en' });
+    expect(hintViolations.some((v) => v.rule === 'repeated-text')).toBe(true);
+  });
+
   test('reads a class that merely contains the word tag', async ({ page }) => {
     await page.setContent(`<!doctype html>
 <html lang="de">
