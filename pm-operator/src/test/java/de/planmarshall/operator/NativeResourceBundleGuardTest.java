@@ -231,13 +231,39 @@ class NativeResourceBundleGuardTest {
                 if (parameterName == null) {
                     continue;
                 }
-                var usedPattern = Pattern.compile("\\.\\s*(?:setResourceBundle|resourceBundle)\\s*\\(\\s*"
-                                    + Pattern.quote(parameterName) + "\\s*\\)");
-                if (usedPattern.matcher(method.body()).find()) {
-                    parameters.computeIfAbsent(method.name(), key -> new ArrayList<>()).add(i);
+                var names = aliasNames(method.body(), parameterName);
+                for (var name : names) {
+                    var usedPattern = Pattern.compile("\\.\\s*(?:setResourceBundle|resourceBundle)\\s*\\(\\s*"
+                                        + Pattern.quote(name) + "\\s*\\)");
+                    if (usedPattern.matcher(method.body()).find()) {
+                        parameters.computeIfAbsent(method.name(), key -> new ArrayList<>()).add(i);
+                        break;
+                    }
                 }
             }
         }
+    }
+
+    private static List<String> aliasNames(String body, String parameterName) {
+        var names = new ArrayList<String>();
+        names.add(parameterName);
+        var changed = true;
+        while (changed) {
+            changed = false;
+            for (var source : List.copyOf(names)) {
+                var aliasPattern = Pattern.compile("(?:ResourceBundle|ListResourceBundle|var)\\s++"
+                                    + "([A-Za-z_$][\\w$]*)\\s*+=\\s*+" + Pattern.quote(source) + "\\s*+;");
+                var aliasMatcher = aliasPattern.matcher(body);
+                while (aliasMatcher.find()) {
+                    var alias = aliasMatcher.group(1);
+                    if (!names.contains(alias)) {
+                        names.add(alias);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        return names;
     }
 
     private static boolean forwardsParameter(String body, String parameterName,
@@ -282,7 +308,7 @@ class NativeResourceBundleGuardTest {
                 depth++;
             } else if (c == ')' || c == ']' || c == '}') {
                 depth--;
-            } else if (c == '<' && i > 0 && Character.isJavaIdentifierPart(text.charAt(i - 1))) {
+            } else if (c == '<' && isGenericStart(text, i)) {
                 depth++;
             } else if (c == '>' && depth > 0) {
                 depth--;
@@ -293,6 +319,23 @@ class NativeResourceBundleGuardTest {
         }
         result.add(text.substring(start));
         return result;
+    }
+
+    private static boolean isGenericStart(String text, int index) {
+        if (index == 0 || !Character.isJavaIdentifierPart(text.charAt(index - 1))) {
+            return false;
+        }
+        for (var i = index + 1; i < text.length(); i++) {
+            var c = text.charAt(i);
+            if (c == '>') {
+                return true;
+            }
+            if (c == '<' || c == '(' || c == ')' || c == '{' || c == '}' || c == ';' || c == '?'
+                                || c == '=' || c == '"' || c == '\'') {
+                return false;
+            }
+        }
+        return false;
     }
 
     private static Path repositoryRoot() {
@@ -323,7 +366,10 @@ class NativeResourceBundleGuardTest {
                 continue;
             }
             var text = withoutXmlComments(Files.readString(pom, StandardCharsets.UTF_8));
-            if (text.contains("<id>native</id>") && text.contains("native-maven-plugin")) {
+            var hasNative = nativeProfileBlocks(text).stream()
+                                .anyMatch(block -> "native".equals(childText(block, "id"))
+                                                    && block.contains("native-maven-plugin"));
+            if (hasNative) {
                 roots.add(module + "/src/main/java");
             }
         }
@@ -375,18 +421,29 @@ class NativeResourceBundleGuardTest {
             return null;
         }
         var rawType = matcher.group(1);
+        var jdk = jdkBundleType(rawType);
+        if (jdk != null) {
+            return jdk;
+        }
         var type = simpleType(rawType);
-        if ("ListResourceBundle".equals(type)) {
-            return new BundleClass(type, "java.util.ListResourceBundle", true);
-        }
-        if ("ResourceBundle".equals(type) || "PropertyResourceBundle".equals(type)) {
-            return new BundleClass(type, "java.util." + type, false);
-        }
         var info = rawType.contains(".") ? index.resolveQualified(rawType) : index.resolve(file, type);
         if (info == null) {
             return new BundleClass(type, rawType.contains(".") ? rawType : type, true);
         }
         return new BundleClass(type, info.fullName(), index.isListResourceBundle(info, new LinkedHashSet<>()));
+    }
+
+    private static BundleClass jdkBundleType(String rawType) {
+        var type = simpleType(rawType);
+        if ("java.util.ListResourceBundle".equals(rawType) || "ListResourceBundle".equals(rawType)) {
+            return new BundleClass(type, "java.util.ListResourceBundle", true);
+        }
+        if ("java.util.ResourceBundle".equals(rawType) || "ResourceBundle".equals(rawType)
+                            || "java.util.PropertyResourceBundle".equals(rawType)
+                            || "PropertyResourceBundle".equals(rawType)) {
+            return new BundleClass(type, "java.util." + type, false);
+        }
+        return null;
     }
 
     private static BundleClass resolveVariable(Path root, ClassIndex index, Set<String> registered, Path file,
@@ -400,14 +457,15 @@ class NativeResourceBundleGuardTest {
             if (!declaration.find()) {
                 return null;
             }
-            var type = simpleType(declaration.group(1));
-            if (NON_TYPE_KEYWORDS.contains(type) || "var".equals(type)) {
-                var varAssignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name)
+            var rawType = declaration.group(1);
+            var type = simpleType(rawType);
+            if (NON_TYPE_KEYWORDS.contains(type)) {
+                var keywordAssignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name)
                                     + "\\s*=(?!=)\\s*([^;]+);").matcher(code);
-                if (!varAssignment.find()) {
+                if (!keywordAssignment.find()) {
                     return null;
                 }
-                return resolveBundleClass(root, index, registered, file, code, varAssignment.group(1).trim(),
+                return resolveBundleClass(root, index, registered, file, code, keywordAssignment.group(1).trim(),
                                     resolving);
             }
             var assignment = Pattern.compile("(?<![=!<>])\\b" + Pattern.quote(name) + "\\s*=(?!=)\\s*([^;]+);")
@@ -439,15 +497,16 @@ class NativeResourceBundleGuardTest {
                 }
                 return registeredList != null ? registeredList : assigned;
             }
-            if ("ListResourceBundle".equals(type)) {
-                return new BundleClass(type, "java.util.ListResourceBundle", true);
+            if ("var".equals(type)) {
+                return null;
             }
-            if ("ResourceBundle".equals(type) || "PropertyResourceBundle".equals(type)) {
-                return new BundleClass(type, "java.util." + type, false);
+            var jdk = jdkBundleType(rawType);
+            if (jdk != null) {
+                return jdk;
             }
-            var info = index.resolve(file, type);
+            var info = rawType.contains(".") ? index.resolveQualified(rawType) : index.resolve(file, type);
             if (info == null) {
-                return new BundleClass(type, type, true);
+                return new BundleClass(type, rawType.contains(".") ? rawType : type, true);
             }
             return new BundleClass(type, info.fullName(), index.isListResourceBundle(info, new LinkedHashSet<>()));
         } finally {
@@ -479,75 +538,152 @@ class NativeResourceBundleGuardTest {
         if (Pattern.compile("\\bgetBundle\\s*\\(").matcher(body).find()) {
             return "its implementation looks a resource bundle up at run time";
         }
-        var newTypes = Pattern.compile("return\\s+new\\s+([A-Za-z_$][\\w$.]*)\\s*\\(").matcher(body)
-                            .results().map(match -> simpleType(match.group(1))).toList();
-        if (newTypes.isEmpty()) {
-            return "its implementation has no recognizable return new bundle";
-        }
-        for (var type : newTypes) {
-            if ("ResourceBundle".equals(type) || "PropertyResourceBundle".equals(type)) {
-                continue;
-            }
-            if ("ListResourceBundle".equals(type)) {
-                return "its implementation returns " + type + " which needs registration";
-            }
-            var info = index.resolve(source, type);
-            if (info == null) {
-                return "its implementation returns " + type + " which needs registration";
-            }
-            if (index.isListResourceBundle(info, new LinkedHashSet<>())
-                                && !isRegistered(registered, info.fullName())) {
-                return "its implementation returns " + type + " which needs registration";
-            }
-        }
-        var localAssignment = Pattern.compile(
-                            "(?:ResourceBundle|ListResourceBundle|var)\\s++([A-Za-z_$][\\w$]*)\\s*+=\\s*+([^;]++);")
-                            .matcher(body);
-        var assigned = new LinkedHashSet<String>();
-        while (localAssignment.find()) {
-            assigned.add(localAssignment.group(1));
-            var value = resolveBundleClass(root, index, registered, source, code,
-                                localAssignment.group(2).trim());
-            if (value == null || (value.listResourceBundle() && !isRegistered(registered, value.fullName()))) {
-                return "its implementation returns a bundle that needs registration";
+        var sawReturn = false;
+        var directNew = Pattern.compile("return\\s+new\\s+([A-Za-z_$][\\w$.]*)\\s*\\(").matcher(body);
+        while (directNew.find()) {
+            sawReturn = true;
+            var issue = classifyFactoryType(index, registered, source, directNew.group(1));
+            if (issue != null) {
+                return issue;
             }
         }
         var simpleReturn = Pattern.compile("return\\s+([A-Za-z_$][\\w$]*)\\s*;").matcher(body);
         while (simpleReturn.find()) {
-            if (!assigned.contains(simpleReturn.group(1))) {
-                return "its implementation returns a bundle the guard cannot resolve";
+            sawReturn = true;
+            var resolved = resolveVariable(root, index, registered, source, body, simpleReturn.group(1),
+                                new LinkedHashSet<>());
+            if (resolved == null
+                                || (resolved.listResourceBundle()
+                                                    && !isRegistered(registered, resolved.fullName()))) {
+                return "its implementation returns a bundle that needs registration";
             }
+        }
+        if (!sawReturn) {
+            return "its implementation has no recognizable return new bundle";
+        }
+        return null;
+    }
+
+    private static String classifyFactoryType(ClassIndex index, Set<String> registered, Path source,
+                        String rawType) {
+        var jdk = jdkBundleType(rawType);
+        if (jdk != null) {
+            return jdk.listResourceBundle() ? "its implementation returns " + rawType + " which needs registration"
+                                : null;
+        }
+        var type = simpleType(rawType);
+        var info = rawType.contains(".") ? index.resolveQualified(rawType) : index.resolve(source, type);
+        if (info == null) {
+            return "its implementation returns " + type + " which needs registration";
+        }
+        if (index.isListResourceBundle(info, new LinkedHashSet<>())
+                            && !isRegistered(registered, info.fullName())) {
+            return "its implementation returns " + type + " which needs registration";
         }
         return null;
     }
 
     private static Map<String, Set<String>> registeredBundles(Path root) throws IOException {
+        var shared = new LinkedHashSet<String>();
+        collectNativeImageResources(root.resolve("pm-api").resolve("src/main/resources/META-INF/native-image"),
+                            shared);
         var byModule = new HashMap<String, Set<String>>();
         for (var module : modules(root)) {
-            var names = new LinkedHashSet<String>();
-            var nativeImageDir = root.resolve(module).resolve("src/main/resources/META-INF/native-image");
-            if (Files.isDirectory(nativeImageDir)) {
-                try (Stream<Path> paths = Files.walk(nativeImageDir)) {
-                    var configFiles = paths.filter(path -> path.toString().endsWith(".json")
-                                                    || path.toString().endsWith(".properties"))
-                                        .sorted().toList();
-                    for (var config : configFiles) {
-                        var text = Files.readString(config, StandardCharsets.UTF_8);
-                        if (config.toString().endsWith(".json")) {
-                            collectJsonBundles(text, names);
-                        } else {
-                            collectIncludeBundles(withoutPropertiesComments(text), names);
-                        }
-                    }
-                }
-            }
+            var names = new LinkedHashSet<String>(shared);
+            collectNativeImageResources(
+                                root.resolve(module).resolve("src/main/resources/META-INF/native-image"), names);
             var pom = root.resolve(module).resolve("pom.xml");
             if (Files.isRegularFile(pom)) {
-                collectIncludeBundles(withoutXmlComments(Files.readString(pom, StandardCharsets.UTF_8)), names);
+                var xml = withoutXmlComments(Files.readString(pom, StandardCharsets.UTF_8));
+                collectIncludeBundles(nativeRegistrationText(xml), names);
             }
             byModule.put(module, names);
         }
         return byModule;
+    }
+
+    private static void collectNativeImageResources(Path nativeImageDir, Set<String> names) throws IOException {
+        if (!Files.isDirectory(nativeImageDir)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(nativeImageDir)) {
+            var configFiles = paths.filter(path -> path.toString().endsWith(".json")
+                                            || path.toString().endsWith(".properties"))
+                                .sorted().toList();
+            for (var config : configFiles) {
+                var text = Files.readString(config, StandardCharsets.UTF_8);
+                if (config.toString().endsWith(".json")) {
+                    collectJsonBundles(text, names);
+                } else {
+                    collectIncludeBundles(withoutPropertiesComments(text), names);
+                }
+            }
+        }
+    }
+
+    private static List<String> nativeProfileBlocks(String xml) {
+        var blocks = new ArrayList<String>();
+        var from = 0;
+        while (true) {
+            var start = xml.indexOf("<profile", from);
+            if (start < 0) {
+                return blocks;
+            }
+            var openEnd = xml.indexOf('>', start);
+            if (openEnd < 0) {
+                return blocks;
+            }
+            var end = xml.indexOf("</profile>", openEnd);
+            if (end < 0) {
+                return blocks;
+            }
+            blocks.add(xml.substring(openEnd + 1, end));
+            from = end + "</profile>".length();
+        }
+    }
+
+    private static String nativeRegistrationText(String xml) {
+        var result = new StringBuilder();
+        var from = 0;
+        while (true) {
+            var start = xml.indexOf("<profile", from);
+            if (start < 0) {
+                result.append(xml, from, xml.length());
+                return result.toString();
+            }
+            var openEnd = xml.indexOf('>', start);
+            if (openEnd < 0) {
+                result.append(xml, from, xml.length());
+                return result.toString();
+            }
+            var end = xml.indexOf("</profile>", openEnd);
+            if (end < 0) {
+                result.append(xml, from, xml.length());
+                return result.toString();
+            }
+            result.append(xml, from, start);
+            var block = xml.substring(openEnd + 1, end);
+            if ("native".equals(childText(block, "id"))) {
+                result.append(block);
+            }
+            from = end + "</profile>".length();
+        }
+    }
+
+    private static String childText(String block, String tag) {
+        var start = block.indexOf("<" + tag);
+        if (start < 0) {
+            return "";
+        }
+        var openEnd = block.indexOf('>', start);
+        if (openEnd < 0) {
+            return "";
+        }
+        var close = block.indexOf("</" + tag, openEnd + 1);
+        if (close < 0) {
+            return "";
+        }
+        return block.substring(openEnd + 1, close).trim();
     }
 
     private static String withoutXmlComments(String text) {
@@ -862,8 +998,10 @@ class NativeResourceBundleGuardTest {
             var matches = new ArrayList<ClassInfo>();
             for (var moduleDeclarations : byModule.values()) {
                 for (var info : moduleDeclarations) {
+                    var sourceName = info.fullName().replace('$', '.');
                     if (info.fullName().equals(qualifiedName)
-                                        || info.fullName().endsWith("." + qualifiedName)) {
+                                        || sourceName.equals(qualifiedName)
+                                        || sourceName.endsWith("." + qualifiedName)) {
                         matches.add(info);
                     }
                 }
