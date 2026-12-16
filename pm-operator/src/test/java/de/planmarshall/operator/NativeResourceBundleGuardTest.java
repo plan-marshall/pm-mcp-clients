@@ -44,8 +44,7 @@ class NativeResourceBundleGuardTest {
     private static final String API_SOURCE_ROOT = "pm-api/src/main/java";
     private static final Pattern BUNDLE_CALL = Pattern.compile(
                         "\\.\\s*(resourceBundle|setResourceBundle)\\s*\\(");
-    private static final Pattern CLASS_HEADER = Pattern.compile(
-                        "\\b(?:class|record|enum|interface)\\s++([A-Za-z_$][\\w$]*)[^{;]*+\\{");
+    private static final Pattern CLASS_KEYWORD = Pattern.compile("\\b(?:class|record|enum|interface)\\b");
     private static final Pattern EXTENDS = Pattern.compile("\\bextends\\s+([A-Za-z_$][\\w$.]*)");
     private static final Pattern NEW_TYPE = Pattern.compile(
                         "^\\s*new\\s++([A-Za-z_$][\\w$.]*)\\s*+(?:<[^>]*+>)?\\s*+\\(");
@@ -776,17 +775,26 @@ class NativeResourceBundleGuardTest {
                 var code = stripCommentsAndLiterals(Files.readString(file, StandardCharsets.UTF_8));
                 var packageName = packageName(code);
                 var headers = new ArrayList<Header>();
-                var matcher = CLASS_HEADER.matcher(code);
-                while (matcher.find()) {
-                    var name = matcher.group(1);
-                    var header = matcher.group();
+                var keyword = CLASS_KEYWORD.matcher(code);
+                while (keyword.find()) {
+                    var nameStart = skipWhitespace(code, keyword.end());
+                    var nameEnd = identifierEnd(code, nameStart);
+                    if (nameEnd == nameStart) {
+                        continue;
+                    }
+                    var brace = headerBrace(code, nameEnd);
+                    if (brace < 0) {
+                        continue;
+                    }
+                    var name = code.substring(nameStart, nameEnd);
+                    var header = code.substring(nameStart, brace);
                     var extendsMatcher = EXTENDS.matcher(header);
                     var superClass = extendsMatcher.find() ? simpleType(extendsMatcher.group(1)) : null;
-                    var bodyEnd = matchingBrace(code, matcher.end() - 1);
-                    var parent = enclosingHeader(headers, matcher.start());
+                    var bodyEnd = matchingBrace(code, brace);
+                    var parent = enclosingHeader(headers, keyword.start());
                     var fullName = parent != null ? parent.fullName() + "$" + name
                                         : (packageName.isEmpty() ? name : packageName + "." + name);
-                    headers.add(new Header(name, fullName, superClass, file, matcher.start(), bodyEnd));
+                    headers.add(new Header(name, fullName, superClass, file, keyword.start(), bodyEnd));
                 }
                 var declarations = new HashMap<String, ClassInfo>();
                 var moduleDeclarations = byModule.computeIfAbsent(moduleName(file), key -> new ArrayList<>());
@@ -802,6 +810,37 @@ class NativeResourceBundleGuardTest {
         private static String packageName(String code) {
             var matcher = Pattern.compile("\\bpackage\\s+([A-Za-z_$][\\w$.]*)\\s*;").matcher(code);
             return matcher.find() ? matcher.group(1) : "";
+        }
+
+        private static int skipWhitespace(String code, int from) {
+            var i = from;
+            while (i < code.length() && Character.isWhitespace(code.charAt(i))) {
+                i++;
+            }
+            return i;
+        }
+
+        private static int identifierEnd(String code, int from) {
+            var i = from;
+            while (i < code.length() && Character.isJavaIdentifierPart(code.charAt(i))) {
+                i++;
+            }
+            return i;
+        }
+
+        private static int headerBrace(String code, int from) {
+            var i = from;
+            while (i < code.length()) {
+                var c = code.charAt(i);
+                if (c == '{') {
+                    return i;
+                }
+                if (c == ';') {
+                    return -1;
+                }
+                i++;
+            }
+            return -1;
         }
 
         private static Header enclosingHeader(List<Header> headers, int start) {
