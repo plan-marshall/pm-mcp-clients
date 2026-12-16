@@ -44,6 +44,11 @@ workstream: WS-04
    - Persona: plan-marshall:persona-implementer
    - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing, pm-dev-java:javadoc
    - Done when: a test over the message packs fails while a key of those families is referenced by no production code and is still in the pack, and passes once each key is referenced or removed in `en`, `de` and the design table (TE-248) (evidence order: `test-first`).
+6. The row layout's keep-path test fails when the keep path is replaced
+   - Skills: pm-dev-java:java-core, pm-dev-java:junit-core, pm-dev-java-cui:cui-testing
+   - Persona: plan-marshall:persona-implementer
+
+Done when: (Provenance: folded in 2026-12-16 from the landing analysis of PLAN-7, PR #871 merged as 9ff95f7b; read by the orchestrator's leaf and re-read by the orchestrator at that merge: RowLayout.truncate with keep greater than zero keeps the leading segments whole and cuts the tail; re-read again at this plan's head, since PLAN-21, PLAN-26 and PLAN-29 change the row layout before it.) reservedLeadingFactsStayWholeWhileTailIsCut of RowLayoutTest uses facts of 4 to 6 columns, a separator and 40 to 50 columns with a reserve of 12 at width 50: the allotted facts width is far above the kept columns plus the cut suffix, so a plain cut of the same segments draws the same text and the test stays green when the index > 0 branch of truncate is replaced by cut. The test is rewritten with a width within the suffix width of the kept columns, where the keep path and the plain cut differ, and it fails when the branch is replaced by cut (evidence order: mutation-after, the replacement named in the landing report); the lead segment keeps its style role in the drawn segments.
 
 ## Standing Constraints
 
@@ -124,6 +129,7 @@ workstream: WS-04
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/TranscriptNormalizer.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/transcript/TuiCapabilityIT.java`
 - OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/TuiKeyRegistryTest.java`
+- OBSERVED: `pm-operator/src/test/java/de/planmarshall/operator/tui/RowLayoutTest.java`
 
 ## Dependencies and Sequencing
 

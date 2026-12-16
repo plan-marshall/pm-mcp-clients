@@ -1,0 +1,11 @@
+{
+  "id": "PLAN-7",
+  "slug": "ui-leftovers",
+  "workstream": "WS-02",
+  "status": "shipped",
+  "lane": "runbook",
+  "plan_marshall_plan_id": "7-ui-leftovers",
+  "pr": "871",
+  "landing": "landings/PLAN-7.md",
+  "seq": 7
+}
