@@ -13,12 +13,14 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.ListResourceBundle;
 import java.util.Map;
 import java.util.Objects;
+import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
 import org.jspecify.annotations.Nullable;
 
@@ -680,21 +682,30 @@ public final class EpicCommand implements Callable<Integer> {
 
     /**
      * The texts of a verb's options, read from the message catalogue in one locale, as the resource
-     * bundle picocli renders the help from.
+     * bundle picocli renders the help from. It is a plain {@link ResourceBundle}, not a
+     * {@link java.util.ListResourceBundle} that GraalVM would look up at run time.
      */
-    static final class CatalogueBundle extends ListResourceBundle {
-        private final Object[][] contents;
+    static final class CatalogueBundle extends ResourceBundle {
+        private final Map<String, String> contents;
 
         CatalogueBundle(String locale, List<String> keys) {
-            contents = keys.stream()
-                                .filter(key -> MessageCatalogue.hasKey(locale, key))
-                                .map(key -> new Object[]{key, MessageCatalogue.format(locale, key, Map.of())})
-                                .toArray(Object[][]::new);
+            var values = new LinkedHashMap<String, String>();
+            for (var key : keys) {
+                if (MessageCatalogue.hasKey(locale, key)) {
+                    values.put(key, MessageCatalogue.format(locale, key, Map.of()));
+                }
+            }
+            contents = Map.copyOf(values);
         }
 
         @Override
-        protected Object[][] getContents() {
-            return contents;
+        protected Object handleGetObject(String key) {
+            return contents.get(key);
+        }
+
+        @Override
+        public Enumeration<String> getKeys() {
+            return Collections.enumeration(contents.keySet());
         }
     }
 

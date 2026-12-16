@@ -11,6 +11,7 @@ package de.planmarshall.operator.transcript;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import io.nayuki.qrcodegen.QrCode;
 import java.io.IOException;
@@ -23,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.jline.reader.LineReader;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
@@ -57,7 +59,8 @@ import picocli.CommandLine;
  * rendered buffer is checked for the prompt. A verb that does not read is timed exactly.
  *
  * <p>It runs only when {@code target/pm-operator} was built with {@code -Pnative}; on the JVM it is
- * skipped. The measurements are written to {@code target/native-measurements.txt} and printed.
+ * skipped. With {@code -Dpm.it.native.required=true} a missing native image fails the test instead
+ * of skipping. The measurements are written to {@code target/native-measurements.txt} and printed.
  */
 @DisplayName("pm-operator native line-editor measurements")
 @EnabledOnOs({OS.MAC, OS.LINUX})
@@ -66,6 +69,7 @@ class NativeMeasurementsIT {
     /** How long the console is given to reach its first prompt before it is stopped. */
     private static final int PROMPT_WINDOW_SECONDS = 3;
     private static final int VERB_RUNS = 3;
+    private static final Pattern SGR = Pattern.compile("\u001b\\[[0-9;]*m");
 
     private final BinaryUnderTest binary = BinaryUnderTest.locate("pm-operator", PmOperator.class,
                         MachinePaths.class, CommandLine.class, JsonFactory.class,
@@ -74,6 +78,9 @@ class NativeMeasurementsIT {
     @Test
     @DisplayName("records the footprint, the time to the first prompt, and the terminal provider")
     void recordsMeasurements() throws Exception {
+        if (Boolean.getBoolean("pm.it.native.required") && !binary.nativeImage()) {
+            fail("target/pm-operator is not built; -Dpm.it.native.required=true requires the native binary");
+        }
         Assumptions.assumeTrue(binary.nativeImage(),
                             "target/pm-operator is not built; run -Pnative package first");
         var executable = Path.of(binary.command().get(0));
@@ -94,16 +101,25 @@ class NativeMeasurementsIT {
                 verbTimes.add(Duration.ofNanos(System.nanoTime() - start));
             }
 
-            var report = render(sizeBytes, consoleOutput.contains("pm \u203a ") || consoleOutput.contains("pm ["),
-                                verbTimes, providerName());
+            var promptReached = promptReached(consoleOutput);
+            var report = render(sizeBytes, promptReached, verbTimes, providerName());
             Files.createDirectories(Path.of("target"));
             Files.writeString(Path.of("target", "native-measurements.txt"), report, StandardCharsets.UTF_8);
 
             assertTrue(sizeBytes > 0, "the binary has a footprint");
-            assertTrue(consoleOutput.contains("pm \u203a ") || consoleOutput.contains("pm ["),
+            assertTrue(promptReached,
                                 "the console reaches its prompt within " + PROMPT_WINDOW_SECONDS
                                                     + " s; rendered:\n" + consoleOutput);
         }
+    }
+
+    /**
+     * The prompt's place weight is rendered as SGR bold on a colour terminal, so the styling is
+     * stripped before the visible prompt text is matched; the prompt must still be there.
+     */
+    private static boolean promptReached(String rendered) {
+        var plain = SGR.matcher(rendered).replaceAll("");
+        return plain.contains("pm \u203a ") || plain.contains("pm [");
     }
 
     @Test

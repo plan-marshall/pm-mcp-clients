@@ -58,7 +58,8 @@ import picocli.CommandLine;
  * {@code pm-mcp serve} as a real process (the native image when built, else the packaged JAR) against
  * the fake runtime on a Unix socket: stdout hygiene and newline framing, termination on stdin EOF,
  * the start-up time to the first forwarded request (PM-TECH-3: 50 ms for the native binary), and the
- * detached on-demand start (gate 8).
+ * detached on-demand start (gate 8). With {@code -Dpm.it.native.required=true} a missing native
+ * image fails the test instead of falling back to the JVM.
  */
 @DisplayName("pm-mcp serve as a process")
 @EnabledOnOs({OS.MAC, OS.LINUX})
