@@ -4239,13 +4239,21 @@ public final class MockRuntimeEngine implements AutoCloseable, ChatFacts {
             response.json(400, unitNameInvalid(unit));
             return;
         }
-        var existing = designer.findUnit(target, unit);
-        if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
-            response.json(409, Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
-                    unit + " is compiled only and can never be removed"));
+        Map<String, Object> refusal = null;
+        UnitPlacingResult removed = null;
+        synchronized (this) {
+            var existing = designer.findUnit(target, unit);
+            if (existing != null && WorkflowUnit.GROUP_COMPILED_ONLY.equals(existing.group())) {
+                refusal = Map.of(KEY_ERROR, ERR_UNIT_NOT_DESIGNABLE, KEY_MESSAGE,
+                        unit + " is compiled only and can never be removed");
+            } else {
+                removed = designer.remove(unit, target);
+            }
+        }
+        if (refusal != null) {
+            response.json(409, refusal);
             return;
         }
-        var removed = designer.remove(unit, target);
         broadcastEvent(EVENT_UNIT_REMOVED, Map.of(FIELD_UNIT, unit, FIELD_TARGET, target,
                 FIELD_CATALOGUE_DIGEST, removed.catalogueDigest()));
         response.json(200, removed.toMap());
