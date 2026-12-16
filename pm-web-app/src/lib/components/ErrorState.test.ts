@@ -87,6 +87,36 @@ describe('ErrorState', () => {
     expect(onAct).toHaveBeenCalledTimes(1);
   });
 
+  it('draws the compact form as one line with the title, act and folded cause, without a mark', () => {
+    useCatalogue('en');
+    const onAct = vi.fn();
+    render(ErrorState, {
+      props: {
+        code: 'stream_offline',
+        actionLabel: 'Try again',
+        onAct,
+        compact: true,
+        titleLevel: 2,
+      },
+    });
+    const state = screen.getByTestId('error-state');
+    const details = state.querySelector('details');
+
+    expect(state).toHaveClass('error-state--compact');
+    expect(state.querySelector('.error-state__mark')).toBeNull();
+    expect(state.querySelector('.error-state__message')).toBeNull();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'The event stream is offline' }),
+    ).toBeInTheDocument();
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute('open');
+    expect(details?.textContent).toContain(
+      'The runtime stopped answering on the event stream after repeated attempts; its other answers may still arrive.',
+    );
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect(onAct).toHaveBeenCalledTimes(1);
+  });
+
   it('draws no act when the view names none', () => {
     useCatalogue('en');
     render(ErrorState, { props: { code: 'scope_not_found' } });

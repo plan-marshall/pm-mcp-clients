@@ -1,18 +1,18 @@
 import { test, expect } from '@playwright/test';
 import { pair, switchScenario } from './helpers/pairing.js';
 import { openAnyPlan, openPlan } from './helpers/plans.js';
+import { MOCK_RUNTIME_URL } from './helpers/ports.js';
 import {
-  startMockRuntime,
-  stopMockRuntime,
-  ensureMockRuntime,
-  mockRuntimeOwned,
+  STREAM_OFFLINE_NOTICE_TIMEOUT_MS,
+  dropMockStream,
+  restoreMockStream,
 } from './helpers/mockRuntime.js';
 
 /**
  * The web chrome, navigation and action advisories: the frame is a rail with three groups and a
- * top bar with the path, the search trigger, the live indicator and the machine pill; the brand
- * opens the start page, an action explains itself on hover only where the label does not already
- * say it, and the designer is reachable from the rail and from a plan.
+ * top bar with the path, the search trigger and the machine pill; the brand opens the start page,
+ * an action explains itself on hover only where the label does not already say it, and the
+ * designer is reachable from the rail and from a plan.
  */
 test.describe('Web chrome, navigation and action advisories', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -571,73 +571,85 @@ test.describe('The command palette', () => {
   });
 });
 
-test.describe('The live indicator', () => {
+test.describe('The stream offline notice', () => {
   test.beforeEach(async ({ page, request }) => {
     await switchScenario(request, 'fully-onboarded');
     await pair(page, request);
   });
 
-  test.afterAll(async ({ request }) => {
+  test.afterEach(async () => {
     try {
-      await switchScenario(request, 'web-pairing');
+      await restoreMockStream();
     } catch {
-      // Best-effort cleanup.
+      // Best-effort cleanup: the check's own failure is the one worth reporting.
     }
   });
 
-  test('reads Live while the event stream is connected', async ({ page }) => {
-    const indicator = page.getByTestId('live-indicator');
-    await expect(indicator).toBeVisible();
-    await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 15000 });
-    await expect(indicator).toContainText('Live');
-  });
-
-  test('reaches Offline after the retries and comes back on Try again', async ({ page }) => {
-    test.skip(
-      !mockRuntimeOwned(),
-      'the mock runtime was already running; this suite did not start it',
-    );
-    // Ten attempts at two seconds, then the restart and the reconnect: the default is too short.
+  test('shows the compact notice when the stream is dropped and drops it again on Try again', async ({
+    page,
+    request,
+  }) => {
     test.setTimeout(90_000);
 
-    const indicator = page.getByTestId('live-indicator');
-    await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 15000 });
+    await dropMockStream();
+    const notice = page
+      .getByTestId('error-state')
+      .filter({ hasText: 'The event stream is offline' });
+    await expect(notice).toBeVisible({ timeout: STREAM_OFFLINE_NOTICE_TIMEOUT_MS });
+    await expect(notice).toHaveClass(/error-state--compact/);
+    await expect(
+      notice.getByRole('heading', { level: 2, name: 'The event stream is offline' }),
+    ).toBeVisible();
+    await expect(notice.locator('.error-state__mark')).toHaveCount(0);
+    await expect(notice.locator('details')).not.toHaveAttribute('open');
 
-    await stopMockRuntime();
-    try {
-      await expect(indicator).toHaveAttribute('data-state', 'offline', { timeout: 40000 });
-
-      await startMockRuntime('fully-onboarded');
-      await page.getByTestId('live-retry').click();
-      await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 40000 });
-      await expect(indicator).toContainText('Live');
-    } finally {
-      await ensureMockRuntime('fully-onboarded');
-    }
-  });
-
-  test('turns amber when the mock stops and live again when it restarts', async ({ page }) => {
-    // A suite that found a mock already running (the developer loop) must never stop it.
-    test.skip(
-      !mockRuntimeOwned(),
-      'the mock runtime was already running; this suite did not start it',
+    const reconnected = page.waitForResponse(
+      (response) => response.url().includes('/api/v1/events') && response.status() === 200,
     );
-    // The bounded waits below add up to 120 seconds; the default 30-second deadline is too short.
-    test.setTimeout(120_000);
+    await restoreMockStream();
+    await notice.getByRole('button', { name: 'Try again' }).click();
+    await reconnected;
 
-    const indicator = page.getByTestId('live-indicator');
-    await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 15000 });
-
-    await stopMockRuntime();
-    try {
-      await expect(indicator).toHaveAttribute('data-state', 'reconnecting', { timeout: 15000 });
-
-      await startMockRuntime('fully-onboarded');
-      await expect(indicator).toHaveAttribute('data-state', 'connected', { timeout: 45000 });
-      await expect(indicator).toContainText('Live');
-    } finally {
-      // The suite runs serially: a failure here must not leave the following specs without a mock.
-      await ensureMockRuntime('fully-onboarded');
-    }
+    // A live event after the reconnect must reach the page: the notice only stays away when
+    // the stream really resumed, not just while the retry is connecting.
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/v1/decisions') && response.request().method() === 'GET',
+    );
+    const broadcast = await request.post(`${MOCK_RUNTIME_URL}/mock/broadcast`, {
+      data: {
+        event: 'decision.opened',
+        data: {
+          id: 'Q-867',
+          revision: 1,
+          title: 'A decision after the stream resumed',
+          subject: 'plan fix-relay',
+          scope: 'plan',
+          asking_phase: 'execute',
+          asking_role: 'implement',
+          blocks: 'plan',
+          reversibility: 'reversible',
+          parts: [],
+        },
+      },
+    });
+    expect(broadcast.ok()).toBeTruthy();
+    await expect(
+      page
+        .locator('.sr-only[aria-live="polite"]')
+        .filter({ hasText: 'A decision after the stream resumed' }),
+    ).toHaveCount(1, { timeout: 15000 });
+    await refreshed;
+    const secret = await page.evaluate(() => localStorage.getItem('pm_device_secret'));
+    const decisions = await request.get(`${MOCK_RUNTIME_URL}/api/v1/decisions`, {
+      headers: { Authorization: `Bearer ${secret}` },
+    });
+    expect(decisions.ok()).toBeTruthy();
+    const open = await decisions.json();
+    await expect(
+      page.getByTestId('nav-decisions-btn-count').locator('[aria-hidden="true"]'),
+    ).toHaveText(String(open.length), { timeout: 15000 });
+    await expect(notice).toHaveCount(0, { timeout: 15000 });
   });
 });
+

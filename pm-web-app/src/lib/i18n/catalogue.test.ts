@@ -633,6 +633,26 @@ describe('the catalogue carries the corrected strings of CC-F-05', () => {
     expect(en['common.tokens.millions']).toBe('{value} M');
   });
 
+  it('pins the stream-offline notice literally in English and German', () => {
+    const en = loadMessages('en');
+    const de = loadMessages('de');
+
+    expect(en['common.error.stream_offline.title']).toBe('The event stream is offline');
+    expect(en['common.error.stream_offline.cause']).toBe(
+      'The runtime stopped answering on the event stream after repeated attempts; its other answers may still arrive.',
+    );
+    expect(en['common.error.stream_offline.fix']).toBe(
+      'Try again; if the stream stays offline, check that the runtime is running on this machine.',
+    );
+    expect(de['common.error.stream_offline.title']).toBe('Der Ereignisstrom ist offline');
+    expect(de['common.error.stream_offline.cause']).toBe(
+      'Die Runtime hat auf dem Ereignisstrom nach mehreren Versuchen nicht mehr geantwortet; ihre übrigen Antworten kommen möglicherweise noch an.',
+    );
+    expect(de['common.error.stream_offline.fix']).toBe(
+      'Versuche es erneut; bleibt der Ereignisstrom offline, prüfe, ob die Runtime auf dieser Maschine läuft.',
+    );
+  });
+
   it('labels the remember answer every consent state offers', () => {
     const en = loadMessages('en');
     const de = loadMessages('de');

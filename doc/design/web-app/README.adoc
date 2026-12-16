@@ -158,17 +158,17 @@ One frame holds every view: a rail on the left, a top bar above the view, and �
 |The language switch (`EN`/`DE`), the theme choice, and the control that collapses the rail. Above them, as a faint background of the rail column, the rail-foot bear peeks up from the bottom edge; it is hidden on a collapsed or short rail and while the view shows a mascot figure (link:brand-mark-mascot.adoc#rail-foot[The Mascot, The Rail-Foot Bear]).
 
 |Top bar
-|The one breadcrumb of the page: in a lens, lens › project › epic › plan, each segment with its `KindMark` and its title (link:navigation.adoc#up[Navigation, Up, the Breadcrumb, Back]); outside the lenses its group and its title, with the cleanup as `Machine › System › Cleanup`. Then the search trigger of the command palette, the live indicator (<<live-state>>), and the machine's name as a `Chip` (link:components-tags.adoc#chip[Tags and Kinds, Chip]). The chip is neutral in both modes: the machine's name is a fact, never a warning, and the connection mode travels in its title.
+|The one breadcrumb of the page: in a lens, lens › project › epic › plan, each segment with its `KindMark` and its title (link:navigation.adoc#up[Navigation, Up, the Breadcrumb, Back]); outside the lenses its group and its title, with the cleanup as `Machine › System › Cleanup`. Then the search trigger of the command palette, and the machine's name as a `Chip` (link:components-tags.adoc#chip[Tags and Kinds, Chip]). The chip is neutral in both modes: the machine's name is a fact, never a warning, and the connection mode travels in its title.
 
 |Bottom bar
 |Below `768 px` the rail has no room, so the destinations a person opens most stand at the foot of the page: What waits, Running work, Decisions, and *More* (the operator's decision of 2026-11-06). *More* opens a sheet with every destination of the three groups — the same list the rail carries, Reports among them. The sheet carries no theme and no language: on a phone those live on the entry pages and in the settings' tab _This browser_. The count of unread reports shows on *More*, and *More* takes the active state while the current route's lens is one it holds. Each item keeps a visible label: a phone has no hover for a tooltip. The top bar still carries the breadcrumb, shortened in the middle, and the search trigger (link:navigation.adoc#phone[Navigation, The Phone]).
 
 |===
 
-[#live-state]
-=== The Live Indicator
+[#stream-offline]
+=== The Stream Offline Notice
 
-The top bar says what the event stream does, in one line: `● Live` while it is connected, `Reconnecting…` in the attention colour while it retries, and `Offline` in the danger colour with *Try again* once the retries gave up. It replaces the offline banner of the earlier frame, so the state of the connection lives in the one always-visible row rather than above the view (link:../../claude_review/ux/proposals.adoc#UX-P-12[UX-P-12]). A colour never carries the state alone: the word stands beside the dot.
+Nothing is drawn while the event stream is connected, connecting or reconnecting. Once the stream has given up, a compact `ErrorState` with *Try again* stands at the top of the content area, above the view and below the top bar, and disappears by itself when the stream is connected again. The notice is the one connection notice; a runtime that is not reachable shows its own page instead.
 
 [#visual-language]
 == Visual Language
@@ -181,7 +181,7 @@ Every screen is built from the same frame, the same grid, the same tokens, and t
 The app is one rail, one column of four tiers beside it, and — on a phone — one bottom bar:
 
 ----
-rail      ✪ plan-marshall        │ top bar   lens › project › plan   [search]  ● live  machine
+rail      ✪ plan-marshall        │ top bar   lens › project › plan   [search]  machine
           WORK                   │ ──────────────────────────────────────────────────────────
            What waits ! 4        │ notices   runtime progress (a drain, an upgrade),
            Running               │           the arrival line of reports or decisions
@@ -197,8 +197,8 @@ rail      ✪ plan-marshall        │ top bar   lens › project › plan   [se
 ----
 
 * *Rail*: the three groups of destinations (<<shell>>), their counts, the brand icon and the wordmark in the head, and the language, theme and collapse controls in the foot, with the rail-foot bear faint above them. It stays while the person moves between views; only a phone hides it.
-* *Top bar*: the breadcrumb of the page, the search trigger, the live indicator, and the machine's name as a `Chip`. The breadcrumb is the only path of the page: no view draws a second one in its head or its body.
-* *Notices*: at most one line per kind, above the view and below the top bar, never over the body. The progress line of a drain or an upgrade is on every paired device (link:../shared/system.adoc[System]); the arrival line names what arrived and holds the one step to it (link:../shared/reports.adoc#arrival[Reports, On Start], link:../shared/decisions.adoc#announce[Decisions, Announcing a Decision]). The connection state is not a notice: the live indicator of the top bar carries it (<<live-state>>).
+* *Top bar*: the breadcrumb of the page, the search trigger, and the machine's name as a `Chip`. The breadcrumb is the only path of the page: no view draws a second one in its head or its body.
+* *Notices*: at most one line per kind, above the view and below the top bar, never over the body. The progress line of a drain or an upgrade is on every paired device (link:../shared/system.adoc[System]); the arrival line names what arrived and holds the one step to it (link:../shared/reports.adoc#arrival[Reports, On Start], link:../shared/decisions.adoc#announce[Decisions, Announcing a Decision]). A stream that gave up is the one connection notice, drawn as `ErrorState` at the top of the content area, and nothing is drawn while the stream is connected, connecting or reconnecting (<<stream-offline>>).
 * *Context*: the view's title, its actions on the right, and its filter, sort, or grouping controls directly below the title; in a lens, each column carries its own head instead (link:navigation.adoc#column-types[Navigation, Two Column Types]). A dialogue is never a tier of the frame: it opens over the body and keeps the rail and the top bar in place.
 * *Body*: one scroll container; in a lens, one per column of the window, so each column scrolls on its own (link:navigation.adoc#window[Navigation, The Column Window]). The page itself does not scroll sideways; a wide table scrolls inside its own wrapper.
 * *Bottom bar*: below `768 px`, What waits, Running work, Decisions and More (<<shell>>); the rail is hidden and the body ends above the bar.
