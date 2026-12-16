@@ -49,12 +49,13 @@ import picocli.CommandLine;
 
 /**
  * The native {@code pm-operator} answers {@code --help} and {@code status} instead of exiting 1
- * with picocli's {@code Could not inject spec}. The check runs only when {@code GRAALVM_HOME} is
- * set, as the CI job's GraalVM 25 setup sets it.
+ * with picocli's {@code Could not inject spec}. The check runs only when {@code GRAALVM_HOME} and
+ * {@code JAVA_HOME} are set, as the CI job's GraalVM 25 setup sets both.
  */
 @DisplayName("pm-operator native command health")
 @EnabledOnOs({OS.MAC, OS.LINUX})
 @EnabledIfEnvironmentVariable(named = "GRAALVM_HOME", matches = ".+")
+@EnabledIfEnvironmentVariable(named = "JAVA_HOME", matches = ".+")
 class NativeOperatorHealthIT {
 
     private static final Duration WAIT = Duration.ofSeconds(30);
